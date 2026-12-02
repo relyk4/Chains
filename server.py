@@ -566,6 +566,14 @@ class Jira:
     deployments = (("cloud", "Cloud"), ("server", "Data Center/Server"))
     cloud_base = None
     cloud_hosts = ("atlassian.net",)
+    # Settings its card shows, and the card's wording per deployment tab.
+    fields = INT_CFG
+    hints = {"cloud_url": "https://your-site.atlassian.net", "cloud_say": "Your Jira Cloud site's https:// address.",
+             "cloud_token_label": "API token", "cloud_token": "An Atlassian API token made by the account with that email.",
+             "base_url": "https://jira.example.mil", "base_say": "Your Jira's own https:// address.",
+             "token_label": "Personal access token", "token": "A Data Center or Server personal access token.",
+             "project": "PLAT", "allow_label": "Projects plans may follow", "allow": "PLAT, OPS",
+             "allow_say": "Project keys, separated by commas."}
     CAT = {"new": "todo", "indeterminate": "doing", "done": "done"}
     # Plan status to Jira status category, for pushes. Blocked has no category, so it is never pushed.
     PUSH_CAT = {"todo": "new", "doing": "indeterminate", "done": "done"}
@@ -758,6 +766,311 @@ class Jira:
 
 INT_KINDS["jira"] = Jira
 
+
+def _git_path(p, what):
+    """A safe group/project path: word segments only, never "." or "..", and nothing URL-special."""
+    segs = p.strip("/").split("/")
+    if len(segs) < 2 or any(not re.match(r"^[\w.\-]{1,100}$", s) or s in (".", "..") for s in segs):
+        raise IntError("Enter a %s path, like %s, optionally followed by milestone:Name" % what)
+    return "/".join(segs)
+
+
+def _git_allowed(cfg, path, label):
+    """The path is one of the admin's allowed owner/repo entries, or inside an allowed group prefix."""
+    _need_allow(cfg, label)
+    low = path.lower()
+    if not any(low == a.lower().strip("/") or low.startswith(a.lower().strip("/") + "/") for a in _allow(cfg)):
+        raise IntError("%s is not in the projects an admin allowed for %s" % (path, label))
+    return path
+
+
+def _ref_scope(scope, what):
+    """Split "owner/repo milestone:Name" into (path, milestone or "")."""
+    m = re.match(r"^(\S+)(?:\s+milestone:\s*(.+))?$", scope.strip())
+    if not m:
+        raise IntError("Enter a %s path, like %s, optionally followed by milestone:Name" % what)
+    return _git_path(m.group(1), what), (m.group(2) or "").strip()
+
+
+def _ref_key(key):
+    """"group/project#12" -> ("group/project", "12"), or None for anything else (".." segments included)."""
+    m = re.match(r"^([\w.\-]+(?:/[\w.\-]+)+)#(\d{1,9})$", key or "")
+    if not m or any(s in (".", "..") for s in m.group(1).split("/")):
+        return None
+    return m.group(1), m.group(2)
+
+
+def _num(v):
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise IntError("The tracker sent an issue without a usable number")
+    return v
+
+
+def _git_cat(state, labels):
+    if state == "closed":
+        return "done"
+    return "doing" if any(re.search(r"progress|doing", l, re.I) for l in labels) else "todo"
+
+
+class GitHub:
+    """GitHub or GitHub Enterprise Server, REST v3 with a token. Scope: owner/repo, optionally milestone:Title.
+
+    Milestones become releases; an issue with sub-issues becomes a feature over them. Keys are owner/repo#n."""
+    kind, label = "github", "GitHub"
+    scope_hint = "owner/repo, optionally milestone:Title"
+    # GitHub.com's API address is fixed; Enterprise Server is the admin's own, with the on-premises options.
+    deployments = (("cloud", "GitHub.com"), ("server", "Enterprise Server"))
+    cloud_base = "https://api.github.com"
+    cloud_hosts = ("api.github.com", "github.com")
+    fields = ("base_url", "project", "ca_file", "insecure", "allow", "allow_http")
+    hints = {"cloud_say": "Fixed for GitHub.com. The server only calls it because it was started with --integrations.",
+             "cloud_token_label": "Token", "cloud_token": "A GitHub.com personal access token with issues read (and write, to send changes).",
+             "base_url": "https://github.example.mil/api/v3", "base_say": "Your Enterprise Server's REST API address, https://<host>/api/v3.",
+             "token_label": "Token", "token": "A personal access token with issues read (and write, to send changes).",
+             "project": "owner/repo", "allow_label": "Repositories plans may follow", "allow": "acme/shop, acme",
+             "allow_say": "owner/repo entries, or an owner to allow all its repositories, separated by commas."}
+
+    @staticmethod
+    def owns(cfg):
+        return ["name", "status", "owner"]
+
+    @staticmethod
+    def _call(cfg, method, path, body=None):
+        return _http(cfg, method, cfg["base_url"].rstrip("/") + "/" + path,
+                     {"Authorization": "Bearer " + (cfg.get("token") or ""), "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28"}, body)
+
+    @classmethod
+    def test(cls, cfg):
+        return "Connected as %s" % ((cls._call(cfg, "GET", "user") or {}).get("login") or "unknown user")
+
+    @classmethod
+    def pull(cls, cfg, scope):
+        repo, ms = _ref_scope(scope, ("repository", "owner/repo"))
+        _git_allowed(cfg, repo, cls.label)
+        q = {"state": "all", "per_page": 100}
+        if ms:
+            all_ms = cls._call(cfg, "GET", "repos/%s/milestones?state=all&per_page=100" % repo) or []
+            hit = [m for m in all_ms if isinstance(m, dict) and m.get("title") == ms]
+            if not hit:
+                raise IntError("No milestone called %s in %s" % (ms, repo))
+            q["milestone"] = _num(hit[0].get("number"))
+        issues = []
+        for page in range(1, INT_PAGES + 1):
+            got = cls._call(cfg, "GET", "repos/%s/issues?%s" % (repo, urlencode(dict(q, page=page)))) or []
+            if not isinstance(got, list):
+                raise IntError("GitHub answered with something other than a list of issues")
+            issues += [i for i in got if isinstance(i, dict) and "pull_request" not in i]
+            if len(got) < 100 or len(issues) >= INT_MAX:
+                break
+        recs = {}
+        for i in issues[:INT_MAX]:
+            labels = [l.get("name", "") if isinstance(l, dict) else str(l) for l in i.get("labels") or []]
+            key = "%s#%d" % (repo, _num(i.get("number")))
+            recs[key] = _rec(key=key, url=i.get("html_url") or "", title=i.get("title") or "", type="Issue",
+                             status=i.get("state", ""), status_category=_git_cat(i.get("state"), labels),
+                             assignee=(i.get("assignee") or {}).get("login", "") if i.get("assignee") else "",
+                             due="", done=_day(i.get("closed_at")), labels=labels,
+                             release=(i.get("milestone") or {}).get("title", "") if i.get("milestone") else "")
+        # Sub-issues, only for issues that say they have some (one call each).
+        for i in issues[:INT_MAX]:
+            if ((i.get("sub_issues_summary") or {}).get("total") or 0) > 0:
+                key = "%s#%d" % (repo, i["number"])
+                recs[key]["type"] = "Epic"
+                for s in cls._call(cfg, "GET", "repos/%s/issues/%d/sub_issues?per_page=100" % (repo, i["number"])) or []:
+                    sk = "%s#%s" % (repo, s.get("number") if isinstance(s, dict) else "")
+                    if sk in recs:
+                        recs[sk]["parent_key"] = key
+        return list(recs.values())
+
+    @classmethod
+    def push(cls, cfg, ch):
+        ref = _ref_key(ch["key"])
+        if not ref:
+            return [("key", False, "%s is not a GitHub issue reference" % ch["key"])]
+        path, out = "repos/%s/issues/%s" % ref, []
+
+        def step(field, fn):
+            try:
+                fn()
+                out.append((field, True, ""))
+            except IntError as e:
+                out.append((field, False, str(e)))
+
+        if "status" in ch:
+            def st():
+                if ch["status"] not in ("todo", "doing", "done"):
+                    raise IntError("GitHub issues are only open or closed")
+                cls._call(cfg, "PATCH", path, {"state": "closed" if ch["status"] == "done" else "open"})
+            step("status", st)
+        if "assignee" in ch:
+            who = (ch["assignee"] or "").strip()
+            step("assignee", lambda: cls._call(cfg, "PATCH", path, {"assignees": [who] if who else []}))
+        if "due" in ch:
+            out.append(("due", False, "GitHub issues have no due date"))
+        for other in ch.get("blocks") or []:
+            out.append(("blocks %s" % other, False, "Blocks links aren't sent to GitHub"))
+        return out
+
+    @classmethod
+    def create(cls, cfg, it):
+        if not re.match(r"^[\w.\-]+/[\w.\-]+$", cfg.get("project") or "") or ".." in cfg["project"].split("/"):
+            raise IntError("Set the repository for new issues (owner/repo) in Settings > Integrations > GitHub")
+        _git_allowed(cfg, cfg["project"], cls.label)
+        r = cls._call(cfg, "POST", "repos/%s/issues" % cfg["project"], {"title": it.get("title") or "Untitled"}) or {}
+        if not r.get("number"):
+            raise IntError("GitHub did not return the new issue's number")
+        return "%s#%d" % (cfg["project"], r["number"]), r.get("html_url") or ""
+
+
+class GitLab:
+    """GitLab self-managed or gitlab.com, REST v4 with a PRIVATE-TOKEN. Scope: group/project, optionally
+    milestone:Title. Epics (Premium) become features over their issues; "blocks" issue links become links.
+    Keys are group/project#iid; epics are group&iid."""
+    kind, label = "gitlab", "GitLab"
+    scope_hint = "group/project, optionally milestone:Title"
+    deployments = (("cloud", "GitLab.com"), ("server", "Self-managed"))
+    cloud_base = "https://gitlab.com"
+    cloud_hosts = ("gitlab.com",)
+    fields = ("base_url", "project", "ca_file", "insecure", "allow", "allow_http")
+    hints = {"cloud_say": "Fixed for GitLab.com. The server only calls it because it was started with --integrations.",
+             "cloud_token_label": "Access token",
+             "cloud_token": "A GitLab.com personal, group or project access token with the api scope (read_api is enough to read).",
+             "base_url": "https://gitlab.example.mil", "base_say": "Your GitLab's own https:// address, without /api/v4.",
+             "token_label": "Access token",
+             "token": "A personal, group or project access token with the api scope (read_api is enough to read).",
+             "project": "group/project", "allow_label": "Projects plans may follow", "allow": "acme/shop, acme",
+             "allow_say": "group/project entries, or a group to allow all its projects, separated by commas."}
+
+    @staticmethod
+    def owns(cfg):
+        return ["name", "status", "owner", "due"]
+
+    @staticmethod
+    def _call(cfg, method, path, body=None):
+        return _http(cfg, method, cfg["base_url"].rstrip("/") + "/api/v4/" + path,
+                     {"PRIVATE-TOKEN": cfg.get("token") or ""}, body)
+
+    @classmethod
+    def test(cls, cfg):
+        me = cls._call(cfg, "GET", "user") or {}
+        return "Connected as %s" % (me.get("name") or me.get("username") or "unknown user")
+
+    @staticmethod
+    def _key(i):
+        m = re.search(r"/([^/]+(?:/[^/]+)*)/-/(?:issues|work_items)/(\d+)", urlparse(i.get("web_url") or "").path)
+        return "%s#%s" % (m.group(1), m.group(2)) if m else ""
+
+    @classmethod
+    def pull(cls, cfg, scope):
+        proj, ms = _ref_scope(scope, ("project", "group/project"))
+        _git_allowed(cfg, proj, cls.label)
+        pq = quote(proj, safe="")
+        q = {"scope": "all", "per_page": 100}
+        if ms:
+            q["milestone"] = ms
+        issues = []
+        for page in range(1, INT_PAGES + 1):
+            got = cls._call(cfg, "GET", "projects/%s/issues?%s" % (pq, urlencode(dict(q, page=page)))) or []
+            if not isinstance(got, list):
+                raise IntError("GitLab answered with something other than a list of issues")
+            issues += [i for i in got if isinstance(i, dict)]
+            if len(got) < 100 or len(issues) >= INT_MAX:
+                break
+        recs, epics = [], {}
+        for i in issues[:INT_MAX]:
+            key = cls._key(i)
+            if not key:
+                continue
+            labels = [str(l) for l in i.get("labels") or []]
+            ep = i.get("epic") or {}
+            ek = "%s&%d" % (re.sub(r"/[^/]+$", "", proj), _num(ep["iid"])) if ep.get("iid") else ""
+            if ek:
+                epics[ek] = ep
+            blocks = []
+            for l in cls._call(cfg, "GET", "projects/%s/issues/%d/links" % (pq, _num(i.get("iid")))) or []:
+                if isinstance(l, dict) and l.get("link_type") == "blocks" and cls._key(l):
+                    blocks.append(cls._key(l))
+            a = i.get("assignees") or ([i["assignee"]] if i.get("assignee") else [])
+            recs.append(_rec(key=key, url=i.get("web_url") or "", title=i.get("title") or "", type=i.get("issue_type") or "issue",
+                             status=i.get("state", ""), status_category=_git_cat(i.get("state"), labels),
+                             assignee=(a[0] or {}).get("name", "") if a else "", due=_day(i.get("due_date")),
+                             done=_day(i.get("closed_at")), parent_key=ek, blocks=blocks, labels=labels,
+                             release=(i.get("milestone") or {}).get("title", "") if i.get("milestone") else ""))
+        for ek, ep in epics.items():
+            full = {}
+            if isinstance(ep.get("group_id"), int):
+                try:
+                    full = cls._call(cfg, "GET", "groups/%s/epics/%s" % (ep["group_id"], ep["iid"])) or {}
+                except IntError:
+                    full = {}  # epics need Premium; without them the issues still come in, ungrouped
+            recs.append(_rec(key=ek, url=full.get("web_url") or ep.get("url") or "", title=full.get("title") or ep.get("title") or ek,
+                             type="Epic", status=full.get("state", ""), status_category=_git_cat(full.get("state"), []),
+                             due=_day(full.get("due_date"))))
+        return recs
+
+    @classmethod
+    def _user(cls, cfg, who):
+        found = cls._call(cfg, "GET", "users?" + urlencode({"search": who})) or []
+        exact = [u for u in found if who.lower() in (str(u.get("name", "")).lower(), str(u.get("username", "")).lower())]
+        pick = exact or (found if len(found) == 1 else [])
+        if not pick:
+            raise IntError("No single GitLab user matches \"%s\"" % who)
+        return pick[0]["id"]
+
+    @classmethod
+    def push(cls, cfg, ch):
+        ref = _ref_key(ch["key"])
+        if not ref:
+            return [("key", False, "%s is not a GitLab issue reference" % ch["key"])]
+        path, out = "projects/%s/issues/%s" % (quote(ref[0], safe=""), ref[1]), []
+
+        def step(field, fn):
+            try:
+                fn()
+                out.append((field, True, ""))
+            except IntError as e:
+                out.append((field, False, str(e)))
+
+        if "status" in ch:
+            def st():
+                if ch["status"] not in ("todo", "doing", "done"):
+                    raise IntError("GitLab issues are only open or closed")
+                cls._call(cfg, "PUT", path, {"state_event": "close" if ch["status"] == "done" else "reopen"})
+            step("status", st)
+        if "assignee" in ch:
+            who = (ch["assignee"] or "").strip()
+            step("assignee", lambda: cls._call(cfg, "PUT", path, {"assignee_ids": [cls._user(cfg, who)] if who else []}))
+        if "due" in ch:
+            step("due", lambda: cls._call(cfg, "PUT", path, {"due_date": ch["due"] or None}))
+        for other in ch.get("blocks") or []:
+            o = _ref_key(other)
+            if not o:
+                out.append(("blocks %s" % other, False, "%s is not a GitLab issue reference" % other))
+                continue
+            step("blocks %s" % other, lambda o=o: cls._call(cfg, "POST", path + "/links", {
+                "target_project_id": o[0], "target_issue_iid": o[1], "link_type": "blocks"}))
+        return out
+
+    @classmethod
+    def create(cls, cfg, it):
+        if not _ref_key((cfg.get("project") or "") + "#1"):
+            raise IntError("Set the project for new issues (group/project) in Settings > Integrations > GitLab")
+        _git_allowed(cfg, cfg["project"], cls.label)
+        body = {"title": it.get("title") or "Untitled"}
+        if _day(it.get("due")):
+            body["due_date"] = _day(it["due"])
+        r = cls._call(cfg, "POST", "projects/%s/issues" % quote(cfg["project"], safe=""), body) or {}
+        key = cls._key(r)
+        if not key:
+            raise IntError("GitLab did not return the new issue")
+        return key, r.get("web_url") or ""
+
+
+INT_KINDS["github"] = GitHub
+INT_KINDS["gitlab"] = GitLab
+
+
 INT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS integrations(
   id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, can_write INTEGER NOT NULL DEFAULT 0,
@@ -808,7 +1121,8 @@ def int_public(kind, r):
     """What the browser may see: never the token itself. Stored values of the other deployment are kept and shown."""
     p = INT_KINDS[kind]
     c = json.loads(r["cfg"]) if r else {}
-    out = {"kind": kind, "label": p.label, "scope_hint": p.scope_hint, "enabled": bool(r and r["enabled"]),
+    out = {"kind": kind, "label": p.label, "scope_hint": p.scope_hint, "fields": list(p.fields), "hints": p.hints,
+           "enabled": bool(r and r["enabled"]),
            "can_write": bool(r and r["can_write"]), "can_create": bool(r and r["can_create"]),
            "interval": r["interval"] if r else 0, "has_token": bool(r and r["token"]),
            "updated": r["updated"] if r else None, "updated_by": r["updated_by"] if r else None,

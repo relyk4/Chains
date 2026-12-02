@@ -823,6 +823,14 @@ try {
     ok(chip() === 'Off' && !card().querySelector('[data-ik]'), 'switching Jira off hides its settings');
     await flip(true);
     ok(chip() === 'Read only' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
+    {const gh = () => $('#ap-intb [data-int=github]'), gp = k => gh().querySelector(`[data-pane=${k}]`), gl = $('#ap-intb [data-int=gitlab]');
+      ok(gh() && gl && !gh().querySelector('[data-ik]') && !gl.querySelector('[data-ik]'), 'GitHub and GitLab get their own cards, folded while off');
+      const s = gh().querySelector('[data-ion]'); s.checked = true; s.dispatchEvent(new w.Event('change', {bubbles: true})); await sleep(400);
+      ok(!gp('cloud').hidden && gp('cloud').querySelector('input[readonly]').value === 'https://api.github.com' && !gp('cloud').querySelector('[data-ik=base_url]') && !gp('cloud').querySelector('[data-ik=email]') && gp('cloud').querySelector('[data-ik=token]'), 'GitHub.com shows its fixed API address read only, and a token');
+      gh().querySelector('[data-idep=server]').click(); await sleep(20);
+      ok(gp('cloud').hidden && gp('server').querySelector('[data-ik=base_url]').placeholder === 'https://github.example.mil/api/v3' && gp('server').querySelector('[data-ik=ca_file]') && [...gh().querySelectorAll('[data-idep]')].map(b => b.textContent).join('|') === 'GitHub.com|Enterprise Server', 'the Enterprise Server tab swaps in its own address and the certificate options');
+      const t = gh().querySelector('[data-ion]'); t.checked = false; t.dispatchEvent(new w.Event('change', {bubbles: true})); await sleep(400);
+      ok(!gh().querySelector('[data-ik]'), 'switching GitHub off folds it again')}
     $('#ap-done').click(); await sleep(20);
     planSet(); await sleep(300);
     ok([...$('#c-sync').options].some(o => o.value === 'jira'), 'Plan settings > Live sync offers Jira once it is on');

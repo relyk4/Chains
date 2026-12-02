@@ -64,9 +64,10 @@ Dockerfile, docker-compose.yml, start.sh, start.bat
   name.
 - **Integrations** (decision 37; README *Integrations*): off unless started
   with `--integrations` (`CFG["integrations"]`; `_http()` checks it on every
-  call). `INT_KINDS` maps a kind to a provider class with `deployments`
-  (its cloud and on-premises tabs), `cloud_base` (a fixed cloud API address,
-  or None when typed), `cloud_hosts` (to guess the tab for older settings),
+  call). `INT_KINDS` maps a kind (`jira`, `github`, `gitlab`) to a provider
+  class with `deployments` (its cloud and on-premises tabs), `cloud_base` (a
+  fixed cloud API address, or None when typed), `cloud_hosts` (to guess the tab
+  for older settings), `fields`/`hints` (what its Settings card shows),
   `test(cfg)`,
   `pull(cfg, scope)` returning normalized records `{key, url, title, type,
   status, status_category, assignee, due, start, done, parent_key, blocks,

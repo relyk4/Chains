@@ -487,6 +487,255 @@ class JiraTest(Base):
         self.assertEqual((log[0]["field"], log[0]["old"], log[0]["new"]), ("Live sync", "jira: project = PLAT", "jira: project = OPS"))
 
 
+class FakeGit:
+    """Fake GitHub (/repos/…, /user) and GitLab (/api/v4/…) on one port; every request logged."""
+
+    def __init__(self):
+        self.reqs = []
+        self.reset()
+        fake = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def any(self, method):
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n)) if n else None
+                fake.reqs.append((method, self.path, dict(self.headers), body))
+                gl = self.path.startswith("/api/v4/")
+                ok = (self.headers.get("PRIVATE-TOKEN") == TOKEN) if gl else (self.headers.get("Authorization") == "Bearer " + TOKEN)
+                code, obj = (fake.gitlab if gl else fake.github)(method, urlparse(self.path), body) if ok else (401, {"message": "Bad credentials"})
+                raw = json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self):
+                self.any("GET")
+
+            def do_POST(self):
+                self.any("POST")
+
+            def do_PUT(self):
+                self.any("PUT")
+
+            def do_PATCH(self):
+                self.any("PATCH")
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def reset(self):
+        ms = {"number": 3, "title": "v1.0"}
+        self.gh = {
+            1: dict(number=1, title="Checkout epic", state="open", labels=[], milestone=ms, sub_issues_summary={"total": 2}),
+            2: dict(number=2, title="Cart page", state="open", labels=[{"name": "in progress"}], assignee={"login": "kim"}, milestone=ms),
+            3: dict(number=3, title="Pay button", state="closed", labels=[], closed_at="2027-02-02T00:00:00Z", milestone=ms),
+            4: dict(number=4, title="A pull request", state="open", labels=[], pull_request={}),
+            5: dict(number=5, title="Other milestone", state="open", labels=[], milestone={"number": 9, "title": "v2"}),
+        }
+        web = lambda n: "https://gl.example/acme/shop/-/issues/%d" % n
+        self.gl = {
+            7: dict(iid=7, title="Search", state="opened", labels=["Doing"], assignees=[{"name": "Lee Park"}], due_date="2027-03-01",
+                    milestone={"title": "M1"}, epic={"iid": 2, "group_id": 55, "title": "Discovery"}, web_url=web(7), issue_type="issue"),
+            8: dict(iid=8, title="Filters", state="closed", labels=[], closed_at="2027-03-05T00:00:00Z", web_url=web(8), issue_type="issue",
+                    epic={"iid": 2, "group_id": 55, "title": "Discovery"}),
+        }
+        self.gl_links = {7: [dict(iid=8, link_type="blocks", web_url=web(8))]}
+
+    def close(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    def writes(self):
+        return [r for r in self.reqs if r[0] != "GET"]
+
+    def github(self, method, u, body):
+        q = {k: v[-1] for k, v in parse_qs(u.query).items()}
+        p = u.path.strip("/").split("/")
+        if p == ["user"]:
+            return 200, {"login": "octo-admin"}
+        if p[:3] != ["repos", "acme", "shop"]:
+            return 404, {"message": "Not Found"}
+        p = p[3:]
+        url = lambda n: "https://gh.example/acme/shop/issues/%d" % n
+        if p == ["milestones"]:
+            return 200, [{"number": 3, "title": "v1.0"}, {"number": 9, "title": "v2"}]
+        if p == ["issues"] and method == "GET":
+            out = [dict(i, html_url=url(i["number"])) for i in self.gh.values()
+                   if "milestone" not in q or (i.get("milestone") or {}).get("number") == int(q["milestone"])]
+            return 200, out if q.get("page", "1") == "1" else []
+        if p == ["issues"] and method == "POST":
+            n = max(self.gh) + 1
+            self.gh[n] = dict(number=n, title=body["title"], state="open", labels=[])
+            return 201, {"number": n, "html_url": url(n)}
+        if len(p) == 3 and p[2] == "sub_issues":
+            return 200, [self.gh[2], self.gh[3]] if p[1] == "1" else []
+        if len(p) == 2 and method == "PATCH":
+            i = self.gh[int(p[1])]
+            if "state" in body:
+                i["state"] = body["state"]
+            if "assignees" in body:
+                i["assignee"] = {"login": body["assignees"][0]} if body["assignees"] else None
+            return 200, i
+        return 404, {"message": "Not Found"}
+
+    def gitlab(self, method, u, body):
+        q = {k: v[-1] for k, v in parse_qs(u.query).items()}
+        path = u.path[len("/api/v4/"):]
+        if path == "user":
+            return 200, {"name": "GL Admin", "username": "gladmin"}
+        if path == "groups/55/epics/2":
+            return 200, {"iid": 2, "title": "Discovery", "state": "opened", "web_url": "https://gl.example/groups/acme/-/epics/2"}
+        if path == "users":
+            return 200, [{"id": 31, "name": "Ana Ruiz", "username": "ana"}] if "ana" in q.get("search", "").lower() else []
+        pre = "projects/acme%2Fshop/issues"
+        if not u.path.startswith("/api/v4/" + pre):
+            return 404, {"message": "404 Project Not Found"}
+        rest = path[len(pre):].strip("/").split("/") if path != pre else []
+        if not rest and method == "GET":
+            out = [i for i in self.gl.values() if "milestone" not in q or (i.get("milestone") or {}).get("title") == q["milestone"]]
+            return 200, out if q.get("page", "1") == "1" else []
+        if not rest and method == "POST":
+            n = max(self.gl) + 1
+            self.gl[n] = dict(iid=n, title=body["title"], state="opened", due_date=body.get("due_date"),
+                              web_url="https://gl.example/acme/shop/-/issues/%d" % n, labels=[])
+            return 201, self.gl[n]
+        n = int(rest[0])
+        if rest[1:] == ["links"] and method == "GET":
+            return 200, self.gl_links.get(n, [])
+        if rest[1:] == ["links"] and method == "POST":
+            self.gl_links.setdefault(n, []).append(dict(iid=int(body["target_issue_iid"]), link_type=body["link_type"],
+                                                        web_url="https://gl.example/%s/-/issues/%s" % (body["target_project_id"], body["target_issue_iid"])))
+            return 201, {}
+        if not rest[1:] and method == "PUT":
+            i = self.gl[n]
+            if "state_event" in body:
+                i["state"] = "closed" if body["state_event"] == "close" else "opened"
+            if "assignee_ids" in body:
+                i["assignee_ids"] = body["assignee_ids"]
+            if "due_date" in body:
+                i["due_date"] = body["due_date"]
+            return 200, i
+        return 404, {"message": "404 Not Found"}
+
+
+class GitTest(Base):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.git = FakeGit()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.git.close()
+        super().tearDownClass()
+
+    def setUp(self):
+        self.git.reset()
+        self.git.reqs.clear()
+
+    def setup_git(self, kind, **kw):
+        body = dict(enabled=True, base_url=self.git.url, token=TOKEN, allow_http=True, allow="acme")
+        body.update(kw)
+        code, j, _ = self.call("PUT", "/api/integrations/" + kind, body)
+        self.assertEqual(code, 200, j)
+        self.assertNotIn("token", j)
+        return j
+
+    def plan_for(self, kind, scope):
+        code, p, _ = self.call("POST", "/api/plans", {"name": kind, "data": {"title": kind, "sync": {"int": kind, "scope": scope}, "items": [
+            {"id": "o1", "type": "obj", "parent": None, "name": "O", "deps": []},
+            {"id": "f1", "type": "feat", "parent": "o1", "name": "F", "deps": []},
+            {"id": "t1", "type": "task", "parent": "f1", "name": "Cart", "key": "acme/shop#2", "status": "done", "owner": "", "deps": []},
+            {"id": "t7", "type": "task", "parent": "f1", "name": "Search", "key": "acme/shop#7", "status": "done", "owner": "Ana Ruiz",
+             "due": "2027-04-04", "deps": []},
+            {"id": "t9", "type": "task", "parent": "f1", "name": "Brand new", "key": "", "status": "todo", "deps": []}]}})
+        return p["id"]
+
+    def test_github_test_and_pull_maps_milestone_sub_issues_and_skips_pull_requests(self):
+        self.setup_git("github")
+        code, j, _ = self.call("POST", "/api/integrations/github/test")
+        self.assertEqual((j["ok"], j["message"]), (True, "Connected as octo-admin"))
+        pid = self.plan_for("github", "acme/shop milestone:v1.0")
+        code, st, _ = self.call("POST", "/api/plans/%s/sync" % pid)
+        self.assertEqual(code, 200, st)
+        by = {r["key"]: r for r in st["records"]}
+        self.assertEqual(sorted(by), ["acme/shop#1", "acme/shop#2", "acme/shop#3"])
+        self.assertEqual((by["acme/shop#1"]["type"], by["acme/shop#2"]["parent_key"], by["acme/shop#3"]["parent_key"]),
+                         ("Epic", "acme/shop#1", "acme/shop#1"))
+        self.assertEqual((by["acme/shop#2"]["status_category"], by["acme/shop#2"]["assignee"], by["acme/shop#3"]["status_category"],
+                          by["acme/shop#3"]["done"], by["acme/shop#2"]["release"], by["acme/shop#2"]["url"]),
+                         ("doing", "kim", "done", "2027-02-02", "v1.0", "https://gh.example/acme/shop/issues/2"))
+        self.assertIn("milestone=3", [r[1] for r in self.git.reqs if "/issues?" in r[1]][0])
+        code, st, _ = self.call("POST", "/api/plans/%s/sync" % self.plan_for("github", "acme/shop milestone:nope"))
+        self.assertEqual(code, 502)
+        self.assertIn("No milestone called nope", st["error"])
+
+    def test_github_read_only_then_write(self):
+        self.setup_git("github", can_write=False)
+        pid = self.plan_for("github", "acme/shop")
+        self.call("POST", "/api/plans/%s/sync" % pid)
+        self.assertEqual(self.call("POST", "/api/plans/%s/push" % pid, {"changes": [{"item_id": "t1", "key": "acme/shop#2", "status": "done"}]})[0], 403)
+        self.assertEqual(self.git.writes(), [])
+        self.setup_git("github", can_write=True, can_create=True, project="acme/shop")
+        code, j, _ = self.call("POST", "/api/plans/%s/push" % pid, {
+            "changes": [{"item_id": "t1", "key": "acme/shop#2", "status": "done", "assignee": "", "due": "2027-01-01"}], "create": [{"item_id": "t9"}]})
+        self.assertEqual(code, 200, j)
+        self.assertEqual((self.git.gh[2]["state"], self.git.gh[2]["assignee"]), ("closed", None))
+        self.assertEqual(j["created"][0]["key"], "acme/shop#6")
+        self.assertEqual([(r["field"], r["ok"]) for r in j["results"]], [("status", True), ("assignee", True), ("due", False)])
+        self.setup_git("github", can_write=False)
+
+    def test_gitlab_pull_maps_epics_links_and_due(self):
+        self.setup_git("gitlab")
+        code, j, _ = self.call("POST", "/api/integrations/gitlab/test")
+        self.assertEqual((j["ok"], j["message"]), (True, "Connected as GL Admin"))
+        pid = self.plan_for("gitlab", "acme/shop")
+        code, st, _ = self.call("POST", "/api/plans/%s/sync" % pid)
+        self.assertEqual(code, 200, st)
+        by = {r["key"]: r for r in st["records"]}
+        self.assertEqual(sorted(by), ["acme&2", "acme/shop#7", "acme/shop#8"])
+        r = by["acme/shop#7"]
+        self.assertEqual((r["status_category"], r["assignee"], r["due"], r["release"], r["parent_key"], r["blocks"]),
+                         ("doing", "Lee Park", "2027-03-01", "M1", "acme&2", ["acme/shop#8"]))
+        self.assertEqual((by["acme&2"]["type"], by["acme&2"]["title"], by["acme/shop#8"]["status_category"]), ("Epic", "Discovery", "done"))
+        self.assertTrue(all(r[2].get("Private-Token") == TOKEN or r[2].get("PRIVATE-TOKEN") == TOKEN for r in self.git.reqs))
+        self.assertEqual(st["owns"], ["name", "status", "owner", "due"])
+
+    def test_gitlab_write_path(self):
+        self.setup_git("gitlab", can_write=True, can_create=True, project="acme/shop")
+        pid = self.plan_for("gitlab", "acme/shop")
+        self.call("POST", "/api/plans/%s/sync" % pid)
+        code, j, _ = self.call("POST", "/api/plans/%s/push" % pid, {
+            "changes": [{"item_id": "t7", "key": "acme/shop#7", "status": "done", "assignee": "Ana Ruiz", "due": "2027-04-04",
+                         "blocks": ["acme/shop#8"]}], "create": [{"item_id": "t9"}]})
+        self.assertEqual(code, 200, j)
+        self.assertTrue(all(r["ok"] for r in j["results"]), j["results"])
+        i = self.git.gl[7]
+        self.assertEqual((i["state"], i["assignee_ids"], i["due_date"]), ("closed", [31], "2027-04-04"))
+        self.assertEqual(self.git.gl_links[7][-1]["iid"], 8)
+        self.assertEqual(j["created"][0]["key"], "acme/shop#9")
+        code, log, _ = self.call("GET", "/api/plans/%s/changes" % pid)
+        self.assertIn(("t7", "Sent to GitLab: Status", "Tester"), {(c["item_id"], c["field"], c["user"]) for c in log})
+        self.setup_git("gitlab", can_write=False)
+
+    def test_repositories_are_held_to_the_allow_list_and_paths_stay_inside(self):
+        self.setup_git("github", allow="acme/web, other")
+        for scope in ("acme/shop", "acme/web/../shop", "acme/./web", "acme/web?x=1", "acme/web#1", "acme%2Fshop/x"):
+            code, st, _ = self.call("POST", "/api/plans/%s/sync" % self.plan_for("github", scope))
+            self.assertIn(code, (400, 502), (scope, st))
+        self.setup_git("github", allow="ACME")
+        self.assertEqual(self.call("POST", "/api/plans/%s/sync" % self.plan_for("github", "acme/shop"))[0], 200)
+        self.setup_git("github", allow="acm")
+        self.assertNotEqual(self.call("POST", "/api/plans/%s/sync" % self.plan_for("github", "acme/shop"))[0], 200)
+        self.assertFalse([r for r in self.git.reqs if ".." in r[1] or "/acme/web" in r[1]])
+
+
 class AdminTokenTest(Base):
     def test_integrations_need_an_admin_token_to_start(self):
         import subprocess

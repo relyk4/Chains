@@ -20,32 +20,34 @@ const INTIV=[[0,'Off: only when you press Sync now'],[5,'Every 5 minutes'],[15,'
 // A module's state as one chip: Off, Read only or Can write.
 const intChip=p=>!p.enabled?'<span class="chip">Off</span>':p.can_write?`<span class="chip late">${icn('alert')}Can write</span>`:`<span class="chip ok">${icn('check')}Read only</span>`;
 // A card: its head (name, chip, On switch); while off, nothing else, though every value stays saved on the server.
-// Deployment tabs (Cloud | Data Center/Server) show only that deployment's fields; Save sends only the visible ones.
+// Deployment tabs (cloud | on-premises) show only that deployment's fields; Save sends only the visible ones. A cloud
+// with a fixed API address (GitHub.com, GitLab.com) shows it read only; Jira Cloud's site address is typed.
 function intCard(p,locked){
- const d=locked?' disabled':'',v=k=>esc(p[k]??''),t=p.tested,m=intMsg[p.kind],on=p.enabled||!!intOn[p.kind],dep=p.deployment;
+ const d=locked?' disabled':'',v=k=>esc(p[k]??''),t=p.tested,m=intMsg[p.kind],on=p.enabled||!!intOn[p.kind],dep=p.deployment,h=p.hints||{},jira=p.fields.includes('email');
  const tf=(k,l,ph,ty='text')=>`<label class="field">${l}<input data-ik="${k}" type="${ty}" value="${v(k)}" placeholder="${esc(ph)}" autocomplete="off"${d}></label>`;
  const hd=`<div class="icard-hd"><h4>${esc(p.label)}</h4>${intChip(p)}<span class="grow"></span>${checkRow('ckf icard-on',`data-ion aria-label="Turn on ${esc(p.label)}"${on?' checked':''}${d}`,'<span>On</span>')}</div>`;
  if(!on)return `<div class="icard off" data-int="${esc(p.kind)}">${hd}${m?`<p class="hint ferr" role="status">${esc(m)}</p>`:''}</div>`;
- const pane=(k,h)=>`<div data-pane="${k}"${dep===k?'':' hidden'}>${h}</div>`;
- const tok=(l,say)=>`<label class="field">${l}<input data-ik="token" type="password" value="" placeholder="${p.has_token?'Saved. Type a new one to replace it':'Paste a token'}" autocomplete="new-password"${d}></label><p class="hint">${p.has_token?`${icn('check')}A token is saved on the server. `:''}Kept on the server, never shown again. ${say}</p>`;
+ const pane=(k,x)=>`<div data-pane="${k}"${dep===k?'':' hidden'}>${x}</div>`;
+ const tok=(l,say)=>`<label class="field">${esc(l)}<input data-ik="token" type="password" value="" placeholder="${p.has_token?'Saved. Type a new one to replace it':'Paste a token'}" autocomplete="new-password"${d}></label><p class="hint">${p.has_token?`${icn('check')}A token is saved on the server. `:''}Kept on the server, never shown again. ${esc(say)}</p>`;
  const moved='There is no default. Moving it to another host forgets the saved token.';
+ const cloud=p.cloud_base?`<label class="field">API address<input type="url" value="${esc(p.cloud_base)}" readonly></label><p class="hint">${esc(h.cloud_say)}</p>`
+  :`${tf('base_url','Site URL',h.cloud_url,'url')}<p class="hint">${esc(h.cloud_say)} ${moved}</p>${tf('email','Email','name@example.com','email')}`;
  return `<div class="icard" data-int="${esc(p.kind)}">${hd}
  <div class="icard-dep">${segHtml(`${esc(p.label)} deployment`,'idep',p.deployments,dep)}</div>
- ${pane('cloud',`${tf('base_url','Site URL','https://your-site.atlassian.net','url')}<p class="hint">Your Jira Cloud site's https:// address. ${moved}</p>
-  ${tf('email','Email','name@example.com','email')}${tok('API token','An Atlassian API token made by the account with that email.')}`)}
- ${pane('server',`${tf('base_url','Base URL','https://jira.example.mil','url')}<p class="hint">Your Jira's own https:// address. ${moved}</p>
-  ${tok('Personal access token','A Data Center or Server personal access token.')}
+ ${pane('cloud',cloud+tok(h.cloud_token_label,h.cloud_token))}
+ ${pane('server',`${tf('base_url','Base URL',h.base_url,'url')}<p class="hint">${esc(h.base_say)} ${moved}</p>
+  ${tok(h.token_label,h.token)}
   ${tf('ca_file','CA bundle on the server','/etc/pki/tls/certs/agency-ca.pem')}<p class="hint">A PEM file on the server's disk, for an in-house certificate authority.</p>
   ${checkRow('ckf',`data-ik="insecure"${p.insecure?' checked':''}${d}`,'<span>Allow self-signed certificates<span class="hint">Skips certificate checks for this server. Only for test setups.</span></span>')}
   ${checkRow('ckf',`data-ik="allow_http"${p.allow_http?' checked':''}${d}`,'<span>Allow plain http:// addresses<span class="hint">Sends the token unencrypted. Only for test setups.</span></span>')}`)}
  <label class="field">Check for changes<select data-ik="interval"${d}>${INTIV.map(([n,l])=>`<option value="${n}"${p.interval===n?' selected':''}>${l}</option>`).join('')}</select></label><p class="hint">The server checks; open plans pick up what changed within a minute.</p>
- ${tf('allow','Projects plans may follow','PLAT, OPS')}<p class="hint">Project keys, separated by commas. Plans only see and change issues in these projects, whatever they type in <i>Live sync</i>. Empty: nothing syncs.</p>
- <details class="more"><summary>${icn('chev-right','cv')}Fields and new issues</summary>
-  <div class="two">${tf('start_field','Start date field','customfield_10015')}${tf('epic_field','Epic link field (Data Center)','customfield_10014')}</div><p class="hint">Jira keeps start dates and old-style epic links in custom fields; leave blank to skip.</p>
-  <div class="two">${tf('project','Project key for new issues','PLAT')}${tf('issue_type','Issue type for new issues','Task')}</div>
+ ${tf('allow',h.allow_label,h.allow)}<p class="hint">${esc(h.allow_say)} Plans only see and change issues there, whatever they type in <i>Live sync</i>. Empty: nothing syncs.</p>
+ <details class="more"><summary>${icn('chev-right','cv')}${jira?'Fields and new issues':'New issues'}</summary>
+  ${jira?`<div class="two">${tf('start_field','Start date field','customfield_10015')}${tf('epic_field','Epic link field (Data Center)','customfield_10014')}</div><p class="hint">Jira keeps start dates and old-style epic links in custom fields; leave blank to skip.</p>
+  <div class="two">${tf('project','Project key for new issues',h.project)}${tf('issue_type','Issue type for new issues','Task')}</div>`:tf('project','Where new issues go',h.project)}
  </details>
  <h5>Permissions</h5>
- ${checkRow('ckf',`data-ik="can_write"${p.can_write?' checked':''}${d}`,`<span>Allow writing back to ${esc(p.label)}<span class="hint">Off: plans only read. On: <i>Send changes</i> updates status, assignee, due date and Blocks links of issues that have a key. Each send is in History with who sent it.</span></span>`)}
+ ${checkRow('ckf',`data-ik="can_write"${p.can_write?' checked':''}${d}`,`<span>Allow writing back to ${esc(p.label)}<span class="hint">Off: plans only read. On: <i>Send changes</i> updates ${p.kind==='github'?'open or closed and assignee':'status, assignee, due date and Blocks links'} of issues that have a key. Each send is in History with who sent it.</span></span>`)}
  ${checkRow('ckf',`data-ik="can_create"${p.can_create?' checked':''}${d||(p.can_write?'':' disabled')}`,`<span>Also create issues for new tasks<span class="hint">Tasks without a ticket key become new issues in the project above.</span></span>`)}
  <div class="btns"><button class="btn pri" data-ia="save"${d}>Save</button><button class="btn" data-ia="test"${p.enabled?'':' disabled'}>Test connection</button></div>
  <p class="hint" role="status">${m?esc(m):t?`${t.ok?icn('check'):icn('alert')}${esc(t.message)} (${esc(ago(t.ts))})`:''}</p>
@@ -60,9 +62,9 @@ function intLockHtml(locked){
 }
 function intRender(){
  const b=$('#ap-intb');if(!b)return;
- if(Store.mode!=='server'){b.innerHTML='<p class="hint">Integrations need the Relyk Chains server: this page is open from disk or without it, so nothing here can reach Jira. Run <code>server.py --integrations</code> and open the page from it.</p>';return}
+ if(Store.mode!=='server'){b.innerHTML='<p class="hint">Integrations need the Relyk Chains server: this page is open from disk or without it, so nothing here can reach a tracker. Run <code>server.py --integrations</code> and open the page from it.</p>';return}
  if(!INTG){b.innerHTML='<p class="hint">Loading…</p>';return}
- if(!INTG.enabled){b.innerHTML='<p class="hint">Integrations are off on this server, so it makes no calls to any other system. An administrator can turn them on by starting the server with <code>--integrations</code> (or <code>PLANNER_INTEGRATIONS=1</code>) and an admin token. Then Jira can be set up here.</p>';return}
+ if(!INTG.enabled){b.innerHTML='<p class="hint">Integrations are off on this server, so it makes no calls to any other system. An administrator can turn them on by starting the server with <code>--integrations</code> (or <code>PLANNER_INTEGRATIONS=1</code>) and an admin token. Then Jira, GitHub and GitLab can be set up here.</p>';return}
  const locked=INTG.admin&&!INTG.admin_ok;
  b.innerHTML=`${INTG.admin?intLockHtml(locked):''}
  <p class="hint">Plans can follow issues in your trackers. The server makes every call and keeps the tokens. Everything starts read only, and a tracker that is off gets no calls; its settings stay saved.</p>${INTG.items.map(p=>intCard(p,locked)).join('')}`;
@@ -211,7 +213,7 @@ $('#syd-go').onclick=async()=>{
 // Plan settings > Live sync.
 function syncSet(){
  const h='<h3>Live sync</h3>';
- if(Store.mode!=='server')return h+'<p class="hint">Following Jira issues needs the Relyk Chains server. This page is open from disk, so the plan stays as it is.</p>';
+ if(Store.mode!=='server')return h+'<p class="hint">Following issues from a tracker needs the Relyk Chains server. This page is open from disk, so the plan stays as it is.</p>';
  if(!INTG)return h+'<p class="hint">Loading…</p>';
  if(!INTG.enabled)return h+'<p class="hint">Integrations are off on this server. <button class="lnk inl" data-appset>Settings</button> &gt; <i>Integrations</i> says how to turn them on.</p>';
  const ln=S.sync||{},on=INTG.items.filter(p=>p.enabled||p.kind===ln.int),p=INTG.items.find(x=>x.kind===ln.int),st=syncSt&&syncSt.int===ln.int&&syncSt.scope===ln.scope?syncSt:null;

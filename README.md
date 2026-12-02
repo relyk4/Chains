@@ -168,7 +168,7 @@ Jira can't hold some of the plan. Those parts are written as follows:
 
 ## Integrations
 
-A plan can follow issues in Jira and stay in step with them. This is the one
+A plan can follow issues in Jira, GitHub or GitLab and stay in step with them. This is the one
 feature that talks to another system, so it is **off until an administrator
 turns it on**:
 
@@ -224,6 +224,23 @@ python3 server.py --integrations --integrations-admin-token 'pick-a-long-secret'
 - Issues map the same way as a Jira CSV import: initiatives become objectives,
   epics features, other issues tasks (sub-tasks join their parent's feature),
   Fix Version the release, *Blocks* an FS link.
+- **GitHub** (github.com or Enterprise Server; base URL is the API address,
+  such as `https://github.example.mil/api/v3`): scope `owner/repo`, optionally
+  `milestone:Title`. Keys look like `acme/shop#12`. The milestone becomes the
+  release, an issue with sub-issues becomes a feature over them, closed is
+  Done and an open issue with an "in progress" label is In progress. Sending
+  can open or close an issue and set its assignee (a GitHub login); GitHub has
+  no due dates, and Blocks links aren't sent.
+- **GitLab** (self-managed or gitlab.com; token sent as `PRIVATE-TOKEN`):
+  scope `group/project`, optionally `milestone:Title`. Keys look like
+  `acme/shop#12`, epics `acme&2`. Epics (GitLab Premium) become features,
+  "blocks" issue links FS links, the milestone the release, the due date the
+  due date. Sending sets open or closed, assignee, due date and adds "blocks"
+  links.
+- For GitHub and GitLab the allow-list holds `owner/repo` (or `group/project`)
+  entries, or an owner or group on its own to allow everything under it
+  (`acme` allows `acme/shop` and `acme/tools/cli`, not `acme-labs/x`). Paths
+  with `.` or `..` segments or `?`, `#` or `%` are refused.
 
 **Who can change it.** There are no logins, so integrations require an admin
 token: `--integrations` without `--integrations-admin-token` (or

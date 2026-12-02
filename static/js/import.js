@@ -129,7 +129,8 @@ function buildImport(src){
   const seen=new Set(),st=[src];while(st.length){const n=st.pop();if(!n||seen.has(n.id))continue;seen.add(n.id);if(tg.has(n.id))return true;
    for(const l of n.deps)st.push(byId[l.id]);const f=n.type==='task'&&byId[n.parent];if(f)for(const l of f.deps)st.push(byId[l.id])}
   return false};
- const find=s=>{const mm=s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i);if(!mm)return null;const k=mm[1].toLowerCase(),ri=k in rowBy?rowBy[k]:/^\d+$/.test(k)?+k-1:-1;return {it:rowItem[ri],ty:(mm[2]||'FS').toUpperCase()}};
+ // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too.
+ const find=s=>{const w=s.trim().toLowerCase();if(w in rowBy)return {it:rowItem[rowBy[w]],ty:'FS'};const mm=s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i);if(!mm)return null;const k=mm[1].toLowerCase(),ri=k in rowBy?rowBy[k]:/^\d+$/.test(k)?+k-1:-1;return {it:rowItem[ri],ty:(mm[2]||'FS').toUpperCase()}};
  const add=(to,from,type)=>{if(!to||!from||to===from||to.type==='obj'||!['task','ms','ext'].includes(from.type)){miss++;return}if(to.deps.some(d=>d.id===from.id))return;if(loops(from,to)){miss++;return}to.deps.push(link(from.id,type));nl++};
  const toks=(r,f)=>val(r,f).split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);
  rows.forEach((r,ri)=>{const it=rowItem[ri];if(!it)return;
