@@ -640,7 +640,7 @@ class GitTest(Base):
         self.git.reqs.clear()
 
     def setup_git(self, kind, **kw):
-        body = dict(enabled=True, base_url=self.git.url, token=TOKEN, allow_http=True, allow="acme")
+        body = dict(enabled=True, deployment="server", base_url=self.git.url, token=TOKEN, allow_http=True, allow="acme")
         body.update(kw)
         code, j, _ = self.call("PUT", "/api/integrations/" + kind, body)
         self.assertEqual(code, 200, j)
@@ -745,6 +745,26 @@ class GitTest(Base):
         self.assertIn("allows now", j["error"])
         self.assertEqual(self.git.writes(), [])
         self.setup_git("gitlab", can_write=False)
+
+    def test_github_com_and_gitlab_com_use_their_fixed_address_and_refuse_on_premises_options(self):
+        for kind, base, label in (("github", "https://api.github.com", "GitHub.com"), ("gitlab", "https://gitlab.com", "GitLab.com")):
+            self.setup_git(kind, insecure=True)
+            code, j, _ = self.call("PUT", "/api/integrations/" + kind, {"deployment": "cloud", "allow_http": True})
+            self.assertEqual(code, 400)
+            self.assertIn("%s always uses checked https" % label, j["error"])
+            # The fixed address isn't the saved one, so the saved token stays behind; the on-premises values are kept.
+            code, j, _ = self.call("PUT", "/api/integrations/" + kind, {"deployment": "cloud", "base_url": "https://elsewhere.example"})
+            self.assertEqual((code, j["deployment"], j["cloud_base"], j["has_token"]), (200, "cloud", base, False), j)
+            self.assertEqual((j["base_url"], j["insecure"], j["allow_http"]), ("https://elsewhere.example", True, True))
+            self.assertEqual([d[1] for d in j["deployments"]][0], label)
+            # Older settings pointing at the cloud address pick the cloud tab.
+            con = sqlite3.connect(os.path.join(self.tmp, "planner.db"))
+            with con:
+                con.execute("UPDATE integrations SET cfg=? WHERE id=?", (json.dumps({"base_url": base + "/"}), kind))
+            con.close()
+            self.assertEqual({i["kind"]: i for i in self.call("GET", "/api/integrations")[1]["items"]}[kind]["deployment"], "cloud")
+            self.assertEqual(self.setup_git(kind)["deployment"], "server")
+        self.assertEqual(self.git.reqs, [])
 
 
 class AdminTokenTest(Base):
