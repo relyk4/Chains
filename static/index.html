@@ -83,10 +83,10 @@
   <button class="btn quiet" id="hist-btn" aria-label="History" title="Change log and saved versions"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span class="bl">History</span></button>
   <button class="btn quiet icon" id="more-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="more" aria-label="More" title="More: plan settings, copy, download, archive"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></button>
   <div class="menu" id="more" hidden role="menu" aria-label="More">
-   <p class="fh" aria-hidden="true">This plan</p>
-   <button data-m="plan" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>Plan settings<span class="msub">For everyone: status date, IDs, links, layout</span></button><hr>
+   <button data-m="plan" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>Plan settings</button>
    <button data-m="dup" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg>Duplicate plan</button>
-   <button data-m="json" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download plan (JSON)</button><button data-m="csv" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download CSV</button><button data-m="jira" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download for Jira (CSV)</button><hr>
+   <p class="fh" aria-hidden="true">Download</p>
+   <button data-m="json" role="menuitem" tabindex="-1" aria-label="Download plan file (JSON)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Plan file (JSON)</button><button data-m="csv" role="menuitem" tabindex="-1" aria-label="Download CSV"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>CSV</button><button data-m="jira" role="menuitem" tabindex="-1" aria-label="Download for Jira (CSV)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>For Jira (CSV)</button><hr>
    <button data-m="arch" role="menuitem" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-archive"/></svg>Archive plan</button>
   </div>
  </header>
@@ -100,10 +100,10 @@
   <span class="tsep"></span>
   <button class="btn quiet" id="flt-btn" aria-haspopup="true" aria-expanded="false" aria-pressed="false" aria-controls="flt"><svg class="ico" aria-hidden="true"><use href="#i-filter"/></svg>Filter<svg class="ico cv" aria-hidden="true"><use href="#i-chev-down"/></svg></button><div class="menu fl" id="flt" hidden tabindex="-1" aria-label="Filter by status"></div>
   <button class="btn quiet" id="vw-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="vwl"><svg class="ico" aria-hidden="true"><use href="#i-view"/></svg>View<svg class="ico cv" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
-  <div class="menu" id="vwl" hidden role="menu" aria-label="View options"><button id="exp" role="menuitem" tabindex="-1">Expand all</button><button id="col" role="menuitem" tabindex="-1">Collapse features</button><hr><button class="vck" id="crit" role="menuitemcheckbox" aria-checked="false" tabindex="-1">Critical path</button><button class="vck" id="tags" role="menuitemcheckbox" aria-checked="false" tabindex="-1">Link tags<kbd class="vkb">T</kbd></button><button id="unnudge" role="menuitem" tabindex="-1">Reset line positions</button><hr><button id="vw-find" role="menuitem" tabindex="-1">Find an item<kbd class="vkb">Ctrl K</kbd></button></div>
+  <div class="menu" id="vwl" hidden role="menu" aria-label="View options"><p class="fh" aria-hidden="true">Rows</p><button id="exp" role="menuitem" tabindex="-1">Expand all</button><button id="col" role="menuitem" tabindex="-1">Collapse features</button><p class="fh" aria-hidden="true">Lines</p><button class="vck" id="crit" role="menuitemcheckbox" aria-checked="false" tabindex="-1">Critical path</button><button class="vck" id="tags" role="menuitemcheckbox" aria-checked="false" tabindex="-1">Link tags<kbd class="vkb">T</kbd></button><button id="unnudge" role="menuitem" tabindex="-1">Reset line positions</button><hr><button id="vw-find" role="menuitem" tabindex="-1">Find an item<kbd class="vkb">Ctrl K</kbd></button></div>
   <span class="tsep"></span>
   <button class="btn quiet" id="add-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="add"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add<svg class="ico cv" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
-  <div class="menu" id="add" hidden role="menu" aria-label="Add to plan"><button data-add="obj" role="menuitem" tabindex="-1">Objective</button><button data-add="feat" role="menuitem" tabindex="-1">Feature<span class="msub"></span></button><button data-add="task" role="menuitem" tabindex="-1">Task<span class="msub"></span></button><button data-add="ms" role="menuitem" tabindex="-1">Milestone</button><button data-add="ext" role="menuitem" tabindex="-1">External dependency</button><button data-add="rel" role="menuitem" tabindex="-1">Release</button></div>
+  <div class="menu" id="add" hidden role="menu" aria-label="Add to plan"><p class="fh" aria-hidden="true">Work</p><button data-add="obj" role="menuitem" tabindex="-1">Objective</button><button data-add="feat" role="menuitem" tabindex="-1">Feature<span class="msub"></span></button><button data-add="task" role="menuitem" tabindex="-1">Task<span class="msub"></span></button><p class="fh" aria-hidden="true">Checkpoints</p><button data-add="ms" role="menuitem" tabindex="-1">Milestone</button><button data-add="ext" role="menuitem" tabindex="-1">External dependency</button><button data-add="rel" role="menuitem" tabindex="-1">Release</button></div>
   <button class="btn quiet icon" id="undo" aria-label="Undo" title="Undo (Ctrl Z)"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
   <div class="zm"><div class="seg" role="group" aria-label="Map zoom"><button id="zm-out" aria-label="Zoom out" title="Zoom out. Or hold Ctrl or Cmd and scroll over the map, or pinch."><svg class="ico" aria-hidden="true"><use href="#i-zoom-out"/></svg></button><button id="zm-0" title="Map zoom. Click to reset to 100%">100%</button><button id="zm-in" aria-label="Zoom in" title="Zoom in. Or hold Ctrl or Cmd and scroll over the map, or pinch."><svg class="ico" aria-hidden="true"><use href="#i-zoom-in"/></svg></button></div><span class="tsep"></span><button class="btn quiet icon" id="lgd-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="lgd" aria-label="Legend" title="Legend: what each colour, shape and tag means"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg></button><button class="btn quiet icon" id="fs-btn" aria-pressed="false" aria-label="Full screen" title="Full screen: hide the sidebar and header. Esc exits."><svg class="ico fs-on" aria-hidden="true"><use href="#i-maximize"/></svg><svg class="ico fs-off" aria-hidden="true"><use href="#i-minimize"/></svg></button></div>
  </div>
@@ -242,23 +242,33 @@
  <div id="impmap"></div>
  <div class="btns"><button class="btn pri" id="impgo" disabled>Import</button><button class="btn" id="impclose">Cancel</button></div>
 </div></div>
-<!-- App settings (decision 34): the viewer's own preferences, kept in this browser, plus where plans are stored. Plan settings are per plan, in More. -->
-<div id="apd" class="ov" hidden><div class="dlg aps" role="dialog" aria-modal="true" aria-labelledby="aph">
- <div class="aps-hd"><h2 id="aph">Settings</h2><button class="btn icon" id="ap-x" aria-label="Close settings" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
- <p class="aps-say">Yours, in this browser. They don't change any plan or what anyone else sees. Settings for the open plan are under <b>More</b> &gt; <b>Plan settings</b>.</p>
- <section><h3>You</h3>
-  <label class="field">Your name<input id="ap-me" placeholder="Shown in history" autocomplete="name"></label><p class="hint">Shown next to your changes in History.</p></section>
- <section><h3 id="ap-thm-l">Theme</h3>
-  <div class="seg thm" role="group" aria-labelledby="ap-thm-l"><button data-thm="system"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>System</button><button data-thm="light"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Light</button><button data-thm="dark"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg>Dark</button></div><p class="hint">System follows your computer's light or dark setting.</p></section>
- <section><h3>Map</h3>
-  <label class="ckf"><input type="checkbox" id="ap-tags"><span>Show link tags<span class="hint">Letter every line with its type and lag. Same as <b>View</b> &gt; <b>Link tags</b> or T.</span></span></label>
-  <label class="ckf"><input type="checkbox" id="ap-edmore"><span>Open <i>More options</i> in the editor<span class="hint">Show the link override, pinned step and <i>Show under</i> fields without a click.</span></span></label>
-  <div class="btns"><button class="btn" id="ap-lay">Reset sizes and zoom</button></div><p class="hint">Puts the side panel widths, the Work breakdown column, step widths you set with Shift+drag, the timeline height and the map zoom back to their defaults.</p></section>
- <section><h3>Plans</h3><div id="ap-conn" class="conn"></div><p class="hint" id="ap-store"></p>
-  <div class="btns"><button class="btn" id="ap-backup"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download backup of every plan</button><button class="btn" id="ap-sample"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New sample plan</button></div>
-  <p class="hint">A backup restores with <b>Import</b>. The sample plan uses every feature, to show how everything works.</p></section>
- <section id="ap-int"><h3>Integrations</h3><div id="ap-intb"></div></section>
- <div class="btns"><button class="btn pri" id="ap-done">Done</button></div>
+<!-- App settings (decisions 34, 40): the viewer's own preferences, kept in this browser, plus where plans are stored, one
+     section at a time from the list on the left (tabs along the top on phones). Plan settings are per plan, in More. -->
+<div id="apd" class="ov" hidden><div class="dlg aps" role="dialog" aria-modal="true" aria-labelledby="aph" aria-describedby="aps-say">
+ <div class="aps-hd"><h2 id="aph">Settings</h2><p class="aps-say" id="aps-say">Yours, in this browser. Plan settings are in <b>More</b>.</p><button class="btn icon" id="ap-x" aria-label="Close settings" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+ <div class="aps-bd">
+ <div class="aps-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+  <button role="tab" id="ap-tab-gen" data-aps="gen" aria-controls="ap-gen" aria-selected="true"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>General</button>
+  <button role="tab" id="ap-tab-map" data-aps="map" aria-controls="ap-map" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg>Map</button>
+  <button role="tab" id="ap-tab-plans" data-aps="plans" aria-controls="ap-plans" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-server"/></svg>Plans and storage</button>
+  <button role="tab" id="ap-tab-int" data-aps="int" aria-controls="ap-int" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg>Integrations</button>
+ </div>
+ <section class="aps-pn" id="ap-gen" role="tabpanel" aria-labelledby="ap-tab-gen" tabindex="0">
+  <div class="aprow"><label for="ap-me">Your name</label><input id="ap-me" placeholder="Shown in History" autocomplete="name"></div>
+  <div class="aprow"><span id="ap-thm-l">Theme</span><div class="seg thm" role="group" aria-labelledby="ap-thm-l"><button data-thm="system"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>System</button><button data-thm="light"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Light</button><button data-thm="dark"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg>Dark</button></div></div>
+ </section>
+ <section class="aps-pn" id="ap-map" role="tabpanel" aria-labelledby="ap-tab-map" tabindex="0" hidden>
+  <div class="aprow"><span>Link tags</span><label class="ckf"><input type="checkbox" id="ap-tags"><span>Label every line with its type and lag<kbd class="vkb">T</kbd></span></label></div>
+  <div class="aprow"><span>Editor</span><label class="ckf"><input type="checkbox" id="ap-edmore"><span>Start with <i>More options</i> open</span></label></div>
+  <div class="apacts"><button class="btn" id="ap-lay" aria-describedby="ap-lay-h">Reset sizes and zoom</button><p class="hint" id="ap-lay-h">Panel, column, step and timeline sizes, and the map zoom.</p></div>
+ </section>
+ <section class="aps-pn" id="ap-plans" role="tabpanel" aria-labelledby="ap-tab-plans" tabindex="0" hidden>
+  <div class="aprow"><span>Stored</span><div><div id="ap-conn" class="conn"></div><p class="hint" id="ap-store"></p></div></div>
+  <div class="apacts"><button class="btn" id="ap-backup"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Back up every plan</button><button class="btn" id="ap-sample"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New sample plan</button><p class="hint">Restore a backup with <b>Import</b>. The sample uses every feature.</p></div>
+ </section>
+ <section class="aps-pn" id="ap-int" role="tabpanel" aria-labelledby="ap-tab-int" tabindex="0" hidden><div id="ap-intb"></div></section>
+ </div>
+ <div class="btns aps-ft"><button class="btn pri" id="ap-done">Done</button></div>
 </div></div>
 <div id="cfd" class="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cfh"><h2 id="cfh">This plan changed somewhere else</h2><p id="cft"></p><p>Load the saved copy to see their changes (your unsaved edits are dropped), or keep yours and save over it. Either way, both copies stay in the version history.</p><div class="btns"><button class="btn pri" id="cf-load">Load saved copy</button><button class="btn" id="cf-keep">Keep mine and save</button></div></div></div>
 <div id="vdl" class="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="vdh"><h2 id="vdh">Save a named version</h2><p>Name this point so you can find it in History and restore it later.</p><label class="field">Version name<input id="vdn" placeholder="e.g. Baseline after PI planning"></label><div class="btns"><button class="btn pri" id="vd-save">Save version</button><button class="btn" id="vd-close">Cancel</button></div></div></div>

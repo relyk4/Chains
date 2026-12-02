@@ -198,6 +198,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .btns,.acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s3)}
 .acts{margin-top:var(--s6);padding-top:var(--s4);border-top:1px solid var(--line)}
 .acts .danger{margin-left:auto}
+.panel .acts .btn{padding:0 var(--s3)}
 .btns .muted{margin:0;font-size:var(--t-sm)}
 
 /* Chip: a small rounded label. Modifiers: .rel (a release or team on a map row), .dir (Upstream/Downstream/Needed on the
@@ -264,7 +265,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .srch{position:relative;display:block}
 .srch>.ico{position:absolute;left:var(--s3);top:50%;transform:translateY(-50%);font-size:var(--ico-sm);color:var(--mute);pointer-events:none}
 .srch>input{padding-left:calc(var(--s3) + var(--ico-sm) + var(--s2))}
-.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--s3)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
 @container (min-width:680px){.w2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--s3)}.w2>.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Callout: .info is a state summary box (.blocked red, .ready yellow); .info.warn a red-ruled warning. */
@@ -423,33 +424,62 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .conn{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);color:var(--mute)}
 .conn .ico{color:var(--ok)}
 .conn.off .ico{color:var(--late)}
-/* Settings dialog (#apd): app scope, so a dialog over everything rather than a plan's side panel. Sections are ruled
-   groups; .ckf is a checkbox field: the box, then its label with a hint under it. */
-.dlg.aps{width:min(520px,100%);padding-top:var(--s3)}
-.aps-hd{display:flex;align-items:center;justify-content:space-between;margin-right:calc(-1*var(--s3))}
+/* Settings dialog (#apd): app scope, so a dialog over everything rather than a plan's side panel. A section list on the
+   left (.aps-nav, a vertical tab list) shows one section (.aps-pn) at a time; phones put the list in a row on top.
+   Inside a section, .aprow is a label column and its control, and .apacts the section's actions at its foot. The box
+   keeps one height so switching sections doesn't jump. .ckf is a checkbox field: the box, then its label with a hint. */
+.dlg.aps{display:flex;flex-direction:column;width:min(780px,100%);height:min(640px,90vh);padding:0;overflow:hidden}
+.aps-hd{display:flex;align-items:baseline;gap:var(--s4);padding:var(--s4) var(--s3) var(--s4) var(--s6);border-bottom:1px solid var(--line)}
 .aps-hd h2{margin:0;font-size:var(--t-xl)}
-.aps-say{margin:0 0 var(--s2);color:var(--mute)}
-.aps section{padding:var(--s4) 0;border-top:1px solid var(--line)}
-.aps section:first-of-type{margin-top:var(--s3)}
-.aps h3{margin:0 0 var(--s2);font-size:var(--t-xs);font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.aps section>.field:first-child{margin-top:0}
-.aps .seg.thm{max-width:320px}
-.aps>.btns{justify-content:flex-end;margin-top:0;padding-top:var(--s4);border-top:1px solid var(--line)}
+.aps-say{flex:1;margin:0;font-size:var(--t-sm);color:var(--mute)}
+.aps-hd .btn.icon{align-self:center}
+.aps-bd{flex:1;display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0}
+.aps-nav{display:flex;flex-direction:column;gap:1px;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--pane)}
+.aps-nav>button{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:0 var(--s3);border:0;border-radius:var(--r-md);background:none;color:var(--mute);font-size:var(--t-md);font-weight:600;text-align:left;white-space:nowrap;cursor:pointer}
+.aps-nav>button:hover{background:var(--hover);color:var(--ink)}
+.aps-nav>button[aria-selected=true]{background:var(--accentbg);color:var(--ink)}
+.aps-nav>button[aria-selected=true]>.ico{color:var(--accent)}
+.aps-nav>button:focus-visible{outline-offset:-2px}
+.aps-pn{overflow:auto;padding:var(--s5) var(--s6) var(--s6)}
+.aps-pn:focus-visible{outline-offset:-2px}
+.aprow{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:var(--s4);min-height:var(--ctl);padding:var(--s3) 0}
+.aprow+.aprow{border-top:1px solid var(--line)}
+.aprow>:first-child{font-size:var(--t-sm);font-weight:600;color:var(--mute)}
+.aprow:has(.hint)>:first-child{align-self:start;padding-top:var(--s1)}
+.aprow .ckf{margin:0;font-weight:400}
+.aprow .hint{margin:var(--s1) 0 0}
+.aps .seg.thm{justify-self:start}
+.apacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
+.apacts>.hint{flex-basis:100%;margin:0}
+.aps-ft{justify-content:flex-end;margin:0;padding:var(--s3) var(--s6);border-top:1px solid var(--line)}
 .ckf{display:flex;align-items:flex-start;gap:var(--s3);margin-top:var(--s3);font-size:var(--t-md);font-weight:600;cursor:pointer}
 .ckf>input{margin-top:3px}
 .ckf .hint{display:block;margin-top:var(--s1);font-weight:400}
-/* Settings > Integrations: one card per tracker (.icard), its name, Off / Read only / Can write chip and On switch in
-   the head; an off card is only its head. .icard-dep holds the deployment tabs. .ilock: the locked/unlocked box. */
-.icard{margin-top:var(--s4);padding:var(--s3) var(--s4) var(--s4);border:1px solid var(--line);border-radius:var(--r-md)}
-.icard-hd{display:flex;align-items:center;gap:var(--s3)}
-.icard-hd h4{margin:0;font-size:var(--t-lg)}
-.icard h5{margin:var(--s4) 0 0;font-size:var(--t-sm);color:var(--mute)}
-.icard .more{margin-top:var(--s3)}
-.icard.off{padding-bottom:var(--s3)}
-.icard-on{margin-top:0;align-items:center}
-.icard-on>input{margin-top:0}
+.ckf .vkb{margin-left:var(--s2)}
+/* Settings > Integrations: one card per tracker (.icard) with a single head row (name, Off / Read only / Can write chip,
+   switch); an off card is only its head. .icard-dep holds the deployment tabs; .icard-f lays fields out two to a row
+   (.ifw spans both). .ilock: the locked or unlocked bar above the cards. */
+.icard{margin-top:var(--s3);padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r-md)}
+.icard:not(.off){padding-bottom:var(--s4)}
+.icard-hd{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm)}
+.icard-hd h4{margin:0;font-size:var(--t-md)}
+.icard h5{margin:var(--s5) 0 0;font-size:var(--t-xs);font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.icard .more{margin-top:var(--s4)}
 .icard-dep{margin-top:var(--s3)}
-.ilock .icard-hd h4{font-size:var(--t-md)}
+.icard-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--s4);align-items:start}
+.icard-f[hidden]{display:none}
+.icard-f .ifw{grid-column:1/-1}
+.icard-f .hint{margin:var(--s1) 0 0}
+.icard .btns>.hint{margin:0}
+.ilock{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-bottom:var(--s3);padding:var(--s2) var(--s3);background:var(--pane);border-radius:var(--r-md)}
+.ilock-t{flex:1 1 220px;font-size:var(--t-sm);color:var(--mute)}
+.ilock>input{flex:0 1 180px;width:auto;min-height:var(--ctl-sm)}
+.ilock-m{margin:calc(-1*var(--s2)) 0 var(--s3)}
+.ilock-m:empty{margin:0}
+/* A switch: a checkbox with role=switch, a pill with a knob that slides over when on. */
+input.tgl{width:32px;height:18px;border-radius:var(--r-pill);place-content:center start;padding:0 2px}
+input.tgl::before{width:12px;height:12px;border-radius:50%;background:var(--edge);-webkit-mask:none;mask:none;transform:none;transition:transform var(--dur),background-color var(--dur)}
+input.tgl:checked::before{background:var(--onfill);transform:translateX(14px)}
 .chip>.ico{margin-right:var(--s1);vertical-align:-2px}
 .field>.srch{margin-top:var(--s2)}
 
@@ -888,7 +918,21 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .lr:has(.chip.dir) .ow{display:none}
 
 /* ======================================================================= editor internals */
-.dep{border:1.5px solid var(--line);border-left:5px solid var(--c);border-radius:var(--r-sm);padding:var(--s2) var(--s3) var(--s3)}
+/* A link row: its item, type tag, state, an Edit toggle and Remove; the type, lag, status and note open under it (.dbody).
+   Collapsed, a link with a note shows it as one muted line (.dnote). */
+.dep{border:1.5px solid var(--line);border-left:5px solid var(--c);border-radius:var(--r-sm);padding:var(--s1) var(--s1) var(--s1) var(--s3)}
+.dep:has(>.dbody:not([hidden])){padding-bottom:var(--s3);padding-right:var(--s3)}
+.dtop .lnk{flex:1;min-width:0}
+.dlk .cv{transition:transform var(--dur)}
+.dlk[aria-expanded=true] .cv{transform:rotate(180deg)}
+.dnote{margin:0 0 var(--s1);font-size:var(--t-sm);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ilist+.btns,.ilist+.hint+.ilist+.btns{margin-top:var(--s2)}
+/* The editor's sections (decision 40): one ruled list of collapsed rows under the primary fields, each naming what is set. */
+.edsecs{margin-top:var(--s5);border-bottom:1px solid var(--line)}
+.edsecs>.more{margin-top:0;padding:var(--s1) 0}
+.edsecs>.more[open]{padding-bottom:var(--s4)}
+.edsecs>.more>summary .muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edsecs>.more>.btns:first-of-type,.edsecs>.more>:is(.field,.two):nth-child(2){margin-top:var(--s2)}
 .dep.bk{border-color:var(--red);background:var(--redbg)}
 .dep.flash{animation:fl 1.2s}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--yel)}100%{box-shadow:none}}
@@ -1085,7 +1129,18 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
  .save,.pmeta,.appbar .asof,.imex{display:none}
  .zm{position:static;margin-left:var(--s2);box-shadow:none}
  .lr .ow{display:none}
- .two,.drow,.imt{grid-template-columns:minmax(0,1fr)}
+ .imt{grid-template-columns:minmax(0,1fr)}
+ .drow{grid-template-columns:repeat(2,minmax(0,1fr))}.drow>:first-child{grid-column:1/-1}
+ .dlg.aps{height:92vh}
+ .aps-hd{flex-wrap:wrap;row-gap:var(--s1);padding-left:var(--s4)}
+ .aps-hd h2{flex:1}
+ .aps-say{order:3;flex-basis:100%}
+ .aps-bd{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .aps-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:var(--s2) var(--s3);border-right:0;border-bottom:1px solid var(--line)}
+ .aps-pn{padding:var(--s3) var(--s4) var(--s5)}
+ .aprow{grid-template-columns:minmax(0,1fr);gap:var(--s2)}
+ .icard-f{grid-template-columns:minmax(0,1fr)}
+ .aps-ft{padding:var(--s3) var(--s4)}
  .grid.lbn .lr .nm{min-width:2.5em}
  .rr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rn{grid-column:1/-1}.rr .rf{white-space:normal}
  .smry .asof{display:inline}

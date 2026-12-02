@@ -62,7 +62,7 @@ function renderFlt(){
  const shown=on?C.order.filter(t=>C.fs.has(t.id)).length:C.order.length,b=$('#flt-btn');
  b.setAttribute('aria-pressed',String(on));b.innerHTML=icn('filter')+(on?`Filter (${flt.hide.length})`:'Filter')+icn('chev-down','cv');
  const m=$('#flt'),ae=document.activeElement,af=ae&&m.contains(ae)?(ae.dataset.fs||(ae.hasAttribute('data-fc')?'*':ae.dataset.fp?'p'+ae.dataset.fp:'')):'';
- m.innerHTML=`<p class="fh">Show tasks that are</p>${FST.map(([k,l])=>checkRow('fo',`data-fs="${k}"${flt.hide.includes(k)?'':' checked'}`,`<span class="dot ${k}"></span><span class="fl1">${l}</span><span class="fc">${c[k]||0}</span>`)).join('')}<hr>${checkRow('fo',`data-fc${flt.compact?' checked':''}`,'<span class="fl1">Close up empty steps on the map</span>')}<hr><div class="fq"><button class="btn sm" data-fp="done">Hide done</button><button class="btn sm" data-fp="stuck">Only blocked and waiting</button><button class="btn sm" data-fp="all"${on?'':' disabled'}>Show all</button></div><p class="fn">Applies to the map, grid and Gantt. Milestones and external items hide with Done once reached or delivered. The item you have open always stays visible.</p>`;
+ m.innerHTML=`<p class="fh">Show tasks that are</p>${FST.map(([k,l])=>checkRow('fo',`data-fs="${k}"${flt.hide.includes(k)?'':' checked'}`,`<span class="dot ${k}"></span><span class="fl1">${l}</span><span class="fc">${c[k]||0}</span>`)).join('')}<div class="fq" role="group" aria-label="Quick picks"><button class="btn sm" data-fp="done">Hide done</button><button class="btn sm" data-fp="stuck">Blocked and waiting</button><button class="btn sm" data-fp="all"${on?'':' disabled'}>Show all</button></div><p class="fn">Done also hides reached milestones and delivered externals. The open item always shows.</p><p class="fh">On the map</p>${checkRow('fo',`data-fc${flt.compact?' checked':''}`,'<span class="fl1">Close up empty steps</span>')}`;
  if(af){const t=af==='*'?m.querySelector('[data-fc]'):af[0]==='p'?m.querySelector(`[data-fp="${af.slice(1)}"]`):m.querySelector(`[data-fs="${af}"]`);if(t&&!t.disabled)t.focus()}
  const sm=$('#fltsum');sm.hidden=!on;
  sm.innerHTML=on?`Showing <b>${shown}</b> of ${C.order.length} tasks<button data-fp="all">Clear</button>`:'';
@@ -130,13 +130,26 @@ function meBtn(){
  $('#avi').innerHTML=ini?esc(ini):icn('user');$('#me-n').textContent=n||'Add your name';b.classList.toggle('nudge',!n);
  b.title=n?`${n}: your name, theme and connection`:'Add your name, and choose a theme';b.setAttribute('aria-label',b.title);
 }
-// Settings (decision 34): the viewer's own preferences and where plans are kept, from the rail's footer or the account
-// menu. Plan settings (openCal) stay with the plan, under More.
+// Settings (decisions 34, 40): the viewer's own preferences and where plans are kept, from the rail's footer or the
+// account menu, one section at a time; the last one shown opens again. Plan settings (openCal) stay with the plan, under More.
+function apTab(k,focus){
+ const tabs=[...$('#apd').querySelectorAll('[data-aps]')],t=tabs.find(b=>b.dataset.aps===k)||tabs[0];
+ for(const b of tabs){const on=b===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('#'+b.getAttribute('aria-controls')).hidden=!on}
+ LS.set('planner.apsec',t.dataset.aps);if(focus)t.focus();return t;
+}
 function appSet(){
  if(menuOn)menuClose(true);$('#app').classList.remove('railopen');
  $('#ap-me').value=$('#me').value;$('#ap-tags').checked=tagsOn;$('#ap-edmore').checked=LS.get('planner.edmore')==='1';connSet();
- dlgOpen($('#apd'),$('#ap-me'));intOpen();
+ const t=apTab(LS.get('planner.apsec')||'gen');
+ dlgOpen($('#apd'),t.dataset.aps==='gen'?$('#ap-me'):t);intOpen();
 }
+$('#apd .aps-nav').addEventListener('click',e=>{const b=e.target.closest('[data-aps]');if(b)apTab(b.dataset.aps)});
+// Arrow keys move along the section list (either direction, so the phone's row of tabs works too), Home and End jump.
+$('#apd .aps-nav').addEventListener('keydown',e=>{
+ const tabs=[...e.currentTarget.querySelectorAll('[data-aps]')],i=tabs.indexOf(document.activeElement);if(i<0)return;
+ const n={ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(n===undefined)return;
+ e.preventDefault();apTab(tabs[(n+tabs.length)%tabs.length].dataset.aps,true);
+});
 $('#app-set').onclick=appSet;$('#acct-set').onclick=appSet;
 document.addEventListener('click',e=>{if(e.target.closest('[data-appset]'))appSet()});
 $('#ap-x').onclick=$('#ap-done').onclick=()=>dlgClose($('#apd'));

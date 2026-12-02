@@ -466,23 +466,23 @@ function renderBoard(){
 const lrMeta=(it,ef)=>{const lp=it.type==='ext'&&!C.df[it.id]?.od&&C.df[it.id]?.their?'':latePill(it.id);if(lp&&it.type!=='obj'&&it.type!=='feat')return lp;const t=it.type==='ext'?LBL[ef]:it.type==='ms'?it.target:it.owner;return t?`<span class="ow">${esc(t)}</span>`:''};
 const latePill=id=>{const f=C.df[id];if(!f)return '';return f.od?`<i class="chip late" title="Overdue by ${days(f.od)}">Overdue ${f.od}d</i>`:f.ls?`<i class="chip late" title="Its step started ${days(f.ls)} ago and it has not">Late start ${f.ls}d</i>`:f.rk?`<i class="chip late rk" title="${f.their?'The external team says this is at risk':esc(rkTxt(f).replace(/<[^>]+>/g,''))}">At risk</i>`:''};
 const dateTip=id=>{const f=C.df[id]||{};return (f.od?`. Overdue ${days(f.od)}`:'')+(f.ls?`. Late start ${days(f.ls)}`:'')+(f.rk&&!f.their?`. At risk: ${rkTxt(f)}`:'')};
-function taskDates(it,pre=''){
+// Date flags under an item's dates: overdue, late start, at risk, and a start or finish later than planned.
+function dateSay(it){
  const f=C.df[it.id]||{},l=[];
- if(f.od)l.push(`<b class="ltc">Overdue by ${days(f.od)}</b>: due ${fd(f.due)}.`);
+ if(f.od)l.push(`<b class="ltc">Overdue by ${days(f.od)}</b>${it.type==='task'?`: due ${fd(f.due)}`:''}.`);
  if(f.ls)l.push(`<b class="ltc">Late start:</b> should have started by ${fd(f.sb)}, ${days(f.ls)} ago.`);
  if(f.rk)l.push(`<b class="ltc">At risk:</b> ${rkTxt(f)}.`);
  if(f.sl)l.push(`Started ${days(f.sl)} after its start-by date.`);
  if(f.fl)l.push(`Finished ${days(f.fl)} after its due date.`);
- return `<h3>Step and dates</h3>${pre}${l.length?`<p class="dsay">${l.join('<br>')}</p>`:''}
- <div class="w2"><div class="two"><label class="field">Start by<input id="f-startBy" data-f="startBy" type="date" value="${esc(it.startBy)}"></label><label class="field">Due<input id="f-due" data-f="due" type="date" value="${esc(it.due)}"></label></div>
- <div class="two"><label class="field">Started<input id="f-startedOn" data-f="startedOn" type="date" value="${esc(it.startedOn)}"></label><label class="field">Done<input id="f-doneOn" data-f="doneOn" type="date" value="${esc(it.doneOn)}"></label></div></div><p class="hint">Started and done fill in when you change the status.</p>`;
+ return l.length?`<p class="dsay">${l.join('<br>')}</p>`:'';
 }
-function msDates(it){
- const f=C.df[it.id]||{},l=[];
- if(f.od)l.push(`<b class="ltc">Overdue by ${days(f.od)}</b>.`);
- if(f.rk)l.push(`<b class="ltc">At risk:</b> ${rkTxt(f)}.`);
- return `<label class="field">Due date<input id="f-due" data-f="due" type="date" value="${esc(it.due)}"></label>${l.length?`<p class="dsay">${l.join('<br>')}</p>`:''}`;
-}
+// Editor sections (decision 40): everything past an item's primary fields sits in a collapsed section whose open state
+// is kept per viewer (planner.edsec; More options keeps planner.edmore). Its summary names what is set inside, so nothing
+// set is out of sight. edLk: link cards opened to edit (item>link); edPick: the item whose Add link picker is open.
+let edSec=null,edLk=new Set(),edPick=null;
+const edSecs=()=>{if(!edSec){try{edSec=JSON.parse(LS.get('planner.edsec')||'{}')||{}}catch(e){edSec={}}}return edSec};
+const edOpen=k=>k==='more'?LS.get('planner.edmore')==='1':!!edSecs()[k];
+const edBox=(k,title,body,say)=>`<details class="more" data-sec="${k}"${k==='more'?' id="ed-more"':''}${edOpen(k)?' open':''}><summary>${icn('chev-right','cv')}${title}${say?` <span class="muted">· ${say}</span>`:''}</summary>${body}</details>`;
 function calForm(){
  const k=S.itemIds==='key',a=okUrl(S.ticketUrl),ex=S.items.map(tkKey).find(x=>x&&!okUrl(x))||'UDM-123';
  return `${panelHd('Plan settings','data-act="close"','Close plan settings')}
@@ -523,12 +523,14 @@ function sayLink(n,l){
  const v=l.type[1]==='S'?'starts'+(l.type[0]==='S'&&!C.isX(l.id)?' once':' after'):'can finish only '+(l.type[0]==='S'&&!C.isX(l.id)?'once':'after');
  return `${n.type==='feat'?'Every task in '+me:me} ${v} ${it} ${pv}${lg}.`;
 }
+// A link as one row (its item, type tag, state, edit and remove); its type, lag, status and note open under it on Edit.
 function depCard(n,l){
- const s=linkState(l),bk=l.st==='blocked';
- return `<div class="dep ${l.type}${bk?' bk':''}" id="dep-${esc(l.id)}"><div class="dtop">${icon(l.id)}<button class="lnk" data-go="${esc(l.id)}">${nameOf(l.id)}</button><i class="tp ${l.type}${bk?' bk':''}">${esc(l.type+lagTxt(l))}</i><span class="dst ${s.toLowerCase()}">${s}</span><button class="btn icon danger" data-rmdep="${esc(l.id)}" aria-label="Remove link to ${esc(C.lbl[l.id])}">${icn('x')}</button></div>
- <div class="drow"><label>Type<select id="lt-${esc(l.id)}" data-lk="${esc(l.id)}" data-lf="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${l.type===k?' selected':''}>${k}: ${v}</option>`).join('')}</select></label><label>Lag<input id="lg-${esc(l.id)}" data-lk="${esc(l.id)}" data-lf="lag" type="number" min="-9" max="9" step="1" inputmode="numeric" value="${l.lag}"></label><label>Link status<select id="ls-${esc(l.id)}" data-lk="${esc(l.id)}" data-lf="st"><option value="auto"${bk?'':' selected'}>Automatic</option><option value="blocked"${bk?' selected':''}>Blocked</option></select></label></div>
+ const s=linkState(l),bk=l.st==='blocked',id=esc(l.id),on=edLk.has(n.id+'>'+l.id);
+ return `<div class="dep ${l.type}${bk?' bk':''}" id="dep-${id}"><div class="dtop">${icon(l.id)}<button class="lnk" data-go="${id}">${nameOf(l.id)}</button><i class="tp ${l.type}${bk?' bk':''}">${esc(l.type+lagTxt(l))}</i><span class="dst ${s.toLowerCase()}">${s}</span><button class="btn icon sm dlk" id="dlo-${id}" data-lko="${id}" aria-expanded="${on}" aria-controls="dlk-${id}" aria-label="Edit the link to ${esc(C.lbl[l.id])}" title="Type, lag, status and note">${icn('chev-down','cv')}</button><button class="btn icon sm danger" data-rmdep="${id}" aria-label="Remove link to ${esc(C.lbl[l.id])}" title="Remove link">${icn('x')}</button></div>
+ ${!on&&l.note?`<p class="dnote">${esc(l.note)}</p>`:''}<div class="dbody" id="dlk-${id}"${on?'':' hidden'}>
+ <div class="drow"><label>Type<select id="lt-${id}" data-lk="${id}" data-lf="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${l.type===k?' selected':''}>${k}: ${v}</option>`).join('')}</select></label><label>Lag<input id="lg-${id}" data-lk="${id}" data-lf="lag" type="number" min="-9" max="9" step="1" inputmode="numeric" value="${l.lag}"></label><label>Link status<select id="ls-${id}" data-lk="${id}" data-lf="st"><option value="auto"${bk?'':' selected'}>Automatic</option><option value="blocked"${bk?' selected':''}>Blocked</option></select></label></div>
  <p class="dsay">${sayLink(n,l)}</p>
- <label class="field">Note<input id="ln-${esc(l.id)}" data-lk="${esc(l.id)}" data-lf="note" value="${esc(l.note)}" placeholder="${bk?'What is blocking this handoff?':'Handoff details, ticket link'}"></label>${l.nudge?`<p class="hint">Line position: adjusted · <button class="lnk inl" data-unnudge="${esc(l.id)}" aria-label="Reset the line position of the link to ${esc(C.lbl[l.id])}">Reset</button></p>`:''}</div>`;
+ <label class="field">Note<input id="ln-${id}" data-lk="${id}" data-lf="note" value="${esc(l.note)}" placeholder="${bk?'What is blocking this handoff?':'Handoff details, ticket link'}"></label>${l.nudge?`<p class="hint">Line position: adjusted · <button class="lnk inl" data-unnudge="${id}" aria-label="Reset the line position of the link to ${esc(C.lbl[l.id])}">Reset</button></p>`:''}</div></div>`;
 }
 function pickList(it){
  const base=it.type==='feat'?tasksUnder(it).map(t=>t.id):[it.id],bs=new Set(base),down=downOf(base),ql=q.trim().toLowerCase();
@@ -536,11 +538,13 @@ function pickList(it){
  if(!list.length)return '<p class="empty">Nothing matches.</p>';
  return list.map(t=>{const loop=down.has(t.id);return checkRow(`pk${loop?' off':''}`,`data-dep="${esc(t.id)}"${it.deps.some(l=>l.id===t.id)?' checked':''}${loop?' disabled':''}`,`<span class="cd">${esc(C.lbl[t.id])}</span><span class="nm">${esc(t.name)}</span>${loop?'<em>would loop</em>':''}`)}).join('');
 }
-function depBlock(it,title){
- const ls=C.own(it),inh=it.type==='task'?C.links(it).filter(l=>!it.deps.includes(l)):[],out=C.succL[it.id]||[];
- return `<h3>${title} <span>${ls.length}</span></h3><div class="ilist">${ls.map(l=>depCard(it,l)).join('')||(inh.length?'':'<p class="muted">No dependencies.</p>')}</div>${inh.length?`<p class="hint">From feature ${esc(C.lbl[it.parent])} (edit there):</p><div class="ilist">${inh.map(l=>itemChip(l.id,{all:true,l})).join('')}</div>`:''}
- <label class="field">Add or remove links<span class="srch">${icn('search')}<input id="f-q" type="search" placeholder="Search tasks, milestones, external" value="${esc(q)}" autocomplete="off"></span></label><div id="pick" class="pick">${pickList(it)}</div><p class="hint">New links start as FS. Change the type above.</p>
- ${it.type==='feat'?'':`<h3>Unlocks <span>${out.length}</span></h3>`}<div class="ilist">${it.type==='feat'?'':out.map(({n,l})=>itemChip(n.id,{all:true,l})).join('')||(it.type==='feat'?'':'<p class="muted">Nothing waits on this yet.</p>')}</div>`;
+// Links in, as rows, then one Add link button that opens the search picker (which also unticks links), then links out.
+function depBlock(it,title,say=''){
+ const ls=C.own(it),inh=it.type==='task'?C.links(it).filter(l=>!it.deps.includes(l)):[],out=C.succL[it.id]||[],on=edPick===it.id;
+ return `<h3>${title} <span>${ls.length}</span></h3>${say&&ls.length?`<p class="hint">${say}</p>`:''}<div class="ilist">${ls.map(l=>depCard(it,l)).join('')||(inh.length?'':'<p class="muted">None yet.</p>')}</div>${inh.length?`<p class="hint">From feature ${esc(C.lbl[it.parent])} (edit there):</p><div class="ilist">${inh.map(l=>itemChip(l.id,{all:true,l})).join('')}</div>`:''}
+ <div class="btns"><button class="btn sm" id="f-pick" data-act="pick" aria-expanded="${on}"${on?' aria-controls="pickw"':''}>${icn(on?'chev-up':'plus')}${on?'Close link search':'Add link'}</button></div>
+ ${on?`<div id="pickw" class="pickw"><span class="srch">${icn('search')}<input id="f-q" type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones, external" value="${esc(q)}" autocomplete="off"></span><div id="pick" class="pick">${pickList(it)}</div><p class="hint">Tick to link, untick to remove. New links start as FS.</p></div>`:''}
+ ${it.type==='feat'?'':`<h3>Unlocks <span>${out.length}</span></h3><div class="ilist">${out.map(({n,l})=>itemChip(n.id,{all:true,l})).join('')||'<p class="muted">Nothing waits on this yet.</p>'}</div>`}`;
 }
 const heldBy=id=>[...upOf([id])].filter(d=>C.eff[d]==='blocked');
 const heldTxt=list=>list.length?`<br>Held up by: ${list.map(d=>`<button class="lnk inl bad" data-go="${esc(d)}">${nameOf(d)}</button>`).join(', ')}`:'';
@@ -570,62 +574,78 @@ function renderDrawer(){
  }else{
   // pm: Priority rows on the map (#73), where a task's Move up and Move down step through the priority order (prioMove).
   const kind=KIND[it.type],pm=view==='map'&&prioRows&&it.type==='task';
-  // Primary fields first; rarely used ones (link override, pinned step, Show under) sit in More options, whose
-  // open state is kept per viewer. Its summary names any that are set, so nothing set is ever out of sight.
-  const mo=[],more=[],hasTk=['task','feat','obj','ext'].includes(it.type);
+  // Primary fields first: name, status, owner, dates, then links. The rest sits in collapsed sections (edBox), each
+  // remembered per viewer; More options holds the rarely used ones (link override, pinned step, Show under).
+  const mo=[],more=[],hasTk=['task','feat','obj','ext'].includes(it.type),ext=it.type==='ext';
   if(hasTk){more.push(tkField(it));if(okUrl(it.url)||String(it.url||'').trim())mo.push('link override')}
-  if(it.type==='task'){more.push(`<label class="field">Pinned to step<input id="f-earliest" data-f="earliest" type="number" min="1" inputmode="numeric" value="${esc(it.earliest||'')}" placeholder="Auto"></label><p class="hint">Keeps it at this step or later. Earlier step and Later step set it too.</p>`);if(it.earliest)mo.push('pinned to step '+it.earliest)}
-  if(it.type==='ms'||it.type==='ext'){more.push(underRow(it));if(it.parent)mo.push('shown under '+esc(C.lbl[it.parent]||''))}
+  if(it.type==='task'){more.push(`<label class="field">Pinned to step<input id="f-earliest" data-f="earliest" type="number" min="1" inputmode="numeric" value="${esc(it.earliest||'')}" placeholder="Auto"></label><p class="hint">Keeps it at this step or later.</p>`);if(it.earliest)mo.push('pinned to step '+it.earliest)}
+  if(it.type==='ms'||ext){more.push(underRow(it));if(it.parent)mo.push('shown under '+esc(C.lbl[it.parent]||''))}
+  const owner=`<label class="field">${ext?'Contact':'Owner'}<input id="f-owner" data-f="owner" value="${esc(it.owner)}" placeholder="${ext?'Who to ask on their side':'Unassigned'}"></label>`;
+  const key=`<label class="field">Ticket key<input id="f-key" data-f="key" value="${esc(it.key||'')}" placeholder="e.g. UDM-1031"></label>`,kk=String(it.key||'').trim();
+  const opt=(v,l,on)=>`<option value="${v}"${on?' selected':''}>${l}</option>`;
+  const side=[];
   h=`${panelHd(`${kind} ${esc(C.lbl[it.id]||'')}`,'data-act="close"','Close editor')}
-  <label class="field">Name<input id="f-name" data-f="name" value="${esc(it.name)}"></label>
-  <div class="two">${it.type!=='ms'&&it.type!=='ext'?`<label class="field">Ticket key<input id="f-key" data-f="key" value="${esc(it.key||'')}" placeholder="e.g. UDM-1031"></label>`:''}<label class="field">${it.type==='ext'?'Contact':'Owner'}<input id="f-owner" data-f="owner" value="${esc(it.owner)}" placeholder="${it.type==='ext'?'Who to ask on their side':'Unassigned'}"></label></div>`;
-  const moreBox=more.length?`<details class="more" id="ed-more"${LS.get('planner.edmore')==='1'?' open':''}><summary>${icn('chev-right','cv')}More options${mo.length?` <span class="muted">· ${mo.join(', ')}</span>`:''}</summary>${more.join('')}</details>`:'';
+  <label class="field">Name<input id="f-name" data-f="name" value="${esc(it.name)}"></label>`;
   if(it.type==='task'){
    const s=C.step[it.id],ef=C.eff[it.id],ls=C.links(it);
    const sw=ls.filter(l=>l.type[1]==='S'&&!C.sat(l)),fw=ls.filter(l=>l.type[1]==='F'&&!C.sat(l)),bl=ls.filter(l=>l.st==='blocked');
    const feats=S.items.filter(f=>f.type==='feat'&&C.lbl[f.id]).map(f=>`<option value="${esc(f.id)}"${f.id===it.parent?' selected':''}>${esc(C.lbl[f.id])} ${esc(f.name)}</option>`).join('');
-   const frn=S.releases.find(r=>r.id===map[it.parent]?.rel)?.name;
-   const w=C.warn[it.id]||[];
-   h+=`<div class="info ${ef}"><b>Step ${s} of ${C.N}</b>. ${LBL[ef]}${ef==='blocked'&&it.blocker.trim()?`: ${esc(it.blocker)}`:''}${bl.length?`<br>Blocked link${bl.length>1?'s':''}: ${bl.map(l=>`${esc(C.lbl[l.id])}${l.note?` (${esc(l.note)})`:''}`).join(', ')}`:''}${sw.length&&it.status!=='done'?`<br>Can't start until: ${sw.map(l=>esc(C.lbl[l.id])+' '+(C.isX(l.id)?'is delivered':l.type[0]==='S'?'starts':'finishes')).join(', ')}`:''}${fw.length&&it.status!=='done'?`<br>Can't finish until: ${fw.map(l=>esc(C.lbl[l.id])+' '+(C.isX(l.id)?'is delivered':l.type[0]==='S'?'starts':'finishes')).join(', ')}`:''}${ef==='done'?'':heldTxt(heldBy(it.id))+lateTxt(it.id)}${C.crit.has(it.id)?'<br>On the critical path.':''}</div>
-   <div class="w2"><label class="field">Status<select id="f-status" data-f="status">${[['todo','Not started'],['doing','In progress'],['done','Done'],['blocked','Blocked']].map(([v,l])=>`<option value="${v}"${it.status===v?' selected':''}>${l}</option>`).join('')}</select></label>
-   <label class="field">External blocker<input id="f-blocker" data-f="blocker" value="${esc(it.blocker)}" placeholder="Something outside this plan"></label></div>
+   const frn=S.releases.find(r=>r.id===map[it.parent]?.rel)?.name,orn=it.rel&&it.rel!=='-'?S.releases.find(r=>r.id===it.rel)?.name:'';
+   const w=C.warn[it.id]||[],rk=C.rank[it.id];
+   h+=`<div class="two"><label class="field">Status<select id="f-status" data-f="status">${[['todo','Not started'],['doing','In progress'],['done','Done'],['blocked','Blocked']].map(([v,l])=>opt(v,l,it.status===v)).join('')}</select></label>${owner}</div>
+   <div class="info ${ef}"><b>Step ${s} of ${C.N}</b>. ${LBL[ef]}${ef==='blocked'&&it.blocker.trim()?`: ${esc(it.blocker)}`:''}${bl.length?`<br>Blocked link${bl.length>1?'s':''}: ${bl.map(l=>`${esc(C.lbl[l.id])}${l.note?` (${esc(l.note)})`:''}`).join(', ')}`:''}${sw.length&&it.status!=='done'?`<br>Can't start until: ${sw.map(l=>esc(C.lbl[l.id])+' '+(C.isX(l.id)?'is delivered':l.type[0]==='S'?'starts':'finishes')).join(', ')}`:''}${fw.length&&it.status!=='done'?`<br>Can't finish until: ${fw.map(l=>esc(C.lbl[l.id])+' '+(C.isX(l.id)?'is delivered':l.type[0]==='S'?'starts':'finishes')).join(', ')}`:''}${ef==='done'?'':heldTxt(heldBy(it.id))+lateTxt(it.id)}${C.crit.has(it.id)?'<br>On the critical path.':''}</div>
    ${w.length?`<div class="info warn">Status breaks ${w.length===1?'a link':w.length+' links'}: ${w.map(l=>`this is ${l.type[1]==='S'?'started':'done'} but ${esc(C.lbl[l.id])} has not ${l.type[0]==='S'?'started':'finished'} (${l.type})`).join('; ')}.</div>`:''}
-   <div class="two"><label class="field">Priority<input id="f-prio" type="number" min="1" step="1" inputmode="numeric" value="${C.rank[it.id]||''}" placeholder="Not prioritized"></label><p class="hint" style="align-self:end">${C.rank[it.id]?`${C.rank[it.id]} of ${Object.keys(C.rank).length} prioritized.`:'Not prioritized.'} 1 comes first; blank takes it off the list.</p></div>
-   <div class="w2"><label class="field">Feature<select id="f-parent" data-f="parent">${feats}</select></label><label class="field">Release<select id="f-rel" data-f="rel">${relOpts(it.rel,`<option value="">Same as feature (${frn?esc(frn):'none'})</option><option value="-"${it.rel==='-'?' selected':''}>No release</option>`)}</select></label></div>${taskDates(it,moveRow(it))}`+depBlock(it,'Depends on');
+   <div class="two"><label class="field">Start by<input id="f-startBy" data-f="startBy" type="date" value="${esc(it.startBy)}"></label><label class="field">Due<input id="f-due" data-f="due" type="date" value="${esc(it.due)}"></label></div>${dateSay(it)}
+   ${depBlock(it,'Depends on')}`;
+   side.push(edBox('det','Details',`${key}
+   <div class="two"><label class="field">Feature<select id="f-parent" data-f="parent">${feats}</select></label><label class="field">Release<select id="f-rel" data-f="rel">${relOpts(it.rel,`<option value="">Same as feature (${frn?esc(frn):'none'})</option><option value="-"${it.rel==='-'?' selected':''}>No release</option>`)}</select></label></div>
+   <div class="two"><label class="field">Priority<input id="f-prio" type="number" min="1" step="1" inputmode="numeric" value="${rk||''}" placeholder="Not prioritized" aria-describedby="f-prioh"></label><label class="field">External blocker<input id="f-blocker" data-f="blocker" value="${esc(it.blocker)}" placeholder="Outside this plan"></label></div><p class="hint" id="f-prioh">${rk?`${rk} of ${Object.keys(C.rank).length} prioritized. `:''}Priority 1 comes first; blank takes it off the list.</p>`,
+    [kk&&esc(kk),orn&&esc(orn),it.rel==='-'&&'no release',rk&&'priority '+rk,it.blocker.trim()&&'blocker'].filter(Boolean).join(', ')));
+   side.push(edBox('step','Step and dates',`${moveRow(it)}<div class="two"><label class="field">Started<input id="f-startedOn" data-f="startedOn" type="date" value="${esc(it.startedOn)}"></label><label class="field">Done<input id="f-doneOn" data-f="doneOn" type="date" value="${esc(it.doneOn)}"></label></div><p class="hint">Filled in when the status changes.</p>`,
+    ['step '+s,it.startedOn&&'started '+fd(dn(it.startedOn)),it.doneOn&&'done '+fd(dn(it.doneOn))].filter(Boolean).join(', ')));
   }else if(it.type==='ms'){
    const ls=C.links(it),dd=ls.filter(C.sat).length,ef=C.eff[it.id];
-   h+=`<div class="info${held(it.id)?' blocked':''}"><b>Gate after step ${C.step[it.id]}</b>. ${ef==='reached'?(it.status==='done'?'Marked as reached':'Reached: every link is satisfied'):ls.length?`Open: ${dd} of ${ls.length} links satisfied`:'Open: add what it requires, or mark it reached'}.${ef==='reached'?'':heldTxt(heldBy(it.id))+lateTxt(it.id)}${C.crit.has(it.id)?'<br>On the critical path.':''}</div>
-   ${gateRow(it)}
-   <div class="two"><label class="field">Target<input id="f-target" data-f="target" value="${esc(it.target)}" placeholder="e.g. sprint 3 or a date"></label><label class="field">Reached<select id="f-status" data-f="status"><option value="todo"${it.status!=='done'?' selected':''}>When links are met</option><option value="done"${it.status==='done'?' selected':''}>Mark as reached</option></select></label></div>${msDates(it)}`+depBlock(it,'Requires');
-  }else if(it.type==='ext'){
-   const ef=C.eff[it.id],f=C.df[it.id]||{},g=C.step[it.id],out=C.succ[it.id]||[];
-   h+=`<div class="info${ef==='blocked'?' blocked':''}"><b>${LBL[ef]}</b>${it.due?`. Expected ${fd(dn(it.due))}`:''}.${ef!=='delivered'?`<br>${out.length} ${out.length===1?'item waits':'items wait'} on this until it is delivered.`:''}${f.od?`<br><b class="ltc">Overdue by ${days(f.od)}</b>.`:''}${f.rk&&!f.their?`<br><b class="ltc">At risk:</b> ${rkTxt(f)}.`:''}${ef==='delivered'?'':heldTxt(heldBy(it.id))+lateTxt(it.id)}${C.crit.has(it.id)?'<br>On the critical path.':''}</div>
-   ${gateRow(it)}
-   <label class="field">Team<input id="f-team" data-f="team" value="${esc(it.team)}" placeholder="e.g. Platform team"></label>
-   <div class="w2"><div class="two"><label class="field">Status<select id="f-status" data-f="status">${XS.map(([v,l])=>`<option value="${v}"${it.status===v?' selected':''}>${l}</option>`).join('')}</select></label><label class="field">Expected date<input id="f-due" data-f="due" type="date" value="${esc(it.due)}"></label></div>
-   <div class="two"><label class="field">Their ticket or link<input id="f-ref" data-f="ref" value="${esc(it.ref)}" placeholder="e.g. PLAT-412"></label><label class="field">Delivered on<input id="f-doneOn" data-f="doneOn" type="date" value="${esc(it.doneOn)}"></label></div></div>`+depBlock(it,'Needs from us first');
+   h+=`<div class="two"><label class="field">Reached<select id="f-status" data-f="status">${opt('todo','When links are met',it.status!=='done')}${opt('done','Mark as reached',it.status==='done')}</select></label>${owner}</div>
+   <div class="info${held(it.id)?' blocked':''}"><b>Gate after step ${C.step[it.id]}</b>. ${ef==='reached'?(it.status==='done'?'Marked as reached':'Reached: every link is satisfied'):ls.length?`Open: ${dd} of ${ls.length} links satisfied`:'Open: add what it requires, or mark it reached'}.${ef==='reached'?'':heldTxt(heldBy(it.id))+lateTxt(it.id)}${C.crit.has(it.id)?'<br>On the critical path.':''}</div>
+   <div class="two"><label class="field">Target<input id="f-target" data-f="target" value="${esc(it.target)}" placeholder="e.g. sprint 3"></label><label class="field">Due date<input id="f-due" data-f="due" type="date" value="${esc(it.due)}"></label></div>${dateSay(it)}
+   ${depBlock(it,'Requires')}`;
+   side.push(edBox('step','Gate',gateRow(it),it.gate?'pinned':''));
+  }else if(ext){
+   const ef=C.eff[it.id],f=C.df[it.id]||{},out=C.succ[it.id]||[];
+   h+=`<div class="two"><label class="field">Status<select id="f-status" data-f="status">${XS.map(([v,l])=>opt(v,l,it.status===v)).join('')}</select></label><label class="field">Expected date<input id="f-due" data-f="due" type="date" value="${esc(it.due)}"></label></div>
+   <div class="info${ef==='blocked'?' blocked':''}"><b>${LBL[ef]}</b>${it.due?`. Expected ${fd(dn(it.due))}`:''}.${ef!=='delivered'?`<br>${out.length} ${out.length===1?'item waits':'items wait'} on this until it is delivered.`:''}${f.od?`<br><b class="ltc">Overdue by ${days(f.od)}</b>.`:''}${f.rk&&!f.their?`<br><b class="ltc">At risk:</b> ${rkTxt(f)}.`:''}${ef==='delivered'?'':heldTxt(heldBy(it.id))+lateTxt(it.id)}${C.crit.has(it.id)?'<br>On the critical path.':''}</div>
+   <div class="two"><label class="field">Team<input id="f-team" data-f="team" value="${esc(it.team)}" placeholder="e.g. Platform team"></label>${owner}</div>
+   ${depBlock(it,'Needs from us first')}`;
+   side.push(edBox('det','Details',`<div class="two"><label class="field">Their ticket or link<input id="f-ref" data-f="ref" value="${esc(it.ref)}" placeholder="e.g. PLAT-412"></label><label class="field">Delivered on<input id="f-doneOn" data-f="doneOn" type="date" value="${esc(it.doneOn)}"></label></div>`,
+    [it.ref&&esc(it.ref),it.doneOn&&'delivered '+fd(dn(it.doneOn))].filter(Boolean).join(', ')));
+   side.push(edBox('step','Gate',gateRow(it),it.gate?'pinned':''));
   }else if(it.type==='feat'){
    const ts=tasksUnder(it),ss=ts.map(t=>C.step[t.id]),own=new Set(ts.map(t=>t.id));
    const waits=[...new Set(ts.flatMap(t=>ids(t)).filter(d=>!own.has(d)).map(d=>C.isP(d)?d:map[d].parent))];
    const feeds=[...new Set(ts.flatMap(t=>C.succ[t.id]||[]).filter(d=>!own.has(d)).map(d=>C.isP(d)?d:map[d].parent))];
    const over=ts.filter(t=>t.rel).length;
-   h+=`<label class="field">Release<select id="f-rel" data-f="rel">${relOpts(it.rel,'<option value="">No release</option>')}</select></label><div class="field">Color<div class="sws" role="group" aria-label="Feature color">${PAL.map(c=>`<button class="sw2${palNow(it.color)===c?' on':''}" data-col="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${palNow(it.color)===c}"></button>`).join('')}<label class="sw2 cust${it.color&&!PAL.includes(palNow(it.color))?' on':''}" title="Pick any color"><input type="color" id="f-color" data-f="color" value="${palNow(okc(it.color))||PAL[0]}" aria-label="Custom color"></label><button class="sw2${it.color?'':' on'}" data-col="" ${tipA('No color')} aria-pressed="${!it.color}">${icn('x')}</button></div></div>${over?`<p class="hint">${over} ${over===1?'task sets':'tasks set'} its own release.</p>`:''}
+   h+=`<div class="two">${owner}<label class="field">Release<select id="f-rel" data-f="rel">${relOpts(it.rel,'<option value="">No release</option>')}</select></label></div>${over?`<p class="hint">${over} ${over===1?'task sets':'tasks set'} its own release.</p>`:''}
    <div class="info"><b>${ts.length} ${ts.length===1?'task':'tasks'}</b>${ts.length?`, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t=>t.status==='done').length} done`:''}</div>
-   ${depBlock(it,'Feature depends on')}<p class="hint">Every task in this feature waits on these links.</p>
-   <h3>Waits on, all tasks <span>${waits.length}</span></h3><div class="ilist">${waits.map(d=>itemChip(d)).join('')||'<p class="muted">No outside dependencies.</p>'}</div>
-   <h3>Feeds <span>${feeds.length}</span></h3><div class="ilist">${feeds.map(d=>itemChip(d)).join('')||'<p class="muted">Nothing outside this feature waits on it.</p>'}</div>
-   <div class="btns"><button class="btn pri" data-act="add-task">Add task</button></div>`;
+   <div class="btns"><button class="btn sm" data-act="add-task">${icn('plus')}Add task</button></div>
+   ${depBlock(it,'Feature depends on','Every task in it waits on these.')}`;
+   side.push(edBox('flow','Waits on and feeds',`<h3>Waits on, all tasks <span>${waits.length}</span></h3><div class="ilist">${waits.map(d=>itemChip(d)).join('')||'<p class="muted">No outside dependencies.</p>'}</div>
+   <h3>Feeds <span>${feeds.length}</span></h3><div class="ilist">${feeds.map(d=>itemChip(d)).join('')||'<p class="muted">Nothing outside this feature waits on it.</p>'}</div>`,`waits on ${waits.length}, feeds ${feeds.length}`));
+   side.push(edBox('det','Details',`${key}<div class="field">Color<div class="sws" role="group" aria-label="Feature color">${PAL.map(c=>`<button class="sw2${palNow(it.color)===c?' on':''}" data-col="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${palNow(it.color)===c}"></button>`).join('')}<label class="sw2 cust${it.color&&!PAL.includes(palNow(it.color))?' on':''}" title="Pick any color"><input type="color" id="f-color" data-f="color" value="${palNow(okc(it.color))||PAL[0]}" aria-label="Custom color"></label><button class="sw2${it.color?'':' on'}" data-col="" ${tipA('No color')} aria-pressed="${!it.color}">${icn('x')}</button></div></div>`,
+    [kk&&esc(kk),it.color&&'color'].filter(Boolean).join(', ')));
   }else{
-   const fs=(kids[it.id]||[]).filter(f=>f.type==='feat'),ts=tasksUnder(it);
+   const fs=(kids[it.id]||[]).filter(f=>f.type==='feat');
    const fdn=fs.filter(featDone).length,fl=fs.filter(featLate).length,frk=fs.filter(featRisk).length;
-   h+=`<div class="info"><b>${fdn} of ${fs.length} ${fs.length===1?'feature':'features'} done</b>${fl?`<br><span class="ltc">${fl} ${fl===1?'feature has':'features have'} late work</span>`:''}${frk?`<br><span class="ltc">${frk} ${frk===1?'feature is':'features are'} at risk</span>`:''}</div>
+   h+=`${owner}<div class="info"><b>${fdn} of ${fs.length} ${fs.length===1?'feature':'features'} done</b>${fl?`<br><span class="ltc">${fl} ${fl===1?'feature has':'features have'} late work</span>`:''}${frk?`<br><span class="ltc">${frk} ${frk===1?'feature is':'features are'} at risk</span>`:''}</div>
    <h3>Features <span>${fs.length}</span></h3><div class="ilist">${fs.map(f=>itemChip(f.id,{pre:`<span class="dot ${featDone(f)?'done':featLate(f)?'blocked':tasksUnder(f).some(t=>t.status==='doing'||t.status==='done')?'doing':''}"></span>`,meta:`<span class="muted">${tasksUnder(f).filter(t=>t.status==='done').length}/${tasksUnder(f).length} tasks</span>`})).join('')||'<p class="muted">No features yet.</p>'}</div>
-   <div class="btns"><button class="btn pri" data-act="add-feat">Add feature</button></div>`;
+   <div class="btns"><button class="btn sm" data-act="add-feat">${icn('plus')}Add feature</button></div>`;
+   side.push(edBox('det','Details',key,kk&&esc(kk)));
   }
-  h+=`<label class="field">Notes<textarea id="f-notes" data-f="notes" placeholder="Acceptance criteria, links, ticket numbers">${esc(it.notes)}</textarea></label>
-  ${moreBox}
-  <details class="more" data-ih="${esc(it.id)}"><summary>${icn('chev-right','cv')}Change history</summary><div class="ihl"><p class="muted">Loading…</p></div></details>
-  <div class="acts">${pm?`<button class="btn" data-act="up" title="Move up the priority order"${C.rank[it.id]===1?' disabled':''}>Move up</button><button class="btn" data-act="down" title="Move down the priority order"${C.rank[it.id]?'':' disabled'}>Move down</button>`:'<button class="btn" data-act="up">Move up</button><button class="btn" data-act="down">Move down</button>'}<button class="btn danger" data-act="del">Delete ${kind.toLowerCase()}</button></div>`;
+  const nt=String(it.notes||'').trim();
+  h+=`<div class="edsecs">${side.join('')}
+  ${edBox('notes','Notes',`<textarea id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers">${esc(it.notes)}</textarea>`,nt&&esc(nt.length>40?nt.slice(0,40).trimEnd()+'…':nt))}
+  ${more.length?edBox('more','More options',more.join(''),mo.join(', ')):''}
+  <details class="more" data-ih="${esc(it.id)}"><summary>${icn('chev-right','cv')}Change history</summary><div class="ihl"><p class="muted">Loading…</p></div></details></div>
+  <div class="acts">${pm?`<button class="btn" data-act="up" title="Move up the priority order"${C.rank[it.id]===1?' disabled':''}>Move up</button><button class="btn" data-act="down" title="Move down the priority order"${C.rank[it.id]?'':' disabled'}>Move down</button>`:'<button class="btn" data-act="up">Move up</button><button class="btn" data-act="down">Move down</button>'}<button class="btn danger" data-act="del" title="Delete this ${kind.toLowerCase()}">Delete</button></div>`;
  }
  dr.innerHTML=h;dr.classList.add('open');dr.scrollTop=sc;
  if(act){const el=document.getElementById(act);if(el&&dr.contains(el))el.focus()}
@@ -642,8 +662,8 @@ function edBack(id,rid,cal){
   :rid?(view==='map'&&qs(grid,`.rmk[data-rmk="${rid}"]`))||(view==='rel'&&qs($('#relv'),'[data-act="rel-edit"]'))||qs($('#rail-rel-l'),`[data-rp="${rid}"]`):cal?$('#more-btn'):null;
  if(el&&!el.closest('[hidden]'))el.focus({preventScroll:true});
 }
-// The editor's More options stays open or closed for this viewer (decision 32). Capture phase: toggle doesn't bubble.
-dr.addEventListener('toggle',e=>{if(e.target.id==='ed-more')LS.set('planner.edmore',e.target.open?'1':'0')},true);
+// Editor sections stay open or closed for this viewer (decisions 32, 40). Capture phase: toggle doesn't bubble.
+dr.addEventListener('toggle',e=>{const k=e.target.dataset?.sec;if(!k)return;if(k==='more')LS.set('planner.edmore',e.target.open?'1':'0');else{edSecs()[k]=e.target.open;LS.set('planner.edsec',JSON.stringify(edSec))}},true);
 function soft(){clearTimeout(tm);tm=setTimeout(()=>{recalc();renderStats();renderRailRels();renderView();save()},180)}
 
 function moveRow(it){const s=C.step[it.id],mn=C.minOf(it.id),pin=it.earliest&&it.earliest>mn;
@@ -730,7 +750,7 @@ function prioMove(id,dir){
 }
 function go(id,from){
  const n=map[id],top=!n?.parent||view==='map'&&prioRows;if(!n)return;if(n.type==='ms'&&top)S.msCollapsed=false;if(n.type==='ext'&&top)S.extCollapsed=false;let p=n;while(p&&(p=map[p.parent]))p.collapsed=false;
- sel=id;selRel=null;q='';render();reveal(id);
+ sel=id;selRel=null;q='';if(from)edLk.add(id+'>'+from);render();reveal(id);
  if(from){const el=document.getElementById('dep-'+from);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash')}}
 }
 // Brings an item into view: the page scrolls up or down (scroll-margin in app.css keeps it clear of the sticky header), the view sideways.
@@ -954,7 +974,7 @@ function lkEnd(cancel){
  if(!h||!map[h.id]){toast(`To link ${a}, drop the arrow on a task, milestone or external item.`);return}
  const b=C.lbl[h.id];
  if(h.why){toast(`Can't link ${a} to ${b}: ${h.why.msg}.`);return}
- mut(()=>{map[h.id].deps.push(link(l.id,h.type));sel=h.id;selRel=null;q=''});
+ edLk.add(h.id+'>'+l.id);mut(()=>{map[h.id].deps.push(link(l.id,h.type));sel=h.id;selRel=null;q=''});
  const c=document.getElementById('dep-'+l.id);if(c){c.scrollIntoView({block:'center'});c.classList.add('flash');document.getElementById('lt-'+l.id)?.focus({preventScroll:true})}
  toast(`${b} now depends on ${a}: ${h.type}, ${TYPES[h.type].toLowerCase()}. Change the type or lag in the editor.`);
 }
@@ -1211,6 +1231,8 @@ dr.addEventListener('click',e=>{
  if(b.dataset.go){go(b.dataset.go);return}
  if(b.dataset.rmdep){const d=b.dataset.rmdep;mut(()=>{map[sel].deps=map[sel].deps.filter(x=>x.id!==d)});return}
  if(b.dataset.unnudge){const l=map[sel]?.deps.find(x=>x.id===b.dataset.unnudge);if(l)mut(()=>{delete l.nudge});return}
+ if(b.dataset.lko){const k=sel+'>'+b.dataset.lko;if(!edLk.delete(k))edLk.add(k);renderDrawer();document.getElementById('dlo-'+b.dataset.lko)?.focus();return}
+ if(b.dataset.act==='pick'){edPick=edPick===sel?null:sel;q='';renderDrawer();(edPick?$('#f-q'):$('#f-pick'))?.focus();return}
  const a=b.dataset.act;
  if(a==='close')closeEditor();
  else if(a==='st-reset')mut(()=>{S.stepW={}});

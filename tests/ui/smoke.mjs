@@ -660,6 +660,15 @@ try {
   {const t0 = $('#ap-tags').checked; $('#ap-tags').click(); await sleep(20);
     ok(w.localStorage.getItem('planner.tags') === (t0 ? '' : '1') && $('#tags').getAttribute('aria-checked') === String(!t0), 'Settings > Show link tags is the same preference as View > Link tags');
     $('#ap-tags').click(); await sleep(20)}
+  {const pn = k => $('#ap-' + k), tab = k => $('#ap-tab-' + k);
+    ok(tab('gen').getAttribute('aria-selected') === 'true' && !pn('gen').hidden && pn('map').hidden && pn('plans').hidden && pn('int').hidden, 'Settings shows one section at a time, General first');
+    tab('map').click(); await sleep(10);
+    ok(!pn('map').hidden && pn('gen').hidden && pn('map').contains($('#ap-tags')) && pn('map').contains($('#ap-lay')) && tab('map').tabIndex === 0 && tab('gen').tabIndex === -1, 'Settings > Map holds link tags and Reset sizes');
+    tab('map').focus(); tab('map').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true})); await sleep(10);
+    ok(!pn('plans').hidden && d.activeElement === tab('plans') && pn('plans').contains($('#ap-backup')) && pn('plans').contains($('#ap-sample')), 'arrow keys move along the Settings sections; Plans and storage holds backup and the sample plan');
+    $('#ap-done').click(); await sleep(10); $('#app-set').click(); await sleep(20);
+    ok(!pn('plans').hidden && d.activeElement === tab('plans'), 'Settings opens again on the last section shown');
+    tab('gen').click(); await sleep(10)}
   $('#apd [data-thm=dark]').click(); await sleep(20);
   ok(d.documentElement.dataset.theme === 'dark' && $('#acct [data-thm=dark]').getAttribute('aria-pressed') === 'true', 'the theme in Settings and the account menu stay in step');
   $('#apd [data-thm=system]').click(); $('#ap-done').click(); await sleep(20);
@@ -676,6 +685,23 @@ try {
     $('#grid .b').click(); await sleep(30);
     ok(mo().open && w.localStorage.getItem('planner.edmore') === '1', 'More options stays open for this viewer');
     mo().open = false; mo().dispatchEvent(new w.Event('toggle'))}
+  {const sec = k => $(`#dr details[data-sec=${k}]`);
+    ok($('#f-name') && $('#f-status') && $('#f-owner') && $('#f-due') && !$('#f-name').closest('details') && !$('#f-status').closest('details') && !$('#f-due').closest('details'), 'a task\'s name, status, owner and dates sit above its sections');
+    ok(sec('det') && !sec('det').open && sec('det').contains($('#f-key')) && sec('det').contains($('#f-prio')) && sec('step').contains($('#dr [data-act=mvr]')) && sec('notes').contains($('#f-notes')), 'ticket key, priority, step buttons and notes sit in collapsed sections');
+    sec('det').open = true; sec('det').dispatchEvent(new w.Event('toggle')); $('#dr [data-act=close]').click(); await sleep(30);
+    $('#grid .b').click(); await sleep(30);
+    ok(sec('det').open && JSON.parse(w.localStorage.getItem('planner.edsec')).det === true, 'an editor section stays open for this viewer');
+    sec('det').open = false; sec('det').dispatchEvent(new w.Event('toggle'));
+    ok(!$('#f-q') && $('#dr [data-act=pick]').getAttribute('aria-expanded') === 'false', 'the link search stays closed behind Add link');
+    $('#dr [data-act=pick]').click(); await sleep(20);
+    ok(d.activeElement === $('#f-q') && $('#pick [data-dep]') && $('#dr [data-act=pick]').getAttribute('aria-expanded') === 'true', 'Add link opens the search and focuses it');
+    $('#dr [data-act=pick]').click(); await sleep(20)}
+  {let b = false; for (let i = 0; i < $$('#grid .b').length && !b; i++) {$$('#grid .b')[i].click(); await sleep(20); b = !!$('#dr [data-lko][aria-expanded=false]')}
+    const t = $('#dr [data-lko][aria-expanded=false]'), body = () => $('#dlk-' + t.dataset.lko);
+    ok(b && body().hidden && t.getAttribute('aria-expanded') === 'false', 'a link is one compact row until edited');
+    t.click(); await sleep(20);
+    ok(!body().hidden && body().querySelector('[data-lf=type]') && $('#dlo-' + t.dataset.lko).getAttribute('aria-expanded') === 'true' && d.activeElement === $('#dlo-' + t.dataset.lko), 'Edit opens a link\'s type, lag, status and note and keeps focus');
+    $('#dlo-' + t.dataset.lko).click(); await sleep(20)}
   $('#dr [data-act=close]').click(); await sleep(30);
   $('#hist-btn').click(); await sleep(30);
   ok($('#hp #ver-btn') && $('#hist-btn').getAttribute('aria-pressed') === 'true', 'History opens with Save version at its top');
@@ -798,7 +824,7 @@ try {
     $('#impclose').click()}
 
   // Integrations: Settings > Integrations has a module card per tracker; Plan settings > Live sync links a plan.
-  {$('#app-set').click(); await sleep(400);
+  {$('#app-set').click(); await sleep(400); $('#ap-tab-int').click();
     const card = () => $('#ap-intb [data-int=jira]'), chip = () => card().querySelector('.chip').textContent, pane = k => card().querySelector(`[data-pane=${k}]`);
     const submit = async v => {$('#ap-adm').value = v; $('#ap-admf').dispatchEvent(new w.Event('submit', {bubbles: true, cancelable: true})); await sleep(300)};
     const flip = async on => {const s = card().querySelector('[data-ion]'); s.checked = on; s.dispatchEvent(new w.Event('change', {bubbles: true})); await sleep(400)};

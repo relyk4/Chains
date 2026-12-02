@@ -122,7 +122,7 @@ function renderPlans(){
 function connSet(){
  const sv=Store.mode==='server';
  for(const c of document.querySelectorAll('.conn')){c.classList.toggle('off',!sv);c.innerHTML=icn(sv?'server':'alert')+(sv?'Saved on the local server':'Saved in this browser only');c.title=sv?'Plans, versions and the change log are kept in planner.db':'Run server.py to keep plans on disk with versions and history'}
- $('#ap-store').textContent=sv?`Plans, every saved version and the change log are kept in planner.db by the Relyk Chains server${Store.ver?' '+Store.ver:''} at ${location.host}.`:'Plans are kept in this browser only: no versions or history, and clearing the browser\'s data deletes them. Run server.py to keep them on disk.';
+ $('#ap-store').textContent=sv?`In planner.db, with every version and the change log, on the server${Store.ver?' '+Store.ver:''} at ${location.host}.`:'No versions or history, and clearing the browser\'s data deletes them. Run server.py to keep plans on disk.';
 }
 async function newPlan(data,name){
  await flush();
