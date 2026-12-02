@@ -17,8 +17,8 @@ async function intLoad(){
  return INTG;
 }
 const INTIV=[[0,'Off: only when you press Sync now'],[5,'Every 5 minutes'],[15,'Every 15 minutes'],[30,'Every 30 minutes'],[60,'Every hour'],[240,'Every 4 hours'],[1440,'Once a day']];
-// A module's state as one chip: Off, Read only or Can write.
-const intChip=p=>!p.enabled?'<span class="chip">Off</span>':p.can_write?`<span class="chip late">${icn('alert')}Can write</span>`:`<span class="chip ok">${icn('check')}Read only</span>`;
+// A module's state as one chip: Off, Not saved yet (switched on, settings still to save), Read only or Can write.
+const intChip=p=>!p.enabled?(intOn[p.kind]?'<span class="chip">Not saved yet</span>':'<span class="chip">Off</span>'):p.can_write?`<span class="chip late">${icn('alert')}Can write</span>`:`<span class="chip ok">${icn('check')}Read only</span>`;
 // A card: one head row (name, chip, switch); while off, nothing else, though every value stays saved on the server.
 // Deployment tabs (cloud | on-premises) show only that deployment's fields; Save sends only the visible ones. A cloud
 // with a fixed API address (GitHub.com, GitLab.com) shows it read only; Jira Cloud's site address is typed. The fields sit

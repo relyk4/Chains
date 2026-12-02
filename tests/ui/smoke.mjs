@@ -837,7 +837,7 @@ try {
     ok($('#ap-lock') && !$('#ap-adm'), 'the right token unlocks');
     ok(card() && chip() === 'Off' && !card().querySelector('[data-ik]') && card().querySelector('[data-ion]'), 'an off Jira card is only its head and On switch');
     await flip(true);
-    ok(card().querySelector('[data-idep]') && /Fill in the settings below, then Save/.test(card().textContent) && chip() === 'Off', 'switching a never set up Jira on opens its settings to fill in; it is on once saved');
+    ok(card().querySelector('[data-idep]') && /Fill in the settings below, then Save/.test(card().textContent) && chip() === 'Not saved yet', 'switching a never set up Jira on opens its settings to fill in and says it is not saved yet');
     ok(!pane('cloud').hidden && pane('server').hidden && pane('cloud').querySelector('[data-ik=email]') && !pane('cloud').querySelector('[data-ik=insecure]') && card().querySelector('[data-ik=token]').type === 'password', 'the Cloud tab shows site URL, email and a masked API token, no certificate options');
     card().querySelector('[data-idep=server]').click(); await sleep(20);
     ok(pane('cloud').hidden && !pane('server').hidden && pane('server').querySelector('[data-ik=ca_file]') && !pane('server').querySelector('[data-ik=email]'), 'the Data Center/Server tab swaps in base URL, access token and certificate options');
