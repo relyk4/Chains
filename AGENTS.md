@@ -164,7 +164,9 @@ lookup and children, `sel`/`selRel` what the editor shows, `view`, `relPage`,
   most consistent with what's there and say so in the PR.
 - No telemetry, analytics or logins. No calls to outside hosts, with one
   exception: integrations (decision 37), made only by `server.py`, only when
-  it is started with `--integrations`, only to the base URL an admin typed.
+  it is started with `--integrations`, only to the base URL an admin typed
+  (or GitHub.com's and GitLab.com's fixed API addresses, when an admin picks
+  that tab).
   The page itself never calls anything but its own server.
 
 ## Git
