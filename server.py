@@ -800,6 +800,15 @@ def _ref_key(key):
     return m.group(1), m.group(2)
 
 
+def _git_key_ok(cfg, key):
+    """An owner/repo#n key whose repository the admin allows now."""
+    ref = _ref_key(key)
+    try:
+        return bool(ref) and bool(_git_allowed(cfg, ref[0], "this tracker"))
+    except IntError:
+        return False
+
+
 def _num(v):
     if isinstance(v, bool) or not isinstance(v, int):
         raise IntError("The tracker sent an issue without a usable number")
@@ -829,6 +838,10 @@ class GitHub:
              "token_label": "Token", "token": "A personal access token with issues read (and write, to send changes).",
              "project": "owner/repo", "allow_label": "Repositories plans may follow", "allow": "acme/shop, acme",
              "allow_say": "owner/repo entries, or an owner to allow all its repositories, separated by commas."}
+
+    @staticmethod
+    def key_ok(cfg, key):
+        return _git_key_ok(cfg, key)
 
     @staticmethod
     def owns(cfg):
@@ -941,6 +954,10 @@ class GitLab:
              "token": "A personal, group or project access token with the api scope (read_api is enough to read).",
              "project": "group/project", "allow_label": "Projects plans may follow", "allow": "acme/shop, acme",
              "allow_say": "group/project entries, or a group to allow all its projects, separated by commas."}
+
+    @staticmethod
+    def key_ok(cfg, key):
+        return _git_key_ok(cfg, key)
 
     @staticmethod
     def owns(cfg):

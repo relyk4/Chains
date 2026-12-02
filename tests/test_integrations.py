@@ -735,6 +735,17 @@ class GitTest(Base):
         self.assertNotEqual(self.call("POST", "/api/plans/%s/sync" % self.plan_for("github", "acme/shop"))[0], 200)
         self.assertFalse([r for r in self.git.reqs if ".." in r[1] or "/acme/web" in r[1]])
 
+    def test_gitlab_push_rechecks_the_current_allow_list(self):
+        self.setup_git("gitlab", can_write=True)
+        pid = self.plan_for("gitlab", "acme/shop")
+        self.assertEqual(self.call("POST", "/api/plans/%s/sync" % pid)[0], 200)
+        self.setup_git("gitlab", can_write=True, allow="acme/other")
+        code, j, _ = self.call("POST", "/api/plans/%s/push" % pid, {"changes": [{"item_id": "t7", "status": "done"}]})
+        self.assertEqual(code, 400, j)
+        self.assertIn("allows now", j["error"])
+        self.assertEqual(self.git.writes(), [])
+        self.setup_git("gitlab", can_write=False)
+
 
 class AdminTokenTest(Base):
     def test_integrations_need_an_admin_token_to_start(self):
