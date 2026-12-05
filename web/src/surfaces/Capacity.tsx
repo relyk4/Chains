@@ -17,8 +17,9 @@ import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
-import { dayRange } from './Ooo';
+import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
 import { WhosOut } from './WhosOut';
 import { pl } from '../model/core';
@@ -41,17 +42,19 @@ export function Capacity() {
         options={list.sprints.map(x => ({ v: String(x.id), l: `${x.name} · ${dayRange(x.start, x.end)}${x.totals.flagged ? ` · ${pl(x.totals.flagged, 'person', 'people')} flagged` : ''}` }))} /> : <span className="cap-none">No sprints yet</span>}
       <IconButton icon="chev-right" className="quiet" id="cap-next" label="Next sprint" disabled={i < 0 || i >= list.sprints.length - 1} onClick={() => go(1)} />
       <span className="grow"></span>
-      {list.can_edit && s ? <button className="btn" id="cap-edit" onClick={() => setForm({ sprint: s })}><Ico n="pencil" />Edit sprint</button> : null}
-      {list.can_edit && team !== null ? <button className="btn" id="cap-repeat" onClick={() => setRepeat(true)}><Ico n="calendar" />{list.cadence ? 'Cadence' : 'Repeat sprints'}</button> : null}
-      {list.can_edit ? <button className="btn pri" id="cap-add" onClick={() => setForm({ sprint: null })}><Ico n="plus" />Add sprint</button> : null}
+      {list.can_edit ? <button className="btn pri" id="cap-add" aria-label="Add sprint" onClick={() => setForm({ sprint: null })}><Ico n="plus" /><span className="bl">Add sprint</span></button> : null}
+      {list.can_edit && (s || team !== null) ? <CalMore tip="More: edit this sprint, repeat sprints">
+        {s ? <Item id="cap-edit" data-m="edit" onSelect={() => setForm({ sprint: s })}><Ico n="pencil" />Edit sprint…</Item> : null}
+        {team !== null ? <Item id="cap-repeat" data-m="repeat" onSelect={() => setRepeat(true)}><Ico n="calendar" />{list.cadence ? 'Cadence…' : 'Repeat sprints…'}</Item> : null}
+      </CalMore> : null}
     </div>
     {jira && team !== null ? <JiraLine j={jira} team={team} /> : null}
-    {list.cadence ? <p className="hint" id="cap-cadence">{cadenceLabel(list.cadence)}</p> : null}
+    {list.cadence ? <p className="cal-note" id="cap-cadence"><Ico n="calendar" /><span>{cadenceLabel(list.cadence)}</span></p> : null}
     <WhosOut o={cal.out_soon} today={cal.today} />
     {team === null ? <p className="hint" id="cap-noteam">You are not on a team yet, so there are no sprints to show. Ask your PM to add you to a team.</p>
       : !list.sprints.length ? <p className="hint" id="cap-empty">{list.can_edit ? 'Add your team\'s first sprint to plan its story points.' : 'Your PM hasn\'t added any sprints yet.'}</p>
       : table ? <><Table key={table.sprint.id} t={table} first={i === 0} /><Velocity list={list} today={cal.today} /></> : null}
-    {!list.can_edit && team !== null ? <p className="hint" id="cap-ro">Only your team's PM or an admin can change sprints and story points.</p> : null}
+    {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
     {form && team !== null ? <SprintForm sprint={form.sprint} team={team} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
   </section>;
@@ -81,7 +84,7 @@ function JiraLine({ j, team }: { j: JiraSync; team: number }) {
       <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? 'Not synced from Jira yet' : <><Ico n="check" />{`Synced from Jira · ${ago(j.ts)}`}</>}</p>
       {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team))}><Ico n="reset" />Sync now</button> : null}
     </div>
-    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{j.error}</p> : !j.enabled ? <p className="hint">Jira is turned off in Settings &gt; Modules &amp; Integrations.</p> : null}
+    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{j.error}</p> : !j.enabled ? <p className="hint">Jira is turned off in Settings &gt; Integrations.</p> : null}
     {j.pending.length ? <details className="cap-jira-list" id="cap-jira-pending">
       <summary className="cap-jira-h"><Ico n="chev-right" c="cv" />{`${pl(j.pending.length, 'value differs', 'values differ')} from Jira. Hand-typed values stay until you use Jira's.`}</summary>
       <ul>{j.pending.map(p => <li key={`${p.sprint_id}:${p.field}:${p.person_id ?? ''}`}><span>{pendingText(p)}</span>
@@ -114,10 +117,10 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
         <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.ended ? ' · Ended' : ''}</p>
       </div>
       {edit && !t.ended ? <Tip tip={rate == null ? 'No completed SP in recent sprints to suggest from' : 'Suggest planned SP from recent velocity, each person\'s days and capacity'} wrap={rate == null}>
-        <button className="btn sm" id="cap-suggest" disabled={rate == null} aria-pressed={sug} onClick={() => setSug(!sug)}><Ico n="info" />Suggest</button>
+        <button className="btn sm quiet" id="cap-suggest" disabled={rate == null} aria-pressed={sug} onClick={() => setSug(!sug)}><Ico n="info" />Suggest</button>
       </Tip> : null}
       {edit ? <Tip tip={first ? 'No sprint before this one to copy from' : 'Copy planned SP from the previous sprint'} wrap={first}>
-        <button className="btn sm" id="cap-copy" disabled={first} aria-label="Copy last sprint's plan: planned SP from the previous sprint" onClick={() => copyForward(s).catch((e: Error) => toast(e.message))}><Ico n="copy" />Copy last sprint's plan</button>
+        <button className="btn sm quiet" id="cap-copy" disabled={first} aria-label="Copy last sprint's plan: planned SP from the previous sprint" onClick={() => copyForward(s).catch((e: Error) => toast(e.message))}><Ico n="copy" />Copy last sprint</button>
       </Tip> : null}
     </div>
     {sug && rate != null ? <div className="cap-sug" id="cap-sug" role="status">

@@ -77,11 +77,11 @@ export function TypeSegs({ days, lo, hi, label, time, lead, at = n => n - lo }: 
 /** The key to the type colours, under a view. */
 export function TypeLegend({ extra }: { extra?: ReactNode }) {
   return <p className="tt-legend" id="tt-legend">
-    <span><i className="tt-sw pto" aria-hidden="true"></i>PTO (whole day)</span>
-    <span><i className="tt-sw holiday" aria-hidden="true"></i>Holiday (whole day)</span>
-    <span><i className="tt-sw ooo" aria-hidden="true"></i>OOO (part of a day; hover for the time)</span>
-    <span><i className="tt-sw fed" aria-hidden="true"></i>Federal holiday, booked as Holiday (or a closure day, off for everyone)</span>
-    <span><i className="tt-sw worked" aria-hidden="true"></i>Federal holiday worked (back in the bank)</span>
+    <span><i className="tt-sw pto" aria-hidden="true"></i>PTO</span>
+    <span><i className="tt-sw holiday" aria-hidden="true"></i>Holiday</span>
+    <span><i className="tt-sw ooo" aria-hidden="true"></i>OOO (part day)</span>
+    <span><i className="tt-sw fed" aria-hidden="true"></i>Federal holiday</span>
+    <span><i className="tt-sw worked" aria-hidden="true"></i>Federal holiday worked</span>
     {extra}
   </p>;
 }

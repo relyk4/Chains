@@ -1,4 +1,4 @@
-// Settings > Integrations (sync.js intRender and friends): the admin lock and one card per tracker. The server makes every
+// Settings, Integrations (sync.js intRender and friends): the admin lock and one card per tracker. The server makes every
 // outside call and keeps the tokens; this page only reads and writes GET/PUT /api/integrations.
 // Card fields are uncontrolled: what's typed stays while other cards save, lock or refresh;
 // a card's own Save or switch remounts it (its gen) from the server's values.
@@ -28,8 +28,8 @@ const INTIV: [number, string][] = [[0, 'Off (only when you click Sync now)'], [5
 const tok = () => SS.get(K.intAdmin);
 const intApi = <T,>(m: string, u: string, b?: unknown) => api<T>(m, u, b, tok() ? { 'X-Admin-Token': tok() } : undefined);
 
-/** Integrations state, owned by Settings so it lasts while the dialog is closed and reopened. */
-export function useIntegrations(open: boolean, showTab: () => void) {
+/** Integrations state, owned by the Settings page; each visit starts from the server's values. */
+export function useIntegrations(showTab: () => void) {
   const [intg, setIntg] = useState<Intg | null>(null), [err, setErr] = useState('');
   // on: cards switched on in this tab that the server refused to turn on yet (no base URL), so they show their settings.
   const [on, setOn] = useState<Record<string, boolean>>({});
@@ -44,19 +44,17 @@ export function useIntegrations(open: boolean, showTab: () => void) {
   };
   /** Remounts one card from the server's values, with an optional line under its buttons. */
   const redraw = (kind: string, s?: Say) => { setGen(g => ({ ...g, [kind]: (g[kind] || 0) + 1 })); setDirty(d => { const n = { ...d }; delete n[kind]; return n }); setSay(x => { const n = { ...x }; if (s) n[kind] = s; else delete n[kind]; return n }) };
-  // Opening Settings starts from the server's values: edits dropped on the last close must not come back.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) { setWasOpen(open); if (open) { setIntg(null); setErr(''); setSay({}); setDirty({}); setGen(g => Object.fromEntries(Object.keys(g).map(k => [k, g[k]! + 1]))) } }
+  // Loads again once the server answers: a link to #settings opens the page before the first health check lands.
+  const up = useStore(s => s.server.up);
   useEffect(() => {
-    if (!open) return; warned.current = false;
     // Fetching: the settings land when the reply does.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching; with the server down it settles at once
     void load();
-  }, [open]);
+  }, [up]);
   return {
     intg, err, on, say, gen, dirty, load, redraw, setOn, setSay, setIntg,
     markDirty: (kind: string) => { if (!dirty[kind]) setDirty(d => ({ ...d, [kind]: true })) },
-    /** Done, × and Escape: a card with unsaved edits holds the dialog once and says so; closing again drops the edits. */
+    /** Back and Escape: a card with unsaved edits holds the page once and says so; leaving again drops the edits. */
     canClose() {
       const k = Object.keys(dirty)[0];
       if (k && !warned.current) {
@@ -182,7 +180,6 @@ export function Integrations({ api: a }: { api: IntApi }) {
   else {
     const locked = g.admin && !g.admin_ok;
     body = <>{g.admin ? <Lock locked={locked} a={a} /> : null}
-      <p className="hint">The server makes every call to the trackers and keeps the tokens. Each tracker starts as read only, and one that is turned off is never contacted.</p>
       {g.items.map(p => <Card key={p.kind + ':' + (a.gen[p.kind] || 0)} p={p} locked={locked} a={a} />)}</>;
   }
   return <div id="ap-intb">{body}</div>;

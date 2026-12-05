@@ -308,19 +308,20 @@ in a `span`), the footer actions an `.acts` row. Esc or a click outside closes
 it, and focus goes back to the row it was opened from. Width is dragged on its
 left edge (`.drh`, a Resize edge).
 
-### Settings dialog `#apd`
-The app-scope dialog (decision 40): a header (title, one muted line, close), a
-section list on the left (`.aps-nav`, a vertical `role="tablist"`; a 2×2 grid
-of tabs on phones), one section (`.aps-pn`, `role="tabpanel"`) at a time, and
-Done at the foot. It keeps one height, so switching sections doesn't jump, and
-opens on the last section shown (`planner.apsec`). Arrow keys, Home and End move
-along the list. `apNav()` builds the list from each `section[data-apsec]` in the
-dialog, in markup order: `data-aplabel` is the tab's name and `data-apicon` its
-icon, so a new section is markup only; a heading first in such a section is for
-screen readers only. The section list uses the app's list selection (`--accent-soft` and `--sel-bar`) on the dialog's own ground, with no band of its own. Inside a section, `.aprow` is a muted label column and its
-control (stacked on phones), and `.apacts` the section's actions at its foot
-with at most one hint under them. A new preference is one `.aprow` in the
-section it belongs to; a hint only where it prevents a mistake, one short line.
+### Settings page `#apd`
+App scope (decisions 40, 94): a page at `#settings` in place of the plan, so it
+can be linked to; Back, Escape or the header's back button (`#ap-x`) leave it,
+and `#settings/<section>` opens it at one section. The sidebar's gear goes to
+it and is marked as the page shown. One centered column (`.setp-col`,
+`--set-col`) of sections (`section.apsec[data-apsec]`), ruled off from each
+other, each heading (`h3`) with its scope on the right (`.apsec-sc`: This
+browser, Everyone on this plan, This server). Inside a section, `.aprow` (from
+`<SetRow>` in `ui/controls.tsx`) is a short label column (`--set-lbl`) and its
+control; a switch or button sits at the right of its label on phones, a field or
+segmented control under it. Longer help sits behind the info toggle in the label
+(`.aphelp-b`, `aria-expanded`), shown under the control (`.aphelp`). A new
+preference is one `SetRow` in the section it belongs to, with a label of a few
+words; a module's settings show only while the module is on.
 
 ### Item editor `#dr`
 `surfaces/Editor.tsx` (decision 40). In view: the name, then status
@@ -549,7 +550,7 @@ parents it may have; a row that can't be placed shows *Pick a feature* there
 and a disabled box.
 
 ### Integration card `.icard` / lock bar `.ilock`
-*Settings* > *Modules & Integrations* (`surfaces/Integrations.tsx`, decision 41). The admin lock is one
+*Settings* > *Integrations* (`surfaces/Integrations.tsx`, decision 41). The admin lock is one
 `.ilock` bar: a state chip, one muted line, then the token field and Unlock
 (one `.ilock-f` group that wraps as a unit), or
 Lock. Each tracker is an `.icard`, ruled off above rather than boxed, whose head row is its name, state chip (Off,
@@ -557,10 +558,10 @@ Not saved yet, Read only, Can write) and a switch (`input.tgl` with
 `role="switch"`). Off, the card is only that row. On, its fields sit two to a
 row in `.icard-f`, each cell a field and at most one short hint; `.ifw` spans
 both columns, and phones get one column. The section is
-`section[data-apsec="int"]`, so a Settings dialog with a section list shows it
-as its own entry. Modules (#181, `surfaces/Modules.tsx`) sit above the trackers
-in the same `.icard` rows: name and switch, then one muted line saying what the
-module holds; a module locked off by the server keeps its switch disabled.
+`section[data-apsec="int"]`. Modules (#181, `surfaces/Modules.tsx`) are their
+own section above it, behind a sign-in: one `.aprow` per module (name, info
+toggle, switch), then its options as rows under it while it is on; a module
+locked off by the server keeps its switch disabled.
 
 ### KPI tiles `.kpis` / `.kpi`
 A number and what it counts (`.bad` turns it red). On the release page
@@ -573,8 +574,20 @@ Weeks as rows, Sunday first, in `.om-cal`; each `.om-week` is a 7-column grid wh
 the months either side, `.wk`, `.hol` hatched with the name, `.tdy` with a filled day number) fill every row, and
 whose bars (`.om-bar`, `--who` from `whoColor`) sit in lanes of `--om-bar` on top: `.cl`/`.cr` square the ends that
 continue on another week, `.fl` stripes a floating holiday. A day with more than three lanes gets `.om-more`. The
-people panel `.om-side` sits right, and under 900px becomes a row of chips above the grid; under 600px bars show the
+people panel `.om-side` sits right, and under 900px becomes a row of chips above the grid, hidden until the toolbar's filter button (`#cal-filt`) opens it; under 600px bars show the
 first name only.
+
+### Calendar toolbar `.cal-bar` (`calendar.css`, #249)
+
+Every Calendar tab has one toolbar: previous, the period, next and Today, the view pickers (`.seg`), then the one
+main action (`.btn.pri`: Add time off, Add sprint) and the More menu (`#cal-more`, a `Menu` behind a quiet icon
+button). Everything used less often lives in More: Edit sprints, Holidays, Subscribe and Show weekends; PTO settings
+and Download CSV; Edit sprint and Repeat sprints with the cadence as a second line (`.mi-sub`). Explanations are
+in an `InfoPop` (an info button whose `Pop` opens on click or tap: the capacity key, the Time off columns) or dialog
+text; the type legend is one short line; what has to stay on the page (the November
+Holiday reminder, December's payout, a capacity change, empty states) is a `.cal-note`: one muted line with an icon,
+no box (December's payout keeps an accent left edge, `.cal-note.accent`). A member's Time off has only Download CSV, so it is a direct icon button, not a menu of one. Summaries (`.plan-sum`, `.to-cards`) are plain figures with a small label, not cards. Under 600px the main
+action drops its label to an icon, the pickers and the period's details wrap to their own rows.
 
 ### Calendar grid `.ooo-g` (`calendar.css`)
 A month as a table: names down the left (`.ooo-who`, sticky, `--cal-who`
@@ -598,7 +611,7 @@ available (3 days OOO)" with Accept, Edit and Keep anyway; a kept one
 (`.cap-ack`) is untinted with muted text. The sprint line under the title
 gives planned, available and the flagged count in `--late`. A PM's Calendar
 button carries a `.cal-badge` with the count, and the OOO tab shows the
-change to capacity in an `.ooo-capnote` bar with a `--late` edge. Velocity
+change to capacity in a `.cal-note` line with a `--late` icon. Velocity
 (`.vel`) sits under the table, at most `--vel-w` wide: a plain SVG bar chart,
 three bars a sprint in `--vel-planned`, `--vel-avail` and `--vel-done` (step 9,
 Grass 10 in light, so each bar is 3:1 on the page), grid

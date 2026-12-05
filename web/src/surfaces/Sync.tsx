@@ -75,7 +75,7 @@ function pushOpen() {
   const st = last.get(); if (!st?.records) { toast('Sync first, so there is something to compare with.'); return }
   // The settings may have changed since this pull was fetched, so ask the loaded integration list.
   const p = intg.get()?.items.find(x => x.kind === st.int);
-  if (!p?.can_write) { toast(`${st.label} is read only. An admin can allow writing in Settings > Modules & Integrations.`); return }
+  if (!p?.can_write) { toast(`${st.label} is read only. An admin can allow writing in Settings > Integrations.`); return }
   const o = syncPending(store.get().plan.S, st as Pulled, p.can_create);
   if (!o.say.length) { toast(`Nothing to send: ${st.label} already matches this plan.`); return }
   out.set({ label: st.label, ...o });
@@ -123,20 +123,20 @@ export function LiveSync() {
   const h = <h3>Live sync</h3>;
   if (!up) return <>{h}<p className="hint">Following issues from a tracker needs the Relyk Chains server. This page is open from disk, so the plan stays as it is.</p></>;
   if (!i) return <>{h}<p className="hint">Loading…</p></>;
-  if (!i.enabled) return <>{h}<p className="hint">Integrations are off on this server. To find out how to turn them on, see <Appset /> &gt; <i>Modules &amp; Integrations</i>.</p></>;
+  if (!i.enabled) return <>{h}<p className="hint">Integrations are off on this server. To find out how to turn them on, see <Appset /> &gt; <i>Integrations</i>.</p></>;
   const on = i.items.filter(p => p.enabled || p.kind === ln.int), p = i.items.find(x => x.kind === ln.int), st = lst && lst.int === ln.int && lst.scope === ln.scope ? lst : null;
   const pick = <label className="field">Follow issues from<Select id="c-sync" data-sf="int" value={ln.int || ''} onChange={setInt} options={[{ v: '', l: 'Nothing (not linked)' }, ...on.map(p => ({ v: p.kind, l: p.label + (p.enabled ? '' : ' (turned off)') }))]} /></label>;
-  if (!on.length) return <>{h}{pick}<p className="hint">No integration is turned on yet. Set one up in <Appset /> &gt; <i>Modules &amp; Integrations</i>.</p><SendChanges /></>;
+  if (!on.length) return <>{h}{pick}<p className="hint">No integration is turned on yet. Set one up in <Appset /> &gt; <i>Integrations</i>.</p><SendChanges /></>;
   if (!p) return <>{h}{pick}<p className="hint">Linking keeps this plan in step with the tracker: new issues are added, changed ones updated. Nothing in the plan is deleted.</p><SendChanges /></>;
   const n = st?.records?.length || 0, when = st && st.ts ? `Last pulled ${ago(st.ts)}, ${n} ${n === 1 ? 'issue' : 'issues'}.` : 'Not pulled yet.';
   const g = st?.records ? syncGone(S, st as Pulled) : [];
   return <>{h}{pick}
     {p.allow ? <p className="hint">{`Only issues in ${p.allow} are synced. The server adds this limit to whatever you type.`}</p>
-      : <p className="hint"><span className="ferr">{`No projects are allowed for ${p.label} yet, so nothing syncs.`}</span> An admin picks them in <Appset /> &gt; <i>Modules &amp; Integrations</i>.</p>}
+      : <p className="hint"><span className="ferr">{`No projects are allowed for ${p.label} yet, so nothing syncs.`}</span> An admin picks them in <Appset /> &gt; <i>Integrations</i>.</p>}
     <label className="field">Which issues<input id="c-scope" data-sf="scope" ref={setScope} defaultValue={ln.scope || ''} placeholder={p.scope_hint} autoComplete="off" /></label>
     <p className="hint"><Chip p={p} on={false} />{' ' + when}{st?.error ? <>{' '}<span className="ferr">{st.error}</span></> : null}</p>
     {g.length ? <p className="hint">{`${g.length} ${g.length === 1 ? 'item has a ticket' : 'items have tickets'} the last pull didn't return: ${g.slice(0, 6).map(i => i.key).join(', ')}${g.length > 6 ? '…' : ''}. They stay in the plan; delete them yourself if they are gone for good.`}</p> : null}
-    <div className="btns"><button className="btn" data-sa="now" disabled={!ln.scope} onClick={syncNow}><Ico n="download" />Sync now</button><Tip tip={p.can_write ? '' : 'Read only. An admin can allow sending changes in Settings > Modules & Integrations'} wrap={!p.can_write}><button className="btn" data-sa="push" disabled={!p.can_write} onClick={pushOpen}><Ico n="upload" />Send changes</button></Tip></div>
+    <div className="btns"><button className="btn" data-sa="now" disabled={!ln.scope} onClick={syncNow}><Ico n="download" />Sync now</button><Tip tip={p.can_write ? '' : 'Read only. An admin can allow sending changes in Settings > Integrations'} wrap={!p.can_write}><button className="btn" data-sa="push" disabled={!p.can_write} onClick={pushOpen}><Ico n="upload" />Send changes</button></Tip></div>
     <p className="hint">{`${p.label} decides names, status, assignee and dates (and adds Blocks links). The plan keeps its steps, link types and lag, notes, pins and where items sit. `}{p.can_write ? <><i>Send changes</i>{' writes this plan\'s status, assignee, due dates and Blocks links back.'}</> : 'Read only: nothing is sent back to the tracker.'}</p>
     <SendChanges />
   </>;

@@ -22,7 +22,7 @@ const { values: o } = parseArgs({ options: { old: { type: 'string', default: 'ht
 
 /** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. */
 interface State { name: string; run?: (p: Page) => Promise<void> }
-const settings = (k: string): State => ({ name: 'settings-' + k, run: async p => { await p.evaluate(() => (document.getElementById('app-set') as HTMLElement).click()); await p.waitForSelector('#apd .aps'); await p.click(`[data-aps="${k}"]`); if (k === 'int') await p.waitForSelector('#ap-intb .icard, #ap-intb .ilock'); await p.waitForTimeout(150) } });
+const settings = (k: string): State => ({ name: 'settings-' + k, run: async p => { await p.evaluate(s => { location.hash = '#settings/' + s }, k); await p.waitForSelector('#ap-' + k); if (k === 'int') await p.waitForSelector('#ap-intb .icard, #ap-intb .ilock'); await p.waitForTimeout(150) } });
 const press = (sel: string) => async (p: Page) => { await p.evaluate(s => (document.querySelector(s) as HTMLElement).click(), sel); await p.waitForTimeout(150) };
 /** A popover from the toolbar or app bar, opened by a click like the user's (it sits in view at both widths). */
 const menu = (name: string, btn: string, pop: string): State => ({ name, run: async p => { await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } });

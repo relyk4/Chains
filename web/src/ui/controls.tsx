@@ -1,6 +1,6 @@
 // Small shared controls (docs/DESIGN.md, Components). Each renders the classes the styles and tests know, and passes
 // ids, data-* and aria-* through.
-import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from 'react';
+import { useId, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Checkbox } from './fields';
 import { Ico } from './Icon';
 import { Tip } from './Tip';
@@ -34,6 +34,18 @@ export function Segmented<K extends string>({ choices, value, onPick, attr, data
 /** A checkbox with its words, the whole row a label (.fo in menus, .ckf in Settings, .pk in pick lists). */
 export function CheckRow({ cls, inner, ...box }: { cls: string; inner: ReactNode } & ComponentProps<typeof Checkbox>) {
   return <label className={cls}><Checkbox {...box} />{inner}</label>;
+}
+
+/** A Settings row (#250): a short label, its control, and any longer help behind an info toggle under them. children
+ *  may be a function of the label's id, for a control whose own words need the label to make sense ("Reset"). */
+export function SetRow({ label, htmlFor, labelId, help, children, ...data }: { label: string; htmlFor?: string; labelId?: string; help?: ReactNode; children: ReactNode | ((labelId: string) => ReactNode) } & Data) {
+  const [open, setOpen] = useState(false), hid = useId(), own = useId(), lid = labelId ?? own;
+  return <div className="aprow" {...data}>
+    <div className="aprow-l">{htmlFor ? <label htmlFor={htmlFor} id={lid}>{label}</label> : <span id={lid}>{label}</span>}
+      {help ? <IconButton icon="info" className="sm aphelp-b" label={'About ' + label.toLowerCase()} tip="What this does" aria-expanded={open} aria-controls={hid} onClick={() => setOpen(o => !o)} /> : null}</div>
+    <div className="aprow-c">{typeof children === 'function' ? children(lid) : children}</div>
+    {help ? <p className="hint aphelp" id={hid} hidden={!open}>{help}</p> : null}
+  </div>;
 }
 
 /** A task whose owner is out while it's due or in progress (#200); tip: who, and when ("Alex is out Dec 8–12"). */

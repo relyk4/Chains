@@ -1,8 +1,8 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
-import { useState } from 'react';
 import { useStore, useView } from './state/hooks';
 import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
+import { openSettings, useSettingsRoute } from './state/route';
 import { moduleOn, people } from './state/team';
 import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
@@ -39,29 +39,28 @@ function Toast() {
 }
 
 export function App() {
-  const v = useView(), [settings, setSettings] = useState(false), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
+  const v = useView(), set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
   const cls = 'app' + (v.railOpen ? ' railopen' : '') + (v.full ? ' fullmap' : '');
   return <TipProvider>
     <a className="skip" href="#views">Skip to the plan</a>
     <div className={cls} id="app">
-      <Rail openSettings={() => setSettings(true)} openImport={() => setView({ importOpen: true })} />
+      <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {v.poker && pkOn ? <Poker /> : v.calendar && calOn ? <Calendar /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : v.poker && pkOn ? <Poker /> : v.calendar && calOn ? <Calendar /> : <Main />}
     </div>
-    <Editor openSettings={() => setSettings(true)} />
+    <Editor openSettings={() => openSettings()} />
     <QuickEdit />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
     <History />
     <PanelEdge pw="hpw" controls="hp" label="History width" />
     <BulkBar />
     <ContextMenus />
-    <Settings open={settings} onClose={() => setSettings(false)} />
     <Import />
     <SaveVersion />
     <QuickFind />
     <Shortcuts />
     <Keys />
-    <SyncRunner settingsOpen={settings} showSettings={() => setSettings(true)} />
+    <SyncRunner settingsOpen={set !== null} showSettings={() => openSettings('int')} />
     <Conflict />
     <Toast />
     <TipLayer />

@@ -18,7 +18,7 @@ import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { commitSp, FlagActs } from './Capacity';
-import { daysOff, Row, type Form } from './Ooo';
+import { daysOff, InfoPop, Row, type Form } from './Ooo';
 import { whoColor } from './OooMonth';
 
 type Drag = { person: number; a: string; b: string } | null;
@@ -118,7 +118,8 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
           ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
         <tbody className="plan-cap" id="plan-cap">
           <tr className="plan-caph">
-            <th scope="col" className="ooo-who">Capacity (SP)</th>
+            <th scope="col" className="ooo-who plan-capk">Capacity (SP)<InfoPop id="plan-key" label="What the capacity numbers mean">
+              <p className="cal-info-t">{`Planned SP → available after PTO and Holiday days (1 day = 1 SP; part-day OOO doesn't count). Orange: flagged.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></InfoPop></th>
             {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? `${b.sprint.name} · planned → available` : ''}</td>)}
             <th scope="col" className="ooo-off">{`${plan.zoom === 'pi' ? 'PI' : 'Sprint'} tally`}</th>
           </tr>
@@ -149,7 +150,6 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
         </tbody>
       </table>
     </div>
-    <p className="hint plan-key">Capacity: planned SP → available after PTO and Holiday days (1 day = 1 SP; part-day OOO doesn't count). Orange: flagged.{cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}</p>
   </>;
 }
 

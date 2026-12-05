@@ -13,6 +13,22 @@
 .cal-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
 .cal-month{min-width:9.5em;margin:0;text-align:center;font-size:var(--t-md);font-weight:var(--w-bold)}
 .cal-team{min-width:12em}
+/* The info buttons beside a table's header (InfoPop): the explanation opens on click or tap. */
+.cal-ib{vertical-align:middle;margin-left:var(--s1)}
+.cal-info{max-width:min(calc(var(--s6) * 16),calc(100vw - var(--s5)));padding:var(--s3)}
+.cal-info-t{margin:0;color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-regular);text-align:left;white-space:normal}
+.cal-info-t>div{margin:0 0 var(--s2)}
+.cal-info-t dt{font-weight:var(--w-bold)}
+.cal-info-t dd{margin:0;color:var(--mute)}
+.cal-filt{display:none}
+@media(max-width:600px){
+  .cal-bar .bl{display:none}
+  .cal-bar>.btn:has(.bl){width:var(--ctl);padding:0;justify-content:center}
+  .cal-month{min-width:0;padding:0 var(--s1)}
+  .cal-bar>.plan-meta{order:9;flex-basis:100%}
+  .cal-bar>.seg{order:8}
+  .ooo .plan-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
+}
 
 .ooo-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
 .ooo-g{width:100%;min-width:calc(var(--cal-who) + 31*var(--cal-day) + var(--s6) * 2);border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:var(--t-sm)}
@@ -179,8 +195,17 @@
 .cap-acts .btn .ico{font-size:var(--ico-sm)}
 .rail-cal .rlt:has(.cal-badge){display:flex;align-items:center;gap:var(--s1)}
 .cal-badge{display:inline-block;min-width:1.6em;line-height:1.6;padding:0 var(--s1);border-radius:var(--r-full);background:var(--late);color:var(--onfill);font-size:var(--t-xs);font-weight:var(--w-bold);text-align:center}
-.ooo-capnote{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--line);border-left:3px solid var(--late);border-radius:var(--r-2);background:var(--raised)}
-.ooo-capnote p{flex:1;margin:0}
+/* The Calendar's notes (#249): one quiet line under the toolbar, no box: the capacity change, the November Holiday
+   reminder, December's payout, and the empty states. */
+.cal-note{display:flex;align-items:flex-start;gap:var(--s2);margin:0 0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
+.cal-note p{flex:1;margin:0}
+.cal-note>.ico{flex:none;margin-top:calc(var(--s1) / 2);color:var(--mute)}
+#fl-remind>.ico{color:var(--ok)}
+.cal-note.accent{padding-left:var(--s3);border-left:2px solid var(--accent)}
+.cal-note.accent>.ico{color:var(--accent)}
+.cal-note b{color:var(--ink)}
+#ooo-capnote>.ico{color:var(--late)}
+#ooo-capnote{color:var(--ink)}
 
 /* Velocity (#107): a plain SVG bar chart (three bars per sprint, colours from tokens), its key, a Chart/Table switch,
    and the per-person table for PMs; under-delivery there is the late colour. */
@@ -206,13 +231,11 @@
 .vel-over{color:var(--late)}
 .vel-na{font-weight:var(--w-bold)}
 
-/* Floating holidays (#149): the balance under the name; the November reminder reuses the capacity note's box. */
+/* Floating holidays (#149): the balance under the name. */
 .ooo-g tbody .ooo-who{line-height:1.25}
 .ooo-nm,.ooo-fl{display:block;overflow:hidden;text-overflow:ellipsis}
 .ooo-fl{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .ooo-fln{color:var(--fl-num)}
-.fl-remind{border-left-color:var(--ok)}
-.fl-remind .ico{color:var(--ok)}
 .fl-set{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .fl-set .numf{width:7.5em}
 .fl-all{margin-bottom:var(--s3);font-weight:var(--w-medium)}
@@ -282,11 +305,14 @@
 .om-show{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);cursor:pointer}
 .om-sw{display:inline-block;width:14px;height:14px;border:1px solid var(--line);border-radius:var(--r-1)}
 
-/* Narrow: the people become a row of chips above the grid; on phones bars keep the first name only. */
+/* Narrow: the people become a row of chips above the grid, folded away until the toolbar's filter button opens them; on phones bars keep the first name only. */
 @media(max-width:900px){
   .om{grid-template-columns:minmax(0,1fr);gap:var(--s3)}
-  .om-side{order:-1}
   .om-h{display:none}
+  .cal-filt{display:inline-flex}
+  .cal-filt[aria-expanded=true]{background:var(--accent-soft)}
+  .ooo:not(.filt-open) .om-side{display:none}
+  .om-side{order:-1}
   .om-people{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 0 var(--s3)}
   .om-p{width:auto;padding:var(--s1) var(--s3);border:1px solid var(--line);border-radius:var(--r-full)}
   .om-shows{display:flex;flex-wrap:wrap;gap:var(--s4)}
@@ -378,32 +404,22 @@
 .om-day:has(.om-wk){flex-wrap:wrap;align-content:flex-start}
 .om-wk{flex-basis:100%;margin-top:var(--s1);overflow:hidden;text-overflow:ellipsis}
 
-/* Time off tab (#210, #221): summary cards, PTO hours and Holiday banks, a person's ledger. The header's Settings and
-   CSV are icon buttons with a short label that drops on a phone, the tooltip and accessible name keeping the words. */
-.to-hbtn{flex:none;white-space:nowrap}
-.to-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(var(--s6) * 10),1fr));gap:var(--s3);margin-bottom:var(--s3)}
-.to-card{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s4);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--raised)}
-.to-card>.ico{margin-top:var(--s1);font-size:var(--ico-lg);color:var(--mute)}
+/* Time off tab (#210, #221): the summary strip, PTO hours and Holiday banks, a person's ledger. */
+.to-cards{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s6);margin-bottom:var(--s4)}
+.to-card{display:flex;align-items:flex-start;gap:var(--s2);min-width:calc(var(--s6) * 7)}
 .to-card>div{display:flex;flex:1;flex-direction:column;gap:var(--s1);min-width:0}
 .to-card b{font-size:var(--t-lg);font-weight:var(--w-bold);line-height:1.1;font-variant-numeric:tabular-nums}
-.to-card.pay b,.to-card.pay>.ico{color:var(--pay)}
+.to-card.pay b{color:var(--pay)}
 .to-ck{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .to-cs{color:var(--mute);font-size:var(--t-sm)}
 .to-meter{height:var(--s1);margin-top:var(--s1);border-radius:var(--r-full);background:var(--tt-hol-soft);overflow:hidden}
 .to-meter i{display:block;height:100%;background:var(--tt-hol-ink)}
-.to-empty{display:flex;align-items:center;gap:var(--s3);padding:var(--s4);border:1px dashed var(--line);border-radius:var(--r-3);color:var(--mute)}
-.to-empty>.ico{font-size:var(--ico-lg)}
-.to-empty p{display:flex;flex-direction:column;gap:var(--s1);margin:0;font-size:var(--t-sm)}
-.to-empty b{color:var(--ink)}
 @media(max-width:600px){
-  .to-hbtn .bl{display:none}
-  .to-hbtn{width:var(--ctl-sm);padding:0;justify-content:center}
   .to .cal-bar>.to-pays{order:9;flex-basis:100%}
-  .to-cards{grid-template-columns:repeat(auto-fit,minmax(calc(var(--s6) * 6),1fr));gap:var(--s2)}
-  .to-card{padding:var(--s2) var(--s3)}
+  .to-cards{gap:var(--s3) var(--s4)}
+  .to-card{min-width:calc(var(--s6) * 5)}
 }
 .to-pays{color:var(--mute);font-size:var(--t-sm)}
-.to-banner{border-left-color:var(--accent)}
 .to-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-3)}
 .to-t{width:100%;min-width:calc(var(--s6) * 36);border-collapse:separate;border-spacing:0;font-size:var(--t-sm)}
 .to-t th,.to-t td{padding:var(--s2);border-bottom:1px solid var(--line);background:var(--bg);vertical-align:middle}
@@ -439,7 +455,6 @@
 .to-tag{margin-right:var(--s1);padding:0 var(--s1);border-radius:var(--r-1);background:var(--tt-pto-soft);color:var(--tt-pto-ink);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .to-note{color:var(--ink)}
 .to-hbline{margin:var(--s2) 0;color:var(--mute);font-size:var(--t-sm)}
-.to-legend{margin-top:var(--s3)}
 .to-set-dlg{width:min(calc(var(--s6) * 30),calc(100vw - var(--s6)))}
 .to-set3{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(var(--s6) * 7),1fr));gap:var(--s3)}
 .to-people .to-in{width:calc(var(--s6) * 4)}
@@ -460,7 +475,7 @@
 .feed-row{display:flex;gap:var(--s2)}
 .feed-row input{flex:1;min-width:0}
 /* Who's out (#206): the next two weeks at the top of Capacity. */
-.who-out{margin:0 0 var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--raised)}
+.who-out{margin:0 0 var(--s4)}
 .who-out h3{margin:0 0 var(--s1);font-size:var(--t-sm)}
 .who-out h3 .muted{font-weight:var(--w-regular)}
 .who-out ul{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);margin:0;padding:0;list-style:none;font-size:var(--t-sm)}
@@ -499,11 +514,10 @@
    sprint bands, the Team grid's rows on weekday columns, and the capacity rows whose cells span each sprint's
    columns. Names stay pinned on the left and the totals column on the right. */
 .plan-meta{color:var(--mute);font-size:var(--t-sm)}
-.plan-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--plan-card),1fr));gap:var(--s2);margin-bottom:var(--s3)}
-.plan-card{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
-.plan-card b{font-size:var(--t-xl);font-variant-numeric:tabular-nums}
-.plan-card span{color:var(--mute);font-size:var(--t-sm)}
-.plan-card.bad{border-color:var(--late)}
+.plan-sum{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s6);margin-bottom:var(--s4)}
+.plan-card{display:flex;flex-direction:column;gap:var(--s1)}
+.plan-card b{font-size:var(--t-lg);font-variant-numeric:tabular-nums}
+.plan-card span{color:var(--mute);font-size:var(--t-xs)}
 .plan-card.bad b{color:var(--late)}
 .plan-g{min-width:calc(var(--cal-who) + var(--plan-n) * var(--cal-day) + var(--plan-tally))}
 .plan-g .ooo-off{position:sticky;right:0;z-index:1;width:var(--plan-tally);background:var(--bg);border-left:1px solid var(--hair)}
@@ -545,6 +559,5 @@ button.plan-cb:hover{background:var(--hover)}
 .plan-tc{padding:var(--s1) var(--s2);text-align:center}
 .plan-tc .plan-tn{justify-content:center}
 .plan-v{display:block;color:var(--mute);font-size:var(--t-xs)}
-.plan-key{margin-top:var(--s2)}
 .pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
 .pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
