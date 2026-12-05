@@ -155,6 +155,8 @@ export function makeHandler(files: StaticFiles) {
     const method = req.method;
     const path = target(req.url);
     const res = await handleAny(req, server, method, path);
+    // Scrum poker's once-a-second session polls (#157) would flood the log; they're left out.
+    if (method === "GET" && res.status === 200 && /^\/api\/poker\/[\w-]+\?rev=/.test(path)) return res;
     // A feed address is its own password (#205): keep it out of the log.
     log(`"${method} ${path.startsWith("/feed/") ? "/feed/…" : path} HTTP/1.1" ${res.status} -`);
     return res;

@@ -103,4 +103,7 @@
  .pk-stories{border-right:0;border-bottom:1px solid var(--line);max-height:40vh}
  .pk-round{padding:var(--s3) var(--s4) var(--s6)}
  .pk-where{text-align:left}
+ /* No hover on touch: move and remove stay shown, so tapping a story (which restarts its round) isn't the only way. */
+ .pk-story{grid-template-columns:minmax(0,1fr) auto auto}
+ .pk-acts{position:static;display:flex;transform:none}
 }

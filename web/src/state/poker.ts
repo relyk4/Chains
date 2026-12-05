@@ -25,7 +25,7 @@ const on = () => moduleOn(people.get(), 'poker');
 const base = (id: string) => '/api/poker/' + encodeURIComponent(id);
 const gone = () => { pokerSession.set(null); if (location.hash.startsWith('#poker=')) history.replaceState(null, '', location.pathname + location.search) };
 
-let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = 0;
+let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infinity;
 function later() {
   clearTimeout(pollT);
   if (!on() || document.visibilityState === 'hidden') return;
@@ -62,6 +62,7 @@ async function act(path: string, body?: unknown, method = 'POST'): Promise<boole
     return true;
   } catch (e) {
     if (e instanceof ApiError && e.status === 404 && e.body.error === 'Session not found') { gone(); toast('That Scrum poker session has ended.') }
+    else if (e instanceof ApiError && e.status === 409 && e.body.session) { pokerSession.set({ s: e.body.session as Session, at: performance.now() }); toast(e.message) }
     else toast('Couldn\'t update the session: ' + (e as Error).message);
     return false;
   }
@@ -99,16 +100,18 @@ export async function endSession() {
 }
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}#poker=${id}`;
 
+/** The story the page shows, which a vote or a move is for. */
+const current = () => pokerSession.get()?.s.current ?? null;
 export const addStories = (stories: NewStory[]) => act('/stories', { stories });
 export const moveStories = (order: string[]) => act('/stories', { order }, 'PUT');
 export const removeStory = (id: string) => act('/stories/' + encodeURIComponent(id), undefined, 'DELETE');
 export const pickStory = (story: string) => act('/current', { story });
-export const vote = (card: string | null) => act('/vote', { card });
+export const vote = (card: string | null) => act('/vote', { card, story: current() });
 export const setWatching = (onOff: boolean) => act('/watch', { on: onOff });
 export const reveal = () => act('/reveal');
-export const revote = () => act('/revote');
-export const skip = () => act('/skip');
-export const saveEstimate = (sp: number) => act('/save', { sp });
+export const revote = () => act('/revote', { story: current() });
+export const skip = () => act('/skip', { story: current() });
+export const saveEstimate = (sp: number) => act('/save', { sp, story: current() });
 
 // Who is signed in and which modules are on decide what polls. An invite link (#poker=<id>) joins its session once
 // poker is known to be on; poker turned off while open goes back to the plan.

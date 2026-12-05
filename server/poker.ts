@@ -29,7 +29,8 @@ interface Session {
   votes: Map<number, string>; people: Map<number, Seat>; hereKey: string;
 }
 
-const sessions = new Map<string, Session>();
+/** Exported for the unit test, which ages a seat. */
+export const sessions = new Map<string, Session>();
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
 /** Drop sessions nobody has been in for IDLE_S. Runs on every poker request, which is the only way to see them. */
@@ -56,9 +57,10 @@ function touch(s: Session, me: Person, t: number) {
 
 /** The session as `me` sees it: before the reveal, others' votes are only whether they voted. */
 function view(s: Session, me: Person, t: number): Dict {
-  const seats = present(s, t).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+  // Anyone who voted this round keeps their seat while away (another tab, Open in plan), so the reveal counts them.
+  const seats = [...s.people.values()].filter(p => t - p.seen <= HERE_S || s.votes.has(p.id)).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return {
-    id: s.id, name: s.name, rev: s.rev, here: seats.length, revealed: s.revealed, current: s.current,
+    id: s.id, name: s.name, rev: s.rev, here: present(s, t).length, revealed: s.revealed, current: s.current,
     started_ago: Math.max(0, Math.round(t - s.started)),
     stories: s.stories,
     people: seats.map(p => {
@@ -90,7 +92,8 @@ const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n
 const listJson = (t: number) => {
   const live = [...sessions.values()].sort((a, b) => b.created - a.created);
   return {
-    live: live.length,
+    // The badge counts sessions someone is in, not ones left open until the 12-hour sweep.
+    live: live.filter(s => present(s, t).length).length,
     sessions: live.map(s => ({ id: s.id, name: s.name, here: present(s, t).length, stories: s.stories.length, done: s.stories.filter(x => x.sp !== null).length })),
   };
 };
@@ -129,6 +132,7 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   const data = loads(r.data) as Dict;
   const it = (get(data, "items", []) as Dict[]).find(x => isDict(x) && x.id === st.plan!.item && x.type === "task");
   if (!it) return err(409, "That task is no longer in its plan");
+  if (it.sp === sp) return null;
   it.sp = sp;
   const note = `Scrum poker: ${s.name}`;
   savePlan(con, r.id, data, head(`${user} (${note})`, 200), note);
@@ -215,6 +219,11 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   if (method !== "POST") return err(404, "Unknown endpoint");
   if (!s.current) return err(409, "No story to estimate; add one first");
   const cur = story(s.current)!;
+  // Votes and moves name the story they're for, so two Skips at once skip one story, and a vote never lands on a story
+  // its voter didn't see.
+  if (["vote", "revote", "skip", "save"].includes(act) && b.story !== s.current) {
+    return err(409, "Someone moved on; here's the current story", { session: view(s, me, t) });
+  }
   if (act === "vote") {
     if (s.revealed) return err(409, "The cards are already revealed");
     if (b.card === null) s.votes.delete(me.id);

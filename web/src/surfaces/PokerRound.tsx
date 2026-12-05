@@ -74,7 +74,7 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
       else if (e.key === '.') setTyped('0.5');
       else if (e.key === '?') { setTyped(''); void vote('?') }
       else if (e.key === 'Escape') setTyped('');
-      else if (e.key === 'Enter' && typed && t?.tagName !== 'BUTTON') {
+      else if (e.key === 'Enter' && typed) {
         e.preventDefault();
         if ((DECK as readonly string[]).includes(typed)) void vote(typed);
         setTyped('');
@@ -103,7 +103,10 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
 }
 
 function Revealed({ st, r }: { st: Story; r: Results | null }) {
-  const opts = r ? r.bars.map(b => b.card) : NUMS, [pick, setPick] = useState<string>(r?.most ?? '3'), sp = Number(pick);
+  const most = r?.most ?? '3', opts = r ? r.bars.map(b => b.card) : NUMS, [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
+  // A late vote (someone back from another tab) can change the most picked: preselect it again.
+  if (was !== most) { setWas(most); setPick(most) }
+  const sp = Number(pick);
   return <>
     {r ? <div className="pk-stats" id="pk-stats">
       <div className="pk-box"><b>{cardText(r.most)}</b><span>{`Most picked (${r.mostN} of ${r.voted})`}</span></div>

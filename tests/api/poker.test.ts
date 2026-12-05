@@ -39,11 +39,11 @@ describe("PokerTest", () => {
     },
 
     async test_3_votes_stay_hidden_until_the_reveal() {
-      expect(await call(MO, "POST", url("/vote"), { card: "4" })).toEqual([400, { error: "card must be one of 0, 0.5, 1, 2, 3, 5, 8, 13, 21, ?, coffee, or null" }]);
-      await as(MO, "POST", url("/vote"), { card: "3" });
-      s = await as(MO, "POST", url("/vote"), { card: "5" });
+      expect(await call(MO, "POST", url("/vote"), { card: "4", story: s.current })).toEqual([400, { error: "card must be one of 0, 0.5, 1, 2, 3, 5, 8, 13, 21, ?, coffee, or null" }]);
+      await as(MO, "POST", url("/vote"), { card: "3", story: s.current });
+      s = await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
       expect(s.people.find((x: Json) => x.me)).toMatchObject({ voted: true, card: "5" });
-      await as(NIA, "POST", url("/vote"), { card: "13" });
+      await as(NIA, "POST", url("/vote"), { card: "13", story: s.current });
       await as(PAT, "POST", url("/watch"), { on: true });
       const seen = await as(MO, "GET", url());
       const nia = seen.people.find((x: Json) => x.name !== "Mo Member" && !x.watching);
@@ -54,16 +54,16 @@ describe("PokerTest", () => {
     },
 
     async test_4_reveal_revote_and_save_to_the_plan() {
-      expect(await call(MO, "POST", url("/save"), { sp: 5 })).toEqual([409, { error: "Reveal the cards first" }]);
+      expect(await call(MO, "POST", url("/save"), { sp: 5, story: s.current })).toEqual([409, { error: "Reveal the cards first" }]);
       s = await as(NIA, "POST", url("/reveal"));
       expect(s.people.filter((x: Json) => !x.watching).map((x: Json) => x.card).sort()).toEqual(["13", "5"]);
-      expect(await call(MO, "POST", url("/vote"), { card: "8" })).toEqual([409, { error: "The cards are already revealed" }]);
-      s = await as(NIA, "POST", url("/revote"));
+      expect(await call(MO, "POST", url("/vote"), { card: "8", story: s.current })).toEqual([409, { error: "The cards are already revealed" }]);
+      s = await as(NIA, "POST", url("/revote"), { story: s.current });
       expect([s.revealed, s.people.some((x: Json) => x.voted)]).toEqual([false, false]);
-      await as(MO, "POST", url("/vote"), { card: "5" });
+      await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
       await as(MO, "POST", url("/reveal"));
-      expect(await call(MO, "POST", url("/save"), { sp: 2.25 })).toEqual([400, { error: "sp must be a number of story points from 0 to 999, in halves" }]);
-      s = await as(NIA, "POST", url("/save"), { sp: 5 });
+      expect(await call(MO, "POST", url("/save"), { sp: 2.25, story: s.current })).toEqual([400, { error: "sp must be a number of story points from 0 to 999, in halves" }]);
+      s = await as(NIA, "POST", url("/save"), { sp: 5, story: s.current });
       expect([s.stories[0].sp, s.current, s.revealed]).toEqual([5, s.stories[1].id, false]);
       const doc = await as(ADA, "GET", `/api/plans/${pid}`);
       expect(doc.data.items.find((i: Json) => i.id === "t1").sp).toBe(5);
@@ -73,8 +73,13 @@ describe("PokerTest", () => {
     },
 
     async test_5_skip_remove_leave_and_end() {
-      s = await as(PAT, "POST", url("/skip"));
-      expect(s.current).toBe(s.stories[2].id);
+      // Two people press Skip at once: one story is skipped, and the other is told someone moved on.
+      const both = await Promise.all([call(PAT, "POST", url("/skip"), { story: s.current }), call(MO, "POST", url("/skip"), { story: s.current })]);
+      expect(both.map(r => r[0]).sort()).toEqual([200, 409]);
+      const stale = both.find(r => r[0] === 409)![1];
+      expect([stale.error, stale.session.current]).toEqual(["Someone moved on; here's the current story", stale.session.stories[2].id]);
+      s = await as(PAT, "GET", url());
+      expect([s.current, s.stories[1].skipped]).toEqual([s.stories[2].id, true]);
       s = await as(PAT, "DELETE", url(`/stories/${s.stories[2].id}`));
       expect([s.stories.length, s.current]).toEqual([2, null]);
       expect(await call(PAT, "POST", url("/reveal"))).toEqual([409, { error: "No story to estimate; add one first" }]);
