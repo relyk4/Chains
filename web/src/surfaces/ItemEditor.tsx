@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, MAX_SP, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
 import { today } from '../../../shared/dates';
 import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
@@ -10,7 +10,7 @@ import { api } from '../state/api';
 import { useStore } from '../state/hooks';
 import { del, edLk, go, move, moveGate, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
 import { K, LS } from '../state/prefs';
-import { beginEdit, dtFmt, mutate, soft, type ViewState } from '../state/store';
+import { beginEdit, dtFmt, mutate, soft, store, toast, type ViewState } from '../state/store';
 import { addItem } from '../state/actions';
 import { CheckRow, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
@@ -55,6 +55,17 @@ function ItemHistory({ id }: { id: string }) {
 
 // ------------------------------------------------------------------ fields
 export const itm = (S: Plan, id: string) => S.items.find(i => i.id === id);
+/** Writes a task's story points (#157) from typed text; blank unsets them. false when the text isn't 0 to MAX_SP in halves. */
+export function setSp(id: string, text: string) {
+  const t = text.trim(), n = Number(t);
+  if (t && !okSp(n)) { toast(`Story points are a number from 0 to ${MAX_SP}, in halves (such as 0.5 or 3), or blank for none.`); return false }
+  if ((t ? n : undefined) === itm(store.get().plan.S, id)?.sp) return true;
+  mutate(S => { const it = itm(S, id)!; if (t) it.sp = n; else delete it.sp });
+  return true;
+}
+export function SpField({ it, id }: { it: Item; id: string }) {
+  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
+}
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
 export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'type' | 'id'>; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -195,13 +206,14 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
       <div className="two">{date('startBy', 'Start by')}{due('Due')}</div><DateSay C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
         onCommit={val => { const t = val.trim(), n = Math.floor(+t), r = C.rank[id] || null; if (t ? !(n > 0) || n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>
         <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label></div>
       <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>
+      <div className="two"><SpField it={it} id="f-sp" /></div>
     </EdBox>);
     side.push(<EdBox key="step" k="step" title="Step and dates" say={['step ' + s, it.startedOn && 'started ' + fd(dn(it.startedOn)!), it.doneOn && 'done ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}>
       <MoveRow C={C} it={it} /><div className="two">{date('startedOn', 'Started')}{date('doneOn', 'Done')}</div><p className="hint">Filled in when the status changes.</p></EdBox>);

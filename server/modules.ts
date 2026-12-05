@@ -30,6 +30,8 @@ export const MODULES: Module[] = [
       { id: "half_day_pto", name: "Allow half-day PTO", on: false, legacy: "half_day_pto" },
       { id: "owner_out", name: "Flag tasks whose owner is out", on: true },
     ] },
+  { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
+    paths: ["poker"], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;

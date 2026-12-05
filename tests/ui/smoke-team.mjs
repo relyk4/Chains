@@ -92,7 +92,7 @@ try {
 
   // the Calendar button (#103)
   const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
-  ok(cal && kids.indexOf(cal) + 1 === kids.findIndex(k => k.contains($('#acct-btn'))), 'the Calendar button sits directly above your name');
+  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 2 === kids.findIndex(k => k.contains($('#acct-btn'))), 'the Calendar button sits above Scrum poker (#157), which sits directly above your name');
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -716,6 +716,45 @@ try {
     G.$('#c-oo').click(); await saved();
     ok(!G.$('.lr [data-oo]') && (await api(MO, 'GET', 'plans/' + pl.id)).data.ownerOut === false, 'Plan settings turns it off for the plan');
     G.close()}
+
+  // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows
+  // to Nia as voted, not its value; the reveal shows both; saving writes Story points to the plan task
+  {const pl = await api(MO, 'POST', 'plans', {name: 'Poker plan', data: {title: 'Poker plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'},
+      {id: 't1', type: 'task', parent: 'f', name: 'Connector', key: 'UDM-1077'}, {id: 't2', type: 'task', parent: 'f', name: 'Validation'}]}});
+    const P = await page(MO, html), Q = await page(NIA, html);
+    ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
+    P.$('#pk-btn').click(); await settle();
+    ok(P.$('#pk-none') && P.$('#pk-new').disabled, 'it lists no sessions yet, and New session needs a name');
+    P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-new').click(); await until(() => P.$('#pk-ttl'), 'the new session');
+    P.$('#pk-add').click(); await settle();
+    await P.pick(P.$('#pk-plan'), pl.id); await until(() => P.$('#pk-tasks'), 'the plan\'s tasks');
+    P.$('[data-task=t1]').click(); P.$('[data-task=t2]').click(); await settle();
+    P.$('#pk-add-ok').click(); await until(() => P.$$('#pk-list .pk-story').length === 2, 'the two stories');
+    ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan'), 'tasks added from a plan show their key, number and plan');
+    await Q.refresh();
+    Q.$('#pk-btn').click(); await settle();
+    ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
+    Q.$('[data-join]').click(); await until(() => Q.$('#pk-table') && Q.$$('.pk-seat').length === 2, 'Nia at the table');
+    P.$('[data-card="5"]').click(); await settle();
+    const moSeat = () => Q.$$('.pk-seat').find(x => !x.classList.contains('me'));
+    await until(() => moSeat()?.querySelector('.pk-say').textContent === 'Voted', 'Mo voted, on Nia\'s page');
+    const sid = Q.w.location.hash.slice(7), seen = await api(NIA, 'GET', 'poker/' + sid);
+    ok(moSeat().querySelector('.pk-face').textContent === '' && seen.people.find(x => !x.me).card === undefined, 'Nia sees that Mo voted, but not his card, in the page or the API');
+    Q.$('[data-card="8"]').click(); await settle();
+    Q.$('#pk-reveal').click(); await settle();
+    await until(() => P.$('#pk-stats'), 'the reveal on Mo\'s page');
+    ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
+    P.$('#pk-save').click(); await until(async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sp === 8, 'Story points on the task');
+    const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
+    ok(ch.field === 'Story points' && ch.user.endsWith('(Scrum poker: Sprint 15 refinement)'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
+    await until(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
+    for (const key of ['1', '3', 'Enter']) {P.d.body.dispatchEvent(new P.w.KeyboardEvent('keydown', {key, bubbles: true})); await settle()}
+    await until(() => P.$('[data-card="13"][aria-pressed=true]'), 'the card typed');
+    ok(true, 'number keys and Enter pick a card');
+    P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
+    await until(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
+    ok((await api(MO, 'GET', 'poker')).live === 0, 'End session closes it for everyone');
+    P.close(); Q.close()}
 
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();

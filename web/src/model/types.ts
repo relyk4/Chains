@@ -27,6 +27,8 @@ export interface Item {
   after?: string;
   /** The person in People & teams the owner is (#200), picked in the editor; absent: the owner is text only. */
   ownerId?: number;
+  /** Story points (#157), tasks only: 0 to 999 in halves; absent when unset. */
+  sp?: number;
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';

@@ -5,6 +5,7 @@ import { ADA, demoServer, inOrder, MO, PAT, removeDir, request, runServer, start
 
 const CAL = { id: "calendar", name: "Calendar", description: expect.any(String), options: [
   { id: "half_day_pto", name: "Allow half-day PTO", on: false }, { id: "owner_out", name: "Flag tasks whose owner is out", on: true }] };
+const POKER = { id: "poker", name: "Scrum poker", description: expect.any(String), options: [], on: true, locked: false };
 
 describe("ModulesTest", () => {
   const { call, as, seq } = demoServer();
@@ -12,8 +13,8 @@ describe("ModulesTest", () => {
 
   inOrder({
     async test_1_on_by_default_for_everyone() {
-      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }]);
-      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }]);
+      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER]);
+      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER]);
       ooo = await as(MO, "POST", "/api/ooo", { start: "2030-02-04", end: "2030-02-08", note: "Trip" });
     },
 
@@ -22,7 +23,7 @@ describe("ModulesTest", () => {
         expect(await call(who, "PATCH", "/api/modules/calendar", { on: false })).toEqual([403, { error: "Only an admin can change modules" }]);
       }
       expect((await call(ADA, "PATCH", "/api/modules/calendar", { on: "no" }))[0]).toBe(400);
-      expect((await call(ADA, "PATCH", "/api/modules/poker", { on: false }))[0]).toBe(404);
+      expect((await call(ADA, "PATCH", "/api/modules/nope", { on: false }))[0]).toBe(404);
       expect((await as(MO, "GET", "/api/modules"))[0].on).toBe(true);
     },
 
@@ -58,7 +59,7 @@ describe("ModulesTest", () => {
     const srv = await startServer(tmp, ["--demo-users"], { PLANNER_MODULES_OFF: "Calendar" });
     try {
       const h = { "X-Demo-User": ADA };
-      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }]);
+      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: true }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: false }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect((await request(srv.port, "GET", "/api/ooo", undefined, h))[0]).toBe(404);
@@ -84,9 +85,9 @@ describe("ModulesTest", () => {
   test("modules_off_names_a_module", async () => {
     const tmp = tempDir();
     try {
-      const r = await runServer(["--port", "0", "--data", tmp, "--modules-off", "calendar,poker"]);
+      const r = await runServer(["--port", "0", "--data", tmp, "--modules-off", "calendar,nope"]);
       expect(r.code).toBe(1);
-      expect(r.stderr).toContain("--modules-off: no module called poker");
+      expect(r.stderr).toContain("--modules-off: no module called nope");
     } finally {
       removeDir(tmp);
     }

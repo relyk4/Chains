@@ -5,6 +5,7 @@ import { useStore, useView } from './state/hooks';
 import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
 import { moduleOn, people } from './state/team';
 import { Calendar } from './surfaces/Calendar';
+import { Poker } from './surfaces/Poker';
 import { Editor } from './surfaces/Editor';
 import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
@@ -38,14 +39,14 @@ function Toast() {
 }
 
 export function App() {
-  const v = useView(), [settings, setSettings] = useState(false), calOn = moduleOn(people.use(), 'calendar');
+  const v = useView(), [settings, setSettings] = useState(false), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
   const cls = 'app' + (v.railOpen ? ' railopen' : '') + (v.full ? ' fullmap' : '');
   return <TipProvider>
     <a className="skip" href="#views">Skip to the plan</a>
     <div className={cls} id="app">
       <Rail openSettings={() => setSettings(true)} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {v.calendar && calOn ? <Calendar /> : <Main />}
+      {v.poker && pkOn ? <Poker /> : v.calendar && calOn ? <Calendar /> : <Main />}
     </div>
     <Editor openSettings={() => setSettings(true)} />
     <QuickEdit />

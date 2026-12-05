@@ -68,7 +68,7 @@ const capRec = (s: SprintRow, p: Person, c: CapRow | null): Dict =>
 const teamSprints = (con: Database, team: number) => con.query("SELECT * FROM sprints WHERE team_id=? ORDER BY start, id").all(team) as SprintRow[];
 
 /** SP from the body: null when absent and allowed, else a number from 0 to MAX_SP in halves. */
-function spArg(v: unknown, what: string, nullable: boolean): number | null | Reply {
+export function spArg(v: unknown, what: string, nullable: boolean): number | null | Reply {
   if (v === null && nullable) return null;
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > MAX_SP || !Number.isInteger(v * 2)) {
     return err(400, `${what} must be a number of story points from 0 to ${MAX_SP}, in halves`);

@@ -47,7 +47,7 @@ export function addRel() {
   setView({ view: 'rel', relPage: r.id, selRel: r.id, sel: null });
   requestAnimationFrame(nameFocus);
 }
-export function openRel(id: string | null) { setView({ view: 'rel', relPage: id || null, sel: null, selRel: null, calOpen: false, railOpen: false, calendar: false }) }
+export function openRel(id: string | null) { setView({ view: 'rel', relPage: id || null, sel: null, selRel: null, calOpen: false, railOpen: false, calendar: false, poker: false }) }
 export function expandAll() { editView(S => { S.items.forEach(i => i.collapsed = false); S.msCollapsed = false; S.extCollapsed = false; S.relCollapsed = false }) }
 export function collapseFeatures() { editView(S => S.items.forEach(i => { if (i.type === 'feat') i.collapsed = true; if (i.type === 'obj') i.collapsed = false })) }
 export function unnudge() {
