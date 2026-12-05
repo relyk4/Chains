@@ -11,7 +11,7 @@ describe("PokerTest", () => {
 
   inOrder({
     async test_1_create_and_list() {
-      expect(await as(MO, "GET", "/api/poker")).toEqual({ live: 0, sessions: [] });
+      expect(await as(MO, "GET", "/api/poker")).toEqual({ live: 0, sessions: [], archived: [] });
       expect(await call(MO, "POST", "/api/poker", { name: "  " })).toEqual([400, { error: "Name the session" }]);
       const [code, r] = await call(MO, "POST", "/api/poker", { name: "Sprint 15 refinement" });
       expect(code).toBe(201);
@@ -19,7 +19,7 @@ describe("PokerTest", () => {
       expect(r).toMatchObject({ name: "Sprint 15 refinement", here: 1, revealed: false, current: null, stories: [] });
       expect(r.people).toEqual([{ id: expect.any(Number), name: "Mo Member", watching: false, voted: false, me: true }]);
       // Someone on no team sees and joins it too.
-      expect(await as(NIA, "GET", "/api/poker")).toEqual({ live: 1, sessions: [{ id: sid, name: "Sprint 15 refinement", here: 1, stories: 0, done: 0 }] });
+      expect(await as(NIA, "GET", "/api/poker")).toEqual({ live: 1, sessions: [{ id: sid, name: "Sprint 15 refinement", here: 1, stories: 0, done: 0 }], archived: [] });
       expect((await as(NIA, "POST", url("/join"))).here).toBe(2);
       expect(await call(MO, "GET", "/api/poker/nope")).toEqual([404, { error: "Session not found" }]);
     },
@@ -87,7 +87,14 @@ describe("PokerTest", () => {
       expect(await as(PAT, "POST", url("/leave"))).toEqual({ left: sid });
       expect(await as(MO, "POST", url("/end"))).toEqual({ ended: sid });
       expect(await call(NIA, "GET", url())).toEqual([404, { error: "Session not found" }]);
-      expect((await as(MO, "GET", "/api/poker")).live).toBe(0);
+      const list = await as(MO, "GET", "/api/poker");
+      expect(list.live).toBe(0);
+      // Ending moves it to the archive, read-only, for anyone signed in.
+      const sps = s.stories.map((x: Json) => x.sp).filter((x: number | null) => x !== null);
+      expect(list.archived[0]).toEqual({ id: sid, name: "Sprint 15 refinement", created: expect.any(Number), ended: expect.any(Number), stories: 2, done: sps.length, points: sps.reduce((a: number, b: number) => a + b, 0) });
+      const arch = await as(NIA, "GET", `/api/poker/archive/${sid}`);
+      expect([arch.name, arch.stories.map((x: Json) => [x.id, x.sp])]).toEqual(["Sprint 15 refinement", s.stories.map((x: Json) => [x.id, x.sp])]);
+      expect(await call(NIA, "GET", "/api/poker/archive/nope")).toEqual([404, { error: "Session not found" }]);
     },
 
     async test_6_options_auto_reveal_and_auto_point_with_undo() {
@@ -160,6 +167,12 @@ describe("PokerTest", () => {
       s = await as(MO, "POST", url("/options"), { deck: "pow2", auto_reveal: false });
       expect([s.deck, s.people.some((x: Json) => x.voted)]).toEqual([["0", "1", "2", "4", "8", "16", "32", "?", "coffee"], false]);
       expect((await call(MO, "POST", url("/vote"), { card: "5", story: s.current }))[0]).toBe(400);
+      // Several stories go at once.
+      const n = s.stories.length;
+      s = await as(MO, "POST", url("/stories"), { stories: [{ title: "A" }, { title: "B" }] });
+      expect(await call(MO, "POST", url("/stories/remove"), { ids: ["nope"] })).toEqual([400, { error: "ids must list story ids in this session" }]);
+      s = await as(MO, "POST", url("/stories/remove"), { ids: s.stories.slice(-2).map((x: Json) => x.id) });
+      expect(s.stories.length).toBe(n);
       expect(await as(MO, "POST", url("/end"))).toEqual({ ended: sid });
     },
   }, test);

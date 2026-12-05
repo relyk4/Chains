@@ -7,6 +7,8 @@
 // Session options (decision 96): a vote timer, auto-reveal once everyone has voted, and the deck. The timer is an end
 // time on the server; the reveal it causes happens on the first poker request after it, which a polling page sends
 // within a second. Auto-point (decision 97): a reveal that reaches consensus saves the agreed value, with an Undo.
+// The archive (decision 98): an ended session, or one swept with stories in it, keeps its name, dates and stories with
+// their final points in memory, the last ARCHIVE_MAX only, to look back at read-only.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
@@ -31,7 +33,7 @@ type AutoPoint = typeof AUTO_POINT[number];
 const HERE_S = 20;
 /** Nobody here for 12 hours: the session is deleted. */
 const IDLE_S = 12 * 3600;
-const MAX_SESSIONS = 100, MAX_STORIES = 200;
+const MAX_SESSIONS = 100, MAX_STORIES = 200, ARCHIVE_MAX = 50;
 /** A vote timer runs from 10 seconds to an hour. */
 const TIMER_MIN = 10, TIMER_MAX = 3600;
 
@@ -47,16 +49,27 @@ interface Session {
   votes: Map<number, string>; people: Map<number, Seat>; hereKey: string;
   opts: Options; ends: number | null; auto: Auto | null;
 }
+/** A session that ended: what it estimated, read-only. ended and created are Unix seconds. */
+interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
 
 /** Exported for the unit test, which ages a seat. */
 export const sessions = new Map<string, Session>();
+/** Ended sessions, newest first, at most ARCHIVE_MAX. */
+const archive: Archived[] = [];
 /** The clock poker reads; the unit test swaps it to run a timer out without waiting. */
 export const clock = { now };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
-/** Drop sessions nobody has been in for IDLE_S. Runs on every poker request, which is the only way to see them. */
+function close(s: Session, t: number) {
+  sessions.delete(s.id);
+  archive.unshift({ id: s.id, name: s.name, created: s.created, ended: t, stories: s.stories });
+  archive.length = Math.min(archive.length, ARCHIVE_MAX);
+}
+
+/** Drop sessions nobody has been in for IDLE_S, keeping the ones with stories in the archive. Runs on every poker
+ * request, which is the only way to see them. */
 function sweep(t: number) {
-  for (const [id, s] of sessions) if (t - s.seen > IDLE_S) sessions.delete(id);
+  for (const s of sessions.values()) if (t - s.seen > IDLE_S) { if (s.stories.length) close(s, t); else sessions.delete(s.id) }
 }
 
 const present = (s: Session, t: number) => [...s.people.values()].filter(p => t - p.seen <= HERE_S);
@@ -167,6 +180,9 @@ const listJson = (t: number) => {
     // The badge counts sessions someone is in, not ones left open until the 12-hour sweep.
     live: live.filter(s => present(s, t).length).length,
     sessions: live.map(s => ({ id: s.id, name: s.name, here: present(s, t).length, stories: s.stories.length, done: s.stories.filter(x => x.sp !== null).length })),
+    // Ended sessions (decision 98): points is the sum of the agreed estimates.
+    archived: archive.map(a => ({ id: a.id, name: a.name, created: a.created, ended: a.ended, stories: a.stories.length,
+      done: a.stories.filter(x => x.sp !== null).length, points: a.stories.reduce((n, x) => n + (x.sp ?? 0), 0) })),
   };
 };
 
@@ -261,6 +277,10 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     touch(s, me, t);
     return [view(s, me, t), 201];
   }
+  if (p.length === 3 && p[1] === "archive" && method === "GET") {
+    const a = archive.find(x => x.id === p[2]);
+    return a ? [a, 200] : err(404, "Session not found");
+  }
   const s = sessions.get(p[1] ?? "");
   if (!s) return err(404, "Session not found");
   const act = p.slice(2).join("/");
@@ -278,7 +298,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     return [{ left: s.id }, 200];
   }
   if (act === "end" && method === "POST") {
-    sessions.delete(s.id);
+    close(s, t);
     return [{ ended: s.id }, 200];
   }
   touch(s, me, t);
@@ -323,6 +343,14 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
       return err(400, "order must list every story id once");
     }
     s.stories = order.map(id => story(id)!);
+    return changed();
+  }
+  if (act === "stories/remove" && method === "POST") {
+    const ids = b.ids;
+    if (!Array.isArray(ids) || !ids.length || !ids.every(id => story(id))) return err(400, "ids must list story ids in this session");
+    const gone = new Set(ids);
+    s.stories = s.stories.filter(x => !gone.has(x.id));
+    if (s.current !== null && gone.has(s.current)) setCurrent(s, nextStory(s), t);
     return changed();
   }
   if (p.length === 4 && p[2] === "stories" && method === "DELETE") {

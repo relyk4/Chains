@@ -807,9 +807,13 @@ try {
     ok(P.$('#pk-add-empty') && P.$('#pk-quick'), 'an empty session offers Add stories and Just vote');
     P.$('#pk-add').click(); await settle();
     await P.pick(P.$('#pk-plan'), pl.id); await until(() => P.$('#pk-tasks'), 'the plan\'s tasks');
-    P.$('[data-task=t1]').click(); P.$('[data-task=t2]').click(); await settle();
+    P.typeTo(P.$('#pk-filter'), 'conn'); await settle();
+    ok(P.$('#pk-count').textContent === '0 of 1 selected', 'the filter box narrows the tasks, with a count');
+    P.typeTo(P.$('#pk-filter'), ''); await settle(); P.$('#pk-all').click(); await settle();
+    ok(P.$('#pk-count').textContent === '2 of 2 selected' && P.$('#pk-add-ok').textContent === 'Add 2 stories', 'Select all picks every shown task, and the button says how many');
     P.$('#pk-add-ok').click(); await until(() => P.$$('#pk-list .pk-story').length === 2, 'the two stories');
-    ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 · Poker plan · Feat'), 'tasks added from a plan show their key, number, plan and feature');
+    ok(P.$('#toast').textContent === '2 stories added.', 'adding says how many went in');
+    ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan · Feature Feat'), 'tasks added from a plan show their key, number, plan and feature');
     await Q.refresh();
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
@@ -845,7 +849,11 @@ try {
     ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
     P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
     await until(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
-    ok((await api(MO, 'GET', 'poker')).live === 0, 'End session closes it for everyone');
+    const after = await api(MO, 'GET', 'poker');
+    ok(after.live === 0 && after.archived[0]?.name === 'Sprint 15 refinement', 'End session closes it for everyone and archives it');
+    await until(() => Q.$(`[data-archived="${sid}"]`), 'the archive on Nia\'s page');
+    Q.$(`[data-archived="${sid}"]`).click(); await until(() => Q.$('#pk-av'), 'the archived session');
+    ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8', 'an archived session opens read-only with its final estimates');
     P.close(); Q.close()}
 
   // picking a plan switches back

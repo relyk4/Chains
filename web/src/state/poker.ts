@@ -20,7 +20,10 @@ export interface Session {
   id: string; name: string; rev: number; here: number; revealed: boolean; current: string | null; started_ago: number; ends_in: number | null;
   options: Options; deck: string[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
 }
-export interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number }[] }
+/** An ended session in the archive (decision 98): created and ended are Unix seconds; points sums the agreed ones. */
+export interface ArchivedSummary { id: string; name: string; created: number; ended: number; stories: number; done: number; points: number }
+export interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
+export interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number }[]; archived: ArchivedSummary[] }
 /** A story to add: typed, a Jira key, or a task from a plan (with its number and step to show). */
 export type NewStory = { title: string; desc?: string } | { key: string } | { plan: string; item: string; code: string; step: string };
 
@@ -103,16 +106,22 @@ export async function leaveSession() {
 }
 export async function endSession() {
   const cur = pokerSession.get(); if (!cur) return;
-  try { await api('POST', base(cur.s.id) + '/end', {}); gone(); toast(`Ended ${cur.s.name}.`) } catch (e) { toast('Couldn\'t end the session: ' + (e as Error).message) }
+  try { await api('POST', base(cur.s.id) + '/end', {}); gone(); toast('Session ended. It\'s in the archive.') } catch (e) { toast('Couldn\'t end the session: ' + (e as Error).message) }
   void poll();
 }
 export const inviteLink = (id: string) => `${location.origin}${location.pathname}#poker=${id}`;
+export function copyInvite(id: string) {
+  const link = inviteLink(id);
+  // No clipboard (a plain-http page, or permission refused): say so, with the link to copy by hand.
+  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied.'), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+}
 
 /** The story the page shows, which a vote or a move is for. */
 const current = () => pokerSession.get()?.s.current ?? null;
 export const addStories = (stories: NewStory[]) => act('/stories', { stories });
 export const moveStories = (order: string[]) => act('/stories', { order }, 'PUT');
-export const removeStory = (id: string) => act('/stories/' + encodeURIComponent(id), undefined, 'DELETE');
+export const removeStories = (ids: string[]) => act('/stories/remove', { ids });
+export const getArchived = (id: string) => api<Archived>('GET', '/api/poker/archive/' + encodeURIComponent(id));
 export const pickStory = (story: string) => act('/current', { story });
 export const vote = (card: string | null) => act('/vote', { card, story: current() });
 export const setWatching = (onOff: boolean) => act('/watch', { on: onOff });

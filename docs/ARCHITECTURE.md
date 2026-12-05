@@ -311,7 +311,7 @@ those semantics.
   `team_settings`) are switched with `PATCH /api/modules/<id> {"options":
   {...}}`, logged as `KINDS.module_option`.
 - **Scrum poker** (#157, decisions 91 and 92; `server/poker.ts`,
-  `state/poker.ts`, `surfaces/Poker.tsx`, `PokerRound.tsx`, `PokerAdd.tsx`,
+  `state/poker.ts`, `surfaces/Poker.tsx`, `PokerLobby.tsx`, `PokerRound.tsx`, `PokerAdd.tsx`,
   `model/poker.ts`): sessions are a `Map` in the server's memory with a
   12-hour idle sweep, never stored. `view()` builds each session per viewer,
   hiding others' votes until the reveal. Each change bumps the session's
@@ -321,7 +321,8 @@ those semantics.
   estimate for a plan task sets its optional `sp` with `savePlan()`.
   Options (decisions 96 and 97): the vote timer is an end time checked by
   `tick()` on every session request; `doReveal()` runs auto-point, keeping
-  what the story and task had for `/undo`. Tests swap `clock.now`.
+  what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
+  session moves it to `archive`, the last 50 in memory (decision 98).
 - **Owner out** (#200, decision 87; `shared/ownerout.ts`, `GET
   /api/ooo/out` in `server/ooo.ts`, `model/ownerout.ts`,
   `state/ownerOut.ts`): the page loads who is out with the people lists;
