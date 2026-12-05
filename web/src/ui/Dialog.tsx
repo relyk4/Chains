@@ -10,6 +10,7 @@
 // open, a backdrop click closes only the pop-up.
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useBack } from './back';
 import { InDialog } from './menus';
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
@@ -19,7 +20,10 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
 }) {
-  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0);
+  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useBack();
+  // Without its own close handler a dialog gives focus back to what opened it (useBack): Radix does only for its Trigger.
+  const openFocus = (e: Event) => { if (!onCloseAutoFocus) back.onOpenAutoFocus(e); onOpenAutoFocus?.(e) };
+  const closeFocus = onCloseAutoFocus ?? back.onCloseAutoFocus;
   // The hint goes once the form is back as it was (or the dialog closes).
   if (nudge && (!dirty || !open)) setNudge(0);
   const outside = dismiss === 'any' ? undefined : (e: Outside) => {
@@ -34,7 +38,7 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
         <Dialog.Content className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           data-nudge={nudge ? nudge % 2 : undefined}
           onEscapeKeyDown={dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
-          onKeyDown={onKeyDown} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+          onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
           <InDialog value>{children}</InDialog>
           {/* Always present, so the status region exists before its text arrives; a new span per nudge is announced each time. */}
           {dismiss === 'form' ? <p className="dlg-nudge" role="status">{nudge ? <span key={nudge}>You have unsaved changes: Save or Cancel</span> : null}</p> : null}

@@ -8,7 +8,7 @@
 // time on the server; the reveal it causes happens on the first poker request after it, which a polling page sends
 // within a second. Auto-point (decision 97): a reveal that reaches consensus saves the agreed value, with an Undo.
 // The archive (decision 98): a session with stories, ended or swept (as of when it was last used), keeps its name, dates and stories with
-// their final points in memory, the last ARCHIVE_MAX only, to look back at read-only.
+// their final points in the poker_archive table, the last ARCHIVE_MAX only, to look back at read-only. It is read once at start.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
@@ -54,22 +54,43 @@ interface Archived { id: string; name: string; created: number; ended: number; s
 
 /** Exported for the unit test, which ages a seat. */
 export const sessions = new Map<string, Session>();
-/** Ended sessions, newest first, at most ARCHIVE_MAX. */
+/** Ended sessions, newest first, at most ARCHIVE_MAX; a copy of poker_archive. */
 const archive: Archived[] = [];
+
+export const POKER_SCHEMA = `
+CREATE TABLE IF NOT EXISTS poker_archive(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL, ended REAL NOT NULL, stories TEXT NOT NULL);
+`;
+
+/** Read the archive at start. */
+export function loadPokerArchive(con: Database) {
+  const rows = con.query("SELECT id, name, created, ended, stories FROM poker_archive ORDER BY ended DESC LIMIT ?").all(ARCHIVE_MAX) as
+    { id: string; name: string; created: number; ended: number; stories: string }[];
+  archive.length = 0;
+  for (const r of rows) {
+    const st = loads(r.stories);
+    if (Array.isArray(st)) archive.push({ id: r.id, name: r.name, created: r.created, ended: r.ended, stories: st as Story[] });
+  }
+}
 /** The clock poker reads; the unit test swaps it to run a timer out without waiting. */
 export const clock = { now };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
-function close(s: Session, t: number) {
+function close(con: Database, s: Session, t: number) {
   sessions.delete(s.id);
   archive.unshift({ id: s.id, name: s.name, created: s.created, ended: t, stories: s.stories });
   archive.length = Math.min(archive.length, ARCHIVE_MAX);
+  con.transaction(() => {
+    con.run("INSERT OR REPLACE INTO poker_archive(id, name, created, ended, stories) VALUES (?, ?, ?, ?, ?)",
+      [s.id, s.name, s.created, t, JSON.stringify(s.stories)]);
+    con.run("DELETE FROM poker_archive WHERE id NOT IN (SELECT id FROM poker_archive ORDER BY ended DESC LIMIT ?)", [ARCHIVE_MAX]);
+  })();
 }
 
 /** Drop sessions nobody has been in for IDLE_S, keeping the ones with stories in the archive. Runs on every poker
  * request, which is the only way to see them. */
-function sweep(t: number) {
-  for (const s of sessions.values()) if (t - s.seen > IDLE_S) { if (s.stories.length) close(s, s.seen); else sessions.delete(s.id) }
+function sweep(con: Database, t: number) {
+  for (const s of sessions.values()) if (t - s.seen > IDLE_S) { if (s.stories.length) close(con, s, s.seen); else sessions.delete(s.id) }
 }
 
 const present = (s: Session, t: number) => [...s.people.values()].filter(p => t - p.seen <= HERE_S);
@@ -265,7 +286,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   if (p[0] !== "poker") return null;
   if (!me) return err(404, "Scrum poker needs a sign-in proxy (--trust-user-header)");
   const t = clock.now();
-  sweep(t);
+  sweep(con, t);
   if (p.length === 1 && method === "GET") return [listJson(t), 200];
   if (p.length === 1 && method === "POST") {
     const name = txt(b.name, 120);
@@ -299,7 +320,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   }
   if (act === "end" && method === "POST") {
     // An empty session has nothing to look back at: it isn't archived.
-    if (s.stories.length) close(s, t);
+    if (s.stories.length) close(con, s, t);
     else sessions.delete(s.id);
     return [{ ended: s.id }, 200];
   }

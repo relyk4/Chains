@@ -1,9 +1,10 @@
-// Scrum poker with no session open (#157): a hero to start one, the live sessions as cards with Join and Copy invite
+// Scrum poker with no session open (#157): a start row, the live sessions as cards with Join and Copy invite
 // link, and under them the archive of ended sessions (decision 98), each opening read-only.
 import { useState, type FormEvent } from 'react';
 import { spText } from '../model/poker';
 import { copyInvite, getArchived, joinSession, newSession, pokerList, type Archived, type ArchivedSummary } from '../state/poker';
 import { toast } from '../state/store';
+import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { AppBarStart } from './Main';
@@ -21,16 +22,16 @@ export function Lobby() {
       <Hero />
       <section className="pk-sec" aria-labelledby="pk-live-h">
         <h3 id="pk-live-h" className="pk-h">{list?.sessions.length ? `Live now · ${list.sessions.length}` : 'Live now'}</h3>
-        {!list ? <p className="hint">Loading…</p> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
+        {!list ? <div className="pk-wait" aria-busy="true" /> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
           {list.sessions.map(x => <li key={x.id} className="pk-tile">
             <span className="pk-sn">{x.name}</span>
             <span className="pk-sm"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.stories ? `${x.done} of ${stories(x.stories)} done` : 'No stories yet'}`}</span>
             <span className="pk-tacts">
-              <button className="btn pri sm" data-join={x.id} aria-label={`Join ${x.name}`} onClick={() => void joinSession(x.id)}><Ico n="log-in" />Join</button>
-              <button className="btn sm" data-invite={x.id} aria-label={`Copy invite link to ${x.name}`} onClick={() => copyInvite(x.id)}><Ico n="link" />Copy invite link</button>
+              <button className="btn sm" data-join={x.id} aria-label={`Join ${x.name}`} onClick={() => void joinSession(x.id)}><Ico n="log-in" />Join</button>
+              <IconButton icon="link" className="sm" data-invite={x.id} label={`Copy invite link to ${x.name}`} tip="Copy invite link" onClick={() => copyInvite(x.id)} />
             </span>
           </li>)}
-        </ul> : <div className="pk-blank" id="pk-none"><Ico n="users" /><p>No sessions running right now. Start one above and share the invite link; anyone signed in can join.</p></div>}
+        </ul> : <p className="pk-none" id="pk-none"><Ico n="users" />No sessions running. Start one and share the invite link; anyone signed in can join.</p>}
       </section>
       {list?.archived.length ? <ArchiveList items={list.archived} /> : null}
     </div>
@@ -46,7 +47,6 @@ function Hero() {
     newSession(name.trim() || defaultName()).then(() => toast('Session started. Copy the invite link to bring people in.'), (x: Error) => toast('Couldn\'t start the session: ' + x.message)).finally(() => setBusy(false));
   };
   return <section className="pk-hero" aria-labelledby="pk-hero-h">
-    <span className="pk-badgeico" aria-hidden="true"><Ico n="cards" /></span>
     <h1 id="pk-hero-h">Estimate together</h1>
     <p>Everyone picks a card in secret, you reveal together, and the agreed points go straight onto the plan's tasks.</p>
     <form className="pk-start" onSubmit={create}>
@@ -61,7 +61,7 @@ function ArchiveList({ items }: { items: ArchivedSummary[] }) {
   const show = (id: string) => { getArchived(id).then(setView, (e: Error) => toast('Couldn\'t open that session: ' + e.message)) };
   return <section className="pk-sec" aria-labelledby="pk-arch-h">
     <h3 className="pk-h" id="pk-arch-h"><button className="pk-fold" id="pk-arch" aria-expanded={open} aria-controls="pk-archive" onClick={() => setOpen(o => !o)}>
-      <Ico n={open ? 'chev-down' : 'chev-right'} /><Ico n="archive" />{`Archive · ${items.length}`}</button></h3>
+      <Ico n={open ? 'chev-down' : 'chev-right'} />{`Archive · ${items.length}`}</button></h3>
     {open ? <ul className="pk-arch" id="pk-archive">
       {items.map(a => <li key={a.id}>
         <button className="pk-arow" data-archived={a.id} onClick={() => show(a.id)}>

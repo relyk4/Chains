@@ -12,6 +12,7 @@ import { PEOPLE_SCHEMA } from "./people";
 import { SETTINGS_SCHEMA } from "./bank";
 import { SPRINTS_SCHEMA } from "./sprints";
 import { PIS_SCHEMA } from "./pis";
+import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -157,6 +158,7 @@ export function initDb(): boolean {
     c.run(PIS_SCHEMA);
     c.run(SETTINGS_SCHEMA);
     c.run(FEED_SCHEMA);
+    c.run(POKER_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");
@@ -180,6 +182,8 @@ export function initDb(): boolean {
     addColumn(c, "people", "floating_allowance", "INTEGER");
     // Time off types per day (#207): each working day's type and OOO times, as JSON; null on an entry saved before.
     addColumn(c, "ooo", "days", "TEXT");
+    // Half days an entry has had (#255), as JSON ["2026-12-14:am", …], so Undo can put one back after half days are off.
+    addColumn(c, "ooo", "halves", "TEXT");
     // Teams from sign-in groups (#212): a team's group, its PM group and whether it follows them; each person's last
     // sign-in and the groups it sent.
     addColumn(c, "teams", "grp", "TEXT");
@@ -196,6 +200,7 @@ export function initDb(): boolean {
     }
     used = fresh && c.query("SELECT 1 FROM integrations LIMIT 1").get() != null;
   })();
+  loadPokerArchive(c);
   if (Object.keys(old).length) {
     // Move tokens to the secrets file first, so a crash in between loses nothing; a token already there is newer.
     secretsSave({ ...SECRETS, tokens: { ...old, ...SECRETS.tokens } });

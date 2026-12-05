@@ -11,6 +11,8 @@ const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example'
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 let fails = 0;
 const errors = [];
+// Every address the pages asked for: with integrations off, none is under /api/integrations/jira (#255).
+const asked = [];
 const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
 const api = async (who, method, p, body) => (await fetch(origin + 'api/' + p, {method, headers: {'Content-Type': 'application/json', 'X-Demo-User': who}, body: body && JSON.stringify(body)})).json();
 
@@ -41,7 +43,7 @@ async function page(who, html) {
     };
     // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
     Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
-    w.fetch = (u, o) => fetch(new URL(u, origin), o);
+    w.fetch = (u, o) => {asked.push(String(u)); return fetch(new URL(u, origin), o)};
     w.localStorage.setItem('planner.demo', who);
     w.localStorage.setItem('planner.theme', 'light');
     w.addEventListener('error', e => errors.push(e.message));
@@ -549,6 +551,7 @@ try {
     const rateIn = B.$(`#to-people tr[data-person="${ids[MO]}"] input[aria-label$="own rate, blank for the default"]`);
     B.typeTo(rateIn, '8'); B.$('#to-set-save').click(); await settle(); await settle();
     ok(!B.$('#to-set-dlg') && cellOf(ids[MO], 2).textContent === '6.67', 'a new rate applies from the next pay day, so today\'s rate stays');
+    ok(B.d.activeElement?.id === 'cal-more-btn', 'closing PTO settings gives focus back to the More button: ' + B.d.activeElement?.id);
     await api(PAT, 'PUT', 'timeoff/people/' + ids[MO], {rate: null});
     // The year picked stays through the page's own reloads (a name change reloads people); last year isn't tracked.
     B.$('#to-prev').click(); await settle();
@@ -588,6 +591,7 @@ try {
   ok(A.d.activeElement?.id === 'hol-close' && !$('.tip'), 'the Holidays dialog opens with focus on Close and no tooltip');
   {const ov = $('#hol-dlg').parentElement; A.ptr(ov, 'pointerdown', {pointerType: 'touch'}); A.ptr(ov, 'click', {pointerType: 'touch'}); await settle()}
   ok(!$('#hol-dlg'), 'a tap on the backdrop closes Holidays, which has nothing to lose');
+  ok(A.d.activeElement?.id === 'cal-more-btn', 'closing Holidays gives focus back to the More button that opened it: ' + A.d.activeElement?.id);
   // Subscribe (#205): your own feed address, a new one revokes the old.
   await A.more('feed-btn'); await until(() => $('#feed-new'), 'the Subscribe dialog');
   ok($('#feed-dlg') && $('#feed-none') && $('#feed-new').textContent === 'Make my address', 'Subscribe starts with no feed address');
@@ -726,6 +730,8 @@ try {
   ok(D.$('#cad-dlg') && D.$('#cad-pattern').value === 'Sprint {n}' && D.$('#cad-n').value === String(nSprints + 1) && /^Next: Sprint \d+ \(/.test(D.$('#cad-next').textContent), 'Repeat sprints follows the last sprint: ' + D.$('#cad-next').textContent);
   D.$('#cad-save').click(); await settle();
   const rep = await api(PAT, 'GET', 'sprints');
+  ok(D.d.activeElement?.id === 'cal-more-btn', 'closing Cadence gives focus back to the More button: ' + D.d.activeElement?.id);
+  ok(!asked.some(u => u.includes('/integrations/jira/')), 'with integrations off, the Capacity tab never asks for the Jira sprint sync');
   ok(!D.$('#cad-dlg') && rep.sprints.filter(s => s.repeats).map(s => s.name).join() === [1, 2, 3].map(k => `Sprint ${nSprints + k}`).join() && D.$('#cap-cadence'), 'saving a cadence makes the next three sprints, said under the toolbar');
   await api(PAT, 'DELETE', 'sprints/cadence', {rev: rep.cadence.rev});
   for (const s of rep.sprints.filter(x => x.repeats)) await api(PAT, 'DELETE', 'sprints/' + s.id, {});
@@ -817,6 +823,7 @@ try {
     P.$('#pk-add-ok').click(); await until(() => P.$$('#pk-list .pk-story').length === 2, 'the two stories');
     ok(P.$('#toast').textContent === '2 stories added.', 'adding says how many went in');
     ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan · Feature Feat'), 'tasks added from a plan show their key, number, plan and feature');
+    ok(P.$('#pk-stbar')?.textContent === 'Story 1 of 2 · Connector' && P.$('#pk-stbar').getAttribute('aria-expanded') === 'false', 'the story list folds to one row for a phone, naming the story being estimated');
     await Q.refresh();
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
@@ -834,9 +841,15 @@ try {
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
     ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
     await until(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
-    for (const key of ['1', '3', 'Enter']) {P.d.body.dispatchEvent(new P.w.KeyboardEvent('keydown', {key, bubbles: true})); await settle()}
-    await until(() => P.$('[data-card="13"][aria-pressed=true]'), 'the card typed');
-    ok(true, 'number keys and Enter pick a card');
+    // Poker keys (#261): a number votes the card at that place in the deck, C the coffee card, never from a field.
+    const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+    press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
+    press(P, 'c'); await until(() => P.$('[data-card="coffee"][aria-pressed=true]'), 'the coffee card by C');
+    P.$('#pk-session').click(); await settle(); P.$('#pk-m-type').click(); await until(() => P.$('#pk-title-in'), 'Type a story');
+    press(P, '8', P.$('#pk-title-in')); await settle();
+    ok(P.$('[data-card="coffee"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, C picks coffee, and typing in a field votes nothing');
+    P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+    press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo
     P.$('#pk-opts').click(); await until(() => P.$('#pk-opts-pop'), 'the options popover');
@@ -850,13 +863,19 @@ try {
     ok(await t2() === 13 && P.$('#pk-undo'), 'a unanimous reveal saves 13 SP to the task by itself, with Undo');
     P.$('#pk-undo').click(); await until(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
     ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
+    press(P, 'v'); await until(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round again, by V');
+    press(P, '8'); Q.$('[data-card="13"]').click(); await until(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both voted again');
+    press(P, 'r'); await until(() => P.$('#pk-saved'), 'the reveal by R');
+    P.$('#pk-undo').click(); await until(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back again');
+    press(P, 'Enter'); await until(async () => await t2() === 13, 'Enter saving 13 SP');
+    ok(true, 'V votes again, R reveals, and Enter saves the final estimate');
     P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
     await until(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
     const after = await api(MO, 'GET', 'poker');
     ok(after.live === 0 && after.archived[0]?.name === 'Sprint 15 refinement', 'End session closes it for everyone and archives it');
     await until(() => Q.$(`[data-archived="${sid}"]`), 'the archive on Nia\'s page');
     Q.$(`[data-archived="${sid}"]`).click(); await until(() => Q.$('#pk-av'), 'the archived session');
-    ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8', 'an archived session opens read-only with its final estimates');
+    ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8,13', 'an archived session opens read-only with its final estimates');
     P.close(); Q.close()}
 
   // picking a plan switches back

@@ -9,6 +9,14 @@ export const cardText = (c: string) => c === '0.5' ? '½' : c;
 export const cardName = (c: string) => c === '?' ? 'Not sure' : c === 'coffee' ? 'Need a break' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : `${c} points`;
 /** Story points as people read them: 0.5 as ½. */
 export const spText = (n: number) => n === 0.5 ? '½' : String(n);
+/** The key that votes a card (#261): 1 to 9, then 0, for the number cards by their place in the deck; ? and C for the others; '' for none. */
+export function cardKey(c: string, deck: readonly string[]): string {
+  if (c === '?' || c === 'coffee') return c === '?' ? '?' : 'C';
+  const i = numCards(deck).indexOf(c);
+  return i >= 0 && i < 10 ? String((i + 1) % 10) : '';
+}
+/** The card a key votes, or null. */
+export const keyCard = (key: string, deck: readonly string[]) => deck.find(c => cardKey(c, deck) === key.toUpperCase()) ?? null;
 
 export interface Results {
   lo: string; hi: string; most: string; mostN: number; voted: number; avg: number; median: number;

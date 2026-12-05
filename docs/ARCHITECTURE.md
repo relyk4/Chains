@@ -322,7 +322,8 @@ those semantics.
   Options (decisions 96 and 97): the vote timer is an end time checked by
   `tick()` on every session request; `doReveal()` runs auto-point, keeping
   what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
-  session moves it to `archive`, the last 50 in memory (decision 98).
+  session moves it to `archive`, the last 50, also written to the
+  `poker_archive` table and read back at start (decision 98).
 - **Owner out** (#200, decision 87; `shared/ownerout.ts`, `GET
   /api/ooo/out` in `server/ooo.ts`, `model/ownerout.ts`,
   `state/ownerOut.ts`): the page loads who is out with the people lists;
@@ -349,7 +350,7 @@ those semantics.
   `sprint_cadence` row per team; `slotsFor()` gives the running slot and the
   next `ahead`. `fillCadence()` runs on `GET /api/sprints` and on
   `PUT /api/sprints/cadence`, inserting missing slots (`cadence_start`) unless
-  `sprint_cadence_skip` holds them or another sprint shares a day, and calls
+  `sprint_cadence_skip_slot` (or, from before #255, `sprint_cadence_skip`) holds them or another sprint shares a day, and calls
   `copyPlanned()`. `PATCH`/`DELETE` on a made sprint, or an SP change in it
   (`ownSprint()`), skip its slot; a changed cadence deletes unstarted made
   sprints first and keeps every skip. Logged as `KINDS.cadence`.
