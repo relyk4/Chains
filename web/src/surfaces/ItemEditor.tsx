@@ -289,7 +289,7 @@ export function ItemEditor({ S, C, v, it }: { S: Plan; C: Computed; v: ViewState
       <ItemHistory key={id} id={id} /></div>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
-      <Arm key={id} className="btn danger" data-act="del" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>
+      <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>
   </>;
 }
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }

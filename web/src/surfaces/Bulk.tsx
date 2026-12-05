@@ -95,10 +95,10 @@ export function BulkBar() {
     </Menu>
     <Pop id="bulk-dt" label="Shift dates" trigger={<Tip tip={dated ? undefined : 'None of them has a start-by or due date'} wrap={!dated}><button className="btn sm" id="bulk-dt-btn" disabled={!dated}>Dates<Ico n="chev-down" /></button></Tip>}>
       <div className="bulk-f"><label className="field">Shift start-by and due dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
-        <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}>Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later</button></div></div>
+        <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div>
     </Pop>
     <Tip tip="Each one waits on the one picked before it (finish to start)"><button className="btn sm" id="bulk-chain" disabled={n < 2} onClick={() => chainAll(ids)}><Ico n="link" />Link in order</button></Tip>
-    <Arm className="btn sm danger" id="bulk-del" label="Delete" armed={`Delete ${n}?`} onFire={() => deleteAll(ids)} />
+    <Arm className="btn sm danger" id="bulk-del" icon="trash" label="Delete" armed={`Delete ${n}?`} onFire={() => deleteAll(ids)} />
     <IconButton icon="x" id="bulk-x" label="Clear selection" tip="Clear selection (Esc)" onClick={mselClear} />
   </div>;
 }

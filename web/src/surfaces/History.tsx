@@ -99,7 +99,7 @@ export function History() {
   return <aside id="hp" className={'panel aux' + (open ? ' open' : '')} aria-label="History">{open ? <>
     <PanelHeader title="History" close={{ label: 'Close history', 'data-hp': 'close', onClick: close }} />
     <p className="dsay">Every save is recorded. Autosaves from one person within two minutes are grouped into one version.</p>
-    <div className="btns"><Segmented aria-label="Show" attr="data-ht" value={t} onPick={tab.set} choices={[{ v: 'changes', label: 'Change log' }, { v: 'versions', label: 'Versions' }]} /><span className="grow"></span><Tip tip="Name this point so you can find it here and restore it later"><button className="btn" id="ver-btn" onClick={verOpen}>Save version</button></Tip></div>
+    <div className="btns"><Segmented aria-label="Show" attr="data-ht" value={t} onPick={tab.set} choices={[{ v: 'changes', label: 'Change log' }, { v: 'versions', label: 'Versions' }]} /><span className="grow"></span><Tip tip="Name this point so you can find it here and restore it later"><button className="btn" id="ver-btn" onClick={verOpen}><Ico n="history" />Save version</button></Tip></div>
     <HistList />
   </> : null}</aside>;
 }

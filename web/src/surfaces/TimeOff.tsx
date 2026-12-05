@@ -174,7 +174,7 @@ function YearEnd({ row, data }: { row: TimeOffRow; data: Data }) {
   return <section className="to-panel" id="to-yearend" aria-labelledby="to-ye-h">
     <h4 id="to-ye-h"><b>{`${row.name} · year end`}</b></h4>
     {row.changed ? <div className="to-changed" id="to-changed" role="status"><span>{`Changed since year end: the data now gives ${h1(row.projected - Math.max(0, row.projected - data.settings.carry))} h to carry over, not the ${h1(row.carries)} h recorded.`}</span>
-      {row.can_redo ? <button className="btn sm" id="to-redo" onClick={() => void redoYear(row.person_id, data.year).then(() => toast(`Redid ${row.name}'s ${data.year} year end`), (e: Error) => toast(e.message))}>Redo year end</button> : <span className="muted"> The next year&apos;s starting balance came from HR, so it stays.</span>}</div> : null}
+      {row.can_redo ? <button className="btn sm" id="to-redo" onClick={() => void redoYear(row.person_id, data.year).then(() => toast(`Redid ${row.name}'s ${data.year} year end`), (e: Error) => toast(e.message))}><Ico n="reset" />Redo year end</button> : <span className="muted"> The next year&apos;s starting balance came from HR, so it stays.</span>}</div> : null}
     <table className="to-l"><tbody>
       {line(`Dec 31, ${y}`, 'Projected balance', `${row.projected.toFixed(2)} h`)}
       {row.payout > 0 ? line(`Dec 31, ${y}`, `Paid out: over the ${data.settings.carry} h carryover limit`, <span className="pay">{`−${row.payout.toFixed(2)} h`}</span>) : null}

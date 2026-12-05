@@ -4,7 +4,6 @@
 // makes a new one and turns the old one off, and Turn off stops the feed.
 import { useEffect, useState } from 'react';
 import { dropFeed, getFeed, newFeed, type Feed } from '../state/ooo';
-import { toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 
@@ -22,10 +21,7 @@ export function SubscribeDialog({ onClose }: { onClose: () => void }) {
   const url = feed?.path ? location.origin + feed.path : '';
   const copy = () => {
     // navigator.clipboard is missing on plain-http pages reached by IP, so a missing API fails like a refusal.
-    Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => { setCopied(true); toast('Feed address copied') }, () => {
-      const msg = 'Copy didn\'t work here: select the address and copy it yourself.';
-      setErr(msg); toast(msg);
-    });
+    Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setCopied(true), () => setErr('Copy didn\'t work here: select the address and copy it yourself.'));
   };
   return <DialogShell open onClose={onClose} className="feed-dlg" id="feed-dlg" labelledBy="feed-h" dismiss="form" dirty={false}>
     <h2 id="feed-h">Subscribe to the calendar</h2>

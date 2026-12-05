@@ -40,6 +40,6 @@ export function ReleaseEditor({ C, v, rx }: { C: Computed; v: ViewState; rx: Rel
     <h3>{'Needed from outside '}<span>{rx.up.length}</span></h3><div className="ilist">{rx.up.length ? chips(rx.up) : <p className="muted">This release depends only on its own work.</p>}</div>
     {rx.xt.length ? <><h3>{'Waiting on external teams '}<span>{rx.xt.length}</span></h3><div className="ilist">{chips(rx.xt, false)}</div></> : null}
     <label className="field">Notes<textarea id="f-notes" data-rf="notes" placeholder="Scope, release criteria, links" value={r.notes} onFocus={beginEdit} onChange={e => setR('notes', e.target.value)} /></label>
-    <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
+    <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" icon="trash" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
   </>;
 }

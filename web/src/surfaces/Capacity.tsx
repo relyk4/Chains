@@ -178,7 +178,7 @@ function Row({ s, r, edit, sug }: { s: Sprint; r: CapRow; edit: boolean; sug: { 
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
     <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <span className="cap-chip"><Ico n="flag" />Short</span> : null}</th>
     <td>{sug && sug.sp !== r.planned_sp ? <div className="cap-plan">{field('planned_sp', 'Planned SP')}<Tip tip={sug.why}>
-      <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}>Use {sug.sp}</button>
+      <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
     </Tip></div> : field('planned_sp', 'Planned SP')}</td>
     <td className="cap-ooo">{r.ooo_days || '–'}</td>
     <td className="cap-av">{av}</td>

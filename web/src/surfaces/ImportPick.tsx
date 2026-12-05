@@ -98,8 +98,8 @@ export function ImportPick({ nodes, T, setT, res, rowDeps, need, goes, opts, und
       {types.length > 1 ? <Select id="imtype" aria-label="Type in the file" value={ty} onChange={setTy} options={[{ v: '', l: 'All types' }, ...types.map(t => ({ v: t, l: t }))]} /> : null}
       {nodes.some(n => n.done) ? <button type="button" className="btn" id="imdone" aria-pressed={hideDone} onClick={() => pickDone(!hideDone)}>Hide done</button> : null}
       {res ? <button type="button" className="btn" id="imnew" aria-pressed={onlyNew} onClick={() => pickNew(!onlyNew)}>Only new</button> : null}
-      <button type="button" className="btn" id="imall" onClick={() => all(true)}>{filt ? 'Select shown' : 'Select all'}</button>
-      <button type="button" className="btn" id="imnone" onClick={() => all(false)}>{filt ? 'Unselect shown' : 'Select none'}</button>
+      <button type="button" className="btn" id="imall" onClick={() => all(true)}><Ico n="check" />{filt ? 'Select shown' : 'Select all'}</button>
+      <button type="button" className="btn" id="imnone" onClick={() => all(false)}><Ico n="x" />{filt ? 'Unselect shown' : 'Select none'}</button>
     </div>
     <p className="hint" id="imcount" role="status">{`${sel} of ${tot} rows selected${filt ? `, ${hits.length} match` : ''}.`}</p>
     <div className="imv">

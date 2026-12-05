@@ -147,7 +147,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
       {ck('can_write', `Allow writing back to ${p.label}`, <><i>Send changes</i>{` updates ${p.kind === 'github' ? 'open or closed and assignee' : 'status, assignee, due date and Blocks links'} of issues with a key, logged in History.`}</>, { checked: canWrite, onChange: v => { setCanWrite(v); if (!v) setCanCreate(false) } })}
       {ck('can_create', 'Also create issues for new tasks', 'For tasks without a ticket key, in the project above.', { checked: canCreate, onChange: setCanCreate, disabled: locked || !canWrite })}
     </div>
-    <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={!p.enabled} onClick={test}>Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
+    <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={!p.enabled} onClick={test}><Ico n="server" />Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
   </div>;
 }
 
@@ -166,8 +166,8 @@ function Lock({ locked, a }: { locked: boolean; a: IntApi }) {
     field.current?.setAttribute('aria-invalid', 'true'); field.current?.select();
   };
   const lock = async () => { SS.del(K.intAdmin); a.setOn({}); await a.load(); setTimeout(() => document.getElementById('ap-adm')?.focus()) };
-  if (!locked) return <div className="ilock"><span className="chip ok"><Ico n="check" />Unlocked</span><span className="ilock-t">Until you lock it or close this tab.</span><button className="btn sm" id="ap-lock" onClick={lock}>Lock</button></div>;
-  return <><form className="ilock" id="ap-admf" onSubmit={submit}><span className="chip">Locked</span><span className="ilock-t" id="ap-admwhy">Only the server's admin can change these. The token is in its start command or environment.</span><span className="ilock-f"><input id="ap-adm" ref={field} type="password" autoComplete="off" placeholder="Admin token" aria-label="Admin token" aria-describedby="ap-admwhy ap-admmsg" /><button className="btn pri sm" id="ap-admgo">Unlock</button></span></form><p className={'hint ilock-m' + (msg ? ' ferr' : '')} id="ap-admmsg" role="alert">{msg}</p></>;
+  if (!locked) return <div className="ilock"><span className="chip ok"><Ico n="check" />Unlocked</span><span className="ilock-t">Until you lock it or close this tab.</span><button className="btn sm" id="ap-lock" onClick={lock}><Ico n="lock" />Lock</button></div>;
+  return <><form className="ilock" id="ap-admf" onSubmit={submit}><span className="chip">Locked</span><span className="ilock-t" id="ap-admwhy">Only the server's admin can change these. The token is in its start command or environment.</span><span className="ilock-f"><input id="ap-adm" ref={field} type="password" autoComplete="off" placeholder="Admin token" aria-label="Admin token" aria-describedby="ap-admwhy ap-admmsg" /><button className="btn pri sm" id="ap-admgo"><Ico n="unlock" />Unlock</button></span></form><p className={'hint ilock-m' + (msg ? ' ferr' : '')} id="ap-admmsg" role="alert">{msg}</p></>;
 }
 
 export function Integrations({ api: a }: { api: IntApi }) {
