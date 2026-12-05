@@ -68,6 +68,10 @@ describe("HalfDayTest", () => {
       expect(m.days[0]).toEqual({ day: "2027-01-19", type: "pto", half: "pm" });
       const u = await as(MO, "PATCH", `/api/ooo/${entry.id}`, { start: "2027-01-12", end: "2027-01-14", days: r.days, rev: m.rev });
       expect(u.days).toEqual(r.days);
+      // A resize that drops the half, and its Undo, which puts the half back (#255).
+      const cut = await as(MO, "PATCH", `/api/ooo/${entry.id}`, { start: "2027-01-13", end: "2027-01-14", rev: u.rev });
+      expect(cut.days.some((d: Json) => d.half)).toBe(false);
+      expect((await as(MO, "PATCH", `/api/ooo/${entry.id}`, { start: "2027-01-12", end: "2027-01-14", days: r.days, rev: cut.rev })).days).toEqual(r.days);
     },
 
     async test_5_restore_keeps_a_half_day_keep_anyway() {

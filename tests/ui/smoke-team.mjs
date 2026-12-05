@@ -11,6 +11,8 @@ const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example'
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 let fails = 0;
 const errors = [];
+// Every address the pages asked for: with integrations off, none is under /api/integrations/jira (#255).
+const asked = [];
 const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
 const api = async (who, method, p, body) => (await fetch(origin + 'api/' + p, {method, headers: {'Content-Type': 'application/json', 'X-Demo-User': who}, body: body && JSON.stringify(body)})).json();
 
@@ -41,7 +43,7 @@ async function page(who, html) {
     };
     // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
     Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
-    w.fetch = (u, o) => fetch(new URL(u, origin), o);
+    w.fetch = (u, o) => {asked.push(String(u)); return fetch(new URL(u, origin), o)};
     w.localStorage.setItem('planner.demo', who);
     w.localStorage.setItem('planner.theme', 'light');
     w.addEventListener('error', e => errors.push(e.message));
@@ -549,6 +551,7 @@ try {
     const rateIn = B.$(`#to-people tr[data-person="${ids[MO]}"] input[aria-label$="own rate, blank for the default"]`);
     B.typeTo(rateIn, '8'); B.$('#to-set-save').click(); await settle(); await settle();
     ok(!B.$('#to-set-dlg') && cellOf(ids[MO], 2).textContent === '6.67', 'a new rate applies from the next pay day, so today\'s rate stays');
+    ok(B.d.activeElement?.id === 'cal-more-btn', 'closing PTO settings gives focus back to the More button: ' + B.d.activeElement?.id);
     await api(PAT, 'PUT', 'timeoff/people/' + ids[MO], {rate: null});
     // The year picked stays through the page's own reloads (a name change reloads people); last year isn't tracked.
     B.$('#to-prev').click(); await settle();
@@ -588,6 +591,7 @@ try {
   ok(A.d.activeElement?.id === 'hol-close' && !$('.tip'), 'the Holidays dialog opens with focus on Close and no tooltip');
   {const ov = $('#hol-dlg').parentElement; A.ptr(ov, 'pointerdown', {pointerType: 'touch'}); A.ptr(ov, 'click', {pointerType: 'touch'}); await settle()}
   ok(!$('#hol-dlg'), 'a tap on the backdrop closes Holidays, which has nothing to lose');
+  ok(A.d.activeElement?.id === 'cal-more-btn', 'closing Holidays gives focus back to the More button that opened it: ' + A.d.activeElement?.id);
   // Subscribe (#205): your own feed address, a new one revokes the old.
   await A.more('feed-btn'); await until(() => $('#feed-new'), 'the Subscribe dialog');
   ok($('#feed-dlg') && $('#feed-none') && $('#feed-new').textContent === 'Make my address', 'Subscribe starts with no feed address');
@@ -726,6 +730,8 @@ try {
   ok(D.$('#cad-dlg') && D.$('#cad-pattern').value === 'Sprint {n}' && D.$('#cad-n').value === String(nSprints + 1) && /^Next: Sprint \d+ \(/.test(D.$('#cad-next').textContent), 'Repeat sprints follows the last sprint: ' + D.$('#cad-next').textContent);
   D.$('#cad-save').click(); await settle();
   const rep = await api(PAT, 'GET', 'sprints');
+  ok(D.d.activeElement?.id === 'cal-more-btn', 'closing Cadence gives focus back to the More button: ' + D.d.activeElement?.id);
+  ok(!asked.some(u => u.includes('/integrations/jira/')), 'with integrations off, the Capacity tab never asks for the Jira sprint sync');
   ok(!D.$('#cad-dlg') && rep.sprints.filter(s => s.repeats).map(s => s.name).join() === [1, 2, 3].map(k => `Sprint ${nSprints + k}`).join() && D.$('#cap-cadence'), 'saving a cadence makes the next three sprints, said under the toolbar');
   await api(PAT, 'DELETE', 'sprints/cadence', {rev: rep.cadence.rev});
   for (const s of rep.sprints.filter(x => x.repeats)) await api(PAT, 'DELETE', 'sprints/' + s.id, {});

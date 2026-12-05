@@ -12,6 +12,13 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { InDialog } from './menus';
 
+/** What a dialog gives focus back to: the element that had it, or for a menu item the menu's button (the item is gone
+ * by the time the dialog closes, #255). */
+function opener(): HTMLElement | null {
+  const a = document.activeElement as HTMLElement | null, m = a?.closest<HTMLElement>('[role="menu"]');
+  return (m?.id ? document.querySelector<HTMLElement>(`[aria-controls="${m.id}"]`) : null) ?? (a === document.body ? null : a);
+}
+
 type Outside = { preventDefault: () => void; target: EventTarget | null };
 
 export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
@@ -19,7 +26,10 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
 }) {
-  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0);
+  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useRef<HTMLElement | null>(null);
+  // Without its own close handler a dialog gives focus back to what opened it: Radix does only for its own Trigger.
+  const openFocus = (e: Event) => { back.current = opener(); onOpenAutoFocus?.(e) };
+  const closeFocus = onCloseAutoFocus ?? ((e: Event) => { const b = back.current; back.current = null; if (b?.isConnected) { e.preventDefault(); b.focus() } });
   // The hint goes once the form is back as it was (or the dialog closes).
   if (nudge && (!dirty || !open)) setNudge(0);
   const outside = dismiss === 'any' ? undefined : (e: Outside) => {
@@ -34,7 +44,7 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
         <Dialog.Content className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           data-nudge={nudge ? nudge % 2 : undefined}
           onEscapeKeyDown={dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
-          onKeyDown={onKeyDown} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+          onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
           <InDialog value>{children}</InDialog>
           {/* Always present, so the status region exists before its text arrives; a new span per nudge is announced each time. */}
           {dismiss === 'form' ? <p className="dlg-nudge" role="status">{nudge ? <span key={nudge}>You have unsaved changes: Save or Cancel</span> : null}</p> : null}

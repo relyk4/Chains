@@ -172,6 +172,8 @@ export function initDb(): boolean {
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
     // The PI a sprint belongs to (#227); null: none.
+    // A skipped cadence slot's end (#255): only the same slot stays skipped; null on one skipped before, which matches any.
+    addColumn(c, "sprint_cadence_skip", "slot_end", "TEXT");
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A person's default capacity in percent (#204); null is 100.
     addColumn(c, "people", "capacity_pct", "INTEGER");
@@ -180,6 +182,8 @@ export function initDb(): boolean {
     addColumn(c, "people", "floating_allowance", "INTEGER");
     // Time off types per day (#207): each working day's type and OOO times, as JSON; null on an entry saved before.
     addColumn(c, "ooo", "days", "TEXT");
+    // Half days an entry has had (#255), as JSON ["2026-12-14:am", …], so Undo can put one back after half days are off.
+    addColumn(c, "ooo", "halves", "TEXT");
     // Teams from sign-in groups (#212): a team's group, its PM group and whether it follows them; each person's last
     // sign-in and the groups it sent.
     addColumn(c, "teams", "grp", "TEXT");

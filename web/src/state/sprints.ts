@@ -56,6 +56,14 @@ function currentSprint(list: readonly Sprint[], today: string): Sprint | undefin
   return list.find(s => s.end >= today) ?? list[list.length - 1];
 }
 
+/** The team's Jira sync, asked only when integrations are on and Jira is set up (#255), so a server without them logs
+ * no 403; null otherwise, or with no board. */
+async function jiraFor(team: number): Promise<JiraSync | null> {
+  const on = await api<{ enabled: boolean; items: { kind: string; enabled: boolean }[] }>('GET', '/api/integrations').catch(() => null);
+  if (!on?.enabled || !on.items.some(i => i.kind === 'jira' && i.enabled)) return null;
+  return api<JiraSync>('GET', '/api/integrations/jira/sprints?team=' + team).catch(() => null);
+}
+
 let asked = 0;
 /** Load the team's sprints and the picked sprint's table; a reply to an older request is dropped. */
 export async function loadSprints(): Promise<void> {
@@ -67,8 +75,7 @@ export async function loadSprints(): Promise<void> {
   const pick = capPick.get(), s = list.sprints.find(x => x.id === pick) ?? currentSprint(list.sprints, today());
   const [t, v, j] = await Promise.all([s ? api<CapTable>('GET', '/api/capacity?sprint=' + s.id) : null,
     list.can_edit && list.team_id !== null ? api<TeamVelocity>('GET', '/api/velocity?team=' + list.team_id) : null,
-    // Off on this server (403) or no board: no Jira line.
-    list.team_id !== null ? api<JiraSync>('GET', '/api/integrations/jira/sprints?team=' + list.team_id).catch(() => null) : null]);
+    list.team_id !== null ? jiraFor(list.team_id) : null]);
   if (n === asked) { capTable.set(t); perPerson.set(v); jiraSync.set(j?.board_id ? j : null) }
 }
 const reload = () => { loadSprints().catch((e: Error) => toast('Couldn\'t load the sprints: ' + e.message)) };

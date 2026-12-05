@@ -336,9 +336,10 @@ function sprintList(con: Database, me: Person, team: number | null): Dict {
     sprints: (team === null ? [] : teamSprints(con, team)).map(s => withTotals(con, s)), pis: team === null ? [] : teamPis(con, team) };
 }
 
-/** Remember that a repeating sprint's slot is taken (it was deleted or edited), so the cadence doesn't make it again. */
+/** Remember that a repeating sprint's slot is taken (it was deleted or edited), so the cadence doesn't make it again.
+ * The slot is its start and end: a changed cadence's slot on the same start but another end is new (#255). */
 function skipSlot(con: Database, s: SprintRow): void {
-  if (s.cadence_start !== null) con.query("INSERT OR IGNORE INTO sprint_cadence_skip(team_id, start) VALUES (?, ?)").run(s.team_id, s.cadence_start);
+  if (s.cadence_start !== null) con.query('INSERT OR REPLACE INTO sprint_cadence_skip(team_id, start, slot_end) VALUES (?, ?, ?)').run(s.team_id, s.cadence_start, s.end);
 }
 
 /** A PM changed a repeating sprint's SP: it is theirs now, like an edited one, so a cadence change keeps it. */
@@ -357,7 +358,8 @@ function fillCadence(con: Database, team: number, me: Person): void {
   if (!c || con.query("SELECT 1 FROM jira_boards WHERE team_id=?").get(team)) return;
   const by = (c.updated_by === null ? null : personById(con, c.updated_by)) ?? me, ts = now();
   for (const slot of slotsFor(c, today(CFG.timezone))) {
-    if (con.query("SELECT 1 FROM sprints WHERE team_id=? AND cadence_start=? UNION ALL SELECT 1 FROM sprint_cadence_skip WHERE team_id=? AND start=?").get(team, slot.start, team, slot.start)) continue;
+    if (con.query(`SELECT 1 FROM sprints WHERE team_id=? AND cadence_start=?
+      UNION ALL SELECT 1 FROM sprint_cadence_skip WHERE team_id=? AND start=? AND (slot_end IS NULL OR slot_end=?)`).get(team, slot.start, team, slot.start, slot.end)) continue;
     if (overlap(con, team, slot.start, slot.end, 0)) continue;
     const id = Number(con.query('INSERT INTO sprints(team_id, name, start, "end", cadence_start, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(team, slot.name, slot.start, slot.end, slot.start, ts, ts).lastInsertRowid);
