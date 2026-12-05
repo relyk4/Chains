@@ -102,7 +102,7 @@
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;
  /* The lobby: its column, a live-session tile's least width, the hero's icon and heading. */
- --pk-lobby:880px;--pk-tile:260px;--pk-hero-ico:56px;--pk-hero-t:28px;
+ --pk-lobby:880px;--pk-tile:260px;--pk-start:560px;
  /* The vote chart's baseline, from its top: 18 + 64 px of bars, drawn full width under the chart. */
  --pk-chart-base:82px;
  --vel-w:720px;--vel-min:520px;--vel-planned:var(--slate-9);--vel-avail:var(--indigo-9);--vel-done:light-dark(var(--grass-10),var(--grass-9));

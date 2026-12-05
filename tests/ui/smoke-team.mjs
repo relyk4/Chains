@@ -834,9 +834,15 @@ try {
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
     ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
     await until(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
-    for (const key of ['1', '3', 'Enter']) {P.d.body.dispatchEvent(new P.w.KeyboardEvent('keydown', {key, bubbles: true})); await settle()}
-    await until(() => P.$('[data-card="13"][aria-pressed=true]'), 'the card typed');
-    ok(true, 'number keys and Enter pick a card');
+    // Poker keys (#261): a number votes the card at that place in the deck, C the coffee card, never from a field.
+    const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+    press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
+    press(P, 'c'); await until(() => P.$('[data-card="coffee"][aria-pressed=true]'), 'the coffee card by C');
+    P.$('#pk-add-type').click(); await until(() => P.$('#pk-title-in'), 'Type a story');
+    press(P, '8', P.$('#pk-title-in')); await settle();
+    ok(P.$('[data-card="coffee"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, C picks coffee, and typing in a field votes nothing');
+    P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+    press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo
     P.$('#pk-opts').click(); await until(() => P.$('#pk-opts-pop'), 'the options popover');
@@ -850,13 +856,19 @@ try {
     ok(await t2() === 13 && P.$('#pk-undo'), 'a unanimous reveal saves 13 SP to the task by itself, with Undo');
     P.$('#pk-undo').click(); await until(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
     ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
+    press(P, 'v'); await until(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round again, by V');
+    press(P, '8'); Q.$('[data-card="13"]').click(); await until(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both voted again');
+    press(P, 'r'); await until(() => P.$('#pk-saved'), 'the reveal by R');
+    P.$('#pk-undo').click(); await until(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back again');
+    press(P, 'Enter'); await until(async () => await t2() === 13, 'Enter saving 13 SP');
+    ok(true, 'V votes again, R reveals, and Enter saves the final estimate');
     P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
     await until(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
     const after = await api(MO, 'GET', 'poker');
     ok(after.live === 0 && after.archived[0]?.name === 'Sprint 15 refinement', 'End session closes it for everyone and archives it');
     await until(() => Q.$(`[data-archived="${sid}"]`), 'the archive on Nia\'s page');
     Q.$(`[data-archived="${sid}"]`).click(); await until(() => Q.$('#pk-av'), 'the archived session');
-    ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8', 'an archived session opens read-only with its final estimates');
+    ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8,13', 'an archived session opens read-only with its final estimates');
     P.close(); Q.close()}
 
   // picking a plan switches back

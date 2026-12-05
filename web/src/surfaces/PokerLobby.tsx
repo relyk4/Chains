@@ -1,4 +1,4 @@
-// Scrum poker with no session open (#157): a hero to start one, the live sessions as cards with Join and Copy invite
+// Scrum poker with no session open (#157): a start row, the live sessions as cards with Join and Copy invite
 // link, and under them the archive of ended sessions (decision 98), each opening read-only.
 import { useState, type FormEvent } from 'react';
 import { spText } from '../model/poker';
@@ -46,7 +46,6 @@ function Hero() {
     newSession(name.trim() || defaultName()).then(() => toast('Session started. Copy the invite link to bring people in.'), (x: Error) => toast('Couldn\'t start the session: ' + x.message)).finally(() => setBusy(false));
   };
   return <section className="pk-hero" aria-labelledby="pk-hero-h">
-    <span className="pk-badgeico" aria-hidden="true"><Ico n="cards" /></span>
     <h1 id="pk-hero-h">Estimate together</h1>
     <p>Everyone picks a card in secret, you reveal together, and the agreed points go straight onto the plan's tasks.</p>
     <form className="pk-start" onSubmit={create}>
