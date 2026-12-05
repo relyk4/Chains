@@ -87,7 +87,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-rel', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
   { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
-  { id: 'go-set', name: 'Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
+  { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },
   { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
   { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => !!selItem(), run: () => { linkSel() } },

@@ -93,7 +93,7 @@ export function QuickFind() {
             aria-activedescendant={hits.length ? 'qf-o' + at : undefined} value={q} onChange={e => { setQ(e.target.value); setAt(0) }} />
           <ul id="qf-list" className="qf-list" role="listbox" aria-label="Matches" onMouseDown={e => e.preventDefault()}>
             {hits.length ? hits.map((h, i) => <li key={h.kind + h.id} id={'qf-o' + i} className={'qf-o' + (i === at ? ' on' : '')} role="option" data-qi={i} aria-selected={i === at} onClick={() => pick(i)} onMouseMove={() => { if (i !== at) setAt(i) }}>
-              {icon(h)}<span className="qf-cd">{h.code}</span><span className="qf-nm">{hi(h.name, ws)}</span><span className="qf-ow">{hi(h.owner, ws)}</span>{h.cmd && h.st ? <kbd className="vkb">{h.st}</kbd> : <span className="qf-st">{h.st}</span>}</li>)
+              {icon(h)}{h.cmd ? null : <span className="qf-cd">{h.code}</span>}<span className="qf-nm">{hi(h.name, ws)}</span><span className="qf-ow">{hi(h.owner, ws)}</span>{h.cmd && h.st ? <kbd className="vkb">{h.st}</kbd> : <span className="qf-st">{h.st}</span>}</li>)
               : <li className="qf-none" role="presentation">{store.get().cur || ws.length ? 'Nothing matches.' : 'Open a plan first.'}</li>}
             {all.length > QF_MAX ? <li className="qf-none" role="presentation">{`Showing the first ${QF_MAX} of ${all.length}. Type more to narrow it down.`}</li> : null}
           </ul>
