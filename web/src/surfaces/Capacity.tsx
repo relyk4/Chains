@@ -88,7 +88,7 @@ function JiraLine({ j, team }: { j: JiraSync; team: number }) {
     {j.pending.length ? <details className="cap-jira-list" id="cap-jira-pending">
       <summary className="cap-jira-h"><Ico n="chev-right" c="cv" />{`${pl(j.pending.length, 'value differs', 'values differ')} from Jira. Hand-typed values stay until you use Jira's.`}</summary>
       <ul>{j.pending.map(p => <li key={`${p.sprint_id}:${p.field}:${p.person_id ?? ''}`}><span>{pendingText(p)}</span>
-        <button className="btn sm" disabled={busy} aria-label={`Use Jira's value for ${pendingText(p)}`} onClick={() => run(() => acceptJira(team, p))}>Use Jira's</button></li>)}</ul>
+        <button className="btn sm" disabled={busy} aria-label={`Use Jira's value for ${pendingText(p)}`} onClick={() => run(() => acceptJira(team, p))}><Ico n="check" />Use Jira's</button></li>)}</ul>
     </details> : null}
     {j.unmatched.length ? <p className="hint" id="cap-jira-unmatched">{'Not matched to anyone on the team (by email or name): '
       + unmatched(j).join(', ') + '.'}</p> : null}
@@ -178,7 +178,7 @@ function Row({ s, r, edit, sug }: { s: Sprint; r: CapRow; edit: boolean; sug: { 
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
     <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <span className="cap-chip"><Ico n="flag" />Short</span> : null}</th>
     <td>{sug && sug.sp !== r.planned_sp ? <div className="cap-plan">{field('planned_sp', 'Planned SP')}<Tip tip={sug.why}>
-      <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}>Use {sug.sp}</button>
+      <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
     </Tip></div> : field('planned_sp', 'Planned SP')}</td>
     <td className="cap-ooo">{r.ooo_days || '–'}</td>
     <td className="cap-av">{av}</td>
@@ -277,7 +277,7 @@ function CadenceForm({ cadence, team, last, today, onClose }: { cadence: SprintC
       <p className="hint" id="cad-next" aria-live="polite">{next.length ? `Next: ${next.map(x => `${x.name} (${dayRange(x.start, x.end)})`).join(', ')}.` : 'Put {n} in the name where the number goes.'} New sprints copy the planned SP of the one before.{cadence ? ' A change only replaces repeating sprints that haven\'t started; ones you edited stay.' : null}</p>
       {err ? <p className="ferr" id="cad-err" role="alert">{err}</p> : null}
       <div className="btns">
-        {cadence ? <button type="button" className="btn danger" id="cad-stop" disabled={busy} onClick={() => void run(() => stopCadence(cadence))}>Stop repeating</button> : null}
+        {cadence ? <button type="button" className="btn danger" id="cad-stop" disabled={busy} onClick={() => void run(() => stopCadence(cadence))}><Ico n="x" />Stop repeating</button> : null}
         <span className="grow"></span>
         <button type="button" className="btn" id="cad-cancel" onClick={onClose}>Cancel</button>
         <button type="submit" className="btn pri" id="cad-save" disabled={busy}>Save</button>

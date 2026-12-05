@@ -51,7 +51,7 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
           : <p className="hb-t">{`Booked as Holiday automatically (federal).${bank ? ` Uses 1 of ${first}'s ${bank.size} Holiday days.` : ''}`}</p>}
         {err ? <p className="ferr" role="alert">{err}</p> : null}
         <div className="btns">
-          {offer ? <button className="btn pri sm" id="hb-act" disabled={busy || early} onClick={() => void run(!worked)}>{worked ? 'Took this day off after all' : 'Worked this day'}</button> : null}
+          {offer ? <button className="btn pri sm" id="hb-act" disabled={busy || early} onClick={() => void run(!worked)}><Ico n={worked ? 'undo' : 'check'} />{worked ? 'Took this day off after all' : 'Worked this day'}</button> : null}
           <PO.Close asChild><button className="btn sm">Close</button></PO.Close>
         </div>
         {why ? <p className="hint hb-t" id="hb-why">{why}</p>

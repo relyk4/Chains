@@ -148,6 +148,8 @@ const Mk = ({ c }: { c: string }) => <span className="cm-mk"><span className={c}
 const STMK: Record<string, (v: string) => string> = { ms: v => v === 'done' ? 'dia reached' : 'dia', ext: v => 'xq ' + v };
 /** Kind marks as Find draws them: objectives and features take icons, the rest their map glyph. */
 const KMK: Record<string, string> = { task: 'dot', ms: 'dia', ext: 'xq' };
+/** The kind's marker in Add menus: the map's own shape where it has one, else an icon. */
+export const KindMark = ({ k }: { k: string }) => KMK[k] ? <Mk c={KMK[k]} /> : <Ico n={k === 'obj' ? 'tree' : k === 'rel' ? 'flag' : 'gantt'} />;
 /** A submenu whose one entry does it: a second, deliberate step before deleting. */
 const Confirm = ({ label, sure, onFire }: { label: string; sure: string; onFire: () => void }) =>
   <Sub id="del" label={label} icon="trash" className="danger"><I data-cm="del-yes" className="danger" onSelect={onFire}><Ico n="trash" />{sure}</I></Sub>;
@@ -209,7 +211,7 @@ function AddSub({ id }: { id: string }) {
     </CM.RadioGroup>
     <p className="cm-hd">{`${below ? 'Below' : 'Above'} ${C.lbl[id] || ''} ${n.name}`}</p>
     {spots.map(([t, s]) => <I key={t} data-add={t} disabled={'no' in s} onSelect={'no' in s ? undefined : () => add(t, s.put)} onFocus={() => setHi(t)} onBlur={() => setHi(null)}>
-      {KMK[t] ? <Mk c={KMK[t]} /> : <Ico n={t === 'obj' ? 'tree' : 'gantt'} />}{KIND[t]}<span className="msub cm-at">{'no' in s ? s.no : s.ph}</span>
+      <KindMark k={t} />{KIND[t]}<span className="msub cm-at">{'no' in s ? s.no : s.ph}</span>
     </I>)}
   </>;
 }
@@ -286,7 +288,7 @@ function MapMenu() {
     ['task', 'Task', home('task') && (() => addItem('task', home('task')!.id))], ['ms', 'Milestone', () => addItem('ms')], ['ext', 'External dependency', () => addItem('ext')],
   ];
   return <>
-    <Sub id="add" label="Add" icon="plus">{add.map(([k, l, f]) => <I key={k} data-add={k} disabled={!f} onSelect={f ?? undefined}>{KMK[k] ? <Mk c={KMK[k]} /> : <Ico n={k === 'obj' ? 'tree' : 'gantt'} />}{l}</I>)}</Sub>
+    <Sub id="add" label="Add" icon="plus">{add.map(([k, l, f]) => <I key={k} data-add={k} disabled={!f} onSelect={f ?? undefined}><KindMark k={k} />{l}</I>)}</Sub>
     <Sep />
     <I data-cm="zin" onSelect={() => zoomBy(1)}><Ico n="zoom-in" />Zoom in</I>
     <I data-cm="zout" onSelect={() => zoomBy(-1)}><Ico n="zoom-out" />Zoom out</I>

@@ -958,6 +958,11 @@ try {
     w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {};
     const cells = await grab('csv'), jc = await grab('jira');
     w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+    ok(/Downloaded relyk-chains-/.test($('#toast')?.textContent ?? '') && $('#toast').textContent.length < 60, 'a download confirms itself with a short toast naming the file');
+    $('#vw-btn').click(); await settle();
+    ok(['exp', 'col', 'unnudge', 'vw-find'].every(id => $(`#vwl #${id} svg`)), 'every action in the View menu has an icon'); $('#vw-btn').click(); await settle();
+    $('#add-btn').click(); await settle();
+    ok(['obj', 'feat', 'task', 'ms', 'ext', 'rel'].every(k => $(`#add [data-add=${k}] :is(svg, .cm-mk)`)), 'the Add menu marks each kind'); $('#add-btn').click(); await settle();
     ok(cells.includes("'=1+1") && cells.includes('- note') && !cells.includes('=1+1') && cells.includes("'-2+3"), 'CSV export prefixes =1+1 and -2+3 with a quote and leaves "- note" as is');
     ok(jc.includes("'=1+1") && !jc.includes('=1+1') && jc.includes("'-2+3") && jc.includes('- note'), 'Jira CSV export guards formulas in its Summary column too');
     for (let i = 0; i < 3; i++) $('#undo').click(); await settle()}

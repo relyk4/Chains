@@ -6,6 +6,7 @@ import type { Computed, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
 import { go } from '../state/items';
 import { DateField } from '../ui/DateField';
+import { Ico } from '../ui/Icon';
 import { featDone, featLate, KindGlyph } from './rowbits';
 
 /** Children with neighbouring strings joined into one, so each run of text is one text node as in the classic markup
@@ -87,8 +88,8 @@ export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, 
   return <DateField value={value} onFocus={beginEdit} onChange={v => soft(S => set(S, v))} {...rest} />;
 }
 /** A button that asks for a second click before it fires (Delete). */
-export function Arm({ label, armed: alabel, onFire, tip, ...rest }: { label: string; armed: string; onFire: () => void; tip?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & Record<`data-${string}`, string>) {
+export function Arm({ label, armed: alabel, onFire, tip, icon, ...rest }: { label: string; armed: string; onFire: () => void; tip?: string; icon?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & Record<`data-${string}`, string>) {
   const [on, setOn] = useState(false), t = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
-  return <button data-tip={tip} {...rest} data-armed={on ? '1' : undefined} onClick={() => { clearTimeout(t.current); if (on) { setOn(false); onFire(); return } setOn(true); t.current = setTimeout(() => setOn(false), 3500) }}>{on ? alabel : label}</button>;
+  return <button data-tip={tip} {...rest} data-armed={on ? '1' : undefined} onClick={() => { clearTimeout(t.current); if (on) { setOn(false); onFire(); return } setOn(true); t.current = setTimeout(() => setOn(false), 3500) }}>{icon ? <Ico n={icon} /> : null}{on ? alabel : label}</button>;
 }

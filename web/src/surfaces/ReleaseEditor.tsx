@@ -10,10 +10,11 @@ import { act, Arm, DateIn, FeatDot, ItemChip, J, RelSay } from './edparts';
 import { delRel, relLeft } from '../state/releases';
 import { closeEditor } from './Editor';
 import { Tip } from '../ui/Tip';
+import { Ico } from '../ui/Icon';
 
 function RelGateRow({ C, x }: { C: Computed; x: RelStat }) {
   const p = x.r.gate, last = x.at >= C.N;
-  return <div className="btns"><button className="btn" data-act="rg-l" disabled={x.at <= x.land} onClick={act('rg-l', () => moveRelGate(x.r.id, x.at - 1))}>Earlier gate</button><Tip tip={last ? 'Already at the last gate' : undefined} wrap={last}><button className="btn" data-act="rg-r" disabled={last} onClick={act('rg-r', () => moveRelGate(x.r.id, x.at + 1))}>Later gate</button></Tip>{p ? <button className="btn" data-act="rg-x" onClick={() => moveRelGate(x.r.id, x.land)}>Reset to auto</button> : null}<span className="muted">{p ? (p >= x.land ? `Pinned to ${gateTxt(p)}. Its last task lands in step ${x.land}.` : `Pinned to ${gateTxt(p)}, but its last task lands in step ${x.land}.`) : `At ${gateTxt(x.at)}, where its last task lands. Drag its triangle on the map to pin it later.`}</span></div>;
+  return <div className="btns"><button className="btn" data-act="rg-l" disabled={x.at <= x.land} onClick={act('rg-l', () => moveRelGate(x.r.id, x.at - 1))}><Ico n="chev-left" />Earlier gate</button><Tip tip={last ? 'Already at the last gate' : undefined} wrap={last}><button className="btn" data-act="rg-r" disabled={last} onClick={act('rg-r', () => moveRelGate(x.r.id, x.at + 1))}>Later gate<Ico n="chev-right" /></button></Tip>{p ? <button className="btn" data-act="rg-x" onClick={() => moveRelGate(x.r.id, x.land)}><Ico n="reset" />Reset to auto</button> : null}<span className="muted">{p ? (p >= x.land ? `Pinned to ${gateTxt(p)}. Its last task lands in step ${x.land}.` : `Pinned to ${gateTxt(p)}, but its last task lands in step ${x.land}.`) : `At ${gateTxt(x.at)}, where its last task lands. Drag its triangle on the map to pin it later.`}</span></div>;
 }
 
 // ------------------------------------------------------------------ release editor
@@ -39,6 +40,6 @@ export function ReleaseEditor({ C, v, rx }: { C: Computed; v: ViewState; rx: Rel
     <h3>{'Needed from outside '}<span>{rx.up.length}</span></h3><div className="ilist">{rx.up.length ? chips(rx.up) : <p className="muted">This release depends only on its own work.</p>}</div>
     {rx.xt.length ? <><h3>{'Waiting on external teams '}<span>{rx.xt.length}</span></h3><div className="ilist">{chips(rx.xt, false)}</div></> : null}
     <label className="field">Notes<textarea id="f-notes" data-rf="notes" placeholder="Scope, release criteria, links" value={r.notes} onFocus={beginEdit} onChange={e => setR('notes', e.target.value)} /></label>
-    <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
+    <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" icon="trash" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
   </>;
 }

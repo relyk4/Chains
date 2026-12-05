@@ -17,6 +17,7 @@ import { usePlan, useStore, useView } from '../state/hooks';
 import { archivePlan, beginEdit, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN, type ViewState } from '../state/store';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
+import { KindMark } from './ContextMenus';
 import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { MapView } from './Map';
 import legendHtml from './legend.html' with { type: 'text' };
@@ -166,26 +167,26 @@ function Toolbar({ C, v }: { C: Computed; v: ViewState }) {
     <Filter C={C} v={v} />
     <Menu id="vwl" label="View options" trigger={<button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button>}>
       <p className="fh" aria-hidden="true">Rows</p>
-      <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}>Expand all</Item>
-      <Item id="col" disabled={rv || pr} tip={prT} onSelect={collapseFeatures}>Collapse features</Item>
+      <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}><Ico n="unfold" />Expand all</Item>
+      <Item id="col" disabled={rv || pr} tip={prT} onSelect={collapseFeatures}><Ico n="fold" />Collapse features</Item>
       <p className="fh" aria-hidden="true">Lines</p>
       <Check id="crit" checked={v.critOn} disabled={rv} onSelect={() => setView({ critOn: !v.critOn })}>Critical path</Check>
       <Check id="lines" checked={v.linesOn} disabled={!map} tip="Dependency lines (L)" onSelect={() => setLines(!v.linesOn)}>Dependency lines<kbd className="vkb">L</kbd></Check>
       <Check id="tags" checked={v.tagsOn} disabled={rv || !v.linesOn} tip={v.linesOn ? '' : 'Turn on Dependency lines to see link tags'} onSelect={() => setTags(!v.tagsOn)}>Link tags<kbd className="vkb">T</kbd></Check>
-      <Item id="unnudge" disabled={rv} onSelect={unnudge}>Reset line positions</Item>
+      <Item id="unnudge" disabled={rv} onSelect={unnudge}><Ico n="reset" />Reset line positions</Item>
       <Sep />
-      <Item id="vw-find" onSelect={() => setView({ findOpen: true })}>Find an item<kbd className="vkb">Ctrl K</kbd></Item>
+      <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">Ctrl K</kbd></Item>
     </Menu>
     <span className="tsep"></span>
     <Menu id="add" label="Add to plan" trigger={<button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button>}>
       <p className="fh" aria-hidden="true">Work</p>
-      <Item data-add="obj" onSelect={() => addItem('obj')}>Objective</Item>
-      <Item data-add="feat" disabled={!home('feat')} onSelect={() => addItem('feat', home('feat')!.id)}>Feature<span className="msub">{addSub('feat', 'an objective')}</span></Item>
-      <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}>Task<span className="msub">{addSub('task', 'a feature')}</span></Item>
+      <Item data-add="obj" onSelect={() => addItem('obj')}><KindMark k="obj" />Objective</Item>
+      <Item data-add="feat" disabled={!home('feat')} onSelect={() => addItem('feat', home('feat')!.id)}><KindMark k="feat" />Feature<span className="msub">{addSub('feat', 'an objective')}</span></Item>
+      <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}><KindMark k="task" />Task<span className="msub">{addSub('task', 'a feature')}</span></Item>
       <p className="fh" aria-hidden="true">Checkpoints</p>
-      <Item data-add="ms" onSelect={() => addItem('ms')}>Milestone</Item>
-      <Item data-add="ext" onSelect={() => addItem('ext')}>External dependency</Item>
-      <Item data-add="rel" onSelect={addRel}>Release</Item>
+      <Item data-add="ms" onSelect={() => addItem('ms')}><KindMark k="ms" />Milestone</Item>
+      <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External dependency</Item>
+      <Item data-add="rel" onSelect={addRel}><KindMark k="rel" />Release</Item>
     </Menu>
     <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip="Undo (Ctrl Z)" disabled={!canUndo()} onClick={undo} />
     <div className="zm">

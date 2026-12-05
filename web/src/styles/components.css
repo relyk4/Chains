@@ -71,7 +71,7 @@
 /* Toggle items (role=menuitemcheckbox, .vck) show the check the checkboxes use; plain items in the same menu line up with their labels. */
 .menu .vck::before{content:'';flex:none;width:var(--ico-md);height:var(--ico-md);background:var(--accent);-webkit-mask:var(--chk) center/contain no-repeat;mask:var(--chk) center/contain no-repeat;visibility:hidden}
 .menu .vck[aria-checked=true]::before{visibility:visible}
-.menu:has(.vck) [role=menuitem]{padding-left:calc(var(--s3) + var(--ico-md) + var(--s3))}
+.menu:has(.vck) [role=menuitem]:not(:has(>.ico:first-child)){padding-left:calc(var(--s3) + var(--ico-md) + var(--s3))}
 .vkb{margin-left:auto;padding:0 var(--s2);border:1px solid var(--hair);border-radius:var(--r-1);background:var(--chrome);font:inherit;font-size:var(--t-xs);color:var(--mute)}
 
 /* Panel: a side panel sliding in from the right (#dr the editor, Plan settings and Release; .aux History and System

@@ -20,7 +20,7 @@ const pctOf = (x: RelStat) => x.ts.length ? Math.round(x.done / x.ts.length * 10
 function List({ C }: { C: Computed }) {
   const un = C.order.filter(t => !C.relOf[t.id]).length;
   return <>
-    <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2><button className="btn" data-act="add-rel">Add release</button></div>
+    <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2><button className="btn" data-act="add-rel"><Ico n="plus" />Add release</button></div>
     {C.rel.length ? <>
       <div className="rl">{C.rel.map(x => {
         const pct = pctOf(x);
@@ -44,7 +44,7 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
   const k = (v: string | number, l: string, c?: string) => <div className={'kpi' + (c ? ' ' + c : '')}><b>{v}</b><span>{l}</span></div>;
   const chips = (ids: string[], none: string) => <div className="ilist">{ids.length ? ids.map(d => <ItemChip key={d} C={C} d={d} all />) : <p className="muted">{none}</p>}</div>;
   return <div className="relp"><button className="btn quiet" data-act="rel-back"><Ico n="chev-left" />All releases</button>
-    <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><span className={'chip st ' + r.status}>{RST[r.status]}</span><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}>Show on map</button><button className="btn pri" data-act="rel-edit">Edit release</button></span></div>
+    <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><span className={'chip st ' + r.status}>{RST[r.status]}</span><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}><Ico n="map" />Show on map</button><button className="btn pri" data-act="rel-edit"><Ico n="pencil" />Edit release</button></span></div>
     <p className="muted">{when(x)}</p>
     <div className="kpis relp-k">{k(`${x.done}/${x.ts.length}`, 'tasks done')}{k(pct + '%', 'complete')}{x.land ? k('Step ' + x.land, 'last task lands') : null}{k(x.blk, 'blocked or held up', x.blk ? 'bad' : '')}{k(x.up.length, 'needed from outside')}{x.xt.length ? k(x.xt.length, 'external, not delivered') : null}</div>
     <div data-tip={`${pct}% of tasks done`} className="pg" role="img" aria-label={`${pct}% of tasks done`}><i style={{ width: pct + '%' }}></i></div><RelSay C={C} x={x} />
