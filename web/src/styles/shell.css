@@ -161,6 +161,11 @@
 .aprow-c>.hint{margin:0}
 .aphelp{grid-column:2;margin:var(--s1) 0 var(--s2);max-width:var(--set-help)}
 .apmod.off .aprow-l{color:var(--mute)}
+/* A row that opens a sub-page (People & teams): the whole row is the button, its summary and a chevron on the right. */
+.aprow.aprow-go{grid-template-columns:var(--set-lbl) minmax(0,1fr) auto;width:calc(100% + 2*var(--s3));margin:0 calc(-1*var(--s3));padding:var(--s2) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.aprow-go:hover{background:var(--hover)}
+.aprow-go>.aprow-sum{font-size:var(--t-sm);color:var(--mute)}
+.aprow-go>.ico{color:var(--mute)}
 .apmod>.aprow+.aprow>.aprow-l{padding-left:var(--s4)}
 .ckf{display:flex;align-items:flex-start;gap:var(--s3);margin-top:var(--s3);font-size:var(--t-md);font-weight:var(--w-medium);cursor:pointer}
 .ckf>.ck{margin-top:3px}
