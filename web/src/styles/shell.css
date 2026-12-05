@@ -120,40 +120,52 @@
 .conn{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);color:var(--mute)}
 .conn .ico{color:var(--ok)}
 .conn.off .ico{color:var(--late)}
-/* Settings dialog (#apd): app scope, so a dialog over everything rather than a plan's side panel. A section list on the
-   left (.aps-nav, a vertical tab list) shows one section (.aps-pn) at a time; phones put the list in a row on top.
-   Inside a section, .aprow is a label column and its control, and .apacts the section's actions at its foot. The box
-   keeps one height so switching sections doesn't jump. .ckf is a checkbox field: the box, then its label with a hint. */
-.dlg.aps{display:flex;flex-direction:column;width:min(780px,100%);height:min(640px,90vh);padding:0;overflow:hidden}
-.aps-hd{display:flex;align-items:baseline;gap:var(--s4);padding:var(--s4) var(--s3) var(--s4) var(--s6);border-bottom:1px solid var(--line)}
-.aps-hd h2{margin:0;font-size:var(--t-xl)}
-.aps-say{flex:1;margin:0;font-size:var(--t-sm);color:var(--mute)}
-.aps-hd .btn.icon{align-self:center}
-.aps-bd{flex:1;display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0}
-.aps-nav{display:flex;flex-direction:column;gap:1px;padding:var(--s4) var(--s3);border-right:1px solid var(--line)}
-/* A long name (Modules & Integrations) wraps onto a second line rather than running past the list. */
-.aps-nav>button{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--mute);font-size:var(--t-md);font-weight:var(--w-medium);text-align:left;cursor:pointer}
-.aps-nav>button:hover{background:var(--hover);color:var(--ink)}
-/* Selected like any list row (Releases, Quick find, the rail): the soft accent ground and the --sel-bar. */
-.aps-nav>button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);box-shadow:var(--sel-bar)}
-.aps-nav>button[aria-selected=true]>.ico{color:var(--accent)}
-.aps-nav>button:focus-visible{outline-offset:-2px}
-.aps-pn{overflow:auto;padding:var(--s5) var(--s6) var(--s6)}
-.aps-pn:focus-visible{outline-offset:-2px}
-.aprow{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:var(--s4);min-height:var(--ctl);padding:var(--s3) 0}
-.aprow+.aprow{border-top:1px solid var(--line)}
-.aprow>:first-child{font-size:var(--t-sm);font-weight:var(--w-medium);color:var(--mute)}
-.aprow:has(.hint)>:first-child{align-self:start;padding-top:var(--s1)}
-.aprow .ckf{margin:0;font-weight:var(--w-regular)}
-.aprow .hint{margin:var(--s1) 0 0}
-.aps .seg.thm{justify-self:start}
-.apacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
-.apacts>.hint{flex-basis:100%;margin:0}
-.aps-ft{justify-content:flex-end;margin:0;padding:var(--s3) var(--s6);border-top:1px solid var(--line)}
+/* Settings page (#apd, #250): in place of the plan, one centered column (.setp-col) of sections (.apsec) split by
+   rules, each heading with its scope on the right. .aprow is a short label column and its control; an info toggle in the
+   label shows the longer help (.aphelp) under the control. .ckf is a checkbox field: the box, then its label. */
+.rail-ft>.btn.icon.on{background:var(--railon);color:var(--railacc)}
+.setp-ttl{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
+.setp-ttl:focus{outline:0}
+.setp-col{width:min(var(--set-col),100%);margin:0 auto;padding:var(--s6) var(--s6) var(--s7)}
+.setp-col[hidden]{display:none}
+/* The section index sits in the left margin from 1200px, sticky under the app bar; narrower screens leave it out. */
+.setp-idx{display:none}
+@media (min-width:1200px){
+ .setp-wrap{display:grid;grid-template-columns:minmax(0,1fr) var(--set-col) minmax(0,1fr)}
+ .setp-wrap>.setp-col{grid-column:2;width:auto}
+ .setp-idx{display:flex;flex-direction:column;gap:1px;position:sticky;top:calc(var(--ab,0px) + var(--s6));align-self:start;justify-self:end;width:var(--set-idx);margin-top:var(--s6);padding-right:var(--s5)}
+ .setp-idx>.rli{grid-template-columns:minmax(0,1fr) auto;color:var(--mute);background:none;border:0;text-align:left;cursor:pointer}
+ .setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}
+ .setp-idx>.rli.on{background:var(--accent-soft);color:var(--accent);box-shadow:var(--sel-bar)}
+}
+.apsec-help{margin:0 0 var(--s3)}
+.apsec-hd .aphelp-b{width:var(--ctl-xs);min-height:var(--ctl-xs);font-size:var(--ico-sm)}
+.apsec-hd h3{flex:0 1 auto}
+.apsec-hd .apsec-sc{margin-left:auto}
+.apmod .aprow{grid-template-columns:minmax(0,1fr) auto}
+.apsec{padding:var(--s6) 0;scroll-margin-top:calc(var(--ab,0px) + var(--s4))}
+.apsec+.apsec{border-top:1px solid var(--line)}
+.apsec:first-child{padding-top:0}
+.apsec-hd{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+.apsec-hd h3{margin:0;font-size:var(--t-lg)}
+.apsec-hd h3:focus{outline:0}
+.apsec-sc{font-size:var(--t-xs);color:var(--mute)}
+.apsec h4.pt-h:first-child{margin-top:0}
+.aprow{display:grid;grid-template-columns:var(--set-lbl) minmax(0,1fr);align-items:center;column-gap:var(--s5);min-height:var(--ctl);padding:var(--s2) 0}
+.aprow-l{display:flex;align-items:center;gap:var(--s1);font-size:var(--t-md);font-weight:var(--w-medium);color:var(--ink)}
+.aprow-l .aphelp-b{width:var(--ctl-xs);min-height:var(--ctl-xs);font-size:var(--ico-sm)}
+.aprow-l .aphelp-b[aria-expanded=true]{color:var(--accent)}
+.aprow-c{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);min-width:0}
+.aprow-c>input{flex:1;max-width:var(--set-field)}
+.aprow-c .ckf{margin:0;font-weight:var(--w-regular)}
+.aprow-c>.hint{margin:0}
+.aphelp{grid-column:2;margin:var(--s1) 0 var(--s2);max-width:var(--set-help)}
+.apmod.off .aprow-l{color:var(--mute)}
+.apmod>.aprow+.aprow>.aprow-l{padding-left:var(--s4)}
 .ckf{display:flex;align-items:flex-start;gap:var(--s3);margin-top:var(--s3);font-size:var(--t-md);font-weight:var(--w-medium);cursor:pointer}
 .ckf>.ck{margin-top:3px}
 .ckf .hint{display:block;margin-top:var(--s1);font-weight:var(--w-regular)}
-/* Settings > Integrations: one card per tracker (.icard) with a single head row (name, Off / Read only / Can write chip,
+/* Settings, Integrations: one card per tracker (.icard) with a single head row (name, Off / Read only / Can write chip,
    switch); an off card is only its head. .icard-dep holds the deployment tabs; .icard-f lays fields out two to a row
    (.ifw spans both). .ilock: the locked or unlocked bar above the cards. */
 .icard{margin-top:var(--s3);padding:var(--s3) 0;border-top:1px solid var(--line)}
@@ -181,8 +193,6 @@
 .ck.tgl[data-state=checked]::before{background:var(--onfill);transform:translateX(14px)}
 .chip>.ico{margin-right:var(--s1);vertical-align:-2px}
 .ckf .vkb{margin-left:var(--s2)}
-/* A Settings section's own heading (a section added for the old one-page Settings) is for screen readers only: its tab names it. */
-.aps-pn>h3:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* Settings > People & teams (#102, #251): one list of teams and one of people. A row shows a name and its team; the rest
    sits in a details panel under the row, opened by the row's more button. */
 .pt-h{margin:var(--s5) 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-bold)}

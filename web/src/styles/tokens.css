@@ -94,6 +94,8 @@
  --plan-tally:148px;--plan-tally-sm:104px;--plan-list:240px;
  --plan-head:light-dark(var(--slate-12),var(--slate-6));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
  --cap-num:136px;--cap-min:720px;--cap-flag:300px;
+ /* The Settings page (#250): its column, its label column, the most a text field there grows, its help's measure, and the section index's width. */
+ --set-col:680px;--set-lbl:200px;--set-field:320px;--set-help:60ch;--set-idx:200px;
  /* Import's preview (#186): the most its table grows before it scrolls, and the indent of each level of the tree. */
  --imp-h:440px;--imp-ind:20px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */

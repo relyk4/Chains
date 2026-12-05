@@ -2,7 +2,7 @@
 // "planner" on purpose). Every key the app reads or writes is listed here; add new ones here too.
 export const K = {
   user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec',
-  apsec: 'planner.apsec', mapzoom: 'planner.mapzoom', last: 'planner.last', namehint: 'planner.namehint', demo: 'planner.demo',
+  mapzoom: 'planner.mapzoom', last: 'planner.last', namehint: 'planner.namehint', demo: 'planner.demo',
   plansRail: 'planner.plansrail', relRail: 'planner.relrail',
   /** What a plain click on a task, milestone or external opens: 'panel' for the drawer, anything else quick edit. */
   clickOpens: 'planner.clickopens',

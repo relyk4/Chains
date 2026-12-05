@@ -73,7 +73,7 @@ variable too. `--help` lists them.
 | `--name-header` | `PLANNER_NAME_HEADER` | *(none)* | With `--trust-user-header`: a header from the same proxy with each person's display name, such as `X-Forwarded-Name`, used unless a name is set in *People & teams* |
 | `--admins` | `PLANNER_ADMINS` | *(none)* | With a sign-in: comma list of sign-in ids that are always admins of people and teams, such as `alice@agency.mil,bob@agency.mil`. See *People and teams* |
 | `--demo-users` | `PLANNER_DEMO_USERS=1` | off | For review and tests only: switch between sample people without a sign-in proxy. See *Demo sign-in* |
-| `--modules-off` | `PLANNER_MODULES_OFF` | *(none)* | Comma list of modules to lock off, such as `calendar`. A locked module is hidden for everyone and an admin can't turn it on in *Settings > Modules & Integrations*; its data is kept. Without the flag every module is on until an admin turns it off there |
+| `--modules-off` | `PLANNER_MODULES_OFF` | *(none)* | Comma list of modules to lock off, such as `calendar`. A locked module is hidden for everyone and an admin can't turn it on in *Settings > Modules*; its data is kept. Without the flag every module is on until an admin turns it off there |
 
 ## Run it in Docker
 
@@ -241,8 +241,8 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
 ```
 
 - **The server makes every call, never the browser.** Without `--integrations`
-  it makes none; *Settings* > *Modules & Integrations* says how to turn them on.
-- **Set it up in *Settings* > *Modules & Integrations* > *Jira*** (unlock first, see
+  it makes none; *Settings* > *Integrations* says how to turn them on.
+- **Set it up in *Settings* > *Integrations* > *Jira*** (unlock first, see
   below). Pick the deployment with the tabs, **Cloud** or **Data Center/Server**;
   only that one's fields show and are used. Cloud: your site's
   `https://<site>.atlassian.net` address (typed, there is no default), the
@@ -317,7 +317,7 @@ token of at least 16 characters: `--integrations` without one (from
 integrations with a shorter token keeps working with that token, with a warning;
 a new or changed token must be 16 or more. Settings that send data out
 of the network (address, token, allowed projects, certificates, writing) can
-only be changed by whoever runs the server: *Settings* > *Modules & Integrations* shows
+only be changed by whoever runs the server: *Settings* > *Integrations* shows
 **Locked** until that token is typed in *Unlock to change settings*, then
 **Unlocked** with a *Lock* button; it is kept for that browser tab only. The
 token is case-sensitive, and a wrong one says whether the server took it from

@@ -6,6 +6,7 @@ import { KIND, LBL, RST, tkKey } from '../model/core';
 import { tasksUnder } from '../model/compute';
 import type { Computed, Plan } from '../model/types';
 import { openRel } from '../state/actions';
+import { leaveSettings } from '../state/route';
 import { go } from '../state/items';
 import { cell } from '../state/cell';
 import { usePlan, useView } from '../state/hooks';
@@ -71,6 +72,8 @@ export function QuickFind() {
   const pick = (i: number) => {
     const h = hits[i]; if (!h) return;
     back.stay(); setView({ findOpen: false });
+    // Found from the Settings page: leave it for the plan, unless unsaved settings hold it.
+    if (!leaveSettings()) return;
     if (h.kind === 'rel') { openRel(h.id); setView({ selRel: h.id }); return }
     go(h.id);
     setTimeout(() => document.getElementById('f-name')?.focus());

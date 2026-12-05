@@ -917,7 +917,7 @@ selectors) and rewrites every reference to it.
   `planner.drw` (drawer width) / `planner.hpw` (History width; dragged on
   `.drh`, applied as `--drw`/`--hpw`), `planner.theme`, `planner.edmore`,
   `planner.plansrail` / `planner.relrail` (rail sections collapsed),
-  `planner.edsec` (editor sections open), `planner.apsec` (last Settings tab),
+  `planner.edsec` (editor sections open),
   `planner.namehint`, `planner.notex.<planId>` (sample note dismissed),
   `planner.syncseen.<planId>` (last live-sync pull applied); in
   `sessionStorage`, `planner.intadmin`. Every key is listed in

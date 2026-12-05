@@ -84,7 +84,7 @@ try {
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
   $('#app-set').click(); await settle();
-  ok($('#apd #ap-sample') && $('#apd #ap-backup'), 'New sample plan and the backup sit in Settings > Plans');
+  ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
   ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan', 'New sample plan closes Settings and opens a second sample');
 
@@ -317,7 +317,7 @@ try {
     $('#grid [data-tl=toggle]').click(); await settle()}
   {w.localStorage.setItem('planner.lbw', '400'); $('#app-set').click(); await settle();
     $('#ap-lay').click(); await settle();
-    const lw = parseFloat($('#grid .corner').style.width); $('#ap-x').click(); await settle();
+    $('#ap-x').click(); await until(() => $('#grid .corner'), 'the plan to show again'); const lw = parseFloat($('#grid .corner').style.width);
     ok(!w.localStorage.getItem('planner.lbw') && $('#zm-0').textContent === '100%' && lw !== 400, 'Settings > Reset sizes and zoom resets the live sizes too')}
 
   // draw links: drag from an edge handle onto another item; the two edges give the type
@@ -759,11 +759,11 @@ try {
     for (let i = 0; i < 100 && !(!qe() && d.activeElement === $(`#ganttv .tll[data-id="${k.dataset.id}"]`)); i++) await settle();
     ok(!qe() && d.activeElement === $(`#ganttv .tll[data-id="${k.dataset.id}"]`), 'Esc in the Gantt returns focus to its row');
     $('[data-view=map]').click(); await settle();
-    $('#app-set').click(); await settle(); $('#ap-tab-map').click(); await settle();
+    $('#app-set').click(); await settle();
     ok($('#ap-click [data-click=quick]').getAttribute('aria-pressed') === 'true', 'Settings > Map shows Clicking an item opens: Quick edit');
     $('#ap-click [data-click=panel]').click(); await settle();
     ok(w.localStorage.getItem('planner.clickopens') === 'panel' && $('#ap-click [data-click=panel]').getAttribute('aria-pressed') === 'true', 'Clicking an item opens: Full panel is kept in this browser');
-    $('#ap-done').click(); await settle();
+    $('#ap-x').click(); await settle();
     pc(barOf('2.1.3')); await settle();
     ok(!qe() && isOpen(), 'with Full panel, a click opens the drawer');
     $('#dr [data-act=close]').click(); await settle()}
@@ -1250,25 +1250,26 @@ try {
   $('#acct-set').click(); await settle();
   ok(!$('#acct') && $('#apd') && $('#ap-me').value === 'Smoke test' && $('#ap-conn').textContent.includes('local server'), 'All settings opens app Settings with your name and the connection');
   {const t0 = isOn($('#ap-tags')); $('#ap-tags').click(); await settle();
-    $('#vw-btn').click(); await settle();
+    $('#ap-x').click(); await until(() => $('#vw-btn'), 'the plan to show again'); $('#vw-btn').click(); await settle();
     ok(w.localStorage.getItem('planner.tags') === (t0 ? '' : '1') && $('#tags').getAttribute('aria-checked') === String(!t0), 'Settings > Show link tags is the same preference as View > Link tags');
-    key('Escape'); await settle(); $('#ap-tags').click(); await settle()}
-  {const pn = k => $('#ap-' + k), tab = k => $('#ap-tab-' + k);
-    ok($$('#apd .aps-nav [role=tab]').map(b => b.textContent).join('|') === $$('#apd section[data-apsec]').map(s => s.dataset.aplabel).join('|') && tab('plans').getAttribute('aria-controls') === 'ap-plans' && pn('plans').getAttribute('role') === 'tabpanel', 'the Settings section list matches its sections');
-    ok(tab('gen').getAttribute('aria-selected') === 'true' && !pn('gen').hidden && pn('map').hidden && pn('plans').hidden, 'Settings shows one section at a time, General first');
-    ok(!tab('people') && !$('#no-team') && !$('#plans-mine') && !$('#c-team'), 'without a sign-in there is no People & teams section, team note or plan team');
+    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle()}
+  {const pn = k => $('#ap-' + k), secs = () => $$('#apd section[data-apsec]').map(s => s.dataset.apsec).join();
+    ok(secs() === 'gen,map,plans,int' && $$('#apd .apsec-sc').map(e => e.textContent).join() === 'This browser,This browser,This server,This server' && $$('#apd .setp-idx [data-api]').map(b => b.dataset.api).join() === 'gen,map,plans,int', 'Settings is one column of sections, each saying whose settings they are');
+    ok(!pn('people') && !pn('mod') && !$('#no-team') && !$('#plans-mine') && !$('#c-team'), 'without a sign-in there is no Modules or People & teams section, team note or plan team');
     ok(!$('#cal-btn') && !$('#calendar'), 'without a sign-in there is no Calendar button or Calendar');
-    // Radix tabs select on mousedown.
-    tab('map').dispatchEvent(new w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
-    ok(!pn('map').hidden && pn('gen').hidden && pn('map').contains($('#ap-tags')) && pn('map').contains($('#ap-lay')) && tab('map').tabIndex === 0 && tab('gen').tabIndex === -1, 'Settings > Map holds link tags and Reset sizes');
-    tab('map').focus(); key('ArrowDown'); await settle();
-    ok(!pn('plans').hidden && d.activeElement === tab('plans') && pn('plans').contains($('#ap-backup')) && pn('plans').contains($('#ap-sample')), 'arrow keys move along the Settings sections; Plans and storage holds backup and the sample plan');
-    key('ArrowRight'); await settle();
-    ok(!pn('int').hidden && d.activeElement === tab('int'), 'Left and Right move too, for the phone layout\'s row of tabs');
-    key('ArrowLeft'); await settle();
-    $('#ap-done').click(); await settle(); $('#app-set').click(); await settle();
-    ok(!pn('plans').hidden && d.activeElement === tab('plans'), 'Settings opens again on the last section shown');
-    tab('gen').dispatchEvent(new w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle()}
+    ok(pn('map').contains($('#ap-tags')) && pn('map').contains($('#ap-lay')) && pn('plans').contains($('#ap-backup')) && pn('plans').contains($('#ap-sample')), 'Map holds link tags and Reset sizes; Plans and storage holds backup and the sample plan');
+    {const b = pn('map').querySelector('[aria-label="About sizes and zoom"]'), h = $('#' + b.getAttribute('aria-controls'));
+      ok(h.hidden && b.getAttribute('aria-expanded') === 'false', 'longer help sits behind an info toggle');
+      b.click(); await settle();
+      ok(!h.hidden && /map zoom back to their defaults/.test(h.textContent) && b.getAttribute('aria-expanded') === 'true', 'the info toggle shows the help')}
+    ok($('#app-set').getAttribute('aria-current') === 'page' && !$('#plans .rli.on'), 'the sidebar\'s gear marks Settings as the page shown');
+    w.history.back(); await until(() => !$('#apd'), 'Back to leave Settings');
+    ok(!$('#apd') && $('#views') && w.location.hash === '', 'Back leaves Settings for the plan');
+    w.location.hash = '#settings/plans'; await until(() => $('#apd'), 'a #settings/plans link to open Settings');
+    ok(d.activeElement === $('#ap-h-plans'), 'a link to #settings/plans opens Settings at that section');
+    $('#ap-plan').click(); await until(() => !$('#apd') && isOpen(), 'General > Plan settings > Open to show Plan settings');
+    ok($('#dr #c-ids') && w.location.hash === '', 'Plan settings > Open leaves Settings for Plan settings in the side panel');
+    $('#dr [data-act=close]').click(); await settle(); $('#app-set').click(); await settle()}
   {const f = $('#ap-me');
     setv(f, 'Smoke tester'); await settle();
     ok($('#me-n').textContent === 'Smoke tester' && $('#avi').textContent === 'ST', 'typing your name in Settings updates the account button');
@@ -1281,13 +1282,14 @@ try {
   ok($('#acct [data-thm=dark]').getAttribute('aria-pressed') === 'true', 'the theme in Settings and the account menu stay in step');
   pclick($('#tal')); await settle(); $('#app-set').click(); await settle();
   $('#apd [data-thm=system]').click(); key('Escape'); await settle();
-  ok(!$('#apd') && !$('#dr').classList.contains('open'), 'Esc closes Settings; it is a dialog, not the plan\'s side panel');
+  ok(!$('#apd') && !$('#dr').classList.contains('open'), 'Esc leaves the Settings page and opens no side panel');
+  ok(d.activeElement === $('#app-set'), 'leaving Settings hands focus back to the sidebar\'s Settings button');
   $('#acct-btn').click(); await settle(); pclick($('#grid .b')); await settle();
   ok(!$('#acct') && isOpen(), 'opening an item closes the account menu');
   $('#dr [data-act=close]').click(); await settle();
 
   // Integrations: Settings > Integrations has a module card per tracker
-  {$('#app-set').click(); await settle(); $('#ap-tab-int').dispatchEvent(new w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
+  {$('#app-set').click(); await settle();
     const card = () => $('#ap-intb [data-int=jira]'), chip = () => card().querySelector('.chip').textContent, pane = k => card().querySelector(`[data-pane=${k}]`);
     const submit = async v => {$('#ap-adm').value = v; $('#ap-admf').dispatchEvent(new w.Event('submit', {bubbles: true, cancelable: true})); await settle()};
     const flip = async on => {const s = card().querySelector('[data-ion]'); s.click(); if (isOn(s) !== on) s.click(); await settle()};
@@ -1302,7 +1304,7 @@ try {
     await flip(true);
     ok(card().querySelector('[data-idep]') && /Fill in the settings below, then Save/.test(card().textContent) && chip() === 'Not saved yet', 'switching a never set up Jira on opens its settings to fill in and says it is not saved yet');
     // Not carried from smoke.mjs as written: it set Sync.intOn from outside; a Jira card switched on and never saved is the same state.
-    $('#ap-done').click(); await settle(); if ($('#apd')) {$('#ap-done').click(); await settle()}
+    $('#ap-x').click(); await settle(); if ($('#apd')) {$('#ap-x').click(); await settle()}
     $('#app-set').click(); await settle();
     ok(chip() === 'Off' && !card().querySelector('[data-ik]'), 'closing Settings forgets a card switched on but never saved');
     await flip(true);
@@ -1328,19 +1330,25 @@ try {
       const s = gh().querySelector('[data-ion]'); s.focus(); s.click(); await settle();
       ok(!gp('cloud').hidden && gp('cloud').querySelector('input[readonly]').value === 'https://api.github.com' && !gp('cloud').querySelector('[data-ik=base_url]') && !gp('cloud').querySelector('[data-ik=email]') && gp('cloud').querySelector('[data-ik=token]'), 'GitHub.com shows its fixed API address read only, and a token');
       ok(card().querySelector('[data-ik=allow]').value === 'TYPED', 'switching GitHub on redraws only its card: Jira keeps what was typed');
-      $('#ap-tab-gen').dispatchEvent(new w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle(); $('#ap-tab-int').dispatchEvent(new w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
-      ok(card().querySelector('[data-ik=allow]').value === 'TYPED' && card().hasAttribute('data-dirty'), 'redrawing every card keeps what was typed in one and its unsaved mark');
+      w.location.hash = '#settings/gen'; await settle(); w.location.hash = '#settings/int'; await settle();
+      ok(card().querySelector('[data-ik=allow]').value === 'TYPED' && card().hasAttribute('data-dirty'), 'moving between sections keeps what was typed in a card and its unsaved mark');
       gh().querySelector('[data-idep=server]').click(); await settle();
       ok(gp('cloud').hidden && gp('server').querySelector('[data-ik=base_url]').placeholder === 'https://github.example.mil/api/v3' && gp('server').querySelector('[data-ik=ca_file]') && [...gh().querySelectorAll('[data-idep]')].map(b => b.textContent).join('|') === 'GitHub.com|Enterprise Server', 'the Enterprise Server tab swaps in its own address and the certificate options');
       gh().querySelector('[data-ion]').click(); await settle();
       ok(!gh().querySelector('[data-ik]'), 'switching GitHub off folds it again')}
-    $('#ap-done').click(); await settle();
-    ok($('#apd') && /Not saved/.test(card().textContent) && d.activeElement === card().querySelector('[data-ia=save]'), 'Done with unsaved card edits keeps Settings open, says so and moves to Save');
-    $('#ap-done').click(); await settle();
-    ok(!$('#apd'), 'Done again closes Settings and drops the edits');
+    $('#ap-x').click(); await settle();
+    ok($('#apd') && /Not saved/.test(card().textContent) && d.activeElement === card().querySelector('[data-ia=save]'), 'Back with unsaved card edits keeps Settings open, says so and moves to Save');
+    $('#ap-x').click(); await settle();
+    ok(!$('#apd'), 'Back again leaves Settings and drops the edits');
     $('#app-set').click(); await settle();
     ok(card().querySelector('[data-ik=allow]').value === '' && !card().hasAttribute('data-dirty'), 'opening Settings again starts from the server\'s values');
-    $('#ap-done').click(); await settle()}
+    {const f = card().querySelector('[data-ik=allow]'); f.value = 'AGAIN'; f.dispatchEvent(new w.Event('input', {bubbles: true})); await settle()}
+    $('#plans [data-plan]').click(); await settle();
+    ok($('#apd') && /Not saved/.test(card().textContent) && w.location.hash === '#settings', 'picking a plan in the sidebar with unsaved card edits holds Settings too');
+    w.history.back(); await until(() => !$('#apd'), 'Back to leave Settings after the hold');
+    ok(!$('#apd') && $('#views'), 'the browser\'s Back after the hold leaves and drops the edits');
+    $('#app-set').click(); await settle();
+    $('#ap-x').click(); await settle()}
   // Plan settings > Live sync links a plan (smoke.mjs 960-968)
   {await planSet(); await settle();
     $('#c-sync').click(); await settle(); ok(opts().includes('jira'), 'Plan settings > Live sync offers Jira once it is on'); key('Escape'); await settle();
@@ -1582,8 +1590,8 @@ try {
   {const got = [], click = w.HTMLAnchorElement.prototype.click, co = w.URL.createObjectURL;
     w.URL.createObjectURL = () => 'blob:smoke'; w.URL.revokeObjectURL = () => {};
     w.HTMLAnchorElement.prototype.click = function () {if (this.download) got.push(this.download); else click.call(this)};
-    $('#app-set').click(); await settle(); $('#ap-tab-plans').dispatchEvent(new w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
-    $('#ap-backup').click(); await settle(); $('#ap-done').click(); await settle();
+    $('#app-set').click(); await settle();
+    $('#ap-backup').click(); await settle(); $('#ap-x').click(); await settle();
     for (const m of ['json', 'csv']) {$('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click(); await settle()}
     w.HTMLAnchorElement.prototype.click = click; w.URL.createObjectURL = co;
     ok(/^relyk-chains-backup-\d{4}-\d\d-\d\d\.json$/.test(got.find(n => n.includes('backup'))) && got.filter(n => /^relyk-chains-.+\.(json|csv)$/.test(n)).length === 3, 'backup and plan downloads are named relyk-chains-… (' + got.join(', ') + ')')}

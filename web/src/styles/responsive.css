@@ -25,17 +25,14 @@
  .lr .ow{display:none}
  .imt{grid-template-columns:minmax(0,1fr)}
  .drow{grid-template-columns:repeat(2,minmax(0,1fr))}.drow>:first-child{grid-column:1/-1}
- .dlg.aps{height:92vh}
- .aps-hd{flex-wrap:wrap;row-gap:var(--s1);padding-left:var(--s4)}
- .aps-hd h2{flex:1}
- .aps-say{order:3;flex-basis:100%}
- .aps-bd{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
- .aps-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px var(--s2);padding:var(--s2) var(--s3);border-right:0;border-bottom:1px solid var(--line)}
- .aps-nav>button{gap:var(--s2);padding:var(--s1) var(--s2);font-size:var(--t-sm)}
- .aps-pn{padding:var(--s3) var(--s4) var(--s5)}
- .aprow{grid-template-columns:minmax(0,1fr);gap:var(--s2)}
+ .setp-col{padding:var(--s5) var(--s4) var(--s6)}
+ /* A switch or a button sits at the right of its label; a field or a segmented control takes the row under it. */
+ .aprow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s2);padding:var(--s2) 0}
+ .aprow:has(.seg,input){grid-template-columns:minmax(0,1fr)}
+ .aprow-c{justify-content:flex-end}
+ .aprow:has(.seg,input) .aprow-c{justify-content:flex-start}
+ .aphelp{grid-column:1/-1}
  .pt-person{grid-template-columns:minmax(0,1fr) var(--ctl-sm)}.pt-person>:is(.pt-sel,.pt-join){grid-row:2;grid-column:1/-1}
- .aps-ft{padding:var(--s3) var(--s4)}
  .grid.lbn .lr .nm{min-width:2.5em}
  .grid.lbn .lr:has([data-oo]) .nm{min-width:0}
  .rr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rn{grid-column:1/-1}.rr .rf{white-space:normal}

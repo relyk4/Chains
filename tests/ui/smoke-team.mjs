@@ -82,7 +82,9 @@ try {
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
   await A.pick($('#demo-as'), MO);
   $('#app-set').click(); await settle();
-  $('#ap-tab-people').dispatchEvent(new A.w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
+  ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
+  $('#ap-people').click(); await settle();
+  ok(A.w.location.hash === '#settings/people' && $('#aph').textContent === 'People & teams' && $('#ap-x').getAttribute('aria-label') === 'Back to Settings', 'People & teams opens on its own page, #settings/people');
   ok(/^You are a member in Data platform/.test($('#pt-you')?.textContent ?? '') && $$('#pt-people [data-person]').length === 4, 'People & teams lists my team and says who you are');
   ok(!$('#pt-people .pt-sel[role=combobox]') && !$('#pt-log'), 'a member can\'t change teams or roles and sees no change log');
   ok(!$('#pt-people [data-cap]'), 'a member sees no one\'s capacity %');
@@ -95,6 +97,8 @@ try {
   $('#pt-filter [data-pf=all]').click(); await settle();
   A.typeTo($('#pt-q'), 'sam'); await settle();
   ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[SAM]}"]`) && !$('#pt-pager'), 'the search finds people by name, with no pages for a short list');
+  $('#ap-x').click(); await settle();
+  ok(A.w.location.hash === '#settings' && $('#ap-gen') && !$('#pt-people'), 'Back on People & teams returns to the main Settings page');
   $('#ap-x').click(); await settle();
 
   // the Calendar button (#103)
@@ -475,7 +479,7 @@ try {
   // a second person: the PM, live updates both ways (#135)
   const B = await page(PAT, html);
   {B.$('#app-set').click(); await settle();
-    B.$('#ap-tab-people').dispatchEvent(new B.w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
+    B.$('#ap-people').click(); await settle();
     ok(B.$(`#pt-people [data-person="${ids[SAM]}"] .pt-mo`) && !B.$(`#pt-people [data-person="${ids['ada@demo.example']}"] .pt-mo`), 'a PM edits their team\'s people but gets no edit button on the admin\'s row');
     B.$('#ap-x').click(); await settle()}
   B.$('#cal-btn').click(); await settle();
@@ -594,7 +598,7 @@ try {
   ok(!$('#feed-dlg'), 'Close closes Subscribe');
   const C = await page('ada@demo.example', html);
   {C.$('#app-set').click(); await settle();
-    C.$('#ap-tab-people').dispatchEvent(new C.w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle();
+    C.$('#ap-people').click(); await settle();
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-mo`).click(); await settle();
     const pd = C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-more`);
     ok(pd?.querySelector('[aria-label="Role for Sam Member"][role=combobox]') && pd.querySelector(`[data-cap="${ids[SAM]}"]`), 'an admin finds a person\'s role and capacity % in their row\'s panel');
@@ -747,19 +751,21 @@ try {
 
   // modules (#181): Mo sees the Calendar switch read only; Ada turns the Calendar off, so Mo's button goes and his open
   // Calendar leaves for the plan; turning it on again brings back his OOO
-  const openMods = async P => {P.$('#app-set').click(); await settle(); P.$('#ap-tab-int').dispatchEvent(new P.w.MouseEvent('mousedown', {bubbles: true, button: 0})); await settle()};
+  const openMods = async P => {P.$('#app-set').click(); await settle()};
   const blocks = $$('#ooo-grid .ooo-b').length;
   await openMods(A);
-  ok($('#ap-tab-int').textContent === 'Modules & Integrations' && $('[data-mod=calendar] [data-mon]').disabled && $('[data-mod=calendar] [data-mopt=owner_out]')?.disabled, 'Settings has Modules & Integrations, read only for a member');
+  ok($('#ap-mod #ap-h-mod').textContent === 'Modules' && $('[data-mod=calendar] [data-mon]').disabled && $('[data-mod=calendar] [data-mopt=owner_out]')?.disabled, 'Settings has Modules, read only for a member');
   $('#ap-x').click(); await settle();
   const F = await page('ada@demo.example', html);
   await openMods(F);
   ok(F.$('[data-mod=calendar] [data-mopt=owner_out]')?.getAttribute('aria-checked') === 'true' && !F.$('[data-mopt=owner_out]').disabled, 'an admin can switch the Calendar\'s "Flag tasks whose owner is out", on by default');
   F.$('[data-mod=calendar] [data-mon]').click(); await settle();
   ok(F.$('[data-mod=calendar] [data-mon]').getAttribute('aria-checked') === 'false' && !F.$('#cal-btn'), 'an admin turns the Calendar off in Settings');
+  ok(!F.$('[data-mod=calendar] [data-mopt]'), 'turning the Calendar off hides its settings (#250)');
   await A.refresh();
   ok(!$('#cal-btn') && !$('#calendar') && $('#views'), 'Mo\'s Calendar button goes and his open Calendar leaves for the plan');
   F.$('[data-mod=calendar] [data-mon]').click(); await settle();
+  ok(F.$$('[data-mod=calendar] [data-mopt]').length === 2, 'turning it on again shows its settings again');
   F.close();
   await A.refresh();
   $('#cal-btn').click(); await settle();

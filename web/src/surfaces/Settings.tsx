@@ -1,31 +1,50 @@
-// App Settings (decisions 34, 40): the viewer's own preferences, kept in this browser, plus where plans are stored and the
-// server's modules and integrations. A Radix Dialog with Radix Tabs, rendered on the classic markup (#apd.ov > .dlg.aps, one
-// section[data-apsec] per tab). The last section shown opens again (planner.apsec). Plan settings are per plan, in More.
-import * as Tabs from '@radix-ui/react-tabs';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+// App Settings (decisions 34, 40, 94; #250): a page at #settings in place of the plan, one centered column of sections
+// split by rules, with a section index in the left margin on wide screens. Each section says whose settings it holds:
+// yours in this browser, or the server's (modules, integrations, people). People & teams has its own sub-page
+// (#settings/people). Back, Escape or the sidebar leave it; unsaved integration edits or a team name typed but not added
+// hold it once, however it is left (state/route.ts asks the guard registered here).
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { sample } from '../model/core';
 import { today } from '../../../shared/dates';
 import { db, download } from '../state/api';
 import { useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
+import { closeSettings, leaveSettings, openSettings, openSettingsPage, setSettingsGuard, settingsHome } from '../state/route';
 import { resetSizes as resetAllSizes } from '../state/sizes';
-import { newPlan, setLines, setTags, setTheme, toast } from '../state/store';
-import { CheckRow, IconButton, Segmented } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
+import { newPlan, setLines, setTags, setTheme, setView, toast } from '../state/store';
+import { people } from '../state/team';
+import { CheckRow, IconButton, Segmented, SetRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
+import { AppBarStart } from './Main';
 import { Integrations, useIntegrations } from './Integrations';
 import { Modules } from './Modules';
 import { PeopleTeams } from './People';
 import { clickOpensQuick } from './QuickEdit';
 import { Conn, NameInput, ThemeSeg } from './shared';
 
-interface Sec { k: string; label: string; icon: string; body: ReactNode }
+function Section({ k, title, scope, help, children }: { k: string; title: string; scope: string; help?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <section id={'ap-' + k} data-apsec={k} className="apsec" aria-labelledby={'ap-h-' + k}>
+    <div className="apsec-hd"><h3 id={'ap-h-' + k} tabIndex={-1}>{title}</h3>
+      {help ? <IconButton icon="info" className="sm aphelp-b" label={'About ' + title.toLowerCase()} tip="What this is" aria-expanded={open} aria-controls={'ap-hp-' + k} onClick={() => setOpen(o => !o)} /> : null}
+      <span className="apsec-sc">{scope}</span></div>
+    {help ? <p className="hint aphelp apsec-help" id={'ap-hp-' + k} hidden={!open}>{help}</p> : null}
+    {children}
+  </section>;
+}
+
+/** The checkbox's name is the row's label and its own words ("Dependency lines, Show all"). */
+const Check = ({ id, lid, checked, onChange, children }: { id: string; lid: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) =>
+  <CheckRow cls="ckf" id={id} aria-labelledby={`${lid} ${id}-t`} checked={checked} onChange={onChange} inner={<span id={id + '-t'}>{children}</span>} />;
 
 function General() {
-  const theme = useStore(s => s.theme);
+  const theme = useStore(s => s.theme), hasPlan = useStore(s => s.cur) !== null;
+  const plan = () => { if (leaveSettings()) setView({ calendar: false, calOpen: true, sel: null, selRel: null, histOpen: false }) };
   return <>
-    <div className="aprow"><label htmlFor="ap-me">Your name</label><NameInput id="ap-me" placeholder="Shown next to your changes in History" /></div>
-    <div className="aprow"><span id="ap-thm-l">Theme</span><ThemeSeg labelledBy="ap-thm-l" theme={theme} onPick={setTheme} /></div>
+    <SetRow label="Your name" htmlFor="ap-me"><NameInput id="ap-me" placeholder="Shown in History" /></SetRow>
+    <SetRow label="Theme" labelId="ap-thm-l"><ThemeSeg labelledBy="ap-thm-l" theme={theme} onPick={setTheme} /></SetRow>
+    {hasPlan ? <SetRow label="Plan settings" help="Status date, item IDs, ticket links, team and map layout, for everyone who uses the open plan. They open in the side panel.">
+      {lid => <button className="btn sm" id="ap-plan" aria-labelledby={`${lid} ap-plan`} onClick={plan}><Ico n="settings" />Open</button>}</SetRow> : null}
   </>;
 }
 function MapPrefs() {
@@ -33,67 +52,119 @@ function MapPrefs() {
   const [click, setClick] = useState<'quick' | 'panel'>(() => clickOpensQuick() ? 'quick' : 'panel');
   const resetSizes = () => { resetAllSizes(); toast('Sizes and zoom are back to their defaults.') };
   return <>
-    <div className="aprow"><span>Dependency lines</span><CheckRow cls="ckf" id="ap-lines" checked={lines} onChange={setLines} inner={<span>Draw every dependency line on the map<kbd className="vkb">L</kbd></span>} /></div>
-    <div className="aprow"><span>Link tags</span><CheckRow cls="ckf" id="ap-tags" checked={tags} onChange={setTags} inner={<span>Label every line with its type and lag<kbd className="vkb">T</kbd></span>} /></div>
-    <div className="aprow"><span>Editor</span><CheckRow cls="ckf" id="ap-edmore" checked={edmore} onChange={on => { setEdmore(on); LS.set(K.edmore, on ? '1' : '0') }} inner={<span>Start with <i>More options</i> open</span>} /></div>
-    <div className="aprow"><span id="ap-click-l">Clicking an item opens</span><div><Segmented aria-labelledby="ap-click-l" id="ap-click" attr="data-click" value={click} onPick={c => { setClick(c); LS.set(K.clickOpens, c) }}
-      choices={[{ v: 'quick', label: 'Quick edit' }, { v: 'panel', label: 'Full panel' }]} /><p className="hint">Applies to tasks, milestones and external items. Cmd+click or Ctrl+click always opens the side panel.</p></div></div>
-    <div className="apacts"><button className="btn" id="ap-lay" aria-describedby="ap-lay-h" onClick={resetSizes}>Reset sizes and zoom</button><p className="hint" id="ap-lay-h">Puts the panel, column, step and timeline sizes and the map zoom back to their defaults.</p></div>
+    <SetRow label="Dependency lines">{lid => <Check id="ap-lines" lid={lid} checked={lines} onChange={setLines}>Show all<kbd className="vkb">L</kbd></Check>}</SetRow>
+    <SetRow label="Link tags">{lid => <Check id="ap-tags" lid={lid} checked={tags} onChange={setTags}>Show type and lag<kbd className="vkb">T</kbd></Check>}</SetRow>
+    <SetRow label="Editor">{lid => <Check id="ap-edmore" lid={lid} checked={edmore} onChange={on => { setEdmore(on); LS.set(K.edmore, on ? '1' : '0') }}>Open <i>More options</i></Check>}</SetRow>
+    <SetRow label="Clicking an item" labelId="ap-click-l" help="Applies to tasks, milestones and external items. Cmd+click or Ctrl+click always opens the side panel.">
+      <Segmented aria-labelledby="ap-click-l" id="ap-click" attr="data-click" value={click} onPick={c => { setClick(c); LS.set(K.clickOpens, c) }}
+        choices={[{ v: 'quick', label: 'Quick edit' }, { v: 'panel', label: 'Full panel' }]} /></SetRow>
+    <SetRow label="Sizes and zoom" help="Puts the panel, column, step and timeline sizes and the map zoom back to their defaults.">
+      {lid => <button className="btn sm" id="ap-lay" aria-labelledby={`${lid} ap-lay`} onClick={resetSizes}>Reset</button>}</SetRow>
   </>;
 }
-function PlansPrefs({ close }: { close: () => void }) {
+function PlansPrefs() {
   const server = useStore(s => s.server);
   const backup = async () => { try { download('relyk-chains-backup-' + today() + '.json', JSON.stringify(await db.exportAll())) } catch (e) { toast((e as Error).message) } };
   return <>
-    <div className="aprow"><span>Where plans are saved</span><div><Conn id="ap-conn" /><p className="hint" id="ap-store">{server.up ? `On the server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}, in planner.db. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</p></div></div>
-    <div className="apacts"><button className="btn" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button><button className="btn" id="ap-sample" onClick={async () => { close(); await newPlan(sample(), 'Sample plan') }}><Ico n="plus" />New sample plan</button><p className="hint">To restore a backup, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data. The sample plan shows every feature.</p></div>
+    <SetRow label="Storage" help={<span id="ap-store">{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}, in planner.db. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
+    <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
+      <button className="btn sm" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button></SetRow>
+    <SetRow label="Sample plan" help="A plan that shows every feature, to try things out.">
+      <button className="btn sm" id="ap-sample" onClick={async () => { if (leaveSettings()) await newPlan(sample(), 'Sample plan') }}><Ico n="plus" />New sample plan</button></SetRow>
   </>;
 }
 
-/** open/onClose come from App; closing asks the Integrations cards first (unsaved edits hold the dialog once). */
-export function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [tab, setTab] = useState(() => LS.get(K.apsec) || 'gen'), list = useRef<HTMLDivElement>(null);
-  const pick = (k: string) => { setTab(k); LS.set(K.apsec, k) };
-  const int = useIntegrations(open, () => pick('int'));
-  // A New team name typed but not added holds the dialog once, as unsaved card edits do; closing again drops it.
-  const draft = useRef(''), [teamWarn, setTeamWarn] = useState(false), [onDraft] = useState(() => (n: string) => { draft.current = n });
-  const close = () => {
-    if (!int.canClose()) return;
-    if (draft.current && !teamWarn) { setTeamWarn(true); pick('people'); setTimeout(() => document.getElementById('pt-new')?.focus()); return }
-    setTeamWarn(false); onClose();
-  }, signin = useStore(s => s.signin) !== null;
-  const secs: Sec[] = [
-    { k: 'gen', label: 'General', icon: 'user', body: <General /> },
-    { k: 'map', label: 'Map', icon: 'map', body: <MapPrefs /> },
-    { k: 'plans', label: 'Plans and storage', icon: 'server', body: <PlansPrefs close={onClose} /> },
-    // Modules first (#181), then the integration cards as before. The key stays 'int' so a saved last section still opens.
-    { k: 'int', label: 'Modules & Integrations', icon: 'link', body: <><h3>Modules & Integrations</h3>
-      <h4 className="pt-h">Modules</h4><Modules /><h4 className="pt-h">Integrations</h4><Integrations api={int} /></> },
-    // Only behind a sign-in (#102): without one the app has no people or teams.
-    ...(signin ? [{ k: 'people', label: 'People & teams', icon: 'users', body: <PeopleTeams onDraft={onDraft} warn={teamWarn} /> }] : []),
-  ];
-  const cur = secs.some(s => s.k === tab) ? tab : 'gen';
-  // Radix's vertical tabs answer Up and Down; the phone layout lays them out in a row, so Left and Right move too.
-  const key = (e: KeyboardEvent) => {
-    const d = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key]; if (!d) return;
-    const i = secs.findIndex(s => s.k === cur), n = secs[(i + d + secs.length) % secs.length]!; e.preventDefault(); pick(n.k);
-    list.current?.querySelector<HTMLElement>(`[data-aps="${n.k}"]`)?.focus();
+interface Entry { k: string; title: string; scope: string; help?: ReactNode; body: ReactNode; page?: boolean }
+
+/** The section index (wide screens): the sections in order, the one in view marked; People & teams opens its page. */
+function Index({ list, cur }: { list: Entry[]; cur: string }) {
+  const go = (e: Entry) => {
+    if (e.page) { openSettingsPage(e.k); return }
+    openSettings(e.k);
+    const h = document.getElementById('ap-h-' + e.k); h?.closest('section')?.scrollIntoView({ block: 'start' }); h?.focus({ preventScroll: true });
   };
-  return <DialogShell open={open} onClose={close} ovId="apd" className="aps" labelledBy="aph" describedBy="aps-say" dismiss="backdrop"
-    onOpenAutoFocus={e => { e.preventDefault(); document.getElementById(cur === 'gen' ? 'ap-me' : 'ap-tab-' + cur)?.focus() }}>
-          <div className="aps-hd"><h2 id="aph">Settings</h2><p className="aps-say" id="aps-say">These settings are saved in this browser only. For settings that apply to the whole plan, use <b>More &gt; Plan settings</b>.</p><IconButton icon="x" id="ap-x" label="Close settings" tip="Close" onClick={close} /></div>
-          <Tabs.Root className="aps-bd" value={cur} onValueChange={pick} orientation="vertical" activationMode="automatic">
-            <Tabs.List className="aps-nav" aria-label="Settings sections" ref={list} onKeyDown={key} loop>
-              {/* Radix focuses a tab from script on mousedown, which Chrome rings (focus-visible) because the dialog opened by
-                 focusing Your name from script. Skipping that call lets the mousedown focus the tab natively, unringed;
-                 Radix still selects it. */}
-              {secs.map(s => <Tabs.Trigger key={s.k} value={s.k} id={'ap-tab-' + s.k} data-aps={s.k} aria-controls={'ap-' + s.k} onMouseDown={e => { const t = e.currentTarget; t.focus = () => {}; queueMicrotask(() => { delete (t as Partial<HTMLElement>).focus }) }}><Ico n={s.icon} />{s.label}</Tabs.Trigger>)}
-            </Tabs.List>
-            {/* Every panel stays mounted (hidden when not chosen) so typed values and card edits survive switching. */}
-            {secs.map(s => <Tabs.Content key={s.k} value={s.k} forceMount asChild>
-              <section id={'ap-' + s.k} data-apsec={s.k} data-aplabel={s.label} data-apicon={s.icon} className="aps-pn" aria-labelledby={'ap-tab-' + s.k} hidden={s.k !== cur}>{s.body}</section>
-            </Tabs.Content>)}
-          </Tabs.Root>
-          <div className="btns aps-ft"><button className="btn pri" id="ap-done" onClick={close}>Done</button></div>
-  </DialogShell>;
+  return <nav className="setp-idx" aria-label="Settings sections">
+    {list.map(e => <button key={e.k} className={'rli' + (cur === e.k ? ' on' : '')} data-api={e.k} aria-current={cur === e.k ? 'location' : undefined} onClick={() => go(e)}>
+      <span className="rln">{e.title}</span>{e.page ? <Ico n="chev-right" c="rlt" /> : null}</button>)}
+  </nav>;
+}
+
+/** sec: the section the address asked for, scrolled into view ('' for the top), or 'people' for that sub-page. */
+export function Settings({ sec }: { sec: string }) {
+  const int = useIntegrations(() => { const h = document.getElementById('ap-h-int'); h?.closest('section')?.scrollIntoView({ block: 'start' }) });
+  const signin = useStore(s => s.signin) !== null, hasPlan = useStore(s => s.cur) !== null, psReady = !!people.use(), intReady = !!int.intg;
+  const page = sec === 'people' && signin ? 'people' : '';
+  // A New team name typed but not added holds People & teams once, as unsaved card edits hold the page.
+  const draft = useRef(''), [teamWarn, setTeamWarn] = useState(false), [onDraft] = useState(() => (n: string) => { draft.current = n });
+  const guard = (to: string | null): boolean | string => {
+    if (page && to !== 'people' && draft.current && !teamWarn) { setTeamWarn(true); setTimeout(() => document.getElementById('pt-new')?.focus()); return false }
+    if (to === null && !int.canClose()) return page ? 'int' : false;
+    setTeamWarn(false); return true;
+  };
+  const guardRef = useRef(guard);
+  useEffect(() => { guardRef.current = guard });
+  useLayoutEffect(() => { setSettingsGuard(to => guardRef.current(to)); return () => setSettingsGuard(null) }, []);
+  const close = () => {
+    if (page) { if (guard('') === true) settingsHome(); return }
+    const r = guard(null);
+    if (typeof r === 'string') openSettings(r); else if (r) closeSettings();
+  };
+  const closeRef = useRef(close);
+  useEffect(() => { closeRef.current = close });
+  // Escape goes back, unless something on the page (a menu, a list, a dialog) took it first.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.ov,[role=dialog],[role=menu],[role=listbox]')) closeRef.current() };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  }, []);
+  // The section asked for, once its heading exists: sections wait for the sign-in, the plan and the people list, and
+  // Integrations grows when its settings land, so it scrolls again as each arrives. Focus moves once per address.
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    const h = document.getElementById(page ? 'aph' : sec ? 'ap-h-' + sec : 'aph'); if (!h) return;
+    if (focused.current !== sec) { focused.current = sec; h.focus({ preventScroll: true }) }
+    if (sec && !page) h.closest('section')?.scrollIntoView({ block: 'start' }); else scrollTo(0, 0);
+  }, [sec, page, signin, hasPlan, psReady, intReady]);
+  // Leaving hands focus back to the sidebar's Settings button. A layout cleanup runs while the page is still there.
+  useLayoutEffect(() => () => { const a = document.activeElement; if (!a || a === document.body || document.getElementById('apd')?.contains(a)) document.getElementById('app-set')?.focus({ preventScroll: true }) }, []);
+
+  const list: Entry[] = [
+    { k: 'gen', title: 'General', scope: 'This browser', body: <General /> },
+    { k: 'map', title: 'Map', scope: 'This browser', body: <MapPrefs /> },
+    { k: 'plans', title: 'Plans and storage', scope: 'This server', body: <PlansPrefs /> },
+    // Modules and people only behind a sign-in (#102, #181): without one the app has no people.
+    ...(signin ? [{ k: 'mod', title: 'Modules', scope: 'This server', body: <Modules /> }] : []),
+    { k: 'int', title: 'Integrations', scope: 'This server', help: 'The server makes every call to the trackers and keeps the tokens. Each tracker starts as read only, and one that is turned off is never contacted.', body: <Integrations api={int} /> },
+    ...(signin ? [{ k: 'team', title: 'People & teams', scope: 'This server', body: <SetRow label="Teams and people" help="Who is on which team, their roles and capacity, and who is listed. On its own page.">
+      {lid => <button className="btn sm" id="ap-people" aria-labelledby={`${lid} ap-people`} onClick={() => openSettingsPage('people')}>Open<Ico n="chev-right" /></button>}</SetRow> }] : []),
+  ];
+  const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);
+  const [inView, setInView] = useState(sec);
+  // The index marks the last section whose top has reached the app bar's foot; at the end of the page, where the last
+  // sections can't scroll that far, the one the address asked for.
+  useEffect(() => {
+    if (page) return;
+    const f = () => {
+      const top = (document.querySelector('#apd .appbar')?.getBoundingClientRect().bottom ?? 0) + 48;
+      let c = list[0]!.k; for (const e of list) { const t = document.getElementById('ap-' + e.k)?.getBoundingClientRect().top; if (t !== undefined && t <= top) c = e.k }
+      if (sec && innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && list.some(e => e.k === sec)) c = sec;
+      setInView(c === 'team' ? 'people' : c);
+    };
+    f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f);
+  });
+  return <main className="main setp" id="apd" aria-labelledby="aph">
+    <header className="appbar">
+      <AppBarStart />
+      <IconButton icon="chev-left" id="ap-x" label={page ? 'Back to Settings' : 'Back'} tip={page ? 'Back to Settings (Esc)' : 'Back (Esc)'} onClick={close} />
+      <h2 className="setp-ttl" id="aph" tabIndex={-1}>{page ? 'People & teams' : 'Settings'}</h2>
+      {page ? <span className="apsec-sc">This server</span> : null}
+    </header>
+    <div className="setp-wrap">
+      {page ? null : <Index list={idx} cur={inView} />}
+      {/* The main column stays mounted under the sub-page, so unsaved card edits survive a visit to People & teams. */}
+      <div className="setp-col" hidden={!!page}>
+        {list.map(e => <Section key={e.k} k={e.k} title={e.title} scope={e.scope} help={e.help}>{e.body}</Section>)}
+      </div>
+      {page ? <div className="setp-col" id="ap-ppl"><PeopleTeams onDraft={onDraft} warn={teamWarn} /></div> : null}
+    </div>
+  </main>;
 }
