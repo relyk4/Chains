@@ -3,6 +3,7 @@
 // empty map space, an OOO block you may change) and opens the menu there through a hidden trigger; anything else, and every text field, keeps the
 // browser's own menu. The ContextMenu key and Shift+F10 open it on the focused element, a long press on touch.
 // Each entry runs an action the page already has.
+import { KEY } from '../state/shortcuts';
 import * as CM from '@radix-ui/react-context-menu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addPreview, addSpot, type AddPut } from '../model/addAt';
@@ -169,11 +170,11 @@ function ItemMenu({ id }: { id: string }) {
   const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.status, under = grp ? tasksUnder(C, n).length : 0;
   return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
-    {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit</I> : null}
-    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel</I>
+    {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit<kbd className="vkb">Enter</kbd></I> : null}
+    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
     {leaf ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + v} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
-    <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency</I>
+    <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency<kbd className="vkb">{KEY.link}</kbd></I>
     {map ? <Sub id="ins" label="Add" icon="plus"><AddSub id={id} /></Sub> : null}
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
     {grp ? <I data-cm="add" onSelect={() => addItem(n.type === 'obj' ? 'feat' : 'task', id)}><Ico n="plus" />{n.type === 'obj' ? 'Add a feature' : 'Add a task'}</I> : null}

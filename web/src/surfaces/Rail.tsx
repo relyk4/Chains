@@ -1,6 +1,7 @@
 // The sidebar: brand, New plan and Import, plan search and list (or the archived list), the open plan's releases and
 // the footer (account menu, Settings). Ported from index.html's rail, store.js renderPlans/connSet, views.js
 // renderRailRels and wiring.js's rail and account handlers.
+import { withKey } from '../state/shortcuts';
 import { useState, type ReactNode } from 'react';
 import { blank } from '../model/core';
 import { openRel } from '../state/actions';
@@ -106,7 +107,7 @@ function Account({ openSettings }: { openSettings: () => void }) {
 /** The gear: goes to the Settings page, and shows it is the page you are on. */
 function SettingsEntry({ openSettings }: { openSettings: () => void }) {
   const on = useSettingsRoute() !== null;
-  return <IconButton icon="settings" className={'sm' + (on ? ' on' : '')} id="app-set" aria-current={on ? 'page' : undefined} label="Settings" tip="Settings for you, this browser and the server" onClick={openSettings} />;
+  return <IconButton icon="settings" className={'sm' + (on ? ' on' : '')} id="app-set" aria-current={on ? 'page' : undefined} label="Settings" tip={withKey('Settings for you, this browser and the server', 'settings')} onClick={openSettings} />;
 }
 
 const ROLE: Record<string, string> = { admin: 'admin', pm: 'PM', member: 'member' };

@@ -1530,7 +1530,21 @@ try {
     const ks = () => $('#qf-keys');
     ok(ks() && /Quick find/.test(ks().textContent) && /Undo/.test(ks().textContent), '? opens the Keyboard shortcuts panel');
     key('Escape'); await settle();
-    ok(!ks(), 'Esc closes the shortcuts panel')}
+    ok(!ks(), 'Esc closes the shortcuts panel');
+    // #256: G sequences, the command palette, and nothing firing while typing in a field
+    const tab = v => $('#tab-' + v).getAttribute('aria-selected') === 'true';
+    back.focus(); key('?', {shiftKey: true}); await settle();
+    ok(['General', 'Go to', 'Items', 'Map', 'Grid', 'Calendar', 'Poker'].every(g => $$('#qf-keys .qf-kh').some(h => h.textContent === g)), 'the shortcuts sheet lists its groups, Poker included');
+    key('Escape'); await settle();
+    back.focus(); key('g'); key('g'); await settle();
+    ok(tab('grid'), 'G then G goes to the Grid');
+    $('#ttl').focus(); key('g'); key('m'); key('?', {shiftKey: true}); await settle();
+    ok(tab('grid') && !ks(), 'keys typed in a field do nothing');
+    back.focus(); key('k', {ctrlKey: true}); await settle();
+    setv($('#qf-q'), 'go to dependency map'); await settle();
+    ok(dlg() && $('#qf-list [role=option] .qf-nm')?.textContent === 'Go to Dependency map' && $('#qf-list [role=option] kbd')?.textContent === 'G M', 'Ctrl+K opens the palette, which finds actions by name with their keys');
+    key('Enter', {}, $('#qf-q')); await settle();
+    ok(!dlg() && tab('map'), 'Enter on an action runs it')}
 
   {const pl = {title: 'Priority smoke', itemIds: 'key', items: [{id: 'o', type: 'obj', parent: null, name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat', color: '#2f6fdb'},
       {id: 'a', type: 'task', parent: 'f', name: 'Task 1', key: 'UDM-101'}, {id: 'b', type: 'task', parent: 'f', name: 'Task 2', key: 'UDM-102', deps: [{id: 'a'}]}, {id: 'c', type: 'task', parent: 'f', name: 'Task 3', key: 'UDM-103', deps: [{id: 'a'}]}]};

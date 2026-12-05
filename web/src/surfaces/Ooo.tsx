@@ -4,6 +4,7 @@
 // click a block to change or delete it. The server decides who may
 // change what (`can_edit`). On a phone the grid scrolls sideways under the names. Floating holidays (#149): Holiday days use
 // them; each row shows what's left this year, and from 1 November a reminder names who still has days to use.
+import { withKey } from '../state/shortcuts';
 import { useEffect, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import { dayNum, holidays, isoDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
@@ -88,9 +89,9 @@ export function Ooo() {
   return <section className={'ooo' + (filt ? ' filt-open' : '')} aria-label="Out of office">
     <div className="cal-bar" role="toolbar" aria-label={plan ? (plan.zoom === 'pi' ? 'PI' : 'Sprint') : isWeek ? 'Week' : isYear ? 'Year' : 'Month'}>
       {plan && list ? <PlanNav list={list} plan={plan} today={data.today} /> : <>
-      <IconButton icon="chev-left" className="quiet" id="cal-prev" label={isWeek ? 'Previous week' : isYear ? 'Previous year' : 'Previous month'} onClick={() => showCal(isWeek ? { week: step(-wk.step) } : { month: addMonth(pick.month, isYear ? -12 : -1) })} />
+      <IconButton icon="chev-left" className="quiet" id="cal-prev" label={isWeek ? 'Previous week' : isYear ? 'Previous year' : 'Previous month'} tip={withKey(isWeek ? 'Previous week' : isYear ? 'Previous year' : 'Previous month', 'prev')} onClick={() => showCal(isWeek ? { week: step(-wk.step) } : { month: addMonth(pick.month, isYear ? -12 : -1) })} />
       <h3 className="cal-month" id="cal-month" aria-live="polite">{isWeek ? weekLabel(wk.days) : isYear ? pick.month.slice(0, 4) : monthLabel(pick.month)}</h3>
-      <IconButton icon="chev-right" className="quiet" id="cal-next" label={isWeek ? 'Next week' : isYear ? 'Next year' : 'Next month'} onClick={() => showCal(isWeek ? { week: step(wk.step) } : { month: addMonth(pick.month, isYear ? 12 : 1) })} />
+      <IconButton icon="chev-right" className="quiet" id="cal-next" label={isWeek ? 'Next week' : isYear ? 'Next year' : 'Next month'} tip={withKey(isWeek ? 'Next week' : isYear ? 'Next year' : 'Next month', 'next')} onClick={() => showCal(isWeek ? { week: step(wk.step) } : { month: addMonth(pick.month, isYear ? 12 : 1) })} />
       <button className="btn sm" id="cal-today" disabled={isWeek ? (wk.step === 7 ? sundayOf(wk.days[0] ?? data.today) === sundayOf(data.today) : wk.days.includes(data.today)) : isYear ? pick.month.slice(0, 4) === data.today.slice(0, 4) : pick.month === data.today.slice(0, 7)} onClick={() => showCal(isWeek ? { week: todayWk } : { month: data.today.slice(0, 7) })}>Today</button>
       </>}
       {isWeek && wk.step === 7 ? <Segmented id="wk-mode" aria-label="Days" attr="data-mode" value={wk.mode} onPick={wk.setMode} choices={[{ v: '7', label: '7 days', tip: 'Sunday to Saturday' }, { v: '5', label: 'Work week', tip: 'Monday to Friday' }]} /> : null}

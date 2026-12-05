@@ -1,0 +1,96 @@
+// What the keyboard shortcuts (Keys.tsx) and the command palette (Find.tsx) run (#256): the same actions as the
+// buttons and menus, through the same functions, so permissions and confirmations stay as they are.
+import { tasksUnder } from '../model/compute';
+import type { View } from '../model/types';
+import { addHome, addItem } from '../state/actions';
+import { cell } from '../state/cell';
+import { go } from '../state/items';
+import { inSettings, leaveSettings, openSettings } from '../state/route';
+import { KEY } from '../state/shortcuts';
+import { canUndo, setView, store, toast, undo } from '../state/store';
+import { openItem } from './QuickEdit';
+
+/** The item Delete asks about, from the Delete key. */
+export const delAsk = cell<string | null>(null);
+/** The shortcuts sheet open (Find.tsx shows it). */
+export const keysOpen = cell(false);
+
+const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !inSettings() };
+
+export function goView(view: View) {
+  if (!store.get().cur || !leaveSettings()) return;
+  const v = store.get().v;
+  setView({ view, calendar: false, poker: false, relPage: view === 'rel' ? null : v.relPage });
+  if (view === 'grid') requestAnimationFrame(() => document.getElementById('gridv')?.focus({ preventScroll: true }));
+}
+/** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
+const press = (id: string) => { const b = document.getElementById(id); if (b) b.click(); return !!b };
+export const goCalendar = () => press('cal-btn');
+export const goPoker = () => press('pk-btn');
+export const goSettings = () => openSettings();
+
+export function newTask() {
+  if (!planShown()) return;
+  const { plan: { C }, v } = store.get(), home = addHome(C, v.sel, 'task');
+  if (!home) { toast('Add a feature first: a task goes in a feature.'); return }
+  addItem('task', home.id);
+}
+const selItem = () => { const s = store.get(), id = s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
+export function editSel() { const id = selItem(); if (id) openItem(id, { full: true, key: true }) }
+export function openSel() {
+  const id = selItem(); if (!id) return;
+  openItem(id, { el: document.querySelector(`[data-id="${id}"]`), key: true });
+}
+export function linkSel() {
+  const id = selItem(); if (!id) return false;
+  openItem(id, { full: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('f-pick')?.click()));
+  return true;
+}
+export function delSel() { const id = selItem(); if (id) delAsk.set(id) }
+/** The Delete confirmation's text, as the item menu's Delete says it. */
+export function delText(id: string) {
+  const C = store.get().plan.C, n = C.map[id]; if (!n) return '';
+  if (n.type !== 'obj' && n.type !== 'feat') return `Delete ${C.lbl[id]}`;
+  const k = tasksUnder(C, n).length;
+  return `Delete ${C.lbl[id]} with ${k} ${k === 1 ? 'task' : 'tasks'}`;
+}
+
+/** Items in outline order as the Map and the Grid list them, skipping what a collapsed parent hides. */
+function outline(): string[] {
+  const { S, C } = store.get().plan, out: string[] = [], seen = new Set<string>();
+  const walk = (p: string) => (C.kids[p] || []).forEach(n => { out.push(n.id); seen.add(n.id); if (!n.collapsed) walk(n.id) });
+  walk('root');
+  for (const n of S.items) if (!seen.has(n.id) && (n.type === 'ms' || n.type === 'ext') && !C.map[n.parent!]) out.push(n.id);
+  return out;
+}
+/** Arrow keys on the Map and the Grid: Up and Down the previous or next item; on the Map Left the parent, Right the first child. */
+export function moveSel(k: string): boolean {
+  const id = selItem(), view = store.get().v.view; if (!id || view !== 'map' && view !== 'grid') return false;
+  const C = store.get().plan.C, n = C.map[id]!;
+  let to: string | undefined;
+  if (k === 'ArrowUp' || k === 'ArrowDown') { const o = outline(), i = o.indexOf(id); to = i < 0 ? undefined : o[i + (k === 'ArrowDown' ? 1 : -1)] }
+  else if (view === 'map') to = k === 'ArrowLeft' ? (n.parent && C.map[n.parent] ? n.parent : undefined) : C.kids[id]?.[0]?.id;
+  if (!to) return view === 'map' || k === 'ArrowUp' || k === 'ArrowDown';
+  go(to);
+  return true;
+}
+
+export interface Cmd { id: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
+const hasPlan = () => !!store.get().cur;
+/** The command palette's actions, by name. Each is offered only where it would do something. */
+export const COMMANDS: Cmd[] = [
+  { id: 'new-task', name: 'New task', icon: 'plus', key: KEY.newTask, on: planShown, run: newTask },
+  { id: 'go-map', name: 'Go to Dependency map', icon: 'map', key: KEY.map, on: hasPlan, run: () => goView('map') },
+  { id: 'go-grid', name: 'Go to Grid', icon: 'grid', key: KEY.grid, on: hasPlan, run: () => goView('grid') },
+  { id: 'go-gantt', name: 'Go to Gantt', icon: 'gantt', key: KEY.gantt, on: hasPlan, run: () => goView('gantt') },
+  { id: 'go-rel', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
+  { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
+  { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
+  { id: 'go-set', name: 'Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
+  { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },
+  { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
+  { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => !!selItem(), run: () => { linkSel() } },
+  { id: 'del', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => !!selItem(), run: delSel },
+  { id: 'keys', name: 'Keyboard shortcuts', icon: 'help', key: KEY.sheet, on: () => true, run: () => keysOpen.set(true) },
+];
