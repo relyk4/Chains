@@ -177,6 +177,29 @@ describe("PokerTest", () => {
     },
   }, test);
 
+  test("the_archive_survives_a_restart_and_an_empty_session_is_not_archived", async () => {
+    const dir = tempDir();
+    let srv = await startServer(dir, ["--demo-users"]);
+    const as = async (method: string, path: string, body?: Json) => (await request(srv.port, method, path, body, { "X-Demo-User": MO }))[1];
+    try {
+      const empty = (await as("POST", "/api/poker", { name: "Nothing yet" })).id;
+      expect(await as("POST", `/api/poker/${empty}/end`)).toEqual({ ended: empty });
+      expect((await as("GET", "/api/poker")).archived).toEqual([]);
+      const id = (await as("POST", "/api/poker", { name: "Kept" })).id;
+      await as("POST", `/api/poker/${id}/stories`, { stories: [{ title: "Spike" }] });
+      await as("POST", `/api/poker/${id}/end`);
+      const before = await as("GET", `/api/poker/archive/${id}`);
+      await stopServer(srv);
+      srv = await startServer(dir, ["--demo-users"]);
+      const list = await as("GET", "/api/poker");
+      expect([list.live, list.archived.map((a: Json) => [a.id, a.name, a.stories])]).toEqual([0, [[id, "Kept", 1]]]);
+      expect(await as("GET", `/api/poker/archive/${id}`)).toEqual(before);
+    } finally {
+      await stopServer(srv);
+      removeDir(dir);
+    }
+  });
+
   test("poker_needs_a_sign_in_and_can_be_locked_off", async () => {
     const plain = tempDir(), off = tempDir();
     const a = await startServer(plain), b = await startServer(off, ["--demo-users", "--modules-off", "poker"]);
