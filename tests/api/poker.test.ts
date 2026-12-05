@@ -69,7 +69,7 @@ describe("PokerTest", () => {
       const doc = await as(ADA, "GET", `/api/plans/${pid}`);
       expect(doc.data.items.find((i: Json) => i.id === "t1").sp).toBe(5);
       const ch = (await as(ADA, "GET", `/api/plans/${pid}/changes`))[0];
-      expect([ch.field, ch.new, ch.user]).toEqual(["Story points", "5", expect.stringMatching(/ \(Scrum poker: Sprint 15 refinement\)$/)]);
+      expect([ch.field, ch.new, ch.user]).toEqual(["Story points", "5", expect.stringMatching(/ via Scrum poker$/)]);
       expect((await as(ADA, "GET", `/api/plans/${pid}/versions`))[0].note).toBe("Scrum poker: Sprint 15 refinement");
     },
 
@@ -96,6 +96,8 @@ describe("PokerTest", () => {
       expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" });
       expect(await call(MO, "POST", url("/options"), { timer: 5 })).toEqual([400, { error: "timer must be 0 (off) or whole seconds from 10 to 3600" }]);
       expect(await call(MO, "POST", url("/options"), { deck: "tshirt" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2" }]);
+      // A name every object has is not a deck.
+      expect((await call(MO, "POST", url("/options"), { deck: "toString" }))[0]).toBe(400);
       expect(await call(MO, "POST", url("/options"), { auto_point: "most" })).toEqual([400, { error: "auto_point must be one of off, same, near" }]);
       const p2 = (await as(ADA, "POST", "/api/plans", { name: "P2", data: plan() })).id;
       await as(NIA, "POST", url("/join"));
@@ -109,14 +111,24 @@ describe("PokerTest", () => {
       expect([s.revealed, s.auto, s.stories[0].sp, s.current]).toEqual([true, { sp: 5 }, 5, s.stories[0].id]);
       const task = async () => (await as(ADA, "GET", `/api/plans/${p2}`)).data.items.find((i: Json) => i.id === "t1").sp;
       expect(await task()).toBe(5);
-      expect((await as(ADA, "GET", `/api/plans/${p2}/changes`))[0].user).toMatch(/\(auto-point\) \(Scrum poker: Options\)$/);
+      expect((await as(ADA, "GET", `/api/plans/${p2}/changes`))[0].user).toMatch(/ via Scrum poker auto-point$/);
       expect(await call(MO, "POST", url("/revote"), { story: s.current })).toEqual([409, { error: "Undo the saved estimate first" }]);
       // Undo puts the task back as it was (no points), in History too, and leaves the pick to the room.
       s = await as(MO, "POST", url("/undo"), { story: s.current });
       expect([s.revealed, s.auto, s.stories[0].sp, await task()]).toEqual([true, null, null, undefined]);
       const ch = (await as(ADA, "GET", `/api/plans/${p2}/changes`))[0];
-      expect([ch.field, ch.old, ch.user]).toEqual(["Story points", "5", expect.stringMatching(/\(undo auto-point\) \(Scrum poker: Options\)$/)]);
+      expect([ch.field, ch.old, ch.user]).toEqual(["Story points", "5", expect.stringMatching(/ via Scrum poker undo$/)]);
       expect(await call(MO, "POST", url("/undo"), { story: s.current })).toEqual([409, { error: "Nothing to undo" }]);
+      // Saved again, then someone edits the task: Undo keeps their newer points.
+      s = await as(MO, "POST", url("/revote"), { story: s.current });
+      await as(MO, "POST", url("/vote"), { card: "3", story: s.current });
+      s = await as(NIA, "POST", url("/vote"), { card: "3", story: s.current });
+      expect([s.auto, await task()]).toEqual([{ sp: 3 }, 3]);
+      const doc = await as(ADA, "GET", `/api/plans/${p2}`);
+      doc.data.items.find((i: Json) => i.id === "t1").sp = 8;
+      await as(ADA, "PUT", `/api/plans/${p2}`, { data: doc.data, base_rev: doc.rev });
+      const [code, stale] = await call(MO, "POST", url("/undo"), { story: s.current });
+      expect([code, stale.error, stale.session.auto, await task()]).toEqual([409, "The task changed since; nothing undone", null, 8]);
       s = await as(MO, "POST", url("/next"), { story: s.current });
       expect([s.current, s.revealed]).toEqual([s.stories[1].id, false]);
     },
@@ -140,8 +152,10 @@ describe("PokerTest", () => {
       expect(await round(["8", "8"], "off")).toEqual([true, null]);
       // The story stays typed-only: nothing to write anywhere, and the session keeps its points.
       expect(s.stories[1].sp).toBeNull();
-      // Another deck starts the round over, with its own cards.
-      s = await as(MO, "POST", url("/revote"), { story: s.current });
+      // Another deck starts the round over, with its own cards, after a reveal too.
+      expect(s.revealed).toBe(true);
+      s = await as(MO, "POST", url("/options"), { deck: "modfib" });
+      expect([s.revealed, s.people.some((x: Json) => x.voted)]).toEqual([false, false]);
       await as(MO, "POST", url("/vote"), { card: "8", story: s.current });
       s = await as(MO, "POST", url("/options"), { deck: "pow2", auto_reveal: false });
       expect([s.deck, s.people.some((x: Json) => x.voted)]).toEqual([["0", "1", "2", "4", "8", "16", "32", "?", "coffee"], false]);

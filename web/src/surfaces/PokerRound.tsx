@@ -89,8 +89,10 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
   return <>
     <div className="pk-status">
       <span id="pk-status" role="status">{`${n}/${voters.length} voted`}</span>
-      {left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" aria-label={`${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
+      {/* A timer role isn't read out on every tick; the 10-second warning is, once. */}
+      {left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
         : <span className="pk-elapsed">{mmss(s.started_ago + since)}</span>}
+      <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
       <span className="pk-sp" />
       <button className="btn sm quiet" id="pk-skip" onClick={() => void skip()}>Skip</button>
       <button className="btn pri sm" id="pk-reveal" onClick={() => void reveal()}>Reveal</button>
@@ -132,13 +134,15 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
       </p>
     </div> : <p className="hint">No number cards played. Pick an estimate or vote again.</p>}
     <div className="pk-final">
-      <div className="seg" role="group" aria-label="Final estimate">
+      <span id="pk-final-l">Final estimate</span>
+      <div className="seg" role="group" aria-labelledby="pk-final-l">
         {opts.map(c => <button key={c} type="button" data-final={c} aria-pressed={pick === c} onClick={() => setPick(c)}>{cardText(c)}</button>)}
       </div>
       <span className="pk-sp" />
       <button className="btn sm quiet" id="pk-revote" onClick={() => void revote()}>Vote again</button>
-      <button className="btn pri sm" id="pk-save" title={st.plan ? `Saves to task ${st.plan.code || st.title} in ${st.plan.name}` : 'Kept in this session'} onClick={() => void saveEstimate(sp)}>{`Save ${spText(sp)} SP`}</button>
+      <button className="btn pri sm" id="pk-save" aria-describedby="pk-where" onClick={() => void saveEstimate(sp)}>{`Save ${spText(sp)} SP & next`}</button>
     </div>
+    <p className="hint pk-where" id="pk-where">{st.plan ? `Saves to task ${st.plan.code || st.title} in ${st.plan.name}` : 'Kept in this session only'}</p>
   </>;
 }
 

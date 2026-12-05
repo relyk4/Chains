@@ -65,9 +65,11 @@ function SessionView({ s, at }: { s: Session; at: number }) {
   return <>
     <header className="appbar pk-bar">
       <AppBarStart />
-      <h2 className="pk-ttl" id="pk-ttl">{s.name}</h2>
-      <span className="pk-here" id="pk-here"><span className="pk-dot" />{`${s.here} here`}</span>
-      <span className="pk-sp" />
+      {/* Grows from nothing, so the bar's buttons never wrap under it: the name shortens instead. */}
+      <div className="pk-head">
+        <h2 className="pk-ttl" id="pk-ttl">{s.name}</h2>
+        <span className="pk-here" id="pk-here"><span className="pk-dot" />{`${s.here} here`}</span>
+      </div>
       <IconButton icon="link" id="pk-invite" label="Copy invite link" onClick={copy} />
       <OptionsPop o={s.options} />
       <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<button className="btn icon" id="pk-session" aria-label="Session"><Ico n="more" /></button>}>
@@ -95,19 +97,22 @@ const AUTO = [{ v: 'off', label: 'Off' }, { v: 'same', label: 'Same' }, { v: 'ne
 
 /** The session options anyone in it may change (decision 96); the button shows the timer when one is set. */
 function OptionsPop({ o }: { o: Options }) {
-  const custom = !TIMERS.includes(o.timer), [mins, setMins] = useState(''), [own, setOwn] = useState(custom);
+  // own: the minutes field is open. The picker shows the timer as it is, set here or by anyone else; a change from
+  // anyone closes the field.
+  const custom = !TIMERS.includes(o.timer), [mins, setMins] = useState(''), [own, setOwn] = useState(false), [was, setWas] = useState(o.timer);
+  if (was !== o.timer) { setWas(o.timer); setOwn(false) }
   const timerOpts = [{ v: '0', l: 'Off' }, ...TIMERS.slice(1).map(t => ({ v: String(t), l: timerText(t) })), { v: 'custom', l: custom ? `Custom (${timerText(o.timer)})` : 'Custom…' }];
   const setCustom = (e: FormEvent) => {
     e.preventDefault();
     const sec = Math.round(Number(mins) * 60);
-    if (sec >= 10 && sec <= 3600) void setOptions({ timer: sec }).then(ok => { if (ok) setOwn(false) });
+    if (sec >= 10 && sec <= 3600) void setOptions({ timer: sec });
     else toast('A timer runs from 10 seconds to 60 minutes.');
   };
-  return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<button className="btn sm" id="pk-opts" aria-label="Session options">
+  return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<button className="btn icon" id="pk-opts" aria-label={`Session options${o.timer ? `, vote timer ${timerText(o.timer)}` : ''}`}>
     <Ico n="settings" />{o.timer ? <span id="pk-opts-timer">{timerText(o.timer)}</span> : null}</button>}>
     <h3 id="pk-opts-h">Session options</h3>
     <label className="field">Vote timer
-      <Select id="pk-timer" value={own ? 'custom' : String(o.timer)} options={timerOpts} onChange={v => {
+      <Select id="pk-timer-sel" value={own || custom ? 'custom' : String(o.timer)} options={timerOpts} onChange={v => {
         if (v === 'custom') { setOwn(true); setMins(String(o.timer ? o.timer / 60 : 3)) } else { setOwn(false); void setOptions({ timer: Number(v) }) }
       }} />
     </label>

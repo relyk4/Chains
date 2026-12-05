@@ -150,13 +150,16 @@ function target(url: string): string {
 }
 
 export function makeHandler(files: StaticFiles) {
+  /** Replies the log skips: Scrum poker polls with nothing new. */
+  const quiet = new WeakSet<Response>();
 
   return async function handle(req: Request, server: Server<unknown>): Promise<Response> {
     const method = req.method;
     const path = target(req.url);
     const res = await handleAny(req, server, method, path);
-    // Scrum poker's once-a-second session polls (#157) would flood the log; they're left out.
-    if (method === "GET" && res.status === 200 && /^\/api\/poker\/[\w-]+\?rev=/.test(path)) return res;
+    // Scrum poker's once-a-second session polls (#157) would flood the log: those that found nothing new are left out.
+    // One that changed something (a timer reveal can save a plan through auto-point) is logged.
+    if (quiet.has(res)) return res;
     // A feed address is its own password (#205): keep it out of the log.
     log(`"${method} ${path.startsWith("/feed/") ? "/feed/…" : path} HTTP/1.1" ${res.status} -`);
     return res;
@@ -233,6 +236,8 @@ export function makeHandler(files: StaticFiles) {
         res = [{ error: "Server error" }, 500];
       }
     }
-    return sendJson(res[0], res[1]);
+    const out = sendJson(res[0], res[1]);
+    if (method === "GET" && parts[1] === "poker" && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
+    return out;
   }
 }

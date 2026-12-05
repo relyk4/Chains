@@ -141,7 +141,7 @@ function doReveal(con: Database, user: string, s: Session) {
   const sp = cur ? consensus([...s.votes.values()], DECKS[s.opts.deck], s.opts.auto_point) : null;
   if (!cur || sp === null) return;
   const task = cur.plan ? taskSp(con, cur) : undefined;
-  if (cur.plan && (task === undefined || saveToPlan(con, `${user} (auto-point)`, s, cur, sp))) return;
+  if (cur.plan && (task === undefined || saveToPlan(con, user, s, cur, sp, "auto-point"))) return;
   s.auto = { story: cur.id, sp, prev: cur.sp, taskPrev: task };
   cur.sp = sp;
   cur.skipped = false;
@@ -205,7 +205,7 @@ function taskSp(con: Database, st: Story): number | null | undefined {
 
 /** Write points (or null, to clear them) to the plan task, through the normal save: a new revision, a version and the
  * change log, under the saver's name and the session's. */
-function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: number | null): Reply | null {
+function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: number | null, how = ""): Reply | null {
   const r = st.plan ? planById(con, st.plan.id) : null;
   if (!r || !st.plan) return err(409, "That story's plan is gone");
   const data = loads(r.data) as Dict;
@@ -215,7 +215,8 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   if (sp === null) delete it.sp;
   else it.sp = sp;
   const note = `Scrum poker: ${s.name}`;
-  savePlan(con, r.id, data, head(`${user} (${note})`, 200), note);
+  // "Mo via Scrum poker": the name the plan's other pages show in their update toast and History.
+  savePlan(con, r.id, data, head(`${user} via Scrum poker${how ? " " + how : ""}`, 200), how ? `${note} (${how})` : note);
   return null;
 }
 
@@ -233,7 +234,7 @@ function optionsArg(b: Dict, o: Options): Options | Reply {
     n.auto_reveal = b.auto_reveal;
   }
   if (b.deck !== undefined) {
-    if (typeof b.deck !== "string" || !(b.deck in DECKS)) return err(400, `deck must be one of ${Object.keys(DECKS).join(", ")}`);
+    if (typeof b.deck !== "string" || !Object.hasOwn(DECKS, b.deck)) return err(400, `deck must be one of ${Object.keys(DECKS).join(", ")}`);
     n.deck = b.deck as DeckId;
   }
   if (b.auto_point !== undefined) {
@@ -298,7 +299,8 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     const deck = o.deck !== s.opts.deck, timer = o.timer !== s.opts.timer;
     s.opts = o;
     // Another deck's cards don't match the votes: the round starts over. A timer set mid-round runs from now.
-    if (deck && !s.revealed) newRound(s, t);
+    // After a reveal too, unless auto-point saved from it (Undo needs that round).
+    if (deck && !s.auto) newRound(s, t);
     else if (timer && !s.revealed) s.ends = o.timer && s.current ? t + o.timer : null;
     return changed();
   }
@@ -370,10 +372,14 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   if (act === "undo") {
     const a = s.auto;
     if (!a || a.story !== cur.id) return err(409, "Nothing to undo");
-    if (cur.plan && a.taskPrev !== undefined) {
-      const bad = saveToPlan(con, `${user} (undo auto-point)`, s, cur, a.taskPrev);
-      if (bad) return bad;
+    // A task deleted since has nothing to put back; one edited since keeps the newer points.
+    const task = cur.plan ? taskSp(con, cur) : undefined;
+    if (task !== undefined && task !== a.sp) {
+      s.auto = null;
+      s.rev++;
+      return err(409, "The task changed since; nothing undone", { session: view(s, me, t) });
     }
+    if (task !== undefined && a.taskPrev !== undefined) saveToPlan(con, user, s, cur, a.taskPrev, "undo");
     cur.sp = a.prev;
     s.auto = null;
     return changed();

@@ -18,11 +18,12 @@
 .pk-sm{color:var(--mute);font-size:var(--t-sm)}
 #pk-none{margin:var(--s2) 0 0}
 
-.appbar.pk-bar:not(:has(>.demo-bar)){flex-wrap:nowrap;gap:var(--s2)}
+.pk-bar{gap:var(--s2)}
+.pk-head{display:flex;flex:1 1 0;align-items:center;min-width:0}
 .pk-ttl{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-lg);font-weight:var(--w-bold)}
 .pk-here{display:inline-flex;flex:none;align-items:center;gap:var(--s2);margin-left:var(--s2);color:var(--mute);font-size:var(--t-sm)}
 .pk-dot{width:var(--s3);height:var(--s3);border-radius:var(--r-full);background:var(--ok)}
-#pk-opts{display:inline-flex;align-items:center;gap:var(--s2)}
+#pk-opts{display:inline-flex;align-items:center;gap:var(--s2);width:auto;min-width:var(--ctl);padding:0 var(--s2);font-size:var(--t-sm)}
 .pk-body{flex:1;display:grid;grid-template-columns:var(--pk-list) minmax(0,1fr);min-height:0}
 
 .pk-opts{display:flex;flex-direction:column;gap:var(--s3);width:280px;padding:var(--s4)}
@@ -104,6 +105,7 @@
 .pk-cl{fill:var(--ink);font-size:var(--t-sm);font-weight:var(--w-bold)}
 .pk-axis{stroke:var(--line)}
 .pk-final{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);font-size:var(--t-sm)}
+.pk-where{margin:calc(-1*var(--s4)) 0 0;text-align:right}
 .pk-saved{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border-radius:var(--r-3);background:var(--ok-soft);color:var(--ok);font-weight:var(--w-medium)}
 .pk-saved>.ico{font-size:var(--ico-md)}
 
@@ -116,6 +118,13 @@
  .pk-stories{border-right:0;border-bottom:1px solid var(--line);max-height:32vh}
  .pk-round{gap:var(--s5);padding:var(--s4) var(--s4) var(--s6);overflow:visible}
  /* No hover on touch: move and remove stay shown, so tapping a story (which restarts its round) isn't the only way. */
+ .pk-where{text-align:left}
  .pk-story{grid-template-columns:minmax(0,1fr) auto auto}
  .pk-acts{position:static;display:flex;transform:none;background:none}
+}
+
+/* Toasts (a plan update from a poker save, an error) sit over the bar on a phone, not over the deck, and let taps through. */
+@media (max-width:900px){
+ body:has(#poker) .toast{top:var(--s3);bottom:auto}
+ body:has(#poker) .toast:not(:has(.toast-act)){pointer-events:none}
 }

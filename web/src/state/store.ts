@@ -8,6 +8,7 @@
 import { blank, norm, sample } from '../model/core';
 import { FST, recalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
+import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx } from '../model/types';
 import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanMeta } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
@@ -330,6 +331,10 @@ function pullIn(p: PlanDoc) {
   lastSaved = theirs; hist = []; behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
+  // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
+  const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
+  const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
+  if (pk && sp.length === 1) { toast(sp[0]!.sp === undefined ? `${pk[1]} cleared the points via Scrum poker` : `${pk[1]} set ${spText(sp[0]!.sp)} SP via Scrum poker`); return }
   const who = p.updated_by && p.updated_by !== 'me' ? p.updated_by + "'s" : "someone else's";
   toast(`Updated with ${who} changes (${tmFmt(p.updated || Date.now() / 1000)})`);
 }

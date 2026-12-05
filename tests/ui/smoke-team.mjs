@@ -804,7 +804,7 @@ try {
     ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
     P.$('#pk-save').click(); await until(async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sp === 8, 'Story points on the task');
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
-    ok(ch.field === 'Story points' && ch.user.endsWith('(Scrum poker: Sprint 15 refinement)'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
+    ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
     await until(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
     for (const key of ['1', '3', 'Enter']) {P.d.body.dispatchEvent(new P.w.KeyboardEvent('keydown', {key, bubbles: true})); await settle()}
     await until(() => P.$('[data-card="13"][aria-pressed=true]'), 'the card typed');
@@ -813,7 +813,7 @@ try {
     // reveal to the task with Undo
     P.$('#pk-opts').click(); await until(() => P.$('#pk-opts-pop'), 'the options popover');
     P.$('[data-autopoint=same]').click(); await until(() => P.$('[data-autopoint=same][aria-pressed=true]'), 'auto-point on');
-    await P.pick(P.$('#pk-timer'), '30'); await until(() => P.$('#pk-opts-timer')?.textContent === '30 s', 'the timer on the options button');
+    await P.pick(P.$('#pk-timer-sel'), '30'); await until(() => P.$('#pk-opts-timer')?.textContent === '30 s', 'the timer on the options button');
     await until(() => /^0:[23]\d$/.test(Q.$('#pk-timer')?.textContent ?? ''), 'the countdown on Nia\'s page');
     ok(true, 'anyone can set a vote timer, and everyone sees it count down');
     Q.$('[data-card="13"]').click(); await settle(); Q.$('#pk-reveal').click();
