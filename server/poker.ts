@@ -221,7 +221,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   const cur = story(s.current)!;
   // Votes and moves name the story they're for, so two Skips at once skip one story, and a vote never lands on a story
   // its voter didn't see.
-  if (["vote", "revote", "skip", "save"].includes(act) && b.story !== s.current) {
+  if (["vote", "reveal", "revote", "skip", "save"].includes(act) && b.story !== s.current) {
     return err(409, "Someone moved on; here's the current story", { session: view(s, me, t) });
   }
   if (act === "vote") {

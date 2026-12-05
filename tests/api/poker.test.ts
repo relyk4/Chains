@@ -55,13 +55,13 @@ describe("PokerTest", () => {
 
     async test_4_reveal_revote_and_save_to_the_plan() {
       expect(await call(MO, "POST", url("/save"), { sp: 5, story: s.current })).toEqual([409, { error: "Reveal the cards first" }]);
-      s = await as(NIA, "POST", url("/reveal"));
+      s = await as(NIA, "POST", url("/reveal"), { story: s.current });
       expect(s.people.filter((x: Json) => !x.watching).map((x: Json) => x.card).sort()).toEqual(["13", "5"]);
       expect(await call(MO, "POST", url("/vote"), { card: "8", story: s.current })).toEqual([409, { error: "The cards are already revealed" }]);
       s = await as(NIA, "POST", url("/revote"), { story: s.current });
       expect([s.revealed, s.people.some((x: Json) => x.voted)]).toEqual([false, false]);
       await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
-      await as(MO, "POST", url("/reveal"));
+      await as(MO, "POST", url("/reveal"), { story: s.current });
       expect(await call(MO, "POST", url("/save"), { sp: 2.25, story: s.current })).toEqual([400, { error: "sp must be a number of story points from 0 to 999, in halves" }]);
       s = await as(NIA, "POST", url("/save"), { sp: 5, story: s.current });
       expect([s.stories[0].sp, s.current, s.revealed]).toEqual([5, s.stories[1].id, false]);
@@ -82,7 +82,7 @@ describe("PokerTest", () => {
       expect([s.current, s.stories[1].skipped]).toEqual([s.stories[2].id, true]);
       s = await as(PAT, "DELETE", url(`/stories/${s.stories[2].id}`));
       expect([s.stories.length, s.current]).toEqual([2, null]);
-      expect(await call(PAT, "POST", url("/reveal"))).toEqual([409, { error: "No story to estimate; add one first" }]);
+      expect(await call(PAT, "POST", url("/reveal"), { story: s.current })).toEqual([409, { error: "No story to estimate; add one first" }]);
       expect(await as(PAT, "POST", url("/leave"))).toEqual({ left: sid });
       expect(await as(MO, "POST", url("/end"))).toEqual({ ended: sid });
       expect(await call(NIA, "GET", url())).toEqual([404, { error: "Session not found" }]);

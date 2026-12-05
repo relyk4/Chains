@@ -108,7 +108,7 @@ export const removeStory = (id: string) => act('/stories/' + encodeURIComponent(
 export const pickStory = (story: string) => act('/current', { story });
 export const vote = (card: string | null) => act('/vote', { card, story: current() });
 export const setWatching = (onOff: boolean) => act('/watch', { on: onOff });
-export const reveal = () => act('/reveal');
+export const reveal = () => act('/reveal', { story: current() });
 export const revote = () => act('/revote', { story: current() });
 export const skip = () => act('/skip', { story: current() });
 export const saveEstimate = (sp: number) => act('/save', { sp, story: current() });

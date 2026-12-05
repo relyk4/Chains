@@ -18,7 +18,7 @@ test("someone who voted keeps their seat and their card in the reveal while away
   call(ann, "POST", `${id}/join`);
   // Mo and Ann went to another tab a minute ago; only Mo had voted.
   for (const pid of [1, 3]) sessions.get(id)!.people.get(pid)!.seen -= 60;
-  const r = call(nia, "POST", `${id}/reveal`)[0] as { here: number; people: { name: string; card?: string }[] };
+  const r = call(nia, "POST", `${id}/reveal`, { story: cur })[0] as { here: number; people: { name: string; card?: string }[] };
   expect(r.here).toBe(1);
   expect(r.people.map(p => [p.name, p.card])).toEqual([["Mo", "13"], ["Nia", "3"]]);
 });
