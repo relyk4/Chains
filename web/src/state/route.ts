@@ -49,6 +49,8 @@ addEventListener('hashchange', () => {
 export function useSettingsRoute(): string | null {
   return secOf(useSyncExternalStore(sub, hash));
 }
+/** Is the Settings page shown? For code outside React (the keyboard shortcuts). */
+export const inSettings = () => secOf(location.hash) !== null;
 
 export function openSettings(sec = '') {
   const h = '#settings' + (sec ? '/' + sec : '');

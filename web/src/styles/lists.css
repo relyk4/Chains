@@ -122,6 +122,9 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .qf-o mark{background:var(--yel);color:var(--onyel);border-radius:var(--r-1)}
 .qf-none{padding:var(--s3) var(--s5);color:var(--mute);font-size:var(--t-sm)}
 .qf-foot{margin:0;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
-.qf-kl{margin:0;padding:var(--s3) var(--s4) var(--s4);overflow:auto;display:grid;grid-template-columns:auto 1fr;gap:var(--s3) var(--s5);font-size:var(--t-md)}
+.qf-kg{overflow:auto;padding:0 var(--s4) var(--s4)}
+.qf-kg:focus-visible{outline-offset:-2px}
+.qf-kh{margin:var(--s4) 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-medium);color:var(--mute)}
+.qf-kl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--s3) var(--s5);font-size:var(--t-md)}
 .qf-kl dt{white-space:nowrap}
 .qf-kl dd{margin:0;color:var(--mute)}
