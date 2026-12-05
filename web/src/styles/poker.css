@@ -18,7 +18,7 @@
 .pk-sm{color:var(--mute);font-size:var(--t-sm)}
 #pk-none{margin:var(--s2) 0 0}
 
-.pk-bar{flex-wrap:nowrap;gap:var(--s2)}
+.appbar.pk-bar:not(:has(>.demo-bar)){flex-wrap:nowrap;gap:var(--s2)}
 .pk-ttl{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-lg);font-weight:var(--w-bold)}
 .pk-here{display:inline-flex;flex:none;align-items:center;gap:var(--s2);margin-left:var(--s2);color:var(--mute);font-size:var(--t-sm)}
 .pk-dot{width:var(--s3);height:var(--s3);border-radius:var(--r-full);background:var(--ok)}
