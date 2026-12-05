@@ -123,6 +123,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .b,.sp{position:absolute;z-index:2;border-radius:var(--r-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-size:calc(var(--t-sm)*var(--z,1));padding:0 calc(8px*var(--z,1))}
 .b{border:1.5px solid var(--mark);background:var(--bg);cursor:grab;touch-action:none;--fc:0 0 transparent;--ls:0 0 transparent;--od:0 0 transparent;--cr:0 0 transparent;box-shadow:var(--fc),var(--ls),var(--od),var(--cr)}
 .b .cd{font-weight:var(--w-bold);margin-right:calc(5px*var(--z,1));font-variant-numeric:tabular-nums}
+/* Story points (#157): floated first so the name ellipsizes before it. */
+.b .bsp{float:right;margin-left:calc(5px*var(--z,1));font-size:calc(var(--t-xs)*var(--z,1));color:var(--mute);font-variant-numeric:tabular-nums}
 .b.doing{background:color-mix(in srgb,var(--doing) 24%,var(--bg));border-color:var(--doing)}
 .b.done{background:color-mix(in srgb,var(--ok) 40%,transparent);border-color:var(--ok)}
 .b.ready::before{content:'';display:inline-block;width:calc(8px*var(--z,1));height:calc(8px*var(--z,1));margin-right:calc(6px*var(--z,1));background:var(--yel);border:1px solid var(--onyel);vertical-align:0}

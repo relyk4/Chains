@@ -17,13 +17,14 @@ import { OwnerOut } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Fcs, KindGlyph, Tk } from './rowbits';
+import { setSp } from './ItemEditor';
 
 interface Col { k: string; l: string; w: number; d?: 1 }
 const GCOLS: Col[] = [
   { k: 'name', l: 'Name', w: 0 }, { k: 'key', l: 'Ticket', w: 110 }, { k: 'kind', l: 'Type', w: 120 }, { k: 'owner', l: 'Owner', w: 130 },
   { k: 'status', l: 'Status', w: 150 }, { k: 'startBy', l: 'Start by', w: 112, d: 1 }, { k: 'due', l: 'Due', w: 112, d: 1 }, { k: 'startedOn', l: 'Started', w: 112, d: 1 }, { k: 'doneOn', l: 'Done', w: 112, d: 1 },
-  { k: 'rel', l: 'Release', w: 150 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
-const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'deps', 'prio', 'notes'], ms: ['name', 'owner', 'status', 'due', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
+  { k: 'rel', l: 'Release', w: 150 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'sp', l: 'Story points', w: 96 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
+const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'deps', 'prio', 'sp', 'notes'], ms: ['name', 'owner', 'status', 'due', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
 let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
@@ -75,7 +76,7 @@ const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); ret
 const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
 const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
 /** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : fld(it)[k] || '';
+const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item) {
   if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Fld)[it.status];
@@ -121,6 +122,7 @@ function Cell({ S, C, it, k }: { S: Plan; C: Computed; it: Item; k: string }) {
     case 'deps': return ['task', 'feat', 'ms', 'ext'].includes(it.type) ? <>{depsText(C, it)}</> : null;
     case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
+    case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
     case 'flags': return <Flags C={C} it={it} />;
     case 'notes': return <>{String(it.notes || '').split('\n')[0]}</>;
   }
@@ -176,6 +178,7 @@ function setCell(id: string, k: string, v: string) {
     if (errs.length) { toast(`Could not use: ${errs.join(', ')}. Use codes like 1.2.2, ticket keys or X3, with an optional type such as SS+1.`); return false }
     mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
   }
+  if (k === 'sp') return setSp(id, v);
   // Priority (#73): n puts the task nth and shifts the rest down; blank takes it off the list.
   if (k === 'prio') {
     const s = String(v).trim(), n = Math.floor(+s);
@@ -239,7 +242,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   if (col.d) return <DateField {...p} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
-  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : {})} />;
+  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : {})} />;
 }
 
 function gridHead(gsort: boolean, nw: number, W: number) {

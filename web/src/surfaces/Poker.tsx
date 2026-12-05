@@ -1,0 +1,183 @@
+// Scrum poker (#157): shown in the main area instead of the plan, like the Calendar (view state `poker`), behind a
+// sign-in and while its module is on. Without a session: the lobby (PokerLobby.tsx). In one: the bar (name, who's
+// here, the deck, Copy invite link, the options popover and the Session menu), the story list on the left, and the
+// current story, the table and your deck (PokerRound.tsx).
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { DECKS, spText, timerText } from '../model/poker';
+import { copyInvite, endSession, leaveSession, moveStories, pickStory, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
+import { toast } from '../state/store';
+import { IconButton, Segmented } from '../ui/controls';
+import { DialogShell } from '../ui/Dialog';
+import { Checkbox, Select } from '../ui/fields';
+import { Ico } from '../ui/Icon';
+import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
+import { Tip } from '../ui/Tip';
+import { AppBarStart } from './Main';
+import { AddStories, type AddTab } from './PokerAdd';
+import { Lobby } from './PokerLobby';
+import { Round } from './PokerRound';
+
+export function Poker() {
+  const cur = pokerSession.use();
+  return <main className="main poker" id="poker">{cur ? <SessionView s={cur.s} at={cur.at} /> : <Lobby />}</main>;
+}
+
+/** The sidebar's Scrum poker button, under the Calendar's, with "N live" while any session runs. */
+export function PokerButton({ on }: { on: boolean }) {
+  const n = pokerList.use()?.live ?? 0, tip = n ? `${n} live ${n === 1 ? 'session' : 'sessions'}` : 'No sessions running';
+  return <Tip tip={tip} side="right"><button className={'rli rail-cal rail-pk' + (on ? ' on' : '')} id="pk-btn" aria-current={on ? 'page' : undefined} aria-label={`Scrum poker, ${tip}`} onClick={showPoker}>
+    <Ico n="cards" /><span className="rln">Scrum poker</span><span className="rlt">{n ? <span className="pk-badge" id="pk-live">{`${n} live`}</span> : null}</span>
+  </button></Tip>;
+}
+
+const plural = (n: number) => `${n} ${n === 1 ? 'story' : 'stories'}`;
+
+/** Change an option, then say what it is now: the same words whoever changes it. */
+function opt(o: Partial<Options>, said: string) { void setOptions(o).then(ok => { if (ok) toast(said) }) }
+const AP_SAY = { off: 'Auto-point off.', same: 'Auto-point on when every card is the same.', near: 'Auto-point on when cards are within one of each other.' } as const;
+
+async function remove(ids: string[]) {
+  if (await removeStories(ids)) toast(ids.length === 1 ? 'Story removed.' : `${plural(ids.length)} removed.`);
+}
+
+function SessionView({ s, at }: { s: Session; at: number }) {
+  const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false);
+  const me = s.people.find(p => p.me), estimated = s.stories.filter(x => x.sp !== null).map(x => x.id);
+  const end = () => { void endSession().then(() => setEnding(false)) };
+  return <>
+    <header className="appbar pk-bar">
+      <AppBarStart />
+      {/* Grows from 8em, so the bar's buttons never wrap under it: the name shortens instead. */}
+      <div className="pk-head">
+        <h2 className="pk-ttl" id="pk-ttl">{s.name}</h2>
+        <span className="pk-pill live" id="pk-here"><span className="pk-dot" />{`Live · ${s.here} here`}</span>
+        <span className="pk-pill pk-deckpill" id="pk-deckname">{DECKS.find(d => d.v === s.options.deck)?.label}</span>
+      </div>
+      <button className="btn pk-inv" id="pk-invite" aria-label="Copy invite link" onClick={() => copyInvite(s.id)}><Ico n="link" /><span>Copy invite link</span></button>
+      <OptionsPop o={s.options} />
+      <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<button className="btn" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" /></button>}>
+        <Item id="pk-m-plan" onSelect={() => setAdd('plan')}><Ico n="map" />Add from plan…</Item>
+        <Item id="pk-m-keys" onSelect={() => setAdd('keys')}><Ico n="link" />Paste Jira keys…</Item>
+        <Item id="pk-m-type" onSelect={() => setAdd('type')}><Ico n="pencil" />Type a story…</Item>
+        <Sep />
+        <Item id="pk-m-select" disabled={!s.stories.length} onSelect={() => setPicking(true)}><Ico n="check" />Select stories to remove</Item>
+        <Item id="pk-m-clear" disabled={!estimated.length} onSelect={() => setClearing(true)}><Ico n="trash" />{estimated.length ? `Remove estimated stories (${estimated.length})` : 'Remove estimated stories'}</Item>
+        <Sep />
+        <Check id="pk-watch" checked={!!me?.watching} onSelect={() => { void setWatching(!me?.watching).then(ok => { if (ok) toast(me?.watching ? 'You\'re voting again.' : 'You\'re watching; no card for you.') }) }}><Ico n="eye" />Watching (no card)</Check>
+        <Sep />
+        <Item id="pk-leave" onSelect={() => { void leaveSession().then(() => toast('You left the session.')) }}><Ico n="log-out" />Leave session</Item>
+        <Item id="pk-end" className="danger" onSelect={() => setEnding(true)}><Ico n="x" />End session for everyone</Item>
+      </Menu>
+    </header>
+    <div className="pk-body">
+      <Stories s={s} onAdd={setAdd} picking={picking} setPicking={setPicking} />
+      <Round s={s} at={at} onAdd={() => setAdd('plan')} />
+    </div>
+    <AddStories tab={add} onTab={setAdd} s={s} />
+    <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="pk-clr-h" className="sm">
+      <h2 id="pk-clr-h">{`Remove ${plural(estimated.length)} with points?`}</h2>
+      <p>They leave this session's list. Points saved to plan tasks stay on the tasks.</p>
+      <div className="btns"><button className="btn danger" id="pk-clr-ok" onClick={() => { void remove(estimated).then(() => setClearing(false)) }}><Ico n="trash" />Remove</button><button className="btn" onClick={() => setClearing(false)}>Cancel</button></div>
+    </DialogShell>
+    <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="pk-end-h" className="sm">
+      <h2 id="pk-end-h">End {s.name}?</h2>
+      <p>It closes for everyone and moves to the archive. Saved points stay on their tasks.</p>
+      <div className="btns"><button className="btn danger" id="pk-end-ok" onClick={end}><Ico n="x" />End session</button><button className="btn" onClick={() => setEnding(false)}>Cancel</button></div>
+    </DialogShell>
+  </>;
+}
+
+const TIMERS = [0, 30, 60, 120, 300];
+const AUTO = [{ v: 'off', label: 'Off' }, { v: 'same', label: 'Same' }, { v: 'near', label: 'Within 1 card' }] as const;
+
+/** The session options anyone in it may change (decision 96); the button shows the timer when one is set. */
+function OptionsPop({ o }: { o: Options }) {
+  // own: the minutes field is open. The picker shows the timer as it is, set here or by anyone else; a change from
+  // anyone closes the field.
+  const custom = !TIMERS.includes(o.timer), [mins, setMins] = useState(''), [own, setOwn] = useState(false), [was, setWas] = useState(o.timer);
+  if (was !== o.timer) { setWas(o.timer); setOwn(false) }
+  const timerOpts = [{ v: '0', l: 'Off' }, ...TIMERS.slice(1).map(t => ({ v: String(t), l: timerText(t) })), { v: 'custom', l: custom ? `Custom (${timerText(o.timer)})` : 'Custom…' }];
+  const setCustom = (e: FormEvent) => {
+    e.preventDefault();
+    const sec = Math.round(Number(mins) * 60);
+    if (sec >= 10 && sec <= 3600) opt({ timer: sec }, `Vote timer set to ${timerText(sec)}.`);
+    else toast('A timer runs from 10 seconds to 60 minutes.');
+  };
+  return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<button className="btn icon" id="pk-opts" aria-label={`Session options${o.timer ? `, vote timer ${timerText(o.timer)}` : ''}`}>
+    <Ico n="settings" />{o.timer ? <span id="pk-opts-timer">{timerText(o.timer)}</span> : null}</button>}>
+    <h3 id="pk-opts-h">Session options</h3>
+    <label className="field">Vote timer
+      <Select id="pk-timer-sel" value={own || custom ? 'custom' : String(o.timer)} options={timerOpts} onChange={v => {
+        if (v === 'custom') { setOwn(true); setMins(String(o.timer ? o.timer / 60 : 3)) } else { setOwn(false); opt({ timer: Number(v) }, Number(v) ? `Vote timer set to ${timerText(Number(v))}.` : 'Vote timer off.') }
+      }} />
+    </label>
+    {own ? <form className="pk-custom" onSubmit={setCustom}>
+      <input id="pk-timer-min" type="number" min="0.5" max="60" step="0.5" aria-label="Minutes" value={mins} onChange={e => setMins(e.target.value)} /><span>min</span>
+      <button className="btn sm" id="pk-timer-set" type="submit"><Ico n="check" />Set</button>
+    </form> : null}
+    <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => opt({ auto_reveal: v }, v ? 'Cards reveal when everyone has voted.' : 'Auto-reveal off.')} />Reveal when everyone has voted</label>
+    <label className="field">Deck
+      <Select id="pk-deck" value={o.deck} options={DECKS.map(d => ({ v: d.v, l: d.label }))} onChange={v => opt({ deck: v as Options['deck'] }, `Deck changed to ${DECKS.find(d => d.v === v)?.label ?? v}. The round starts over.`)} />
+    </label>
+    <span className="field" id="pk-ap-l">Auto-point on agreement</span>
+    <Segmented choices={AUTO} value={o.auto_point} onPick={v => opt({ auto_point: v }, AP_SAY[v])} attr="data-autopoint" aria-labelledby="pk-ap-l" />
+    <p className="hint">Saves the agreed points to the task, with Undo.</p>
+  </Pop>;
+}
+
+/** The chip on a story row: its points, … while voting on it, ? once revealed, – before. */
+const chip = (x: Story, s: Session) => x.sp !== null ? spText(x.sp) : x.id === s.current ? (s.revealed ? '?' : '…') : x.skipped ? 'Skipped' : '–';
+
+function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: AddTab) => void; picking: boolean; setPicking: (on: boolean) => void }) {
+  const [drag, setDrag] = useState<string | null>(null), [sel, setSel] = useState<ReadonlySet<string>>(new Set()), done = s.stories.filter(x => x.sp !== null).length;
+  const ids = s.stories.map(x => x.id), chosen = ids.filter(id => sel.has(id));
+  const move = (id: string, to: number) => {
+    const order = ids.filter(x => x !== id);
+    order.splice(Math.max(0, Math.min(order.length, to)), 0, id);
+    void moveStories(order);
+  };
+  const drop = (e: DragEvent, i: number) => { e.preventDefault(); if (drag) move(drag, i); setDrag(null) };
+  const stop = () => { setPicking(false); setSel(new Set()); last.current = -1 };
+  const last = useRef(-1), shift = useRef(false);
+  // Shift-click sets every story from the last one clicked to this one, to this one's new state.
+  const toggle = (i: number, on: boolean) => {
+    const a = shift.current && last.current >= 0 ? Math.min(last.current, i) : i, b = shift.current && last.current >= 0 ? Math.max(last.current, i) : i;
+    last.current = i;
+    setSel(p => { const n = new Set(p); for (const id of ids.slice(a, b + 1)) { if (on) n.add(id); else n.delete(id) } return n });
+  };
+  return <aside className="pk-stories" aria-labelledby="pk-st-h">
+    <div className="pk-sth">
+      <h3 id="pk-st-h" className="pk-h">{s.stories.length ? `Stories · ${done} of ${s.stories.length} done` : 'Stories'}</h3>
+      {picking ? <button className="btn sm quiet" id="pk-pick-done" onClick={stop}><Ico n="x" />Done</button>
+        : <button className="btn sm" id="pk-add" onClick={() => onAdd('plan')}><Ico n="plus" />Add</button>}
+    </div>
+    {picking ? <div className="pk-pickbar" id="pk-picking">
+      <label className="pk-ck"><Checkbox id="pk-sel-all" checked={chosen.length === ids.length && ids.length > 0 ? true : chosen.length ? 'indeterminate' : false} onChange={() => setSel(new Set(chosen.length === ids.length ? [] : ids))} />{`${chosen.length} selected`}</label>
+      <span className="pk-sp" />
+      <button className="btn sm danger" id="pk-sel-rm" disabled={!chosen.length} onClick={() => { void remove(chosen).then(stop) }}><Ico n="trash" />Remove</button>
+    </div> : null}
+    <ol className="pk-list" id="pk-list">
+      {s.stories.map((x, i) => <li key={x.id} className={'pk-story' + (x.id === s.current ? ' on' : '') + (drag === x.id ? ' drag' : '')} data-story={x.id} draggable={!picking}
+        onDragStart={e => { setDrag(x.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setDrag(null)} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, i)} onClickCapture={e => { shift.current = e.shiftKey }}>
+        {picking ? <Checkbox aria-label={`Select ${x.title}`} data-sel={x.id} checked={sel.has(x.id)} onChange={on => toggle(i, on)} /> : null}
+        <button className="pk-pick" aria-current={x.id === s.current ? 'true' : undefined} aria-label={`${x.key && x.key !== x.title ? x.key + ' ' : ''}${x.title}, ${spSay(x, s)}. ${picking ? 'Select' : 'Estimate this story'}`}
+          onClick={() => { if (picking) toggle(i, !sel.has(x.id)); else void pickStory(x.id) }}>
+          {x.key && x.key !== x.title ? <b>{x.key}</b> : null}<span>{x.title}</span>
+        </button>
+        <span className={'pk-pts' + (x.sp !== null ? ' ok' : x.id === s.current ? ' cur' : '')} aria-hidden="true">{chip(x, s)}</span>
+        {picking ? null : <span className="pk-acts">
+          <IconButton icon="arrow-up" className="sm" label={`Move ${x.title} up`} disabled={i === 0} onClick={() => move(x.id, i - 1)} />
+          <IconButton icon="arrow-down" className="sm" label={`Move ${x.title} down`} disabled={i === s.stories.length - 1} onClick={() => move(x.id, i + 1)} />
+          <IconButton icon="trash" className="sm danger" label={`Remove ${x.title}`} onClick={() => void remove([x.id])} />
+        </span>}
+      </li>)}
+    </ol>
+    <p className="pk-addl">
+      <button className="pk-link" id="pk-add-plan" onClick={() => onAdd('plan')}><Ico n="map" />Add from plan</button>
+      <button className="pk-link" id="pk-add-keys" onClick={() => onAdd('keys')}><Ico n="link" />Paste Jira keys</button>
+      <button className="pk-link" id="pk-add-type" onClick={() => onAdd('type')}><Ico n="pencil" />Type a story</button>
+    </p>
+  </aside>;
+}
+
+const spSay = (x: Story, s: Session) => x.sp !== null ? `${spText(x.sp)} SP` : x.id === s.current ? 'voting now' : x.skipped ? 'skipped' : 'not estimated';

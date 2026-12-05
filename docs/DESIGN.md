@@ -631,7 +631,8 @@ upload, download, search, archive, history, settings, more, user, filter, undo,
 view, zoom-in, zoom-out, info, maximize, minimize, x, check, chev-down/-up/-left/-right,
 grip, map, grid, gantt, flag, calendar, link, copy, sun, moon, monitor, server,
 alert, menu, tree, rank, trash, pencil, rename, folder-open, status, unfold,
-fold, clock, unlink, reset, swap, arrow-up, arrow-down. Add a new one as a
+fold, clock, unlink, reset, swap, arrow-up, arrow-down, cards, coffee, help, eye,
+external. Add a new one as a
 `<symbol>` in the same style. Icons replace text stand-ins (×, ▾, ✓, ←); status
 glyphs below are data marks, not icons.
 
