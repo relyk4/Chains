@@ -68,6 +68,7 @@
 .pk-count{color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .pk-filter{display:flex;flex:1 1 12em;align-items:center;gap:var(--s2);color:var(--mute)}
 .pk-filter input{flex:1;min-width:0}
+.pk-pickbar>.sel{flex:0 1 16em;width:auto;min-width:0}
 .pk-addl{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);margin:var(--s3) 0 0;padding:0 var(--s1)}
 .pk-link{display:inline-flex;align-items:center;gap:var(--s1);padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:var(--t-sm);font-weight:var(--w-medium);cursor:pointer}
 .pk-link:hover{text-decoration:underline;text-underline-offset:3px}
@@ -118,7 +119,7 @@
 .pk-say.hi{color:var(--late)}
 .pk-say.lo{color:var(--doing)}
 
-.pk-status .btn+.btn{margin-left:calc(-1*var(--s2))}
+.pk-btns{display:flex;gap:var(--s2);margin-left:auto}
 .pk-status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .pk-timer{display:inline-flex;align-items:center;gap:var(--s2);color:var(--ink);font-weight:var(--w-medium)}
 .pk-timer.low{color:var(--late)}
@@ -164,6 +165,7 @@
  .pk-arow>.ico{display:none}
  .pk-inv span,.pk-wide-only,.pk-deckpill{display:none}
  .pk-inv{width:var(--ctl);padding:0;justify-content:center}
+ #pk-add-dlg .seg .ico{display:none}
  /* No hover on touch: move and remove stay shown, so tapping a story (which restarts its round) isn't the only way. */
  .pk-where{text-align:left}
  .pk-acts{position:static;display:flex;transform:none;background:none}

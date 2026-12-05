@@ -11,7 +11,7 @@ import { AppBarStart } from './Main';
 /** A name for a session started without one: "Estimating, 5 Dec". */
 const defaultName = () => `Estimating, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 const when = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const stories = (n: number) => `${n} ${n === 1 ? 'story' : 'stories'}`;
 
 export function Lobby() {
   const list = pokerList.use();
@@ -24,7 +24,7 @@ export function Lobby() {
         {!list ? <p className="hint">Loading…</p> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
           {list.sessions.map(x => <li key={x.id} className="pk-tile">
             <span className="pk-sn">{x.name}</span>
-            <span className="pk-sm"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.done} of ${count(x.stories, 'story')} done`}</span>
+            <span className="pk-sm"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.done} of ${stories(x.stories)} done`}</span>
             <span className="pk-tacts">
               <button className="btn pri sm" data-join={x.id} aria-label={`Join ${x.name}`} onClick={() => void joinSession(x.id)}><Ico n="log-in" />Join</button>
               <button className="btn sm" data-invite={x.id} aria-label={`Copy invite link to ${x.name}`} onClick={() => copyInvite(x.id)}><Ico n="link" />Copy invite link</button>
@@ -67,7 +67,7 @@ function ArchiveList({ items }: { items: ArchivedSummary[] }) {
         <button className="pk-arow" data-archived={a.id} onClick={() => show(a.id)}>
           <span className="pk-sn">{a.name}</span>
           <span className="pk-sm">{when(a.ended)}</span>
-          <span className="pk-sm">{`${count(a.stories, 'story')} · ${spText(a.points)} SP agreed`}</span>
+          <span className="pk-sm">{`${stories(a.stories)} · ${spText(a.points)} SP agreed`}</span>
           <Ico n="chev-right" />
         </button>
       </li>)}
@@ -83,7 +83,7 @@ function ArchivedView({ a, close }: { a: Archived; close: () => void }) {
   const done = a.stories.filter(x => x.sp !== null);
   return <>
     <h2 id="pk-av-h">{a.name}</h2>
-    <p className="hint">{`Ended ${when(a.ended)} · ${done.length} of ${count(a.stories.length, 'story')} estimated · ${spText(done.reduce((n, x) => n + (x.sp ?? 0), 0))} SP agreed`}</p>
+    <p className="hint">{`Ended ${when(a.ended)} · ${done.length} of ${stories(a.stories.length)} estimated · ${spText(done.reduce((n, x) => n + (x.sp ?? 0), 0))} SP agreed`}</p>
     {a.stories.length ? <ol className="pk-avl">
       {a.stories.map(x => <li key={x.id}>
         {x.key && x.key !== x.title ? <b>{x.key}</b> : null}<span className="pk-avt">{x.title}</span>

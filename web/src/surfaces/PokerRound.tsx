@@ -97,8 +97,10 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
         : <span className="pk-elapsed">{mmss(s.started_ago + since)}</span>}
       <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
       <span className="pk-sp" />
-      <button className="btn pri" id="pk-reveal" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button>
-      <button className="btn" id="pk-skip" onClick={() => { void skip().then(ok => { if (ok) toast('Story skipped.') }) }}><Ico n="skip" />Skip</button>
+      <span className="pk-btns">
+        <button className="btn pri" id="pk-reveal" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button>
+        <button className="btn" id="pk-skip" onClick={() => { void skip().then(ok => { if (ok) toast('Story skipped.') }) }}><Ico n="skip" />Skip</button>
+      </span>
     </div>
     {me?.watching ? <p className="pk-watching">You're watching. <button className="btn sm" id="pk-unwatch" onClick={() => void setWatching(false)}><Ico n="cards" />Join the vote</button></p>
       : <div className="pk-deckw">
