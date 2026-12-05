@@ -10,14 +10,8 @@
 // open, a backdrop click closes only the pop-up.
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useBack } from './back';
 import { InDialog } from './menus';
-
-/** What a dialog gives focus back to: the element that had it, or for a menu item the menu's button (the item is gone
- * by the time the dialog closes, #255). */
-function opener(): HTMLElement | null {
-  const a = document.activeElement as HTMLElement | null, m = a?.closest<HTMLElement>('[role="menu"]');
-  return (m?.id ? document.querySelector<HTMLElement>(`[aria-controls="${m.id}"]`) : null) ?? (a === document.body ? null : a);
-}
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
 
@@ -26,10 +20,10 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
 }) {
-  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useRef<HTMLElement | null>(null);
-  // Without its own close handler a dialog gives focus back to what opened it: Radix does only for its own Trigger.
-  const openFocus = (e: Event) => { back.current = opener(); onOpenAutoFocus?.(e) };
-  const closeFocus = onCloseAutoFocus ?? ((e: Event) => { const b = back.current; back.current = null; if (b?.isConnected) { e.preventDefault(); b.focus() } });
+  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useBack();
+  // Without its own close handler a dialog gives focus back to what opened it (useBack): Radix does only for its Trigger.
+  const openFocus = (e: Event) => { if (!onCloseAutoFocus) back.onOpenAutoFocus(e); onOpenAutoFocus?.(e) };
+  const closeFocus = onCloseAutoFocus ?? back.onCloseAutoFocus;
   // The hint goes once the form is back as it was (or the dialog closes).
   if (nudge && (!dirty || !open)) setNudge(0);
   const outside = dismiss === 'any' ? undefined : (e: Outside) => {

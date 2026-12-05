@@ -58,6 +58,15 @@ describe("CadenceTest", () => {
       expect(ours(w).map((s: Json) => [s[0], s[1], s[2]])).toEqual([["Sp 40", "2031-12-15", "2031-12-26"], ["Holiday sprint", "2031-12-29", "2032-01-09"],
         ["W2", "2032-01-12", "2032-01-16"], ["W3", "2032-01-19", "2032-01-23"]]);
       rev = w.cadence.rev;
+      // Deleting W2 too skips its own slot without forgetting Sprint 42's: back on two weeks, Jan 12–23 stays gone
+      const w2 = w.sprints.find((s: Json) => s.name === "W2");
+      await as(PAT, "DELETE", `/api/sprints/${w2.id}`, { rev: w2.rev });
+      const back = await as(PAT, "PUT", "/api/sprints/cadence", { weeks: 2, first: "2031-12-15", pattern: "Sprint {n}", first_n: 40, ahead: 3, rev });
+      expect(back.sprints.some((s: Json) => s.start === "2032-01-12")).toBe(false);
+      rev = back.cadence.rev;
+      const w3 = await as(PAT, "PUT", "/api/sprints/cadence", { weeks: 1, first: "2032-01-05", pattern: "W{n}", ahead: 3, rev });
+      expect(w3.sprints.some((s: Json) => s.start === "2032-01-12")).toBe(false);
+      rev = w3.cadence.rev;
     },
 
     async test_4_who_may_and_bad_cadences() {

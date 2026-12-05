@@ -172,8 +172,6 @@ export function initDb(): boolean {
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
     // The PI a sprint belongs to (#227); null: none.
-    // A skipped cadence slot's end (#255): only the same slot stays skipped; null on one skipped before, which matches any.
-    addColumn(c, "sprint_cadence_skip", "slot_end", "TEXT");
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A person's default capacity in percent (#204); null is 100.
     addColumn(c, "people", "capacity_pct", "INTEGER");

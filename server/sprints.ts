@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS sprint_cadence(
   updated_by INTEGER, updated REAL NOT NULL, rev INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sprint_cadence_skip(
   team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, start TEXT NOT NULL, PRIMARY KEY(team_id, start));
+-- A skipped slot is its start and end (#255); sprint_cadence_skip, written before, blocks every end on its start.
+CREATE TABLE IF NOT EXISTS sprint_cadence_skip_slot(
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, start TEXT NOT NULL, "end" TEXT NOT NULL, PRIMARY KEY(team_id, start, "end"));
 `;
 
 export interface SprintRow { id: number; team_id: number; name: string; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null; pi_id: number | null }
@@ -339,7 +342,7 @@ function sprintList(con: Database, me: Person, team: number | null): Dict {
 /** Remember that a repeating sprint's slot is taken (it was deleted or edited), so the cadence doesn't make it again.
  * The slot is its start and end: a changed cadence's slot on the same start but another end is new (#255). */
 function skipSlot(con: Database, s: SprintRow): void {
-  if (s.cadence_start !== null) con.query('INSERT OR REPLACE INTO sprint_cadence_skip(team_id, start, slot_end) VALUES (?, ?, ?)').run(s.team_id, s.cadence_start, s.end);
+  if (s.cadence_start !== null) con.query('INSERT OR IGNORE INTO sprint_cadence_skip_slot(team_id, start, "end") VALUES (?, ?, ?)').run(s.team_id, s.cadence_start, s.end);
 }
 
 /** A PM changed a repeating sprint's SP: it is theirs now, like an edited one, so a cadence change keeps it. */
@@ -359,7 +362,8 @@ function fillCadence(con: Database, team: number, me: Person): void {
   const by = (c.updated_by === null ? null : personById(con, c.updated_by)) ?? me, ts = now();
   for (const slot of slotsFor(c, today(CFG.timezone))) {
     if (con.query(`SELECT 1 FROM sprints WHERE team_id=? AND cadence_start=?
-      UNION ALL SELECT 1 FROM sprint_cadence_skip WHERE team_id=? AND start=? AND (slot_end IS NULL OR slot_end=?)`).get(team, slot.start, team, slot.start, slot.end)) continue;
+      UNION ALL SELECT 1 FROM sprint_cadence_skip WHERE team_id=? AND start=?
+      UNION ALL SELECT 1 FROM sprint_cadence_skip_slot WHERE team_id=? AND start=? AND "end"=?`).get(team, slot.start, team, slot.start, team, slot.start, slot.end)) continue;
     if (overlap(con, team, slot.start, slot.end, 0)) continue;
     const id = Number(con.query('INSERT INTO sprints(team_id, name, start, "end", cadence_start, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(team, slot.name, slot.start, slot.end, slot.start, ts, ts).lastInsertRowid);
@@ -392,6 +396,7 @@ function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply
     if (was) {
       con.query("DELETE FROM sprint_cadence WHERE team_id=?").run(team);
       con.query("DELETE FROM sprint_cadence_skip WHERE team_id=?").run(team);
+      con.query("DELETE FROM sprint_cadence_skip_slot WHERE team_id=?").run(team);
       con.query("UPDATE sprints SET cadence_start=NULL WHERE team_id=?").run(team);
       logTeamChange(con, me, "cadence", team, team, cadenceRec(was), null, ts);
     }
