@@ -25,6 +25,10 @@
   .cal-bar .bl{display:none}
   .cal-bar>.btn:has(.bl){width:var(--ctl);padding:0;justify-content:center}
   .cal-month{min-width:0;padding:0 var(--s1)}
+  /* The quiet ‹ and › take a smaller box and the gaps narrow, so a month's name, Today and the actions keep to one row at 390 (#255). */
+  .cal-bar>.btn.icon.quiet:is([id$=-prev],[id$=-next]){width:var(--ctl-sm)}
+  .cal-bar{column-gap:var(--s1)}
+  .cal-bar>.grow{min-width:0}
   .cal-bar>.plan-meta{order:9;flex-basis:100%}
   .cal-bar>.seg{order:8}
   .ooo .plan-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
@@ -141,7 +145,7 @@
    names sticky on a narrow window while the numbers scroll sideways, the team's total in the foot. */
 .cap-pick{width:auto;min-width:min(16em,100%);max-width:100%}
 /* A narrow window keeps ‹, the picker and › on one row: the picker takes what's left and cuts its label short (#255). */
-@media(max-width:600px){.cal-bar>.cap-pick{flex:1 1 0;min-width:0}}
+@media(max-width:600px){.cal-bar>.cap-pick{flex:1 1 0;min-width:0}.cal-bar>.cap-pick~.grow{display:none}}
 .cap-none{color:var(--mute)}
 .cap-hd{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s3)}
 .cap-ttl{flex:1 1 16em;margin:0;font-size:var(--t-md);font-weight:var(--w-bold)}
@@ -304,6 +308,7 @@
 .om-pn{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .om-pd{color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
 .om-shows{display:grid;gap:var(--s2)}
+.om-shows+.om-h{margin-top:var(--s5)}
 .om-show{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);cursor:pointer}
 .om-sw{display:inline-block;width:14px;height:14px;border:1px solid var(--line);border-radius:var(--r-1)}
 
@@ -381,7 +386,7 @@
 .wk-scroll{height:calc(var(--wk-h) * var(--wk-hour));overflow-y:auto}
 .wk-grid{position:relative;height:calc(24 * var(--wk-hour))}
 .wk-gut{position:relative;grid-column:1}
-.wk-gut span{position:absolute;right:var(--s2);transform:translateY(-50%);color:var(--mute);font-size:var(--t-xs)}
+.wk-gut span{position:absolute;right:var(--s2);margin-top:var(--s1);color:var(--mute);font-size:var(--t-xs)}
 .wk-col{position:relative;grid-row:1;border-left:1px solid var(--line)}
 .wk-lines{position:relative;grid-column:2 / -1;grid-row:1;pointer-events:none}
 .wk-lines span{position:absolute;inset-inline:0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
