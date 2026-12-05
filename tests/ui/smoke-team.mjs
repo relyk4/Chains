@@ -817,6 +817,7 @@ try {
     P.$('#pk-add-ok').click(); await until(() => P.$$('#pk-list .pk-story').length === 2, 'the two stories');
     ok(P.$('#toast').textContent === '2 stories added.', 'adding says how many went in');
     ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan · Feature Feat'), 'tasks added from a plan show their key, number, plan and feature');
+    ok(P.$('#pk-stbar')?.textContent === 'Story 1 of 2 · Connector' && P.$('#pk-stbar').getAttribute('aria-expanded') === 'false', 'the story list folds to one row for a phone, naming the story being estimated');
     await Q.refresh();
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
@@ -838,7 +839,7 @@ try {
     const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
     press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
     press(P, 'c'); await until(() => P.$('[data-card="coffee"][aria-pressed=true]'), 'the coffee card by C');
-    P.$('#pk-add-type').click(); await until(() => P.$('#pk-title-in'), 'Type a story');
+    P.$('#pk-session').click(); await settle(); P.$('#pk-m-type').click(); await until(() => P.$('#pk-title-in'), 'Type a story');
     press(P, '8', P.$('#pk-title-in')); await settle();
     ok(P.$('[data-card="coffee"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, C picks coffee, and typing in a field votes nothing');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
