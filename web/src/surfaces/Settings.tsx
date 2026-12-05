@@ -12,7 +12,7 @@ import { K, LS } from '../state/prefs';
 import { closeSettings, leaveSettings, openSettings, openSettingsPage, setSettingsGuard, settingsHome } from '../state/route';
 import { resetSizes as resetAllSizes } from '../state/sizes';
 import { newPlan, setLines, setTags, setTheme, setView, toast } from '../state/store';
-import { people } from '../state/team';
+import { people, peoplePage } from '../state/team';
 import { CheckRow, IconButton, Segmented, SetRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { AppBarStart } from './Main';
@@ -76,6 +76,24 @@ function PlansPrefs() {
 
 interface Entry { k: string; title: string; scope: string; help?: ReactNode; body: ReactNode; page?: boolean }
 
+/** The row that opens People & teams: its label, how many people and teams there are, and a chevron; all one button. */
+function PeopleRow() {
+  const ps = people.use(), [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    if (!ps) return;
+    let live = true;
+    peoplePage('all', '', 0, 1).then(p => { if (live) setN(p.total) }).catch((e: Error) => toast(e.message));
+    return () => { live = false };
+  }, [ps]);
+  const t = ps?.teams.length;
+  const sum = [n === null ? '' : `${n} ${n === 1 ? 'person' : 'people'}`, t === undefined ? '' : `${t} ${t === 1 ? 'team' : 'teams'}`].filter(Boolean).join(' · ');
+  return <button className="aprow aprow-go" id="ap-people" onClick={() => openSettingsPage('people')}>
+    <span className="aprow-l">Teams and people</span>
+    <span className="aprow-c aprow-sum">{sum}</span>
+    <Ico n="chev-right" />
+  </button>;
+}
+
 /** The section index (wide screens): the sections in order, the one in view marked; People & teams opens its page. */
 function Index({ list, cur }: { list: Entry[]; cur: string }) {
   const go = (e: Entry) => {
@@ -134,8 +152,7 @@ export function Settings({ sec }: { sec: string }) {
     // Modules and people only behind a sign-in (#102, #181): without one the app has no people.
     ...(signin ? [{ k: 'mod', title: 'Modules', scope: 'This server', body: <Modules /> }] : []),
     { k: 'int', title: 'Integrations', scope: 'This server', help: 'The server makes every call to the trackers and keeps the tokens. Each tracker starts as read only, and one that is turned off is never contacted.', body: <Integrations api={int} /> },
-    ...(signin ? [{ k: 'team', title: 'People & teams', scope: 'This server', body: <SetRow label="Teams and people" help="Who is on which team, their roles and capacity, and who is listed. On its own page.">
-      {lid => <button className="btn sm" id="ap-people" aria-labelledby={`${lid} ap-people`} onClick={() => openSettingsPage('people')}>Open<Ico n="chev-right" /></button>}</SetRow> }] : []),
+    ...(signin ? [{ k: 'team', title: 'People & teams', scope: 'This server', body: <PeopleRow /> }] : []),
   ];
   const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);
   const [inView, setInView] = useState(sec);
@@ -156,7 +173,6 @@ export function Settings({ sec }: { sec: string }) {
       <AppBarStart />
       <IconButton icon="chev-left" id="ap-x" label={page ? 'Back to Settings' : 'Back'} tip={page ? 'Back to Settings (Esc)' : 'Back (Esc)'} onClick={close} />
       <h2 className="setp-ttl" id="aph" tabIndex={-1}>{page ? 'People & teams' : 'Settings'}</h2>
-      {page ? <span className="apsec-sc">This server</span> : null}
     </header>
     <div className="setp-wrap">
       {page ? null : <Index list={idx} cur={inView} />}

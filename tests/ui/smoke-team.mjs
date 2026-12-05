@@ -83,6 +83,8 @@ try {
   await A.pick($('#demo-as'), MO);
   $('#app-set').click(); await settle();
   ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
+  await until(() => /people · \d+ teams?$/.test($('#ap-people').textContent), 'the People & teams row\'s summary');
+  ok($('#ap-people').tagName === 'BUTTON' && /^Teams and people\d+ people · \d+ teams?$/.test($('#ap-people').textContent), 'the People & teams row is one button with a people and teams summary');
   $('#ap-people').click(); await settle();
   ok(A.w.location.hash === '#settings/people' && $('#aph').textContent === 'People & teams' && $('#ap-x').getAttribute('aria-label') === 'Back to Settings', 'People & teams opens on its own page, #settings/people');
   ok(/^You are a member in Data platform/.test($('#pt-you')?.textContent ?? '') && $$('#pt-people [data-person]').length === 4, 'People & teams lists my team and says who you are');
