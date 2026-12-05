@@ -53,7 +53,7 @@ function General() {
 function KeysPref() {
   const on = singleKeys.use();
   return <SetRow label="Single-key shortcuts" help="Letters and symbols such as N, E, G then M, and ? act on their own. Turn them off if you use speech input. Ctrl+K, Esc, Enter, Delete and the arrow keys still work.">
-    {lid => <Check id="ap-keys" lid={lid} checked={on} onChange={setSingleKeys}>On<kbd className="vkb">?</kbd></Check>}</SetRow>;
+    {lid => <Check id="ap-keys" lid={lid} checked={on} onChange={setSingleKeys}>On</Check>}</SetRow>;
 }
 function MapPrefs() {
   const lines = useStore(s => s.v.linesOn), tags = useStore(s => s.v.tagsOn), [edmore, setEdmore] = useState(LS.get(K.edmore) === '1');
