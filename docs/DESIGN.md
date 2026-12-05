@@ -222,6 +222,8 @@ Change log / Versions, an integration's deployment. Build one with
 `<Segmented attr="data-<key>" choices value onPick>`: a `role="group"` of
 buttons, the chosen one `aria-pressed="true"`, drawn in the soft accent
 (`--accent-soft` ground, `--accent` text, `--accent-line` edge), never solid.
+One exception: Scrum poker's *Final estimate* is `className="solid"`
+(`--solid` ground, `--on-solid` text), as the owner's mockup draws it (#261).
 Its buttons never shrink below their content (`min-width:max-content`). It stays hand-built rather than Radix ToggleGroup, which would swap
 `aria-pressed` for radio roles. The view tabs share the look but are a real tab
 list (`role="tablist"`, `aria-selected`, arrow keys; see `Main.tsx`). The map

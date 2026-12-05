@@ -107,7 +107,7 @@ function FromPlan({ s, done }: { s: Session; done: () => void }) {
     {pid && !got && !err ? <p className="hint">Loading…</p> : null}
     {got ? <>
       <div className="pk-pickbar">
-        <label className="pk-filter"><Ico n="search" /><input id="pk-filter" type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={q} onChange={e => { setQ(e.target.value); last.current = -1 }} /></label>
+        <span className="srch"><Ico n="search" /><input id="pk-filter" type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={q} onChange={e => { setQ(e.target.value); last.current = -1 }} /></span>
         {got.groups.length ? <Select id="pk-by" value="" aria-label="Select by feature, objective or release" options={[{ v: '', l: 'Select by…' }, ...got.groups]} onChange={v => { if (v) by(v) }} /> : null}
       </div>
       <div className="pk-pickbar">

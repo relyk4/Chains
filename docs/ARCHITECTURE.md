@@ -322,7 +322,8 @@ those semantics.
   Options (decisions 96 and 97): the vote timer is an end time checked by
   `tick()` on every session request; `doReveal()` runs auto-point, keeping
   what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
-  session moves it to `archive`, the last 50 in memory (decision 98).
+  session moves it to `archive`, the last 50, also written to the
+  `poker_archive` table and read back at start (decision 98).
 - **Owner out** (#200, decision 87; `shared/ownerout.ts`, `GET
   /api/ooo/out` in `server/ooo.ts`, `model/ownerout.ts`,
   `state/ownerOut.ts`): the page loads who is out with the people lists;

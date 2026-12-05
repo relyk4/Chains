@@ -12,6 +12,7 @@ import { PEOPLE_SCHEMA } from "./people";
 import { SETTINGS_SCHEMA } from "./bank";
 import { SPRINTS_SCHEMA } from "./sprints";
 import { PIS_SCHEMA } from "./pis";
+import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -157,6 +158,7 @@ export function initDb(): boolean {
     c.run(PIS_SCHEMA);
     c.run(SETTINGS_SCHEMA);
     c.run(FEED_SCHEMA);
+    c.run(POKER_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");
@@ -198,6 +200,7 @@ export function initDb(): boolean {
     }
     used = fresh && c.query("SELECT 1 FROM integrations LIMIT 1").get() != null;
   })();
+  loadPokerArchive(c);
   if (Object.keys(old).length) {
     // Move tokens to the secrets file first, so a crash in between loses nothing; a token already there is newer.
     secretsSave({ ...SECRETS, tokens: { ...old, ...SECRETS.tokens } });
