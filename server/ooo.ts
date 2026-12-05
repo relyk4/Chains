@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS ooo(
 CREATE INDEX IF NOT EXISTS ix_ooo_person ON ooo(person_id, start);
 `;
 
-export interface OooRow { id: number; person_id: number; start: string; end: string; note: string; kind: "ooo" | "floating"; days: string | null; created_by: number | null; created: number; updated: number; rev: number }
+export interface OooRow { id: number; person_id: number; start: string; end: string; note: string; kind: "ooo" | "floating"; days: string | null; halves: string | null; created_by: number | null; created: number; updated: number; rev: number }
 
 const NOT_ALLOWED = "Only an admin, the team's PM or the person themselves can change their OOO";
 /** The longest span one OOO entry, or one calendar request, may cover. */
@@ -42,6 +42,11 @@ const legacy = (r: Pick<OooRow, "kind">): DayType => (r.kind === "floating" ? "h
 /** Each working day of `r` with its type. Working days are the person's own (#208): a federal holiday they worked is one. */
 export const daysOf = (con: Database, r: OooRow): DaySpec[] =>
   entryDays(r.start, r.end, r.days === null ? null : JSON.parse(r.days) as DaySpec[], legacy(r), personHolidays(con, r.person_id, r.start, r.end));
+/** Every half day `r` has now or had before (#255), as "day:half". */
+function halvesOf(con: Database, r: OooRow): Set<string> {
+  const now = daysOf(con, r).filter(d => d.half).map(d => `${d.day}:${d.half}`);
+  return new Set([...now, ...(r.halves === null ? [] : JSON.parse(r.halves) as string[])]);
+}
 const oooJson = (con: Database, r: OooRow): Dict => ({ id: r.id, person_id: r.person_id, start: r.start, end: r.end, note: r.note, days: daysOf(con, r), rev: r.rev, updated: r.updated });
 // What the change log keeps: whose it is, by name and team as they were then.
 const oooRec = (con: Database, r: OooRow, p: Person): Dict => ({ id: r.id, person_id: p.id, name: display(p), team_id: p.team_id, start: r.start, end: r.end, note: r.note, days: daysOf(con, r), rev: r.rev });
@@ -74,10 +79,10 @@ function fields(con: Database, b: Dict, was: OooRow | null, person: number): Fie
   if (Object.hasOwn(b, "days")) {
     const bad = badDays(b.days, workingDays(start, end, hol));
     if (bad) return err(400, bad);
-    // Half-day PTO (#202) only while an admin allows it. Then a change may keep or drop halves (Undo puts an entry
-    // back as it was) but not add more.
-    const had = was ? daysOf(con, was).filter(d => d.half).length : 0;
-    if (!halfDays(con) && (b.days as DaySpec[]).filter(d => d.half).length > had) return err(400, "Half-day PTO is turned off on this server. Book whole days, or ask an admin to allow half days.");
+    // Half-day PTO (#202) only while an admin allows it. Then a change may keep or drop halves but not add more; a
+    // half the entry had before may come back (Undo puts an entry back as it was, #255).
+    const ask = (b.days as DaySpec[]).filter(d => d.half), had = was ? halvesOf(con, was) : new Set<string>();
+    if (!halfDays(con) && ask.length > (was ? daysOf(con, was).filter(d => d.half).length : 0) && !ask.every(d => had.has(`${d.day}:${d.half}`))) return err(400, "Half-day PTO is turned off on this server. Book whole days, or ask an admin to allow half days.");
     const given = new Map((b.days as DaySpec[]).map(d => [d.day, d]));
     days = workingDays(start, end, hol).map(day => given.get(day) ?? { day, type });
   } else if (!was || Object.hasOwn(b, "type")) {
@@ -230,7 +235,7 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
     const clash = overlap(con, person.id, f.start, f.end, r.id) ?? overBanked(con, person.id, f.start, f.end)
       ?? (f.days.some(d => d.type === "holiday" && !had.has(d.day)) ? overBank(con, person, f.days, r.id) : null);
     if (clash) return clash;
-    con.query('UPDATE ooo SET start=?, "end"=?, note=?, days=?, updated=?, rev=rev+1 WHERE id=?').run(f.start, f.end, f.note, days, ts, r.id);
+    con.query('UPDATE ooo SET start=?, "end"=?, note=?, days=?, halves=?, updated=?, rev=rev+1 WHERE id=?').run(f.start, f.end, f.note, days, JSON.stringify([...halvesOf(con, r)]), ts, r.id);
     logTeamChange(con, me, "ooo", r.id, person.team_id, oooRec(con, r, person), oooRec(con, oooById(con, r.id)!, person), ts);
   }
   return [{ ...oooJson(con, oooById(con, r.id)!), capacity: capacityMoved(con, person, lo, hi, before) }, 200];

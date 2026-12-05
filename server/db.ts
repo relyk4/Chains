@@ -180,6 +180,8 @@ export function initDb(): boolean {
     addColumn(c, "people", "floating_allowance", "INTEGER");
     // Time off types per day (#207): each working day's type and OOO times, as JSON; null on an entry saved before.
     addColumn(c, "ooo", "days", "TEXT");
+    // Half days an entry has had (#255), as JSON ["2026-12-14:am", …], so Undo can put one back after half days are off.
+    addColumn(c, "ooo", "halves", "TEXT");
     // Teams from sign-in groups (#212): a team's group, its PM group and whether it follows them; each person's last
     // sign-in and the groups it sent.
     addColumn(c, "teams", "grp", "TEXT");

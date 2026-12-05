@@ -349,7 +349,7 @@ those semantics.
   `sprint_cadence` row per team; `slotsFor()` gives the running slot and the
   next `ahead`. `fillCadence()` runs on `GET /api/sprints` and on
   `PUT /api/sprints/cadence`, inserting missing slots (`cadence_start`) unless
-  `sprint_cadence_skip` holds them or another sprint shares a day, and calls
+  `sprint_cadence_skip_slot` (or, from before #255, `sprint_cadence_skip`) holds them or another sprint shares a day, and calls
   `copyPlanned()`. `PATCH`/`DELETE` on a made sprint, or an SP change in it
   (`ownSprint()`), skip its slot; a changed cadence deletes unstarted made
   sprints first and keeps every skip. Logged as `KINDS.cadence`.
