@@ -49,7 +49,7 @@ function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
   return <>{vs.map((v, i) => <div key={v.id} className="hv">
     <div><b>{v.note || 'Autosaved edits'}</b>{i === 0 ? <>{' '}<span className="chip ok">Current</span></> : null}</div>
     <div className="muted">{`${v.user || ''} · ${dtFmt(v.ts)} · ${v.nchanges} ${v.nchanges === 1 ? 'change' : 'changes'}`}</div>
-    <div className="btns">{i === 0 ? null : <button className="btn sm" data-restore={v.id} data-armed={armed === v.id ? '1' : undefined} onClick={() => restore(v.id)}>{armed === v.id ? 'Click again to restore' : 'Restore'}</button>}<button className="btn sm" data-vdl={v.id} onClick={() => dl(v.id)}>Download</button></div>
+    <div className="btns">{i === 0 ? null : <button className="btn sm" data-restore={v.id} data-armed={armed === v.id ? '1' : undefined} onClick={() => restore(v.id)}><Ico n="undo" />{armed === v.id ? 'Click again to restore' : 'Restore'}</button>}<button className="btn sm" data-vdl={v.id} onClick={() => dl(v.id)}><Ico n="download" />Download</button></div>
   </div>)}</>;
 }
 
@@ -59,7 +59,7 @@ function Changes({ cs, more, older }: { cs: Change[]; more: boolean; older: () =
   return <>{cs.map(c => <div key={c.id} className="hc">
     <div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
     <div>{c.item_type && c.item_type !== 'plan' ? <><span className="muted">{c.item_type}</span>{' '}</> : null}{C.map[c.item_id] ? <button className="lnk inl" data-go={c.item_id} onClick={() => go(c.item_id)}>{c.item_name}</button> : <b>{c.item_name}</b>}{': '}<Delta c={c} /></div>
-  </div>)}{more ? <button className="btn hmore" data-hmore={cs[cs.length - 1]!.id} onClick={older}>Load older changes</button> : null}</>;
+  </div>)}{more ? <button className="btn hmore" data-hmore={cs[cs.length - 1]!.id} onClick={older}><Ico n="history" />Load older changes</button> : null}</>;
 }
 
 type List = { k: 'loading' } | { k: 'err'; msg: string } | { k: 'versions'; vs: Version[] } | { k: 'changes'; cs: Change[]; more: boolean };

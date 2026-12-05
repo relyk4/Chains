@@ -62,7 +62,7 @@ function NewTeam({ onDraft, warn }: { onDraft: (name: string) => void; warn: boo
   useEffect(() => () => onDraft(''), [onDraft]);
   if (!open && !name) return <button ref={opener} className="btn sm quiet pt-new-open" id="pt-new-open" onClick={() => setOpen(true)}><Ico n="plus" />New team</button>;
   return <><div className="pt-add"><input id="pt-new" className="pt-name" placeholder="New team name" aria-label="New team name" autoFocus value={name} onChange={e => setName(e.target.value)}
-    onKeyDown={e => { if (e.key === 'Enter') add() }} /><button className="btn" id="pt-new-add" disabled={!name.trim()} onClick={add}>Add team</button>
+    onKeyDown={e => { if (e.key === 'Enter') add() }} /><button className="btn" id="pt-new-add" disabled={!name.trim()} onClick={add}><Ico n="plus" />Add team</button>
     <button className="btn quiet" onClick={close}>Cancel</button></div>
     {warn && name.trim() ? <p className="ferr" id="pt-new-say" role="alert">Not added. Add the team, or close again to drop it.</p> : null}</>;
 }
@@ -121,8 +121,8 @@ function PeopleList({ data }: { data: P }) {
       : <p className="hint" id="pt-none">{q.trim() ? 'Nobody matches that search.' : 'Nobody here.'}</p>}
     {page && page.total > PAGE ? <div className="pt-pager" id="pt-pager">
       <span className="pt-meta">{`${page.offset + 1}–${end} of ${page.total}`}</span>
-      <button className="btn sm" id="pt-prev" disabled={page.offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</button>
-      <button className="btn sm" id="pt-next" disabled={end >= page.total} onClick={() => setOffset(offset + PAGE)}>Next</button>
+      <button className="btn sm" id="pt-prev" disabled={page.offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}><Ico n="chev-left" />Previous</button>
+      <button className="btn sm" id="pt-next" disabled={end >= page.total} onClick={() => setOffset(offset + PAGE)}>Next<Ico n="chev-right" /></button>
     </div> : null}
   </>;
 }

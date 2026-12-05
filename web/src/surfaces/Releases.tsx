@@ -20,7 +20,7 @@ const pctOf = (x: RelStat) => x.ts.length ? Math.round(x.done / x.ts.length * 10
 function List({ C }: { C: Computed }) {
   const un = C.order.filter(t => !C.relOf[t.id]).length;
   return <>
-    <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2><button className="btn" data-act="add-rel">Add release</button></div>
+    <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2><button className="btn" data-act="add-rel"><Ico n="plus" />Add release</button></div>
     {C.rel.length ? <>
       <div className="rl">{C.rel.map(x => {
         const pct = pctOf(x);

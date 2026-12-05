@@ -2,6 +2,7 @@
 // app at /.
 import { K, LS } from './prefs';
 import type { Plan } from '../model/types';
+import { toast } from './store';
 
 /** A failed request: the HTTP status (0 when the server can't be reached) and the server's JSON body. */
 export class ApiError extends Error {
@@ -43,10 +44,11 @@ export const db = {
   exportAll: () => api('GET', '/api/export'),
 };
 
-/** A browser download of text (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
+/** A browser download of text, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
 export function download(name: string, text: string, type?: string) {
   const body = /csv/.test(type || '') ? '\ufeff' + text : text;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500);
+  toast(`Downloaded ${name}`);
 }
 export const fileSafe = (s: string) => String(s || 'plan').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'plan';

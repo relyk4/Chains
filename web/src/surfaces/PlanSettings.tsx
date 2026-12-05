@@ -61,7 +61,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <label className="field">Task box shows<Select id="c-tl" data-pf="taskLabel" value={kl ? 'key' : 'full'} onChange={v => set(S => { S.taskLabel = v === 'key' ? 'key' : 'full' })} options={[{ v: 'full', l: 'ID and name' }, { v: 'key', l: 'Ticket key only' }]} /></label>
     <p className="hint">{kl ? 'Task bars on the map show just their ticket key, or their ID when they have no key. The name is in the bar\'s tooltip and everywhere else.' : 'Task bars on the map show their ID and name.'}</p>
     <div className="field">Step widths</div><p className="hint">{`${n ? `${n} ${n === 1 ? 'step has its' : 'steps have their'} own width. ` : 'Every step uses the default width. '}Drag a step's right edge on the map to resize just that step, or Shift+drag to resize all of them.`}</p>
-    <div className="btns"><button className="btn" data-act="st-reset" disabled={!n} onClick={() => set(S => { S.stepW = {} })}>Reset step widths</button></div>
+    <div className="btns"><button className="btn" data-act="st-reset" disabled={!n} onClick={() => set(S => { S.stepW = {} })}><Ico n="reset" />Reset step widths</button></div>
     <LiveSync />
   </>;
 }

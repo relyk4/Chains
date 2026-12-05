@@ -8,6 +8,7 @@ import { lineDays } from '../../../shared/pto';
 import { calPick, showCal } from '../state/ooo';
 import { people } from '../state/team';
 import { addLedger, redoYear, savePerson, saveSettings, loadTimeOff, timeOff, toYear, type TimeOff as Data, type TimeOffRow } from '../state/timeoff';
+import { download as saveFile } from '../state/api';
 import { toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
@@ -163,7 +164,7 @@ function Ledger({ row, data, onAdjust }: { row: TimeOffRow; data: Data; onAdjust
     </div>
     {row.can_edit ? <div className="btns">
       <button className="btn sm" id="to-adjust" onClick={() => onAdjust('adjust')}><Ico n="plus" />Adjustment</button>
-      <button className="btn sm" id="to-set" onClick={() => onAdjust('set')}>Set balance from HR…</button>
+      <button className="btn sm" id="to-set" onClick={() => onAdjust('set')}><Ico n="pencil" />Set balance from HR…</button>
     </div> : null}
   </section>;
 }
@@ -281,8 +282,5 @@ function download(d: Data) {
     ['Ledger', 'From', 'To', 'Entry', 'Note', 'Hours'],
     ...d.rows.flatMap(r => r.lines.map(l => [r.name, l.day, l.to ?? '', l.kind === 'today' ? 'Balance today' : l.label, l.note ?? '', l.hours ?? ''])),
   ];
-  const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\n') + '\n'], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `time-off-${d.year}.csv`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href));
+  saveFile(`time-off-${d.year}.csv`, rows.map(r => r.map(q).join(',')).join('\n') + '\n', 'text/csv');
 }

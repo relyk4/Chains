@@ -4,6 +4,7 @@
 // makes a new one and turns the old one off, and Turn off stops the feed.
 import { useEffect, useState } from 'react';
 import { dropFeed, getFeed, newFeed, type Feed } from '../state/ooo';
+import { toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 
@@ -19,7 +20,13 @@ export function SubscribeDialog({ onClose }: { onClose: () => void }) {
     try { setFeed(await f()) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const url = feed?.path ? location.origin + feed.path : '';
-  const copy = () => { navigator.clipboard.writeText(url).then(() => setCopied(true), () => setErr('Copy didn\'t work here: select the address and copy it yourself.')) };
+  const copy = () => {
+    // navigator.clipboard is missing on plain-http pages reached by IP, so a missing API fails like a refusal.
+    Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => { setCopied(true); toast('Feed address copied') }, () => {
+      const msg = 'Copy didn\'t work here: select the address and copy it yourself.';
+      setErr(msg); toast(msg);
+    });
+  };
   return <DialogShell open onClose={onClose} className="feed-dlg" id="feed-dlg" labelledBy="feed-h" dismiss="form" dirty={false}>
     <h2 id="feed-h">Subscribe to the calendar</h2>
     <p>Add your team's time off and holidays to Outlook or another calendar app. In Outlook: <b>Add calendar</b> &gt; <b>Subscribe from web</b>, then paste the address. It updates on its own, read only.</p>
@@ -35,7 +42,7 @@ export function SubscribeDialog({ onClose }: { onClose: () => void }) {
     {feed && !feed.on ? <p className="hint" id="feed-none">You have no feed address yet.</p> : null}
     {err ? <p className="ferr" id="feed-err" role="alert">{err}</p> : null}
     <div className="btns">
-      {feed?.on ? <button type="button" className="btn danger" id="feed-off" disabled={busy} onClick={() => void run(dropFeed)}>Turn off</button> : null}
+      {feed?.on ? <button type="button" className="btn danger" id="feed-off" disabled={busy} onClick={() => void run(dropFeed)}><Ico n="x" />Turn off</button> : null}
       <span className="grow"></span>
       {feed ? <button type="button" className={feed.on ? 'btn' : 'btn pri'} id="feed-new" disabled={busy} onClick={() => void run(newFeed)}><Ico n="link" />{feed.on ? 'Regenerate' : 'Make my address'}</button> : null}
       <button type="button" className="btn" id="feed-close" onClick={onClose}>Close</button>
