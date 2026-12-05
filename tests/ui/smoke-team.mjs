@@ -39,6 +39,8 @@ async function page(who, html) {
       const i = [...this.parentElement.querySelectorAll('th[data-date]')].indexOf(this), left = 100 + i * 30;
       return {left, right: left + 30, x: left, y: 0, top: 0, bottom: 20, width: 30, height: 20};
     };
+    // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
+    Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
     w.fetch = (u, o) => fetch(new URL(u, origin), o);
     w.localStorage.setItem('planner.demo', who);
     w.localStorage.setItem('planner.theme', 'light');
@@ -102,7 +104,28 @@ try {
   ok($('.tip #cal-tip-out')?.textContent.length > 0, "and lists who's out in the next two weeks: " + $('.tip #cal-tip-out')?.textContent);
   cal.blur(); cal.click(); await settle();
   ok($('#calendar') && !$('#views') && cal.getAttribute('aria-current') === 'page', 'Calendar replaces the plan in the main area');
-  ok($('#cal-tab-team').getAttribute('aria-selected') === 'true' && $('#cal-month').textContent === `${MONTHS[+today.slice(5, 7) - 1]} ${today.slice(0, 4)}`, 'the Team tab shows this month');
+  // the Team tab plans the current PI (#227): its sprints over the time-off grid, capacity per sprint, a flag, the tally
+  const daysOffTxt = n => `${n} ${n === 1 ? 'day' : 'days'} off`;
+  const piSprints = async () => { const l = await api(MO, 'GET', 'sprints'); return l.sprints.filter(s => s.pi_id === l.pis[0].id) };
+  {const pis = (await api(MO, 'GET', 'pis')).pis, ss = await piSprints();
+    await until(() => $('#plan-cap tr[data-cap]'), 'the PI plan');
+    ok($('#cal-month').textContent === pis[0].name && $('#plan-zoom [data-zoom=pi]').getAttribute('aria-pressed') === 'true', 'the Team tab opens on the current PI: ' + $('#cal-month').textContent);
+    ok($$('#ooo-grid thead th[data-sprint]').map(th => th.querySelector('.plan-bn').textContent).join() === ss.map(s => s.name).join(), 'its sprints are bands over the grid, in order');
+    ok($$('#ooo-grid tbody tr[data-person]').length === 4 && !$('#ooo-grid thead th.wk[data-date]'), 'everyone\'s row is under them, weekends hidden');
+    $('#plan-wk').click(); await settle();
+    ok($$('#ooo-grid thead th.wk[data-date]').length >= 2, 'Show weekends brings them back');
+    $('#plan-wk').click(); await settle();
+    const tables = await Promise.all(ss.map(s => api(MO, 'GET', 'capacity?sprint=' + s.id))), mo = tables.map(t => t.rows.find(r => r.person_id === ids[MO]));
+    const fi = mo.findIndex(r => r.flag === 'open'), cell = $(`#plan-cap tr[data-cap="${ids[MO]}"] td[data-flag=open] .plan-cb`);
+    ok(fi >= 0 && cell?.getAttribute('aria-label') === `Mo Member, ${ss[fi].name}: planned ${mo[fi].planned_sp}, available ${mo[fi].available_sp}, ${daysOffTxt(mo[fi].ooo_days - mo[fi].worked_days)}`,
+      'Mo\'s flagged sprint is an orange cell saying so: ' + cell?.getAttribute('aria-label'));
+    ok(cell?.tagName === 'SPAN' && !$('#plan-cap button.plan-cb'), 'a member sees capacity read only');
+    const sum = k => mo.reduce((n, r) => n + (r[k] ?? 0), 0), tot = k => tables.reduce((n, t) => n + t.totals[k], 0);
+    ok($(`#plan-cap tr[data-cap="${ids[MO]}"] .plan-tally b`)?.textContent === `${sum('planned_sp')} → ${sum('available_sp')}`, 'the PI tally totals Mo\'s sprints, as the Capacity tab counts them');
+    ok($('#plan-total b')?.textContent === `${tot('planned_sp')} → ${tot('available_sp')}` && $('#plan-planned').textContent === String(tot('planned_sp')), 'the team row and the summary total the PI');
+    ok(!$('#plan-edit'), 'a member gets no Edit sprints');
+    $('#plan-zoom [data-zoom=month]').click(); await settle()}
+  ok($('#cal-tab-team').getAttribute('aria-selected') === 'true' && $('#cal-month').textContent === `${MONTHS[+today.slice(5, 7) - 1]} ${today.slice(0, 4)}`, 'Month zoom shows this month');
   ok($$('#ooo-grid tbody tr').map(r => r.querySelector('.ooo-nm').textContent).join() === 'Ada Admin,Mo Member (you),Pat Manager,Sam Member', 'one row per person in my team');
   // the Holiday bank (#208): my pips and what's left under my name, and from 1 November the reminder
   const flText = r => r.querySelector('.hb-n')?.textContent;
@@ -290,6 +313,17 @@ try {
     $('#cal-tab-week').click(); await settle();
     ok($('#cal-tab-week').getAttribute('aria-selected') === 'true' && $('#ooo-week') && !$('#ooo-grid') && A.w.localStorage.getItem('planner.oooview.' + ids[MO]) === 'week', 'Week is a tab, remembered for me');
     const shown = $$('#ooo-week .wk-col').map(c => c.dataset.date);
+    // it opens on the hours picked (#224): 7 AM by default, and follows a new range, a new week and coming back
+    const top = () => $('#ooo-week .wk-scroll').scrollTop;
+    ok(top() === 7 * 40, 'the hour grid opens at 7 AM, not midnight: ' + top());
+    await A.pick($('#wk-from'), '9'); await A.pick($('#wk-to'), '17');
+    ok(top() === 9 * 40, 'picking 9 AM to 5 PM scrolls to 9 AM: ' + top());
+    $('#ooo-week .wk-scroll').scrollTop = 0; $('#cal-next').click(); await settle();
+    ok(top() === 9 * 40, 'a new week lands on the hours again: ' + top());
+    $('#cal-prev').click(); await settle();
+    $('#cal-tab-month').click(); await settle(); $('#cal-tab-week').click(); await settle();
+    ok(top() === 9 * 40, 'and so does coming back to the tab, with the saved range: ' + top());
+    await A.pick($('#wk-from'), '7'); await A.pick($('#wk-to'), '19');
     ok(shown.length === 7 && new Date(shown[0] + 'T00:00:00Z').getUTCDay() === 0, 'it shows seven days from Sunday: ' + $('#cal-month').textContent);
     $('#wk-mode [data-mode="5"]').click(); await settle();
     ok($$('#ooo-week .wk-col').length === 5 && new Date($('#ooo-week .wk-col').dataset.date + 'T00:00:00Z').getUTCDay() === 1, 'Work week shows Monday to Friday');
@@ -435,7 +469,30 @@ try {
 
   // a second person: the PM, live updates both ways (#135)
   const B = await page(PAT, html);
-  B.$('#cal-btn').click(); await settle(); B.$('#cal-next').click(); await settle(); B.$('#cal-next').click(); await settle();
+  B.$('#cal-btn').click(); await settle();
+  // the PM edits planned SP in the plan, with the Capacity tab's checks, and Mo sees it without a reload (#227)
+  {const s = (await piSprints())[0], was = (await api(PAT, 'GET', 'capacity?sprint=' + s.id)).rows.find(r => r.person_id === ids[SAM]).planned_sp;
+    await until(() => B.$('#plan-cap button.plan-cb'), 'the PM\'s plan');
+    const edit = async v => {
+      B.$(`#plan-cap tr[data-cap="${ids[SAM]}"] button.plan-cb`).click(); await settle();
+      const input = B.$('#plan-cap td.editing input');
+      B.commit(input, v); await settle();
+      input.dispatchEvent(new B.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
+    };
+    await edit('1.25');
+    ok(/whole or half numbers/.test(B.$('#toast').textContent), 'a planned SP that isn\'t in halves is refused');
+    await edit('12.5');
+    await until(async () => (await api(PAT, 'GET', 'capacity?sprint=' + s.id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === 12.5, 'the new SP saved');
+    await until(() => B.$(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb b`)?.textContent.startsWith('12.5 →'), 'the PM\'s cell');
+    $('#plan-zoom [data-zoom=pi]').click(); await A.refresh();
+    await until(() => $(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb b`)?.textContent.startsWith('12.5 →'), 'Mo\'s cell');
+    ok(true, 'a planned SP edited in the plan reaches a teammate\'s plan without a reload');
+    await edit(String(was)); $('#plan-zoom [data-zoom=month]').click(); await settle();
+    B.$('#plan-edit').click(); await settle();
+    ok(B.$('#pi-dlg') && B.$('#pi-name').value === (await api(PAT, 'GET', 'pis')).pis[0].name, 'the PM\'s Edit sprints lists the PIs');
+    B.$('#pi-cancel').click(); await settle();
+    B.$('#plan-zoom [data-zoom=month]').click(); await settle()}
+  B.$('#cal-next').click(); await settle(); B.$('#cal-next').click(); await settle();
   ok(B.block(ids[MO], 'Vacation') && B.$$('#ooo-grid tr.can').length === 4, 'the PM sees Mo\'s OOO and can change anyone\'s in the team');
   ok(B.$$('#ooo-grid .hb').length === 4 && B.blockOn(ids[MO], fday)?.querySelector('.tt-seg.holiday'), 'the PM sees everyone\'s Holiday bank, and Mo\'s Holiday day');
   ok(today.slice(5) >= '11-01' ? B.$('#fl-remind')?.textContent.endsWith(`Still to use by Dec 31: Ada Admin (2), Mo Member (2)${samLeft ? `, Sam Member (${samLeft})` : ''}.`) : !B.$('#fl-remind'),

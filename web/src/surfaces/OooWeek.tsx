@@ -6,7 +6,7 @@
 // off opens prefilled), dragging a block moves it (to another day too, for a one-day entry) and its bottom edge changes
 // the end, in 15-minute steps; the server checks who may, as everywhere. The people panel gives each person's time off
 // this week and turns types off; the hours shown are remembered per person. Fed by the same `calendar` data.
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { dayNum, holidays, isoDay, observed, weekday } from '../../../shared/dates';
 import { daysOff, longSpan, minTime, offCount, timeMin, WORK_FROM, WORK_TO, type DaySpec, type DayType } from '../../../shared/timeoff';
 import { DOW, MON } from '../model/core';
@@ -77,8 +77,13 @@ export function OooWeek({ data, days, meId, adder, open }: { data: CalData; days
   const [now, setNow] = useState(() => new Date());
   const scroll = useRef<HTMLDivElement>(null), ov = overridesOf(holidayYears.use());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t) }, []);
-  // Show the hours picked: the grid holds the whole day and scrolls to them.
-  useEffect(() => { if (scroll.current) scroll.current.scrollTop = hrs.from * scroll.current.scrollHeight / 24 }, [hrs.from]);
+  // Show the hours picked: the grid holds the whole day and scrolls to them. The box only exists once
+  // there are days, and a new week or range must land on them again, hence the dependencies.
+  const day0 = days[0];
+  useLayoutEffect(() => {
+    const box = scroll.current, grid = box?.firstElementChild as HTMLElement | null;
+    if (box && grid) box.scrollTop = hrs.from * grid.offsetHeight / 24;
+  }, [hrs.from, hrs.to, days.length, day0]);
   const byId = new Map(data.people.map(p => [p.id, p]));
   const hide = (ids: number[]) => { setHidden(ids); LS.set(K.oooHide(meId), JSON.stringify(ids)) };
   const setShown = (s: Show) => { setShow(s); LS.set(K.oooShow(meId), JSON.stringify(s)) };
@@ -205,6 +210,8 @@ export function OooWeek({ data, days, meId, adder, open }: { data: CalData; days
               {d === data.today ? <span className="wk-now" id="wk-now" style={{ top: `calc(${nowMin / 60} * var(--wk-hour))` }} aria-hidden="true"></span> : null}
             </div>;
           })}
+          {/* Real 1px rules, not a gradient: borders snap to device pixels, so none vanish under zoom. */}
+          <div className="wk-lines" aria-hidden="true">{Array.from({ length: 23 }, (_, i) => <span key={i} style={{ top: `calc(${i + 1} * var(--wk-hour))` }}></span>)}</div>
         </div>
       </div>
     </div>

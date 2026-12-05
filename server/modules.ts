@@ -24,8 +24,8 @@ interface Module {
 
 export const MODULES: Module[] = [
   { id: "calendar", name: "Calendar", description: "OOO, holidays, sprints and capacity, velocity and floating holidays.",
-    paths: ["ooo", "holidays", "sprints", "capacity", "velocity", "floating", "timeoff", "feed"],
-    kinds: ["ooo", "holiday", "sprint", "capacity", "capacity_ack", "cadence", "floating", "holiday_worked", "pto", "pto_settings"],
+    paths: ["ooo", "holidays", "sprints", "pis", "capacity", "velocity", "floating", "timeoff", "feed"],
+    kinds: ["ooo", "holiday", "sprint", "capacity", "capacity_ack", "cadence", "pi", "floating", "holiday_worked", "pto", "pto_settings"],
     options: [
       { id: "half_day_pto", name: "Allow half-day PTO", on: false, legacy: "half_day_pto" },
       { id: "owner_out", name: "Flag tasks whose owner is out", on: true },

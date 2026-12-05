@@ -125,6 +125,13 @@ const STEPS: SeedStep[] = [
       con.query("INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) SELECT id, ?, 'start', ?, '', NULL, ? FROM people WHERE login=? ON CONFLICT DO NOTHING").run(`${y}-01-01`, hours, ts, login);
     con.query("INSERT INTO pto_people(person_id, joined) SELECT id, ? FROM people WHERE login='sam@demo.example' ON CONFLICT DO NOTHING").run(`${y}-03-01`);
   } },
+  // A PI (#227) over Sprints 7 to 10, so the Team tab plans one: two ended, the current one and the next.
+  { key: "pis", run: con => {
+    const team = (con.query("SELECT id FROM teams WHERE name=?").get(DEMO_TEAM) as { id: number } | null)?.id;
+    if (team === undefined) return;
+    const ts = now(), id = Number(con.query("INSERT INTO pis(team_id, name, created, updated) VALUES (?, 'PI 1', ?, ?)").run(team, ts, ts).lastInsertRowid);
+    con.query("UPDATE sprints SET pi_id=? WHERE team_id=? AND name IN ('Sprint 7', 'Sprint 8', 'Sprint 9', 'Sprint 10')").run(id, team);
+  } },
 ];
 
 /** Run the seed steps this database hasn't had yet, in one transaction. Returns the keys it ran. */

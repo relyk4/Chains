@@ -89,6 +89,10 @@
  /* The floating-holiday balance's numbers: muted in light, ink in dark, where muted 12px text recedes (#158). */
  --fl-num:light-dark(var(--mute),var(--ink));
  --cal-who:180px;--cal-who-sm:120px;--cal-day:30px;
+ /* The Team tab's PI plan (#227): the pinned tally column (narrower on a phone), the summary cards' least width, the
+    PI dialog's sprint list, and the PI's title row: dark in both themes, as in the mockup. */
+ --plan-tally:148px;--plan-tally-sm:104px;--plan-card:160px;--plan-list:240px;
+ --plan-head:light-dark(var(--slate-12),var(--slate-6));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
  --cap-num:136px;--cap-min:720px;--cap-flag:300px;
  /* Import's preview (#186): the most its table grows before it scrolls, and the indent of each level of the tree. */
  --imp-h:440px;--imp-ind:20px;

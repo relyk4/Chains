@@ -37,7 +37,7 @@ describe("DemoUsersTest", () => {
       expect(roles.filter((r: string) => r === "pm").length).toBe(1);
       expect(h.demo.people.filter((p: Json) => p.team === "Data platform" && p.role === "member").length).toBe(2);
       expect(h.demo.people.filter((p: Json) => p.team === null).length).toBe(1);
-      expect(h.demo.seeded.map((s: Json) => s.step)).toEqual(["team", "people", "ooo", "sprints", "velocity", "floating", "types", "groups", "pto"]);
+      expect(h.demo.seeded.map((s: Json) => s.step)).toEqual(["team", "people", "ooo", "sprints", "velocity", "floating", "types", "groups", "pto", "pis"]);
     },
 
     async test_each_person_is_recorded_under_their_own_name() {

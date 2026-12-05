@@ -26,6 +26,10 @@ import { OooMonth, whoColor } from './OooMonth';
 import { OooYear } from './OooYear';
 import { OooWeek, useWeekDays } from './OooWeek';
 import { dayName, daysFrom, daysLabel, hours, TypeLegend, TypeSegs, TYPE_NAME, usesText } from './oooTypes';
+import { planOf } from '../model/plan';
+import { planPick, showPlan } from '../state/plan';
+import { sprints } from '../state/sprints';
+import { PiDialog, PlanNav, PlanView, ZoomPick } from './Plan';
 
 const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const short = (s: string) => SHORT.format(new Date(s + 'T00:00:00Z'));
@@ -51,10 +55,10 @@ export function DragHint() {
 export interface Form { person: number; start: string; end: string; entry: OooEntry | null; days?: DaySpec[] }
 
 export function Ooo() {
-  const data = calendar.use(), pick = calPick.use(), ps = people.use();
+  const data = calendar.use(), pick = calPick.use(), ps = people.use(), list = sprints.use(), pp = planPick.use();
   // The week's first day picked, else today in this month (a phone starts there), else the 1st.
   const start = pick.view === 'week' && pick.month ? pick.week || (data?.today.startsWith(pick.month) ? data.today : pick.month + '-01') : '', wk = useWeekDays(ps?.me.id ?? 0, start);
-  const [form, setForm] = useState<Form | null>(null), [holOpen, setHolOpen] = useState(false), [subOpen, setSubOpen] = useState(false);
+  const [form, setForm] = useState<Form | null>(null), [holOpen, setHolOpen] = useState(false), [subOpen, setSubOpen] = useState(false), [piOpen, setPiOpen] = useState(false);
   const [drag, setDrag] = useState<{ person: number; a: string; b: string } | null>(null);
   // A drag ends wherever the button is let go, so the form opens from a window listener.
   useEffect(() => {
@@ -66,22 +70,34 @@ export function Ooo() {
   if (!data || !ps) return <p className="muted">Loading the calendar…</p>;
   const mine = data.people.filter(p => p.can_edit), me = ps.me;
   const teams = me.role === 'admin' ? ps.teams : [];
-  const add = () => { const own = mine.find(p => p.id === me.id) ?? mine[0]!; const d = pick.month === data.today.slice(0, 7) ? data.today : pick.month + '-01'; setForm({ person: own.id, start: d, end: d, entry: null }) };
+  // The Team tab plans a PI or a sprint (#227); Month zoom, or a team with no sprints, is the month grid.
+  const isTeam = pick.view === 'team', plan = isTeam && list ? planOf(list.sprints, list.pis, pp, data.today) : null;
+  const ready = plan && data.from === plan.from && data.to === plan.to;
+  const add = () => {
+    const own = mine.find(p => p.id === me.id) ?? mine[0]!;
+    const d = plan ? (data.today >= plan.from && data.today <= plan.to ? data.today : plan.from) : pick.month === data.today.slice(0, 7) ? data.today : pick.month + '-01';
+    setForm({ person: own.id, start: d, end: d, entry: null });
+  };
   const adder = (mine.find(p => p.id === me.id) ?? mine[0])?.id ?? null;
   const isWeek = pick.view === 'week', isYear = pick.view === 'year', step = (n: number) => isoDay(dayNum(wk.days[0] ?? start)! + n);
   const todayWk = wk.step === 7 ? sundayOf(data.today) : data.today;
   return <section className="ooo" aria-label="Out of office">
-    <div className="cal-bar" role="toolbar" aria-label={isWeek ? 'Week' : isYear ? 'Year' : 'Month'}>
+    <div className="cal-bar" role="toolbar" aria-label={plan ? (plan.zoom === 'pi' ? 'PI' : 'Sprint') : isWeek ? 'Week' : isYear ? 'Year' : 'Month'}>
+      {plan && list ? <PlanNav list={list} plan={plan} today={data.today} /> : <>
       <IconButton icon="chev-left" className="quiet" id="cal-prev" label={isWeek ? 'Previous week' : isYear ? 'Previous year' : 'Previous month'} onClick={() => showCal(isWeek ? { week: step(-wk.step) } : { month: addMonth(pick.month, isYear ? -12 : -1) })} />
       <h3 className="cal-month" id="cal-month" aria-live="polite">{isWeek ? weekLabel(wk.days) : isYear ? pick.month.slice(0, 4) : monthLabel(pick.month)}</h3>
       <IconButton icon="chev-right" className="quiet" id="cal-next" label={isWeek ? 'Next week' : isYear ? 'Next year' : 'Next month'} onClick={() => showCal(isWeek ? { week: step(wk.step) } : { month: addMonth(pick.month, isYear ? 12 : 1) })} />
       <button className="btn sm" id="cal-today" disabled={isWeek ? (wk.step === 7 ? sundayOf(wk.days[0] ?? data.today) === sundayOf(data.today) : wk.days.includes(data.today)) : isYear ? pick.month.slice(0, 4) === data.today.slice(0, 4) : pick.month === data.today.slice(0, 7)} onClick={() => showCal(isWeek ? { week: todayWk } : { month: data.today.slice(0, 7) })}>Today</button>
+      </>}
       {isWeek && wk.step === 7 ? <Segmented id="wk-mode" aria-label="Days" attr="data-mode" value={wk.mode} onPick={wk.setMode} choices={[{ v: '7', label: '7 days', tip: 'Sunday to Saturday' }, { v: '5', label: 'Work week', tip: 'Monday to Friday' }]} /> : null}
+      {isTeam && list?.sprints.length ? <ZoomPick value={plan?.zoom ?? 'month'} onPick={z => showPlan({ zoom: z })} /> : null}
       {teams.length > 1 ? <Select id="cal-team" className="cal-team" aria-label="Team" value={String(data.team_id ?? '')} onChange={v => showCal({ team: v ? +v : null })}
         options={[...(me.team_id === null ? [{ v: '', l: 'Just me' }] : []), ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /> : null}
       <span className="grow"></span>
+      {plan ? <button className="btn" id="plan-wk" aria-pressed={pp.weekends} onClick={() => showPlan({ weekends: !pp.weekends })}><Ico n="calendar" />Show weekends</button> : null}
       <button className="btn" id="feed-btn" onClick={() => setSubOpen(true)}><Ico n="link" />Subscribe</button>
       <button className="btn" id="hol-btn" onClick={() => setHolOpen(true)}><Ico n="flag" />Holidays</button>
+      {isTeam && list?.can_edit && list.team_id !== null ? <button className="btn" id="plan-edit" onClick={() => setPiOpen(true)}><Ico n="pencil" />Edit sprints…</button> : null}
       <button className="btn pri" id="ooo-add" disabled={!mine.length} onClick={add}><Ico n="plus" />Add time off</button>
     </div>
     {me.team_id === null && data.team_id === null ? <p className="hint" id="ooo-noteam">You are not on a team yet, so only your own days show. Ask your PM to add you to a team.</p> : null}
@@ -91,11 +107,13 @@ export function Ooo() {
       ? <OooWeek data={data} days={wk.days} meId={me.id} adder={adder} open={setForm} />
       : isYear ? <OooYear data={data} year={+pick.month.slice(0, 4)} meId={me.id} />
       : pick.view === 'month' ? <OooMonth data={data} month={pick.month} meId={me.id} adder={adder} drag={drag} setDrag={setDrag} open={setForm} />
+      : plan && list ? (ready ? <PlanView data={data} list={list} plan={plan} weekends={pp.weekends} drag={drag} setDrag={setDrag} open={setForm} meId={me.id} /> : <p className="muted">Loading the plan…</p>)
       : <Grid data={data} month={pick.month} drag={drag} setDrag={setDrag} open={setForm} meId={me.id} />}</div>
     {isYear ? null : <TypeLegend extra={pick.view === 'team' ? <span><span className="hb-pips" aria-hidden="true"><i className="hb-p fed"></i><i className="hb-p other"></i><i className="hb-p left"></i></span>Holiday bank: federal booked, Holiday on other days, left</span> : null} />}
     {form ? <OooForm key={form.entry?.id ?? 'new'} form={form} people={mine} data={data} onClose={() => setForm(null)} /> : null}
     {subOpen ? <SubscribeDialog onClose={() => setSubOpen(false)} /> : null}
     {holOpen ? <HolidaysDialog year={+pick.month.slice(0, 4)} onClose={() => setHolOpen(false)} /> : null}
+    {piOpen && list ? <PiDialog list={list} onClose={() => setPiOpen(false)} /> : null}
   </section>;
 }
 
@@ -155,7 +173,12 @@ function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month
   </div>;
 }
 
-function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setDrag, open }: {
+/** Days off from `lo` to `hi` (#209): PTO and Holiday working days, and federal holidays they didn't work. */
+export const daysOff = (ooo: readonly OooEntry[], fed: ReadonlySet<string>, worked: ReadonlySet<string>, lo: string, hi: string) =>
+  offCount(ooo.flatMap(o => o.days.filter(x => x.day >= lo && x.day <= hi))) + [...fed].filter(d => d >= lo && d <= hi && !worked.has(d)).length;
+
+/** One person's row of the Team grid; `days` may skip some (the PI plan hides weekends, #227). */
+export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setDrag, open }: {
   p: CalPerson; you: boolean; bank: Bank | undefined; days: number[]; cls: (n: number) => string | undefined; hol: ReadonlyMap<string, string>; fed: ReadonlySet<string>; worked: ReadonlySet<string>; ooo: OooEntry[]; drag: { a: string; b: string } | null;
   setDrag: (d: { person: number; a: string; b: string } | null) => void; open: (f: Form) => void;
 }) {
@@ -167,19 +190,21 @@ function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setDrag, op
   const pv = oooDrag.use(), shown = withDrag(ooo, pv, p.id);
   const whose = you ? 'your' : `${p.name}'s`;
   const cells = [];
-  // Days off this month (#209): PTO and Holiday working days, and federal holidays they didn't work.
-  const inMonth = (d: string) => d >= isoDay(days[0]!) && d <= isoDay(days[days.length - 1]!);
-  const off = offCount(ooo.flatMap(o => o.days.filter(x => inMonth(x.day)))) + [...fed].filter(d => inMonth(d) && !worked.has(d)).length;
+  const off = daysOff(ooo, fed, worked, isoDay(days[0]!), isoDay(days[days.length - 1]!));
+  // Hidden days (weekends in the plan) leave gaps: a block spans the shown columns its days cover.
+  const gaps = days[days.length - 1]! - days[0]! + 1 !== days.length;
   // A block sits over its days' cells, which keep their own shading: weekends and holidays inside it stay as they are.
   let under = 0;
   for (let i = 0; i < days.length; i++) {
     const n = days[i]!, d = isoDay(n), o = shown.find(x => x.start <= d && x.end >= d);
     if (n <= under) { cells.push(<td key={n} className={cls(n)} data-date={d} data-tip={hol.get(d)}></td>); continue }
     if (o) {
-      const last = Math.min(dayNum(o.end)!, days[days.length - 1]!), span = last - n + 1, real = ooo.find(x => x.id === o.id) ?? pv!.o;
+      let j = i;
+      while (j + 1 < days.length && days[j + 1]! <= dayNum(o.end)!) j++;
+      const last = days[j]!, span = j - i + 1, real = ooo.find(x => x.id === o.id) ?? pv!.o;
       const lbl = `${p.name}: ${o.note ? o.note + ', ' : ''}${dayRange(o.start, o.end)}. ${daysLabel(o.days)}`;
       // PTO and Holiday days are solid blocks, OOO a clock pill (#207); the note shows on the first block.
-      const txt = <TypeSegs days={o.days} lo={n} hi={last} label={o.note} time={false} />;
+      const txt = <TypeSegs days={o.days} lo={n} hi={last} label={o.note} time={false} at={gaps ? k => days.indexOf(k, i) - i : undefined} />;
       const cl = (o.days.length ? '' : ' none') + (pv?.id === o.id ? (pv.bad ? ' dragging bad' : ' dragging') : '');
       const style = { gridTemplateColumns: `repeat(${span}, 1fr)`, '--span': span } as CSSProperties;
       cells.push(<td key={n} className={'ooo-c' + (cls(n) ? ' ' + cls(n) : '')} data-date={d}>

@@ -4,7 +4,7 @@
 // (#106): the PM accepts the available number, edits the plan, or keeps it anyway. PMs and admins add, change and delete sprints, set SP (in halves)
 // and copy the planned SP from the sprint before; members see the same table read only. The server decides who may
 // change what (`can_edit`) and checks it.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { dayNum, holidayDates, isoDay, weekday, workdays } from '../../../shared/dates';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
@@ -105,7 +105,6 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
   const s = t.sprint, edit = t.can_edit, rate = t.sp_per_day;
   // Suggestions show only while asked for; nothing changes until the PM uses one or all.
   const [sug, setSug] = useState(false);
-  const fail = (e: Error) => toast(e.message);
   const pending = sug ? t.rows.flatMap(r => { const x = suggestion(r, rate); return x && x.sp !== r.planned_sp ? [{ r, sp: x.sp }] : [] }) : [];
   const useAll = () => { setSug(false); Promise.all(pending.map(x => setSp(s, x.r, 'planned_sp', x.sp))).catch(fail) };
   return <div className="cap-box">
@@ -142,28 +141,36 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
   </div>;
 }
 
+const fail = (e: Error) => toast(e.message);
+
+/** Take a typed SP for one person (the Capacity tab and the Team tab's plan, #227): blank clears it; else whole or
+ * half numbers, 0 or more. Lowering a flagged plan is Edit: the full SP stays what available is counted from. */
+export function commitSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: string) {
+  const n = v.trim() === '' ? null : Number(v);
+  if (n !== null && (!Number.isFinite(n) || n < 0 || !Number.isInteger(n * 2))) { toast('Story points are whole or half numbers, 0 or more.'); return }
+  if (n !== r[k]) setSp(s, r, k, n, k === 'planned_sp' && r.flag !== '' && n !== null && n < r.planned_sp!).catch(fail);
+}
+
+/** A flag's Accept and Keep anyway (or Kept · undo) (#106); `edit` goes between them. */
+export function FlagActs({ s, r, edit }: { s: Sprint; r: CapRow; edit?: ReactNode }) {
+  return <span className="cap-acts">
+    <button className="btn sm" data-act="accept" aria-label={`Accept ${r.available_sp} SP for ${r.name}`} onClick={() => setSp(s, r, 'planned_sp', r.available_sp, true).catch(fail)}><Ico n="check" />Accept</button>
+    {edit}
+    {r.flag === 'open' ? <button className="btn sm quiet" data-act="keep" aria-label={`Keep ${r.planned_sp} SP for ${r.name} anyway`} onClick={() => keepAnyway(s, r, true).catch(fail)}><Ico n="flag" />Keep anyway</button>
+      : <button className="btn sm quiet" data-act="unkeep" aria-label={`Flag ${r.name} again`} onClick={() => keepAnyway(s, r, false).catch(fail)}><Ico n="undo" />Kept · undo</button>}
+  </span>;
+}
+
 function Row({ s, r, edit, sug }: { s: Sprint; r: CapRow; edit: boolean; sug: { sp: number; why: string } | null }) {
-  const fail = (e: Error) => toast(e.message);
-  const field = (k: 'planned_sp' | 'completed_sp', label: string) => {
-    if (!edit) return sp(r[k]);
-    const commit = (v: string) => {
-      const n = v.trim() === '' ? null : Number(v);
-      if (n !== null && (!Number.isFinite(n) || n < 0 || !Number.isInteger(n * 2))) { toast('Story points are whole or half numbers, 0 or more.'); return }
-      // Lowering a flagged plan is Edit: the full SP stays what available is counted from.
-      if (n !== r[k]) setSp(s, r, k, n, k === 'planned_sp' && r.flag !== '' && n !== null && n < r.planned_sp!).catch(fail);
-    };
-    return <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={999} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} onCommit={commit} />;
-  };
+  const field = (k: 'planned_sp' | 'completed_sp', label: string) => edit
+    ? <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={999} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} onCommit={v => commitSp(s, r, k, v)} />
+    : sp(r[k]);
   const days = `${r.ooo_days} ${r.ooo_days === 1 ? 'day' : 'days'} off`;
   const av = r.flag === '' ? sp(r.available_sp)
     : <div className="cap-flag">
       <Tip tip={`${r.planned_sp} SP planned, ${r.available_sp} available after ${days}`}><span className="cap-flag-t" tabIndex={0}>{r.available_sp} available<span className="cap-flag-d">{days}</span></span></Tip>
-      {edit ? <span className="cap-acts">
-        <button className="btn sm" data-act="accept" aria-label={`Accept ${r.available_sp} SP for ${r.name}`} onClick={() => setSp(s, r, 'planned_sp', r.available_sp, true).catch(fail)}><Ico n="check" />Accept</button>
-        <button className="btn sm quiet" data-act="edit" aria-label={`Edit ${r.name}'s planned SP`} onClick={e => (e.currentTarget.closest('tr')?.querySelector('input[data-k=planned_sp]') as HTMLInputElement | null)?.select()}><Ico n="pencil" />Edit</button>
-        {r.flag === 'open' ? <button className="btn sm quiet" data-act="keep" aria-label={`Keep ${r.planned_sp} SP for ${r.name} anyway`} onClick={() => keepAnyway(s, r, true).catch(fail)}><Ico n="flag" />Keep anyway</button>
-          : <button className="btn sm quiet" data-act="unkeep" aria-label={`Flag ${r.name} again`} onClick={() => keepAnyway(s, r, false).catch(fail)}><Ico n="undo" />Kept · undo</button>}
-      </span> : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
+      {edit ? <FlagActs s={s} r={r} edit={<button className="btn sm quiet" data-act="edit" aria-label={`Edit ${r.name}'s planned SP`} onClick={e => (e.currentTarget.closest('tr')?.querySelector('input[data-k=planned_sp]') as HTMLInputElement | null)?.select()}><Ico n="pencil" />Edit</button>} />
+        : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
     </div>;
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
     <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <span className="cap-chip"><Ico n="flag" />Short</span> : null}</th>

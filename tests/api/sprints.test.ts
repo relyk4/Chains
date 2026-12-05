@@ -26,7 +26,7 @@ describe("SprintsTest", () => {
       expect(t.rows.every((x: Json) => x.planned_sp > 0 && x.completed_sp !== null)).toBe(true);
       expect((await as(PAT, "GET", "/api/sprints")).can_edit).toBe(true);
       // someone with no team has no sprints
-      expect(await as(NIA, "GET", "/api/sprints")).toEqual({ team_id: null, can_edit: false, cadence: null, sprints: [] });
+      expect(await as(NIA, "GET", "/api/sprints")).toEqual({ team_id: null, can_edit: false, cadence: null, sprints: [], pis: [] });
     },
 
     async test_2_a_pm_adds_sprints_that_show_their_working_days() {

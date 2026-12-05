@@ -376,6 +376,20 @@ those semantics.
   from `GET /api/velocity` (`can(me, "team", …)`), loaded with the sprints
   only when `can_edit`. Completed SP is `capacity.completed_sp`, so it
   shares that row's `ext_id` for a tracker.
+- **PIs and the Team tab's plan** (#227, decision 90; `server/pis.ts`,
+  `model/plan.ts`, `state/plan.ts`, `surfaces/Plan.tsx`): `pis(id, team_id,
+  name, ext_id, ip_sprint_id, rev)` and a nullable `sprints.pi_id`. A PI's
+  sprints must follow each other; one taken from another PI moves (both are
+  logged as `KINDS.pi`); deleting a PI keeps its sprints. `/api/sprints`
+  adds `pis` and each sprint's `pi_id`. `GET /api/pis/{id}/capacity` returns
+  `sprintTable()` for each of its sprints, filtered for members as
+  `/api/capacity` is, so the Team tab and the Capacity tab show the same
+  numbers. `planOf()` picks the PI (the current or next one) or the sprint;
+  `state/plan.ts` sets `calPick.span` so `/api/ooo` loads that range, and
+  reloads the tables whenever the sprints do. The plan is one table: the
+  bands and the Team grid's `Row`s (columns may skip weekends, so a block
+  spans the columns its days cover), then a `tbody` of capacity cells whose
+  `colSpan` is the sprint's column count.
 - **Team data in export and restore** (#136, decision 70;
   `server/teamdata.ts`): `exportTeamData()` writes `team_data` (`format`
   1) into an admin's `/api/export`, every record naming the others by what

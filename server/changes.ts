@@ -135,6 +135,15 @@ const KINDS: Record<string, Kind> = {
     if (!a) return `${who} stopped repeating sprints`;
     return `${who} set ${String(a.weeks)}-week sprints from ${span({ start: a.first, end: a.first })}, named ${String(a.pattern)}, ${String(a.ahead)} ahead`;
   } },
+  // "Pat added PI 2027.1"; "Pat renamed PI 1 to PI 2027.1"; "Pat changed PI 2027.1's sprints"
+  pi: { directory: false, describe: (who, b, a) => {
+    if (!b) return `${who} added ${String(a!.name)}`;
+    if (!a) return `${who} deleted ${String(b.name)}`;
+    const parts: string[] = [];
+    if (a.name !== b.name) parts.push(`renamed ${String(b.name)} to ${String(a.name)}`);
+    if (JSON.stringify(a.sprint_ids) !== JSON.stringify(b.sprint_ids) || a.ip_sprint_id !== b.ip_sprint_id) parts.push(`changed ${String(a.name)}'s sprints`);
+    return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
+  } },
   // "Pat set Mo's planned SP in Sprint 14 from 8 to 10"
   capacity: { directory: false, describe: (who, b, a) => {
     const r = (a ?? b)!, sp = (v: unknown) => (typeof v === "number" ? String(v) : "none");

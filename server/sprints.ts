@@ -17,6 +17,7 @@ import { dayWeight } from "../shared/timeoff";
 import { perDay } from "../shared/capacity";
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor, type Cadence } from "../shared/cadence";
 import { dateArg, err, type Reply } from "./routes";
+import { teamPis } from "./pis";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
 export const SPRINTS_SCHEMA = `
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS sprint_cadence_skip(
   team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, start TEXT NOT NULL, PRIMARY KEY(team_id, start));
 `;
 
-export interface SprintRow { id: number; team_id: number; name: string; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null }
+export interface SprintRow { id: number; team_id: number; name: string; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null; pi_id: number | null }
 interface CadenceRow extends Cadence { team_id: number; updated_by: number | null; updated: number; rev: number }
 interface CapRow { sprint_id: number; person_id: number; planned_sp: number | null; base_sp: number | null; completed_sp: number | null; synced_sp: number | null; ext_id: string | null; updated_by: number | null; updated: number; rev: number }
 
@@ -58,7 +59,7 @@ export const capRow = (con: Database, s: number, p: number) => con.query("SELECT
 /** The sprint's working days: Mon–Fri minus the team's holidays. */
 const sprintDays = (con: Database, s: SprintRow) => workdays(s.start, s.end, teamHolidays(con, s.start, s.end));
 const sprintJson = (con: Database, s: SprintRow): Dict =>
-  ({ id: s.id, team_id: s.team_id, name: s.name, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null });
+  ({ id: s.id, team_id: s.team_id, name: s.name, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id });
 // What the change log keeps.
 export const sprintRec = (s: SprintRow): Dict => ({ id: s.id, team_id: s.team_id, name: s.name, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev });
 const capRec = (s: SprintRow, p: Person, c: CapRow | null): Dict =>
@@ -132,7 +133,7 @@ function capacityFlag(planned: number | null, full: number | null, ooo: number, 
 
 /** One sprint's capacity table: a row per person with their SP, their OOO working days in it and the flag from
  * capacityFlag(), and the totals. */
-function sprintTable(con: Database, s: SprintRow): Dict {
+export function sprintTable(con: Database, s: SprintRow): Dict {
   const ps = sprintPeople(con, s), ended = s.end < today(CFG.timezone);
   const caps = new Map((con.query("SELECT * FROM capacity WHERE sprint_id=?").all(s.id) as CapRow[]).map(c => [c.person_id, c]));
   const acks = new Map((con.query("SELECT person_id, ack_ooo_days FROM capacity_ack WHERE sprint_id=?").all(s.id) as { person_id: number; ack_ooo_days: number }[]).map(a => [a.person_id, a.ack_ooo_days]));
@@ -175,7 +176,7 @@ export function availableIn(con: Database, person: Person, from: string, to: str
 }
 
 /** The team a request names (?team= or team_id), else the asker's own. */
-function teamArg(v: unknown, me: Person): number | null | Reply {
+export function teamArg(v: unknown, me: Person): number | null | Reply {
   if (v === undefined || v === "") return me.team_id;
   const t = Number(v);
   return Number.isInteger(t) ? t : err(400, "team must be a team id");
@@ -332,7 +333,7 @@ const cadenceRec = (c: CadenceRow): Dict => ({ team_id: c.team_id, weeks: c.week
 function sprintList(con: Database, me: Person, team: number | null): Dict {
   const c = team === null ? null : cadenceRow(con, team);
   return { team_id: team, can_edit: team !== null && can(me, "team", { team_id: team }), cadence: c && cadenceRec(c),
-    sprints: (team === null ? [] : teamSprints(con, team)).map(s => withTotals(con, s)) };
+    sprints: (team === null ? [] : teamSprints(con, team)).map(s => withTotals(con, s)), pis: team === null ? [] : teamPis(con, team) };
 }
 
 /** Remember that a repeating sprint's slot is taken (it was deleted or edited), so the cadence doesn't make it again. */

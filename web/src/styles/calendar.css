@@ -354,7 +354,9 @@
 .wk-grid{position:relative;height:calc(24 * var(--wk-hour))}
 .wk-gut{position:relative;grid-column:1}
 .wk-gut span{position:absolute;right:var(--s2);transform:translateY(-50%);color:var(--mute);font-size:var(--t-xs)}
-.wk-col{position:relative;grid-row:1;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--wk-hour) - 1px),var(--line) calc(var(--wk-hour) - 1px) var(--wk-hour))}
+.wk-col{position:relative;grid-row:1;border-left:1px solid var(--line)}
+.wk-lines{position:relative;grid-column:2 / -1;grid-row:1;pointer-events:none}
+.wk-lines span{position:absolute;inset-inline:0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
 .wk-col.wkend{background-color:var(--cal-wk)}
 .wk-col.can{cursor:crosshair}
 .wk-work{position:absolute;inset-inline:0;background:color-mix(in srgb,var(--accent) 6%,transparent);pointer-events:none}
@@ -492,3 +494,57 @@
 .oy-sw.hol{border:0;border-bottom:3px solid var(--cal-holink);border-radius:0}
 .oy-sw.tdy{border:2px solid var(--accent)}
 @media(max-width:600px){.oy-cal{grid-template-columns:minmax(0,1fr)}.oy-d{aspect-ratio:auto;height:var(--ctl-xs)}}
+
+/* The Team tab as PI planning (#227): the summary strip, then one table that scrolls sideways as one: the PI and
+   sprint bands, the Team grid's rows on weekday columns, and the capacity rows whose cells span each sprint's
+   columns. Names stay pinned on the left and the totals column on the right. */
+.plan-meta{color:var(--mute);font-size:var(--t-sm)}
+.plan-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--plan-card),1fr));gap:var(--s2);margin-bottom:var(--s3)}
+.plan-card{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
+.plan-card b{font-size:var(--t-xl);font-variant-numeric:tabular-nums}
+.plan-card span{color:var(--mute);font-size:var(--t-sm)}
+.plan-card.bad{border-color:var(--late)}
+.plan-card.bad b{color:var(--late)}
+.plan-g{min-width:calc(var(--cal-who) + var(--plan-n) * var(--cal-day) + var(--plan-tally))}
+.plan-g .ooo-off{position:sticky;right:0;z-index:1;width:var(--plan-tally);background:var(--bg);border-left:1px solid var(--hair)}
+.plan-g thead .ooo-off{text-align:center}
+.plan-g thead .plan-r1>*{background:var(--plan-head);color:var(--plan-head-ink);font-weight:var(--w-bold);text-align:left;padding:var(--s1) var(--s3)}
+.plan-g thead .plan-r1 .plan-tot{text-align:center}
+@media(max-width:600px){.plan-g{--plan-tally:var(--plan-tally-sm)}}
+.plan-g thead .plan-sub{font-weight:var(--w-regular)}
+.plan-g thead .plan-band:not(.pi){padding:var(--s1) var(--s2);background:var(--accent-soft);color:var(--ink);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-band.ip{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--mute) 22%,transparent) 0 1px,transparent 1px 6px) var(--pane)}
+.plan-g thead .plan-band.gap{background:var(--cal-wk)}
+.plan-bn{display:block;font-weight:var(--w-bold)}
+.plan-bd{display:block;color:var(--mute)}
+/* Where each sprint starts, down the whole table. */
+.plan-g .sps{box-shadow:inset 2px 0 var(--mute)}
+.plan-cap tr>*{height:auto}
+.plan-cap .plan-caph>*{padding:var(--s1) var(--s2);background:var(--pane);color:var(--mute);font-size:var(--t-xs);text-align:center;border-top:2px solid var(--line)}
+.plan-cap .plan-caph .ooo-who{color:var(--ink);font-size:var(--t-sm);text-align:left}
+.plan-cap .plan-caph .ooo-off{background:var(--pane)}
+.plan-c{text-align:center;font-variant-numeric:tabular-nums}
+.plan-c.flag{background:var(--late-soft);color:var(--late)}
+.plan-c.kept{color:var(--mute)}
+.plan-cb{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--s1) var(--s2);width:100%;min-height:var(--ctl);margin:0;padding:var(--s1) var(--s2);border:0;background:none;color:inherit;font:inherit}
+button.plan-cb{cursor:pointer}
+button.plan-cb:hover{background:var(--hover)}
+.plan-fl{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.plan-c.editing{padding:var(--s1) var(--s2)}
+.plan-c.editing .cap-n{width:var(--cap-num);min-width:0;margin:0 auto}
+.plan-c.editing .cap-n>input{text-align:center}
+.plan-c.editing .cap-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1);margin-top:var(--s1)}
+.plan-g td.plan-tally{padding:var(--s1) var(--s2);text-align:left}
+.plan-tn{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);font-variant-numeric:tabular-nums}
+.plan-d{color:var(--mute);font-size:var(--t-xs)}
+.plan-d.bad{color:var(--late)}
+.plan-bar{display:block;height:var(--s1);margin-top:var(--s1);border-radius:var(--r-full);background:var(--hair);overflow:hidden}
+.plan-bar>i{display:block;height:100%;background:var(--accent)}
+.plan-team>*{background:var(--pane)}
+.plan-g .plan-team .ooo-off{background:var(--pane)}
+.plan-tc{padding:var(--s1) var(--s2);text-align:center}
+.plan-tc .plan-tn{justify-content:center}
+.plan-v{display:block;color:var(--mute);font-size:var(--t-xs)}
+.plan-key{margin-top:var(--s2)}
+.pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
+.pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}

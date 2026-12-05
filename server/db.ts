@@ -11,6 +11,7 @@ import { TIMEOFF_SCHEMA } from "./timeoff";
 import { PEOPLE_SCHEMA } from "./people";
 import { SETTINGS_SCHEMA } from "./bank";
 import { SPRINTS_SCHEMA } from "./sprints";
+import { PIS_SCHEMA } from "./pis";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -153,6 +154,7 @@ export function initDb(): boolean {
     c.run(HOLIDAYS_SCHEMA);
     c.run(TIMEOFF_SCHEMA);
     c.run(SPRINTS_SCHEMA);
+    c.run(PIS_SCHEMA);
     c.run(SETTINGS_SCHEMA);
     c.run(FEED_SCHEMA);
     hashOldTokens(c);
@@ -169,6 +171,8 @@ export function initDb(): boolean {
     addColumn(c, "capacity", "base_sp", "REAL");
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
+    // The PI a sprint belongs to (#227); null: none.
+    addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A person's default capacity in percent (#204); null is 100.
     addColumn(c, "people", "capacity_pct", "INTEGER");
     // Floating holidays (#149): an OOO entry's type, and a person's own allowance (null: everyone's).

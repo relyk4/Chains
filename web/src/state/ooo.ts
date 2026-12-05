@@ -42,8 +42,8 @@ export type CalView = 'team' | 'week' | 'month' | 'year' | 'timeoff' | 'cap';
 export const CAL_VIEWS: readonly CalView[] = ['team', 'week', 'month', 'year', 'timeoff', 'cap'];
 /** The month shown (YYYY-MM; '' until the server says what today is), the Week view's first day shown (YYYY-MM-DD;
  * '' for the week of the month's first day, or today's in this month), the tab, and, for an admin, the team picked;
- * undefined: their own. */
-export const calPick = cell<{ month: string; week: string; view: CalView; team?: number | null }>({ month: '', week: '', view: 'team' });
+ * undefined: their own. span: the PI or sprint the Team tab plans (#227), loaded instead of the month. */
+export const calPick = cell<{ month: string; week: string; view: CalView; team?: number | null; span?: { from: string; to: string } }>({ month: '', week: '', view: 'team' });
 export const calendar = cell<CalData | null>(null);
 
 const monthEnd = (m: string) => `${m}-${String(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}`;
@@ -77,8 +77,8 @@ export async function loadOoo(): Promise<void> {
   // The Month view loads its first and last weeks too; the Week view two weeks from the Sunday, as a phone's three
   // days may run past Saturday; the Year view the whole year. The banks are the year shown.
   const wk = pick.view === 'week' ? weekStart(pick, calendar.get()?.today ?? serverToday) : '';
-  const [from, to] = pick.view === 'year' ? [`${month.slice(0, 4)}-01-01`, `${month.slice(0, 4)}-12-31`] : pick.view === 'month' ? monthWeeks(month) : wk ? [sundayOf(wk), isoDay(dayNum(sundayOf(wk))! + 13)] : [`${month}-01`, monthEnd(month)];
-  const r = await api<CalData>('GET', `/api/ooo?from=${from}&to=${to}&year=${(wk || month).slice(0, 4)}${t}`);
+  const [from, to] = pick.view === 'team' && pick.span ? [pick.span.from, pick.span.to] : pick.view === 'year' ? [`${month.slice(0, 4)}-01-01`, `${month.slice(0, 4)}-12-31`] : pick.view === 'month' ? monthWeeks(month) : wk ? [sundayOf(wk), isoDay(dayNum(sundayOf(wk))! + 13)] : [`${month}-01`, monthEnd(month)];
+  const r = await api<CalData>('GET', `/api/ooo?from=${from}&to=${to}&year=${(pick.view === 'team' && pick.span ? from : wk || month).slice(0, 4)}${t}`);
   if (n === asked) calendar.set(r);
 }
 const reload = () => { loadOoo().catch((e: Error) => toast('Couldn\'t load the calendar: ' + e.message)) };

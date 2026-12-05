@@ -56,13 +56,14 @@ export function runs(days: readonly DaySpec[], lo: number, hi: number): Run[] {
 
 /** The pieces of one block from day number `lo` (its first visible day, column 1) to `hi`. `label`: what the first
  * whole-day run says after its tag (a note); `lead`: what every piece shows first (a person's dot and name); `time`:
- * OOO pills show their time ("1–3:30"), else only a clock. */
-export function TypeSegs({ days, lo, hi, label, time, lead }: { days: readonly DaySpec[]; lo: number; hi: number; label?: string; time: boolean; lead?: ReactNode }) {
+ * OOO pills show their time ("1–3:30"), else only a clock. `at`: the column (from 0) a day number is in, when some
+ * days between are hidden (#227). */
+export function TypeSegs({ days, lo, hi, label, time, lead, at = n => n - lo }: { days: readonly DaySpec[]; lo: number; hi: number; label?: string; time: boolean; lead?: ReactNode; at?: (n: number) => number }) {
   const rs = runs(days, lo, hi), first = rs.findIndex(r => r.type !== 'ooo');
   // An entry with no working days here (a weekend, a holiday) still names itself.
   if (!rs.length) return <span className="tt-seg none" style={{ gridColumn: '1 / -1' }}>{lead}{label ? <span className="tt-l">{(lead ? '· ' : '') + label}</span> : null}</span>;
   return <>{rs.map((r, i) => {
-    const col = { gridColumn: `${r.s - lo + 1} / ${r.e - lo + 2}` };
+    const col = { gridColumn: `${at(r.s) + 1} / ${at(r.e) + 2}` };
     if (r.type === 'ooo') {
       return <span key={r.s} className={'tt-seg ooo' + (time ? '' : ' dot')} style={col} data-type="ooo">
         <Ico n="clock" />{time ? <span className="tt-t">{lead}{shortSpan(r.from!, r.to!)}</span> : null}</span>;
