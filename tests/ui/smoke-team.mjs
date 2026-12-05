@@ -781,13 +781,14 @@ try {
     const P = await page(MO, html), Q = await page(NIA, html);
     ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
     P.$('#pk-btn').click(); await settle();
-    ok(P.$('#pk-none') && P.$('#pk-new').disabled, 'it lists no sessions yet, and New session needs a name');
+    ok(P.$('#pk-none') && !P.$('#pk-new').disabled && P.$('#pk-name').placeholder.startsWith('Estimating, '), 'it lists no sessions yet, and Start needs no name (one is made up)');
     P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-new').click(); await until(() => P.$('#pk-ttl'), 'the new session');
+    ok(P.$('#pk-add-empty') && P.$('#pk-quick'), 'an empty session offers Add stories and Just vote');
     P.$('#pk-add').click(); await settle();
     await P.pick(P.$('#pk-plan'), pl.id); await until(() => P.$('#pk-tasks'), 'the plan\'s tasks');
     P.$('[data-task=t1]').click(); P.$('[data-task=t2]').click(); await settle();
     P.$('#pk-add-ok').click(); await until(() => P.$$('#pk-list .pk-story').length === 2, 'the two stories');
-    ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan'), 'tasks added from a plan show their key, number and plan');
+    ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 · Poker plan · Feat'), 'tasks added from a plan show their key, number, plan and feature');
     await Q.refresh();
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
@@ -808,6 +809,19 @@ try {
     for (const key of ['1', '3', 'Enter']) {P.d.body.dispatchEvent(new P.w.KeyboardEvent('keydown', {key, bubbles: true})); await settle()}
     await until(() => P.$('[data-card="13"][aria-pressed=true]'), 'the card typed');
     ok(true, 'number keys and Enter pick a card');
+    // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
+    // reveal to the task with Undo
+    P.$('#pk-opts').click(); await until(() => P.$('#pk-opts-pop'), 'the options popover');
+    P.$('[data-autopoint=same]').click(); await until(() => P.$('[data-autopoint=same][aria-pressed=true]'), 'auto-point on');
+    await P.pick(P.$('#pk-timer'), '30'); await until(() => P.$('#pk-opts-timer')?.textContent === '30 s', 'the timer on the options button');
+    await until(() => /^0:[23]\d$/.test(Q.$('#pk-timer')?.textContent ?? ''), 'the countdown on Nia\'s page');
+    ok(true, 'anyone can set a vote timer, and everyone sees it count down');
+    Q.$('[data-card="13"]').click(); await settle(); Q.$('#pk-reveal').click();
+    await until(() => P.$('#pk-saved')?.textContent.includes('Saved 13 SP'), 'Saved 13 SP on Mo\'s page');
+    const t2 = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't2').sp;
+    ok(await t2() === 13 && P.$('#pk-undo'), 'a unanimous reveal saves 13 SP to the task by itself, with Undo');
+    P.$('#pk-undo').click(); await until(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
+    ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
     P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
     await until(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
     ok((await api(MO, 'GET', 'poker')).live === 0, 'End session closes it for everyone');

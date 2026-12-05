@@ -4,6 +4,9 @@
 // written to that task's Story points through the normal plan save, so History shows who saved it.
 // Live updates are polling (decision 92): each session has a revision, and GET /api/poker/<id>?rev=N answers
 // {rev, unchanged: true} until something changed, so the page can ask about once a second for almost nothing.
+// Session options (decision 96): a vote timer, auto-reveal once everyone has voted, and the deck. The timer is an end
+// time on the server; the reveal it causes happens on the first poker request after it, which a polling page sends
+// within a second. Auto-point (decision 97): a reveal that reaches consensus saves the agreed value, with an Undo.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
@@ -12,25 +15,43 @@ import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
 
-/** The only deck: Fibonacci, plus not sure and need a break. */
-export const DECK = ["0", "0.5", "1", "2", "3", "5", "8", "13", "21", "?", "coffee"];
+/** The decks: their number cards in order; every deck adds not sure and need a break. */
+export const DECKS = {
+  fib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "21"],
+  modfib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100"],
+  pow2: ["0", "1", "2", "4", "8", "16", "32"],
+} as const;
+type DeckId = keyof typeof DECKS;
+const EXTRA = ["?", "coffee"];
+const deckCards = (d: DeckId): string[] => [...DECKS[d], ...EXTRA];
+/** off; same: every number card alike; near: every number card on one card or two side by side in the deck. */
+const AUTO_POINT = ["off", "same", "near"] as const;
+type AutoPoint = typeof AUTO_POINT[number];
 /** Seen in the last 20 seconds is here. */
 const HERE_S = 20;
 /** Nobody here for 12 hours: the session is deleted. */
 const IDLE_S = 12 * 3600;
 const MAX_SESSIONS = 100, MAX_STORIES = 200;
+/** A vote timer runs from 10 seconds to an hour. */
+const TIMER_MIN = 10, TIMER_MAX = 3600;
 
 interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
 interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
 interface Seat { id: number; name: string; seen: number; watching: boolean }
+interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint }
+/** The estimate auto-point saved this round, and what the story (and its plan task) had before, for Undo. */
+interface Auto { story: string; sp: number; prev: number | null; taskPrev: number | null | undefined }
 interface Session {
   id: string; name: string; rev: number; created: number; seen: number;
   stories: Story[]; current: string | null; started: number; revealed: boolean;
   votes: Map<number, string>; people: Map<number, Seat>; hereKey: string;
+  opts: Options; ends: number | null; auto: Auto | null;
 }
 
 /** Exported for the unit test, which ages a seat. */
 export const sessions = new Map<string, Session>();
+/** The clock poker reads; the unit test swaps it to run a timer out without waiting. */
+export const clock = { now };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
 /** Drop sessions nobody has been in for IDLE_S. Runs on every poker request, which is the only way to see them. */
@@ -62,6 +83,10 @@ function view(s: Session, me: Person, t: number): Dict {
   return {
     id: s.id, name: s.name, rev: s.rev, here: present(s, t).length, revealed: s.revealed, current: s.current,
     started_ago: Math.max(0, Math.round(t - s.started)),
+    // Seconds left on the vote timer by the server's clock, so every page counts down to the same reveal.
+    ends_in: s.ends === null ? null : Math.max(0, Math.round((s.ends - t) * 10) / 10),
+    options: s.opts, deck: deckCards(s.opts.deck),
+    auto: s.auto && s.auto.story === s.current ? { sp: s.auto.sp } : null,
     stories: s.stories,
     people: seats.map(p => {
       const card = s.votes.get(p.id);
@@ -79,11 +104,58 @@ function nextStory(s: Session): string | null {
   return (s.stories.slice(i + 1).find(open) ?? s.stories.find(open))?.id ?? null;
 }
 
-function setCurrent(s: Session, id: string | null, t: number) {
-  s.current = id;
+/** A new round on the current story: no votes, cards hidden, the timer (if on) starting now. */
+function newRound(s: Session, t: number) {
   s.started = t;
   s.revealed = false;
   s.votes.clear();
+  s.auto = null;
+  s.ends = s.opts.timer && s.current ? t + s.opts.timer : null;
+}
+
+function setCurrent(s: Session, id: string | null, t: number) {
+  s.current = id;
+  newRound(s, t);
+}
+
+/** The value a reveal agrees on under the auto-point rule, or null: no rule, fewer than two number cards, a "not sure",
+ * or votes too far apart. Under near, two cards side by side take the more picked, a tie the higher (as the page's
+ * preselected final estimate). */
+export function consensus(cards: string[], deck: readonly string[], rule: AutoPoint): number | null {
+  if (rule === "off" || cards.includes("?")) return null;
+  const nums = cards.filter(c => deck.includes(c));
+  if (nums.length < 2) return null;
+  const at = nums.map(c => deck.indexOf(c)), lo = Math.min(...at), hi = Math.max(...at);
+  if (lo === hi) return Number(deck[lo]);
+  if (rule !== "near" || hi - lo > 1) return null;
+  const nLo = at.filter(i => i === lo).length;
+  return Number(deck[nLo > nums.length - nLo ? lo : hi]);
+}
+
+/** Turn the cards over; with auto-point on and consensus, save the agreed value (a story whose plan is gone falls back
+ * to picking by hand). */
+function doReveal(con: Database, user: string, s: Session) {
+  s.revealed = true;
+  s.ends = null;
+  const cur = s.stories.find(x => x.id === s.current);
+  const sp = cur ? consensus([...s.votes.values()], DECKS[s.opts.deck], s.opts.auto_point) : null;
+  if (!cur || sp === null) return;
+  const task = cur.plan ? taskSp(con, cur) : undefined;
+  if (cur.plan && (task === undefined || saveToPlan(con, `${user} (auto-point)`, s, cur, sp))) return;
+  s.auto = { story: cur.id, sp, prev: cur.sp, taskPrev: task };
+  cur.sp = sp;
+  cur.skipped = false;
+}
+
+/** The timer ran out, or everyone present who isn't watching has voted with auto-reveal on: reveal. True when it did. */
+function tick(con: Database, user: string, s: Session, t: number): boolean {
+  if (s.revealed || !s.current) return false;
+  const voters = present(s, t).filter(p => !p.watching);
+  const all = s.opts.auto_reveal && voters.length > 0 && voters.every(p => s.votes.has(p.id));
+  if (!all && !(s.ends !== null && t >= s.ends)) return false;
+  doReveal(con, user, s);
+  s.rev++;
+  return true;
 }
 
 /** Text from the body, trimmed and cut to n characters; "" when absent. */
@@ -124,33 +196,66 @@ function storyArg(con: Database, b: unknown): Story | Reply {
   return { ...base, title, key, desc: txt(b.desc, 2000), plan: null };
 }
 
-/** Write the agreed points to the plan task, through the normal save: a new revision, a version and the change log,
- * under the saver's name and the session's. */
-function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: number): Reply | null {
+/** The plan task's Story points now (null when unset); undefined when the plan or the task is gone. */
+function taskSp(con: Database, st: Story): number | null | undefined {
+  const r = st.plan ? planById(con, st.plan.id) : null;
+  const it = r ? (get(loads(r.data), "items", []) as Dict[]).find(x => isDict(x) && x.id === st.plan!.item && x.type === "task") : undefined;
+  return it ? (typeof it.sp === "number" ? it.sp : null) : undefined;
+}
+
+/** Write points (or null, to clear them) to the plan task, through the normal save: a new revision, a version and the
+ * change log, under the saver's name and the session's. */
+function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: number | null): Reply | null {
   const r = st.plan ? planById(con, st.plan.id) : null;
   if (!r || !st.plan) return err(409, "That story's plan is gone");
   const data = loads(r.data) as Dict;
   const it = (get(data, "items", []) as Dict[]).find(x => isDict(x) && x.id === st.plan!.item && x.type === "task");
   if (!it) return err(409, "That task is no longer in its plan");
-  if (it.sp === sp) return null;
-  it.sp = sp;
+  if ((it.sp ?? null) === sp) return null;
+  if (sp === null) delete it.sp;
+  else it.sp = sp;
   const note = `Scrum poker: ${s.name}`;
   savePlan(con, r.id, data, head(`${user} (${note})`, 200), note);
   return null;
+}
+
+/** Options from the body, over the current ones; a Reply when one is wrong. */
+function optionsArg(b: Dict, o: Options): Options | Reply {
+  const n = { ...o };
+  if (b.timer !== undefined) {
+    if (b.timer !== 0 && (typeof b.timer !== "number" || !Number.isInteger(b.timer) || b.timer < TIMER_MIN || b.timer > TIMER_MAX)) {
+      return err(400, `timer must be 0 (off) or whole seconds from ${TIMER_MIN} to ${TIMER_MAX}`);
+    }
+    n.timer = b.timer;
+  }
+  if (b.auto_reveal !== undefined) {
+    if (typeof b.auto_reveal !== "boolean") return err(400, "auto_reveal must be true or false");
+    n.auto_reveal = b.auto_reveal;
+  }
+  if (b.deck !== undefined) {
+    if (typeof b.deck !== "string" || !(b.deck in DECKS)) return err(400, `deck must be one of ${Object.keys(DECKS).join(", ")}`);
+    n.deck = b.deck as DeckId;
+  }
+  if (b.auto_point !== undefined) {
+    if (!AUTO_POINT.includes(b.auto_point as AutoPoint)) return err(400, `auto_point must be one of ${AUTO_POINT.join(", ")}`);
+    n.auto_point = b.auto_point as AutoPoint;
+  }
+  return n;
 }
 
 /** /api/poker…: null for other paths. The caller has checked the module is on. */
 export function routePoker(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (p[0] !== "poker") return null;
   if (!me) return err(404, "Scrum poker needs a sign-in proxy (--trust-user-header)");
-  const t = now();
+  const t = clock.now();
   sweep(t);
   if (p.length === 1 && method === "GET") return [listJson(t), 200];
   if (p.length === 1 && method === "POST") {
     const name = txt(b.name, 120);
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
-    const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "" };
+    const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" }, ends: null, auto: null };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(s, me, t), 201];
@@ -160,6 +265,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   const act = p.slice(2).join("/");
   if (act === "" && method === "GET") {
     touch(s, me, t);
+    tick(con, user, s, t);
     if (q.get("rev") === String(s.rev)) return [{ rev: s.rev, unchanged: true }, 200];
     return [view(s, me, t), 200];
   }
@@ -175,13 +281,25 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     return [{ ended: s.id }, 200];
   }
   touch(s, me, t);
-  const changed = (): Reply => { s.rev++; return [view(s, me, t), 200] };
+  // A timer that ran out reveals before anything else, so a vote after it is refused like any vote after a reveal.
+  tick(con, user, s, t);
+  const changed = (): Reply => { s.rev++; tick(con, user, s, t); return [view(s, me, t), 200] };
   const story = (id: unknown) => s.stories.find(x => x.id === id);
   if (act === "join" && method === "POST") return [view(s, me, t), 200];
   if (act === "watch" && method === "POST") {
     if (typeof b.on !== "boolean") return err(400, "on must be true or false");
     s.people.get(me.id)!.watching = b.on;
     if (b.on) s.votes.delete(me.id);
+    return changed();
+  }
+  if (act === "options" && method === "POST") {
+    const o = optionsArg(b, s.opts);
+    if (Array.isArray(o)) return o;
+    const deck = o.deck !== s.opts.deck, timer = o.timer !== s.opts.timer;
+    s.opts = o;
+    // Another deck's cards don't match the votes: the round starts over. A timer set mid-round runs from now.
+    if (deck && !s.revealed) newRound(s, t);
+    else if (timer && !s.revealed) s.ends = o.timer && s.current ? t + o.timer : null;
     return changed();
   }
   if (act === "stories" && method === "POST") {
@@ -221,23 +339,43 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   const cur = story(s.current)!;
   // Votes and moves name the story they're for, so two Skips at once skip one story, and a vote never lands on a story
   // its voter didn't see.
-  if (["vote", "reveal", "revote", "skip", "save"].includes(act) && b.story !== s.current) {
+  if (["vote", "reveal", "revote", "skip", "save", "next", "undo"].includes(act) && b.story !== s.current) {
     return err(409, "Someone moved on; here's the current story", { session: view(s, me, t) });
   }
   if (act === "vote") {
-    if (s.revealed) return err(409, "The cards are already revealed");
+    if (s.revealed) return err(409, "The cards are already revealed", { session: view(s, me, t) });
+    const deck = deckCards(s.opts.deck);
     if (b.card === null) s.votes.delete(me.id);
-    else if (typeof b.card === "string" && DECK.includes(b.card)) {
+    else if (typeof b.card === "string" && deck.includes(b.card)) {
       s.votes.set(me.id, b.card);
       s.people.get(me.id)!.watching = false;
-    } else return err(400, `card must be one of ${DECK.join(", ")}, or null`);
+    } else return err(400, `card must be one of ${deck.join(", ")}, or null`);
     return changed();
   }
-  if (act === "reveal") { s.revealed = true; return changed() }
-  if (act === "revote") { s.revealed = false; s.votes.clear(); return changed() }
+  if (act === "reveal") { if (!s.revealed) doReveal(con, user, s); return changed() }
+  if (act === "revote") {
+    if (s.auto?.story === cur.id) return err(409, "Undo the saved estimate first");
+    newRound(s, t);
+    return changed();
+  }
   if (act === "skip") {
     cur.skipped = true;
     setCurrent(s, nextStory(s), t);
+    return changed();
+  }
+  if (act === "next") {
+    setCurrent(s, nextStory(s), t);
+    return changed();
+  }
+  if (act === "undo") {
+    const a = s.auto;
+    if (!a || a.story !== cur.id) return err(409, "Nothing to undo");
+    if (cur.plan && a.taskPrev !== undefined) {
+      const bad = saveToPlan(con, `${user} (undo auto-point)`, s, cur, a.taskPrev);
+      if (bad) return bad;
+    }
+    cur.sp = a.prev;
+    s.auto = null;
     return changed();
   }
   if (act === "save") {
@@ -245,7 +383,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     const sp = spArg(b.sp, "sp", false);
     if (Array.isArray(sp)) return sp;
     if (cur.plan) {
-      const bad = saveToPlan(con, user, s, cur, sp!);
+      const bad = saveToPlan(con, user, s, cur, sp);
       if (bad) return bad;
     }
     cur.sp = sp;

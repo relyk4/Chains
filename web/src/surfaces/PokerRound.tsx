@@ -1,8 +1,8 @@
 // Scrum poker's round (#157): the current story, the table with everyone's card, your deck before the reveal, and
-// after it the results, the vote chart and the final estimate.
+// after it the results, the vote chart and the final estimate, or the estimate auto-point saved with Undo.
 import { useEffect, useState } from 'react';
-import { cardName, cardText, DECK, NUMS, results, spText, type Results } from '../model/poker';
-import { reveal, revote, saveEstimate, setWatching, skip, vote, type Seat, type Session, type Story } from '../state/poker';
+import { cardName, cardText, numCards, results, spText, type Results } from '../model/poker';
+import { addStories, nextStory, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store } from '../state/store';
 import { Ico } from '../ui/Icon';
 
@@ -12,16 +12,20 @@ const Face = ({ c }: { c: string }) => c === '?' ? <Ico n="help" /> : c === 'cof
 export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => void }) {
   const st = s.stories.find(x => x.id === s.current);
   if (!st) {
+    // Voting needs a story: Just vote adds an untitled one, for a quick estimate with nothing to look up.
     return <section className="pk-round pk-empty" aria-label="Current story">
-      {s.stories.length ? <p>Every story has an estimate or was skipped. Pick one on the left to vote on it again, or add more.</p> : <p>Add a story to start estimating.</p>}
-      <button className="btn pri" onClick={onAdd}><Ico n="plus" />Add stories</button>
+      <p>{s.stories.length ? 'Every story is estimated or skipped.' : 'Add stories to estimate, or start voting now.'}</p>
+      <div className="pk-acts2">
+        <button className="btn pri" id="pk-add-empty" onClick={onAdd}><Ico n="plus" />Add stories</button>
+        <button className="btn" id="pk-quick" onClick={() => void addStories([{ title: `Story ${s.stories.length + 1}` }])}>Just vote</button>
+      </div>
     </section>;
   }
-  const voters = s.people.filter(p => !p.watching), r = s.revealed ? results(voters.flatMap(p => p.card ? [p.card] : [])) : null;
+  const voters = s.people.filter(p => !p.watching), r = s.revealed ? results(voters.flatMap(p => p.card ? [p.card] : []), numCards(s.deck)) : null;
   return <section className="pk-round" aria-label="Current story">
     <StoryCard st={st} />
     <Table s={s} r={r} />
-    {s.revealed ? <Revealed key={st.id} st={st} r={r} /> : <Voting s={s} at={at} voters={voters} />}
+    {s.revealed ? s.auto ? <Saved key={st.id} st={st} sp={s.auto.sp} /> : <Revealed key={st.id} s={s} st={st} r={r} /> : <Voting s={s} at={at} voters={voters} />}
   </section>;
 }
 
@@ -32,28 +36,24 @@ async function openInPlan(pid: string, item: string) {
 
 function StoryCard({ st }: { st: Story }) {
   const p = st.plan, key = st.key && st.key !== st.title ? st.key : '';
-  return <div className="pk-box pk-cur" id="pk-cur">
-    {key || p ? <p className="pk-meta">{key ? <b>{key}</b> : null}{p ? <>{`${key ? ' · ' : ''}Task ${p.code} in `}<b>{p.name}</b>{p.feature ? ` · Feature ${p.feature}` : ''}</> : null}</p> : null}
+  const meta = [key, p?.code ? `Task ${p.code}` : '', p?.name ?? '', p?.feature ?? '', p?.owner ?? '', p?.step ? `Step ${p.step}` : '', p?.deps.length ? `Depends on ${p.deps.join(', ')}` : ''].filter(Boolean);
+  return <div className="pk-cur" id="pk-cur">
     <h3 id="pk-title">{st.title}</h3>
+    {meta.length || p ? <p className="pk-meta">{meta.join(' · ')}
+      {p ? <button className="pk-open" id="pk-open" onClick={() => void openInPlan(p.id, p.item)}>Open in plan<Ico n="external" /></button> : null}</p> : null}
     {st.desc ? <p className="pk-desc">{st.desc}</p> : null}
-    {p ? <p className="pk-chips">
-      {p.owner ? <span className="chip">{`Owner: ${p.owner}`}</span> : null}
-      {p.step ? <span className="chip">{`Step ${p.step}`}</span> : null}
-      {p.deps.length ? <span className="chip">{`Depends on ${p.deps.join(', ')}`}</span> : null}
-      <button className="chip pk-open" id="pk-open" onClick={() => void openInPlan(p.id, p.item)}>Open in plan<Ico n="external" /></button>
-    </p> : null}
   </div>;
 }
 
 function Table({ s, r }: { s: Session; r: Results | null }) {
   const mark = (p: Seat) => !r || !p.card || r.lo === r.hi ? '' : p.card === r.hi ? 'hi' : p.card === r.lo ? 'lo' : '';
-  return <div className="pk-box pk-table" id="pk-table" role="list" aria-label="The table">
+  return <div className="pk-table" id="pk-table" role="list" aria-label="The table">
     {s.people.map(p => {
       const m = mark(p), face = p.watching ? 'watch' : s.revealed && p.card ? 'up' : p.voted ? 'down' : 'think';
       const say = p.watching ? 'Watching' : m === 'hi' ? 'Highest' : m === 'lo' ? 'Lowest' : s.revealed ? '' : p.voted ? 'Voted' : 'Thinking';
       return <div key={p.id} className={'pk-seat' + (p.me ? ' me' : '')} role="listitem" data-seat={p.name} aria-label={`${p.name}${p.me ? ' (you)' : ''}: ${[face === 'up' ? cardName(p.card!) : '', say].filter(Boolean).join(', ') || 'No card'}`}>
-        <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : face === 'think' ? <Ico n="more" /> : null}</span>
-        <span className="pk-name">{p.me ? `${p.name} (you)` : p.name}</span>
+        <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : null}</span>
+        <span className="pk-name">{p.me ? 'You' : p.name}</span>
         <span className={'pk-say ' + (m || (p.voted && !s.revealed ? 'ok' : ''))}>{say}</span>
       </div>;
     })}
@@ -64,66 +64,81 @@ const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).
 
 function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
   const me = s.people.find(p => p.me), mine = me?.card ?? null, [now, setNow] = useState(at), [typed, setTyped] = useState('');
-  useEffect(() => { const t = setInterval(() => setNow(performance.now()), 1000); return () => clearInterval(t) }, []);
+  useEffect(() => { const t = setInterval(() => setNow(performance.now()), 250); return () => clearInterval(t) }, []);
   // Number keys and Enter pick a card (13 is 1, 3, Enter; . is ½), anywhere but in a field.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null;
       if (e.ctrlKey || e.metaKey || e.altKey || t?.closest('input, textarea, [role=dialog], [role=menu], .menu') || me?.watching) return;
-      if (/^[0-9]$/.test(e.key)) setTyped(x => (x + e.key).slice(-2));
+      if (/^[0-9]$/.test(e.key)) setTyped(x => (x + e.key).slice(-3));
       else if (e.key === '.') setTyped('0.5');
       else if (e.key === '?') { setTyped(''); void vote('?') }
       else if (e.key === 'Escape') setTyped('');
       else if (e.key === 'Enter' && typed) {
         e.preventDefault();
-        if ((DECK as readonly string[]).includes(typed)) void vote(typed);
+        if (s.deck.includes(typed)) void vote(typed);
         setTyped('');
       }
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
-  }, [typed, me?.watching]);
-  const elapsed = s.started_ago + Math.max(0, now - at) / 1000, n = voters.filter(p => p.voted).length;
+  }, [typed, me?.watching, s.deck]);
+  // The timer counts down from the server's seconds left as of the reply, so every page shows the same time.
+  const since = Math.max(0, now - at) / 1000, n = voters.filter(p => p.voted).length;
+  const left = s.ends_in === null ? null : Math.max(0, s.ends_in - since);
   return <>
     <div className="pk-status">
-      <span id="pk-status" role="status">{`${n} of ${voters.length} voted · ${mmss(elapsed)}`}</span>
+      <span id="pk-status" role="status">{`${n}/${voters.length} voted`}</span>
+      {left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" aria-label={`${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
+        : <span className="pk-elapsed">{mmss(s.started_ago + since)}</span>}
       <span className="pk-sp" />
-      <button className="btn pri sm" id="pk-reveal" onClick={() => void reveal()}>Reveal cards</button>
-      <button className="btn sm" id="pk-skip" onClick={() => void skip()}>Skip</button>
+      <button className="btn sm quiet" id="pk-skip" onClick={() => void skip()}>Skip</button>
+      <button className="btn pri sm" id="pk-reveal" onClick={() => void reveal()}>Reveal</button>
     </div>
-    {me?.watching ? <p className="pk-watching">You're watching, so you have no card. <button className="btn sm" id="pk-unwatch" onClick={() => void setWatching(false)}>Join the vote</button></p>
+    {me?.watching ? <p className="pk-watching">You're watching. <button className="btn sm" id="pk-unwatch" onClick={() => void setWatching(false)}>Join the vote</button></p>
       : <div className="pk-deckw">
-        <p className="pk-yours" id="pk-yours">{typed ? `Typed ${cardText(typed)}: press Enter to pick it` : 'Your card'}</p>
+        <p className="pk-yours" id="pk-yours" aria-live="polite">{typed ? `${cardText(typed)}, Enter to pick` : <span className="vh">Your card</span>}</p>
         <div className="pk-deck" id="pk-deck" role="group" aria-labelledby="pk-yours" aria-describedby="pk-keys">
-          {DECK.map(c => <button key={c} className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} onClick={() => void vote(mine === c ? null : c)}><Face c={c} /></button>)}
+          {s.deck.map(c => <button key={c} className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} onClick={() => void vote(mine === c ? null : c)}><Face c={c} /></button>)}
         </div>
-        <p className="hint pk-keys" id="pk-keys">Type a number and press Enter, or ? for not sure. Change your card as often as you like until the reveal.</p>
+        <p className="vh" id="pk-keys">Or type a number and press Enter; ? for not sure.</p>
       </div>}
   </>;
 }
 
-function Revealed({ st, r }: { st: Story; r: Results | null }) {
-  const most = r?.most ?? '3', opts = r ? r.bars.map(b => b.card) : NUMS, [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
+/** Auto-point saved the agreed points (decision 97): say so, with Undo, and move on when the room is ready. */
+function Saved({ st, sp }: { st: Story; sp: number }) {
+  return <div className="pk-saved" id="pk-saved" role="status">
+    <Ico n="check" /><span>{`Saved ${spText(sp)} SP${st.plan ? ` to ${st.plan.code || 'the task'}` : ''}`}</span>
+    <button className="btn sm quiet" id="pk-undo" onClick={() => void undoAuto()}><Ico n="undo" />Undo</button>
+    <span className="pk-sp" />
+    <button className="btn pri sm" id="pk-next" onClick={() => void nextStory()}>Next story</button>
+  </div>;
+}
+
+function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
+  const most = r?.most ?? numCards(s.deck)[4] ?? '3', opts = r ? r.bars.map(b => b.card) : numCards(s.deck), [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
   // A late vote (someone back from another tab) can change the most picked: preselect it again.
   if (was !== most) { setWas(most); setPick(most) }
   const sp = Number(pick);
   return <>
-    {r ? <div className="pk-stats" id="pk-stats">
-      <div className="pk-box"><b>{cardText(r.most)}</b><span>{`Most picked (${r.mostN} of ${r.voted})`}</span></div>
-      <div className="pk-box"><b>{String(r.avg)}</b><span>Average</span></div>
-      <div className="pk-box"><b>{spText(r.median)}</b><span>Median</span></div>
-      {r.wide ? <div className="pk-box pk-wide" id="pk-wide"><b>{`${cardText(r.lo)} → ${cardText(r.hi)}`}</b><span>Wide spread: talk it through</span></div> : null}
-    </div> : <p className="hint">Nobody played a number card, so there's nothing to average. Pick an estimate or vote again.</p>}
-    {r ? <Chart r={r} /> : null}
+    {r ? <div className="pk-res">
+      <Chart r={r} />
+      <p className="pk-stats" id="pk-stats">
+        <span><b>{cardText(r.most)}</b>{` most (${r.mostN}/${r.voted})`}</span>
+        <span><b>{String(r.avg)}</b> avg</span>
+        <span><b>{spText(r.median)}</b> median</span>
+        {r.wide ? <span className="pk-wide" id="pk-wide">{`Wide spread, ${cardText(r.lo)} to ${cardText(r.hi)}: talk it through`}</span> : null}
+      </p>
+    </div> : <p className="hint">No number cards played. Pick an estimate or vote again.</p>}
     <div className="pk-final">
-      <span id="pk-final-l">Final estimate</span>
-      <div className="seg" role="group" aria-labelledby="pk-final-l">
+      <div className="seg" role="group" aria-label="Final estimate">
         {opts.map(c => <button key={c} type="button" data-final={c} aria-pressed={pick === c} onClick={() => setPick(c)}>{cardText(c)}</button>)}
       </div>
-      <button className="btn pri sm" id="pk-save" onClick={() => void saveEstimate(sp)}>{`Save ${spText(sp)} SP and next story`}</button>
-      <button className="btn sm" id="pk-revote" onClick={() => void revote()}>Vote again</button>
+      <span className="pk-sp" />
+      <button className="btn sm quiet" id="pk-revote" onClick={() => void revote()}>Vote again</button>
+      <button className="btn pri sm" id="pk-save" title={st.plan ? `Saves to task ${st.plan.code || st.title} in ${st.plan.name}` : 'Kept in this session'} onClick={() => void saveEstimate(sp)}>{`Save ${spText(sp)} SP`}</button>
     </div>
-    <p className="hint pk-where">{st.plan ? `Saves ${spText(sp)} SP to task ${st.plan.code || st.title} in ${st.plan.name}.` : 'Kept in this session only.'}</p>
   </>;
 }
 

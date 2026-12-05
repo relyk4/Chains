@@ -2,6 +2,7 @@
 // Live (decision 92): in a session the page asks GET /api/poker/<id>?rev=N every second and gets the session only
 // when it changed; the sessions list (and the sidebar's "N live" badge) is asked every few seconds while poker is
 // shown and on the plans' timer otherwise. Nothing polls while the tab is hidden.
+import type { DeckId } from '../model/poker';
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { POLL_MS, setView, store, toast } from './store';
@@ -11,7 +12,14 @@ export interface PlanRef { id: string; name: string; item: string; code: string;
 export interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
 /** A seat at the table. card: only your own before the reveal, everyone's after. */
 export interface Seat { id: number; name: string; watching: boolean; voted: boolean; me: boolean; card?: string }
-export interface Session { id: string; name: string; rev: number; here: number; revealed: boolean; current: string | null; started_ago: number; stories: Story[]; people: Seat[] }
+/** Session options (decision 96): timer in seconds (0 off), auto_point off, same (unanimous) or near (one card apart). */
+export interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: 'off' | 'same' | 'near' }
+/** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
+ * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored. */
+export interface Session {
+  id: string; name: string; rev: number; here: number; revealed: boolean; current: string | null; started_ago: number; ends_in: number | null;
+  options: Options; deck: string[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
+}
 export interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number }[] }
 /** A story to add: typed, a Jira key, or a task from a plan (with its number and step to show). */
 export type NewStory = { title: string; desc?: string } | { key: string } | { plan: string; item: string; code: string; step: string };
@@ -112,6 +120,9 @@ export const reveal = () => act('/reveal', { story: current() });
 export const revote = () => act('/revote', { story: current() });
 export const skip = () => act('/skip', { story: current() });
 export const saveEstimate = (sp: number) => act('/save', { sp, story: current() });
+export const nextStory = () => act('/next', { story: current() });
+export const undoAuto = () => act('/undo', { story: current() });
+export const setOptions = (o: Partial<Options>) => act('/options', o);
 
 // Who is signed in and which modules are on decide what polls. An invite link (#poker=<id>) joins its session once
 // poker is known to be on; poker turned off while open goes back to the plan.

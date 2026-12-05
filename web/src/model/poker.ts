@@ -1,10 +1,10 @@
-// Scrum poker's deck and what a reveal shows (#157). Pure: the session view draws these.
+// Scrum poker's decks and what a reveal shows (#157). Pure: the session view draws these.
 
-/** The only deck, as the server stores votes: Fibonacci, then not sure and need a break. */
-export const DECK = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21', '?', 'coffee'] as const;
-export type Card = typeof DECK[number];
-/** The cards with a number on them; ? and coffee don't count in the results. */
-export const NUMS = DECK.slice(0, 9);
+/** The decks the server offers (decision 96), by id, as their names read in the options. */
+export const DECKS = [{ v: 'fib', label: 'Fibonacci' }, { v: 'modfib', label: 'Modified Fibonacci' }, { v: 'pow2', label: 'Powers of 2' }] as const;
+export type DeckId = typeof DECKS[number]['v'];
+/** The cards that carry a number; ? and coffee don't count in the results. */
+export const numCards = (deck: readonly string[]) => deck.filter(c => c !== '?' && c !== 'coffee');
 export const cardText = (c: string) => c === '0.5' ? '½' : c;
 export const cardName = (c: string) => c === '?' ? 'Not sure' : c === 'coffee' ? 'Need a break' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : `${c} points`;
 /** Story points as people read them: 0.5 as ½. */
@@ -18,17 +18,23 @@ export interface Results {
   bars: { card: string; n: number }[];
 }
 
-/** The results of revealed cards; null when no card with a number was played. A tie for most picked takes the higher
- * card, the cautious estimate. */
-export function results(cards: readonly string[]): Results | null {
-  const nums = cards.filter(c => (NUMS as readonly string[]).includes(c)).map(Number).sort((a, b) => a - b);
-  if (!nums.length) return null;
-  const at = (n: number) => NUMS.indexOf(String(n) as Card), lo = at(nums[0]!), hi = at(nums[nums.length - 1]!);
-  const bars = NUMS.slice(lo, hi + 1).map(card => ({ card, n: nums.filter(n => String(n) === card).length }));
+/** The results of revealed cards on a deck's number cards; null when no card with a number was played. A tie for most
+ * picked takes the higher card, the cautious estimate. */
+export function results(cards: readonly string[], nums: readonly string[]): Results | null {
+  const played = cards.filter(c => nums.includes(c)).map(Number).sort((a, b) => a - b);
+  if (!played.length) return null;
+  const at = (n: number) => nums.indexOf(String(n)), lo = at(played[0]!), hi = at(played[played.length - 1]!);
+  const bars = nums.slice(lo, hi + 1).map(card => ({ card, n: played.filter(n => String(n) === card).length }));
   const top = bars.reduce((a, b) => (b.n >= a.n ? b : a));
-  const mid = nums.length >> 1, median = nums.length % 2 ? nums[mid]! : (nums[mid - 1]! + nums[mid]!) / 2;
+  const mid = played.length >> 1, median = played.length % 2 ? played[mid]! : (played[mid - 1]! + played[mid]!) / 2;
   return {
-    lo: NUMS[lo]!, hi: NUMS[hi]!, most: top.card, mostN: top.n, voted: nums.length, median,
-    avg: Math.round(nums.reduce((a, b) => a + b, 0) / nums.length * 10) / 10, wide: hi - lo > 2, bars,
+    lo: nums[lo]!, hi: nums[hi]!, most: top.card, mostN: top.n, voted: played.length, median,
+    avg: Math.round(played.reduce((a, b) => a + b, 0) / played.length * 10) / 10, wide: hi - lo > 2, bars,
   };
+}
+
+/** A timer length as the options read it: 30 s, 2 min, 1 min 30 s. */
+export function timerText(s: number) {
+  const m = Math.floor(s / 60), r = s % 60;
+  return !m ? `${r} s` : r ? `${m} min ${r} s` : `${m} min`;
 }
