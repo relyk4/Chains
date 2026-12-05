@@ -65,7 +65,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
   return <>
     <header className="appbar pk-bar">
       <AppBarStart />
-      {/* Grows from nothing, so the bar's buttons never wrap under it: the name shortens instead. */}
+      {/* Grows from 8em, so the bar's buttons never wrap under it: the name shortens instead. */}
       <div className="pk-head">
         <h2 className="pk-ttl" id="pk-ttl">{s.name}</h2>
         <span className="pk-here" id="pk-here"><span className="pk-dot" />{`${s.here} here`}</span>
