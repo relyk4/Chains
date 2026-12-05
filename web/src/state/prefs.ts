@@ -6,6 +6,8 @@ export const K = {
   plansRail: 'planner.plansrail', relRail: 'planner.relrail',
   /** What a plain click on a task, milestone or external opens: 'panel' for the drawer, anything else quick edit. */
   clickOpens: 'planner.clickopens',
+  /** '0': single-key shortcuts off (#256, WCAG 2.1.4); Ctrl/Cmd keys, Esc, Enter, Delete and the arrows stay. */
+  keys: 'planner.keys',
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */
   sizes: ['planner.lbw', 'planner.gnw', 'planner.stepw', 'planner.tlh', 'planner.mapzoom', 'planner.drw', 'planner.hpw'],
   /** Per plan: the status filter, the map's Rows switch, and the dismissed sample note. */

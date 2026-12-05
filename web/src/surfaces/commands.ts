@@ -7,7 +7,9 @@ import { cell } from '../state/cell';
 import { go } from '../state/items';
 import { inSettings, leaveSettings, openSettings } from '../state/route';
 import { KEY } from '../state/shortcuts';
-import { canUndo, setView, store, toast, undo } from '../state/store';
+import { showView } from '../state/ooo';
+import { canUndo, setLines, setTags, setView, store, toast, undo } from '../state/store';
+import { mselAll } from './Bulk';
 import { openItem } from './QuickEdit';
 
 /** The item Delete asks about, from the Delete key. */
@@ -73,8 +75,17 @@ export function moveSel(k: string): boolean {
   else if (view === 'map') to = k === 'ArrowLeft' ? (n.parent && C.map[n.parent] ? n.parent : undefined) : C.kids[id]?.[0]?.id;
   if (!to) return view === 'map' || k === 'ArrowUp' || k === 'ArrowDown';
   go(to);
+  // A moved selection takes focus with it, so Enter opens the row now selected.
+  if (view === 'map') requestAnimationFrame(() => document.querySelector<HTMLElement>(`#grid .lr[data-id="${to}"]`)?.focus({ preventScroll: true }));
   return true;
 }
+
+const click = (id: string) => (document.getElementById(id) as HTMLButtonElement | null)?.click();
+const onCal = (id?: string) => () => { const s = store.get(); if (!s.v.calendar || inSettings()) return false; if (!id) return true; const b = document.getElementById(id) as HTMLButtonElement | null; return !!b && !b.disabled };
+/** The Calendar's keys: Today, previous and next, and the Week, Month and Year tabs. */
+export const CAL: Record<string, () => void> = { t: () => click('cal-today'), '[': () => click('cal-prev'), ']': () => click('cal-next'), w: () => showView('week'), m: () => showView('month'), y: () => showView('year') };
+export const toggleLines = () => { const v = store.get().v; if (v.view === 'map') setLines(!v.linesOn) };
+export const toggleTags = () => { const v = store.get().v; if (v.view !== 'rel' && v.linesOn) setTags(!v.tagsOn) };
 
 export interface Cmd { id: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
 const hasPlan = () => !!store.get().cur;
@@ -89,8 +100,18 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },
+  { id: 'open', name: 'Open the selection', icon: 'pencil', key: 'Enter', on: () => !!selItem(), run: openSel },
   { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
   { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => !!selItem(), run: () => { linkSel() } },
   { id: 'del', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => !!selItem(), run: delSel },
+  { id: 'sel-all', name: 'Select all tasks, milestones and externals', icon: 'check', key: 'Ctrl A', on: planShown, run: () => { mselAll() } },
+  { id: 'lines', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
+  { id: 'tags', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },
+  { id: 'cal-today', name: 'Calendar: today', icon: 'calendar', key: KEY.today, on: onCal('cal-today'), run: CAL.t! },
+  { id: 'cal-prev', name: 'Calendar: previous', icon: 'chev-left', key: KEY.prev, on: onCal('cal-prev'), run: CAL['[']! },
+  { id: 'cal-next', name: 'Calendar: next', icon: 'chev-right', key: KEY.next, on: onCal('cal-next'), run: CAL[']']! },
+  { id: 'cal-week', name: 'Calendar: week', icon: 'calendar', key: KEY.week, on: onCal(), run: CAL.w! },
+  { id: 'cal-month', name: 'Calendar: month', icon: 'calendar', key: KEY.month, on: onCal(), run: CAL.m! },
+  { id: 'cal-year', name: 'Calendar: year', icon: 'calendar', key: KEY.year, on: onCal(), run: CAL.y! },
   { id: 'keys', name: 'Keyboard shortcuts', icon: 'help', key: KEY.sheet, on: () => true, run: () => keysOpen.set(true) },
 ];

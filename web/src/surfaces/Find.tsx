@@ -19,6 +19,8 @@ import { Ico } from '../ui/Icon';
 import { COMMANDS, keysOpen, type Cmd } from './commands';
 
 const QF_MAX = 50;
+/** Where focus was when the palette opened: an action run from it starts there, so a dialog it opens returns there. */
+let findFrom: HTMLElement | null = null;
 export function openFind() { keysOpen.set(false); setView({ findOpen: true }) }
 
 interface Hit { kind: 'item' | 'rel' | 'cmd'; cmd?: Cmd; id: string; type?: string; eff?: string; code: string; name: string; owner: string; st: string; hay: string }
@@ -72,7 +74,7 @@ export function QuickFind() {
   useEffect(() => { document.getElementById('qf-o' + at)?.scrollIntoView?.({ block: 'nearest' }) }, [at, hits.length]);
   const pick = (i: number) => {
     const h = hits[i]; if (!h) return;
-    if (h.cmd) { const run = h.cmd.run; setView({ findOpen: false }); setTimeout(run); return }
+    if (h.cmd) { const run = h.cmd.run, from = findFrom; back.stay(); setView({ findOpen: false }); setTimeout(() => { if (from?.isConnected) from.focus(); run() }); return }
     back.stay(); setView({ findOpen: false });
     // Found from the Settings page: leave it for the plan, unless unsaved settings hold it.
     if (!leaveSettings()) return;
@@ -88,7 +90,7 @@ export function QuickFind() {
   };
   return <DialogShell open={open} onClose={() => setView({ findOpen: false })} top className="flush qf-dlg" id="qf" label="Quick find" dismiss="any" onKeyDown={key}
     // A pick moves focus to the editor; only a plain close goes back to where it was.
-    onOpenAutoFocus={back.onOpenAutoFocus} onCloseAutoFocus={back.onCloseAutoFocus}>
+    onOpenAutoFocus={e => { findFrom = document.activeElement as HTMLElement | null; back.onOpenAutoFocus(e) }} onCloseAutoFocus={back.onCloseAutoFocus}>
           <input id="qf-q" ref={qref} className="qf-q" type="text" role="combobox" aria-expanded="true" aria-controls="qf-list" aria-autocomplete="list" aria-label="Find an item or release by name, ID, ticket key or owner, or an action by name" autoComplete="off" spellCheck={false} placeholder="Find an item, or run an action"
             aria-activedescendant={hits.length ? 'qf-o' + at : undefined} value={q} onChange={e => { setQ(e.target.value); setAt(0) }} />
           <ul id="qf-list" className="qf-list" role="listbox" aria-label="Matches" onMouseDown={e => e.preventDefault()}>
@@ -102,11 +104,12 @@ export function QuickFind() {
 }
 
 export function Shortcuts() {
-  const open = keysOpen.use(), x = useRef<HTMLButtonElement>(null);
+  const open = keysOpen.use(), x = useRef<HTMLButtonElement>(null), list = useRef<HTMLDivElement>(null);
   const key = (e: KeyboardEvent) => { if (e.key === 'Tab') e.preventDefault(); if (e.key === '?') { e.preventDefault(); keysOpen.set(false) } };
-  return <Wrap id="qf-keys" label="Keyboard shortcuts" open={open} onClose={() => keysOpen.set(false)} onKey={key} focus={() => x.current}>
+  return <Wrap id="qf-keys" label="Keyboard shortcuts" open={open} onClose={() => keysOpen.set(false)} onKey={key} focus={() => list.current}>
     <PanelHeader title="Keyboard shortcuts" close={{ label: 'Close', 'data-qfx': '', ref: x, onClick: () => keysOpen.set(false) }} />
-    <div className="qf-kg">{SHEET.map(([g, rows]) => <section key={g} className="qf-ks" aria-labelledby={'qf-kh-' + g.replace(/\W/g, '')}>
+    {/* The list takes focus, so the arrow keys and Page Down scroll it. */}
+    <div className="qf-kg" ref={list} tabIndex={0} role="region" aria-label="Shortcuts by group">{SHEET.map(([g, rows]) => <section key={g} aria-labelledby={'qf-kh-' + g.replace(/\W/g, '')}>
       <h3 className="qf-kh" id={'qf-kh-' + g.replace(/\W/g, '')}>{g}</h3>
       {/* A shortcut's text split at its separators: fixed for each shortcut, so a part's place is its identity. */}
       {/* eslint-disable-next-line @eslint-react/no-array-index-key */}

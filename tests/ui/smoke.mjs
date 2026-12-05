@@ -1544,7 +1544,9 @@ try {
     setv($('#qf-q'), 'go to dependency map'); await settle();
     ok(dlg() && $('#qf-list [role=option] .qf-nm')?.textContent === 'Go to Dependency map' && $('#qf-list [role=option] kbd')?.textContent === 'G M', 'Ctrl+K opens the palette, which finds actions by name with their keys');
     key('Enter', {}, $('#qf-q')); await settle();
-    ok(!dlg() && tab('map'), 'Enter on an action runs it')}
+    ok(!dlg() && tab('map'), 'Enter on an action runs it');
+    const rows = $$('#grid .lr').length; back.focus(); key('g'); key('n'); await settle();
+    ok($$('#grid .lr').length === rows && tab('map'), 'a G followed by a letter that goes nowhere does nothing')}
 
   {const pl = {title: 'Priority smoke', itemIds: 'key', items: [{id: 'o', type: 'obj', parent: null, name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat', color: '#2f6fdb'},
       {id: 'a', type: 'task', parent: 'f', name: 'Task 1', key: 'UDM-101'}, {id: 'b', type: 'task', parent: 'f', name: 'Task 2', key: 'UDM-102', deps: [{id: 'a'}]}, {id: 'c', type: 'task', parent: 'f', name: 'Task 3', key: 'UDM-103', deps: [{id: 'a'}]}]};

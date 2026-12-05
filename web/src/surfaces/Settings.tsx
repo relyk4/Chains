@@ -3,6 +3,7 @@
 // yours in this browser, or the server's (modules, integrations, people). People & teams has its own sub-page
 // (#settings/people). Back, Escape or the sidebar leave it; unsaved integration edits or a team name typed but not added
 // hold it once, however it is left (state/route.ts asks the guard registered here).
+import { setSingleKeys, singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { sample } from '../model/core';
 import { today } from '../../../shared/dates';
@@ -43,9 +44,16 @@ function General() {
   return <>
     <SetRow label="Your name" htmlFor="ap-me"><NameInput id="ap-me" placeholder="Shown in History" /></SetRow>
     <SetRow label="Theme" labelId="ap-thm-l"><ThemeSeg labelledBy="ap-thm-l" theme={theme} onPick={setTheme} /></SetRow>
+    <KeysPref />
     {hasPlan ? <SetRow label="Plan settings" help="Status date, item IDs, ticket links, team and map layout, for everyone who uses the open plan. They open in the side panel.">
       {lid => <button className="btn sm" id="ap-plan" aria-labelledby={`${lid} ap-plan`} onClick={plan}><Ico n="settings" />Open</button>}</SetRow> : null}
   </>;
+}
+/** Single-key shortcuts (#256): off for people whose speech input or switch device types letters by accident (WCAG 2.1.4). */
+function KeysPref() {
+  const on = singleKeys.use();
+  return <SetRow label="Single-key shortcuts" help="Letters and symbols such as N, E, G then M, and ? act on their own. Turn them off if you use speech input. Ctrl+K, Esc, Enter, Delete and the arrow keys still work.">
+    {lid => <Check id="ap-keys" lid={lid} checked={on} onChange={setSingleKeys}>On<kbd className="vkb">?</kbd></Check>}</SetRow>;
 }
 function MapPrefs() {
   const lines = useStore(s => s.v.linesOn), tags = useStore(s => s.v.tagsOn), [edmore, setEdmore] = useState(LS.get(K.edmore) === '1');
