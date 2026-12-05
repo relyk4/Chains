@@ -7,7 +7,7 @@
 // Session options (decision 96): a vote timer, auto-reveal once everyone has voted, and the deck. The timer is an end
 // time on the server; the reveal it causes happens on the first poker request after it, which a polling page sends
 // within a second. Auto-point (decision 97): a reveal that reaches consensus saves the agreed value, with an Undo.
-// The archive (decision 98): an ended session, or one swept with stories in it, keeps its name, dates and stories with
+// The archive (decision 98): a session with stories, ended or swept (as of when it was last used), keeps its name, dates and stories with
 // their final points in memory, the last ARCHIVE_MAX only, to look back at read-only.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
@@ -69,7 +69,7 @@ function close(s: Session, t: number) {
 /** Drop sessions nobody has been in for IDLE_S, keeping the ones with stories in the archive. Runs on every poker
  * request, which is the only way to see them. */
 function sweep(t: number) {
-  for (const s of sessions.values()) if (t - s.seen > IDLE_S) { if (s.stories.length) close(s, t); else sessions.delete(s.id) }
+  for (const s of sessions.values()) if (t - s.seen > IDLE_S) { if (s.stories.length) close(s, s.seen); else sessions.delete(s.id) }
 }
 
 const present = (s: Session, t: number) => [...s.people.values()].filter(p => t - p.seen <= HERE_S);
@@ -298,7 +298,9 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     return [{ left: s.id }, 200];
   }
   if (act === "end" && method === "POST") {
-    close(s, t);
+    // An empty session has nothing to look back at: it isn't archived.
+    if (s.stories.length) close(s, t);
+    else sessions.delete(s.id);
     return [{ ended: s.id }, 200];
   }
   touch(s, me, t);

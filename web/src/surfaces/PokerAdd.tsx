@@ -73,7 +73,9 @@ function FromPlan({ s, done }: { s: Session; done: () => void }) {
     return (got?.tasks ?? []).filter(t => !have.has(t.it.id) && (!open || t.it.sp === undefined)
       && (!words || `${t.code} ${t.it.key ?? ''} ${t.it.name} ${t.it.owner}`.toLowerCase().includes(words)));
   }, [got, have, q, open]);
-  const sel = shown.filter(t => picked.has(t.it.id)), all = shown.length > 0 && sel.length === shown.length;
+  // Ticks hidden by the filter still count: Add takes every ticked task not yet in the session.
+  const sel = (got?.tasks ?? []).filter(t => picked.has(t.it.id) && !have.has(t.it.id)), nShown = shown.filter(t => picked.has(t.it.id)).length;
+  const all = shown.length > 0 && nShown === shown.length;
   const load = (id: string) => {
     setPid(id); setGot(null); setPicked(new Set()); setErr(''); asked.current = id; last.current = -1;
     db.get(id).then(p => {
@@ -109,10 +111,10 @@ function FromPlan({ s, done }: { s: Session; done: () => void }) {
         {got.groups.length ? <Select id="pk-by" value="" aria-label="Select by feature, objective or release" options={[{ v: '', l: 'Select by…' }, ...got.groups]} onChange={v => { if (v) by(v) }} /> : null}
       </div>
       <div className="pk-pickbar">
-        <label className="pk-ck"><Checkbox id="pk-all" checked={all ? true : sel.length ? 'indeterminate' : false} disabled={!shown.length} onChange={() => set(shown.map(t => t.it.id), !all)} />Select all</label>
+        <label className="pk-ck"><Checkbox id="pk-all" checked={all ? true : nShown ? 'indeterminate' : false} disabled={!shown.length} onChange={() => set(shown.map(t => t.it.id), !all)} />Select all</label>
         <label className="pk-ck"><Checkbox id="pk-unest" checked={open} onChange={v => { setOpen(v); last.current = -1 }} />Only unestimated</label>
         <span className="pk-sp" />
-        <span className="pk-count" id="pk-count" aria-live="polite">{`${sel.length} of ${shown.length} selected`}</span>
+        <span className="pk-count" id="pk-count" aria-live="polite">{`${sel.length} selected, ${shown.length} shown`}</span>
       </div>
       {shown.length ? <div className="pk-tasks" id="pk-tasks" role="group" aria-label="Tasks">
         {shown.map((t, i) => <label key={t.it.id} className="pk" data-task={t.it.id} onClickCapture={(e: MouseEvent) => { shift.current = e.shiftKey }}>

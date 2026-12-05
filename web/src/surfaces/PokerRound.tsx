@@ -55,7 +55,7 @@ function Table({ s, r }: { s: Session; r: Results | null }) {
       const m = mark(p), face = p.watching ? 'watch' : s.revealed && p.card ? 'up' : p.voted ? 'down' : 'think';
       const say = p.watching ? 'Watching' : m === 'hi' ? 'Highest' : m === 'lo' ? 'Lowest' : s.revealed ? '' : p.voted ? 'Voted' : 'Thinking';
       return <div key={p.id} className={'pk-seat' + (p.me ? ' me' : '')} role="listitem" data-seat={p.name} aria-label={`${p.name}${p.me ? ' (you)' : ''}: ${[face === 'up' ? cardName(p.card!) : '', say].filter(Boolean).join(', ') || 'No card'}`}>
-        <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : null}</span>
+        <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : face === 'think' ? '…' : null}</span>
         <span className="pk-name">{p.me ? 'You' : p.name}</span>
         <span className={'pk-say ' + (m || (p.voted && !s.revealed ? 'ok' : ''))}>{say}</span>
       </div>;
@@ -156,7 +156,7 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
 /** How many picked each card, plain SVG like Velocity; the most picked bar solid. */
 function Chart({ r }: { r: Results }) {
   const W = 44, H = 64, max = Math.max(...r.bars.map(b => b.n));
-  return <svg className="pk-chart" viewBox={`0 0 ${r.bars.length * W} ${H + 36}`} width={r.bars.length * W} role="img" aria-label={r.bars.map(b => `${cardName(b.card)}: ${b.n}`).join(', ')}>
+  return <div className="pk-chartw"><svg className="pk-chart" viewBox={`0 0 ${r.bars.length * W} ${H + 36}`} width={r.bars.length * W} role="img" aria-label={r.bars.map(b => `${cardName(b.card)}: ${b.n}`).join(', ')}>
     {r.bars.map((b, i) => {
       const h = b.n ? Math.max(4, b.n / max * H) : 0, x = i * W + 6;
       return <g key={b.card}>
@@ -165,6 +165,5 @@ function Chart({ r }: { r: Results }) {
         <text className="pk-cl" x={x + 16} y={H + 34} textAnchor="middle">{cardText(b.card)}</text>
       </g>;
     })}
-    <line className="pk-axis" x1="0" x2={r.bars.length * W} y1={H + 18.5} y2={H + 18.5} />
-  </svg>;
+  </svg></div>;
 }

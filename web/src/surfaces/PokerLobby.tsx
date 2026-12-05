@@ -24,7 +24,7 @@ export function Lobby() {
         {!list ? <p className="hint">Loading…</p> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
           {list.sessions.map(x => <li key={x.id} className="pk-tile">
             <span className="pk-sn">{x.name}</span>
-            <span className="pk-sm"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.done} of ${stories(x.stories)} done`}</span>
+            <span className="pk-sm"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.stories ? `${x.done} of ${stories(x.stories)} done` : 'No stories yet'}`}</span>
             <span className="pk-tacts">
               <button className="btn pri sm" data-join={x.id} aria-label={`Join ${x.name}`} onClick={() => void joinSession(x.id)}><Ico n="log-in" />Join</button>
               <button className="btn sm" data-invite={x.id} aria-label={`Copy invite link to ${x.name}`} onClick={() => copyInvite(x.id)}><Ico n="link" />Copy invite link</button>

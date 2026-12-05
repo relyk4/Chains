@@ -143,7 +143,10 @@
 .pk-cb.top{fill:var(--solid)}
 .pk-cn{fill:var(--mute);font-size:var(--t-xs)}
 .pk-cl{fill:var(--ink);font-size:var(--t-sm);font-weight:var(--w-bold)}
-.pk-axis{stroke:var(--line)}
+.pk-chartw{position:relative}
+.pk-chartw::before{content:'';position:absolute;top:var(--pk-chart-base);right:0;left:0;border-top:1px solid var(--line)}
+.pk-final .seg>button[aria-pressed=true]{background:var(--solid);color:var(--on-solid)}
+.pk-tasks .pk,.pk-story{user-select:none}
 .pk-final{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);font-size:var(--t-sm)}
 .pk-final .seg{margin-right:var(--s2)}
 .pk-where{margin:calc(-1*var(--s4)) 0 0;text-align:right}
@@ -163,6 +166,7 @@
  .pk-hero{padding:var(--s6) var(--s4)}
  .pk-arow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1)}
  .pk-arow>.ico{display:none}
+ .pk-arow .pk-sm{white-space:normal}
  .pk-inv span,.pk-wide-only,.pk-deckpill{display:none}
  .pk-inv{width:var(--ctl);padding:0;justify-content:center}
  #pk-add-dlg .seg .ico{display:none}

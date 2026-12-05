@@ -2,7 +2,7 @@
 // sign-in and while its module is on. Without a session: the lobby (PokerLobby.tsx). In one: the bar (name, who's
 // here, the deck, Copy invite link, the options popover and the Session menu), the story list on the left, and the
 // current story, the table and your deck (PokerRound.tsx).
-import { useState, type DragEvent, type FormEvent } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { DECKS, spText, timerText } from '../model/poker';
 import { copyInvite, endSession, leaveSession, moveStories, pickStory, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
 import { toast } from '../state/store';
@@ -32,12 +32,16 @@ export function PokerButton({ on }: { on: boolean }) {
 
 const plural = (n: number) => `${n} ${n === 1 ? 'story' : 'stories'}`;
 
+/** Change an option, then say what it is now: the same words whoever changes it. */
+function opt(o: Partial<Options>, said: string) { void setOptions(o).then(ok => { if (ok) toast(said) }) }
+const AP_SAY = { off: 'Auto-point off.', same: 'Auto-point on when every card is the same.', near: 'Auto-point on when cards are within one of each other.' } as const;
+
 async function remove(ids: string[]) {
   if (await removeStories(ids)) toast(ids.length === 1 ? 'Story removed.' : `${plural(ids.length)} removed.`);
 }
 
 function SessionView({ s, at }: { s: Session; at: number }) {
-  const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false);
+  const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false);
   const me = s.people.find(p => p.me), estimated = s.stories.filter(x => x.sp !== null).map(x => x.id);
   const end = () => { void endSession().then(() => setEnding(false)) };
   return <>
@@ -57,7 +61,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
         <Item id="pk-m-type" onSelect={() => setAdd('type')}><Ico n="pencil" />Type a story…</Item>
         <Sep />
         <Item id="pk-m-select" disabled={!s.stories.length} onSelect={() => setPicking(true)}><Ico n="check" />Select stories to remove</Item>
-        <Item id="pk-m-clear" disabled={!estimated.length} onSelect={() => void remove(estimated)}><Ico n="trash" />{estimated.length ? `Clear estimated (${estimated.length})` : 'Clear estimated'}</Item>
+        <Item id="pk-m-clear" disabled={!estimated.length} onSelect={() => setClearing(true)}><Ico n="trash" />{estimated.length ? `Remove estimated stories (${estimated.length})` : 'Remove estimated stories'}</Item>
         <Sep />
         <Check id="pk-watch" checked={!!me?.watching} onSelect={() => { void setWatching(!me?.watching).then(ok => { if (ok) toast(me?.watching ? 'You\'re voting again.' : 'You\'re watching; no card for you.') }) }}><Ico n="eye" />Watching (no card)</Check>
         <Sep />
@@ -70,6 +74,11 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <Round s={s} at={at} onAdd={() => setAdd('plan')} />
     </div>
     <AddStories tab={add} onTab={setAdd} s={s} />
+    <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="pk-clr-h" className="sm">
+      <h2 id="pk-clr-h">{`Remove ${plural(estimated.length)} with points?`}</h2>
+      <p>They leave this session's list. Points saved to plan tasks stay on the tasks.</p>
+      <div className="btns"><button className="btn danger" id="pk-clr-ok" onClick={() => { void remove(estimated).then(() => setClearing(false)) }}><Ico n="trash" />Remove</button><button className="btn" onClick={() => setClearing(false)}>Cancel</button></div>
+    </DialogShell>
     <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="pk-end-h" className="sm">
       <h2 id="pk-end-h">End {s.name}?</h2>
       <p>It closes for everyone and moves to the archive. Saved points stay on their tasks.</p>
@@ -91,7 +100,7 @@ function OptionsPop({ o }: { o: Options }) {
   const setCustom = (e: FormEvent) => {
     e.preventDefault();
     const sec = Math.round(Number(mins) * 60);
-    if (sec >= 10 && sec <= 3600) void setOptions({ timer: sec }).then(ok => { if (ok) toast(`Vote timer set to ${timerText(sec)}.`) });
+    if (sec >= 10 && sec <= 3600) opt({ timer: sec }, `Vote timer set to ${timerText(sec)}.`);
     else toast('A timer runs from 10 seconds to 60 minutes.');
   };
   return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<button className="btn icon" id="pk-opts" aria-label={`Session options${o.timer ? `, vote timer ${timerText(o.timer)}` : ''}`}>
@@ -99,19 +108,19 @@ function OptionsPop({ o }: { o: Options }) {
     <h3 id="pk-opts-h">Session options</h3>
     <label className="field">Vote timer
       <Select id="pk-timer-sel" value={own || custom ? 'custom' : String(o.timer)} options={timerOpts} onChange={v => {
-        if (v === 'custom') { setOwn(true); setMins(String(o.timer ? o.timer / 60 : 3)) } else { setOwn(false); void setOptions({ timer: Number(v) }) }
+        if (v === 'custom') { setOwn(true); setMins(String(o.timer ? o.timer / 60 : 3)) } else { setOwn(false); opt({ timer: Number(v) }, Number(v) ? `Vote timer set to ${timerText(Number(v))}.` : 'Vote timer off.') }
       }} />
     </label>
     {own ? <form className="pk-custom" onSubmit={setCustom}>
       <input id="pk-timer-min" type="number" min="0.5" max="60" step="0.5" aria-label="Minutes" value={mins} onChange={e => setMins(e.target.value)} /><span>min</span>
       <button className="btn sm" id="pk-timer-set" type="submit"><Ico n="check" />Set</button>
     </form> : null}
-    <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => void setOptions({ auto_reveal: v })} />Reveal when everyone has voted</label>
+    <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => opt({ auto_reveal: v }, v ? 'Cards reveal when everyone has voted.' : 'Auto-reveal off.')} />Reveal when everyone has voted</label>
     <label className="field">Deck
-      <Select id="pk-deck" value={o.deck} options={DECKS.map(d => ({ v: d.v, l: d.label }))} onChange={v => void setOptions({ deck: v as Options['deck'] })} />
+      <Select id="pk-deck" value={o.deck} options={DECKS.map(d => ({ v: d.v, l: d.label }))} onChange={v => opt({ deck: v as Options['deck'] }, `Deck changed to ${DECKS.find(d => d.v === v)?.label ?? v}. The round starts over.`)} />
     </label>
     <span className="field" id="pk-ap-l">Auto-point on agreement</span>
-    <Segmented choices={AUTO} value={o.auto_point} onPick={v => void setOptions({ auto_point: v })} attr="data-autopoint" aria-labelledby="pk-ap-l" />
+    <Segmented choices={AUTO} value={o.auto_point} onPick={v => opt({ auto_point: v }, AP_SAY[v])} attr="data-autopoint" aria-labelledby="pk-ap-l" />
     <p className="hint">Saves the agreed points to the task, with Undo.</p>
   </Pop>;
 }
@@ -128,8 +137,14 @@ function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: Add
     void moveStories(order);
   };
   const drop = (e: DragEvent, i: number) => { e.preventDefault(); if (drag) move(drag, i); setDrag(null) };
-  const stop = () => { setPicking(false); setSel(new Set()) };
-  const toggle = (id: string, on: boolean) => setSel(p => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n });
+  const stop = () => { setPicking(false); setSel(new Set()); last.current = -1 };
+  const last = useRef(-1), shift = useRef(false);
+  // Shift-click sets every story from the last one clicked to this one, to this one's new state.
+  const toggle = (i: number, on: boolean) => {
+    const a = shift.current && last.current >= 0 ? Math.min(last.current, i) : i, b = shift.current && last.current >= 0 ? Math.max(last.current, i) : i;
+    last.current = i;
+    setSel(p => { const n = new Set(p); for (const id of ids.slice(a, b + 1)) { if (on) n.add(id); else n.delete(id) } return n });
+  };
   return <aside className="pk-stories" aria-labelledby="pk-st-h">
     <div className="pk-sth">
       <h3 id="pk-st-h" className="pk-h">{s.stories.length ? `Stories · ${done} of ${s.stories.length} done` : 'Stories'}</h3>
@@ -143,10 +158,10 @@ function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: Add
     </div> : null}
     <ol className="pk-list" id="pk-list">
       {s.stories.map((x, i) => <li key={x.id} className={'pk-story' + (x.id === s.current ? ' on' : '') + (drag === x.id ? ' drag' : '')} data-story={x.id} draggable={!picking}
-        onDragStart={e => { setDrag(x.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setDrag(null)} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, i)}>
-        {picking ? <Checkbox aria-label={`Select ${x.title}`} data-sel={x.id} checked={sel.has(x.id)} onChange={on => toggle(x.id, on)} /> : null}
+        onDragStart={e => { setDrag(x.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setDrag(null)} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, i)} onClickCapture={e => { shift.current = e.shiftKey }}>
+        {picking ? <Checkbox aria-label={`Select ${x.title}`} data-sel={x.id} checked={sel.has(x.id)} onChange={on => toggle(i, on)} /> : null}
         <button className="pk-pick" aria-current={x.id === s.current ? 'true' : undefined} aria-label={`${x.key && x.key !== x.title ? x.key + ' ' : ''}${x.title}, ${spSay(x, s)}. ${picking ? 'Select' : 'Estimate this story'}`}
-          onClick={() => { if (picking) toggle(x.id, !sel.has(x.id)); else void pickStory(x.id) }}>
+          onClick={() => { if (picking) toggle(i, !sel.has(x.id)); else void pickStory(x.id) }}>
           {x.key && x.key !== x.title ? <b>{x.key}</b> : null}<span>{x.title}</span>
         </button>
         <span className={'pk-pts' + (x.sp !== null ? ' ok' : x.id === s.current ? ' cur' : '')} aria-hidden="true">{chip(x, s)}</span>
