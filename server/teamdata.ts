@@ -61,16 +61,42 @@ const text = (v: unknown, max = 200): string | null => (typeof v === "string" &&
 const opt = (v: unknown): string | null => (typeof v === "string" && v ? head(v, 64) : null);
 const sp = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 999 && Number.isInteger(v * 2) ? v : null);
 
-/** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be
- * placed (a bad date, OOO or a sprint overlapping a different one already here) are skipped and counted. */
-function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
-  const ts = now(), n = Object.fromEntries(LABELS.map(([k]) => [k, { added: 0, updated: 0 }])) as Count;
-  let skipped = 0;
-  const bump = (k: keyof Count, added: boolean) => { n[k][added ? "added" : "updated"]++ };
-  const teamId = (name: unknown) => (typeof name === "string" ? (con.query("SELECT id FROM teams WHERE name=?").get(name) as { id: number } | null)?.id ?? null : null);
-  const personId = (login: unknown) => (typeof login === "string" ? (con.query("SELECT id FROM people WHERE login=?").get(login) as { id: number } | null)?.id ?? null : null);
+const allowance = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 50 ? v : null);
+const hrs = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 10_000 ? v : null);
 
-  const allowance = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 50 ? v : null);
+/** One restore in progress: what it reads and writes, the counts so far, and lookups by what stays the same across
+ * servers. */
+interface Restore {
+  con: Database;
+  me: Person;
+  td: Dict;
+  ts: number;
+  n: Count;
+  skipped: number;
+  skip(): void;
+  bump(k: keyof Count, added: boolean): void;
+  teamId(name: unknown): number | null;
+  personId(login: unknown): number | null;
+  sprintId(team: number | null, start: string | null, end: string | null): number | null;
+}
+
+function newRestore(con: Database, me: Person, td: Dict): Restore {
+  const n = Object.fromEntries(LABELS.map(([k]) => [k, { added: 0, updated: 0 }])) as Count;
+  const r: Restore = {
+    con, me, td, ts: now(), n, skipped: 0,
+    skip: () => { r.skipped++ },
+    bump: (k, added) => { n[k][added ? "added" : "updated"]++ },
+    teamId: name => (typeof name === "string" ? (con.query("SELECT id FROM teams WHERE name=?").get(name) as { id: number } | null)?.id ?? null : null),
+    personId: login => (typeof login === "string" ? (con.query("SELECT id FROM people WHERE login=?").get(login) as { id: number } | null)?.id ?? null : null),
+    sprintId: (team, start, end) => (team === null || !start || !end ? null
+      : (con.query('SELECT id FROM sprints WHERE team_id=? AND start=? AND "end"=?').get(team, start, end) as { id: number } | null)?.id ?? null),
+  };
+  return r;
+}
+
+/** The server-wide calendar settings: floating holiday default, holiday banking, half-day PTO. */
+function restoreSettings(ctx: Restore): void {
+  const { con, me, td, ts, bump } = ctx;
   // A file from before the Holiday bank (#208; it has no holiday_worked) wrote 0 for "never set", which meant the
   // feature was off; the bank's default is 1 then, so only a number someone set (above 0) is taken from it.
   const fd = allowance(td.floating_default), bankFile = Array.isArray(td.holiday_worked);
@@ -80,9 +106,14 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
   if (bk && setBanking(con, me, bk, ts)) bump("floating", false);
   // Half-day PTO (#202): likewise; restored before the entries, which may have halves.
   if (typeof td.half_day_pto === "boolean") setOption(con, me, "calendar", "half_day_pto", td.half_day_pto, ts);
+}
+
+/** Teams, matched by name. */
+function restoreTeams(ctx: Restore): void {
+  const { con, td, ts, bump, teamId } = ctx;
   for (const t of list(td.teams)) {
     const name = text(t.name, 80);
-    if (!name) { skipped++; continue }
+    if (!name) { ctx.skip(); continue }
     const id = teamId(name);
     if (id === null) { con.query("INSERT INTO teams(name, created, ext_id) VALUES (?, ?, ?)").run(name, ts, opt(t.ext_id)); bump("teams", true) }
     else if (con.query("UPDATE teams SET ext_id=?, rev=rev+1 WHERE id=? AND ext_id IS NOT ?").run(opt(t.ext_id), id, opt(t.ext_id)).changes) bump("teams", false);
@@ -93,9 +124,14 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
         .run(g, pg, src, name, g, pg, src).changes && id !== null) bump("teams", false);
     }
   }
+}
+
+/** People, matched by sign-in id. */
+function restorePeople(ctx: Restore): void {
+  const { con, me, td, ts, bump, teamId, personId } = ctx;
   for (const p of list(td.people)) {
     const login = text(p.login, 200), role = ROLES.includes(p.role as never) ? p.role as string : "member";
-    if (!login) { skipped++; continue }
+    if (!login) { ctx.skip(); continue }
     const name = typeof p.name === "string" ? head(strip(p.name), 80) : "", team = teamId(p.team), id = personId(login);
     // An older file has no allowances: a person's own stays as it is here.
     const own = Object.hasOwn(p, "floating_allowance") ? allowance(p.floating_allowance) : undefined;
@@ -110,35 +146,48 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
         .run(name, team, r, opt(p.ext_id), id, name, team, r, opt(p.ext_id)).changes) bump("people", false);
     }
   }
+}
+
+/** OOO entries, matched by person and dates; one overlapping a different entry here is skipped. */
+function restoreOoo(ctx: Restore): void {
+  const { con, me, td, ts, bump, personId } = ctx;
   for (const o of list(td.ooo)) {
     const pid = personId(o.login), start = day(o.start), end = day(o.end), note = typeof o.note === "string" ? head(strip(o.note), 80) : "";
-    if (pid === null || !start || !end || end < start) { skipped++; continue }
+    if (pid === null || !start || !end || end < start) { ctx.skip(); continue }
     const same = con.query('SELECT id, note, kind, days FROM ooo WHERE person_id=? AND start=? AND "end"=?').get(pid, start, end) as { id: number; note: string; kind: string; days: string | null } | null;
     // An older file has no kind or no days: an entry here keeps its own, a new one is plain OOO (PTO days, #207).
     const kind = o.kind === "floating" || o.kind === "ooo" ? o.kind : same?.kind ?? "ooo";
     const days = Array.isArray(o.days) ? fileDays(o.days, start, end) : o.days === null ? null : same?.days ?? null;
-    if (days === undefined) { skipped++; continue }
+    if (days === undefined) { ctx.skip(); continue }
     if (same) {
       if (same.note !== note || same.kind !== kind || same.days !== days) { con.query("UPDATE ooo SET note=?, kind=?, days=?, updated=?, rev=rev+1 WHERE id=?").run(note, kind, days, ts, same.id); bump("ooo", false) }
       continue;
     }
-    if (con.query('SELECT 1 FROM ooo WHERE person_id=? AND start<=? AND "end">=?').get(pid, end, start)) { skipped++; continue }
+    if (con.query('SELECT 1 FROM ooo WHERE person_id=? AND start<=? AND "end">=?').get(pid, end, start)) { ctx.skip(); continue }
     con.query('INSERT INTO ooo(person_id, start, "end", note, kind, days, created_by, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(pid, start, end, note, kind, days, me.id, ts, ts);
     bump("ooo", true);
   }
+}
+
+/** Federal holidays people worked. */
+function restoreWorked(ctx: Restore): void {
+  const { con, me, td, ts, bump, personId } = ctx;
   // Federal holidays people worked (#208): added when missing; one only here stays.
   for (const w of list(td.holiday_worked)) {
     const pid = personId(w.login), d = day(w.day);
-    if (pid === null || !d) { skipped++; continue }
+    if (pid === null || !d) { ctx.skip(); continue }
     // Who marked it and when travel too; a file without them (or someone not here) records the restorer, now.
     const by = personId(w.by_login) ?? me.id, at = typeof w.ts === "number" && Number.isFinite(w.ts) ? w.ts : ts;
     if (con.query("INSERT INTO holiday_worked(person_id, day, by, ts) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").run(pid, d, by, at).changes) bump("worked", true);
   }
-  // PTO (#210): settings by team name, rates and start dates by person, ledger entries matched on what they are.
-  const hrs = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 10_000 ? v : null);
+}
+
+/** PTO (#210): settings by team name, rates and start dates by person. */
+function restorePto(ctx: Restore): void {
+  const { con, me, td, ts, bump, teamId, personId } = ctx;
   for (const s of list(td.pto_settings)) {
     const team = s.team === "" ? null : teamId(s.team);
-    if (team === null && s.team !== "") { skipped++; continue }
+    if (team === null && s.team !== "") { ctx.skip(); continue }
     const rates = list(s.rates).flatMap(r => (day(r.from) && hrs(r.rate) !== null ? [{ from: day(r.from)!, rate: hrs(r.rate)! }] : []));
     const value = JSON.stringify({ rates, carry: hrs(s.carry) ?? 80, start: day(s.start) ?? `${new Date().getUTCFullYear()}-01-01` });
     const k = `pto.${team ?? "none"}`, was = con.query("SELECT value FROM team_settings WHERE key=?").get(k) as { value: string } | null;
@@ -148,7 +197,7 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
   }
   for (const r of list(td.pto_rates)) {
     const pid = personId(r.login), from = day(r.from), rate = r.rate === null ? null : hrs(r.rate);
-    if (pid === null || !from || (r.rate !== null && rate === null)) { skipped++; continue }
+    if (pid === null || !from || (r.rate !== null && rate === null)) { ctx.skip(); continue }
     const was = con.query("SELECT rate FROM pto_rates WHERE person_id=? AND from_day=?").get(pid, from) as { rate: number | null } | null;
     if (was && was.rate === rate) continue;
     con.query("INSERT INTO pto_rates(person_id, from_day, rate, by, ts) VALUES (?, ?, ?, ?, ?) ON CONFLICT(person_id, from_day) DO UPDATE SET rate=excluded.rate").run(pid, from, rate, me.id, ts);
@@ -156,15 +205,20 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
   }
   for (const x of list(td.pto_people)) {
     const pid = personId(x.login), joined = x.joined === null ? null : day(x.joined);
-    if (pid === null || (x.joined !== null && !joined)) { skipped++; continue }
+    if (pid === null || (x.joined !== null && !joined)) { ctx.skip(); continue }
     const was = con.query("SELECT joined FROM pto_people WHERE person_id=?").get(pid) as { joined: string | null } | null;
     if (was && was.joined === joined) continue;
     con.query("INSERT INTO pto_people(person_id, joined) VALUES (?, ?) ON CONFLICT(person_id) DO UPDATE SET joined=excluded.joined").run(pid, joined);
     bump("pto", !was);
   }
+}
+
+/** PTO ledger entries, matched on what they are. */
+function restorePtoLedger(ctx: Restore): void {
+  const { con, me, td, ts, bump, personId } = ctx;
   for (const l of list(td.pto_ledger)) {
     const pid = personId(l.login), d = day(l.day), h = hrs(l.hours), note = typeof l.note === "string" ? head(strip(l.note), 120) : "", kind = String(l.kind);
-    if (pid === null || !d || h === null || !["start", "set", "carry", "adjust", "payout"].includes(kind)) { skipped++; continue }
+    if (pid === null || !d || h === null || !["start", "set", "carry", "adjust", "payout"].includes(kind)) { ctx.skip(); continue }
     if (kind === "adjust") {
       if (con.query("SELECT 1 FROM pto_ledger WHERE person_id=? AND day=? AND kind='adjust' AND hours=? AND note=?").get(pid, d, h, note)) continue;
       con.query("INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) VALUES (?, ?, 'adjust', ?, ?, ?, ?)").run(pid, d, h, note, me.id, ts);
@@ -177,38 +231,51 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
       .run(pid, d, kind, h, note, me.id, ts);
     bump("pto", !was);
   }
+}
+
+/** Holiday changes, matched by date and kind. */
+function restoreHolidays(ctx: Restore): void {
+  const { con, me, td, ts, bump } = ctx;
   for (const h of list(td.holidays)) {
     const date = day(h.date), name = text(h.name, 80) ?? "";
-    if (!date || (h.kind !== "off" && h.kind !== "add")) { skipped++; continue }
+    if (!date || (h.kind !== "off" && h.kind !== "add")) { ctx.skip(); continue }
     const was = con.query("SELECT id, name FROM holiday_overrides WHERE date=? AND kind=?").get(date, h.kind) as { id: number; name: string } | null;
     if (!was) { con.query("INSERT INTO holiday_overrides(date, name, kind, created_by, created) VALUES (?, ?, ?, ?, ?)").run(date, name, h.kind, me.id, ts); bump("holidays", true) }
     else if (was.name !== name) { con.query("UPDATE holiday_overrides SET name=?, rev=rev+1 WHERE id=?").run(name, was.id); bump("holidays", false) }
   }
-  const sprintId = (team: number | null, start: string | null, end: string | null) => (team === null || !start || !end ? null
-    : (con.query('SELECT id FROM sprints WHERE team_id=? AND start=? AND "end"=?').get(team, start, end) as { id: number } | null)?.id ?? null);
+}
+
+/** Sprints, matched by team and dates; one overlapping a different sprint here is skipped. */
+function restoreSprints(ctx: Restore): void {
+  const { con, td, ts, bump, teamId, sprintId } = ctx;
   for (const s of list(td.sprints)) {
     const team = teamId(s.team), start = day(s.start), end = day(s.end), name = text(s.name, 80);
-    if (team === null || !start || !end || end < start || !name) { skipped++; continue }
+    if (team === null || !start || !end || end < start || !name) { ctx.skip(); continue }
     const id = sprintId(team, start, end);
     if (id !== null) {
       if (con.query("UPDATE sprints SET name=?, ext_id=?, board_id=?, updated=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR ext_id IS NOT ? OR board_id IS NOT ?)")
         .run(name, opt(s.ext_id), opt(s.board_id), ts, id, name, opt(s.ext_id), opt(s.board_id)).changes) bump("sprints", false);
       continue;
     }
-    if (con.query('SELECT 1 FROM sprints WHERE team_id=? AND start<=? AND "end">=?').get(team, end, start)) { skipped++; continue }
+    if (con.query('SELECT 1 FROM sprints WHERE team_id=? AND start<=? AND "end">=?').get(team, end, start)) { ctx.skip(); continue }
     con.query('INSERT INTO sprints(team_id, name, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(team, name, start, end, opt(s.ext_id), opt(s.board_id), ts, ts);
     bump("sprints", true);
   }
+}
+
+/** PIs, after the sprints they hold. */
+function restorePis(ctx: Restore): void {
+  const { con, me, td, ts, bump, teamId, sprintId } = ctx;
   // PIs (#227), matched by team and name, with the sprints the file puts in each, under the API's rules: a PI whose
   // sprints wouldn't follow each other (or would split another PI) is skipped. A change bumps its rev and is logged.
   for (const x of list(td.pis)) {
     const team = teamId(x.team), name = text(x.name, 80);
-    if (team === null || !name) { skipped++; continue }
+    if (team === null || !name) { ctx.skip(); continue }
     const rows = list(td.sprints).filter(s => s.team === x.team && text(s.pi, 80) === name)
       .map(s => sprintId(team, day(s.start), day(s.end))).filter(id => id !== null).map(id => sprintById(con, id)!).sort((a, b) => a.start.localeCompare(b.start));
     const ip = typeof x.ip_start === "string" ? rows.find(s => s.start === x.ip_start)?.id ?? null : null;
     const found = con.query("SELECT * FROM pis WHERE team_id=? AND name=? ORDER BY id LIMIT 1").get(team, name) as PiRow | null;
-    if (brokenBy(con, team, rows, found?.id ?? 0)) { skipped++; continue }
+    if (brokenBy(con, team, rows, found?.id ?? 0)) { ctx.skip(); continue }
     let pi = found;
     if (!pi) pi = piById(con, Number(con.query("INSERT INTO pis(team_id, name, ext_id, created, updated) VALUES (?, ?, ?, ?, ?)").run(team, name, opt(x.ext_id), ts, ts).lastInsertRowid))!;
     const before = found && piRec(con, found);
@@ -220,9 +287,14 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
     logTeamChange(con, me, "pi", pi.id, team, before, piRec(con, piById(con, pi.id)!), ts);
     bump("pis", !before);
   }
+}
+
+/** Capacity rows and kept flags, matched by sprint and person. */
+function restoreCapacity(ctx: Restore): void {
+  const { con, me, td, ts, bump, teamId, personId, sprintId } = ctx;
   for (const c of list(td.capacity)) {
     const sid = sprintId(teamId(c.team), day(c.start), day(c.end)), pid = personId(c.login);
-    if (sid === null || pid === null) { skipped++; continue }
+    if (sid === null || pid === null) { ctx.skip(); continue }
     const v = [sp(c.planned_sp), sp(c.base_sp), sp(c.completed_sp), opt(c.ext_id)] as const;
     const was = con.query("SELECT planned_sp, base_sp, completed_sp, ext_id FROM capacity WHERE sprint_id=? AND person_id=?").get(sid, pid) as Dict | null;
     if (!was) {
@@ -242,6 +314,14 @@ function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
       bump("acks", had === null);
     }
   }
+}
+
+/** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be
+ * placed (a bad date, OOO or a sprint overlapping a different one already here) are skipped and counted. */
+function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
+  const ctx = newRestore(con, me, td);
+  for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreCapacity]) step(ctx);
+  const { n, skipped, ts } = ctx;
   const parts = LABELS.flatMap(([k, one, many]) => { const t = n[k].added + n[k].updated; return t ? [`${t} ${t === 1 ? one : many}`] : [] });
   const summary = (parts.join(", ") || "Nothing new") + (skipped ? `; ${skipped} skipped` : "");
   // One change for the lot: every page reloads its team data, and History says who restored what.
