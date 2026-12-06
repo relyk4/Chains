@@ -1,0 +1,60 @@
+// GET /api/search (#242): the page's search box asks here for what it can't see itself: other plans' items (notes
+// included), plans by name and, behind a sign-in, people. Same plans as GET /api/plans (archived ones left out); people
+// only as canSee() allows, which is who the Calendar shows. The open plan is searched in the page, with its computed
+// states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
+// matches.
+import type { Database } from "bun:sqlite";
+import { isEmpty, matches, parseQuery, snippet, type Fields } from "../shared/search";
+import { canSee, type Person } from "./access";
+import { isDict, loads, toInt, type Dict } from "./compat";
+import { BY_NAME, display } from "./people";
+import { listedFilter } from "./groups";
+import type { Reply } from "./routes";
+
+const low = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).toLowerCase() : "");
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+export function routeSearch(method: string, p: string[], q: Map<string, string>, con: Database, me: Person | null): Reply | null {
+  if (!(p.length === 1 && p[0] === "search" && method === "GET")) return null;
+  const query = parseQuery(q.get("q") ?? ""), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
+  const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
+  if (isEmpty(query)) return [out, 200];
+  const rows = con.query("SELECT id,name,data FROM plans WHERE archived=0 ORDER BY updated DESC").all() as { id: string; name: string; data: string }[];
+  const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
+  for (const r of rows) {
+    const pn = r.name.toLowerCase();
+    if (!itemOnly && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });
+    if (r.id === skip || query.late || query.risk || (query.f.plan && !pn.includes(query.f.plan))) continue;
+    const d = loads(r.data) as Dict, items = (Array.isArray(d.items) ? d.items : []).filter(isDict), rels = (Array.isArray(d.releases) ? d.releases : []).filter(isDict);
+    const relName = new Map(rels.map(x => [str(x.id), str(x.name)])), byId = new Map(items.map(i => [str(i.id), i]));
+    // A task without its own release is in its feature's (the page's relOf); '-' opts it out.
+    const relOf = (i: Dict): string => { for (let x: Dict | undefined = i, n = 0; x && n < 50; x = byId.get(str(x.parent)), n++) { const v = str(x.rel); if (v) return v === "-" ? "" : relName.get(v) ?? "" } return "" };
+    const add = (id: string, type: string, name: string, f: Fields, extra: Dict) => {
+      if (!matches(f, query)) return;
+      if (out.items.length < limit) out.items.push({ plan: r.id, plan_name: r.name, id, type, name, ...extra, snippet: snippet(f.notes, f.hay, query.words) });
+      out.items_total++;
+    };
+    for (const i of items) {
+      const key = str(i.type === "ext" ? i.ref : i.key), rel = relOf(i);
+      add(str(i.id), str(i.type), str(i.name), {
+        type: str(i.type), status: [low(i.status)], owner: low(i.owner), release: rel.toLowerCase(), plan: pn,
+        hay: [i.name, i.id, key, i.owner, i.team, i.status, rel].map(low).join("\n"), notes: low(i.notes),
+      }, { key, owner: str(i.owner), status: str(i.status) });
+    }
+    for (const x of rels) {
+      add(str(x.id), "rel", str(x.name), {
+        type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn,
+        hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes),
+      }, { key: "", owner: "", status: str(x.status) });
+    }
+  }
+  if (me && !itemOnly && !query.f.plan) {
+    const ppl = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(listedFilter(con, me));
+    for (const x of ppl) {
+      const nm = display(x), hay = (nm + "\n" + x.login).toLowerCase();
+      if (canSee(me, { team_id: x.team_id, person_id: x.id }) && query.words.every(w => hay.includes(w))) out.people.push({ id: x.id, name: nm, team_id: x.team_id });
+      if (out.people.length >= limit) break;
+    }
+  }
+  return [out, 200];
+}

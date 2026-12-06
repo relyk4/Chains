@@ -121,6 +121,15 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .qf-st{flex:none;color:var(--mute);font-size:var(--t-xs);white-space:nowrap}
 .qf-o mark{background:var(--yel);color:var(--onyel);border-radius:var(--r-1)}
 .qf-none{padding:var(--s3) var(--s5);color:var(--mute);font-size:var(--t-sm)}
+.qf-chips{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
+.qf-chip{cursor:pointer;color:var(--mute);border-color:var(--hair)}
+.qf-chip:hover{color:var(--ink);border-color:var(--mute)}
+.qf-chip.on{display:inline-flex;align-items:center;gap:var(--s1);color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
+.qf-gh{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:var(--s2) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.qf-onmap{margin-left:auto;min-height:var(--ctl-xs);font-size:var(--t-xs)}
+.qf-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.qf-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
+.qf-more{color:var(--accent);font-size:var(--t-sm)}
 .qf-foot{margin:0;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
 .qf-kg{overflow:auto;padding:0 var(--s4) var(--s4)}
 .qf-kg:focus-visible{outline-offset:-2px}
@@ -128,3 +137,8 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .qf-kl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--s3) var(--s5);font-size:var(--t-md)}
 .qf-kl dt{white-space:nowrap}
 .qf-kl dd{margin:0;color:var(--mute)}
+
+/* Find on map (#242, Search.tsx): while the bar is up, everything in the Map, Grid and Gantt fades but the matches, which
+   the bar's own rules ring and set --hit-o on. */
+body:has(#hitbar) :is(#grid :is(.b,.mk,.xk,.xb,.lr),#gridv td[data-id],#ganttv :is(.tll,.tk,.tko,.tmk,.tsum)){opacity:var(--hit-o,var(--hit-dim))}
+.hitbar-q{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}

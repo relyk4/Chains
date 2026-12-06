@@ -854,10 +854,14 @@ selectors) and rewrites every reference to it.
   map, Grid and Gantt canvases keep their own scroll handling.
 - Editor: primary fields first; link override, pinned step and *Show under* in
   `details#ed-more` (open state `planner.edmore`; decision 32).
-- **Quick find** (`surfaces/Find.tsx`): a modal `.ov.top` dialog searching items and
-  releases by name, ID, key or owner (first `QF_MAX` hits); `?` opens the
-  shortcuts list. While open, a capture-phase keydown handler keeps keys from
-  the page.
+- **Search / Quick find** (`surfaces/Search.tsx`, `searchGroups.tsx`, decision 103):
+  the app bar's search box, Ctrl/Cmd+K or `/` open a modal `.ov.top` dialog.
+  The open plan is matched in the page (`model/search.ts`, with computed states
+  and dates); other plans, plans and people come from `GET /api/search`
+  (`server/search.ts`). Both use `shared/search.ts` for the query language and
+  matching. Find on map (`state/search.ts`'s `hits`, outside the plan store) rings
+  every match on the Map, Grid and Gantt and fades the rest. `?` opens the
+  shortcuts list (`surfaces/Find.tsx`).
 
 ### Live sync (`model/sync.ts`, `surfaces/Sync.tsx`)
 

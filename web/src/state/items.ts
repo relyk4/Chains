@@ -57,13 +57,25 @@ let hsReveal: ((view: string, el: Element) => void) | null = null;
 /** The map's horizontal scroller registers how to bring an element into view sideways (Scroll.hsReveal). */
 export function setHsReveal(f: typeof hsReveal) { hsReveal = f }
 
+/** Opens the collapsed rows and top sections that hold these items, so the current view shows them. */
+export function expandTo(ids: string[]) {
+  const v = store.get().v;
+  // Collapsed rows and sections are view fields of the plan (VIEW_KEYS): saved, never in Undo.
+  editView((S, C) => {
+    for (const id of ids) {
+      const n = C.map[id]; if (!n) continue;
+      const top = inTop(n) || v.view === 'map' && v.prioRows;
+      if (n.type === 'ms' && top) S.msCollapsed = false;
+      if (n.type === 'ext' && top) S.extCollapsed = false;
+      for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) q.collapsed = false;
+    }
+  });
+}
 /** Opens item id in the editor, expanding what hides it, and brings it into view. from: the link it was reached through. */
 export function go(id: string, from?: string) {
-  const { C } = st(), v = store.get().v, n = C.map[id]; if (!n) return;
-  const top = inTop(n) || v.view === 'map' && v.prioRows;
+  if (!st().C.map[id]) return;
   if (from) edLk.add(id + '>' + from);
-  // Collapsed rows and sections are view fields of the plan (VIEW_KEYS): saved, never in Undo.
-  editView((S, C) => { if (n.type === 'ms' && top) S.msCollapsed = false; if (n.type === 'ext' && top) S.extCollapsed = false; for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) q.collapsed = false });
+  expandTo([id]);
   setView({ sel: id, selRel: null, calOpen: false });
   requestAnimationFrame(() => {
     reveal(id);

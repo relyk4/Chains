@@ -14,7 +14,8 @@ import { Main } from './surfaces/Main';
 import { PanelEdge } from './surfaces/PanelEdge';
 import { Rail } from './surfaces/Rail';
 import { Settings } from './surfaces/Settings';
-import { QuickFind, Shortcuts } from './surfaces/Find';
+import { Shortcuts } from './surfaces/Find';
+import { HitBar, QuickFind } from './surfaces/Search';
 import { History, SaveVersion } from './surfaces/History';
 import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
@@ -54,6 +55,7 @@ export function App() {
     <History />
     <PanelEdge pw="hpw" controls="hp" label="History width" />
     <BulkBar />
+    <HitBar />
     <ContextMenus />
     <Import />
     <SaveVersion />
