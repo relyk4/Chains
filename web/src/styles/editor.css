@@ -16,7 +16,7 @@
 .edsecs>.more>summary>.edl{flex:none;white-space:nowrap}
 .edsecs>.more>.btns:first-of-type,.edsecs>.more>:is(.field,.two):nth-child(2){margin-top:var(--s2)}
 .dep.bk{border-color:var(--red);background:var(--red-soft)}
-.dep.flash{animation:fl 1.2s}
+.dep.flash{animation:fl var(--dur-flash)}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--yel)}100%{box-shadow:none}}
 .dtop{display:flex;align-items:center;gap:var(--s2)}
 .dtop .dot,.dtop .dia{margin:0 var(--s2) 0 0}
@@ -41,13 +41,13 @@
 /* The colour picker (ui/fields.tsx SwatchPicker): its button shows the colour; the popover lists PAL, No color and a hex field. */
 .swp-t{display:flex;width:max-content;gap:var(--s2);margin-top:var(--s2);padding:0 var(--s2)}
 .swp-t>.sw2{width:var(--ico-lg);height:var(--ico-lg);border-width:0;font-size:var(--t-sm)}
-.swp{width:max-content;max-width:min(260px,calc(100vw - 16px));padding:var(--s3)}
+.swp{width:max-content;max-width:min(var(--w-pop),calc(100vw - 16px));padding:var(--s3)}
 .swp .sws{margin-top:0}
 
 @media(prefers-reduced-motion:reduce){.dep.flash{animation:none;box-shadow:0 0 0 4px var(--yel)}}
 /* Quick edit (surfaces/QuickEdit.tsx): the menu shell holding the drawer's fields, its header a panel header that drags
    the popover and, collapsed (.min), is all of it. */
-.menu.qe{gap:0;width:min(340px,calc(100vw - 2*var(--s3)));padding:0 var(--s4) var(--s4)}
+.menu.qe{gap:0;width:min(var(--w-pop-max),calc(100vw - 2*var(--s3)));padding:0 var(--s4) var(--s4)}
 .menu.qe.min{padding-bottom:0}
 .qe .panel-hd{position:static;gap:var(--s1);margin:0 calc(-1*var(--s4));padding-left:var(--s4);cursor:grab;touch-action:none}
 .qe.min .panel-hd{border-bottom:0}

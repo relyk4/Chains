@@ -141,6 +141,7 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
 - Escaping is React's: never `dangerouslySetInnerHTML` with plan data. Static classic markup with no plan data (the
   Legend body) may be imported as text and inserted.
 - Colours and sizes come from styles/tokens.css; the feature palette `PAL` (styles/palette.ts) is the only literal colour list in TS.
+- Geometry that both the stylesheet and the scripts need (the timeline header's height `TLA_H`, a side panel's least width `DRMIN`, the Grid's default Name column) is a constant in `state/sizes.ts`, which writes it onto `<html>` at load as `--tla-h`, `--dr-min` and `--gn-def`; CSS uses those variables, never the number. Indents and column widths only scripts use (`gridPad`, `ganttLW`) live there too. Add new shared geometry the same way rather than copying a px value into both.
 
 ## Adding checks
 

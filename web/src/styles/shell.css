@@ -67,7 +67,7 @@
 .appbar>.btn.quiet{color:var(--mute)}
 .appbar>.btn.quiet:hover{color:var(--ink)}
 /* The search box (#242): a button that looks like a field; just its icon on narrow windows. */
-.appbar .srch-box{flex:0 1 220px;min-width:0;justify-content:flex-start;min-height:var(--ctl-sm);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
+.appbar .srch-box{flex:0 1 var(--w-grow);min-width:0;justify-content:flex-start;min-height:var(--ctl-sm);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .appbar .srch-box:hover{color:var(--ink)}
 .srch-ph{flex:1;text-align:left}
 .appbar>.btn.icon{width:var(--ctl-sm)}
@@ -83,12 +83,12 @@
 /* Not by colour alone: unsaved is a ring, an error a "!" and a conflict a "↻", and both of those also say "Not saved". */
 .save.pend::before{background:none;box-shadow:inset 0 0 0 1.5px var(--k)}
 .save:is(.err,.conflict){display:inline-flex;align-items:center;gap:var(--s2);width:auto;padding:0 var(--s2);border-radius:var(--r-2)}
-.save:is(.err,.conflict)::before{content:'!';display:grid;place-items:center;width:14px;height:14px;color:var(--onfill);font-size:11px;font-weight:var(--w-bold);line-height:1}
+.save:is(.err,.conflict)::before{content:'!';display:grid;place-items:center;width:14px;height:14px;color:var(--onfill);font-size:var(--t-badge);font-weight:var(--w-bold);line-height:1}
 .save.conflict::before{content:'↻'}
 .save-t{font-size:var(--t-xs);font-weight:var(--w-medium);color:var(--k);white-space:nowrap}
 .save[hidden]{display:none}
 /* Its popover: the state, when and by whom, the last change in the log, and History. */
-.savep{min-width:260px;max-width:340px;padding:var(--s2) 0}
+.savep{min-width:var(--w-pop);max-width:var(--w-pop-max);padding:var(--s2) 0}
 .savep .fh{margin:var(--s2) var(--s3) var(--s1)}
 .savep-l{margin:0 var(--s3) var(--s2);font-size:var(--t-sm);color:var(--mute);overflow-wrap:anywhere}
 .savep-l b{color:var(--ink);font-weight:var(--w-medium)}
@@ -190,10 +190,10 @@
 .icard-f .hint{margin:var(--s1) 0 0}
 .icard .btns>.hint{margin:0}
 .ilock{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-bottom:var(--s3);padding:var(--s2) var(--s3);background:var(--pane);border-radius:var(--r-2)}
-.ilock-t{flex:1 1 220px;font-size:var(--t-sm);color:var(--mute)}
+.ilock-t{flex:1 1 var(--w-grow);font-size:var(--t-sm);color:var(--mute)}
 /* The token field and Unlock never wrap apart; only the explanation does. */
 .ilock-f{display:flex;flex:0 1 auto;gap:var(--s2);margin-left:auto}
-.ilock-f>input{width:180px;min-height:var(--ctl-sm)}
+.ilock-f>input{width:var(--w-field-sm);min-height:var(--ctl-sm)}
 .ilock-m{margin:calc(-1*var(--s2)) 0 var(--s3)}
 .ilock-m:empty{margin:0}
 /* A switch: a .ck with role=switch, a pill with a knob that slides over when on. */
@@ -208,8 +208,8 @@
 .pt-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-2)}
 .pt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:var(--s2) var(--s3)}
 .pt-row+.pt-row{border-top:1px solid var(--line)}
-.pt-person{grid-template-columns:minmax(0,1fr) 180px var(--ctl-sm)}
-.pt-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 var(--s3);padding-bottom:var(--s2)}
+.pt-person{grid-template-columns:minmax(0,1fr) var(--w-field-sm) var(--ctl-sm)}
+.pt-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w-field-sm),1fr));gap:0 var(--s3);padding-bottom:var(--s2)}
 .pt-more .field{margin-top:var(--s2)}
 .pt-more .field>:is(input,.sel,.numf,.seg){display:flex;margin-top:var(--s1)}
 .pt-more .field>input{width:100%}
@@ -231,7 +231,7 @@
 /* People & teams at scale (#212): a search and filter above the list, pages below it, an admin's group mapping under
    each team, and the PM's one-click add. */
 .pt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
-.pt-q{flex:1 1 220px}
+.pt-q{flex:1 1 var(--w-grow)}
 .pt-q input{width:100%}
 .pt-pager{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);margin-top:var(--s2)}
 .pt-more .seg{max-width:100%;flex-wrap:wrap}
@@ -281,7 +281,7 @@
 .fo .fl1{flex:1}
 .fo .fc{margin-left:var(--s3);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .fq{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2)}
-.fn{max-width:260px;margin:var(--s3) var(--s2) var(--s1);font-size:var(--t-xs);color:var(--mute);line-height:1.4}
+.fn{max-width:var(--w-pop);margin:var(--s3) var(--s2) var(--s1);font-size:var(--t-xs);color:var(--mute);line-height:1.4}
 /* "Showing X of Y tasks" under the toolbar while a filter is on (decision 18). */
 .fltsum{margin:calc(-1*var(--s3)) 0 0 var(--s3);font-size:var(--t-sm);color:var(--mute)}
 .fltsum b{color:var(--ink)}
