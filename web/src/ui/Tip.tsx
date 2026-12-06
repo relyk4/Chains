@@ -63,6 +63,6 @@ export function TipLayer() {
   const text = t?.text ?? '';
   return <T.Root open={!!text} onOpenChange={o => { if (!o) setT(null) }} disableHoverableContent>
     <T.Trigger asChild><span className="tipa" aria-hidden="true" style={t?.box}></span></T.Trigger>
-    {text ? <T.Portal><T.Content className="tip" side="top" sideOffset={6} collisionPadding={8}>{text}</T.Content></T.Portal> : null}
+    {text ? <T.Portal><T.Content className={text.includes('\n') || text.length > 120 ? 'tip tipl' : 'tip'} side="top" sideOffset={6} collisionPadding={8}>{text}</T.Content></T.Portal> : null}
   </T.Root>;
 }

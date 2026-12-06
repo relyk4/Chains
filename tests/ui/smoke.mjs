@@ -1032,6 +1032,28 @@ try {
       ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'a Grid date cell refuses a day that does not exist')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
     ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
+  {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const nt = () => cell('1.1.3', 'notes'), ta = () => d.querySelector('.gnote textarea'), kd = (k, o = {}) => ta().dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
+    const put = v => {Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(ta(), v); ta().dispatchEvent(new w.Event('input', {bubbles: true}))};
+    const three = 'First line\nsecond line\nthird line';
+    nt().dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+    ok(ta() && d.activeElement === ta(), 'editing a Grid note opens a focused text area');
+    put(three); const ev = new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}); ta().dispatchEvent(ev); await settle();
+    ok(ta() && !ev.defaultPrevented, 'Enter in the notes box adds a line instead of saving');
+    kd('Enter', {ctrlKey: true}); await settle();
+    ok(!ta() && nt().dataset.tip === three && nt().querySelector('.gnm')?.textContent === '+2 lines' && nt().textContent.startsWith('First line'), 'Ctrl+Enter saves a three-line note with its line breaks; the cell shows the first line, then a "+2 lines" marker and the full note as its hint');
+    nt().dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+    ok(ta().value === three, 'the notes box shows the whole note');
+    put(three.replace('second', 'other')); kd('Escape'); await settle();
+    ok(!ta() && nt().dataset.tip === three, 'Esc leaves the notes box without saving');
+    nt().dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); put(three.replace('second', '2nd')); kd('Tab'); await settle();
+    ok(nt().dataset.tip === three.replace('second', '2nd'), 'Tab saves an edited note and keeps every line break');
+    $('#undo').click(); await settle();
+    ok(nt().dataset.tip === three, 'Undo takes a Grid note edit back in one step');
+    $('#gridv [data-gwrap]').click(); await settle();
+    ok($('#gridv .gt.gwrap') && nt().textContent === three && !nt().dataset.tip && w.localStorage.getItem('planner.gnotes') === '1', 'Wrap in the Notes header shows full notes and is remembered in the browser');
+    $('#gridv [data-gwrap]').click(); await settle();
+    ok(!$('#gridv .gt.gwrap') && w.localStorage.getItem('planner.gnotes') === '0', 'Wrap again goes back to first lines')}
   {const codes = sel => $$(sel).map(r => r.querySelector('.cd, .gcd')?.textContent);
     const g = codes('#gridv tbody tr');
     ok(g.indexOf('X5') > g.indexOf('1.2.3') && g.indexOf('X5') < g.indexOf('1.3'), 'the grid shows an external under its feature');

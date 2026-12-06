@@ -64,6 +64,17 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt td.editing{padding:var(--s1) var(--s2);overflow:visible}
 /* A cell editor is the compact field, already focused, filling its cell. */
 .gt td :is(input,.sel){min-width:120px}
+/* Notes (#184): a marker counts the lines the cell hides; Wrap in the header shows each note in full. Its editor is a
+   text area in a pop-up under the cell. */
+.gt .gnl{display:flex;align-items:baseline;gap:var(--s2)}
+.gt .gnl>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gt .gnm{flex:none;margin-left:auto;color:var(--mute);font-size:var(--t-xs)}
+.gt .gwrapb{font-size:var(--t-xs);font-weight:var(--w-regular)}
+.gt .gwrapb[aria-pressed=true]{color:var(--accent);font-weight:var(--w-medium)}
+.gt.gwrap td[data-k=notes]{white-space:pre-wrap;overflow-wrap:anywhere;max-width:480px;min-width:280px;padding-block:var(--s1)}
+.gt .gnote-a{position:absolute;inset:0;padding:0 var(--s3);line-height:var(--ctl);overflow:hidden;text-overflow:ellipsis}
+.menu.gnote{padding:var(--s1);max-width:calc(100vw - 16px)}
+.gnote textarea{display:block;width:min(360px,calc(100vw - 32px));max-height:50vh;resize:none;overflow:auto;font:inherit;font-size:var(--t-md);border:0;outline:none;background:transparent;color:inherit;padding:var(--s1) var(--s2)}
 .gt .gcar{display:inline-flex;justify-content:center;vertical-align:-.15em;width:18px;color:var(--mute);cursor:pointer}
 .gt .gcd{color:var(--mute);margin-right:var(--s3);font-weight:var(--w-regular);font-variant-numeric:tabular-nums}
 .gt .gcd.idk{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
