@@ -183,7 +183,8 @@ export function Settings({ sec }: { sec: string }) {
       if (sec && innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && ks.includes(sec)) c = sec;
       setInView(c === 'team' ? 'people' : c);
     };
-    f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f);
+    f(); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
+    return () => { removeEventListener('scroll', f); removeEventListener('resize', f) };
   }, [page, keys, sec]);
   return <main className="main setp" id="apd" aria-labelledby="aph">
     <header className="appbar">

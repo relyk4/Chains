@@ -62,7 +62,7 @@ async function jiraFor(team: number): Promise<JiraSync | null> {
   try {
     const on = await api<{ enabled: boolean }>('GET', '/api/integrations');
     return on.enabled ? await api<JiraSync>('GET', '/api/integrations/jira/sprints?team=' + team) : null;
-  } catch (e) { toast('Couldn\'t load the Jira sprint sync: ' + (e as Error).message); return null }
+  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the Jira sprint sync: ' + (e as Error).message); return null }
 }
 
 let asked = 0;

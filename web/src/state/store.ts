@@ -307,14 +307,14 @@ export const POLL_MS = 10000;
 const VIEW_KEYS = ['view', 'relOpen', 'msCollapsed', 'extCollapsed', 'relCollapsed', 'tl', 'sample'] as const;
 // pollP: the check running, if any. behind: the server has a newer rev that waits until the user is done editing.
 let pollT: Timer | undefined, pollP: Promise<void> | null = null, behind = false;
-// The server unreachable shows in the save line; anything else (a bad plan from the server, a bug) is said once.
+// The server unreachable shows in the save line; anything else (a bad plan from the server, a bug) is said once until a check succeeds.
 let pollSaid = false;
 const pollFailed = (e: unknown) => { if (e instanceof ApiError && e.status === 0 || pollSaid) return; pollSaid = true; toast('Couldn\'t check for other people\'s changes: ' + (e as Error).message) };
 function pollLater() { clearTimeout(pollT); if (state.server.up && document.visibilityState !== 'hidden') pollT = setTimeout(poll, POLL_MS) }
 /** Resolves once the check, and any update it loads, is done. A check already running is shared, not doubled. */
 function poll(): Promise<void> {
   clearTimeout(pollT);
-  if (!pollP) pollP = pollRun().catch(pollFailed).finally(() => { pollP = null; pollLater() });
+  if (!pollP) pollP = pollRun().then(() => { pollSaid = false }, pollFailed).finally(() => { pollP = null; pollLater() });
   return pollP;
 }
 // A plan field (editor drawer, grid cell, plan name) has focus: a redraw now could overwrite what is being typed.
