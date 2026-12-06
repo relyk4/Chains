@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { results, timerText } from '../src/model/poker';
+import { cardKey, keyCard, results, timerText } from '../src/model/poker';
 
 const FIB = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21'];
 
@@ -24,4 +24,20 @@ describe('poker results', () => {
     expect([r.wide, r.bars.map(b => b.card)]).toEqual([false, ['4', '8', '16']]);
   });
   test('timer lengths', () => expect([30, 60, 90, 300].map(timerText)).toEqual(['30 s', '1 min', '1 min 30 s', '5 min']));
+});
+
+describe('poker card keys (#261)', () => {
+  const BIG = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21', '34', '55', '89', '?', 'coffee'];
+  test('number cards take 1 to 9 then 0 by their place; ? and coffee their own keys; the rest none', () => {
+    expect(BIG.map(c => cardKey(c, BIG))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '', '', '?', 'C']);
+  });
+  test('a key votes the card it shows, any case; an unused key votes nothing', () => {
+    expect(['1', '0', '?', 'c', 'C', 'x'].map(k => keyCard(k, BIG))).toEqual(['0', '34', '?', 'coffee', 'coffee', null]);
+    expect(keyCard('9', FIB)).toBe('21');
+    expect(keyCard('0', FIB)).toBeNull();
+  });
+  test('? in the middle of a deck does not shift the number keys', () => {
+    const d = ['1', '?', '2', 'coffee', '3'];
+    expect(d.map(c => cardKey(c, d))).toEqual(['1', '?', '2', 'C', '3']);
+  });
 });

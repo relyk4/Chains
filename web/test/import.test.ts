@@ -183,6 +183,17 @@ describe('picking rows', () => {
     expect([st('INI-1'), st('PLAT-10'), st('PLAT-11')]).toEqual([1, 1, 0]);
     expect(ip.tickParents(nodes, T).on.has(ri(s, 'INI-1'))).toBe(true);
   });
+  test('Only new unticks just the rows of the items already in the plan, not what is under or above them', () => {
+    const s = J(), b = im.buildImport(s), nodes = ip.impTree(b, s), at = (k: string) => nodes.findIndex(n => (n.key || n.name) === k), yes = () => true;
+    let T: ip.Ticks = ip.setTicks(nodes, { on: all(s), own: new Set() }, [at('PLAT-10')], true, yes, true);
+    T = ip.untickOnly(nodes, T, [at('PLAT-10'), at('PLAT-13')]);
+    const st = (k: string) => ip.tickState(nodes, T.on)[at(k)];
+    expect([st('INI-1'), st('PLAT-11'), st('PLAT-12'), st('PLAT-13'), st('PLAT-21')]).toEqual([1, 2, 2, 0, 2]);
+    expect(T.on.has(ri(s, 'PLAT-10'))).toBe(false);
+    // Its own rows are no longer "ticked on purpose", so unticking the rest under it unticks it with them.
+    expect(T.own.has(ri(s, 'PLAT-10'))).toBe(false);
+    expect(T.on.has(ri(s, 'INI-1'))).toBe(true);
+  });
 });
 
 // Into this plan (#239): rows go under the features and objectives already there, or where the dialog says.
