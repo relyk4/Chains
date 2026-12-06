@@ -293,6 +293,23 @@ describe("ServerTest", () => {
       expect(reply.split("\r\n")[0] + " ").toContain(" 400 ");
     },
 
+    async test_chunked_body_is_read() {
+      const body = dumps({ name: "Chunked", data: plan() }), half = Math.floor(body.length / 2);
+      const chunks = [body.slice(0, half), body.slice(half)].map(c => `${Buffer.byteLength(c).toString(16)}\r\n${c}\r\n`).join("");
+      const reply = await rawExchange(port, "POST /api/plans HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+        + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + chunks + "0\r\n\r\n");
+      expect(reply.split("\r\n")[0]).toMatch(/ 20[01] /);
+      expect(reply).toContain('"Chunked"');
+    },
+
+    async test_oversized_chunked_body_is_too_large() {
+      const chunk = "x".repeat(1 << 20), n = 26; // the server caps bodies at 25 MiB
+      const reply = await rawExchange(port, "POST /api/plans HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+        + "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n" + `${chunk.length.toString(16)}\r\n${chunk}\r\n`.repeat(n) + "0\r\n\r\n");
+      expect(reply.split("\r\n")[0] + " ").toContain(" 400 ");
+      expect(reply).toContain("Request is too large");
+    },
+
     async test_security_headers() {
       const [code, , h] = await raw("GET", "/", null);
       expect(code).toBe(200);
