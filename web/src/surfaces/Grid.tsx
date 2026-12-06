@@ -303,7 +303,7 @@ function gridBody({ S, C, rows, gsort, gsel, ed, msel, gwrap, done }: BodyArgs) 
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: 8 + lvl * 20 + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{it.type === 'obj' || it.type === 'feat' ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />}</td>;
+      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />}</td>;
     })}</tr>;
   });
 }
