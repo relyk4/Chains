@@ -815,7 +815,7 @@ selectors) and rewrites every reference to it.
   the one place a click or Enter on an item lands. It sets `sel` as before (so
   the chain highlight, Esc and the outside click work unchanged) and `qe` to the
   same id when quick edit applies; the drawer skips an item while `v.qe ===
-  v.sel`, and `setView({ sel })` without `qe` clears it. Cmd/Ctrl+click,
+  v.sel`, and `setView({ sel })` without `qe` clears it. Ctrl+click (⌘ on Mac),
   Shift+Enter, features, objectives, `planner.clickopens = 'panel'` and windows
   600px or narrower open the drawer. The popover leaves outside presses to the
   page (`onInteractOutside` prevented), so a drag on a bar never closes it and
@@ -829,7 +829,7 @@ selectors) and rewrites every reference to it.
 - **Multi-select and the bulk bar** (`surfaces/Bulk.tsx`, decision 54): `v.msel`
   lists the picked ids in the order picked; it is view state, never saved, and
   cleared on opening a plan or an item. Shift+click toggles (map, Gantt),
-  Shift+click on Grid row numbers adds the range from the last pick; Ctrl/Cmd+A
+  Shift+click on Grid row numbers adds the range from the last pick; Ctrl+A (⌘ on Mac)
   (`Keys.tsx`, not in a field or an open menu/dialog) picks every task,
   milestone and external drawn in the view, Esc clears. Each bulk action is one
   `mutate()`, so one Undo. Shift+drag stays the step-width gesture on step
@@ -855,13 +855,18 @@ selectors) and rewrites every reference to it.
 - Editor: primary fields first; link override, pinned step and *Show under* in
   `details#ed-more` (open state `planner.edmore`; decision 32).
 - **Search / Quick find** (`surfaces/Search.tsx`, `searchGroups.tsx`, decision 103):
-  the app bar's search box, Ctrl/Cmd+K or `/` open a modal `.ov.top` dialog.
+  the app bar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog.
   The open plan is matched in the page (`model/search.ts`, with computed states
   and dates); other plans, plans and people come from `GET /api/search`
   (`server/search.ts`). Both use `shared/search.ts` for the query language and
   matching. Find on map (`state/search.ts`'s `hits`, outside the plan store) rings
   every match on the Map, Grid and Gantt and fades the rest. `?` opens the
   shortcuts list (`surfaces/Find.tsx`).
+- **Shortcut labels** (#277): shortcuts are written platform-neutral (`'Mod K'`)
+  and shown through `state/platform.ts`'s `kl()` (`model/keys.ts`'s
+  `keyLabel()`): ⌘K, ⇧, ⌥ on a Mac, iPhone or iPad (detected once from
+  `navigator.userAgentData`, `platform`, then `userAgent`), Ctrl+K, Shift, Alt
+  elsewhere. The handlers take Ctrl or ⌘ on every platform.
 
 ### Live sync (`model/sync.ts`, `surfaces/Sync.tsx`)
 

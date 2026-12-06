@@ -9,6 +9,7 @@ import { useGridView } from '../state/gridViews';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { sprints } from '../state/sprints';
 import { people } from '../state/team';
+import { isMac } from '../state/platform';
 import { KEY } from '../state/shortcuts';
 import { setView } from '../state/store';
 import { IconButton } from '../ui/controls';
@@ -105,7 +106,7 @@ export function QuickFind() {
     <div id="qf-list" className="qf-list" role="listbox" aria-label="Results" onMouseDown={e => e.preventDefault()}>
       {groups.map(g => <div key={g.key} role="group" className="qf-g" aria-labelledby={'qf-g-' + g.key}>
         <div className="qf-gh" role="presentation"><span id={'qf-g-' + g.key}>{g.total ? `${g.title} · ${g.total}` : g.title}</span>
-          {g.key === 'tp' && planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>Ctrl Enter</kbd></button> : null}</div>
+          {g.key === 'tp' && planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>{KEY.onMap}</kbd></button> : null}</div>
         {g.note ? <div className="qf-none" role="presentation">{g.note}</div> : null}
         {[...g.rows, ...(g.more ? [g.more] : [])].map(o => { const i = idx++; return <div key={o.key} id={'qf-o' + i} className={'qf-o' + (i === sel ? ' on' : '') + (o === g.more ? ' qf-more' : '')} role="option" aria-selected={i === sel} aria-label={o.label}
           onClick={() => pick(i)} onMouseMove={() => { if (i !== sel) setAt(i) }}>
@@ -115,13 +116,13 @@ export function QuickFind() {
       </div>)}
       {!groups.length ? <div className="qf-none" role="presentation">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</div> : null}
     </div>
-    <p className="qf-foot"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' next group · '}</span><kbd>Enter</kbd>{' open · '}<span className="qf-fk"><kbd>Ctrl Enter</kbd>{' show on map · '}</span><kbd>Esc</kbd>{' close'}</p>
+    <p className="qf-foot"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' next group · '}</span><kbd>Enter</kbd>{' open · '}<span className="qf-fk"><kbd>{KEY.onMap}</kbd>{' show on map · '}</span><kbd>Esc</kbd>{' close'}</p>
   </DialogShell>;
 }
 
 /** The app bar's search box: a button that looks like a field and opens the dialog. Just the icon on narrow windows. */
 export function SearchBox() {
-  return <Tip tip={`Search (${KEY.find} or /)`}><button type="button" className="btn srch-box" id="srch-box" aria-label="Search" aria-keyshortcuts="Control+K /" onClick={openFind}>
+  return <Tip tip={`Search (${KEY.find} or /)`}><button type="button" className="btn srch-box" id="srch-box" aria-label="Search" aria-keyshortcuts={isMac ? 'Meta+K /' : 'Control+K /'} onClick={openFind}>
     <Ico n="search" /><span className="srch-ph">Search…</span><kbd className="vkb">{KEY.find}</kbd></button></Tip>;
 }
 

@@ -1,6 +1,7 @@
 // The main column: app bar, plan summary, sample note, toolbar (view tabs, Rows, Filter, View, Add, Undo, zoom,
 // Legend, full screen), filter summary and the four view panels. Ported from index.html's <main>, map.js renderStats,
 // views.js renderView, wiring.js renderFlt and the toolbar handlers in handlers.js.
+import { kl } from '../state/platform';
 import { KEY, withKey } from '../state/shortcuts';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Gantt } from './Gantt';
@@ -198,9 +199,9 @@ function Toolbar({ C, v }: { C: Computed; v: ViewState }) {
     <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} />
     <div className="zm">
       <div className="seg" role="group" aria-label="Map zoom" hidden={!map}>
-        <Tip tip="Zoom out. Or hold Ctrl or Cmd and scroll over the map, or pinch."><button id="zm-out" aria-label="Zoom out" disabled={v.mapZ <= ZMIN + 1e-3} onClick={() => zoomBy(-1)}><Ico n="zoom-out" /></button></Tip>
+        <Tip tip={`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-out" aria-label="Zoom out" disabled={v.mapZ <= ZMIN + 1e-3} onClick={() => zoomBy(-1)}><Ico n="zoom-out" /></button></Tip>
         <Tip tip="Map zoom. Click to reset to 100%"><button id="zm-0" onClick={() => zoomTo(1)}>{Math.round(v.mapZ * 100) + '%'}</button></Tip>
-        <Tip tip="Zoom in. Or hold Ctrl or Cmd and scroll over the map, or pinch."><button id="zm-in" aria-label="Zoom in" disabled={v.mapZ >= ZMAX - 1e-3} onClick={() => zoomBy(1)}><Ico n="zoom-in" /></button></Tip>
+        <Tip tip={`Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-in" aria-label="Zoom in" disabled={v.mapZ >= ZMAX - 1e-3} onClick={() => zoomBy(1)}><Ico n="zoom-in" /></button></Tip>
       </div>
       <span className="tsep" hidden={!map}></span>
       <Legend view={v.view} />

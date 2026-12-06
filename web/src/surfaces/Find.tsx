@@ -2,6 +2,7 @@
 // dialog on the classic markup (.ov.top > .dlg.flush.qf-dlg). While one is open it takes the keys it answers, so the
 // page underneath doesn't act on them; Keys.tsx skips keys while any dialog is open.
 import { Fragment, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { isMac, kl } from '../state/platform';
 import { SHEET } from '../state/shortcuts';
 import { setView } from '../state/store';
 import { useBack } from '../ui/back';
@@ -27,7 +28,7 @@ export function Shortcuts() {
       <h3 className="qf-kh" id={'qf-kh-' + g.replace(/\W/g, '')}>{g}</h3>
       {/* A shortcut's text split at its separators: fixed for each shortcut, so a part's place is its identity. */}
       {/* eslint-disable-next-line @eslint-react/no-array-index-key */}
-      <dl className="qf-kl">{rows.map(([k, d]) => <Fragment key={k + d}><dt>{k.split(/(, or |, | \+ | then )/).map((p, i) => i % 2 ? p : <kbd key={i}>{p}</kbd>)}</dt><dd>{d}</dd></Fragment>)}</dl>
+      <dl className="qf-kl">{rows.map(([k, d]) => <Fragment key={k + d}><dt>{k.split(/(, or |, | \+ | then )/).map((p, i) => i % 2 ? (isMac && p === ' + ' ? ' ' : p) : <kbd key={i}>{kl(p)}</kbd>)}</dt><dd>{d}</dd></Fragment>)}</dl>
     </section>)}</div>
   </Wrap>;
 }

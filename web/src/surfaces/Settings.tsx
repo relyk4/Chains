@@ -3,7 +3,8 @@
 // yours in this browser, or the server's (modules, integrations, people). People & teams has its own sub-page
 // (#settings/people). Back, Escape or the sidebar leave it; unsaved integration edits or a team name typed but not added
 // hold it once, however it is left (state/route.ts asks the guard registered here).
-import { setSingleKeys, singleKeys } from '../state/shortcuts';
+import { kl } from '../state/platform';
+import { KEY, setSingleKeys, singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { sample } from '../model/core';
 import { today } from '../../../shared/dates';
@@ -53,7 +54,7 @@ function General() {
 /** Single-key shortcuts (#256): off for people whose speech input or switch device types letters by accident (WCAG 2.1.4). */
 function KeysPref() {
   const on = singleKeys.use();
-  return <SetRow label="Single-key shortcuts" help="Letters and symbols such as N, E, G then M, and ? act on their own. Turn them off if you use speech input. Ctrl+K, Esc, Enter, Delete and the arrow keys still work.">
+  return <SetRow label="Single-key shortcuts" help={`Letters and symbols such as N, E, G then M, and ? act on their own. Turn them off if you use speech input. ${KEY.find}, Esc, Enter, Delete and the arrow keys still work.`}>
     {lid => <Check id="ap-keys" lid={lid} checked={on} onChange={setSingleKeys}>On</Check>}</SetRow>;
 }
 function MapPrefs() {
@@ -64,7 +65,7 @@ function MapPrefs() {
     <SetRow label="Dependency lines">{lid => <Check id="ap-lines" lid={lid} checked={lines} onChange={setLines}>Show all<kbd className="vkb">L</kbd></Check>}</SetRow>
     <SetRow label="Link tags">{lid => <Check id="ap-tags" lid={lid} checked={tags} onChange={setTags}>Show type and lag<kbd className="vkb">T</kbd></Check>}</SetRow>
     <SetRow label="Editor">{lid => <Check id="ap-edmore" lid={lid} checked={edmore} onChange={on => { setEdmore(on); LS.set(K.edmore, on ? '1' : '0') }}>Open <i>More options</i></Check>}</SetRow>
-    <SetRow label="Clicking an item" labelId="ap-click-l" help="Applies to tasks, milestones and external items. Cmd+click or Ctrl+click always opens the side panel.">
+    <SetRow label="Clicking an item" labelId="ap-click-l" help={`Applies to tasks, milestones and external items. ${kl('Mod click')} always opens the side panel.`}>
       <Segmented aria-labelledby="ap-click-l" id="ap-click" attr="data-click" value={click} onPick={c => { setClick(c); LS.set(K.clickOpens, c) }}
         choices={[{ v: 'quick', label: 'Quick edit' }, { v: 'panel', label: 'Full panel' }]} /></SetRow>
     <SetRow label="Sizes and zoom" help="Puts the panel, column, step and timeline sizes and the map zoom back to their defaults.">

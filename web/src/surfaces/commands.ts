@@ -104,7 +104,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
   { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => !!selItem(), run: () => { linkSel() } },
   { id: 'del', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => !!selItem(), run: delSel },
-  { id: 'sel-all', name: 'Select all tasks, milestones and externals', icon: 'check', key: 'Ctrl A', on: planShown, run: () => { mselAll() } },
+  { id: 'sel-all', name: 'Select all tasks, milestones and externals', icon: 'check', key: KEY.selAll, on: planShown, run: () => { mselAll() } },
   { id: 'lines', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
   { id: 'tags', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },
   { id: 'cal-today', name: 'Calendar: today', icon: 'calendar', key: KEY.today, on: onCal('cal-today'), run: CAL.t! },

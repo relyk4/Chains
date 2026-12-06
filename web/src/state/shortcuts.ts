@@ -1,7 +1,9 @@
 // The keyboard shortcut scheme (#256, decision 99): one list, read by the shortcuts sheet (?), the command palette,
 // menus and tooltips. surfaces/Keys.tsx is the one page-wide listener that acts on them. Single keys only, plus
-// Ctrl/Cmd+K, Ctrl/Cmd+Z and Ctrl/Cmd+A: never an Alt or Ctrl combination the browser or a screen reader owns.
+// Mod+K, Mod+Z and Mod+A (Ctrl or ⌘, either works on every platform): never an Alt or Ctrl combination the browser or
+// a screen reader owns. Keys are written platform-neutral ('Mod K'); platform.ts's kl() labels them (⌘K or Ctrl+K).
 import { cell } from './cell';
+import { kl } from './platform';
 import { K, LS } from './prefs';
 
 /** Single-key shortcuts (letters, digits and symbols) on: a per-browser preference in Settings, for WCAG 2.1.4. */
@@ -10,24 +12,25 @@ export function setSingleKeys(on: boolean) { LS.set(K.keys, on ? '1' : '0'); sin
 
 /** What each key reads as in a menu row or a tooltip. */
 export const KEY = {
-  find: 'Ctrl K', sheet: '?', undo: 'Ctrl Z', newTask: 'N', edit: 'E', del: 'Del', link: 'L', lines: 'L', tags: 'T',
+  find: kl('Mod K'), sheet: '?', undo: kl('Mod Z'), selAll: kl('Mod A'), onMap: kl('Mod Enter'),
+  newTask: 'N', edit: 'E', del: 'Del', link: 'L', lines: 'L', tags: 'T',
   map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', cal: 'G C', poker: 'G P', settings: 'G S',
   today: 'T', prev: '[', next: ']', week: 'W', month: 'M', year: 'Y',
 } as const;
 
-/** A tooltip with its key: "Undo (Ctrl Z)". */
+/** A tooltip with its key: "Undo (Ctrl+Z)", "Undo (⌘Z)". */
 export const withKey = (tip: string, k: keyof typeof KEY) => `${tip} (${KEY[k]})`;
 
 export type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Calendar' | 'Poker';
-/** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys. */
+/** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys; each goes through kl(). */
 export const SHEET: [Group, [string, string][]][] = [
   ['General', [
-    ['Ctrl/⌘ + K', 'Search: items and releases in every plan (notes too), plans, people and sprints, or run an action by name'],
+    ['Mod + K', 'Search: items and releases in every plan (notes too), plans, people and sprints, or run an action by name'],
     ['/', 'Quick find: the same search'],
     ['Page Down / Page Up', 'In search: the next or previous group of results'],
-    ['Ctrl/⌘ + Enter', 'In search: show every match in this plan on the map, Grid or Gantt (‹ › step through them, Esc clears)'],
+    ['Mod + Enter', 'In search: show every match in this plan on the map, Grid or Gantt (‹ › step through them, Esc clears)'],
     ['?', 'This list of keyboard shortcuts'],
-    ['Ctrl/⌘ + Z', 'Undo the last change (outside text fields)'],
+    ['Mod + Z', 'Undo the last change (outside text fields)'],
     ['Esc', 'Close a dialog, menu or the editor; clear the selection; cancel a drag; leave full screen'],
     ['← →', 'On the view tabs: switch between Map, Grid, Gantt and Releases'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
@@ -45,14 +48,14 @@ export const SHEET: [Group, [string, string][]][] = [
     ['L', 'Add a dependency to the selection'],
     ['↑ ↓', 'On a map row or the page: select the previous or next item'],
     ['Shift + click', 'Select tasks, milestones and external items for bulk changes'],
-    ['Ctrl/⌘ + A', 'Select every task, milestone and external item in view'],
+    ['Mod + A', 'Select every task, milestone and external item in view'],
   ]],
   ['Map', [
     ['← →', 'On a map row or the page: select the item\'s parent, or its first child'],
     ['L', 'Show or hide dependency lines (nothing selected)'],
     ['T', 'Show or hide link tags'],
     ['Hold Space + drag', 'Pan the map'],
-    ['Ctrl/⌘ + wheel, or pinch', 'Zoom the map'],
+    ['Mod + wheel, or pinch', 'Zoom the map'],
     ['Enter on a link tag', 'Open that link in the editor'],
     ['↑ ↓ on the timeline edge', 'Resize the timeline (Shift for bigger steps)'],
   ]],
