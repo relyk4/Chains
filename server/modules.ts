@@ -6,6 +6,7 @@ import type { Database } from "bun:sqlite";
 import { logTeamChange } from "./changes";
 import { now, type Dict } from "./compat";
 import { CFG } from "./config";
+import { setting } from "./groups";
 import type { Person } from "./access";
 import { err, type Reply } from "./routes";
 
@@ -42,7 +43,6 @@ const put = (con: Database, k: string, on: boolean) =>
 const switchedOff = (con: Database, id: string) =>
   (con.query("SELECT value FROM team_settings WHERE key=?").get(key(id)) as { value: string } | null)?.value === "off";
 
-const setting = (con: Database, k: string) => (con.query("SELECT value FROM team_settings WHERE key=?").get(k) as { value: string } | null)?.value;
 const optionOf = (id: string, opt: string) => MODULES.find(m => m.id === id)!.options.find(o => o.id === opt)!;
 /** Option `opt` of module `id` as set, or its legacy key, or its default; whether or not the module is on. */
 export function optionValue(con: Database, id: string, opt: string): boolean {

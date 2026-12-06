@@ -2,6 +2,7 @@
 // plan's items, other plans' items, plans, people and sprints, each a group with its count. Picking runs `run`.
 import type { ReactNode } from 'react';
 import { FILTER_KEYS, isEmpty, tooLong, TOO_LONG, typeOf, type Query } from '../../../shared/search';
+import { GLYPH } from '../model/core';
 import { hitSnippet, rankHits, type PlanHit } from '../model/search';
 import type { Plan } from '../model/types';
 import { openRel } from '../state/actions';
@@ -21,7 +22,6 @@ export interface Opt { key: string; icon: ReactNode; code?: string; name: string
 export interface Group { key: string; title: string; total: number; rows: Opt[]; more?: Opt; note?: string }
 export const CAP = 8;
 
-const GLYPH: Record<string, string> = { task: 'dot', ms: 'dia', ext: 'xq' };
 export const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
 const ico = (n: string) => <span className="qf-ic"><Ico n={n} /></span>;
 const TYPE_WORD: Record<string, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External', rel: 'Release' };

@@ -224,7 +224,7 @@ There are no page globals. Everything a component reads comes from the store
   `conflicted` is set, autosave stops until the user picks *Load* or *Keep*.
   `flush()` waits for a save in flight. Test any change to
   `save`/`flush`/`openPlan` with two tabs open on one plan.
-- A save that changes only view state (`VIEW_KEYS` in `server/config.ts`, plus each
+- A save that changes only view state (`VIEW_KEYS` in `shared/plan.ts`, plus each
   item's `collapsed`) is kept without a new rev, so browsing never causes
   conflicts. A new view-only plan field belongs in `VIEW_KEYS`.
 - Writes must be `Content-Type: application/json` from an allowed Host and

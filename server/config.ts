@@ -7,9 +7,6 @@ import { toInt, repr, strip } from "./compat";
 export const VERSION = "1.0.0";
 export const MAX_BODY = 25 * 1024 * 1024;
 export const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
-// Plan keys that are only how one viewer looks at the plan; changing them alone is not an edit.
-export const VIEW_KEYS = ["view", "relOpen", "msCollapsed", "extCollapsed", "relCollapsed", "tl", "sample"];
-
 export const CFG = {
   data: "",
   coalesce: 120,

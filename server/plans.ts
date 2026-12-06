@@ -1,6 +1,7 @@
 // Plans and their versions: validation, storage, autosave coalescing and view-only saves.
 import type { Database } from "bun:sqlite";
-import { CFG, VIEW_KEYS } from "./config";
+import { CFG } from "./config";
+import { VIEW_KEYS } from "../shared/plan";
 import { clip, diff } from "./diff";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
 
@@ -106,7 +107,7 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
 }
 
 export function viewStrip(d: Dict): Dict {
-  const out: Dict = Object.fromEntries(Object.entries(d).filter(([k]) => !VIEW_KEYS.includes(k)));
+  const out: Dict = Object.fromEntries(Object.entries(d).filter(([k]) => !(VIEW_KEYS as readonly string[]).includes(k)));
   if (Array.isArray(out.items)) {
     out.items = out.items.map(i => (isDict(i) ? Object.fromEntries(Object.entries(i).filter(([k]) => k !== "collapsed")) : i));
   }

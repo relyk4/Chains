@@ -1,7 +1,8 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, MAX_SP, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { MAX_SP } from '../../../shared/plan';
 import { today } from '../../../shared/dates';
 import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';

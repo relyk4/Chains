@@ -15,6 +15,7 @@ import { display, personById } from "../people";
 import { capRow, MAX_DAYS, overlap, ownSprint, setCap, sprintById, sprintRec, type SprintRow } from "../sprints";
 import { err, type Reply } from "../routes";
 import { dayNum, isoDay } from "../../shared/dates";
+import { MAX_SP } from "../../shared/plan";
 import { dumps, isDict, loads, lower, now, urlencode, BadValue, type Dict } from "../compat";
 import { allow, day, INT_PAGES, needAllow } from "./common";
 import { IntError, type IntCfg } from "./http";
@@ -24,7 +25,6 @@ import { intCfg, intRow } from "./registry";
 /** The newest sprints of a board a sync looks at. */
 const KEEP = 20;
 /** Story points as Capacity keeps them: halves, at most 999. */
-const MAX_SP = 999;
 const BOARD_RE = /^\d{1,18}$/;
 const FIELD_RE = /^[A-Za-z0-9_]{1,60}$/;
 /** The story points field when the admin leaves it blank: Jira Cloud's "Story point estimate". */

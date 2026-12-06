@@ -3,7 +3,7 @@
 // all/none above. The tree and the tick rules are in model/importPick.ts; Import.tsx holds the ticks and the parents
 // picked, since Import reads them.
 import { memo, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
-import { KIND } from '../model/core';
+import { GLYPH, KIND } from '../model/core';
 import { setTicks, tickState, untickOnly, type PNode, type Ticks } from '../model/importPick';
 import { Checkbox, Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -13,7 +13,6 @@ import { Ico } from '../ui/Icon';
 export interface Res { k: 'new' | 'upd' | 'same' | ''; code: string; e: string; amb: boolean }
 interface Act { tick: (i: number, v: boolean) => void; fold: (k: string) => void; also: (i: number) => void; under: (row: number, v: string) => void }
 
-const GLYPH: Partial<Record<string, string>> = { task: 'dot', ms: 'dia', ext: 'xq' };
 /** The item's mark: the map's status glyph for a task, milestone or external, the sprite's icon for a group. */
 function Mark({ n }: { n: PNode }) {
   if (n.type === 'obj' || n.type === 'feat') return <Ico n={n.type === 'obj' ? 'tree' : 'gantt'} />;
