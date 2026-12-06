@@ -5,7 +5,7 @@ import { Fragment, useLayoutEffect } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, MON, uLabel, uNext, uStart, ZO } from '../model/core';
 import { isoDay } from '../../../shared/dates';
-import { featsOf, idk, lvlOf, tasksUnder } from '../model/compute';
+import { featsOf, idk, inTop, lvlOf, tasksUnder } from '../model/compute';
 import type { Computed, HeadRow, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
@@ -30,7 +30,9 @@ const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n =>
 export function tlLayout(S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, body?: TlBody) {
   const t = S.tl, z = ZO[t.zoom]!, T = C.T;
   // The Gantt keeps its Milestones and External dependencies headers, to collapse them (#244).
-  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' : !t.only || tlDates(C, r).length > 0);
+  // A section header goes with Dated items only when none of its items has a date.
+  const dated = (r: HeadRow) => !t.only || (r.hid || rows.filter(n => !isHead(n) && n.type === (r.type === 'msh' ? 'ms' : 'ext') && inTop(n))).some(n => !isHead(n) && tlDates(C, n).length > 0);
+  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && dated(r) : !t.only || tlDates(C, r).length > 0);
   if (!list.some(r => !isHead(r) || r.hid)) list = [];
   const all = [...list.flatMap(n => rowDates(C, n)), ...S.releases.map(r => dn(r.due)).filter((v): v is number => v !== null), T];
   // ±10 years around the status date: one stray date (year 0002, 9999) would otherwise build millions of cells.

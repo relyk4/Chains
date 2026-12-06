@@ -146,7 +146,10 @@ export function soft(fn: (S: Plan) => void) {
  * server keeps such a save without a new rev, so browsing never causes conflicts. */
 export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit() }
 /** View-only state. Never in Undo; saved with the plan only where S keeps it (S.view). */
-export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) }) }
+export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) })
+  // Highlighting a release on the Gantt opens the Gantt rows holding its tasks and what they wait on (#244).
+  if (p.selRel && state.v.view === 'gantt') { const x = state.plan.C.rel.find(x => x.r.id === p.selRel); if (x) gReveal([...x.ids, ...x.need, ...x.up]) }
+}
 
 // ------------------------------------------------------------------ toasts
 let toastT: Timer;

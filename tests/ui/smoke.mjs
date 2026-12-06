@@ -560,7 +560,12 @@ try {
     ok(!mrow('1.2') && mrow('1').querySelector('[data-tog]').getAttribute('aria-expanded') === 'false', 'the map keeps its own collapse');
     mrow('1').querySelector('[data-tog]').click(); await settle();
     ok(mrow('1.2') && mrow('1.2').querySelector('[data-tog]').getAttribute('aria-expanded') === 'true', 'and 1.2 collapsed on the Gantt is still expanded on the map');
-    $('[data-view=gantt]').click(); await settle(); await viewItem('#exp')}
+    $('[data-view=gantt]').click(); await settle(); await viewItem('#col');
+    const shut = () => $$('#ganttv [data-gtog][aria-expanded=false]').length, s0 = shut();
+    $$('[data-rp]').find(b => b.dataset.rp).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle();
+    $('#cm [data-cm=r-edit]').click(); await settle();
+    ok(s0 > 0 && shut() < s0 && $('#ganttv').hidden === false, 'highlighting a release on the Gantt opens the Gantt rows holding its tasks');
+    await viewItem('#exp')}
   $('[data-view=map]').click(); await settle();
   // milestones and externals: pin to a later gate, reset to auto, undo
   {const x2 = () => $$('#grid .xk').find(e => e.getAttribute('aria-label').startsWith('X2')), bar221 = () => barOf('2.2.1').style.left, left0 = bar221();
