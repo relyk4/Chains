@@ -8,6 +8,7 @@ import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { AppBarStart } from './Main';
+import { SearchBox } from './Search';
 
 /** A name for a session started without one: "Estimating, 5 Dec". */
 const defaultName = () => `Estimating, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
@@ -17,7 +18,7 @@ const stories = (n: number) => `${n} ${n === 1 ? 'story' : 'stories'}`;
 export function Lobby() {
   const list = pokerList.use();
   return <>
-    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="cards" />Scrum poker</h2></header>
+    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="cards" />Scrum poker</h2><span className="grow"></span><SearchBox /></header>
     <div className="content pk-lobby">
       <Hero />
       <section className="pk-sec" aria-labelledby="pk-live-h">

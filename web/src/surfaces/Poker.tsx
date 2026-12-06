@@ -16,6 +16,7 @@ import { AppBarStart } from './Main';
 import { AddStories, type AddTab } from './PokerAdd';
 import { Lobby } from './PokerLobby';
 import { Round } from './PokerRound';
+import { SearchBox } from './Search';
 
 export function Poker() {
   const cur = pokerSession.use();
@@ -53,6 +54,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
         <span className="pk-pill live" id="pk-here" aria-label={`Live, ${s.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${s.here} here`}</span><span className="pk-narrow-only">{String(s.here)}</span></span>
         <span className="pk-pill pk-deckpill" id="pk-deckname">{DECKS.find(d => d.v === s.options.deck)?.label}</span>
       </div>
+      <SearchBox />
       <button className="btn pk-inv" id="pk-invite" aria-label="Copy invite link" onClick={() => copyInvite(s.id)}><Ico n="link" /><span>Copy invite link</span></button>
       <OptionsPop o={s.options} />
       <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<button className="btn pk-sess" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button>}>

@@ -1601,6 +1601,28 @@ try {
     ok(dlg() && $('#qf-list [role=option] .qf-nm')?.textContent === 'Go to Dependency map' && $('#qf-list [role=option] kbd')?.textContent === 'G M', 'Ctrl+K opens the palette, which finds actions by name with their keys');
     key('Enter', {}, $('#qf-q')); await settle();
     ok(!dlg() && tab('map'), 'Enter on an action runs it');
+    // #242: the visible search box, notes, filters, plans and Find on map
+    $('#srch-box').click(); await settle();
+    ok(dlg() && d.activeElement === $('#qf-q') && $('#qf-g-rc, #qf-g-cmd'), 'the app bar\'s search box opens search, with recent picks or actions while it is empty');
+    const noted = S.items.find(i => i.type === 'task' && /\w{6,}/.test(i.notes || '')), nw = noted && (noted.notes.match(/\w{6,}/g) || []).find(x => !noted.name.toLowerCase().includes(x.toLowerCase()));
+    if (nw) {setv($('#qf-q'), nw); await settle();
+      ok($$('#qf-list [role=option] .qf-sn mark').some(m => m.textContent.toLowerCase() === nw.toLowerCase()), 'a word only in an item\'s notes finds it, with a notes snippet')}
+    setv($('#qf-q'), 'type:task'); await settle();
+    const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
+    ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[aria-labelledby=qf-g-tp] .qf-ic .dot').length === 8 && $('[aria-labelledby=qf-g-tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
+    setv($('#qf-q'), 'owner:'); await settle();
+    ok($('#qf-g-sg') && $$('#qf-list [role=option]').some(o => /^owner:/.test(o.textContent)), 'typing owner: suggests owners');
+    setv($('#qf-q'), 'zq '.repeat(11)); await settle();
+    ok(/at most 200 characters and 10 words/.test($('[aria-labelledby=qf-g-op]')?.textContent || ''), 'a search past 10 words says so instead of asking the server');
+    setv($('#qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
+    ok(/Plans · \d/.test($('#qf-g-pl').textContent), 'search finds plans by name, from the server');
+    setv($('#qf-q'), 'type:task'); await settle();
+    key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
+    ok(!dlg() && $('#hitbar')?.textContent.startsWith(`1 of ${nt}`), 'Ctrl+Enter shows every match on the map with "1 of N"');
+    $('#hit-next').click(); await settle();
+    ok($('#hitbar').textContent.startsWith(`2 of ${nt}`), '› steps to the next match');
+    back.focus(); key('Escape'); await settle();
+    ok(!$('#hitbar'), 'Esc clears the matches');
     const rows = $$('#grid .lr').length; back.focus(); key('g'); key('n'); await settle();
     ok($$('#grid .lr').length === rows && tab('map'), 'a G followed by a letter that goes nowhere does nothing')}
 

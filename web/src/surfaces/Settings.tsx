@@ -22,6 +22,7 @@ import { Modules } from './Modules';
 import { PeopleTeams } from './People';
 import { clickOpensQuick } from './QuickEdit';
 import { Conn, NameInput, ThemeSeg } from './shared';
+import { SearchBox } from './Search';
 
 function Section({ k, title, scope, help, children }: { k: string; title: string; scope: string; help?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -187,6 +188,8 @@ export function Settings({ sec }: { sec: string }) {
       <AppBarStart />
       <IconButton icon="chev-left" id="ap-x" label={page ? 'Back to Settings' : 'Back'} tip={page ? 'Back to Settings (Esc)' : 'Back (Esc)'} onClick={close} />
       <h2 className="setp-ttl" id="aph" tabIndex={-1}>{page ? 'People & teams' : 'Settings'}</h2>
+      <span className="grow"></span>
+      <SearchBox />
     </header>
     <div className="setp-wrap">
       {page ? null : <Index list={idx} cur={inView} />}
