@@ -1,6 +1,6 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
-import { useStore, useView } from './state/hooks';
+import { useStore } from './state/hooks';
 import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
 import { openSettings, useSettingsRoute } from './state/route';
 import { moduleOn, people } from './state/team';
@@ -40,14 +40,15 @@ function Toast() {
 }
 
 export function App() {
-  const v = useView(), set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
-  const cls = 'app' + (v.railOpen ? ' railopen' : '') + (v.full ? ' fullmap' : '');
+  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar);
+  const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
+  const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
     <a className="skip" href="#views">Skip to the plan</a>
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : v.poker && pkOn ? <Poker /> : v.calendar && calOn ? <Calendar /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : calendar && calOn ? <Calendar /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />

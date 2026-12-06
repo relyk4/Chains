@@ -9,12 +9,16 @@ import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types'
 import { gateTxt } from '../model/items';
 import { kl } from '../state/platform';
 import type { ViewState } from '../state/store';
+
 import { lbMax, LBMIN, LBNARROW, lbWidth, stClamp, stMin, tlBody, tlMax, TLMIN, type Sizes } from '../state/sizes';
 import { LateFlag, OwnerOut } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
 import { relLeft, relLeftShort } from '../state/releases';
 import { Timeline, tlLayout } from './Timeline';
+
+/** The view fields the map's layout reads: MapView memoizes layoutMap() on them. */
+export type MapV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'critOn' | 'linesOn' | 'tagsOn' | 'mapZ' | 'msel'>;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
 export interface GeoLine { l: Link; n: Item; draw: (nz?: Nudge) => [Route, string, Pt[]]; R: Route; tg: ((p: Pt[]) => [number, number]) | null; th: (() => HTMLElement) | null; i: number }
@@ -77,7 +81,7 @@ export function keyW(taskLabel: Plan['taskLabel'], C: Computed) {
 interface Layout { body: ReactNode; style: CSSProperties; cls: string; geo: Geo; tlTx: number }
 
 /** Sizes, columns, rows and the focus/chain sets every later stage reads. */
-function mapBase(S: Plan, C: Computed, v: ViewState, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
+function mapBase(S: Plan, C: Computed, v: MapV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
   const zf = v.mapZ, sel = v.sel, selRel = v.selRel;
   const N = C.N, X0 = 18 * zf, LW0 = lbWidth(W), LW = Math.round(LW0 * zf), FV = C.fs, vs = stepsShown(C, v.flt), NC = Math.max(1, vs.length), RH = Math.round(42 * zf), P = 14 * zf, D = 10 * zf;
   const TW = S.taskW ? S.taskW * zf : 0, SM = stMin(S.taskW), KW = TW ? 0 : KW0;
@@ -309,7 +313,7 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
   return { CL, cols, stw, gw, RR };
 }
 
-export function layoutMap(S: Plan, C: Computed, v: ViewState, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>): Layout {
+export function layoutMap(S: Plan, C: Computed, v: MapV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>): Layout {
   const K = mapBase(S, C, v, sz, W, KW0, oo), { zf, N, X0, LW0, LW, FV, NC, RH, CW0, CW, w0, ex, cu, cx, vs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC } = K;
   const lk = mapLinks(K), { L, B, BG, G, pt } = mapRows(K, lk.hid), { U, NH, E, T, lines } = drawLinks(K, lk), { CL, cols, stw, gw, RR } = mapHeader(K, BG);
   const rz = TLg.open && TLg.list.length ? <Sep cls="tlrz" o="h" tip="Drag to resize the timeline. Double-click to reset it" a={{ label: 'Timeline height', min: Math.min(TLMIN, TLg.bh), max: tlMax(), now: TLg.bh }} /> : null;

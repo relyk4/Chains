@@ -1,7 +1,7 @@
 // The dependency map view: #board > #grid (map.js renderBoard, drawn by layoutMap), its interactions (mapDrag.ts),
 // sideways scrolling, zoom anchoring, and redrawing when the board's width or the window's height changes.
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { usePlan, useView } from '../state/hooks';
+import { usePlan, useStore } from '../state/hooks';
 import { Hsb, hsFit, hsGet, hsSet, useHScroll } from '../state/hscroll';
 import { tlBody, useSizes } from '../state/sizes';
 import { setView, store } from '../state/store';
@@ -10,14 +10,19 @@ import { keyW, layoutMap, type Geo } from './mapLayout';
 import { tl } from './Timeline';
 
 export function MapView({ hidden }: { hidden: boolean }) {
-  const { S, C, oo } = usePlan(), v = useView(), sz = useSizes();
+  const P = usePlan(), { S, C } = P, sz = useSizes();
+  const sel = useStore(s => s.v.sel), selRel = useStore(s => s.v.selRel), focus = useStore(s => s.v.focus), flt = useStore(s => s.v.flt), prioRows = useStore(s => s.v.prioRows);
+  const critOn = useStore(s => s.v.critOn), linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), msel = useStore(s => s.v.msel);
   const board = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), geo = useRef<Geo | null>(null);
   const [W, setW] = useState(0), [nonce, redraw] = useReducer((n: number) => n + 1, 0);
   const posts = useRef<(() => void)[]>([]);
   // Where things were at the last draw, for keeping the timeline's scroll and the zoom's anchor point.
   const last = useRef<{ z: number; tsl: number | null; tst: number; chartTop: number; chartLeft: number; LW: number; hdr: number } | null>(null);
   const taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
-  const lay = hidden ? null : layoutMap(S, C, v, sz, W || 960, kw, oo);
+  // Redrawn only when what it reads changed; nonce is a redraw() call (the window's height moved the timeline's limit).
+  const lay = useMemo(() => hidden ? null : layoutMap(P.S, P.C, { sel, selRel, focus, flt, prioRows, critOn, linesOn, tagsOn, mapZ, msel }, sz, W || 960, kw, P.oo),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce isn't read: redraw() asks for a new layout
+    [hidden, P, sel, selRel, focus, flt, prioRows, critOn, linesOn, tagsOn, mapZ, msel, sz, W, kw, nonce]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.
@@ -39,12 +44,11 @@ export function MapView({ hidden }: { hidden: boolean }) {
     return () => { off(); ro.disconnect(); so.disconnect(); removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onFs) };
   }, []);
 
-  // The draw's geometry goes to the map's handlers here, with the sticky header's height measured into it.
-  // eslint-disable-next-line react-hooks/immutability -- geo is this draw's, read only by the handlers after it
+  // The draw's geometry goes to the map's handlers here, with the sticky header's height measured into a copy (lay is
+  // memoized, so it stays as drawn).
   useLayoutEffect(() => {
-    if (lay) geo.current = lay.geo;
     const g = grid.current, b = board.current; if (!lay || !g || !b) return;
-    const G = lay.geo, chart = g.querySelector<HTMLElement>('.chart')!, prev = last.current;
+    const G = geo.current = { ...lay.geo }, chart = g.querySelector<HTMLElement>('.chart')!, prev = last.current;
     // The sticky header's height is measured once drawn: the timeline's own header wraps in a narrow window.
     const HH = g.querySelector<HTMLElement>('.hdr')!.offsetHeight || G.HH; G.HH = HH; chart.style.top = HH + 'px'; b.style.setProperty('--hh', HH + 'px');
     const ntl = g.querySelector<HTMLElement>('.tl .tlb');
@@ -55,7 +59,7 @@ export function MapView({ hidden }: { hidden: boolean }) {
     }
     hsFit('map');
     // Zoom keeps the map point under the pointer (or the visible middle) where it was; the labels and header stay put.
-    const z = v.mapZ;
+    const z = mapZ;
     if (prev && Math.abs(prev.z - z) > 1e-4) {
       const a = zAnchorTake(), r = b.getBoundingClientRect(), cx = a?.cx ?? r.left + r.width / 2, cy = a?.cy ?? (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
       const k = z / prev.z, ax = cx - r.left - b.clientLeft, ay = Math.max(cy, prev.hdr - scrollY), top = g.querySelector('.hdr')!.getBoundingClientRect().bottom;

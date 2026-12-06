@@ -83,11 +83,16 @@ const initView = (): ViewState => ({
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
 
-/** C and the corrected view. With `keep`, the plan didn't change: C's plan part and the owner-out tips are reused. */
-function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerOut, keep?: { C: Computed; oo: ReadonlyMap<string, string> }) {
+/** C and the corrected view. With `keep` (the current plan), the plan didn't change: C's plan part and the owner-out
+ * tips are reused. With `same` too, S didn't change at all (setView), so `keep` itself stays while the filter's and
+ * "Hide the rest"'s sets come out the same, and views memoized on the plan don't redraw. editView changes S's view
+ * fields, which the views draw, so it always gets a new plan object. */
+function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerOut, keep?: AppState['plan'], same = false) {
   const oo = keep ? keep.oo : ownerOutTips(S, d), R = viewCalc(S, keep ? keep.C : planCalc(S), { ...v, oo, ooOn: !!d?.on && S.ownerOut !== false });
-  return { plan: { S, C: R.C, oo }, v: { ...v, sel: R.sel, selRel: R.selRel, relPage: R.relPage, relHide: R.relHide } };
+  const reuse = keep && same && setEq(R.C.fs, keep.C.fs) && setEq(R.C.hr, keep.C.hr);
+  return { plan: reuse ? keep : { S, C: R.C, oo }, v: { ...v, sel: R.sel, selRel: R.selRel, relPage: R.relPage, relHide: R.relHide } };
 }
+const setEq = (a: ReadonlySet<string> | null, b: ReadonlySet<string> | null) => a === b || !!a && !!b && a.size === b.size && [...a].every(x => b.has(x));
 
 // ------------------------------------------------------------------ the store
 let state: AppState;
@@ -113,7 +118,7 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePla
   if ((nv.sel && nv.qe !== nv.sel || nv.selRel || nv.calOpen) && nv.histOpen) nv = { ...nv, histOpen: false };
   // Quick edit's position and collapse last while it shows the same item: the next one opens placed and expanded.
   if ((nv.qePos || nv.qeMin) && (nv.qe !== state.v.qe || nv.qe !== nv.sel)) nv = { ...nv, qePos: null, qeMin: false };
-  set(computeAll(S, nv, state.ownerOut, view && state.plan));
+  set(computeAll(S, nv, state.ownerOut, view && state.plan, view && !view.savePlan));
   if (!view) save(); else if (view.savePlan || was !== S.view) save(true);
 }
 
@@ -203,15 +208,12 @@ export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s 
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
 
 let lastSaved = '', saveT: Timer, savingP: Promise<void> | null = null, conflicted = false, goneId: string | null = null;
-/** The save line from before 'Unsaved changes', put back when a view-only save finds nothing new. */
-let pendFrom: SaveLine | null = null;
 /** Schedules a save when S changed since the last one. view: only view fields changed, so the compare, a whole-plan
  * stringify, waits for flush(), which runs once for a burst of changes. */
 function save(view = false) {
   const cur = state.cur; if (!cur || conflicted || goneId === cur.id) return;
   const S = state.plan.S;
   if (!view && JSON.stringify(S) === lastSaved) return;
-  if (state.save.cls !== 'pend') pendFrom = state.save;
   setSave('Unsaved changes', 'pend'); clearTimeout(saveT); saveT = setTimeout(flush, 900);
   if (view) return;
   const p = state.plans.find(p => p.id === cur.id); if (p && p.name !== S.title) set({ plans: state.plans.map(x => x === p ? { ...p, name: S.title } : x) });
@@ -222,7 +224,7 @@ export async function flush(force?: boolean) {
   while (savingP) await savingP;
   const cur = state.cur;
   if (!cur || goneId === cur.id || (conflicted && force !== true)) return;
-  const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend' && pendFrom) set({ save: pendFrom }); return }
+  const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend') set({ save: savedSay({ ...cur, updated_by: state.plans.find(p => p.id === cur.id)?.updated_by }) }); return }
   conflicted = false; set({ conflict: null });
   savingP = saveNow(s, force === true);
   try { await savingP } finally { savingP = null }
