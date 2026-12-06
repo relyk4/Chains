@@ -52,6 +52,8 @@ this build) in headless Chromium and writes a pixel diff per state to `web/.shot
 ```sh
 <reference server> --port 8730 --data "$(mktemp -d)" --integrations --integrations-admin-token <16+ chars> &
 bun run server/main.ts --port 8731 --data "$(mktemp -d)" --integrations --integrations-admin-token <same> &
+<reference server> --port 8732 --data "$(mktemp -d)" --demo-users &         # the team states: Calendar and Scrum poker
+bun run server/main.ts --port 8733 --data "$(mktemp -d)" --demo-users &
 cd web && PLANNER_INTEGRATIONS_ADMIN_TOKEN=<same> bun run shoot     # or: bun run shoot -- --only shell,settings-gen
 ```
 
@@ -59,3 +61,6 @@ It uses `playwright-core` (no browser download) with `/usr/bin/chromium`, or `$C
 viewer's preferences are set, and the save time is hidden on both sides. Each state is shot at 1440 and 390 wide, light
 and dark. A pixel counts as different when it doesn't match within one pixel or after 3×3 averaging (the sub-pixel
 shifts Radix's whole-pixel positioning makes, shown yellow); a state fails above 0.1% of pixels.
+Each plan state starts on a fresh copy of the sample plan, so states never see each other's changes. The team states
+(`cal-*`, `poker-voting`, `poker-revealed`) run signed in as Mo against `--old-team`/`--new-team` (8732, 8733); pass
+`--old-team ''` to leave them out.

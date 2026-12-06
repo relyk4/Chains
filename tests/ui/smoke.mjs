@@ -87,6 +87,9 @@ try {
   ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
   ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan', 'New sample plan closes Settings and opens a second sample');
+  {const sid = $('#plans .rli.on').closest('[data-plan]').dataset.plan;
+    $('[data-view=grid]').click(); await saved(); $('[data-view=map]').click(); await saved();
+    ok(sid && (await api('plans/' + sid)).rev === 1, 'switching views on a new sample plan saves no new version (#300)');}
 
   // plan summary (#47): a chip only for each non-zero problem; a click presses it and its bar part, again clears
   {const pressed = () => $$('#tal [aria-pressed=true]').map(b => b.className).sort().join(), chip = k => $(`#tal .chip.alert[data-focus=${k}]`);
@@ -1345,7 +1348,15 @@ try {
     await check();
     ok(!listed().includes(np.id) && puts === 0, 'and leaves it when they archive it');
     await fetch(origin + 'api/plans/' + np.id, {method: 'DELETE', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}});
-    $('#dr [data-act=close]').click(); await settle(); w.fetch = f0}
+    $('#dr [data-act=close]').click(); await settle(); w.fetch = f0;
+    // A failed check other than the server being unreachable says so, once (#290).
+    const say = /Couldn't check for other people's changes: list broke/;
+    w.fetch = (u, o) => /api\/plans(\?|$)/.test(String(u)) && !(o && o.method && o.method !== 'GET') ? Promise.resolve(new Response(JSON.stringify({error: 'list broke'}), {status: 500, headers: {'Content-Type': 'application/json'}})) : f0(u, o);
+    await check();
+    ok(say.test($('#toast').textContent) && !$('#toast').hidden, 'a check for others\' changes that fails says why');
+    await until(() => $('#toast').hidden, 'the toast to hide', 10000); await check();
+    ok($('#toast').hidden, 'and says it only once');
+    w.fetch = f0}
 
   // Account menu: name and theme are per browser, outside the plan
   const thm = () => [d.documentElement.dataset.theme || 'system', $('#acct [aria-pressed=true]')?.dataset.thm, w.localStorage.getItem('planner.theme')].join();

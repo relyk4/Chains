@@ -28,7 +28,7 @@
 .relp-h h2{margin:0;font-size:var(--t-xl);line-height:1.2}
 .relp-k{margin-top:var(--s4)}
 .relp>.pg{margin-top:var(--s4)}
-.relp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 var(--s6)}
+.relp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--w-pop),1fr));gap:0 var(--s6)}
 .relp-tw{overflow-x:auto}
 .relp-t{width:100%;border-collapse:collapse;font-size:var(--t-md)}
 .relp-t th{text-align:left;font-size:var(--t-sm);color:var(--mute);font-weight:var(--w-medium);padding:var(--s2) var(--s3);border-bottom:1px solid var(--hair);white-space:nowrap}
@@ -48,15 +48,15 @@
 .gt td.rn:hover{color:var(--accent);text-decoration:underline}
 /* The Name column's width is --gnw on #gridv (#91, set from state/sizes.ts in Grid.tsx); longer names end in an ellipsis. Its header's right
    edge (.gnw) drags to resize it. */
-.gt .nmc{z-index:2;width:var(--gnw,320px);min-width:var(--gnw,320px);max-width:var(--gnw,320px)}
-.gnw{position:absolute;top:0;bottom:0;right:-7px;width:12px;cursor:col-resize;touch-action:none}
+.gt .nmc{z-index:2;width:var(--gnw,var(--gn-def));min-width:var(--gnw,var(--gn-def));max-width:var(--gnw,var(--gn-def))}
+.gnw{position:absolute;top:0;bottom:0;right:-7px;width:var(--grab);cursor:col-resize;touch-action:none}
 html.gndrag,html.gndrag *{cursor:col-resize!important;user-select:none}
 .gt th.nmc{z-index:4}
 .gt tr.obj td{background:var(--pane);font-weight:var(--w-medium)}
 .gt tr.feat td{background:color-mix(in srgb,var(--pane) 45%,var(--bg));font-weight:var(--w-medium)}
 .gt tr.obj td.rn,.gt tr.feat td.rn{background:var(--chrome)}
 /* Lane bands (Milestones, External dependencies): a quiet labelled divider, not a solid bar. */
-.gt tr.lane td{background:var(--chrome);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-bold);height:32px;border-top:1px solid var(--hair);border-bottom-color:var(--hair)}
+.gt tr.lane td{background:var(--chrome);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-bold);height:var(--s7);border-top:1px solid var(--hair);border-bottom-color:var(--hair)}
 .gt td.ed{cursor:cell}
 html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt td.ro{color:var(--mute)}
@@ -79,11 +79,11 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt .gcd{color:var(--mute);margin-right:var(--s3);font-weight:var(--w-regular);font-variant-numeric:tabular-nums}
 .gt .gcd.idk{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .gt .gst{display:inline-flex;align-items:center}
-.gt tr.addr td{height:32px;color:var(--accent);font-weight:var(--w-medium);border-bottom-style:dashed}
+.gt tr.addr td{height:var(--s7);color:var(--accent);font-weight:var(--w-medium);border-bottom-style:dashed}
 .gt tr.addr td.nmc{cursor:pointer}
 .gt tr.addr td.nmc:hover{text-decoration:underline}
 .gt .fcs{left:0}
-.gt tr.lane.np td{background:var(--pane);color:var(--mute);height:30px}
+.gt tr.lane.np td{background:var(--pane);color:var(--mute);height:var(--ctl-sm)}
 /* Grid views (#187): sortable headers, column edges (.gcw) and header drags, group headings and compact rows; the toolbar's view controls and the filter chips under it. */
 .gt th .gsb{display:inline-flex;align-items:center;gap:var(--s1);color:inherit;font:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .gt th .gsb:hover{color:var(--ink)}
@@ -91,7 +91,7 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt th[aria-sort] .gsb{color:var(--ink)}
 .gcw{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none;z-index:1}
 html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
-.gt tr.gh td{height:32px}
+.gt tr.gh td{height:var(--s7)}
 .gt tr.gh .ghb{display:inline-flex;align-items:center;color:var(--ink);font:inherit}
 .gt tr.gh .ghn{margin-left:var(--s3);font-weight:var(--w-regular);font-variant-numeric:tabular-nums}
 .gt.dense td{height:var(--ctl-sm)}

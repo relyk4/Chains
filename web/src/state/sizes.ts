@@ -10,6 +10,15 @@ import { setView, store } from './store';
 
 export const LBMIN = 120, LBNARROW = 240, TLMIN = 103, DRMIN = 440, GNMIN = 160;
 const STMIN = 60, TLAUTO = 380, GNDEF = 320;
+// Geometry the stylesheet and the scripts both use is defined here once and written onto <html> as custom properties
+// for the CSS: --dr-min a side panel's least width, --gn-def the Grid's default Name column, --tla-h the timeline's
+// header height (.tla).
+export const TLA_H = 42;
+{ const r = document.documentElement.style; r.setProperty('--dr-min', DRMIN + 'px'); r.setProperty('--gn-def', GNDEF + 'px'); r.setProperty('--tla-h', TLA_H + 'px') }
+/** The Grid Name cell's left padding at tree level lvl (its Add row sits a little deeper). */
+export const gridPad = (lvl: number, add?: boolean) => (add ? 12 : 8) + lvl * 20;
+/** The Gantt's label column, narrower when its pane (W) is. */
+export const ganttLW = (W: number) => W < 700 ? 190 : 320;
 export type PanelKey = 'drw' | 'hpw';
 export interface Sizes { gnW: number | null; lbW: number | null; stDef: number | null; tlH: number | null; stLive: { k: number; w: number } | null; pnW: Record<PanelKey, number | null> }
 

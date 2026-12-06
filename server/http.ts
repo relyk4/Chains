@@ -8,7 +8,7 @@ import { parseGroups } from "./groups";
 import { DEMO_PEOPLE } from "./demo";
 import type { Person } from "./access";
 import { routeInt } from "./integrations/routes";
-import { dumps, head, isDict, loads, lower, lstripChars, parseQs, toInt, strftime, strip, unquote, urlparse, BadValue, type Dict } from "./compat";
+import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, strip, unquote, urlparse, BadValue, type Dict } from "./compat";
 import { feedFor } from "./feed";
 import { route, type Reply } from "./routes";
 import { blocked, refreshCsp } from "./security";
@@ -139,13 +139,8 @@ async function readBody(req: Request): Promise<Dict> {
     let at = 0;
     for (const part of parts) { raw.set(part, at); at += part.byteLength }
   } else {
-    let n: number;
-    try {
-      n = cl ? toInt(cl) : 0;
-    } catch {
-      throw new BadValue("Bad Content-Length");
-    }
-    if (n < 0) throw new BadValue("Bad Content-Length");
+    // Bun refuses any Content-Length that isn't plain digits before the handler runs (tests/api/transport.test.ts).
+    const n = cl ? Number(cl) : 0;
     if (n > MAX_BODY) throw new BadValue("Request is too large");
     raw = n ? new Uint8Array(await req.arrayBuffer()) : new Uint8Array();
   }

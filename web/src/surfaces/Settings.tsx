@@ -171,19 +171,21 @@ export function Settings({ sec }: { sec: string }) {
     ...(signin ? [{ k: 'team', title: 'People & teams', scope: 'This server', help: 'Who is on which team, their roles and capacity, and who is listed.', body: <PeopleRow /> }] : []),
   ];
   const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);
-  const [inView, setInView] = useState(sec);
+  const [inView, setInView] = useState(sec), keys = list.map(e => e.k).join(' ');
   // The index marks the last section whose top has reached the app bar's foot; at the end of the page, where the last
   // sections can't scroll that far, the one the address asked for.
   useEffect(() => {
     if (page) return;
+    const ks = keys.split(' ');
     const f = () => {
       const top = (document.querySelector('#apd .appbar')?.getBoundingClientRect().bottom ?? 0) + 48;
-      let c = list[0]!.k; for (const e of list) { const t = document.getElementById('ap-' + e.k)?.getBoundingClientRect().top; if (t !== undefined && t <= top) c = e.k }
-      if (sec && innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && list.some(e => e.k === sec)) c = sec;
+      let c = ks[0]!; for (const k of ks) { const t = document.getElementById('ap-' + k)?.getBoundingClientRect().top; if (t !== undefined && t <= top) c = k }
+      if (sec && innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && ks.includes(sec)) c = sec;
       setInView(c === 'team' ? 'people' : c);
     };
-    f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f);
-  });
+    f(); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
+    return () => { removeEventListener('scroll', f); removeEventListener('resize', f) };
+  }, [page, keys, sec]);
   return <main className="main setp" id="apd" aria-labelledby="aph">
     <header className="appbar">
       <AppBarStart />

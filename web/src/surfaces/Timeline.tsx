@@ -9,6 +9,7 @@ import { featsOf, idk, inTop, lvlOf, tasksUnder, tlDates } from '../model/comput
 import type { Computed, HeadRow, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
+import { TLA_H } from '../state/sizes';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
@@ -44,7 +45,7 @@ export function tlLayout(S: Plan, C: Computed, rows: Row[], W: number, LW: numbe
   const tx = (T - lo) * ppd + ppd / 2;
   // The Gantt's is as tall as its rows (the page scrolls). The map's is as tall as its rows up to the box height
   // it's given, or exactly that height (max false).
-  const tb = full || !body ? 0 : body.h, bh = full || !body ? 42 + H2 + 3 : body.max ? Math.min(43 + H2, tb) : tb;
+  const tb = full || !body ? 0 : body.h, bh = full || !body ? TLA_H + H2 + 3 : body.max ? Math.min(TLA_H + 1 + H2, tb) : tb;
   return { z, T, list, lo0, hi0, open, lo, hi, ppd, span, RH2, H2, ids: list.map(n => n.id), tx: LW + tx, tb, bh, h: open ? (full ? 52 : 54) + (list.length ? bh : 48) : 36 };
 }
 
@@ -216,7 +217,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
     : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="button" tabIndex={0} aria-label={rowLbl(C, n)} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
-    {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(42), width: px(L.span), height: px(L.H2) }}>{gl}{bars}</div></div></div>
+    {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{bars}</div></div></div>
       : <p className="empty">Add start-by, due, started or done dates to tasks, or due dates to milestones and external items, to see them here.</p>}
     {full || !list.length ? null : rz}
   </div>;
