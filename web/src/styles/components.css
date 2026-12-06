@@ -154,7 +154,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
    its hint still shows on hover. */
 .tip{z-index:var(--z-tip);max-width:min(320px,calc(100vw - 16px));padding:var(--s1) var(--s2);border-radius:var(--r-2);background:var(--ink);color:var(--bg);font-size:var(--t-xs);line-height:1.35;box-shadow:var(--e1);pointer-events:none;overflow-wrap:break-word}
 /* A long or several-line hint (a Grid note, #184) keeps its line breaks, wider, and is cut at half the window. */
-.tipl{white-space:pre-wrap;max-width:min(360px,calc(100vw - 16px));max-height:50vh;overflow:hidden}
+.tipl{white-space:pre-wrap;max-width:min(var(--note-w),calc(100vw - 16px));max-height:50vh;overflow:hidden}
 .tipw{display:inline-flex}
 /* TipLayer's anchor: an invisible box over the [data-tip] element being hinted. */
 .tipa{position:fixed;pointer-events:none;opacity:0}

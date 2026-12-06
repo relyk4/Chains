@@ -71,10 +71,10 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt .gnm{flex:none;margin-left:auto;color:var(--mute);font-size:var(--t-xs)}
 .gt .gwrapb{font-size:var(--t-xs);font-weight:var(--w-regular)}
 .gt .gwrapb[aria-pressed=true]{color:var(--accent);font-weight:var(--w-medium)}
-.gt.gwrap td[data-k=notes]{white-space:pre-wrap;overflow-wrap:anywhere;max-width:480px;min-width:280px;padding-block:var(--s1)}
+.gt.gwrap td[data-k=notes]{white-space:pre-wrap;overflow-wrap:anywhere;max-width:var(--note-wrap-w);min-width:280px;padding-block:var(--s1)}
 .gt .gnote-a{position:absolute;inset:0;padding:0 var(--s3);line-height:var(--ctl);overflow:hidden;text-overflow:ellipsis}
 .menu.gnote{padding:var(--s1);max-width:calc(100vw - 16px)}
-.gnote textarea{display:block;width:min(360px,calc(100vw - 32px));max-height:50vh;resize:none;overflow:auto;font:inherit;font-size:var(--t-md);border:0;outline:none;background:transparent;color:inherit;padding:var(--s1) var(--s2)}
+.gnote textarea{display:block;width:min(var(--note-w),calc(100vw - 32px));max-height:50vh;resize:none;overflow:auto;font:inherit;font-size:var(--t-md);border:0;outline:none;background:transparent;color:inherit;padding:var(--s1) var(--s2)}
 .gt .gcar{display:inline-flex;justify-content:center;vertical-align:-.15em;width:18px;color:var(--mute);cursor:pointer}
 .gt .gcd{color:var(--mute);margin-right:var(--s3);font-weight:var(--w-regular);font-variant-numeric:tabular-nums}
 .gt .gcd.idk{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
