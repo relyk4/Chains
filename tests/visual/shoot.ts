@@ -32,9 +32,10 @@ async function api<T>(url: string, path: string, method = 'GET', body?: unknown,
   if (!r.ok) throw new Error(`${method} ${url}api/${path}: ${r.status} ${await r.text()}`);
   return await r.json() as T;
 }
-type Ctx = { url: string; init: Record<string, string>; hash: string };
-/** Sets a state up on one server before its page loads (localStorage to add in `init`, the page's `hash`); returns its cleanup. */
-type Prep = (c: Ctx) => Promise<() => Promise<void>>;
+type Ctx = { url: string; init: Record<string, string>; hash: string; undo: (() => Promise<unknown>)[] };
+/** Sets a state up on one server before its page loads (localStorage to add in `init`, the page's `hash`). Each thing
+ * it makes registers its cleanup in `undo` as soon as it exists, so a prep that fails partway still cleans up. */
+type Prep = (c: Ctx) => Promise<void>;
 // The sample plan each server makes on its first page load, archived once so only the fresh copies show in the sidebar.
 const samples = new Map<string, Promise<{ name: string; data: unknown }>>();
 const sample = (url: string) => samples.get(url) ?? (samples.set(url, (async () => {
@@ -46,20 +47,20 @@ const sample = (url: string) => samples.get(url) ?? (samples.set(url, (async () 
 })()), samples.get(url)!);
 const freshPlan: Prep = async c => {
   const s = await sample(c.url), { id } = await api<{ id: string }>(c.url, 'plans', 'POST', s);
+  c.undo.push(async () => { await api(c.url, 'plans/' + id, 'PATCH', { archived: true }); await api(c.url, 'plans/' + id, 'DELETE') });
   c.init['planner.last'] = id;
-  return async () => { await api(c.url, 'plans/' + id, 'PATCH', { archived: true }); await api(c.url, 'plans/' + id, 'DELETE') };
 };
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example';
 /** A Scrum poker session Pat started with three stories, Pat and Sam voted on the first; Mo (the page) joins it. */
 const poker = (revealed: boolean): Prep => async c => {
   const { id } = await api<{ id: string }>(c.url, 'poker', 'POST', { name: 'Sprint 12 estimates' }, PAT), u = 'poker/' + id;
+  c.undo.push(() => api(c.url, u + '/end', 'POST', {}, PAT));
   await api(c.url, u + '/stories', 'POST', { stories: [{ title: 'Sign-in page', desc: 'Email and password, with a reset link.' }, { title: 'Export the plan to CSV', desc: '' }, { title: 'Audit log', desc: '' }] }, PAT);
   await api(c.url, u + '/join', 'POST', {}, SAM);
   const { current: story } = await api<{ current: string }>(c.url, u, 'GET', undefined, PAT);
   await api(c.url, u + '/vote', 'POST', { card: '5', story }, PAT); await api(c.url, u + '/vote', 'POST', { card: '8', story }, SAM);
   if (revealed) await api(c.url, u + '/reveal', 'POST', { story }, PAT);
   c.hash = '#poker=' + id;
-  return async () => { await api(c.url, u + '/end', 'POST', {}, PAT) };
 };
 
 /** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. `team` states
@@ -144,26 +145,36 @@ const NOW = new Date('2026-12-03T15:00:00Z');
 // Only the save time is hidden: it differs between the two pages' loads.
 const MASK = '#save{visibility:hidden!important}';
 
+/** Runs a state's cleanups, newest first. Each is tried; a failure is logged, and rethrown only when nothing failed before. */
+async function undoAll(c: Ctx, failed: boolean) {
+  let first: Error | null = null;
+  for (const f of c.undo.reverse()) try { await f() } catch (e) { console.error('cleanup failed:', e); first ??= e instanceof Error ? e : new Error(String(e)) }
+  if (first && !failed) throw first;
+}
+
 async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: readonly [number, number]) {
-  const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}) }, hash: '' };
-  const done = await (st.prep ?? (st.team ? null : freshPlan))?.(c);
+  const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}) }, hash: '', undo: [] };
+  let failed = true;
   try {
+    await (st.prep ?? (st.team ? null : freshPlan))?.(c);
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
-    await ctx.addInitScript(([init, tok]) => { for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v); if (tok) sessionStorage.setItem('planner.intadmin', tok) }, [c.init, st.name.endsWith('unlocked') ? o['admin-token'] : ''] as const);
-    const p = await ctx.newPage(), errors: string[] = [];
-    p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()) });
-    p.on('pageerror', e => errors.push(String(e)));
-    await p.clock.setFixedTime(NOW);
-    await p.goto(url + c.hash);
-    if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
-    await p.addStyleTag({ content: MASK });
-    await st.run?.(p);
-    await p.evaluate(() => document.fonts.ready);
-    await p.waitForTimeout(200);
-    const png = await p.screenshot();
-    await ctx.close();
-    return { png, errors };
-  } finally { await done?.() }
+    try {
+      await ctx.addInitScript(([init, tok]) => { for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v); if (tok) sessionStorage.setItem('planner.intadmin', tok) }, [c.init, st.name.endsWith('unlocked') ? o['admin-token'] : ''] as const);
+      const p = await ctx.newPage(), errors: string[] = [];
+      p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()) });
+      p.on('pageerror', e => errors.push(String(e)));
+      await p.clock.setFixedTime(NOW);
+      await p.goto(url + c.hash);
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
+      await p.addStyleTag({ content: MASK });
+      await st.run?.(p);
+      await p.evaluate(() => document.fonts.ready);
+      await p.waitForTimeout(200);
+      const png = await p.screenshot();
+      failed = false;
+      return { png, errors };
+    } finally { await ctx.close() }
+  } finally { await undoAll(c, failed) }
 }
 
 /** Pixel diff in a page canvas: no image libraries needed. Returns the share of pixels that differ and a diff image. */
@@ -203,20 +214,21 @@ mkdirSync(o.out, { recursive: true });
 const only = o.only ? new Set(o.only.split(',')) : null, limit = +o.threshold / 100;
 const rows: string[] = ['| State | Theme | Width | Diff pixels | Diff % | Sub-pixel shifts | Result | Console |', '|---|---|---|---|---|---|---|---|'];
 let bad = 0;
-for (const st of STATES) {
-  if ((only && !only.has(st.name)) || (st.team && !o['old-team'])) continue;
-  for (const theme of THEMES) for (const sz of SIZES) {
-    const tag = `${st.name}-${theme}-${sz[0]}`;
-    const old = await shoot(b, st.team ? o['old-team'] : o.old, st, theme, sz), neu = await shoot(b, st.team ? o['new-team'] : o.new, st, theme, sz);
-    const d = await diff(b, old.png, neu.png), ok = d.share <= limit && d.size[0] === d.size[2] && d.size[1] === d.size[3];
-    writeFileSync(join(o.out, tag + '-old.png'), old.png); writeFileSync(join(o.out, tag + '-new.png'), neu.png); writeFileSync(join(o.out, tag + '-diff.png'), d.png);
-    if (!ok) bad++;
-    const cons = neu.errors.length ? `${neu.errors.length} in new: ${neu.errors[0]!.slice(0, 80)}` : 'clean';
-    rows.push(`| ${st.name} | ${theme} | ${sz[0]} | ${d.px} | ${(d.share * 100).toFixed(3)} | ${d.aa} | ${ok ? 'match' : 'DIFF'} | ${cons} |`);
-    console.log(rows.at(-1));
+try {
+  for (const st of STATES) {
+    if ((only && !only.has(st.name)) || (st.team && !o['old-team'])) continue;
+    for (const theme of THEMES) for (const sz of SIZES) {
+      const tag = `${st.name}-${theme}-${sz[0]}`;
+      const old = await shoot(b, st.team ? o['old-team'] : o.old, st, theme, sz), neu = await shoot(b, st.team ? o['new-team'] : o.new, st, theme, sz);
+      const d = await diff(b, old.png, neu.png), ok = d.share <= limit && d.size[0] === d.size[2] && d.size[1] === d.size[3];
+      writeFileSync(join(o.out, tag + '-old.png'), old.png); writeFileSync(join(o.out, tag + '-new.png'), neu.png); writeFileSync(join(o.out, tag + '-diff.png'), d.png);
+      if (!ok) bad++;
+      const cons = neu.errors.length ? `${neu.errors.length} in new: ${neu.errors[0]!.slice(0, 80)}` : 'clean';
+      rows.push(`| ${st.name} | ${theme} | ${sz[0]} | ${d.px} | ${(d.share * 100).toFixed(3)} | ${d.aa} | ${ok ? 'match' : 'DIFF'} | ${cons} |`);
+      console.log(rows.at(-1));
+    }
   }
-}
-await b.close();
+} finally { await b.close() }
 writeFileSync(join(o.out, 'summary.md'), `Visual check, ${o.old} vs ${o.new} (threshold ${o.threshold}% of pixels; sub-pixel shifts, yellow in the diff images, not counted; the save time masked)\n\n${rows.join('\n')}\n`);
 console.log(`\n${bad ? bad + ' state(s) differ' : 'all states match'}; images and summary.md in ${o.out}`);
 process.exit(bad ? 1 : 0);
