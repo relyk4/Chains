@@ -178,14 +178,15 @@ function relHideSet(S: Plan, C: Computed, v: ViewCtx): Set<string> | null {
 }
 /** Rows for the map, Grid and Gantt. With prio there are no objective or feature rows: milestones and externals in
  * their top sections, the ranked tasks in priority order, a "Not prioritized" divider, then the rest in outline order.
- * Otherwise each group's rows in groupRows() order, under their objective or feature unless it's collapsed. */
-/** The rows the map and Grid show. `keep`, when given, replaces the status filter's set (a Grid view's own filters). */
-export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean; keep?: Set<string> | null }): Row[] {
- const P = !!o?.prio, r: Row[] = [], F = o && 'keep' in o ? o.keep : C.fs, H = C.hr, ok = (n: Item) => (!F || F.has(n.id)) && (!H || H.has(n.id)), top = (n: Item) => (P || inTop(n)) && ok(n), ms = C.mss.filter(top), xs = C.exts.filter(top);
- const grp = (g: string) => { for (const n of groupRows(C, g)) if (ok(n)) { r.push(n); if ((n.type === 'obj' || n.type === 'feat') && !n.collapsed) grp(n.id) } };
+ * Otherwise each group's rows in groupRows() order, under their objective or feature unless it's collapsed.
+ * col: the Gantt's own collapsed item ids and section keys (#244) in place of the plan's; a collapsed section's header
+ * then carries its items in hid. keep, when given, replaces the status filter's set (a Grid view's own filters). */
+export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean; col?: ReadonlySet<string>; keep?: Set<string> | null }): Row[] {
+ const P = !!o?.prio, col = o?.col, r: Row[] = [], F = o && 'keep' in o ? o.keep : C.fs, H = C.hr, ok = (n: Item) => (!F || F.has(n.id)) && (!H || H.has(n.id)), top = (n: Item) => (P || inTop(n)) && ok(n), ms = C.mss.filter(top), xs = C.exts.filter(top);
+ const grp = (g: string) => { for (const n of groupRows(C, g)) if (ok(n)) { r.push(n); if ((n.type === 'obj' || n.type === 'feat') && !(col ? col.has(n.id) : n.collapsed)) grp(n.id) } };
  const head = (id: string, type: HeadRow['type']): HeadRow => ({ id, type });
- if (ms.length) { r.push(head('__ms', 'msh')); if (!S.msCollapsed) r.push(...ms) }
- if (xs.length) { r.push(head('__ext', 'exth')); if (!S.extCollapsed) r.push(...xs) }
+ const sec = (id: string, type: HeadRow['type'], ns: Item[], shut: boolean) => { if (!ns.length) return; if (col) shut = col.has(id); r.push(shut && col ? { id, type, hid: ns } : head(id, type)); if (!shut) r.push(...ns) };
+ sec('__ms', 'msh', ms, S.msCollapsed); sec('__ext', 'exth', xs, !!S.extCollapsed);
  if (P) { const ts = C.order.filter(ok); if (ts.length) r.push(...ts.filter(t => C.rank[t.id]).sort((a, b) => C.rank[a.id]! - C.rank[b.id]!), head('__np', 'nph'), ...ts.filter(t => !C.rank[t.id])); return r }
  grp(ROOT);
  return r;

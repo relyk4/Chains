@@ -38,7 +38,7 @@ export interface Release { id: string; name: string; target: string; status: Rel
 }
 
 /** A section header row from rowsVisible(): milestones, externals, or the "Not prioritized" divider. */
-export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph' }
+export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph'; /** A collapsed section's items, for rowsVisible() with col. */ hid?: Item[] }
 export type Row = Item | HeadRow;
 
 /** The plan (S), as norm() returns it. sample() and blank() leave some optional fields out. */
@@ -69,6 +69,7 @@ export interface GVFilt {
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */
 export interface GridView {
   id: string; name: string; cols: { k: string; w?: number }[]; sort: { k: string; dir: 'asc' | 'desc' }[];
+  /** wrap: the Notes column's Wrap (#184) for this view; absent, the per-browser setting applies. */
   filt: GVFilt; group: GVGroup; wrap?: boolean; dense?: boolean;
 }
 

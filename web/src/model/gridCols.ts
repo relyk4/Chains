@@ -46,7 +46,7 @@ export function normView(v: any, sid: (x: unknown) => string): GridView | null {
   const fl = strs(f.flags).filter(s => FLAGS.some(x => x[0] === s)); if (fl.length) filt.flags = fl;
   const tx = STR(f.text, 200).trim(); if (tx) filt.text = tx;
   const o: GridView = { id: sid(v.id), name: STR(v.name, 80).trim() || 'Untitled view', cols, sort, filt, group: GROUPS.some(g => g[0] === v.group) ? v.group : 'tree' };
-  if (v.wrap === true) o.wrap = true; if (v.dense === true) o.dense = true;
+  if (typeof v.wrap === 'boolean') o.wrap = v.wrap; if (v.dense === true) o.dense = true;
   return o;
 }
 export const normViews = (vs: unknown, sid: (x: unknown) => string): GridView[] => {
@@ -55,6 +55,6 @@ export const normViews = (vs: unknown, sid: (x: unknown) => string): GridView[] 
 };
 
 /** Whether two views show the same thing (their id and name aside). */
-export const sameView = (a: GridView, b: GridView) => JSON.stringify([a.cols, a.sort, a.filt, a.group, !!a.wrap, !!a.dense]) === JSON.stringify([b.cols, b.sort, b.filt, b.group, !!b.wrap, !!b.dense]);
+export const sameView = (a: GridView, b: GridView) => JSON.stringify([a.cols, a.sort, a.filt, a.group, a.wrap ?? null, !!a.dense]) === JSON.stringify([b.cols, b.sort, b.filt, b.group, b.wrap ?? null, !!b.dense]);
 export const filtCount = (f: GVFilt) => (f.status ? 1 : 0) + (f.type ? 1 : 0) + (f.owner ? 1 : 0) + (f.rel ? 1 : 0) + (f.under ? 1 : 0) + (f.due ? 1 : 0) + (f.flags ? 1 : 0) + (f.text ? 1 : 0);
 

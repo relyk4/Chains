@@ -2,6 +2,8 @@
 // "planner" on purpose). Every key the app reads or writes is listed here; add new ones here too.
 export const K = {
   user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec',
+  /** '1': the Grid's Notes column shows every note in full, wrapped (#184). */
+  gnotes: 'planner.gnotes',
   mapzoom: 'planner.mapzoom', last: 'planner.last', namehint: 'planner.namehint', demo: 'planner.demo',
   plansRail: 'planner.plansrail', relRail: 'planner.relrail',
   /** What a plain click on a task, milestone or external opens: 'panel' for the drawer, anything else quick edit. */
@@ -12,6 +14,8 @@ export const K = {
   sizes: ['planner.lbw', 'planner.gnw', 'planner.stepw', 'planner.tlh', 'planner.mapzoom', 'planner.drw', 'planner.hpw'],
   /** Per plan: the status filter, the map's Rows switch, and the dismissed sample note. */
   flt: (id: string) => 'planner.flt.' + id, rows: (id: string) => 'planner.rows.' + id, notex: (id: string) => 'planner.notex.' + id,
+  /** Per plan: the Gantt's collapsed rows (JSON ids, #244). */
+  gcol: (id: string) => 'planner.gcol.' + id,
   /** Per plan: the time of the last live sync pull this browser applied. */
   syncseen: (id: string) => 'planner.syncseen.' + id,
   /** Per plan (#187): my private Grid views (JSON) and the id of the Grid view I last used. */

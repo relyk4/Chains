@@ -17,6 +17,9 @@ import { OwnerOut } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Fcs, KindGlyph, Tk } from './rowbits';
+import { K, LS } from '../state/prefs';
+import { inFlow, usePopClass } from '../ui/menus';
+import * as PO from '@radix-ui/react-popover';
 import { setSp } from './ItemEditor';
 import { CWMAX, CWMIN, DEFAULT_ID, GCOL, type GCol } from '../model/gridCols';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
@@ -102,7 +105,7 @@ export function Flags({ C, it }: { C: Computed; it: Item }) {
   return <>{o.map(([c, t], i) => <Fragment key={c + t}>{i ? ' ' : null}<i className={c}>{t}</i></Fragment>)}{oot ? <>{o.length ? ' ' : null}<OwnerOut tip={oot} /></> : null}</>;
 }
 
-function Cell({ S, C, it, k }: { S: Plan; C: Computed; it: Item; k: string }) {
+function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string; wrap: boolean }) {
   const dv = (v?: string) => v ? <span data-tip={v}>{fd(dn(v)!)}</span> : null;
   const rn = (id?: string) => S.releases.find(r => r.id === id)?.name;
   switch (k) {
@@ -124,7 +127,11 @@ function Cell({ S, C, it, k }: { S: Plan; C: Computed; it: Item; k: string }) {
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
     case 'flags': return <Flags C={C} it={it} />;
-    case 'notes': return <>{String(it.notes || '').split('\n')[0]}</>;
+    case 'notes': {
+      // Wrapped, the whole note shows; otherwise its first line, and a marker counts the lines it hides.
+      const t = it.notes || '', ls = t.split('\n'), more = ls.length - 1;
+      return wrap || !more ? <>{t}</> : <span className="gnl"><span>{ls[0]}</span><span className="gnm">{`+${more} line${more > 1 ? 's' : ''}`}</span></span>;
+    }
   }
   return null;
 }
@@ -214,7 +221,8 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   };
   useLayoutEffect(() => {
     // A long value shows from its start; React's select() would scroll to the end.
-    const e = ref.current as HTMLInputElement; e.focus();
+    // NotesBox focuses its own text area.
+    const e = ref.current as HTMLInputElement | null; if (!e) return; e.focus();
     if (e.type === 'text') { if (ed.initial === undefined) { e.select(); e.scrollLeft = 0 } else { const n = e.value.length; e.setSelectionRange(n, n) } }
   // Once, as the editor opens: later keystrokes change ed.initial's meaning, not where the caret starts.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,6 +250,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   if (col.d) return <DateField {...p} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
+  if (k === 'notes') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : {})} />;
 }
 
@@ -268,14 +277,40 @@ function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
   return <button className="lnk bare gsb" data-sort={c.k} data-tip={`Sort by ${c.l}: ${next}. Shift+click adds it as another sort`}>{c.l}{s ? <><Ico n={s.dir === 'asc' ? 'arrow-up' : 'arrow-down'} />{sort.length > 1 ? <sup>{i + 1}</sup> : null}</> : null}</button>;
 }
 const ariaSort = (sort: Sort, k: string) => sort[0]?.k === k ? (sort[0].dir === 'asc' ? 'ascending' : 'descending') : undefined;
-function gridHead(cols: Col[], sort: Sort, nw: number, W: number) {
+function gridHead(cols: Col[], sort: Sort, nw: number, W: number, wrap: boolean) {
   return <thead><tr><th className="rn">#</th>{cols.map(c => c.k === 'name'
     ? <th key={c.k} className="nmc" aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><NameEdge w={nw} W={W} /></th>
+    : c.k === 'notes' ? <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} />{' '}<button data-tip={wrap ? 'Show the first line of each note' : 'Show every note in full'} className="lnk bare gwrapb" data-gwrap="" aria-pressed={wrap}>Wrap</button><ColEdge c={c} /></th>
     : <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><ColEdge c={c} /></th>)}</tr></thead>;
 }
 
-type BodyArgs = { S: Plan; C: Computed; cols: Col[]; rows: GRow[]; flat: boolean; shut: ReadonlySet<string>; gsel: Sel | null; ed: Ed | null; msel: string[]; done: (s: Sel) => (mv: [number, number] | null) => void };
-function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, done }: BodyArgs) {
+type EdProps = { 'aria-label': string; onBlur: () => void };
+/** The Notes editor: a text area in a pop-up anchored under the cell, growing with the text up to half the window. Enter
+ * adds a line; Ctrl/Cmd+Enter commits and moves down, Tab across, Esc cancels, and leaving it (a click away) commits. */
+function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string; setVal: (v: string) => void; commit: (mv: [number, number] | null) => void; cancel: () => void }) {
+  const ta = useRef<HTMLTextAreaElement | null>(null), cls = usePopClass('menu gnote');
+  // Grown to fit after each change. The pop-up's portal mounts a render after the editor, so the box focuses itself as it
+  // attaches, with the caret at the end.
+  useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px' } }, [val]);
+  const attach = (el: HTMLTextAreaElement | null) => { if (el && !ta.current) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length) } ta.current = el };
+  const key = (e: KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commit([1, 0]) }
+    else if (e.key === 'Tab') { e.preventDefault(); commit([0, e.shiftKey ? -1 : 1]) }
+    else if (e.key === 'Escape') { e.preventDefault(); cancel() }
+  };
+  // Radix's own dismissal is ignored: blur commits, Esc cancels, both through the handlers above. The anchor covers the
+  // cell, and a press on it (the second click of a double click) keeps focus in the box rather than moving it to the Grid.
+  return <PO.Root open modal={false}>
+    <PO.Anchor asChild><span className="gnote-a" onMouseDown={e => e.preventDefault()}>{val.split('\n')[0]}</span></PO.Anchor>
+    <PO.Portal><PO.Content className={cls} side="bottom" align="start" sideOffset={2} collisionPadding={8} style={inFlow('popover')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+      <textarea ref={attach} aria-label={p['aria-label']} value={val} rows={3} onChange={e => setVal(e.target.value)} onKeyDown={key} onBlur={p.onBlur} />
+    </PO.Content></PO.Portal>
+  </PO.Root>;
+}
+
+type BodyArgs = { S: Plan; C: Computed; cols: Col[]; rows: GRow[]; flat: boolean; shut: ReadonlySet<string>; gsel: Sel | null; ed: Ed | null; msel: string[]; gwrap: boolean; done: (s: Sel) => (mv: [number, number] | null) => void };
+function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }: BodyArgs) {
   let n = 0;
   // Rows without values still get a cell per column, so the column lines (#176) run through them; a lane's Add link
   // takes Ticket and Type, wide enough for it.
@@ -291,7 +326,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, done }: BodyAr
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: 8 + lvl * 20 + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} />}</td>;
+      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />}</td>;
     })}</tr>;
   });
 }
@@ -302,6 +337,8 @@ export function Grid() {
   const { V } = useGridView(), cols: Col[] = V.cols.map(c => ({ ...GCOL[c.k]!, cw: c.w }));
   // The global status filter applies in Default (edited or not); any other view's own filters replace it (decision 101).
   const base = V.id === DEFAULT_ID ? C.fs : null;
+  // Wrap (#184): a saved view that set it keeps its own; otherwise the per-browser setting, which Default always uses.
+  const [gnotes, setGnotes] = useState(() => LS.get(K.gnotes) === '1'), gwrap = V.wrap ?? gnotes;
   const selR = useRef(gsel);
   useLayoutEffect(() => { selR.current = gsel });
   useHScroll('grid'); useSizes();
@@ -369,6 +406,7 @@ export function Grid() {
     const tg = e.target as HTMLElement, c = (s: string) => tg.closest<HTMLElement>(s);
     const sb = c('[data-sort]'); if (sb) { if (hdMoved.current) hdMoved.current = false; else sortBy(sb.dataset.sort!, e.shiftKey); return }
     const gh = c('[data-gh]'); if (gh) { const k = gh.dataset.gh!, n = new Set(shut); if (!n.delete(k)) n.add(k); setShut(n); return }
+    if (c('[data-gwrap]')) { if (V.id === DEFAULT_ID) { setGnotes(!gwrap); LS.set(K.gnotes, gwrap ? '0' : '1') } else editGridView(x => { x.wrap = !gwrap }); return }
     const ad = c('[data-add]'); if (ad) { add(ad.dataset.add as ItemType, ad.dataset.p || undefined); return }
     const ga = c('[data-gadd]'); if (ga) { add(ga.dataset.gadd as ItemType); return }
     const tg2 = c('[data-tog]'); if (tg2) { const id = tg2.dataset.tog!; editView((S, C) => { if (id === '__ms') S.msCollapsed = !S.msCollapsed; else if (id === '__ext') S.extCollapsed = !S.extCollapsed; else C.map[id]!.collapsed = !C.map[id]!.collapsed }); return }
@@ -401,8 +439,8 @@ export function Grid() {
 
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" tabIndex={0} style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onPointerDown={gtDown} onDragStart={e => e.preventDefault()}>
-    {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (V.wrap ? ' wrapn' : '')} onPointerDown={headDown} onPointerMove={headMove} onPointerUp={headUp} onPointerCancel={() => { hd.current = null; document.documentElement.classList.remove('gcdrag') }}>{gridHead(cols, V.sort, nw, W)}
-      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel: v.msel, done })}</tbody></table> : null}
+    {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} onPointerDown={headDown} onPointerMove={headMove} onPointerUp={headUp} onPointerCancel={() => { hd.current = null; document.documentElement.classList.remove('gcdrag') }}>{gridHead(cols, V.sort, nw, W, gwrap)}
+      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel: v.msel, gwrap, done })}</tbody></table> : null}
     <Hsb />
   </div>;
 }
