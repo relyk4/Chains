@@ -9,9 +9,10 @@ internet, so it works on closed and classified networks.
 
 ## Start it
 
-1. **Download** the file for your computer from a release on GitHub. It is one
-   file with nothing else to install. On a closed network, carry it across on
-   a USB stick.
+1. **Get the file** for your computer, from the project's
+   [releases page](https://github.com/relyk4/Chains/releases) or from whoever
+   builds it for you. It is one file with nothing else to install. On a closed
+   network, carry it across on a USB stick.
 
    | Computer | File |
    |---|---|
@@ -26,8 +27,8 @@ internet, so it works on closed and classified networks.
 3. **Open** http://localhost:8080 in your browser. Leave the program running
    while you work.
 
-The first time, open *Settings* (the gear at the foot of the left sidebar) and
-choose *New sample plan*. It shows every feature and is the quickest way to
+The first time, open *Settings* (the gear at the foot of the left sidebar),
+then *Plans and storage* > *New sample plan*. It shows every feature and is the quickest way to
 learn.
 
 **Docker** (a common way for IT to run programs in a container):

@@ -94,7 +94,7 @@ bun run server/main.ts --port 8090 --data .data-dev    # the server alone (after
 ```
 
 One port and data folder per checkout. Open `http://localhost:8090`, then
-*Settings* (gear at the foot of the sidebar) > *New sample plan*: it uses
+*Settings* (gear at the foot of the sidebar) > *Plans and storage* > *New sample plan*: it uses
 every feature. Add `--demo-users` to try the team features as sample people.
 `.data-*` folders are gitignored.
 
