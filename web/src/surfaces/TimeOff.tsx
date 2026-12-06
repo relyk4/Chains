@@ -26,10 +26,10 @@ const md = (d: string) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + h1(Math.abs(n));
 const num = (s: string) => { const t = s.trim().replace('−', '-'); return t !== '' && Number.isFinite(+t) ? Math.round(+t * 100) / 100 : null };
 
-/** An hours cell with its days underneath; below zero orange with "Short". */
-function Hours({ n, hpd, sign, short, days }: { n: number; hpd: number; sign?: boolean; short?: boolean; days?: number }) {
+/** An hours cell with its days underneath; below zero orange with "Short". `l` labels it where a phone stacks the row. */
+function Hours({ n, hpd, sign, short, days, l }: { n: number; hpd: number; sign?: boolean; short?: boolean; days?: number; l: string }) {
   const neg = n < 0;
-  return <td className={'to-n' + (neg && short ? ' neg' : '')}>
+  return <td className={'to-n' + (neg && short ? ' neg' : '')} data-l={l}>
     <span className="to-h">{sign ? signed(n) : (neg ? '−' : '') + h1(Math.abs(n))}{short && neg ? <span className="to-short">Short</span> : null}</span>
     <span className="to-d">{days !== undefined ? `${days} d` : d1(n, hpd)}</span>
   </td>;
@@ -82,24 +82,24 @@ export function TimeOff() {
             {r.joined && r.joined.slice(0, 4) === String(data.year) ? <span className="to-sub">started {md(r.joined)}</span> : null}
             {r.neg_carry ? <span className="to-sub to-flag" data-flag="neg">{`Started ${data.year} below zero`}</span> : null}</th>
           {r.tracked ? <>
-          <Hours n={r.start} hpd={hpd} />
-          <td className="to-n"><span className="to-h">{r.rate.toFixed(2)}{r.custom ? <span className="to-custom">Custom</span> : null}</span></td>
-          <td className="to-n"><span className="to-h">{signed(r.accrued)}</span></td>
-          <Hours n={-r.taken} hpd={hpd} days={r.taken_days} />
-          <Hours n={r.balance} hpd={hpd} short />
-          <Hours n={-r.booked} hpd={hpd} days={r.booked_days} />
-          <Hours n={r.projected} hpd={hpd} short />
-          <td className={'to-n' + (r.payout > 0 ? ' pay' : '')}>{r.payout > 0 ? h1(r.payout) : '—'}</td>
-          <td className={'to-n' + (r.carries < 0 ? ' neg' : '')}>{(r.carries < 0 ? '−' : '') + h1(Math.abs(r.carries))}{r.changed ? <span className="to-short" data-flag="changed">Changed</span> : null}</td>
+          <Hours n={r.start} hpd={hpd} l="Start" />
+          <td className="to-n" data-l="Rate"><span className="to-h">{r.rate.toFixed(2)}{r.custom ? <span className="to-custom">Custom</span> : null}</span></td>
+          <td className="to-n" data-l="Accrued"><span className="to-h">{signed(r.accrued)}</span></td>
+          <Hours n={-r.taken} hpd={hpd} days={r.taken_days} l="Taken" />
+          <Hours n={r.balance} hpd={hpd} short l="Balance" />
+          <Hours n={-r.booked} hpd={hpd} days={r.booked_days} l="Booked" />
+          <Hours n={r.projected} hpd={hpd} short l="Projected Dec 31" />
+          <td className={'to-n' + (r.payout > 0 ? ' pay' : '')} data-l="Paid out">{r.payout > 0 ? h1(r.payout) : '—'}</td>
+          <td className={'to-n' + (r.carries < 0 ? ' neg' : '')} data-l={`Carries to ${data.year + 1}`}>{(r.carries < 0 ? '−' : '') + h1(Math.abs(r.carries))}{r.changed ? <span className="to-short" data-flag="changed">Changed</span> : null}</td>
           </> : <td colSpan={9} className="to-nt">{`Not tracked: PTO tracking starts in ${data.settings.start.slice(0, 4)}`}</td>}
-          <td className="to-n to-hb">{`${r.holiday.used} / ${r.holiday.size}`}</td>
-          <td className={'to-n' + (r.holiday.left <= 0 ? ' neg' : '')}><b>{r.holiday.left}</b></td>
+          <td className="to-n to-hb" data-l="Holidays used">{`${r.holiday.used} / ${r.holiday.size}`}</td>
+          <td className={'to-n' + (r.holiday.left <= 0 ? ' neg' : '')} data-l="Holidays left"><b>{r.holiday.left}</b></td>
         </tr>)}</tbody>
         {data.totals ? <tfoot><tr>
           <th scope="row" className="to-who">{`Team (${data.rows.length})`}</th>
-          <td className="to-n">{h1(data.totals.start)}</td><td></td><td className="to-n">{signed(data.totals.accrued)}</td><td className="to-n">{signed(-data.totals.taken)}</td>
-          <td className="to-n">{h1(data.totals.balance)}</td><td className="to-n">{signed(-data.totals.booked)}</td><td className="to-n">{h1(data.totals.projected)}</td>
-          <td className="to-n pay">{h1(data.totals.payout)}</td><td className="to-n">{h1(data.totals.carries)}</td><td className="to-hb"></td><td></td>
+          <td className="to-n" data-l="Start">{h1(data.totals.start)}</td><td></td><td className="to-n" data-l="Accrued">{signed(data.totals.accrued)}</td><td className="to-n" data-l="Taken">{signed(-data.totals.taken)}</td>
+          <td className="to-n" data-l="Balance">{h1(data.totals.balance)}</td><td className="to-n" data-l="Booked">{signed(-data.totals.booked)}</td><td className="to-n" data-l="Projected Dec 31">{h1(data.totals.projected)}</td>
+          <td className="to-n pay" data-l="Paid out">{h1(data.totals.payout)}</td><td className="to-n" data-l={`Carries to ${data.year + 1}`}>{h1(data.totals.carries)}</td><td className="to-hb"></td><td></td>
         </tr></tfoot> : null}
       </table>
     </div>
