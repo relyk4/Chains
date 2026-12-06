@@ -3,8 +3,9 @@
 // and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map, Grid or Gantt.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isEmpty, parseQuery, tooLong } from '../../../shared/search';
-import { planPool } from '../model/search';
+import { drawable, planPool } from '../model/search';
 import { clearHits, hits, recent, searchRemote, showHits, stepHit, type Remote } from '../state/search';
+import { useGridView } from '../state/gridViews';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { sprints } from '../state/sprints';
 import { people } from '../state/team';
@@ -124,22 +125,25 @@ export function SearchBox() {
     <Ico n="search" /><span className="srch-ph">Search…</span><kbd className="vkb">{KEY.find}</kbd></button></Tip>;
 }
 
+const VIEW_NAME: Record<string, string> = { map: 'map', grid: 'Grid', gantt: 'Gantt' };
 const SEL = (id: string) => `#grid :is(.b,.mk,.xk,.xb,.lr)[data-id="${id}"],#ganttv :is(.tll,.tk,.tko,.tmk,.tsum)[data-id="${id}"]`;
 // Grid cells take a tint rather than a ring each, so a matching row reads as one band.
 const CELL = (id: string) => `#gridv td[data-id="${id}"]`;
 /** Find on map: every match stands out and the rest dims (lists.css, while the bar is up), on the Map, Grid and Gantt;
  * ‹ › step through them, Esc or × clears it. Ids are [\w-] by norm(), so they are safe in a selector. */
 export function HitBar() {
-  const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker } = useView();
+  const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker, prioRows } = useView(), { S, C } = usePlan(), { V } = useGridView();
+  const can = useMemo(() => drawable(S, C, view, prioRows, V), [S, C, view, prioRows, V]);
   if (!h || h.plan !== cur || view === 'rel' || calendar || poker) return null;
-  const cur1 = h.ids[h.at]!;
+  const cur1 = h.ids[h.at]!, n = h.ids.length, off = h.ids.filter(id => !can.has(id)).length, where = VIEW_NAME[view] ?? 'view';
   const css = `${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
     + `${h.ids.map(CELL).join(',')}{--hit-o:1;background:var(--hit-bg)}${CELL(cur1)}{background:var(--hit-bg-at)}`;
   return <><style>{css}</style><div id="hitbar" className="bulk hitbar" role="toolbar" aria-label="Matches on the map">
-    <span className="bulk-n" aria-live="polite">{`${h.at + 1} of ${h.ids.length}`}</span>
+    {off === n ? <span className="bulk-n" id="hit-n" aria-live="polite">{`None of ${n} on the ${where}`}</span>
+      : <span className="bulk-n" id="hit-n" aria-live="polite">{`${h.at + 1} of ${n}`}{off ? <><span className="hitbar-off">{` · ${off} not on the ${where}`}</span><span className="hitbar-off2">{` · ${off} hidden`}</span></> : null}</span>}
     <span className="hitbar-q">{h.q}</span>
-    <IconButton icon="chev-left" id="hit-prev" label="Previous match" onClick={() => stepHit(-1)} />
-    <IconButton icon="chev-right" id="hit-next" label="Next match" onClick={() => stepHit(1)} />
+    <IconButton icon="chev-left" id="hit-prev" label="Previous match" disabled={off === n} onClick={() => stepHit(-1)} />
+    <IconButton icon="chev-right" id="hit-next" label="Next match" disabled={off === n} onClick={() => stepHit(1)} />
     <IconButton icon="x" id="hit-x" label="Clear matches (Esc)" onClick={clearHits} />
   </div></>;
 }

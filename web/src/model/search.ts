@@ -2,8 +2,10 @@
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
 import { KIND, LBL, RST, tkKey } from './core';
-import { tasksUnder } from './compute';
-import type { Computed, Plan } from './types';
+import { rowsVisible, tasksUnder, tlDates } from './compute';
+import { DEFAULT_ID } from './gridCols';
+import { viewKeeps, viewTree } from './gridView';
+import type { Computed, GridView, Item, Plan, Row } from './types';
 
 export interface PlanHit { kind: 'item' | 'rel'; id: string; type?: string; eff?: string; code: string; name: string; owner: string; st: string; f: Fields; notes: string }
 
@@ -38,3 +40,16 @@ export function rankHits<T extends { name: string; code: string; f: Fields }>(al
 
 /** The notes snippet a hit shows: only when a word matched there and not elsewhere. */
 export const hitSnippet = (h: PlanHit, q: Query) => snippet(h.notes, h.f.hay, q.words);
+
+const isItem = (r: Row): r is Item => r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph';
+/** The items a view draws once its collapsed rows open: those the Filter keeps (on the Grid, its view's filters), and on
+ * the Gantt only dated ones while Dated items only is on. */
+export function drawable(S: Plan, C: Computed, view: string, prioRows: boolean, gv: GridView): Set<string> {
+  if (view === 'grid') {
+    const ok = viewKeeps(C, gv, gv.id === DEFAULT_ID ? C.fs : null), tree = viewTree(gv);
+    return new Set(S.items.filter(it => ok(it) && (!tree || !C.hr || C.hr.has(it.id))).map(it => it.id));
+  }
+  const only = view === 'gantt' && S.tl.only;
+  return new Set(rowsVisible(S, C, { prio: view === 'map' && prioRows, col: new Set() })
+    .flatMap(r => isItem(r) && !(only && !tlDates(C, r).length) ? [r.id] : []));
+}

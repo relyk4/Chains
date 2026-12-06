@@ -88,10 +88,17 @@ function outline(C: Computed): Item[] {
  * the filtered items' objectives and features kept so the tree still reads; Priority ascending alone keeps today's
  * Priority rows. Any other sort, or another grouping, is a flat list.
  */
+/** Whether a Grid view's filters, and base (the Filter, on Default), keep an item. */
+export function viewKeeps(C: Computed, V: GridView, base: Set<string> | null) {
+  const f = V.filt, on = filtCount(f) > 0;
+  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(C, f, it));
+}
+/** Whether a Grid view lists the outline with its collapsed rows (tree), rather than sorted or grouped. */
+export const viewTree = (V: GridView) => V.group === 'tree' && (!V.sort.length || V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc');
 export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | null, shut: ReadonlySet<string>): ViewRows {
-  const f = V.filt, on = filtCount(f) > 0, ok = (it: Item) => (!base || base.has(it.id)) && (!on || passes(C, f, it));
+  const on = filtCount(V.filt) > 0, ok = viewKeeps(C, V, base);
   const prio = V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc';
-  if (V.group === 'tree' && (!V.sort.length || prio)) {
+  if (viewTree(V)) {
     let keep: Set<string> | null = base;
     if (on) { keep = new Set(); for (const it of S.items) if (ok(it)) for (let p: Item | undefined = it; p && !keep.has(p.id); p = p.parent ? C.map[p.parent] : undefined) keep.add(p.id) }
     return { rows: rowsVisible(S, C, { prio, keep }), mode: prio ? 'prio' : 'tree' };

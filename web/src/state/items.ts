@@ -2,7 +2,7 @@
 // placeItem, del, move, prioMove, go and reveal. Each edit goes through mutate().
 import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeItem as place, placeMark, prioAt, prioPut } from '../model/items';
 import { inTop } from '../model/compute';
-import type { Computed, Plan } from '../model/types';
+import type { Computed, Item, Plan } from '../model/types';
 import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
@@ -57,18 +57,27 @@ let hsReveal: ((view: string, el: Element) => void) | null = null;
 /** The map's horizontal scroller registers how to bring an element into view sideways (Scroll.hsReveal). */
 export function setHsReveal(f: typeof hsReveal) { hsReveal = f }
 
-/** Opens the collapsed rows and top sections that hold these items, so the current view shows them. */
+/** Opens the collapsed rows and top sections that hold these items, so the current view shows them. Nothing to open:
+ * nothing is written. */
 export function expandTo(ids: string[]) {
   const v = store.get().v;
   // The Gantt has its own collapsed rows (#244).
   if (v.view === 'gantt') { gReveal(ids); return }
+  const { S, C } = st();
+  const tops = (n: Item) => inTop(n) || v.view === 'map' && v.prioRows;
+  const shut = (n: Item | undefined) => {
+    if (!n) return false;
+    if (tops(n) && (n.type === 'ms' && S.msCollapsed || n.type === 'ext' && S.extCollapsed)) return true;
+    for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) if (q.collapsed) return true;
+    return false;
+  };
+  if (!ids.some(id => shut(C.map[id]))) return;
   // Collapsed rows and sections are view fields of the plan (VIEW_KEYS): saved, never in Undo.
   editView((S, C) => {
     for (const id of ids) {
       const n = C.map[id]; if (!n) continue;
-      const top = inTop(n) || v.view === 'map' && v.prioRows;
-      if (n.type === 'ms' && top) S.msCollapsed = false;
-      if (n.type === 'ext' && top) S.extCollapsed = false;
+      if (n.type === 'ms' && tops(n)) S.msCollapsed = false;
+      if (n.type === 'ext' && tops(n)) S.extCollapsed = false;
       for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) q.collapsed = false;
     }
   });

@@ -1026,9 +1026,9 @@ try {
     ok(gw() === 320 && edge().getAttribute('role') === 'separator' && edge().getAttribute('aria-label') === 'Name column width', 'the Grid Name column is 320px with a labelled resize edge');
     $('#gridv td.rn[data-open]').click(); await settle();
     await dragTo(420);
-    ok(gw() === 420 && saved() === '420' && edge().getAttribute('aria-valuenow') === '420' && !$('#gridv td.sel, #gridv td.editing') && isOpen(), 'dragging the Name edge widens the column and remembers it, without selecting a cell or closing the editor');
+    ok(gw() === 420 && saved() === '420' && edge().getAttribute('aria-valuenow') === '420' && !$('#gridv td.gsel, #gridv td.editing') && isOpen(), 'dragging the Name edge widens the column and remembers it, without selecting a cell or closing the editor');
     edge().focus(); edge().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true})); await settle();
-    ok(gw() === 410 && d.activeElement === edge() && !$('#gridv td.sel'), 'Left arrow on the focused edge narrows it and keeps focus');
+    ok(gw() === 410 && d.activeElement === edge() && !$('#gridv td.gsel'), 'Left arrow on the focused edge narrows it and keeps focus');
     $('#gridv [data-sort=prio]').click(); await settle();
     ok(gw() === 410 && edge().getAttribute('aria-valuenow') === '410', 'the width survives a re-render');
     $('#gridv [data-sort=prio]').click(); await settle(); $('#gridv [data-sort=prio]').click(); await settle();
@@ -1041,7 +1041,7 @@ try {
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'grid dependencies show the ID and link type');
     await typeIn(cell('1.1.2', 'key'), 'UDM-1031');
-    ok(cell('1.1.2', 'key').textContent === 'UDM-1031' && $('#gridv td.sel')?.dataset.k === 'key' && $('#gridv td.sel') === cell('1.1.3', 'key'), 'a ticket key typed in the grid saves, and Enter moves down a row');
+    ok(cell('1.1.2', 'key').textContent === 'UDM-1031' && $('#gridv td.gsel')?.dataset.k === 'key' && $('#gridv td.gsel') === cell('1.1.3', 'key'), 'a ticket key typed in the grid saves, and Enter moves down a row');
     await typeIn(cell('1.1.3', 'deps'), 'udm-1031 ss');
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 SS', 'typing a key and link type in the grid links to it');
     const nm = cell('1.1.3', 'name'); nm.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -1054,10 +1054,10 @@ try {
       ok(cell('1.1.3', 'status').textContent.includes('Blocked') && !$('#gridv td.editing') && !$('.sel-m') && d.activeElement?.closest('#gridv'), 'clicking a status in the list saves it, closes the cell editor and keeps focus in the Grid');
       const s2 = cell('1.1.3', 'status'); s2.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       key('ArrowUp'); await settle(); key('Enter'); await settle();
-      ok(!$('.sel-m') && cell('1.1.3', 'status').textContent.includes('Done') && $('#gridv td.sel')?.dataset.k === 'status' && $('#gridv td.sel') !== cell('1.1.3', 'status'), 'Enter in a Grid status list picks and moves down a row');
+      ok(!$('.sel-m') && cell('1.1.3', 'status').textContent.includes('Done') && $('#gridv td.gsel')?.dataset.k === 'status' && $('#gridv td.gsel') !== cell('1.1.3', 'status'), 'Enter in a Grid status list picks and moves down a row');
       cell('1.1.3', 'status').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       key('Tab'); await settle();
-      ok(!$('.sel-m') && !$('#gridv td.editing') && $('#gridv td.sel')?.dataset.k !== 'status' && d.activeElement?.closest('#gridv'), 'Tab in a Grid status list moves to the next cell');
+      ok(!$('.sel-m') && !$('#gridv td.editing') && $('#gridv td.gsel')?.dataset.k !== 'status' && d.activeElement?.closest('#gridv'), 'Tab in a Grid status list moves to the next cell');
       const dd = cell('1.1.3', 'due'); dd.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       const di = dd.querySelector('input'); setVal(di, '12/5/26'); di.dispatchEvent(new w.Event('input', {bubbles: true})); di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
       ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'a Grid date cell takes 12/5/26 on Enter');
@@ -1645,6 +1645,7 @@ try {
     const tab = v => $('#tab-' + v).getAttribute('aria-selected') === 'true';
     back.focus(); key('?', {shiftKey: true}); await settle();
     ok(['General', 'Go to', 'Items', 'Map', 'Grid', 'Calendar', 'Poker'].every(g => $$('#qf-keys .qf-kh').some(h => h.textContent === g)), 'the shortcuts sheet lists its groups, Poker included');
+    ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
     key('Escape'); await settle();
     back.focus(); key('g'); key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
@@ -1671,10 +1672,32 @@ try {
     setv($('#qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
     ok(/Plans · \d/.test($('#qf-g-pl').textContent), 'search finds plans by name, from the server');
     setv($('#qf-q'), 'type:task'); await settle();
+    // #275: the Gantt's own collapsed rows open for the current match when it shows, and as ‹ › step
+    const gtogs = () => $$('#ganttv .tll [data-gtog]:not([data-gtog^="__"])'), hitAt = () => $('#hitbar').previousElementSibling.textContent.match(/\[data-id="([\w-]+)"\]\{outline:var\(--hit-ring-at\)/)[1];
+    key('Escape', {}, $('#qf-q')); await settle(); $('[data-view=gantt]').click(); await settle();
+    for (const b of gtogs().filter(b => b.getAttribute('aria-expanded') === 'true' && b.closest('.tll.obj'))) b.click();
+    await settle(); $('[data-view=map]').click(); await settle();
+    $('#srch-box').click(); await settle(); setv($('#qf-q'), 'type:task'); await settle();
+    key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
+    $('[data-view=gantt]').click(); await settle();
+    ok($(`#ganttv .tll[data-id="${hitAt()}"]`) && gtogs().some(b => b.getAttribute('aria-expanded') === 'false'), 'switching to the Gantt opens the collapsed row holding the current match, and only that');
+    $('#hit-prev').click(); await settle();
+    {const id = w.localStorage.getItem('planner.last'), P = (await api('plans/' + id)).data.items, gcol = JSON.parse(w.localStorage.getItem('planner.gcol.' + id) || '[]');
+      const up = []; for (let x = P.find(i => i.id === hitAt()); x?.parent; x = P.find(i => i.id === x.parent)) up.push(x.parent);
+      ok(up.length && !up.some(a => gcol.includes(a)), '‹ on the Gantt opens the rows holding the match it lands on')}
+    for (let b; (b = gtogs().find(b => b.getAttribute('aria-expanded') === 'false'));) {b.click(); await settle()}
+    $('[data-view=map]').click(); await settle();
+    $('#srch-box').click(); await settle(); setv($('#qf-q'), 'type:task'); await settle();
     key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
     ok(!dlg() && $('#hitbar')?.textContent.startsWith(`1 of ${nt}`), 'Ctrl+Enter shows every match on the map with "1 of N"');
     $('#hit-next').click(); await settle();
     ok($('#hitbar').textContent.startsWith(`2 of ${nt}`), '› steps to the next match');
+    // ‹ › skip matches the view can't draw: done tasks with the Filter hiding them
+    $('#flt-btn').click(); await settle(); $('#flt [data-fs=done]').click(); await settle(); key('Escape'); await settle();
+    {const off = +($('#hit-n .hitbar-off')?.textContent.match(/(\d+) not on the map/)?.[1] || 0), seen = new Set();
+      for (let i = 0; i < nt; i++) {$('#hit-next').click(); await settle(); if ($(`#grid .b[data-id="${hitAt()}"]`)) seen.add(hitAt())}
+      ok(off > 0 && seen.size === nt - off, `with done tasks filtered out, the bar counts ${off} matches not on the map and › steps through only the ${nt - off} it draws`)}
+    $('#flt-btn').click(); await settle(); $('#flt [data-fs=done]').click(); await settle(); key('Escape'); await settle();
     back.focus(); key('Escape'); await settle();
     ok(!$('#hitbar'), 'Esc clears the matches');
     const rows = $$('#grid .lr').length; back.focus(); key('g'); key('n'); await settle();

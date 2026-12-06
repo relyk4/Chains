@@ -329,9 +329,9 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
     return <tr key={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip="Open in editor" className="rn" data-open={it.id}>{n}</td>{cols.map((c, ci) => {
       const can = canEdit(it, c.k), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
-      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: 8 + lvl * 20 + 'px' }}>{body ?? <>
+      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: 8 + lvl * 20 + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' sel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />}</td>;
+      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />}</td>;
     })}</tr>;
   });
 }
@@ -360,7 +360,7 @@ export function Grid() {
   const revealSel = useRef(false);
   useLayoutEffect(() => {
     if (!revealSel.current) return; revealSel.current = false;
-    const n = gridEl()?.querySelector('td.sel'); if (n) { n.scrollIntoView({ block: 'nearest' }); hsReveal('grid', n) }
+    const n = gridEl()?.querySelector('td.gsel'); if (n) { n.scrollIntoView({ block: 'nearest' }); hsReveal('grid', n) }
   });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
   const goTo = (ri: number, ci: number) => { const it = items[ri]; if (!it) return; setGsel({ id: it.id, k: cols[ci]!.k }); revealSel.current = true };

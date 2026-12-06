@@ -149,7 +149,7 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
   return <>
     {r ? <>
       <div className="pk-tiles" id="pk-stats">
-        <div className="pk-tile2"><b>{cardText(r.most)}</b><span>{`Most picked (${r.mostN} of ${r.voted})`}</span></div>
+        <div className="pk-tile2"><b>{r.tie ? 'No clear pick' : cardText(r.most)}</b><span>{r.tie ? 'Most picked: a tie' : `Most picked (${r.mostN} of ${r.voted})`}</span></div>
         <div className="pk-tile2"><b>{String(r.avg)}</b><span>Average</span></div>
         <div className="pk-tile2"><b>{spText(r.median)}</b><span>Median</span></div>
         {r.wide ? <div className="pk-tile2 warn" id="pk-wide"><b>{`${cardText(r.lo)} → ${cardText(r.hi)}`}</b><span>Wide spread: talk it through</span></div>
@@ -175,7 +175,7 @@ function Chart({ r }: { r: Results }) {
       const h = b.n ? Math.max(4, b.n / max * H) : 0, x = i * W + 6;
       return <g key={b.card}>
         {b.n ? <text className="pk-cn" x={x + 16} y={14 + H - h} textAnchor="middle">{b.n}</text> : null}
-        <rect className={b.card === r.most ? 'pk-cb top' : 'pk-cb'} x={x} y={18 + H - h} width="32" height={h} rx="2" />
+        <rect className={!r.tie && b.card === r.most ? 'pk-cb top' : 'pk-cb'} x={x} y={18 + H - h} width="32" height={h} rx="2" />
         <text className="pk-cl" x={x + 16} y={H + 34} textAnchor="middle">{cardText(b.card)}</text>
       </g>;
     })}

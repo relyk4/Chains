@@ -24,7 +24,7 @@ export const SHEET: [Group, [string, string][]][] = [
   ['General', [
     ['Ctrl/⌘ + K', 'Search: items and releases in every plan (notes too), plans, people and sprints, or run an action by name'],
     ['/', 'Quick find: the same search'],
-    ['Page Down, or Page Up', 'In search: the next or previous group of results'],
+    ['Page Down / Page Up', 'In search: the next or previous group of results'],
     ['Ctrl/⌘ + Enter', 'In search: show every match in this plan on the map, Grid or Gantt (‹ › step through them, Esc clears)'],
     ['?', 'This list of keyboard shortcuts'],
     ['Ctrl/⌘ + Z', 'Undo the last change (outside text fields)'],

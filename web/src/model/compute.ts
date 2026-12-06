@@ -191,6 +191,15 @@ export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean; col?: Re
  grp(ROOT);
  return r;
 }
+/** The dates an item shows on the timeline (a group: its tasks'). */
+export function tlDates(C: Computed, n: Item): number[] {
+  const ok = (v: number | null): v is number => v !== null;
+  if (n.type === 'task') return [n.startBy, n.startedOn, n.due, n.doneOn].map(dn).filter(ok);
+  if (n.type === 'ms') return [dn(n.due)].filter(ok);
+  if (n.type === 'ext') return [n.due, n.doneOn].map(dn).filter(ok);
+  if (n.type === 'feat' || n.type === 'obj') return tasksUnder(C, n).flatMap(t => tlDates(C, t));
+  return [];
+}
 /** Puts task id at index i (from 0) of the priority list, or takes it off with i null. Call inside mutate(). */
 export function prioPut(S: Plan, C: Computed, id: string, i: number | null) { const p = S.prio.filter(x => x !== id && C.rank[x]); if (i !== null) p.splice(Math.max(0, Math.min(p.length, i)), 0, id); S.prio = p }
 /** The selected item's dependency chain: base, up (everything it waits on) and down (everything waiting on it). */
