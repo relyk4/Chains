@@ -50,26 +50,38 @@ export function dumps(v: unknown): string {
 
 export type Json = any;
 
-export interface Server { proc: Bun.Subprocess<"ignore", "ignore", "pipe">; port: number }
+export interface Server { proc: Bun.Subprocess<"ignore", "pipe", "pipe">; port: number }
+
+/** Whether proc printed its "running at http://…:<port>" line (written once it holds the port, even with PLANNER_QUIET)
+ * before it exited or timeout passed. Keeps draining stdout afterwards so the pipe never fills. */
+async function announced(proc: Server["proc"], port: number, timeout = 20_000): Promise<boolean> {
+  const want = new RegExp(`running at http://\\S+:${port}\\b`), dec = new TextDecoder();
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const timer = setTimeout(() => resolve(false), timeout);
+  void (async () => {
+    let seen = "", found = false;
+    for await (const chunk of proc.stdout) {
+      if (found) continue;
+      seen += dec.decode(chunk, { stream: true });
+      if (want.test(seen)) { found = true; resolve(true); }
+    }
+    resolve(false);
+  })().catch(() => resolve(false));
+  const ok = await promise;
+  clearTimeout(timer);
+  return ok;
+}
 
 /** Start the server on a free port with its own data folder. env adds variables. freePort() releases the port before the
- * server binds it, so under `bun test --parallel` another test can take it first: then try again on a fresh one. */
+ * server binds it, so under `bun test --parallel` another test can take it first: then try again on a fresh one. The
+ * server's own startup line, not a health reply (another test's server could give that), says it is ours and ready. */
 export async function startServer(data: string, args: string[] = [], env: Record<string, string> = {}): Promise<Server> {
   for (let attempt = 0; ; attempt++) {
     const port = freePort();
     const proc = Bun.spawn([...serverCmd(), "--port", String(port), "--data", data, ...args], {
-      cwd: ROOT, env: { ...process.env, PLANNER_QUIET: "1", ...env }, stdin: "ignore", stdout: "ignore", stderr: "pipe",
+      cwd: ROOT, env: { ...process.env, PLANNER_QUIET: "1", ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe",
     });
-    for (let i = 0; i < 200; i++) {
-      try {
-        const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(5000) });
-        await r.arrayBuffer();
-        // Another test's server on the same port answers too; ours must still be running to count.
-        if (proc.exitCode === null) return { proc, port };
-      } catch { /* not listening yet */ }
-      if (proc.exitCode !== null) break;
-      await Bun.sleep(50);
-    }
+    if (await announced(proc, port)) return { proc, port };
     proc.kill();
     const err = await new Response(proc.stderr).text();
     if (attempt < 4 && err.includes("EADDRINUSE")) continue;

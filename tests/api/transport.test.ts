@@ -50,11 +50,10 @@ describe("TransportTest", () => {
   });
 
   test("a Content-Length that isn't a whole number is refused", async () => {
-    for (const cl of ["abc", "1.5", "-1"]) {
-      const [code, body] = parse(await rawExchange(port, `POST /api/plans HTTP/1.1\r\n${JSON_HEAD}Content-Length: ${cl}\r\n\r\n`));
-      // Bun's own parser may refuse a malformed length before the server sees it; either way it never becomes a plan.
-      expect(code).toBe(400);
-      if (body) expect(body).toEqual({ error: "Bad Content-Length" });
+    // Bun's HTTP parser refuses every one of these itself with a bare 400 and no body, so readBody()'s own
+    // "Bad Content-Length" check never runs for them (checked by hand: abc, 1.5, -1, +5, 0x10, 1e3 and a 20-digit length).
+    for (const cl of ["abc", "1.5", "-1", "+5", "0x10", "1e3", "99999999999999999999"]) {
+      expect(parse(await rawExchange(port, `POST /api/plans HTTP/1.1\r\n${JSON_HEAD}Content-Length: ${cl}\r\n\r\n`))).toEqual([400, null]);
     }
   });
 
@@ -76,7 +75,7 @@ describe("TransportTest", () => {
     const before = (await api(port, "GET", "/api/plans")).length;
     const r = await post("/api/plans", new Uint8Array([0x7b, 0x22, 0x6e, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]));
     expect(r.status).toBe(400);
-    expect(typeof r.body.error).toBe("string");
+    expect(r.body).toEqual({ error: "'utf-8' codec can't decode byte 0xff in position 6: invalid start byte" });
     expect((await api(port, "GET", "/api/plans")).length).toBe(before);
   });
 
