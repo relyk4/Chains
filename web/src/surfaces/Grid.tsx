@@ -260,6 +260,11 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
 const cwStyle = (w?: number) => w ? { width: w + 'px', minWidth: w + 'px', maxWidth: w + 'px' } : undefined;
 const setCw = (k: string, w: number | null) => editGridView(v => { const c = v.cols.find(c => c.k === k); if (!c) return; if (w === null) delete c.w; else c.w = Math.max(CWMIN, Math.min(CWMAX, Math.round(w))) });
 function ColEdge({ c }: { c: Col }) {
+  // The drawn width, for keyboard steps and aria-valuenow when the view sets none.
+  const [drawn, setDrawn] = useState(0), ref = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- measuring the laid-out header
+  useLayoutEffect(() => { const w = ref.current?.parentElement?.offsetWidth || 0; if (w !== drawn) setDrawn(w) });
+  const now = c.cw ?? (drawn || c.w);
   const down = (e: RPointerEvent<HTMLDivElement>) => {
     e.stopPropagation(); if (e.button !== 0) return; e.preventDefault();
     const el = e.currentTarget, th = el.parentElement!, x0 = e.clientX, w0 = th.offsetWidth; let w = w0;
@@ -268,8 +273,8 @@ function ColEdge({ c }: { c: Col }) {
     const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (w !== w0) setCw(c.k, w) };
     el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   };
-  const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setCw(c.k, (c.cw ?? c.w) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10)) };
-  return <div data-tip={`Drag to resize ${c.l}. Double-click to reset it`} className="gcw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`${c.l} column width`} aria-valuemin={CWMIN} aria-valuemax={CWMAX} aria-valuenow={c.cw ?? c.w} onPointerDown={down} onKeyDown={key} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
+  const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setCw(c.k, now + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10)) };
+  return <div data-tip={`Drag to resize ${c.l}. Double-click to reset it`} className="gcw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`${c.l} column width`} aria-valuemin={CWMIN} aria-valuemax={CWMAX} aria-valuenow={now} ref={ref} onPointerDown={down} onKeyDown={key} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
 }
 type Sort = { k: string; dir: 'asc' | 'desc' }[];
 function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
@@ -392,9 +397,10 @@ export function Grid() {
     else if (next) cur.dir = next; else v.sort.splice(i, 1);
   });
   // Dragging a column header onto another moves the column there (Name stays first); a press without a drag sorts.
-  const hd = useRef<{ k: string; x0: number; on: boolean } | null>(null), hdMoved = useRef(false);
-  const headDown = (e: RPointerEvent) => { const th = (e.target as HTMLElement).closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || (e.target as HTMLElement).closest('.gcw')) return; hd.current = { k: th.dataset.col!, x0: e.clientX, on: false }; th.setPointerCapture?.(e.pointerId) };
-  const headMove = (e: RPointerEvent) => { const h = hd.current; if (!h) return; if (!h.on && Math.abs(e.clientX - h.x0) > 6) { h.on = true; document.documentElement.classList.add('gcdrag') } };
+  const hd = useRef<{ k: string; x0: number; on: boolean; th: HTMLElement } | null>(null), hdMoved = useRef(false);
+  // Captured only once it's a drag: capturing on press would send the click to the header cell, not its sort button.
+  const headDown = (e: RPointerEvent) => { const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return; hd.current = { k: th.dataset.col!, x0: e.clientX, on: false, th } };
+  const headMove = (e: RPointerEvent) => { const h = hd.current; if (!h) return; if (!h.on && Math.abs(e.clientX - h.x0) > 6) { h.on = true; h.th.setPointerCapture?.(e.pointerId); document.documentElement.classList.add('gcdrag') } };
   const headUp = (e: RPointerEvent) => {
     const h = hd.current; hd.current = null; if (!h?.on) return; document.documentElement.classList.remove('gcdrag'); hdMoved.current = true;
     const to = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#gridv th')?.dataset.col; if (!to || to === h.k) return;

@@ -89,7 +89,7 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt th .gsb:hover{color:var(--ink)}
 .gt th .gsb sup{font-size:var(--t-xs)}
 .gt th[aria-sort] .gsb{color:var(--ink)}
-.gcw{position:absolute;top:0;bottom:0;right:-7px;width:12px;cursor:col-resize;touch-action:none;z-index:1}
+.gcw{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none;z-index:1}
 html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .gt tr.gh td{height:32px}
 .gt tr.gh .ghb{display:inline-flex;align-items:center;color:var(--ink);font:inherit}

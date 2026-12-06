@@ -1,7 +1,8 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
 import type { Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './types';
-import { normViews } from './gridCols';
+import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
+import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
 import { isoDay, today, ymdNum } from '../../../shared/dates';
 
@@ -119,6 +120,38 @@ export const TWMIN = 60, TWMAX = 400;
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
 export const MAX_SP = 999;
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
+// ------------------------------------------------------------------ Grid views (#187), run by norm() on `gridViews`
+const STR = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+const strs = (v: unknown, n = 200) => Array.isArray(v) ? [...new Set(v.map(x => STR(x, 200)))].slice(0, n) : [];
+/** One stored view made whole: unknown columns and values dropped, Name first. null when it isn't a view. */
+export function normView(v: any, sid: (x: unknown) => string): GridView | null {
+  if (!v || typeof v !== 'object' || !v.id) return null;
+  const seen = new Set<string>(), cols: GridView['cols'] = [];
+  for (const c of Array.isArray(v.cols) ? v.cols : []) {
+    const k = String(c?.k ?? ''); if (!GCOL[k] || seen.has(k)) continue; seen.add(k);
+    const w = Math.round(+c.w), o: GridView['cols'][number] = { k }; if (k !== 'name' && Number.isFinite(w) && w > 0) o.w = Math.max(CWMIN, Math.min(CWMAX, w)); cols.push(o);
+  }
+  if (!seen.has('name')) cols.unshift({ k: 'name' }); else if (cols[0]!.k !== 'name') { const i = cols.findIndex(c => c.k === 'name'); cols.unshift(...cols.splice(i, 1)) }
+  const sk = new Set<string>(), sort = (Array.isArray(v.sort) ? v.sort : []).filter((s: any) => s && GCOL[s.k] && !sk.has(s.k) && sk.add(s.k)).slice(0, 3).map((s: any) => ({ k: String(s.k), dir: s.dir === 'desc' ? 'desc' as const : 'asc' as const }));
+  const f = v.filt && typeof v.filt === 'object' ? v.filt : {}, filt: GVFilt = {};
+  const st = strs(f.status).filter(s => ST_KEYS.includes(s)); if (st.length) filt.status = st;
+  const ty = strs(f.type).filter(s => TYPE_KEYS.includes(s as ItemType)) as ItemType[]; if (ty.length) filt.type = ty;
+  const ow = strs(f.owner); if (ow.length) filt.owner = ow;
+  const rl = strs(f.rel); if (rl.length) filt.rel = rl.map(x => x && sid(x));
+  const un = strs(f.under); if (un.length) filt.under = un.map(sid);
+  if (DUES.some(d => d[0] === f.due)) filt.due = f.due;
+  if (filt.due === 'range') { if (ISO.test(String(f.from))) filt.from = f.from; if (ISO.test(String(f.to))) filt.to = f.to }
+  const fl = strs(f.flags).filter(s => FLAGS.some(x => x[0] === s)); if (fl.length) filt.flags = fl;
+  const tx = STR(f.text, 200).trim(); if (tx) filt.text = tx;
+  const o: GridView = { id: sid(v.id), name: STR(v.name, 80).trim() || 'Untitled view', cols, sort, filt, group: GROUPS.some(g => g[0] === v.group) ? v.group : 'tree' };
+  if (typeof v.wrap === 'boolean') o.wrap = v.wrap; if (v.dense === true) o.dense = true;
+  return o;
+}
+export const normViews = (vs: unknown, sid: (x: unknown) => string): GridView[] => {
+  const seen = new Set<string>();
+  return (Array.isArray(vs) ? vs : []).map(v => normView(v, sid)).filter((v): v is GridView => !!v && v.id !== DEFAULT_ID && !seen.has(v.id) && !!seen.add(v.id)).slice(0, 100);
+};
+
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {
  if (!s || !Array.isArray(s.items)) return null;

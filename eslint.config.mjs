@@ -88,7 +88,7 @@ export default tseslint.config(
     },
   },
   // norm() and the sample builder take loose JSON until they take `unknown`.
-  { files: ['web/src/model/core.ts', 'web/src/model/gridCols.ts'], rules: { ...unsafeOff, '@typescript-eslint/no-explicit-any': 'off' } },
+  { files: ['web/src/model/core.ts'], rules: { ...unsafeOff, '@typescript-eslint/no-explicit-any': 'off' } },
   // The golden tests run the classic JS model in node:vm; its values are untyped.
   {
     files: ['web/test/**/*.ts'],

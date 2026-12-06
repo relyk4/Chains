@@ -1,8 +1,8 @@
 // Grid views (#187, decision 101): which view the Grid shows and the unsaved changes to it. Private views and the last
 // view used are per plan in this browser (prefs K.gviews, K.gview); shared views are the plan's `gridViews`, changed
 // through mutate() so Undo, versions and History see them. The "edited" draft is never stored: reloading drops it.
-import { DEFAULT_ID, DEFAULT_VIEW, normViews, sameView } from '../model/gridCols';
-import { nid } from '../model/core';
+import { DEFAULT_ID, DEFAULT_VIEW, sameView } from '../model/gridCols';
+import { nid, normViews } from '../model/core';
 import type { GridView } from '../model/types';
 import { cell } from './cell';
 import { K, LS } from './prefs';
@@ -80,7 +80,9 @@ export function shareGridView(id: string, on: boolean) {
 }
 export function deleteGridView(id: string) {
   const s = gv.get(), v = find(s, id); if (!v) return;
-  if (s.mine.some(x => x.id === id)) put({ mine: s.mine.filter(x => x.id !== id) }); else setShared(vs => vs.filter(x => x.id !== id));
+  const own = s.mine.some(x => x.id === id);
+  if (own) put({ mine: s.mine.filter(x => x.id !== id) }); else setShared(vs => vs.filter(x => x.id !== id));
   if (s.active === id) put({ active: DEFAULT_ID, draft: null });
-  toast(`Deleted the view ${v.name}`);
+  // A private view isn't in the plan's Undo, so the toast brings it back; a shared one comes back with Undo.
+  toast(`Deleted the view ${v.name}`, own ? { label: 'Undo', run: () => put({ mine: [...gv.get().mine, v], ...(s.active === id ? { active: id } : {}) }) } : undefined);
 }

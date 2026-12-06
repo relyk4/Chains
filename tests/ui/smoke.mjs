@@ -1151,6 +1151,12 @@ try {
     {const g0 = w.localStorage.getItem('planner.gnotes'); $('#gridv [data-gwrap]').click(); await settle();
       ok(!btn().includes('edited') && w.localStorage.getItem('planner.gnotes') !== g0 && !$('#gvg-wrap'), 'in Default the Notes header\'s Wrap is the one wrap control, kept per browser');
       $('#gridv [data-gwrap]').click(); await settle()}
+    $('#gv-btn').click(); await settle(); $('#gv-dup').click(); await settle();
+    $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
+    const gone = btn().includes('Default') && !JSON.parse(w.localStorage.getItem('planner.gviews.' + pid)).length;
+    $('#toast-act').click(); await settle();
+    ok(gone && btn().includes('Default copy') && JSON.parse(w.localStorage.getItem('planner.gviews.' + pid)).length === 1, 'deleting a private view can be undone from the toast');
+    $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
     $('[data-view=map]').click(); await settle()}
 
   // Item IDs: ticket keys in place of outline numbers for features and tasks
