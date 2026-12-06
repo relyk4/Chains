@@ -87,6 +87,9 @@ try {
   ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
   ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan', 'New sample plan closes Settings and opens a second sample');
+  {const sid = $('#plans .rli.on').closest('[data-plan]').dataset.plan;
+    $('[data-view=grid]').click(); await saved(); $('[data-view=map]').click(); await saved();
+    ok(sid && (await api('plans/' + sid)).rev === 1, 'switching views on a new sample plan saves no new version (#300)');}
 
   // plan summary (#47): a chip only for each non-zero problem; a click presses it and its bar part, again clears
   {const pressed = () => $$('#tal [aria-pressed=true]').map(b => b.className).sort().join(), chip = k => $(`#tal .chip.alert[data-focus=${k}]`);
