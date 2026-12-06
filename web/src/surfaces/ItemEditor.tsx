@@ -39,16 +39,19 @@ function EdBox({ k, title, say, children }: { k: string; title: string; say?: st
 
 /** Item change history (history.js): loads when opened. */
 function ItemHistory({ id }: { id: string }) {
-  const cur = useStore(s => s.cur), [body, setBody] = useState<ReactNode>(<p className="muted">Loading…</p>);
+  const cur = useStore(s => s.cur), [body, setBody] = useState<ReactNode>(<p className="muted">Loading…</p>), seq = useRef(0);
   const toggle = async (e: React.SyntheticEvent<HTMLDetailsElement>) => {
     if (!e.currentTarget.open || !cur) return;
+    // Only the newest load lands, and only while the same plan is open.
+    const n = ++seq.current, live = () => n === seq.current && store.get().cur?.id === cur.id;
     try {
       const cs = await api<{ user?: string; ts: number; field: string; old?: string; new?: string }[]>('GET', `/api/plans/${encodeURIComponent(cur.id)}/changes?item=${encodeURIComponent(id)}&limit=100`);
+      if (!live()) return;
       // A read-only snapshot, replaced whole on each load.
       // eslint-disable-next-line @eslint-react/no-array-index-key
       setBody(cs.length ? cs.map((c, i) => <div key={i} className="hc"><div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
         <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{c.old || 'empty'}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{c.new || 'empty'}</span></> : c.field}</div></div>) : <p className="muted">No changes recorded yet.</p>);
-    } catch (err) { setBody(<p className="muted">{(err as Error).message}</p>) }
+    } catch (err) { if (live()) setBody(<p className="muted">{(err as Error).message}</p>) }
   };
   return <details className="more" data-ih={id} onToggle={toggle}><summary><Ico n="chev-right" c="cv" />Change history</summary><div className="ihl">{body}</div></details>;
 }
