@@ -142,6 +142,46 @@ describe("TeamDataTest", () => {
       await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { holiday_banking: "any" } }));
     },
 
+    async test_3d_pis_restore_under_the_apis_rules() {
+      // #227's PIs: test_2 brought PI 1 back over Sprints 7 to 10. Here, by team and name: its IP sprint and tracker
+      // id, a sprint moving to a new PI, and a PI the file can't place.
+      const team = (await ok(onFresh(ROOT, "GET", "/api/teams"))).find((t: Json) => t.name === "Data platform").id;
+      const list = async () => (await ok(onFresh(ROOT, "GET", `/api/sprints?team=${team}`)));
+      const l0 = await list(), ids = l0.sprints.map((s: Json) => s.id), byName = (n: string) => l0.pis.find((p: Json) => p.name === n);
+      expect(byName("PI 1")).toMatchObject({ sprint_ids: ids.slice(6, 10), ip_sprint_id: null, ext_id: null, rev: 1 });
+
+      // only sprints and PIs: earlier tests changed other records here
+      const td = structuredClone({ sprints: file.team_data.sprints, pis: file.team_data.pis });
+      const pi1 = td.pis.find((p: Json) => p.name === "PI 1");
+      Object.assign(pi1, { ext_id: "PI-77", ip_start: td.sprints[9].start });
+      let r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td }));
+      expect([r.summary, r.pis]).toEqual(["1 PI", { added: 0, updated: 1 }]);
+      expect((await list()).pis.find((p: Json) => p.name === "PI 1")).toMatchObject({ sprint_ids: ids.slice(6, 10), ip_sprint_id: ids[9], ext_id: "PI-77", rev: 2 });
+      expect((await ok(onFresh(ROOT, "GET", `/api/team/history?team=${team}&limit=1`)))[0].summary).toBe("root@corp.example changed PI 1's sprints");
+      // the same file again changes nothing, and the rev stays
+      expect((await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td }))).summary).toBe("Nothing new");
+      expect((await list()).pis.find((p: Json) => p.name === "PI 1").rev).toBe(2);
+
+      // Sprints 1 to 7 in a new PI 0: Sprint 7 leaves PI 1, whose rev moves with it.
+      for (const s of td.sprints.slice(0, 7)) s.pi = "PI 0";
+      td.pis.push({ team: "Data platform", name: "PI 0", ext_id: null, ip_start: null });
+      r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td }));
+      expect([r.summary, r.pis, r.skipped]).toEqual(["2 PIs", { added: 1, updated: 1 }, 0]);
+      const l1 = await list();
+      expect(l1.pis.map((p: Json) => [p.name, p.sprint_ids, p.rev])).toEqual([["PI 0", ids.slice(0, 7), 1], ["PI 1", ids.slice(7, 10), 3]]);
+      expect(l1.sprints.map((s: Json) => s.pi_id)).toEqual([...Array(7).fill(l1.pis[0].id), ...Array(3).fill(l1.pis[1].id)]);
+
+      // A PI whose sprints wouldn't follow each other, one that would split another PI, and one for a team that isn't
+      // here are skipped; nothing changes.
+      const s = (i: number, pi: string) => ({ ...td.sprints[i], pi });
+      r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: {
+        sprints: [s(0, "Gap"), s(2, "Gap"), s(8, "Split")],
+        pis: [{ team: "Data platform", name: "Gap" }, { team: "Data platform", name: "Split" }, { team: "Nobody", name: "PI 9" }],
+      } }));
+      expect([r.summary, r.skipped]).toEqual(["Nothing new; 3 skipped", 3]);
+      expect((await list()).pis).toEqual(l1.pis);
+    },
+
     async test_3b_kept_flags_follow_the_file() {
       // Keep anyway on a flagged row here, then a file without it takes it back; one with it sets it again
       const team = (await ok(onFresh(ROOT, "GET", "/api/teams")))[0].id;

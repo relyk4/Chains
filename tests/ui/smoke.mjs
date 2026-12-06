@@ -540,6 +540,40 @@ try {
   {const k = $('#ganttv .tk[data-id]'), id = k.dataset.id; k.focus(); k.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
     ok(k.tabIndex === 0 && isOpen() && $('#dr .panel-hd h2').textContent.length && $$('#ganttv .tsum[tabindex="0"], #ganttv .tmk[tabindex="0"]').length > 1, `Enter on a focused Gantt bar opens it (${id})`);
     $('#dr [data-act=close]').click(); await settle()}
+  // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
+  {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
+    const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
+    $('[data-view=map]').click(); await settle();
+    mrow('1').querySelector('[data-tog]').click(); await settle();
+    $('[data-view=gantt]').click(); await settle();
+    ok(has('1.2') && gcar('1').getAttribute('aria-expanded') === 'true', 'objective 1 collapsed on the map still shows its rows on the Gantt');
+    ok(gcar('1.2').getAttribute('aria-label').startsWith('Collapse 1.2 ') && gcar('1.2').tagName === 'BUTTON', 'Gantt row arrows are buttons named for their row');
+    const n0 = $$('#ganttv .tll').length; gcar('1.2').click(); await settle();
+    ok(!has('1.2.1') && $$('#ganttv .tll').length < n0 && gcar('1.2').getAttribute('aria-expanded') === 'false' && $('#ganttv .tsum[data-id="' + grow('1.2').dataset.id + '"]'), 'collapsing 1.2 on the Gantt hides its tasks and keeps its summary bar');
+    ok(JSON.parse(w.localStorage.getItem('planner.gcol.' + w.localStorage.getItem('planner.last')) || '[]').includes(grow('1.2').dataset.id), 'and is remembered in this browser');
+    const ms = $('#ganttv .tlsec [data-gtog="__ms"]'), mk0 = $$('#ganttv .tmk').length; ms.click(); await settle();
+    ok($('#ganttv .tlsec [data-gtog="__ms"]').getAttribute('aria-expanded') === 'false' && $$('#ganttv .tmk').length === mk0, 'a collapsed Milestones section keeps its markers on its row');
+    await viewItem('#exp');
+    ok(has('1.2.1') && !$$('#ganttv [data-gtog][aria-expanded=false]').length, 'Expand all on the Gantt expands the Gantt');
+    gcar('1').click(); await settle(); await viewItem('#col');
+    ok(has('1.2') && !has('1.2.1') && gcar('1').getAttribute('aria-expanded') === 'true', 'Collapse features on the Gantt also expands objectives collapsed there');
+    gcar('1').click(); await settle();
+    grow('1').click(); await settle(); $('#add-btn').click(); await settle(); $('#add [data-add=task]').click(); await settle(); await saved();
+    {const p1 = (await api('plans/' + $('#plans .rli.on').dataset.plan)).data, o1 = p1.items.find(i => i.id === grow('1').dataset.id);
+      ok(o1.collapsed && !p1.msCollapsed, 'adding a task on the Gantt leaves the map\'s collapsed objective alone')}
+    press('Escape'); await settle(); $('#undo').click(); await settle(); await saved();
+    await viewItem('#exp');
+    gcar('1.2').click(); await settle();
+    $('[data-view=map]').click(); await settle();
+    ok(!mrow('1.2') && mrow('1').querySelector('[data-tog]').getAttribute('aria-expanded') === 'false', 'the map keeps its own collapse');
+    mrow('1').querySelector('[data-tog]').click(); await settle();
+    ok(mrow('1.2') && mrow('1.2').querySelector('[data-tog]').getAttribute('aria-expanded') === 'true', 'and 1.2 collapsed on the Gantt is still expanded on the map');
+    $('[data-view=gantt]').click(); await settle(); await viewItem('#col');
+    const shut = () => $$('#ganttv [data-gtog][aria-expanded=false]').length, s0 = shut();
+    $$('[data-rp]').find(b => b.dataset.rp).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle();
+    $('#cm [data-cm=r-edit]').click(); await settle();
+    ok(s0 > 0 && shut() < s0 && $('#ganttv').hidden === false, 'highlighting a release on the Gantt opens the Gantt rows holding its tasks');
+    await viewItem('#exp')}
   $('[data-view=map]').click(); await settle();
   // milestones and externals: pin to a later gate, reset to auto, undo
   {const x2 = () => $$('#grid .xk').find(e => e.getAttribute('aria-label').startsWith('X2')), bar221 = () => barOf('2.2.1').style.left, left0 = bar221();
@@ -1032,6 +1066,28 @@ try {
       ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'a Grid date cell refuses a day that does not exist')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
     ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
+  {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const nt = () => cell('1.1.3', 'notes'), ta = () => d.querySelector('.gnote textarea'), kd = (k, o = {}) => ta().dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
+    const put = v => {Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(ta(), v); ta().dispatchEvent(new w.Event('input', {bubbles: true}))};
+    const three = 'First line\nsecond line\nthird line';
+    nt().dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+    ok(ta() && d.activeElement === ta(), 'editing a Grid note opens a focused text area');
+    put(three); const ev = new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}); ta().dispatchEvent(ev); await settle();
+    ok(ta() && !ev.defaultPrevented, 'Enter in the notes box adds a line instead of saving');
+    kd('Enter', {ctrlKey: true}); await settle();
+    ok(!ta() && nt().dataset.tip === three && nt().querySelector('.gnm')?.textContent === '+2 lines' && nt().textContent.startsWith('First line'), 'Ctrl+Enter saves a three-line note with its line breaks; the cell shows the first line, then a "+2 lines" marker and the full note as its hint');
+    nt().dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+    ok(ta().value === three, 'the notes box shows the whole note');
+    put(three.replace('second', 'other')); kd('Escape'); await settle();
+    ok(!ta() && nt().dataset.tip === three, 'Esc leaves the notes box without saving');
+    nt().dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); put(three.replace('second', '2nd')); kd('Tab'); await settle();
+    ok(nt().dataset.tip === three.replace('second', '2nd'), 'Tab saves an edited note and keeps every line break');
+    $('#undo').click(); await settle();
+    ok(nt().dataset.tip === three, 'Undo takes a Grid note edit back in one step');
+    $('#gridv [data-gwrap]').click(); await settle();
+    ok($('#gridv .gt.gwrap') && nt().textContent === three && !nt().dataset.tip && w.localStorage.getItem('planner.gnotes') === '1', 'Wrap in the Notes header shows full notes and is remembered in the browser');
+    $('#gridv [data-gwrap]').click(); await settle();
+    ok(!$('#gridv .gt.gwrap') && w.localStorage.getItem('planner.gnotes') === '0', 'Wrap again goes back to first lines')}
   {const codes = sel => $$(sel).map(r => r.querySelector('.cd, .gcd')?.textContent);
     const g = codes('#gridv tbody tr');
     ok(g.indexOf('X5') > g.indexOf('1.2.3') && g.indexOf('X5') < g.indexOf('1.3'), 'the grid shows an external under its feature');

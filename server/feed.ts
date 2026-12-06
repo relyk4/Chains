@@ -86,8 +86,9 @@ export function wallToUtc(day: string, hhmm: string, tz: string): number {
 const utcStamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const dateVal = (day: string) => day.replace(/-/g, "");
 const next = (day: string) => isoDay(dayNum(day)! + 1);
-/** TEXT escaping (RFC 5545 3.3.11). */
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+/** TEXT escaping (RFC 5545 3.3.11). A lone CR is a line break too, and other control characters aren't allowed in
+ * TEXT, so they go: left raw, a CR ends the content line early and Outlook rejects the whole feed. */
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n").replace(/[\x00-\x08\x0a-\x1f\x7f]/g, "");
 
 /** A content line folded at 75 octets (3.1), never inside a UTF-8 sequence. */
 function fold(line: string): string {

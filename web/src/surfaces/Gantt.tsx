@@ -1,5 +1,5 @@
 // The Gantt view (views.js renderGantt): the timeline at full height, scrolling sideways with the page's scrollbar.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rowsVisible } from '../model/compute';
 import { usePlan, useView } from '../state/hooks';
 import { Hsb, hsFit, hsSet, useHScroll } from '../state/hscroll';
@@ -21,7 +21,9 @@ function useBoxWidth(id: string, on: boolean) {
 
 export function Gantt() {
   const { S, C } = usePlan(), v = useView(), on = v.view === 'gantt', bw = useBoxWidth('ganttv', on);
-  const W = bw || 1000, LW = W < 700 ? 190 : 320, rows = on ? rowsVisible(S, C) : [];
+  const W = bw || 1000, LW = W < 700 ? 190 : 320, gCol = v.gCol;
+  // Its own collapsed rows (#244), never the map's.
+  const rows = useMemo(() => on ? rowsVisible(S, C, { col: new Set(gCol) }) : [], [on, S, C, gCol]);
   useHScroll('gantt');
   const was = useRef(false);
   // Opening the view puts today in the middle of the dates; after that a redraw keeps the sideways place.

@@ -3,7 +3,7 @@
 import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeItem as place, placeMark, prioAt, prioPut } from '../model/items';
 import { inTop } from '../model/compute';
 import type { Computed, Plan } from '../model/types';
-import { editView, mutate, setView, store, toast } from './store';
+import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
 type Also = (S: Plan, C: Computed) => void;
@@ -60,6 +60,8 @@ export function setHsReveal(f: typeof hsReveal) { hsReveal = f }
 /** Opens the collapsed rows and top sections that hold these items, so the current view shows them. */
 export function expandTo(ids: string[]) {
   const v = store.get().v;
+  // The Gantt has its own collapsed rows (#244).
+  if (v.view === 'gantt') { gReveal(ids); return }
   // Collapsed rows and sections are view fields of the plan (VIEW_KEYS): saved, never in Undo.
   editView((S, C) => {
     for (const id of ids) {

@@ -38,7 +38,7 @@ export interface Release { id: string; name: string; target: string; status: Rel
 }
 
 /** A section header row from rowsVisible(): milestones, externals, or the "Not prioritized" divider. */
-export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph' }
+export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph'; /** A collapsed section's items, for rowsVisible() with col. */ hid?: Item[] }
 export type Row = Item | HeadRow;
 
 /** The plan (S), as norm() returns it. sample() and blank() leave some optional fields out. */
