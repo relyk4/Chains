@@ -20,7 +20,7 @@ export function addHome(C: Computed, sel: string | null, type: 'feat' | 'task'):
 export function addItem(type: ItemType, parent?: string | null, after?: string) {
   const it = newItem(type); it.parent = parent || null;
   const v = store.get().v;
-  mutate((S, C) => { const at = after ? S.items.findIndex(i => i.id === after) : -1; if (at < 0) S.items.push(it); else S.items.splice(at + 1, 0, it); for (let p = parent ? C.map[parent] : undefined; p; p = C.map[p.parent!]) p.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false });
+  mutate((S, C) => { const at = after ? S.items.findIndex(i => i.id === after) : -1; if (at < 0) S.items.push(it); else S.items.splice(at + 1, 0, it); if (v.view === 'gantt') return; for (let p = parent ? C.map[parent] : undefined; p; p = C.map[p.parent!]) p.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false });
   if (v.view === 'gantt') gReveal([it.id]);
   setView({ sel: it.id, selRel: null, view: v.view === 'rel' ? 'map' : v.view });
   requestAnimationFrame(() => { nameFocus(); reveal(it.id) });
@@ -50,7 +50,8 @@ export function addRel() {
 }
 export function openRel(id: string | null) { setView({ view: 'rel', relPage: id || null, sel: null, selRel: null, calOpen: false, railOpen: false, calendar: false, poker: false }) }
 export function expandAll() { if (store.get().v.view === 'gantt') { setGCol([]); return } editView(S => { S.items.forEach(i => i.collapsed = false); S.msCollapsed = false; S.extCollapsed = false; S.relCollapsed = false }) }
-export function collapseFeatures() { if (store.get().v.view === 'gantt') { setGCol(store.get().plan.S.items.filter(i => i.type === 'feat').map(i => i.id)); return } editView(S => S.items.forEach(i => { if (i.type === 'feat') i.collapsed = true; if (i.type === 'obj') i.collapsed = false })) }
+/** Collapses every feature and expands every objective, in the Gantt's own rows when it's open (#244). */
+export function collapseFeatures() { if (store.get().v.view === 'gantt') { setGCol([...store.get().v.gCol.filter(k => k.startsWith('__')), ...store.get().plan.S.items.filter(i => i.type === 'feat').map(i => i.id)]); return } editView(S => S.items.forEach(i => { if (i.type === 'feat') i.collapsed = true; if (i.type === 'obj') i.collapsed = false })) }
 export function unnudge() {
   const ls = store.get().plan.S.items.flatMap(i => i.deps.filter(l => l.nudge));
   if (!ls.length) { toast('No lines have been moved by hand.'); return }

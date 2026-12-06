@@ -555,6 +555,14 @@ try {
     ok($('#ganttv .tlsec [data-gtog="__ms"]').getAttribute('aria-expanded') === 'false' && $$('#ganttv .tmk').length === mk0, 'a collapsed Milestones section keeps its markers on its row');
     await viewItem('#exp');
     ok(has('1.2.1') && !$$('#ganttv [data-gtog][aria-expanded=false]').length, 'Expand all on the Gantt expands the Gantt');
+    gcar('1').click(); await settle(); await viewItem('#col');
+    ok(has('1.2') && !has('1.2.1') && gcar('1').getAttribute('aria-expanded') === 'true', 'Collapse features on the Gantt also expands objectives collapsed there');
+    gcar('1').click(); await settle();
+    grow('1').click(); await settle(); $('#add-btn').click(); await settle(); $('#add [data-add=task]').click(); await settle(); await saved();
+    {const p1 = (await api('plans/' + $('#plans .rli.on').dataset.plan)).data, o1 = p1.items.find(i => i.id === grow('1').dataset.id);
+      ok(o1.collapsed && !p1.msCollapsed, 'adding a task on the Gantt leaves the map\'s collapsed objective alone')}
+    press('Escape'); await settle(); $('#undo').click(); await settle(); await saved();
+    await viewItem('#exp');
     gcar('1.2').click(); await settle();
     $('[data-view=map]').click(); await settle();
     ok(!mrow('1.2') && mrow('1').querySelector('[data-tog]').getAttribute('aria-expanded') === 'false', 'the map keeps its own collapse');
