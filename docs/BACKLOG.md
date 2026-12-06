@@ -53,7 +53,7 @@ No item is scheduled right now.
 - **Per-step widths; fixed-size, key-only task boxes** (Dec 2026, #53).
 - **Progress bar plus only the problems that need attention** (Dec 2026,
   #47); *As of* moved to the header.
-- **Quick find** (Dec 2026): Ctrl/Cmd+K or `/` jumps to any item or release;
+- **Quick find** (Dec 2026): Ctrl+K (⌘ on Mac) or `/` jumps to any item or release;
   `?` lists shortcuts.
 - **Automatic daily backup** (Dec 2026) of `planner.db` into
   `data/backups/`, keeping 14 (`--backups`).

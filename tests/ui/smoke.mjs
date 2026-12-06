@@ -1646,6 +1646,8 @@ try {
     back.focus(); key('?', {shiftKey: true}); await settle();
     ok(['General', 'Go to', 'Items', 'Map', 'Grid', 'Calendar', 'Poker'].every(g => $$('#qf-keys .qf-kh').some(h => h.textContent === g)), 'the shortcuts sheet lists its groups, Poker included');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
+    const kt = [...$$('#qf-keys dt'), $('#srch-box')].map(t => t.textContent).join('|');
+    ok($$('#qf-keys dt').some(t => t.textContent === 'Ctrl + K') && $('#srch-box kbd').textContent === 'Ctrl+K' && !/⌘|Cmd|Ctrl\//.test(kt), 'off a Mac, shortcut labels say Ctrl, never Ctrl/⌘ or Cmd');
     key('Escape'); await settle();
     back.focus(); key('g'); key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
