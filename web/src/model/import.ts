@@ -137,6 +137,62 @@ function stOf(c: string, s: string, hasS: boolean) {
 /** Whether row r's status maps to done (Import's Hide done). */
 export const rowDone = (r: string[], m: FieldMap) => (m.status! >= 0 || m.cat! >= 0) && stOf(cell(r, m, 'cat'), cell(r, m, 'status'), m.status! >= 0) === 'done';
 
+type Val = (r: string[], f: string) => string;
+/** Reading a field from a row: its columns (several for a field Jira repeats, such as Labels), their non-empty cells,
+ * and those cells as one value. */
+function reader(m: FieldMap, head: string[]) {
+  const cols = (f: string) => m[f]! < 0 ? [] : IMULTI.has(f) ? head.map((h, i) => h === head[m[f]!] ? i : -1).filter(i => i >= 0) : [m[f]!];
+  const vals = (r: string[], f: string) => cols(f).map(i => String(r[i] ?? '').trim()).filter(Boolean);
+  const val: Val = (r, f) => vals(r, f).join(IMULTI.has(f) ? ',' : ' ');
+  return { cols, vals, val };
+}
+/** The picked rows' items and the items above them; those not picked themselves are marked ctx. */
+function keepPicked(items: ImpItem[], rowItem: (ImpItem | undefined)[], on: (ri: number) => boolean): ImpItem[] {
+  const all = new Map(items.map(i => [i.id, i])), keep = new Set<ImpItem>(), mine = new Set(rowItem.filter((it, ri): it is ImpItem => !!it && on(ri)));
+  for (const it0 of mine) for (let it: ImpItem | undefined = it0; it && !keep.has(it); it = it.parent ? all.get(it.parent) : undefined) { keep.add(it); if (!mine.has(it)) it.ctx = true }
+  return items.filter(i => keep.has(i));
+}
+/** The file's links between the kept items: each row's Depends on and Blocks entries. */
+function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem[], rowBy: Map<string, number>, on: (ri: number) => boolean, val: Val) {
+  let nl = 0, miss = 0, cut = 0;
+  // A new link "it waits on src" loops when src already (transitively) waits on it, or on a task under it if it is a feature.
+  // A task also waits on what its feature waits on, as compute() does.
+  const byId = Object.fromEntries(kept.map(i => [i.id, i]));
+  const loops = (src: ImpItem, it: ImpItem) => {
+    const tg = new Set([it.id]); if (it.type === 'feat') for (const t of kept) if (t.parent === it.id) tg.add(t.id);
+    const seen = new Set<string>(), stk: (ImpItem | undefined)[] = [src];
+    while (stk.length) {
+      const n = stk.pop(); if (!n || seen.has(n.id)) continue; seen.add(n.id); if (tg.has(n.id)) return true;
+      for (const l of n.deps) stk.push(byId[l.id]); const f = n.type === 'task' && byId[n.parent!]; if (f) for (const l of f.deps) stk.push(byId[l.id]);
+    }
+    return false;
+  };
+  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too.
+  const find = (s: string) => {
+    const w = s.trim().toLowerCase(); if (rowBy.has(w)) return { ri: rowBy.get(w)!, ty: 'FS' as const };
+    const mm = s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i); if (!mm) return null;
+    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) ? +k - 1 : -1; return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType };
+  };
+  // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
+  // though Jira names a link on both its rows).
+  const rowDeps: number[][] = rows.map(() => []);
+  const add = (tr: number, fr: number, type: LinkType, mine: boolean) => {
+    const to = rowItem[tr], from = rowItem[fr];
+    if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return }
+    const fresh = !rowDeps[tr]!.includes(fr); if (fresh) rowDeps[tr]!.push(fr);
+    if (!on(tr) || !on(fr)) { if (fresh && (on(tr) || on(fr))) cut++; return }
+    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { miss++; return } to.deps.push(link(from.id, type)); nl++;
+  };
+  const toks = (r: string[], f: string) => val(r, f).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+  rows.forEach((r, ri) => {
+    if (!rowItem[ri]) return; const mine = on(ri);
+    for (const s of toks(r, 'deps')) { const h = find(s); if (h) add(ri, h.ri, h.ty, mine); else if (mine) miss++ }
+    // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
+    for (const s of toks(r, 'blocks')) { const h = find(s); if (h) add(h.ri, ri, 'FS', mine); else if (mine) miss++ }
+  });
+  return { nl, miss, cut, rowDeps };
+}
+
 /**
  * Plan items from the file's rows. With pick, only picked rows make items: a row not picked makes one only when a
  * picked row sits under it (marked ctx, as are the groups the import makes up: it places them and is never updated),
@@ -144,9 +200,7 @@ export const rowDone = (r: string[], m: FieldMap) => (m.status! >= 0 || m.cat! >
  */
 export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): Built {
   const on = (ri: number) => !pick || pick.has(ri);
-  const cols = (f: string) => m[f]! < 0 ? [] : IMULTI.has(f) ? head.map((h, i) => h === head[m[f]!] ? i : -1).filter(i => i >= 0) : [m[f]!];
-  const vals = (r: string[], f: string) => cols(f).map(i => String(r[i] ?? '').trim()).filter(Boolean);
-  const val = (r: string[], f: string) => vals(r, f).join(IMULTI.has(f) ? ',' : ' ');
+  const { cols, vals, val } = reader(m, head);
   // Rows by ticket key or Jira issue id, so Parent and link columns may name either.
   // Lookups keyed by names and keys from the file are Maps: a plain {} would hand back Object.prototype for "__proto__"
   // and the import would write onto it (classic import.js has that bug).
@@ -194,49 +248,9 @@ export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): B
   });
   // Every row's item is made, so a picked row lands where it would in a whole import; then only the picked rows' items,
   // the items above them and the releases they use are kept.
-  let kept = items;
-  if (pick) {
-    const all = new Map(items.map(i => [i.id, i])), keep = new Set<ImpItem>(), mine = new Set(rowItem.filter((it, ri): it is ImpItem => !!it && on(ri)));
-    for (const it0 of mine) for (let it: ImpItem | undefined = it0; it && !keep.has(it); it = it.parent ? all.get(it.parent) : undefined) { keep.add(it); if (!mine.has(it)) it.ctx = true }
-    kept = items.filter(i => keep.has(i));
-  }
+  const kept = pick ? keepPicked(items, rowItem, on) : items;
   const rl = pick ? rels.filter(r => kept.some(i => i.rel === r.id)) : rels;
-  let nl = 0, miss = 0, cut = 0;
-  // A new link "it waits on src" loops when src already (transitively) waits on it, or on a task under it if it is a feature.
-  // A task also waits on what its feature waits on, as compute() does.
-  const byId = Object.fromEntries(kept.map(i => [i.id, i]));
-  const loops = (src: ImpItem, it: ImpItem) => {
-    const tg = new Set([it.id]); if (it.type === 'feat') for (const t of kept) if (t.parent === it.id) tg.add(t.id);
-    const seen = new Set<string>(), stk: (ImpItem | undefined)[] = [src];
-    while (stk.length) {
-      const n = stk.pop(); if (!n || seen.has(n.id)) continue; seen.add(n.id); if (tg.has(n.id)) return true;
-      for (const l of n.deps) stk.push(byId[l.id]); const f = n.type === 'task' && byId[n.parent!]; if (f) for (const l of f.deps) stk.push(byId[l.id]);
-    }
-    return false;
-  };
-  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too.
-  const find = (s: string) => {
-    const w = s.trim().toLowerCase(); if (rowBy.has(w)) return { ri: rowBy.get(w)!, ty: 'FS' as const };
-    const mm = s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i); if (!mm) return null;
-    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) ? +k - 1 : -1; return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType };
-  };
-  // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
-  // though Jira names a link on both its rows).
-  const rowDeps: number[][] = rows.map(() => []);
-  const add = (tr: number, fr: number, type: LinkType, mine: boolean) => {
-    const to = rowItem[tr], from = rowItem[fr];
-    if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return }
-    const fresh = !rowDeps[tr]!.includes(fr); if (fresh) rowDeps[tr]!.push(fr);
-    if (!on(tr) || !on(fr)) { if (fresh && (on(tr) || on(fr))) cut++; return }
-    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { miss++; return } to.deps.push(link(from.id, type)); nl++;
-  };
-  const toks = (r: string[], f: string) => val(r, f).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
-  rows.forEach((r, ri) => {
-    if (!rowItem[ri]) return; const mine = on(ri);
-    for (const s of toks(r, 'deps')) { const h = find(s); if (h) add(ri, h.ri, h.ty, mine); else if (mine) miss++ }
-    // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
-    for (const s of toks(r, 'blocks')) { const h = find(s); if (h) add(h.ri, ri, 'FS', mine); else if (mine) miss++ }
-  });
+  const { nl, miss, cut, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val);
   const used = new Set(IFIELDS.flatMap(([f]) => cols(f))), skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
