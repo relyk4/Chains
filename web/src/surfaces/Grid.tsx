@@ -2,12 +2,12 @@
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
-import { clampLag, dn, fd, KIND, lagTxt, link, mk, nid, okd, XS, XSL } from '../model/core';
+import { clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { today } from '../../../shared/dates';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
-import { Hsb, hsBusyWhen, hsFit, hsReveal, useHScroll } from '../state/hscroll';
+import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
 import { GNMIN, gnMax, gnWidth, gridPad, setGnW, sizes, useSizes } from '../state/sizes';
 import { editView, mutate, pollBusyWhen, store, toast } from '../state/store';
 import { openItem } from './QuickEdit';
@@ -22,12 +22,12 @@ import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { setSp } from './ItemEditor';
-import { CWMAX, CWMIN, DEFAULT_ID, GCOL, type GCol } from '../model/gridCols';
+import { CWMAX, CWMIN, DEFAULT_ID, GCOL } from '../model/gridCols';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
+import { addRow } from '../state/items';
+import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
 
-/** A column as the open view shows it: cw is the view's own width, when it has one. */
-interface Col extends GCol { cw?: number }
 const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'deps', 'prio', 'sp', 'notes'], ms: ['name', 'owner', 'status', 'due', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
@@ -205,9 +205,7 @@ function setCell(id: string, k: string, v: string) {
   return true;
 }
 
-interface Sel { id: string; k: string }
 interface Ed extends Sel { initial?: string }
-const gridEl = () => document.getElementById('gridv');
 
 /** The open cell editor: its own value until it commits. */
 function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed; done: (mv: [number, number] | null) => void }) {
@@ -345,8 +343,6 @@ export function Grid() {
   const base = V.id === DEFAULT_ID ? C.fs : null;
   // Wrap (#184): a saved view that set it keeps its own; otherwise the per-browser setting, which Default always uses.
   const [gnotes, setGnotes] = useState(() => LS.get(K.gnotes) === '1'), gwrap = V.wrap ?? gnotes;
-  const selR = useRef(gsel);
-  useLayoutEffect(() => { selR.current = gsel });
   useHScroll('grid'); useSizes();
   // The Name column's limit follows the Grid's visible width, known only once it shows: measured before paint, after
   // every draw, and set only when it changed.
@@ -360,60 +356,23 @@ export function Grid() {
   const vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut) : null, [on, P, V, base, shut]);
   const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   useLayoutEffect(() => { if (on) hsFit('grid') });
-  const revealSel = useRef(false);
-  useLayoutEffect(() => {
-    if (!revealSel.current) return; revealSel.current = false;
-    const n = gridEl()?.querySelector('td.gsel'); if (n) { n.scrollIntoView({ block: 'nearest' }); hsReveal('grid', n) }
-  });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
-  const goTo = (ri: number, ci: number) => { const it = items[ri]; if (!it) return; setGsel({ id: it.id, k: cols[ci]!.k }); revealSel.current = true };
-  const at = (s: Sel) => [Math.max(0, items.findIndex(i => i.id === s.id)), cols.findIndex(c => c.k === s.k)] as const;
-  const move = (dr: number, dc: number, s = selR.current) => {
-    if (!s) { if (items[0]) setGsel({ id: items[0].id, k: 'name' }); return }
-    const [ri, ci] = at(s); goTo(Math.max(0, Math.min(items.length - 1, ri + dr)), Math.max(0, Math.min(cols.length - 1, ci + dc)));
-  };
-  // Tab reads along a row and on to the next; past the last cell (Shift+Tab: before the first) it leaves the Grid.
-  const tab = (d: number) => {
-    if (!items.length) return false;
-    const s = selR.current;
-    if (!s) { if (d < 0) return false; move(0, 0); return true }
-    let [ri, ci] = at(s) as [number, number]; ci += d;
-    if (ci < 0 || ci >= cols.length) { ri += d; ci = d > 0 ? 0 : cols.length - 1 }
-    if (ri < 0 || ri >= items.length) return false;
-    goTo(ri, ci); return true;
-  };
+  const { move, tab } = useGridMove(items, cols, gsel, setGsel);
   const edit = (s: Sel | null, initial?: string) => { if (s && canEdit(C.map[s.id], s.k)) setEd({ ...s, initial }) };
   const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
   const add = (type: ItemType, parent?: string) => {
-    const it = mk(nid(), type, parent || null, { obj: 'New objective', feat: 'New feature', task: 'New task', ms: 'New milestone', ext: 'New external dependency' }[type]);
-    if (type === 'ext') it.status = 'pending';
-    mutate((S, C) => { S.items.push(it); if (parent) C.map[parent]!.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false });
+    const it = addRow(type, parent);
     // A view's filters or grouping may hide the new row: say so, with a way to show it.
     const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut).rows.some(r => 'id' in r && r.id === it.id);
     if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); editGridView(v => { v.filt = {} }) } }); return }
     const s = { id: it.id, k: 'name' }; setGsel(s); setEd(s);
   };
-  const sortBy = (k: string, add: boolean) => editGridView(v => {
-    const i = v.sort.findIndex(x => x.k === k), cur = v.sort[i], next = !cur ? 'asc' : cur.dir === 'asc' ? 'desc' : null;
-    if (!add) v.sort = next ? [{ k, dir: next }] : [];
-    else if (!cur) v.sort = [...v.sort, { k, dir: 'asc' as const }].slice(0, 3);
-    else if (next) cur.dir = next; else v.sort.splice(i, 1);
-  });
-  // Dragging a column header onto another moves the column there (Name stays first); a press without a drag sorts.
-  const hd = useRef<{ k: string; x0: number; on: boolean; th: HTMLElement } | null>(null), hdMoved = useRef(false);
-  // Captured only once it's a drag: capturing on press would send the click to the header cell, not its sort button.
-  const headDown = (e: RPointerEvent) => { const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return; hd.current = { k: th.dataset.col!, x0: e.clientX, on: false, th } };
-  const headMove = (e: RPointerEvent) => { const h = hd.current; if (!h) return; if (!h.on && Math.abs(e.clientX - h.x0) > 6) { h.on = true; h.th.setPointerCapture?.(e.pointerId); document.documentElement.classList.add('gcdrag') } };
-  const headUp = (e: RPointerEvent) => {
-    const h = hd.current; hd.current = null; if (!h?.on) return; document.documentElement.classList.remove('gcdrag'); hdMoved.current = true;
-    const to = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#gridv th')?.dataset.col; if (!to || to === h.k) return;
-    editGridView(v => { const i = v.cols.findIndex(c => c.k === h.k), j = v.cols.findIndex(c => c.k === to); if (i < 1 || j < 1) return; v.cols.splice(j, 0, ...v.cols.splice(i, 1)) });
-  };
+  const head = useHeaderDrag();
 
   const onClick = (e: MouseEvent) => {
     if (ed) return;
     const tg = e.target as HTMLElement, c = (s: string) => tg.closest<HTMLElement>(s);
-    const sb = c('[data-sort]'); if (sb) { if (hdMoved.current) hdMoved.current = false; else sortBy(sb.dataset.sort!, e.shiftKey); return }
+    const sb = c('[data-sort]'); if (sb) { if (!head.dragged()) sortBy(sb.dataset.sort!, e.shiftKey); return }
     const gh = c('[data-gh]'); if (gh) { const k = gh.dataset.gh!, n = new Set(shut); if (!n.delete(k)) n.add(k); setShut(n); return }
     if (c('[data-gwrap]')) { if (V.id === DEFAULT_ID) { setGnotes(!gwrap); LS.set(K.gnotes, gwrap ? '0' : '1') } else editGridView(x => { x.wrap = !gwrap }); return }
     const ad = c('[data-add]'); if (ad) { add(ad.dataset.add as ItemType, ad.dataset.p || undefined); return }
@@ -448,7 +407,7 @@ export function Grid() {
 
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" tabIndex={0} style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onPointerDown={gtDown} onDragStart={e => e.preventDefault()}>
-    {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} onPointerDown={headDown} onPointerMove={headMove} onPointerUp={headUp} onPointerCancel={() => { hd.current = null; document.documentElement.classList.remove('gcdrag') }}>{gridHead(cols, V.sort, nw, W, gwrap)}
+    {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
       <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done })}</tbody></table> : null}
     <Hsb />
   </div>;

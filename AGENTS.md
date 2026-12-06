@@ -161,8 +161,10 @@ Closed menus and dialogs are not in the DOM (`!$('#more')`). jsdom lacks
   its cleanup.
 - **Expensive derivations** in new code are memoized on their real inputs,
   and views that render often select narrowly rather than taking all of
-  `useView()`. (`layoutMap`, `rowsVisible` and `tlLayout` still run on every
-  render of their view; making them memoized is its own change.)
+  `useView()`. (The map memoizes `layoutMap`, which runs `rowsVisible` and
+  `tlLayout`, on the plan and the view fields it reads; the Grid memoizes its
+  rows; the Gantt memoizes `rowsVisible` but still runs `tlLayout` on every
+  render.)
 - **Components and functions stay under about 300 lines** once formatted at
   120 columns. Split by section into their own functions or files.
 - **One copy of a helper.** Shared ones live in `src/model/` (pure),

@@ -2,7 +2,8 @@
 // placeItem, del, move, prioMove, go and reveal. Each edit goes through mutate().
 import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeItem as place, placeMark, prioAt, prioPut } from '../model/items';
 import { inTop } from '../model/compute';
-import type { Computed, Item, Plan } from '../model/types';
+import { mk, nid } from '../model/core';
+import type { Computed, Item, ItemType, Plan } from '../model/types';
 import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
@@ -98,4 +99,11 @@ export function reveal(id: string) {
   const view = store.get().v.view, k = view === 'grid' || view === 'gantt' ? view : 'map', q = (s: string) => document.querySelector(s);
   const el = k === 'grid' ? q(`#gridv td[data-id="${id}"]`) : k === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : q(`#grid .b[data-id="${id}"],#grid .mk[data-id="${id}"],#grid .xk[data-id="${id}"]`) || q(`#grid .lr[data-id="${id}"]`);
   if (el) { el.scrollIntoView({ block: 'nearest' }); hsReveal?.(k, el) }
+}
+/** The Grid's Add rows: a new item at the end of its group, which opens if collapsed. */
+export function addRow(type: ItemType, parent?: string): Item {
+  const it = mk(nid(), type, parent || null, { obj: 'New objective', feat: 'New feature', task: 'New task', ms: 'New milestone', ext: 'New external dependency' }[type]);
+  if (type === 'ext') it.status = 'pending';
+  mutate((S, C) => { S.items.push(it); if (parent) C.map[parent]!.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false });
+  return it;
 }
