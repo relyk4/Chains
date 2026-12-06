@@ -28,7 +28,7 @@ export function parseQuery(s: string): Query {
 }
 
 /** The longest search, in characters and in words plus filters; the server refuses longer ones and the page says so. */
-export const MAX_Q = 200, MAX_WORDS = 10;
+const MAX_Q = 200, MAX_WORDS = 10;
 export const tooLong = (raw: string, q: Query) => raw.length > MAX_Q || q.words.length + Object.keys(q.f).length > MAX_WORDS;
 export const TOO_LONG = `A search can be at most ${MAX_Q} characters and ${MAX_WORDS} words`;
 

@@ -33,15 +33,21 @@ const st = () => store.get().plan, vw = () => store.get().v;
 const q = <T extends Element = HTMLElement>(c: ParentNode, s: string) => c.querySelector<T>(s);
 
 // ------------------------------------------------------------------ shared drag state
-interface BarDrag { id: string; rel?: boolean; el: HTMLElement; gt: boolean; l0: number; t0: number; x0: number; y0: number; sx: number; sy: number; on: boolean; from: number; min: number; pid: number; tgt: number; raf: number; cx?: number; cy?: number; gh?: HTMLElement; row?: RowM | null; ln?: HTMLElement[] }
+interface BarBase { id: string; rel?: boolean; el: HTMLElement; gt: boolean; l0: number; t0: number; x0: number; y0: number; sx: number; sy: number; from: number; min: number; pid: number; tgt: number; raf: number }
+/** A bar or marker drag once the pointer has moved 6px: its ghost and, when it can change rows, row. */
+type BarLive = BarBase & { on: true; cx: number; cy: number; gh: HTMLElement; row: RowM | null };
+type BarDrag = (BarBase & { on: false }) | BarLive;
 /** A drop spot. A milestone's or external's (#175) is index k of group g's rows; spots for several groups at one
  * height are alternatives (alt, the first included), picked by lv, their outline level. */
 interface Slot { y: number; p?: string | null; ref?: string | null; after?: boolean; same: boolean; at?: number | null; txt?: string; g?: string | null; k?: number; lv?: number; x?: number; ph?: string; alt?: Slot[] }
 /** Drop spots by height, and spans that snap to their nearer edge; lv and cg: the dragged item's level and group (#175). */
 interface Slots { by: Map<number, Slot>; spans: [number, number, Slot?][]; lv?: number; cg?: string | null }
-interface RowM extends Slots { i: number; lo: number; hi: number; x: number; pr: boolean; tgt?: Slot | false | null }
+/** ln: the drop line in the labels and in the chart. */
+interface RowM extends Slots { i: number; lo: number; hi: number; x: number; pr: boolean; ln: [HTMLElement, HTMLElement]; tgt?: Slot | false | null }
 /** A Work breakdown row drag. For a milestone (#175) the pointer's x picks the level: p0 is level 0's indent, ls one level. */
-interface RowMv { id: string; el: HTMLElement; lab: HTMLElement; y0: number; cx: number; cy: number; pid: number; on: boolean; raf: number; blk?: HTMLElement[]; lo?: number; hi?: number; ly0?: number; pr?: boolean; by?: Slots['by']; spans?: Slots['spans']; lv?: number; cg?: string | null; p0?: number; ls?: number; x?: number; ln?: HTMLElement; tgt?: Slot | null }
+interface RowMvBase { id: string; el: HTMLElement; lab: HTMLElement; y0: number; cx: number; cy: number; pid: number; raf: number }
+interface RowMvLive extends RowMvBase, Slots { on: true; blk: HTMLElement[]; lo: number; hi: number; ly0: number; pr: boolean; p0: number; ls: number; x: number; ln: HTMLElement; tgt: Slot | null }
+type RowMv = (RowMvBase & { on: false }) | RowMvLive;
 let drag: BarDrag | null = null, rowMv: RowMv | null = null, noClick = false, spaceOn = false;
 let ld: { id: string; side: string; el: HTMLElement; x0: number; y0: number; sx: number; sy: number; on: boolean; hit: Hit | null; svg?: SVGSVGElement; edge?: HTMLElement; lab?: HTMLElement } | null = null;
 let lnd: { g: GeoLine; k: string; el: Element; v: boolean; x0: number; y0: number; pid: number; on: boolean; n0: Nudge; nz: Nudge | null } | null = null;
@@ -148,33 +154,36 @@ function barDrags(kx: K) {
     const b = t0.closest<HTMLElement>('.b,.mk,.xk'); if (!b || e.button !== 0) return; const { C } = st(), t = C.map[b.dataset.id!]; if (!t) return;
     drag = { id: t.id, el: b, gt: t.type !== 'task', l0: parseFloat(b.style.left) || 0, t0: parseFloat(b.style.top) || 0, x0: e.clientX, y0: e.clientY, sx: hsGet('map'), sy: scrollY, on: false, from: C.step[t.id]!, min: C.minOf(t.id), pid: e.pointerId, tgt: C.step[t.id]!, raf: 0 };
   });
-  function dragStart(d: BarDrag) {
-    d.on = true; try { d.el.setPointerCapture(d.pid) } catch { /* the pointer is gone */ }
+  function dragStart(d: BarBase): BarLive {
+    try { d.el.setPointerCapture(d.pid) } catch { /* the pointer is gone */ }
     const g = grid(), G = geo(); d.el.classList.add('drag'); g.classList.add('dragging'); g.style.width = (parseFloat(g.style.width) + G.CW) + 'px';
-    const ch = q(g, '.chart')!; d.gh = document.createElement('div'); d.gh.className = 'ghost'; d.gh.appendChild(document.createElement('span')); ch.appendChild(d.gh);
+    const ch = q(g, '.chart')!, gh = document.createElement('div'); gh.className = 'ghost'; gh.appendChild(document.createElement('span')); ch.appendChild(gh);
+    const a: BarLive = { ...d, on: true, cx: d.x0, cy: d.y0, gh, row: null }; drag = a;
     const { S, C } = st(), v = vw(), it = !d.rel ? C.map[d.id] : undefined, rows = it && rowsVisible(S, C, { prio: v.prioRows }), i = rows ? rows.findIndex(r => r.id === d.id) : -1;
-    if (!it || !rows || i < 0 || v.prioRows && it.type !== 'task') return;
-    d.row = { i, lo: -i * G.RH, hi: (rows.length - 1 - i) * G.RH, x: rowPad(v.prioRows ? 0 : lvlOf(C, it), G.W, v.mapZ), pr: v.prioRows, ...slotsFor(S, C, it, rows, G.RH, v.prioRows, lv => rowPad(lv, G.W, v.mapZ)) };
-    d.ln = [q(g, '.labels')!, ch].map((p, k) => { const l = document.createElement('div'); l.className = 'rdl'; l.hidden = true; if (!k) l.appendChild(document.createElement('span')); p.appendChild(l); return l });
+    if (!it || !rows || i < 0 || v.prioRows && it.type !== 'task') return a;
+    const row = { i, lo: -i * G.RH, hi: (rows.length - 1 - i) * G.RH, x: rowPad(v.prioRows ? 0 : lvlOf(C, it), G.W, v.mapZ), pr: v.prioRows, ...slotsFor(S, C, it, rows, G.RH, v.prioRows, lv => rowPad(lv, G.W, v.mapZ)) };
+    const rdl = (p: HTMLElement, label: boolean) => { const l = document.createElement('div'); l.className = 'rdl'; l.hidden = true; if (label) l.appendChild(document.createElement('span')); p.appendChild(l); return l };
+    a.row = { ...row, ln: [rdl(q(g, '.labels')!, true), rdl(ch, false)] };
+    return a;
   }
   function dragAt() {
     const d = drag; if (!d || !d.on) return; d.raf = 0;
     const G = geo(), r = board.getBoundingClientRect(), sx = hsGet('map'), sy = scrollY, top = hdrBottom(), bot = Math.min(r.bottom, innerHeight), { C } = st();
-    if (d.cx! > r.right - 48) hsSet('map', sx + 16); else if (d.cx! < r.left + G.LW + 48) hsSet('map', sx - 16);
-    if (d.row && r.height) { if (d.cy! > bot - 36) scrollBy(0, 14); else if (d.cy! < top + 36) scrollBy(0, -14) }
-    const dx = d.cx! - d.x0 + (hsGet('map') - d.sx), vs = G.vs, last = vs[vs.length - 1] || 0, E = G.ex; let c = 0, tgt: number;
+    if (d.cx > r.right - 48) hsSet('map', sx + 16); else if (d.cx < r.left + G.LW + 48) hsSet('map', sx - 16);
+    if (d.row && r.height) { if (d.cy > bot - 36) scrollBy(0, 14); else if (d.cy < top + 36) scrollBy(0, -14) }
+    const dx = d.cx - d.x0 + (hsGet('map') - d.sx), vs = G.vs, last = vs[vs.length - 1] || 0, E = G.ex; let c = 0, tgt: number;
     if (d.gt) { const k0 = vs.filter(s => s <= d.from).length, xx = E[k0]! + dx; for (let i = 1; i <= vs.length + 1; i++) if (Math.abs(E[i]! - xx) < Math.abs(E[c]! - xx)) c = i; if (d.rel && c > vs.length) c = vs.length; tgt = c === k0 ? d.from : c === 0 ? (vs[0] || 1) - 1 : c <= vs.length ? vs[c - 1]! : last + 1 }
     else { const p = G.pt[d.id], xx = (p ? (p.l + p.r) / 2 : E[Math.max(0, vs.indexOf(d.from))]!) + dx; for (let i = 1; i <= vs.length; i++) if (E[i]! <= xx) c = i; tgt = c < vs.length ? vs[c]! : Math.min(G.N + 1, last + 1) }
     d.tgt = tgt;
-    const R = d.row, dy = R ? Math.max(R.lo, Math.min(R.hi, d.cy! - d.y0 + (scrollY - d.sy))) : 0, s = R && Math.abs(dy) > G.RH / 2 ? rowSlotAt(R, (R.i + .5) * G.RH + dy, G.RH) || false : null;
+    const R = d.row, dy = R ? Math.max(R.lo, Math.min(R.hi, d.cy - d.y0 + (scrollY - d.sy))) : 0, s = R && Math.abs(dy) > G.RH / 2 ? rowSlotAt(R, (R.i + .5) * G.RH + dy, G.RH) || false : null;
     if (R) R.tgt = s;
     if (d.gt) { d.el.style.left = (d.l0 + dx) + 'px'; if (R) d.el.style.top = (d.t0 + dy) + 'px' } else d.el.style.transform = `translate(${dx}px,${dy}px)`;
     const bad = tgt < d.min, moved = tgt !== d.from;
-    d.gh!.className = 'ghost' + (d.gt ? ' gl' : '') + (bad ? ' bad' : ''); d.gh!.style.cssText = d.gt ? `left:${E[c]! - 1}px;height:${G.H}px` : `left:${E[c]! + 3}px;width:${E[c + 1]! - E[c]! - 6}px;height:${G.H}px`;
+    d.gh.className = 'ghost' + (d.gt ? ' gl' : '') + (bad ? ' bad' : ''); d.gh.style.cssText = d.gt ? `left:${E[c]! - 1}px;height:${G.H}px` : `left:${E[c]! + 3}px;width:${E[c + 1]! - E[c]! - 6}px;height:${G.H}px`;
     const stx = d.gt ? (bad ? (d.rel ? `Too early. Its last task lands in step ${d.min}` : `Too early. Snaps to ${gateTxt(d.min)}`) : moved ? `Move to ${gateTxt(tgt)}` : 'No change') : bad ? `Too early. The earliest is step ${d.min}` : moved ? `Move to step ${tgt}` : `Step ${tgt} (no change)`;
-    d.gh!.firstChild!.textContent = stx;
+    d.gh.firstChild!.textContent = stx;
     if (R) {
-      const [lw, lc] = d.ln as [HTMLElement, HTMLElement], sp = s && !s.same && (s.ph ?? ('at' in s && s.at !== undefined ? (s.at === null ? 'off the priority list' : `priority ${s.at + 1}`) : s.ref ? `${s.after ? 'after' : 'before'} ${C.lbl[s.ref]}` : `into ${C.lbl[s.p!]}`));
+      const [lw, lc] = R.ln, sp = s && !s.same && (s.ph ?? ('at' in s && s.at !== undefined ? (s.at === null ? 'off the priority list' : `priority ${s.at + 1}`) : s.ref ? `${s.after ? 'after' : 'before'} ${C.lbl[s.ref]}` : `into ${C.lbl[s.p!]}`));
       const rw = s === false ? (R.pr ? "Can't drop here. Drop it between tasks, or under Not prioritized" : rowNo(C.map[d.id]!)) : sp && !(bad || moved) ? s.txt || (s.ref ? 'Move to ' + sp : 'Move ' + sp) : sp;
       lw.hidden = s === null; lc.hidden = !s; lw.className = 'rdl' + (s ? '' : ' bad'); lw.style.cssText = `top:${s ? s.y : (R.i + .5) * G.RH + dy}px;left:${(s ? s.x : undefined) ?? R.x}px`; if (s) lc.style.cssText = `top:${s.y}px;left:0`;
       lw.firstChild!.textContent = bad || moved ? stx + (rw ? ' · ' + rw : '') : rw || 'No change';
@@ -189,8 +198,8 @@ function barDrags(kx: K) {
     if (d.rel) moveRelGate(d.id, d.tgt); else (d.gt ? moveGate : moveTo)(d.id, d.tgt, also);
   }
   on(window, 'pointermove', (e: PointerEvent) => {
-    const d = drag; if (!d || e.pointerId !== d.pid) return;
-    if (!d.on) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; dragStart(d) }
+    let d = drag; if (!d || e.pointerId !== d.pid) return;
+    if (!d.on) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; d = dragStart(d) }
     e.preventDefault(); d.cx = e.clientX; d.cy = e.clientY; cancelAnimationFrame(d.raf); dragAt();
   }, { passive: false });
   on(window, 'pointerup', () => dragEnd(false));
@@ -207,25 +216,26 @@ function rowReorder(kx: K) {
     const el = t.closest<HTMLElement>('.labels>.lr[data-id]'), { C } = st(); if (!el || !C.map[el.dataset.id!] || vw().prioRows && C.map[el.dataset.id!]!.type !== 'task') return;
     rowMv = { id: el.dataset.id!, el, lab: el.parentNode as HTMLElement, y0: e.clientY, cx: e.clientX, cy: e.clientY, pid: e.pointerId, on: false, raf: 0 };
   });
-  function rowMvStart(m: RowMv) {
+  function rowMvStart(m: RowMvBase): RowMvLive | null {
     const { S, C } = st(), v = vw(), G = geo(), it = C.map[m.id]!, rows = rowsVisible(S, C, { prio: v.prioRows }), i = rows.findIndex(r => r.id === m.id), els = [...m.lab.children].filter(c => c.classList.contains('lr')) as HTMLElement[];
-    if (i < 0 || els.length !== rows.length) { rowMv = null; return }
+    if (i < 0 || els.length !== rows.length) return rowMv = null;
     let j = i; while (j + 1 < rows.length && rowUnder(C, rows[j + 1]!, it)) j++;
-    m.on = true; try { m.el.setPointerCapture(m.pid) } catch { /* gone */ }
-    m.blk = els.slice(i, j + 1); m.blk.forEach(r => r.classList.add('rmv')); m.lo = -i * G.RH; m.hi = (rows.length - j - 1) * G.RH;
-    m.ly0 = m.y0 - m.lab.getBoundingClientRect().top; m.pr = v.prioRows; Object.assign(m, slotsFor(S, C, it, rows, G.RH, m.pr, lv => rowPad(lv, G.W, v.mapZ))); m.x = rowPad(m.pr ? 0 : lvlOf(C, it), G.W, v.mapZ);
-    m.p0 = rowPad(0, G.W, v.mapZ); m.ls = rowPad(1, G.W, v.mapZ) - m.p0;
-    m.ln = document.createElement('div'); m.ln.appendChild(document.createElement('span')); m.lab.appendChild(m.ln);
-    grid().classList.add('rowdrag'); lkHide();
+    try { m.el.setPointerCapture(m.pid) } catch { /* gone */ }
+    const blk = els.slice(i, j + 1); blk.forEach(r => r.classList.add('rmv'));
+    const pr = v.prioRows, p0 = rowPad(0, G.W, v.mapZ), ly0 = m.y0 - m.lab.getBoundingClientRect().top;
+    const ln = document.createElement('div'); ln.appendChild(document.createElement('span')); m.lab.appendChild(ln);
+    const a: RowMvLive = { ...m, on: true, blk, lo: -i * G.RH, hi: (rows.length - j - 1) * G.RH, ly0, pr, ...slotsFor(S, C, it, rows, G.RH, pr, lv => rowPad(lv, G.W, v.mapZ)), x: rowPad(pr ? 0 : lvlOf(C, it), G.W, v.mapZ), p0, ls: rowPad(1, G.W, v.mapZ) - p0, ln, tgt: null };
+    rowMv = a; grid().classList.add('rowdrag'); lkHide();
+    return a;
   }
   function rowMvAt() {
     const m = rowMv; if (!m || !m.on) return; m.raf = 0;
     const r = board.getBoundingClientRect(), top = hdrBottom(), bot = Math.min(r.bottom, innerHeight), sy = scrollY, { C } = st();
     const vv = r.height ? (m.cy > bot - 36 ? 1 : m.cy < top + 36 ? -1 : 0) : 0; if (vv) scrollBy(0, vv * 14);
-    const lb = m.lab.getBoundingClientRect(), y = m.cy - lb.top, dy = Math.max(m.lo!, Math.min(m.hi!, y - m.ly0!)); m.blk!.forEach(el => el.style.transform = `translateY(${dy}px)`);
-    const s = rowSlotAt(m as unknown as Slots, y, RH(), Math.round((m.cx - lb.left - m.p0!) / m.ls!));
-    m.tgt = s; m.ln!.className = 'rdl' + (s ? '' : ' bad'); m.ln!.style.cssText = `top:${s ? s.y : y}px;left:${s?.x ?? m.x}px`;
-    m.ln!.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : m.pr ? "Can't drop here. Drop it between tasks, or under Not prioritized" : rowNo(C.map[m.id]!);
+    const lb = m.lab.getBoundingClientRect(), y = m.cy - lb.top, dy = Math.max(m.lo, Math.min(m.hi, y - m.ly0)); m.blk.forEach(el => el.style.transform = `translateY(${dy}px)`);
+    const s = rowSlotAt(m, y, RH(), Math.round((m.cx - lb.left - m.p0) / m.ls));
+    m.tgt = s; m.ln.className = 'rdl' + (s ? '' : ' bad'); m.ln.style.cssText = `top:${s ? s.y : y}px;left:${s?.x ?? m.x}px`;
+    m.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : m.pr ? "Can't drop here. Drop it between tasks, or under Not prioritized" : rowNo(C.map[m.id]!);
     if (vv && scrollY !== sy) m.raf = requestAnimationFrame(rowMvAt);
   }
   function rowMvEnd(cancel: boolean, esc?: boolean) {
@@ -235,8 +245,8 @@ function rowReorder(kx: K) {
     mutate(rowPut(m.id, s));
   }
   on(window, 'pointermove', (e: PointerEvent) => {
-    const m = rowMv; if (!m || e.pointerId !== m.pid) return;
-    if (!m.on) { if (Math.abs(e.clientY - m.y0) < 6) return; rowMvStart(m); if (!rowMv) return }
+    let m = rowMv; if (!m || e.pointerId !== m.pid) return;
+    if (!m.on) { if (Math.abs(e.clientY - m.y0) < 6) return; m = rowMvStart(m); if (!m) return }
     e.preventDefault(); m.cx = e.clientX; m.cy = e.clientY; cancelAnimationFrame(m.raf); rowMvAt();
   }, { passive: false });
   on(window, 'pointerup', () => rowMvEnd(false));
@@ -565,7 +575,7 @@ export function installMap(x: MapCtx): () => void {
   });
   return () => { geoNow = null; ac.abort(); lkHide(); tgHide(); drag = rowMv = ld = lnd = pan = lb = stD = tz = null };
 }
-const toggle = (id: string) => editView((S, C) => { const k = (TOGK as Record<string, keyof Plan>)[id]; if (k) (S as unknown as Record<string, boolean>)[k] = !S[k]; else C.map[id]!.collapsed = !C.map[id]!.collapsed });
+const toggle = (id: string) => editView((S, C) => { const k = (TOGK as Partial<Record<string, (typeof TOGK)[keyof typeof TOGK]>>)[id]; if (k) S[k] = !S[k]; else C.map[id]!.collapsed = !C.map[id]!.collapsed });
 
 // ------------------------------------------------------------------ zoom keeping the point under the pointer
 let zPend: { z: number; cx?: number; cy?: number } | null = null, zRaf = 0;

@@ -8,14 +8,15 @@ export interface SyncRec {
   key: string; title: string; type: string; parent_key?: string; status?: string; status_category?: string; assignee?: string;
   start?: string; due?: string; done?: string; blocks?: string[]; labels?: string[]; release?: string; url?: string;
 }
-/** GET/POST api/plans/:id/sync. records is absent before a first pull; running while one is in flight. */
-export interface SyncState { int?: string; scope?: string; label: string; ts?: number; records?: SyncRec[]; owns?: string[]; error?: string; running?: boolean }
+/** GET/POST api/plans/:id/sync. records is absent before a first pull; running while one is in flight. A type, not an
+ * interface, so an error reply's body (a Record) can be read as one. */
+export type SyncState = { int?: string; scope?: string; label: string; ts?: number; records?: SyncRec[]; owns?: string[]; error?: string; running?: boolean };
 
 /** Rows in the Jira CSV's columns, with the import's field map set directly instead of guessed. */
 function syncRows(st: SyncState & { records: SyncRec[] }): ImportSrc {
   const cat = new Map([['todo', 'To Do'], ['doing', 'In Progress'], ['done', 'Done']]), m: FieldMap = Object.fromEntries(IFIELDS.map(([f]) => [f, -1]));
   Object.assign(m, { key: 0, name: 1, type: 2, parent: 3, status: 4, cat: 5, owner: 6, startBy: 7, due: 8, doneOn: 9, blocks: 10, labels: 11, rel: 12 });
-  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category!) || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), (r.labels || []).join(','), r.release].map(v => String(v ?? '')));
+  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), (r.labels || []).join(','), r.release].map(v => String(v ?? '')));
   return { head: ['Issue key', 'Summary', 'Issue Type', 'Parent', 'Status', 'Status Category', 'Assignee', 'Start date', 'Due date', 'Resolved', 'Outward issue link (Blocks)', 'Labels', 'Fix Version/s'], rows, m, place: { feat: { name: 'Ungrouped' }, obj: { name: 'From ' + st.label } } };
 }
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things stay. */

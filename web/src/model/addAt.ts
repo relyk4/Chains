@@ -18,7 +18,7 @@ export function newItem(type: ItemType): Item {
 export type AddPut = (S: Plan, C: Computed, id: string) => void;
 /** Where an option puts its item ("between 1.2.1 and 1.2.2") and how, or why it can't go there. */
 type Spot = { put: AddPut; ph: string };
-export type AddSpot = Spot | { no: string };
+type AddSpot = Spot | { no: string };
 
 /** Puts new task, feature or objective id at index k of group g's rows (groupRows), where it shows: its place among its
  * kind in S.items, and the `after` of the milestones and externals around it (#175), so the rows read as before with it

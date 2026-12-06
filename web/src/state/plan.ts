@@ -10,13 +10,13 @@ import { sprints, type CapTable, type Pi, type Sprint } from './sprints';
 import { toast } from './store';
 
 /** weekends: the planning grid shows Saturday and Sunday too. */
-export interface PlanPick { zoom: Zoom; pi: number | null; sprint: number | null; weekends: boolean }
+interface PlanPick { zoom: Zoom; pi: number | null; sprint: number | null; weekends: boolean }
 export const planPick = cell<PlanPick>({ zoom: 'pi', pi: null, sprint: null, weekends: false });
 /** The capacity tables of the sprints planned, in date order (the Capacity tab's, from the same server rule). */
 export const planCap = cell<{ key: string; can_edit: boolean; tables: CapTable[] } | null>(null);
 
 /** What the Team tab plans now; null shows the month. */
-export function currentPlan() {
+function currentPlan() {
   const list = sprints.get();
   return list ? planOf<Sprint, Pi>(list.sprints, list.pis, planPick.get(), calendar.get()?.today ?? today()) : null;
 }

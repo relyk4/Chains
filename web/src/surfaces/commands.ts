@@ -87,7 +87,7 @@ export const CAL: Record<string, () => void> = { t: () => click('cal-today'), '[
 export const toggleLines = () => { const v = store.get().v; if (v.view === 'map') setLines(!v.linesOn) };
 export const toggleTags = () => { const v = store.get().v; if (v.view !== 'rel' && v.linesOn) setTags(!v.tagsOn) };
 
-export interface Cmd { id: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
+interface Cmd { id: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
 const hasPlan = () => !!store.get().cur;
 /** The command palette's actions, by name. Each is offered only where it would do something. */
 export const COMMANDS: Cmd[] = [

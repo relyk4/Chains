@@ -13,10 +13,10 @@ export const TYPES_F: [ItemType, string][] = TYPE_KEYS.map(t => [t, KIND[t]]);
 
 // ------------------------------------------------------------------ what an item is, for filters, sorting and groups
 const isDated = (it: Item) => it.type === 'task' || it.type === 'ms' || it.type === 'ext';
-export const stKey = (C: Computed, it: Item) => it.type === 'task' ? C.eff[it.id] || '' : it.type === 'ms' ? (C.done(it.id) ? 'reached' : 'open') : it.type === 'ext' ? it.status : '';
+const stKey = (C: Computed, it: Item) => it.type === 'task' ? C.eff[it.id] || '' : it.type === 'ms' ? (C.done(it.id) ? 'reached' : 'open') : it.type === 'ext' ? it.status : '';
 /** The release an item is in: its own, or for a task its feature's; '' for none. */
-export const relKey = (C: Computed, it: Item) => it.type === 'feat' ? it.rel || '' : it.type === 'task' ? (it.rel === '-' ? '' : it.rel || C.relOf[it.id] || '') : '';
-export function flagKeys(C: Computed, it: Item): string[] {
+const relKey = (C: Computed, it: Item) => it.type === 'feat' ? it.rel || '' : it.type === 'task' ? (it.rel === '-' ? '' : it.rel || C.relOf[it.id] || '') : '';
+function flagKeys(C: Computed, it: Item): string[] {
   if (!isDated(it)) return [];
   const f = C.df[it.id] || {}, o: string[] = [];
   if (f.od || f.ls || lateHeld(C, it.id)) o.push('late');
@@ -56,7 +56,8 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'kind': return TYPES_F.findIndex(t => t[0] === it.type);
     case 'owner': return it.owner.trim().toLowerCase();
     case 'status': { const s = stKey(C, it); return s ? STATUSES.findIndex(x => x[0] === s) : null }
-    case 'startBy': case 'startedOn': return it.type === 'task' ? dn((it as unknown as Record<string, string>)[k]) : null;
+    case 'startBy': return it.type === 'task' ? dn(it.startBy) : null;
+    case 'startedOn': return it.type === 'task' ? dn(it.startedOn) : null;
     case 'due': return isDated(it) ? dn(it.due) : null;
     case 'doneOn': return it.type === 'task' || it.type === 'ext' ? dn(it.doneOn) : null;
     case 'rel': { const r = relKey(C, it); const i = r ? S.releases.findIndex(x => x.id === r) : -1; return i < 0 ? null : i }

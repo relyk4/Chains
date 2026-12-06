@@ -190,7 +190,7 @@ const RUNNING = new Set<number>();    // teams whose sync is under way: one at a
 const MANUAL = new Map<number, number>(); // team -> time of the last Sync now
 
 /** Sync one team's sprints from its board now and keep the result or the error. Throws IntError when it fails. */
-export async function syncTeam(team: number, by: Person | null, manual = false): Promise<"done" | "running" | "recent"> {
+async function syncTeam(team: number, by: Person | null, manual = false): Promise<"done" | "running" | "recent"> {
   if (RUNNING.has(team)) return "running";
   if (manual && now() - (MANUAL.get(team) ?? 0) < CFG.sync_gap) return "recent";
   RUNNING.add(team);

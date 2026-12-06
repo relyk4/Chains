@@ -47,7 +47,7 @@ const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; re
 const teamDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-grid thead th[data-date]')]);
 
 /** While a block is dragged (#189): its new days and working days, or why it can't go there. */
-export function DragHint() {
+function DragHint() {
   const pv = oooDrag.use();
   return pv ? <p className={'ooo-hint' + (pv.bad ? ' bad' : '')} id="ooo-hint" role="status">{pv.hint}</p> : null;
 }
@@ -148,7 +148,7 @@ function CapNote({ data, meId }: { data: CalData; meId: number }) {
 }
 
 /** "1 Holiday day" / "2 Holiday days". */
-export const holDays = (n: number) => `${n} Holiday ${n === 1 ? 'day' : 'days'}`;
+const holDays = (n: number) => `${n} Holiday ${n === 1 ? 'day' : 'days'}`;
 const byDay = (d: string) => short(d).replace(/^(\w+) 0?/, '$1 ');
 
 /** From 1 November (#149, #208): "1 Holiday day left, use by Dec 31", and for a PM or admin, who on the team still has

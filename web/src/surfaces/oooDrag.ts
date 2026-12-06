@@ -16,7 +16,7 @@ import { addMonth, dayRange } from './Ooo';
 
 /** The preview while a block is dragged: the entry at its new days (`o`, drawn even in a month it wasn't loaded
  * for, after the drag turned the month), the hint, and whether it may not go there. */
-export interface BlockDrag { id: number; start: string; end: string; days: DaySpec[]; hint: string; bad: boolean; o: OooEntry }
+interface BlockDrag { id: number; start: string; end: string; days: DaySpec[]; hint: string; bad: boolean; o: OooEntry }
 export const oooDrag = cell<BlockDrag | null>(null);
 
 /** The entries a view draws for `ooo` (one person's or everyone's): the dragged one at its new days, added when the
@@ -30,7 +30,7 @@ export function withDrag(ooo: OooEntry[], pv: BlockDrag | null, person?: number)
 
 type Edge = 'move' | 'start' | 'end';
 /** The day under a point, and -1 / 1 when the point is before the first or after the last visible day. */
-export type DayAt = (x: number, y: number) => { day: string; past: -1 | 0 | 1 } | null;
+type DayAt = (x: number, y: number) => { day: string; past: -1 | 0 | 1 } | null;
 
 const DRAG_PX = 6, TURN_MS = 700;
 

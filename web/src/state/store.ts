@@ -12,6 +12,7 @@ import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx } from '../model/types';
 import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanMeta } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
+import { VIEW_KEYS } from '../../../shared/plan';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
@@ -149,7 +150,7 @@ export function soft(fn: (S: Plan) => void) {
   clearTimeout(softT); softT = setTimeout(() => commit(), 180);
 }
 
-/** Plan fields that are view state (VIEW_KEYS in server/config.ts, each item's collapsed): saved, but not in Undo, and the
+/** Plan fields that are view state (VIEW_KEYS in shared/plan.ts, each item's collapsed): saved, but not in Undo, and the
  * server keeps such a save without a new rev, so browsing never causes conflicts. */
 export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit(state.plan.S, state.v, { savePlan: true }) }
 /** View-only state. Never in Undo; saved with the plan only where S keeps it (S.view). */
@@ -203,8 +204,9 @@ function fltLoad(id: string): Flt {
 
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
 const tmFmt = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-export const dtFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + tmFmt(ts);
-export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }) };
+const mdFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
+export const dtFmt = (ts: number) => mdFmt(ts) + ' ' + tmFmt(ts);
+export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : mdFmt(ts) };
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
 
 let lastSaved = '', saveT: Timer, savingP: Promise<void> | null = null, conflicted = false, goneId: string | null = null;
@@ -298,15 +300,13 @@ export async function openPlan(id: string) {
 /** The save line for a version loaded from the server: when it was saved, and by whom in its tooltip. */
 function savedSay(p: PlanMeta): SaveLine {
   const today = (ts: number) => new Date(ts * 1000).toDateString() === new Date().toDateString();
-  return { text: p.updated ? 'Saved ' + (today(p.updated) ? tmFmt(p.updated) : new Date(p.updated * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })) : '', cls: 'ok', tip: 'Saved ' + (p.updated ? dtFmt(p.updated) : '') + (p.updated_by ? ' by ' + p.updated_by : '') };
+  return { text: p.updated ? 'Saved ' + (today(p.updated) ? tmFmt(p.updated) : mdFmt(p.updated)) : '', cls: 'ok', tip: 'Saved ' + (p.updated ? dtFmt(p.updated) : '') + (p.updated_by ? ' by ' + p.updated_by : '') };
 }
 
 // ------------------------------------------------------------------ other people's saves (#56, store.js poll)
 // While the tab is visible the page checks every POLL_MS, and at once when it becomes visible again. The check is the
 // plan list, which carries each plan's rev but no plan data; the open plan is fetched only when its rev moved.
 export const POLL_MS = 10000;
-// Kept as they are on this page when someone else's version loads: the server's VIEW_KEYS, plus each item's collapsed.
-const VIEW_KEYS = ['view', 'relOpen', 'msCollapsed', 'extCollapsed', 'relCollapsed', 'tl', 'sample'] as const;
 // pollP: the check running, if any. behind: the server has a newer rev that waits until the user is done editing.
 let pollT: Timer | undefined, pollP: Promise<void> | null = null, behind = false;
 // The server unreachable shows in the save line; anything else (a bad plan from the server, a bug) is said once until a check succeeds.
@@ -353,8 +353,10 @@ function pullIn(p: PlanDoc) {
   const mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
   if (!n.title) n.title = p.name;
   // lastSaved is their version as stored, so view state that differs here is saved back as a view-only save.
-  const theirs = JSON.stringify(n), nr = n as unknown as Record<string, unknown>, mr = mine as unknown as Record<string, unknown>;
-  for (const k of VIEW_KEYS) { if (k in mine) nr[k] = mr[k]; else delete nr[k] }
+  const theirs = JSON.stringify(n);
+  // Kept as they are on this page: the view state in the plan (each item's collapsed is restored below).
+  const keep = <K extends (typeof VIEW_KEYS)[number]>(k: K) => { if (k in mine) n[k] = mine[k]; else Reflect.deleteProperty(n, k) };
+  for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
   lastSaved = theirs; hist = []; behind = false;

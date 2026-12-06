@@ -21,7 +21,7 @@ export const KEY = {
 /** A tooltip with its key: "Undo (Ctrl+Z)", "Undo (⌘Z)". */
 export const withKey = (tip: string, k: keyof typeof KEY) => `${tip} (${KEY[k]})`;
 
-export type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Calendar' | 'Poker';
+type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Calendar' | 'Poker';
 /** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys; each goes through kl(). */
 export const SHEET: [Group, [string, string][]][] = [
   ['General', [

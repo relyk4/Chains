@@ -47,7 +47,7 @@ export function setDefaultAllowance(con: Database, me: Person, n: number, ts: nu
 /** Whether a worked federal holiday goes back in the bank (#222): never ("off"), whenever someone marks it ("any",
  * #208's rule and what a server that never chose keeps), or only once the date has passed and the person had no time
  * off that day ("after": a full day worked). */
-export type Banking = "off" | "any" | "after";
+type Banking = "off" | "any" | "after";
 export const BANKINGS: readonly Banking[] = ["off", "any", "after"];
 const BANKING_KEY = "holiday_banking";
 
@@ -77,13 +77,13 @@ function otherIn(con: Database, person: number, year: number, skip = 0): number 
 /** A federal holiday in someone's bank: booked, or worked (who marked it and when). */
 interface FedDay { date: string; name: string; worked: { by: string; at: number } | null }
 /** A person's bank in a year: `size` = federal + floating; `used` = federal booked + Holiday on other days. */
-export interface Bank { person_id: number; name: string; year: number; federal: FedDay[]; floating: number; own: boolean; size: number; federal_used: number; other_used: number; used: number; left: number }
+interface Bank { person_id: number; name: string; year: number; federal: FedDay[]; floating: number; own: boolean; size: number; federal_used: number; other_used: number; used: number; left: number }
 
 /** `p`'s Holiday bank in `year`; `skip`: an entry whose days don't count (one being changed). */
 export function bank(con: Database, p: Person, year: number, skip = 0): Bank {
   const worked = new Map((con.query("SELECT w.day, w.ts, b.name, b.proxy_name, b.login FROM holiday_worked w LEFT JOIN people b ON b.id=w.by WHERE w.person_id=? AND w.day LIKE ?")
     .all(p.id, `${year}-%`) as { day: string; ts: number; name: string | null; proxy_name: string | null; login: string | null }[])
-    .map(r => [r.day, { by: r.login ? display(r as unknown as Person) : "", at: r.ts }]));
+    .map(r => [r.day, { by: r.login ? display({ ...r, login: r.login }) : "", at: r.ts }]));
   const fed = federal(con, year).map(h => ({ ...h, worked: worked.get(h.date) ?? null }));
   // With banking off (#222) a worked mark stays, but the day isn't back in the bank: every federal date counts.
   const off = banking(con) === "off";

@@ -25,7 +25,7 @@ interface TeamRow { id: number; name: string; created: number; ext_id: string | 
 
 /** The name shown for a person: the one set in People & teams, else --users', else the proxy's (--name-header), else
  * the sign-in id. */
-export const display = (p: Person) => p.name || CFG.users.get(lower(p.login)) || p.proxy_name || p.login;
+export const display = (p: Pick<Person, "login"> & { name: string | null; proxy_name: string | null }) => p.name || CFG.users.get(lower(p.login)) || p.proxy_name || p.login;
 /** SQL ordering people by name, roughly as shown (--users isn't in the database). */
 export const BY_NAME = "COALESCE(NULLIF(name,''), NULLIF(proxy_name,''), login) COLLATE NOCASE";
 

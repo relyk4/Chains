@@ -18,7 +18,7 @@ import { relLeft, relLeftShort } from '../state/releases';
 import { Timeline, tlLayout } from './Timeline';
 
 /** The view fields the map's layout reads: MapView memoizes layoutMap() on them. */
-export type MapV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'critOn' | 'linesOn' | 'tagsOn' | 'mapZ' | 'msel'>;
+type MapV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'critOn' | 'linesOn' | 'tagsOn' | 'mapZ' | 'msel'>;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
 export interface GeoLine { l: Link; n: Item; draw: (nz?: Nudge) => [Route, string, Pt[]]; R: Route; tg: ((p: Pt[]) => [number, number]) | null; th: (() => HTMLElement) | null; i: number }

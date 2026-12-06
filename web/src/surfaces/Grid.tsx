@@ -72,8 +72,8 @@ function NameEdge({ w, W }: { w: number; W: number }) {
 }
 const canEdit = (it: Item | undefined, k: string) => !!(it && GEDIT[it.type]?.includes(k));
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
-type Fld = Record<string, string>;
-const fld = (it: Item) => it as unknown as Fld;
+// Reads and writes an item's text fields by column id.
+const fld = (it: Item) => it as Item & Record<string, string>;
 
 const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); return C.refC.get(t) || C.refK.get(t) || null };
 // The shown ID, unless typing it back would not find this item (duplicate key, or a key that reads as an outline number).
@@ -83,7 +83,7 @@ const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id
 const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item) {
-  if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Fld)[it.status];
+  if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status];
   if (it.type === 'ms') return C.done(it.id) ? 'Reached' : 'Open';
   if (it.type === 'ext') return XSL[it.status];
   return '';
