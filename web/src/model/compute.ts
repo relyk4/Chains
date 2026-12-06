@@ -133,13 +133,18 @@ function calc(S: Plan, C: Computed) {
 /** The selection after a recalc: ids that no longer exist are dropped. */
 interface Recalced { C: Computed; sel: string | null; selRel: string | null; relPage: string | null; relHide: string | null }
 /** compute, relStats, calc, then the filter and "Hide the rest" sets. Returns C and the view state it corrected. */
-export function recalc(S: Plan, v: ViewCtx): Recalced {
- const C = compute(S); C.rel = relStats(S, C); calc(S, C);
- const sel = v.sel && !C.map[v.sel] ? null : v.sel;
+export function recalc(S: Plan, v: ViewCtx): Recalced { return viewCalc(S, planCalc(S), v) }
+/** The part of recalc() that depends only on the plan: rerun after every plan edit. */
+export function planCalc(S: Plan): Computed { const C = compute(S); C.rel = relStats(S, C); calc(S, C); return C }
+/** The part of recalc() that depends on the view: a copy of C with the filter's and "Hide the rest"'s sets, so a view
+ * change reuses planCalc()'s results. */
+export function viewCalc(S: Plan, base: Computed, v: ViewCtx): Recalced {
+ const sel = v.sel && !base.map[v.sel] ? null : v.sel;
  const selRel = v.selRel && !S.releases.some(r => r.id === v.selRel) ? null : v.selRel;
  const relPage = v.relPage && !S.releases.some(r => r.id === v.relPage) ? null : v.relPage;
  const relHide = v.relHide !== selRel ? null : v.relHide;
  const ctx: ViewCtx = { ...v, sel, selRel, relPage, relHide };
+ const C: Computed = { ...base, fs: null, hr: null };
  C.fs = fltSet(S, C, ctx); C.hr = relHideSet(S, C, ctx);
  return { C, sel, selRel, relPage, relHide };
 }

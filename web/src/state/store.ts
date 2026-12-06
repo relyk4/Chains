@@ -6,7 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm, sample } from '../model/core';
-import { FST, inTop, recalc } from '../model/compute';
+import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx } from '../model/types';
@@ -83,8 +83,9 @@ const initView = (): ViewState => ({
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
 
-function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerOut) {
-  const oo = ownerOutTips(S, d), R = recalc(S, { ...v, oo, ooOn: !!d?.on && S.ownerOut !== false });
+/** C and the corrected view. With `keep`, the plan didn't change: C's plan part and the owner-out tips are reused. */
+function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerOut, keep?: { C: Computed; oo: ReadonlyMap<string, string> }) {
+  const oo = keep ? keep.oo : ownerOutTips(S, d), R = viewCalc(S, keep ? keep.C : planCalc(S), { ...v, oo, ooOn: !!d?.on && S.ownerOut !== false });
   return { plan: { S, C: R.C, oo }, v: { ...v, sel: R.sel, selRel: R.selRel, relPage: R.relPage, relHide: R.relHide } };
 }
 
@@ -101,9 +102,10 @@ export const store = {
   const S = blank(), v = initView();
   state = { ...computeAll(S, v, null), ownerOut: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, signin: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
-
-/** Recompute C from S and the view, then publish. */
-function commit(S: Plan = state.plan.S, v: ViewState = state.v) {
+/** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
+ * of C is reused; savePlan says whether S may hold anything new to save. */
+function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePlan: boolean }) {
+  const was = S.view;
   S.view = v.view;
   let nv = v;
   if (nv.sel || nv.selRel) nv = { ...nv, calOpen: false };
@@ -111,8 +113,8 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v) {
   if ((nv.sel && nv.qe !== nv.sel || nv.selRel || nv.calOpen) && nv.histOpen) nv = { ...nv, histOpen: false };
   // Quick edit's position and collapse last while it shows the same item: the next one opens placed and expanded.
   if ((nv.qePos || nv.qeMin) && (nv.qe !== state.v.qe || nv.qe !== nv.sel)) nv = { ...nv, qePos: null, qeMin: false };
-  set(computeAll(S, nv));
-  save();
+  set(computeAll(S, nv, state.ownerOut, view && state.plan));
+  if (!view) save(); else if (view.savePlan || was !== S.view) save(true);
 }
 
 // ------------------------------------------------------------------ edits
@@ -144,9 +146,9 @@ export function soft(fn: (S: Plan) => void) {
 
 /** Plan fields that are view state (VIEW_KEYS in server/config.ts, each item's collapsed): saved, but not in Undo, and the
  * server keeps such a save without a new rev, so browsing never causes conflicts. */
-export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit() }
+export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit(state.plan.S, state.v, { savePlan: true }) }
 /** View-only state. Never in Undo; saved with the plan only where S keeps it (S.view). */
-export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) })
+export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) }, { savePlan: false })
   // Highlighting a release on the Gantt opens the Gantt rows holding its tasks and what they wait on (#244).
   if (p.selRel && state.v.view === 'gantt') { const x = state.plan.C.rel.find(x => x.r.id === p.selRel); if (x) gReveal([...x.ids, ...x.need, ...x.up]) }
 }
@@ -201,11 +203,17 @@ export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s 
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
 
 let lastSaved = '', saveT: Timer, savingP: Promise<void> | null = null, conflicted = false, goneId: string | null = null;
-/** Schedules a save when S changed since the last one. */
-function save() {
+/** The save line from before 'Unsaved changes', put back when a view-only save finds nothing new. */
+let pendFrom: SaveLine | null = null;
+/** Schedules a save when S changed since the last one. view: only view fields changed, so the compare, a whole-plan
+ * stringify, waits for flush(), which runs once for a burst of changes. */
+function save(view = false) {
   const cur = state.cur; if (!cur || conflicted || goneId === cur.id) return;
-  const S = state.plan.S, s = JSON.stringify(S); if (s === lastSaved) return;
+  const S = state.plan.S;
+  if (!view && JSON.stringify(S) === lastSaved) return;
+  if (state.save.cls !== 'pend') pendFrom = state.save;
   setSave('Unsaved changes', 'pend'); clearTimeout(saveT); saveT = setTimeout(flush, 900);
+  if (view) return;
   const p = state.plans.find(p => p.id === cur.id); if (p && p.name !== S.title) set({ plans: state.plans.map(x => x === p ? { ...p, name: S.title } : x) });
 }
 /** Resolves once S is saved (or the save failed): waits for a save in flight, then saves what changed since. */
@@ -214,7 +222,7 @@ export async function flush(force?: boolean) {
   while (savingP) await savingP;
   const cur = state.cur;
   if (!cur || goneId === cur.id || (conflicted && force !== true)) return;
-  const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) return;
+  const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend' && pendFrom) set({ save: pendFrom }); return }
   conflicted = false; set({ conflict: null });
   savingP = saveNow(s, force === true);
   try { await savingP } finally { savingP = null }
