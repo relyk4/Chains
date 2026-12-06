@@ -35,8 +35,18 @@ function parseIcs(text: string): Comp {
   const cal = stack[0]!.kids;
   expect(cal.map(c => c.name)).toEqual(["VCALENDAR"]);
   const vc = cal[0]!, one = (c: Comp, n: string) => c.props.filter(p => p[0] === n);
-  for (const n of ["VERSION", "PRODID"]) expect(one(vc, n).length).toBe(1);
-  expect(one(vc, "VERSION")[0]![2]).toBe("2.0");
+  for (const n of ["VERSION", "PRODID", "METHOD", "CALSCALE"]) expect(one(vc, n).length).toBe(1);
+  expect([one(vc, "VERSION")[0]![2], one(vc, "METHOD")[0]![2], one(vc, "CALSCALE")[0]![2]]).toEqual(["2.0", "PUBLISH", "GREGORIAN"]);
+  expect(one(vc, "PRODID")[0]![2]).toMatch(/^-\/\/[^/]+\/\/[^/]+\/\/[A-Z]{2}$/);
+  // Times are UTC (Z) or name a zone the file defines (3.3.5): Outlook drops events whose TZID it can't resolve.
+  const zones = new Set(vc.kids.filter(c => c.name === "VTIMEZONE").map(c => one(c, "TZID")[0]![2]));
+  const all = [vc, ...vc.kids].flatMap(c => c.props);
+  for (const [, params] of all) { const tz = /;TZID=([^;:]+)/.exec(params); if (tz) expect(zones.has(tz[1]!)).toBe(true) }
+  // TEXT values (3.3.11): no control characters, ; and , escaped, a backslash only before \\ ; , n or N.
+  for (const [n, , v] of all.filter(p => ["SUMMARY", "DESCRIPTION", "LOCATION", "X-WR-CALNAME"].includes(p[0]))) {
+    expect(v, n).not.toMatch(/[\x00-\x08\x0a-\x1f\x7f]/);
+    expect(v.replace(/\\[\\;,nN]/g, ""), n).not.toMatch(/[\\;,]/);
+  }
   const uids = new Set<string>();
   for (const e of vc.kids) {
     expect(e.name).toBe("VEVENT");
@@ -45,13 +55,13 @@ function parseIcs(text: string): Comp {
     expect(uids.has(uid)).toBe(false);
     uids.add(uid);
     expect(one(e, "DTSTAMP")[0]![2]).toMatch(/^\d{8}T\d{6}Z$/);
+    for (const p of one(e, "LAST-MODIFIED")) expect(p[2]).toMatch(/^\d{8}T\d{6}Z$/);
+    expect(e.kids.filter(k => k.name !== "VALARM")).toEqual([]);
     const [s, z] = [one(e, "DTSTART")[0]!, one(e, "DTEND")[0]!];
     expect(s[1]).toBe(z[1]);
     expect(s[2]).toMatch(s[1] === ";VALUE=DATE" ? /^\d{8}$/ : /^\d{8}T\d{6}Z$/);
     expect(z[2]).toMatch(s[1] === ";VALUE=DATE" ? /^\d{8}$/ : /^\d{8}T\d{6}Z$/);
     expect(z[2] > s[2]).toBe(true);
-    // TEXT values escape , ; and \ (3.3.11).
-    expect(one(e, "SUMMARY")[0]![2]).not.toMatch(/(^|[^\\])[,;]/);
   }
   return vc;
 }
@@ -113,6 +123,28 @@ describe("FeedTest", () => {
     // The team's holidays in the window, once each.
     const next = holidays(+t.slice(0, 4) + 1)[0]!;
     expect(ev.filter(e => e[1] === compact(next.date) && e[0]!.startsWith("Holiday · "))).toEqual([[`Holiday · ${next.name}`, compact(next.date), compact(isoDay(dayNum(next.date)! + 1))]]);
+  });
+
+  test("awkward text is escaped and long lines fold between whole UTF-8 characters, as Outlook needs", async () => {
+    // A working Tuesday a week after Mo's entry, so it doesn't overlap it.
+    let n = dayNum(tue)! + 7;
+    while (holidays(+isoDay(n).slice(0, 4)).some(h => h.date === isoDay(n))) n += 7;
+    const day = isoDay(n), note = "Off;site, a\\b\r\nback\rlater\u0007 " + "日本語é".repeat(12);
+    await as(MO, "POST", "/api/ooo", { start: day, end: day, note, days: [{ day, type: "pto" }] });
+    const p = (await as(MO, "POST", "/api/feed")).path as string, raw = (await http(srv.port, "GET", p)).raw;
+    // Every physical line is whole UTF-8 on its own: a fold never splits a character.
+    const strict = new TextDecoder("utf-8", { fatal: true }), lines: Uint8Array[] = [];
+    for (let a = 0, i = 0; i < raw.length - 1; i++) if (raw[i] === 13 && raw[i + 1] === 10) { lines.push(raw.subarray(a, i)); a = i + 2 }
+    for (const l of lines) expect(() => strict.decode(l)).not.toThrow();
+    const vc = parseIcs(new TextDecoder().decode(raw));
+    const e = vc.kids.find(k => k.props.some(x => x[0] === "DTSTART" && x[2] === compact(day)) && k.props.some(x => x[0] === "SUMMARY" && x[2].startsWith("Mo Member")))!;
+    const get = (name: string) => e.props.find(x => x[0] === name)![2];
+    expect([get("DTSTART"), get("DTEND")]).toEqual([compact(day), compact(isoDay(n + 1))]);
+    const unesc = (v: string) => v.replace(/\\([\\;,nN])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
+    const want = "Off;site, a\\b\nback\nlater " + "日本語é".repeat(12);
+    expect(unesc(get("DESCRIPTION"))).toBe(want);
+    expect(unesc(get("SUMMARY"))).toBe(`Mo Member · PTO · ${want}`);
+    expect(new TextEncoder().encode(`SUMMARY:${get("SUMMARY")}`).length).toBeGreaterThan(150);
   });
 
   test("the feed follows team visibility", async () => {
