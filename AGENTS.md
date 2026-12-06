@@ -163,8 +163,8 @@ Closed menus and dialogs are not in the DOM (`!$('#more')`). jsdom lacks
   and views that render often select narrowly rather than taking all of
   `useView()`. (The map memoizes `layoutMap`, which runs `rowsVisible` and
   `tlLayout`, on the plan and the view fields it reads; the Grid memoizes its
-  rows; the Gantt memoizes `rowsVisible` but still runs `tlLayout` on every
-  render.)
+  rows; the Gantt memoizes `rowsVisible`, and its `Timeline` memoizes
+  `tlLayout`.)
 - **Components and functions stay under about 300 lines** once formatted at
   120 columns. Split by section into their own functions or files.
 - **One copy of a helper.** Shared ones live in `src/model/` (pure),
@@ -172,7 +172,7 @@ Closed menus and dialogs are not in the DOM (`!$('#more')`). jsdom lacks
   module that owns the concern (`static.ts`'s `isFile`, `common.ts`'s
   `pages()`). Search before writing a new one. Export only what another file
   imports.
-- **Types:** no `any` outside the `PyVal`/`norm()` boundaries; no
+- **Types:** no `any` outside the `JsonVal`/`norm()` boundaries; no
   `as unknown as`; `!` only right after a guard or for an index that is in
   range by construction. Don't add `| string` to a literal union; narrow the
   value in `norm()` instead.

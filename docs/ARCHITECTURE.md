@@ -9,8 +9,16 @@ adding checks); `docs/DESIGN.md` the look.
 
 ```
 server/                The server in TypeScript on Bun (below)
-shared/dates.ts        Plain days and working days (holidays, OOO, today in a zone), imported by server/ and web/
-shared/timeoff.ts      Time off types per day (OOO times, PTO, Holiday): an entry's days, checks, tallies (#207)
+shared/                Pure modules imported by server/ and web/ (each with a *.test.ts):
+  dates.ts             Plain days and working days (holidays, OOO, today in a zone, pay days)
+  timeoff.ts           Time off types per day (OOO times, PTO, Holiday): an entry's days, checks, tallies (#207)
+  plan.ts              Plan constants: VIEW_KEYS, MAX_SP
+  search.ts            Search's query language and matching rule (#242)
+  pto.ts               PTO as an hours balance: the year, the booking check (#210)
+  cadence.ts           Repeating sprints: a cadence's slots (#203)
+  capacity.ts          Suggested planned SP (#204)
+  ownerout.ts          Tasks whose owner is out (#200)
+  whosout.ts           Who's out in the next ten working days (#206)
 web/                   The page: React 19 + TypeScript, Radix primitives (web/ARCHITECTURE.md)
   src/model/           Pure TypeScript: the plan model, compute, link routing, import, export, live sync
   src/state/           The store, hooks, actions, sizes, sideways scrolling, the HTTP API, preferences
@@ -99,7 +107,12 @@ those semantics.
 | `plans.ts`, `diff.ts` | validation, saving, version coalescing, view-only saves; the change log |
 | `routes.ts` | the plan endpoints |
 | `http.ts`, `security.ts`, `static.ts` | the request handler, Host/Origin/CSP/limits and the admin lockout, the page's files (web/dist from disk, or embedded in the binary) |
-| `integrations/` | `http.ts` (every outside call), `common.ts`, `jira.ts`, `github.ts`, `gitlab.ts`, `registry.ts` (settings), `sync.ts` (pulls, scopes, polling), `routes.ts` |
+| `integrations/` | `http.ts` (every outside call), `common.ts`, `jira.ts`, `github.ts`, `gitlab.ts`, `jirasprints.ts` (team sprints from a Jira board), `registry.ts` (settings), `sync.ts` (pulls, scopes, polling), `routes.ts` |
+| `people.ts`, `access.ts`, `groups.ts` | people and teams, who may see and change what (`can()`), teams from sign-in groups (#212) |
+| `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
+| `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
+| `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
+| `modules.ts`, `poker.ts`, `search.ts` | modules on or off, scrum poker, `GET /api/search` (#242) |
 
 ### How the server works
 
@@ -110,14 +123,27 @@ those semantics.
 - Transactions start with `BEGIN IMMEDIATE`, which takes SQLite's write lock
   before the first read, so the `rev` a save checks is still current when it
   writes, even with a second server on the same data folder.
-- Tables:
-  - `plans(id, name, created, updated, updated_by, rev, archived, data)`:
+- Tables (every one, all made with `CREATE TABLE IF NOT EXISTS`; columns added
+  later by `initDb()` in `db.ts` are listed with them):
+  - `plans(id, name, created, updated, updated_by, rev, archived, data, team_id)`:
     `data` is the plan JSON, stored whole.
   - `versions(id, plan_id, rev, ts, user, note, nchanges, data, created)`:
     full snapshots; `created` is when the version was first written.
   - `changes(id, plan_id, rev, ts, user, item_id, item_type, item_name, field, old, new)`:
     one row per changed field.
-  - `integrations`, `int_pulls` and `int_follow`: below.
+  - `integrations`, `int_pulls`, `int_follow` and `jira_boards`: below.
+  - Team data, each below: `teams(id, name, created, ext_id, rev, grp,
+    pm_grp, source)`, `people(id, login, name, team_id, role, created, ext_id,
+    rev, proxy_name, capacity_pct, floating_allowance, last_seen, groups)`,
+    `team_changes`, `team_settings(key, value, rev)`, `ooo`,
+    `holiday_overrides`, `holiday_worked`, `feed_tokens(person_id, token,
+    created)`, `pto_ledger(id, person_id, day, kind, hours, note, by, ts)`,
+    `pto_rates(person_id, from_day, rate, by, ts)`, `pto_people(person_id,
+    joined)`, `sprints`, `capacity`, `capacity_ack`, `sprint_cadence(team_id,
+    weeks, first, pattern, first_n, ahead, updated_by, updated, rev)`,
+    `sprint_cadence_skip(team_id, start)`, `sprint_cadence_skip_slot(team_id,
+    start, end)`, `pis`, `poker_archive(id, name, created, ended, stories)`
+    and, with `--demo-users`, `demo_seed(step, ts)`.
 - **Request checks** (`blocked()`, before anything is read): the `Host` must
   be an IP address, `localhost`, this machine's name or in `--allowed-hosts`
   (`*` turns the check off), else 403; this stops DNS-rebinding pages. Writes
@@ -221,7 +247,7 @@ those semantics.
   record's `rev`, and a 409 becomes a toast naming who saved first.
 - **OOO** (#103, decision 65; `server/ooo.ts`, `web/src/state/ooo.ts`,
   `surfaces/Calendar.tsx`, `surfaces/Ooo.tsx`): `ooo(id, person_id, start,
-  "end", note, kind, days, created_by, created, updated, rev)`, both ends
+  "end", note, kind, days, halves, created_by, created, updated, rev)`, both ends
   included, `YYYY-MM-DD` in the server's time zone. `days` (#207, decision
   76) is JSON, each working day's type (`ooo` with `from`/`to`, `pto`,
   `holiday`); `daysOf()` reads it through `entryDays()` in
@@ -248,7 +274,7 @@ those semantics.
   Saturday after the last) with `&year=`; it uses `pressBlock()` with its own
   `dayAt` over the day boxes.
   Since #209 (decision 78) `calPick.view` is the Calendar tab (`team`,
-  `week`, `month`, `cap`; a stored `ooo` reads as `team`). The Week view is
+  `week`, `month`, `year`, `timeoff`, `cap`; any other stored value reads as `team`). The Week view is
   `surfaces/OooWeek.tsx`: `useWeekDays()` gives the days shown (7, the work
   week, or 3 or 1 on narrow windows) from `calPick.week`; `loadOoo()` asks
   for two weeks from that Sunday. Its blocks move and resize with their own
@@ -334,9 +360,10 @@ those semantics.
   `ownerOut: false` turns the flags off.
 - **Sprints and capacity** (#105, decision 67; `server/sprints.ts`,
   `web/src/state/sprints.ts`, `surfaces/Capacity.tsx`): `sprints(id,
-  team_id, name, start, end, ext_id, board_id, created, updated, rev)` and
+  team_id, name, start, end, ext_id, board_id, created, updated, rev,
+  cadence_start, pi_id, synced)` and
   `capacity(sprint_id, person_id, planned_sp, completed_sp, ext_id,
-  updated_by, updated, rev)`, keyed on the pair. A team's sprints never
+  updated_by, updated, rev, base_sp, synced_sp)`, keyed on the pair. A team's sprints never
   share a day. `sprintTable(con, sprint)` builds the Capacity tab's table:
   the team's members (and anyone else with SP in the sprint), each with
   `oooDays()` of their days off (PTO and Holiday days, `daysOff()`) over
@@ -345,7 +372,7 @@ those semantics.
   Changes need `can(me, "team", …)` and log `KINDS.sprint` and
   `KINDS.capacity` (record id `sprint:person`). On the page,
   `state/sprints.ts` loads the list and the picked sprint's table whenever
-  `people` loads, so it is live like OOO; `calTab` picks the Calendar tab.
+  `people` loads, so it is live like OOO; `calPick.view` picks the Calendar tab.
 - **Repeating sprints** (#203, decision 83; `shared/cadence.ts`): one
   `sprint_cadence` row per team; `slotsFor()` gives the running slot and the
   next `ahead`. `fillCadence()` runs on `GET /api/sprints` and on
@@ -383,7 +410,7 @@ those semantics.
   shares that row's `ext_id` for a tracker.
 - **PIs and the Team tab's plan** (#227, decision 90; `server/pis.ts`,
   `model/plan.ts`, `state/plan.ts`, `surfaces/Plan.tsx`): `pis(id, team_id,
-  name, ext_id, ip_sprint_id, rev)` and a nullable `sprints.pi_id`. A PI's
+  name, ext_id, ip_sprint_id, created, updated, rev)` and a nullable `sprints.pi_id`. A PI's
   sprints must follow each other; one taken from another PI moves (both are
   logged as `KINDS.pi`); deleting a PI keeps its sprints. `/api/sprints`
   adds `pis` and each sprint's `pi_id`. `GET /api/pis/{id}/capacity` returns
@@ -470,7 +497,9 @@ rules for reading and changing state; this section is what each part does.
   dates, `norm()`, `sample()`), `compute.ts` (`compute`, `calc`, `recalc`,
   the filter, `rowsVisible`, `selChain`, `focusSet`), `links.ts` (map link
   routing), `items.ts` (structure edits such as `placeItem` and `del`),
-  `import.ts`, `export.ts` and `sync.ts`. It was ported from the classic
+  `import.ts`, `importPick.ts`, `export.ts`, `sync.ts`, `addAt.ts`, `gridCols.ts`,
+  `gridView.ts`, `keys.ts`, `ownerout.ts`, `plan.ts`, `poker.ts`, `search.ts`,
+  `velocity.ts` and `types.ts`. It was ported from the classic
   page's scripts and kept their function names, which the sections below use;
   `web/test/golden.test.ts` runs the frozen classic code
   (`web/test/classic/`) beside it and asserts both give the same results.
@@ -526,9 +555,15 @@ rules for reading and changing state; this section is what each part does.
                gate }],          // gate: triangle pinned to a later gate (null = auto)
   prio: [taskId, …],                         // priority order (#73), first = 1; tasks not listed are not prioritized. Separate from the
                                              // outline order (S.items); norm() keeps only existing task ids, once each; [] by default
+  sync: null | { int, scope },              // live sync: integration kind and scope; optional
+  ownerOut: false,                           // optional (#200): don't flag tasks whose owner is out; absent = flag
+  gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
   items: [{
     id, type: 'obj'|'feat'|'task'|'ms'|'ext', parent,   // ms/ext: null or an obj/feat id ("Show under", display only)
     after,                       // ms/ext only, optional (#175): on its own row, after this row id ('' = first); no parent: between objectives
+    ownerId,                     // optional (#200): the People & teams person the owner is
+    sp,                          // tasks only, optional (#157): story points, 0 to 999 in halves
+    auto,                        // import only, optional: a group the import made up
     name, key, owner, status, notes, collapsed,
     deps: [{ id, type: 'FS'|'SS'|'FF'|'SF', lag, st: 'auto'|'blocked', note,
              nudge }],           // nudge: hand offsets of the map line {x,a,b,y,s,e}, px at 100% zoom
@@ -556,8 +591,8 @@ selectors) and rewrites every reference to it.
 - **Codes**: objectives `1`, features `1.2`, tasks `1.2.3`, milestones `M1`,
   externals `X1`, from order in `S.items`. `C.code` is always the outline
   number; `C.lbl` is what every display site shows (the ticket key for
-  features and tasks when `itemIds` is `'key'`). `findRef()` looks up either
-  through `C.refC`/`C.refK`. `idk(id)` caps very long keys at 12em.
+  features and tasks when `itemIds` is `'key'`). `findRef()` (private to
+  `surfaces/Grid.tsx`) looks up either through `C.refC`/`C.refK`. `idk(id)` caps very long keys at 12em.
 - **Ticket links**: `tkUrl(it)` is `url`, else `ticketUrl` + the encoded key
   (`ref` for externals; a `ref` that is a URL is used as is). `okUrl()` passes
   only `http(s)`. Map row labels and the Grid's Ticket column link
@@ -935,17 +970,24 @@ selectors) and rewrites every reference to it.
   reports a name on several as `amb`; the dialog keeps the rows under such a
   group unticked (`Pick a feature`) until a parent is picked for them.
 - Per-viewer `LS` keys, never in plan data (prefix kept by decision 24):
-  `planner.user`, `planner.last`, `planner.flt.<planId>`, `planner.rows.<planId>`
-  (map Rows: `prio` or Breakdown), `planner.mapzoom`,
+  `planner.user`, `planner.last`, `planner.demo` (demo person picked),
+  `planner.flt.<planId>`, `planner.rows.<planId>`
+  (map Rows: `prio` or Breakdown), `planner.gcol.<planId>` (Gantt rows
+  collapsed), `planner.gviews.<planId>` / `planner.gview.<planId>` (private
+  Grid views, the last one used), `planner.mapzoom`,
   `planner.lines`, `planner.tags`, `planner.lbw`, `planner.gnw` (Grid Name
-  column), `planner.stepw`, `planner.tlh`,
+  column), `planner.gnotes` (Grid notes in full), `planner.stepw`, `planner.tlh`,
   `planner.drw` (drawer width) / `planner.hpw` (History width; dragged on
   `.drh`, applied as `--drw`/`--hpw`), `planner.theme`, `planner.edmore`,
   `planner.plansrail` / `planner.relrail` (rail sections collapsed),
-  `planner.edsec` (editor sections open),
+  `planner.edsec` (editor sections open), `planner.clickopens` (what a click
+  opens), `planner.keys` (`'0'`: single-key shortcuts off),
   `planner.namehint`, `planner.notex.<planId>` (sample note dismissed),
-  `planner.syncseen.<planId>` (last live-sync pull applied); in
-  `sessionStorage`, `planner.intadmin`. Every key is listed in
+  `planner.syncseen.<planId>` (last live-sync pull applied), and per signed-in
+  person `planner.oooview.<person>` (Calendar tab), `planner.ooohide.<person>` /
+  `planner.oooshow.<person>` (people hidden, what's shown),
+  `planner.weekmode.<person>` / `planner.weekhours.<person>` (Week view's days
+  and hours); in `sessionStorage`, `planner.intadmin`. Every key is listed in
   `state/prefs.ts`.
 - *More* > *Plan settings* (`PlanSettings.tsx`) is saved in the plan, for
   everyone; *Settings* (the gear, `Settings.tsx`) holds this browser's
