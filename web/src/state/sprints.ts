@@ -59,9 +59,10 @@ function currentSprint(list: readonly Sprint[], today: string): Sprint | undefin
 /** The team's Jira sync, asked only when integrations are on (#255), so a server without them logs no 403; null then,
  * or with no board. With Jira itself turned off the line still shows, saying so. */
 async function jiraFor(team: number): Promise<JiraSync | null> {
-  const on = await api<{ enabled: boolean }>('GET', '/api/integrations').catch(() => null);
-  if (!on?.enabled) return null;
-  return api<JiraSync>('GET', '/api/integrations/jira/sprints?team=' + team).catch(() => null);
+  try {
+    const on = await api<{ enabled: boolean }>('GET', '/api/integrations');
+    return on.enabled ? await api<JiraSync>('GET', '/api/integrations/jira/sprints?team=' + team) : null;
+  } catch (e) { toast('Couldn\'t load the Jira sprint sync: ' + (e as Error).message); return null }
 }
 
 let asked = 0;
