@@ -67,7 +67,7 @@ async function jiraFor(team: number): Promise<JiraSync | null> {
 
 let asked = 0;
 /** Load the team's sprints and the picked sprint's table; a reply to an older request is dropped. */
-export async function loadSprints(): Promise<void> {
+async function loadSprints(): Promise<void> {
   const n = ++asked, me = people.get(), { team } = calPick.get();
   if (!moduleOn(me, 'calendar')) { sprints.set(null); capTable.set(null); perPerson.set(null); jiraSync.set(null); return }
   const list = await api<Sprints>('GET', '/api/sprints' + (team === undefined || team === null ? '' : '?team=' + team));

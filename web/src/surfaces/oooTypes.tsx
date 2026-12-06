@@ -10,7 +10,7 @@ import { Ico } from '../ui/Icon';
 
 export const TYPE_NAME: Record<DayType, string> = { ooo: 'OOO', pto: 'PTO', holiday: 'Holiday' };
 /** The tag on a block: short, upper case like the mockups. PTO has none: its colour says it (#220). */
-export const TYPE_TAG: Record<Exclude<DayType, 'pto'>, string> = { ooo: 'OOO', holiday: 'HOL' };
+const TYPE_TAG: Record<Exclude<DayType, 'pto'>, string> = { ooo: 'OOO', holiday: 'HOL' };
 
 /** "2 PTO days · 1 Holiday · 2.5 h OOO" (the parts there are), or '' for none. */
 export function usesText(days: readonly DaySpec[], sep = ' · '): string {
@@ -27,7 +27,7 @@ export const hours = (h: number) => `${Math.round(h * 100) / 100} h`;
 export const dayName = (d: string) => `${DOW[weekday(dayNum(d)!)]!.slice(0, 3)} ${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 
 /** Each OOO day as "Thu Jan 14, 1:00 PM to 3:30 PM", for labels and tips. */
-export const oooTimes = (days: readonly DaySpec[]) => days.filter(d => d.type === 'ooo').map(d => `${dayName(d.day)}, ${longSpan(d.from!, d.to!)}`);
+const oooTimes = (days: readonly DaySpec[]) => days.filter(d => d.type === 'ooo').map(d => `${dayName(d.day)}, ${longSpan(d.from!, d.to!)}`);
 
 /** What a block says on hover and to a screen reader, after whose and when: its days by type, any half days (#202)
  * and any OOO times. */
@@ -36,13 +36,13 @@ export function daysLabel(days: readonly DaySpec[]): string {
   const h = days.filter(d => d.half).map(d => `${dayName(d.day)} ${HALF_NAME[d.half!]}`);
   return [u || 'no working days', ...(h.length ? [`Half-day PTO ${h.join('; ')}`] : []), ...(t.length ? [`OOO ${t.join('; ')}`] : [])].join('. ');
 }
-export const HALF_NAME: Record<Half, string> = { am: 'morning', pm: 'afternoon' };
+const HALF_NAME: Record<Half, string> = { am: 'morning', pm: 'afternoon' };
 
 /** A run drawn as one piece: whole days of one type over consecutive days, or one OOO or half PTO day. */
-export interface Run { s: number; e: number; type: DayType; from?: string; to?: string; half?: Half }
+interface Run { s: number; e: number; type: DayType; from?: string; to?: string; half?: Half }
 
 /** The runs of `days` from day number `lo` to `hi`. */
-export function runs(days: readonly DaySpec[], lo: number, hi: number): Run[] {
+function runs(days: readonly DaySpec[], lo: number, hi: number): Run[] {
   const out: Run[] = [];
   for (const d of days) {
     const n = dayNum(d.day)!;

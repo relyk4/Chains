@@ -9,7 +9,7 @@ import { LS } from './prefs';
 import { store } from './store';
 
 /** Find on map: the matching items of plan, in outline order, and the one stepped to. */
-export interface Hits { plan: string; q: string; ids: string[]; at: number }
+interface Hits { plan: string; q: string; ids: string[]; at: number }
 export const hits = cell<Hits | null>(null);
 
 /** Highlight every match in the open plan's views, open the rows that hold them, and go to the first. */

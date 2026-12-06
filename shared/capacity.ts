@@ -2,7 +2,7 @@
 // sprint (less their days off) and their default capacity. Shared by the server (the rate) and the page (the numbers).
 
 /** One person in an ended sprint: completed SP (null: not entered), their available days and capacity %. */
-export interface DoneRow { completed_sp: number | null; days: number; capacity_pct: number }
+interface DoneRow { completed_sp: number | null; days: number; capacity_pct: number }
 
 /** SP completed per available person-day at full capacity over `rows` (people with completed SP entered); null when
  * there is nothing to go on. */

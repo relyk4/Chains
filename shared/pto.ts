@@ -8,7 +8,7 @@
 // out and the rest, negative too, is next year's starting balance (the server records both once). Pure functions.
 import { dayNum, isoDay, payDays } from "./dates";
 
-export const PTO_DAY_HOURS = 8;
+const PTO_DAY_HOURS = 8;
 export const DEFAULT_RATE = 6.67;
 export const DEFAULT_CARRY = 80;
 
@@ -55,7 +55,7 @@ export const fmtH = (n: number) => `${r2(n)} h`;
 const md = (d: string) => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 
 /** The rate on day `d`: the person's own from then, else the team's default from then. */
-export function rateOn(inp: Pick<PtoInput, "rates" | "own">, d: string): { rate: number; custom: boolean } {
+function rateOn(inp: Pick<PtoInput, "rates" | "own">, d: string): { rate: number; custom: boolean } {
   const at = (l: readonly RateFrom[]) => [...l].filter(x => x.from <= d).sort((a, b) => (a.from < b.from ? -1 : 1)).at(-1);
   const own = at(inp.own);
   if (own && own.rate !== null) return { rate: own.rate, custom: true };

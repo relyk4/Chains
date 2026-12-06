@@ -67,7 +67,7 @@ async function syncNow() {
     syncRun(st, true);
   } catch (e) {
     const err = e as ApiError;
-    if (err.body?.int && err.status !== 429) last.set(err.body as unknown as SyncState);
+    if (err.body?.int && err.status !== 429) last.set(err.body as SyncState);
     toast(err.status === 429 ? err.message : 'Sync failed: ' + err.message);
   }
 }

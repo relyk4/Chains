@@ -7,7 +7,7 @@ import { editOoo, type CalData, type CalPerson, type OooEntry } from '../state/o
 import { toast } from '../state/store';
 import type { Form } from './Ooo';
 
-export const STEP = 15;
+const STEP = 15;
 
 /** An OOO block on one day: its entry, day, times and its column among the overlapping ones. */
 export interface Block { o: OooEntry; d: DaySpec; a: number; b: number; col: number; cols: number }

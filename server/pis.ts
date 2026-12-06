@@ -29,7 +29,7 @@ const piSprints = (con: Database, pi: number) => con.query("SELECT * FROM sprint
 
 /** A PI as the API sends it: its sprints in date order, the IP sprint (null when none of them is), and its first and
  * last day and working days (null with no sprints). */
-export function piJson(con: Database, p: PiRow): Dict {
+function piJson(con: Database, p: PiRow): Dict {
   const ss = piSprints(con, p.id), start = ss[0]?.start ?? null, end = ss.length ? ss.reduce((m, s) => (s.end > m ? s.end : m), ss[0]!.end) : null;
   return { id: p.id, team_id: p.team_id, name: p.name, ext_id: p.ext_id, rev: p.rev, sprint_ids: ss.map(s => s.id),
     ip_sprint_id: ss.some(s => s.id === p.ip_sprint_id) ? p.ip_sprint_id : null, start, end,

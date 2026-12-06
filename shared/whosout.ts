@@ -3,7 +3,7 @@
 import { dayNum, isoDay, weekday } from "./dates";
 
 /** How many working days ahead "the next two weeks" are. */
-export const WINDOW_DAYS = 10;
+const WINDOW_DAYS = 10;
 
 /** The next `n` working days from `today` on (today included when it is one): weekdays not in `hol`. */
 export function workWindow(today: string, hol: ReadonlySet<string>, n = WINDOW_DAYS): string[] {

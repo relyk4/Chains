@@ -15,13 +15,13 @@ export interface Cadence {
   /** How many sprints that haven't started to keep made ahead. */
   ahead: number;
 }
-export interface Slot { name: string; start: string; end: string }
+interface Slot { name: string; start: string; end: string }
 
 export const CADENCE_WEEKS = [1, 2, 3, 4] as const;
 export const MAX_AHEAD = 6;
 
 /** The name of sprint number n. */
-export const slotName = (pattern: string, n: number) => pattern.replaceAll("{n}", String(n));
+const slotName = (pattern: string, n: number) => pattern.replaceAll("{n}", String(n));
 
 /** Sprint k's days: from first + k × weeks, to the last weekday before sprint k+1 (the day before when that is one). */
 export function slotAt(c: Cadence, k: number): Slot {

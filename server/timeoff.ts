@@ -29,13 +29,13 @@ CREATE TABLE IF NOT EXISTS pto_rates(person_id INTEGER NOT NULL REFERENCES peopl
 CREATE TABLE IF NOT EXISTS pto_people(person_id INTEGER PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE, joined TEXT);
 `;
 
-export interface PtoSettings { rates: RateFrom[]; carry: number; start: string }
+interface PtoSettings { rates: RateFrom[]; carry: number; start: string }
 const key = (team: number | null) => `pto.${team ?? "none"}`;
 const MAX_HOURS = 10_000;
 const hoursOk = (v: unknown, min = -MAX_HOURS): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= MAX_HOURS && Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
 
 /** A team's PTO settings; the first read records them, so the year tracking starts in stays put. */
-export function settingsOf(con: Database, team: number | null): PtoSettings {
+function settingsOf(con: Database, team: number | null): PtoSettings {
   const r = con.query("SELECT value FROM team_settings WHERE key=?").get(key(team)) as { value: string } | null;
   if (r) { const s = JSON.parse(r.value) as Partial<PtoSettings>; return { rates: s.rates ?? [], carry: s.carry ?? DEFAULT_CARRY, start: s.start ?? `${today(CFG.timezone).slice(0, 4)}-01-01` } }
   const s: PtoSettings = { rates: [], carry: DEFAULT_CARRY, start: `${today(CFG.timezone).slice(0, 4)}-01-01` };
@@ -50,7 +50,7 @@ const rateNow = (s: PtoSettings, d: string) => [...s.rates].filter(x => x.from <
 const joinedOf = (con: Database, pid: number) => (con.query("SELECT joined FROM pto_people WHERE person_id=?").get(pid) as { joined: string | null } | null)?.joined ?? null;
 
 /** Everything ptoYear() needs for `p` in `year`. `skip`: an OOO entry to leave out. */
-export function inputFor(con: Database, p: Person, year: number, day = today(CFG.timezone)): PtoInput {
+function inputFor(con: Database, p: Person, year: number, day = today(CFG.timezone)): PtoInput {
   const s = settingsOf(con, p.team_id), y0 = `${year}-01-01`, y1 = `${year}-12-31`;
   const rows = con.query('SELECT * FROM ooo WHERE person_id=? AND start<=? AND "end">=? ORDER BY start').all(p.id, y1, y0) as OooRow[];
   const pto = rows.map(r => { const ds = daysOf(con, r).filter(d => d.type === "pto"); return { id: r.id, start: r.start, end: r.end, note: r.note, days: ds.map(d => d.day), half: ds.filter(d => d.half).map(d => d.day) } })
@@ -82,7 +82,7 @@ function closeYear(con: Database, p: Person, y: number, day: string, ts: number)
  * has a starting entry (a starting balance or a carryover) or the person joined that year, so a year nobody entered
  * isn't fixed from accrual alone; a later year waits for it. A starting balance HR entered for the next Jan 1 wins,
  * and nothing is recorded for that year. */
-export function closeYears(con: Database, p: Person, day = today(CFG.timezone)): void {
+function closeYears(con: Database, p: Person, day = today(CFG.timezone)): void {
   const joined = joinedOf(con, p.id), ts = now();
   for (let y = firstYear(con, p); y < +day.slice(0, 4); y++) {
     if (ledgerHas(con, p.id, `${y + 1}-01-01`, "'carry', 'start'")) continue;

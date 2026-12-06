@@ -20,9 +20,9 @@ import { COMMANDS, goCalendar } from './commands';
 /** One row. run(true): Ctrl/Cmd+Enter. keep: picking leaves the dialog open (a suggestion, Show all). */
 export interface Opt { key: string; icon: ReactNode; code?: string; name: string; sub?: string; st?: string; kbd?: string; snip?: string; label: string; keep?: boolean; run: () => void }
 export interface Group { key: string; title: string; total: number; rows: Opt[]; more?: Opt; note?: string }
-export const CAP = 8;
+const CAP = 8;
 
-export const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
+const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
 const ico = (n: string) => <span className="qf-ic"><Ico n={n} /></span>;
 const TYPE_WORD: Record<string, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External', rel: 'Release' };
 
@@ -37,7 +37,7 @@ function whenShown(sel: string, tries = 60) {
 function openCal(f: () => void) { if (!store.get().v.calendar) goCalendar(); f() }
 
 /** The last token is a filter being typed (owner:jo): its key and what's typed so far. */
-export function typingFilter(q: string): { key: string; val: string; at: number } | null {
+function typingFilter(q: string): { key: string; val: string; at: number } | null {
   const m = /(\w+):("?)([^"\s]*)$/.exec(q);
   return m && (FILTER_KEYS as readonly string[]).includes(m[1]!.toLowerCase()) ? { key: m[1]!.toLowerCase(), val: m[3]!.toLowerCase(), at: m.index } : null;
 }
@@ -76,7 +76,7 @@ function planOpts(hs: PlanHit[], ctx: Ctx): Opt[] {
 }
 
 /** Open another plan, then the item in it. */
-export function openIn(plan: string, kind: 'item' | 'rel', id: string) {
+function openIn(plan: string, kind: 'item' | 'rel', id: string) {
   void openPlan(plan).then(ok => { if (!ok) return; if (kind === 'rel') { openRel(id); setView({ selRel: id }) } else go(id) });
 }
 
@@ -98,10 +98,10 @@ function remoteGroups(ctx: Ctx): Group[] {
   }), ctx));
   return out;
 }
-export function openPerson(id: number, team: number | null) {
+function openPerson(id: number, team: number | null) {
   openCal(() => { if (team !== null && people.get()?.me.role === 'admin') showCal({ team }); showView('team'); whenShown(`tr[data-person="${id}"]`) });
 }
-export function openSprint(kind: 'sprint' | 'pi', id: number) {
+function openSprint(kind: 'sprint' | 'pi', id: number) {
   openCal(() => { showPlan(kind === 'pi' ? { zoom: 'pi', pi: id } : { zoom: 'sprint', sprint: id }); showView('team') });
 }
 

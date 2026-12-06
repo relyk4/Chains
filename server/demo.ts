@@ -22,7 +22,7 @@ interface DemoPerson { id: string; name: string; role: DemoRole; team: string | 
 export const DEMO_TEAM = "Data platform";
 /** The sample team's group and PM group, mapped to it by the "groups" seed step (the team stays managed in Chains
  * until an admin switches it to follow the group). */
-export const DEMO_GROUP = "/teams/data-platform", DEMO_PM_GROUP = "/teams/data-platform/pms";
+const DEMO_GROUP = "/teams/data-platform", DEMO_PM_GROUP = "/teams/data-platform/pms";
 
 export const DEMO_PEOPLE: readonly DemoPerson[] = [
   { id: "ada@demo.example", name: "Ada Admin", role: "admin", team: DEMO_TEAM, groups: [DEMO_GROUP] },

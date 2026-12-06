@@ -26,7 +26,7 @@ export function parseGroups(raw: string): string[] {
 }
 
 /** The stored groups of a person, as their last sign-in sent them. */
-export const storedGroups = (p: Person): string[] => {
+const storedGroups = (p: Person): string[] => {
   if (!p.groups) return [];
   const v = loads(p.groups);
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
@@ -38,17 +38,17 @@ export const groupsOn = () => CFG.groups_header !== "";
 
 const INACTIVE = "people.inactive_days", MAPPED = "people.mapped_only";
 
-export interface ListSettings { inactive_days: number; mapped_only: boolean }
+interface ListSettings { inactive_days: number; mapped_only: boolean }
 
 export const setting = (con: Database, key: string) => (con.query("SELECT value FROM team_settings WHERE key=?").get(key) as { value: string } | null)?.value;
 
-export function listSettings(con: Database): ListSettings {
+function listSettings(con: Database): ListSettings {
   const days = Number(setting(con, INACTIVE) ?? 0);
   return { inactive_days: Number.isInteger(days) && days > 0 ? days : 0, mapped_only: setting(con, MAPPED) === "1" };
 }
 
 /** Every group mapped to a team, in either mode: "in a mapped group" means one an admin has named. */
-export function mappedGroups(con: Database): Set<string> {
+function mappedGroups(con: Database): Set<string> {
   const rows = con.query("SELECT grp, pm_grp FROM teams").all() as { grp: string | null; pm_grp: string | null }[];
   return new Set(rows.flatMap(r => [r.grp, r.pm_grp]).filter((g): g is string => !!g));
 }

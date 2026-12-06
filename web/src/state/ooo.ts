@@ -38,8 +38,8 @@ export interface CalData { team_id: number | null; today: string; tz: string; fr
 
 /** The Calendar's tabs (#209): Team, a person-by-day grid; Week, hours down the side; Month, weeks as rows like Google
  * Calendar's (#191); Year, twelve small months (#223); Time off, PTO hours and Holiday banks (#210); and Capacity (#105). */
-export type CalView = 'team' | 'week' | 'month' | 'year' | 'timeoff' | 'cap';
-export const CAL_VIEWS: readonly CalView[] = ['team', 'week', 'month', 'year', 'timeoff', 'cap'];
+type CalView = 'team' | 'week' | 'month' | 'year' | 'timeoff' | 'cap';
+const CAL_VIEWS: readonly CalView[] = ['team', 'week', 'month', 'year', 'timeoff', 'cap'];
 /** The month shown (YYYY-MM; '' until the server says what today is), the Week view's first day shown (YYYY-MM-DD;
  * '' for the week of the month's first day, or today's in this month), the tab, and, for an admin, the team picked;
  * undefined: their own. span: the PI or sprint the Team tab plans (#227), loaded instead of the month. */
@@ -58,7 +58,7 @@ let asked = 0, serverToday = '';
 /** The Sunday on or before day `d`. */
 export const sundayOf = (d: string) => { const n = dayNum(d)!; return isoDay(n - (weekday(n) + 1) % 7) };
 /** The Week view's first day: the one picked, else the Sunday of today's week in this month, else of the 1st. */
-export function weekStart(p: { month: string; week: string }, today: string): string {
+function weekStart(p: { month: string; week: string }, today: string): string {
   return p.week || sundayOf(today && today.startsWith(p.month) ? today : p.month + '-01');
 }
 

@@ -118,7 +118,7 @@ function runs(days: readonly DaySpec[]): DaySpec[][] {
 const TYPE = { pto: "PTO", holiday: "Holiday", ooo: "OOO" } as const;
 
 /** `me`'s feed: their team's time off from BACK days ago to AHEAD days on, and the team's holidays. */
-export function ics(con: Database, me: Person, day: string): string {
+function ics(con: Database, me: Person, day: string): string {
   const from = isoDay(dayNum(day)! - BACK), to = isoDay(dayNum(day)! + AHEAD);
   const ps = me.team_id === null ? [me] : con.query(`SELECT * FROM people WHERE team_id=? ORDER BY ${BY_NAME}`).all(me.team_id) as Person[];
   const names = new Map(ps.map(x => [x.id, display(x)])), ids = [...names.keys()];

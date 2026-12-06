@@ -27,7 +27,7 @@ const monthDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('
 const firstName = (p: CalPerson) => p.name.split(' ')[0] || p.name;
 const json = <T,>(k: string, d: T): T => { try { return (JSON.parse(LS.get(k) ?? 'null') as T | null) ?? d } catch { return d } };
 
-export type Show = Record<'hol' | DayType, boolean>;
+type Show = Record<'hol' | DayType, boolean>;
 type Panel = ReturnType<typeof usePanel>;
 
 /** The people panel's choices (#191), shared by Month and Year (#223): who is hidden, and whether holidays and each

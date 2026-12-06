@@ -126,7 +126,7 @@ export const okSp = (v: unknown): v is number => typeof v === 'number' && Number
 const STR = (v: unknown, n: number) => String(v ?? '').slice(0, n);
 const strs = (v: unknown, n = 200) => Array.isArray(v) ? [...new Set(v.map(x => STR(x, 200)))].slice(0, n) : [];
 /** One stored view made whole: unknown columns and values dropped, Name first. null when it isn't a view. */
-export function normView(v: any, sid: (x: unknown) => string): GridView | null {
+function normView(v: any, sid: (x: unknown) => string): GridView | null {
   if (!v || typeof v !== 'object' || !v.id) return null;
   const seen = new Set<string>(), cols: GridView['cols'] = [];
   for (const c of Array.isArray(v.cols) ? v.cols : []) {

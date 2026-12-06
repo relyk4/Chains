@@ -150,7 +150,7 @@ function intArg(opts: Opt[], o: Opt, v: string): number {
 /** argparse over argv: --flag value, --flag=value, unique prefixes, the last value of a repeated flag. */
 export function parseArgs(argv: string[], root: string): Args {
   const opts = options(root);
-  const out: Partial<Record<keyof Args | "help", unknown>> = {};
+  const args: Partial<Args> = {}, out: Partial<Record<keyof Args | "help", string | number | boolean>> = args;
   for (const o of opts) {
     if (o.kind === "help") continue;
     // argparse converts a string default with the option's type when the option isn't given; a bad env value
@@ -204,7 +204,7 @@ export function parseArgs(argv: string[], root: string): Args {
   }
   // The canonical name (utc → UTC, US/Eastern stays itself); with none, this machine's zone.
   out.timezone = new Intl.DateTimeFormat("en-US", { timeZone: tz || undefined }).resolvedOptions().timeZone;
-  return out as unknown as Args;
+  return args as Args;
 }
 
 function printHelp(opts: Opt[]): void {

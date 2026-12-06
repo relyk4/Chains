@@ -14,7 +14,7 @@ export function defaultPi<P extends PiLike>(pis: readonly P[], today: string): P
 }
 
 /** The sprint to start on: the one today falls in, else the next one, else the last. */
-export function defaultSprint<S extends SprintLike>(list: readonly S[], today: string): S | null {
+function defaultSprint<S extends SprintLike>(list: readonly S[], today: string): S | null {
   return list.find(s => s.end >= today) ?? list[list.length - 1] ?? null;
 }
 

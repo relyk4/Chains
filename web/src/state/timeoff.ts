@@ -1,7 +1,7 @@
 // The Calendar's Time off tab (#210): each person's PTO hours and Holiday bank for a year, from /api/timeoff, which
 // computes every number (shared/pto.ts) so the tab, the booking check and the CSV agree. Loaded while the tab shows;
 // any calendar change (live updates included) loads it again.
-import type { LedgerLine, PtoRow } from '../../../shared/pto';
+import type { PtoRow } from '../../../shared/pto';
 import { api } from './api';
 import { cell } from './cell';
 import { calendar, calPick } from './ooo';
@@ -20,7 +20,6 @@ export interface TimeOff {
   totals: Record<'start' | 'accrued' | 'taken' | 'balance' | 'booked' | 'projected' | 'payout' | 'carries', number> | null;
   banner: { days_left: number; people: number; payout: number } | null;
 }
-export type { LedgerLine };
 
 export const timeOff = cell<TimeOff | null>(null);
 /** The year shown; null: this year. */
