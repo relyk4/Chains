@@ -366,9 +366,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Leaving a plan field loads a version that waited for it.
 document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#gridv,#ttl')) setTimeout(poll) });
 
+// New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {
   await flush();
-  try { const p = await db.create(name || data?.title || 'Untitled plan', data || blank()); set({ plans: [p, ...state.plans] }); await openPlan(p.id); return p }
+  try { const p = await db.create(name || data?.title || 'Untitled plan', norm(data || blank()) ?? blank()); set({ plans: [p, ...state.plans] }); await openPlan(p.id); return p }
   catch (e) { toast('Could not create the plan: ' + (e as Error).message); return null }
 }
 export async function duplicatePlan() {
@@ -409,7 +410,7 @@ export async function boot() {
   let plans: PlanMeta[] = [], listed = true;
   try { plans = await db.list(false) } catch (e) { listed = false; toast('Could not load the plan list: ' + (e as Error).message) }
   if (listed && !plans.length) {
-    try { await db.create('Sample plan', sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
+    try { await db.create('Sample plan', norm(sample()) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans });
   const last = LS.get(K.last);
