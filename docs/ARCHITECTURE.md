@@ -770,6 +770,8 @@ selectors) and rewrites every reference to it.
 
 - **Grid** (`Grid.tsx`): columns `GCOLS`, editable cells per type `GEDIT`,
   spreadsheet keys; "Depends on" takes `1.2.3 SS+1, M2` (`parseDeps`).
+  Moving the selected cell and the column headers' drag and sort live in
+  `gridNav.ts`; the Add rows' new item is `addRow()` in `state/items.ts`.
   Name column width (#91, `gnW`; `null` = 320px): `--gnw` on `#gridv`, set
   from `state/sizes.ts`; drag `.gnw` in `th.nmc` (`gnEnd`), Left/Right,
   double-click reset;
