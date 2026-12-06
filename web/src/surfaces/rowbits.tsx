@@ -1,6 +1,6 @@
 // Row pieces shared by the map, Grid, Gantt and release page (map.js row helpers, core.js tkHtml and tipA).
 import type { ReactNode } from 'react';
-import { days, KIND, LBL, tkKey, tkUrl } from '../model/core';
+import { days, GLYPH, KIND, LBL, tkKey, tkUrl } from '../model/core';
 import { held, lateHeld, tasksUnder } from '../model/compute';
 import type { Computed, Item, Plan } from '../model/types';
 import { palCss, palNow } from '../styles/palette';
@@ -28,7 +28,6 @@ export function rowLbl(C: Computed, n: Item) {
   return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${ts.length} tasks done` : LBL[C.eff[n.id]!]}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${!ts && held(C, n.id) ? ', held up by blocked work' : ''}`;
 }
 
-const GLYPH: Record<string, string> = { task: 'dot', ms: 'dia', ext: 'xq' };
 /** The status glyph of a task (dot), milestone (diamond) or external (square); nothing for objectives and features.
  *  rich (the map's Work breakdown) adds the held-up marks and a tooltip. */
 export function KindGlyph({ C, n, rich }: { C: Computed; n: Item; rich?: boolean }) {

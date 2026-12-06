@@ -92,7 +92,7 @@ those semantics.
 | Module | What's there |
 |---|---|
 | `main.ts` | the command line, start-up checks (admin token, umask 077), starting `Bun.serve`, backups and the poll |
-| `config.ts` | `CFG`, constants (`VIEW_KEYS`, `MAX_BODY`), argparse-compatible flags and `PLANNER_*` defaults |
+| `config.ts` | `CFG`, constants (`MAX_BODY`; `VIEW_KEYS` and `MAX_SP` are in `shared/plan.ts`), argparse-compatible flags and `PLANNER_*` defaults |
 | `compat.ts` | semantics the API and storage contract fix: JSON formatting and key order, value printing, whitespace stripping, URL and integer parsing |
 | `db.ts` | one `bun:sqlite` connection, schema and upgrades, `tx()`, the `secrets.json` file and its migration |
 | `backups.ts` | daily copy (`VACUUM INTO`) and pruning |

@@ -40,7 +40,7 @@ const INACTIVE = "people.inactive_days", MAPPED = "people.mapped_only";
 
 export interface ListSettings { inactive_days: number; mapped_only: boolean }
 
-const setting = (con: Database, key: string) => (con.query("SELECT value FROM team_settings WHERE key=?").get(key) as { value: string } | null)?.value;
+export const setting = (con: Database, key: string) => (con.query("SELECT value FROM team_settings WHERE key=?").get(key) as { value: string } | null)?.value;
 
 export function listSettings(con: Database): ListSettings {
   const days = Number(setting(con, INACTIVE) ?? 0);

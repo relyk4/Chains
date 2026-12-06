@@ -96,7 +96,6 @@ function HistList() {
 const close = () => { setView({ histOpen: false }); document.getElementById('hist-btn')?.focus() };
 export function History() {
   const open = useView().histOpen, t = tab.use();
-  useOutsideClose(open);
   return <aside id="hp" className={'panel aux' + (open ? ' open' : '')} aria-label="History">{open ? <>
     <PanelHeader title="History" close={{ label: 'Close history', 'data-hp': 'close', onClick: close }} />
     <p className="dsay">Every save is recorded. Autosaves from one person within two minutes are grouped into one version.</p>
@@ -106,25 +105,6 @@ export function History() {
 }
 /** Esc on the page closes History first when no editor is open (sizes.js keydown). */
 export function escHistory() { const v = store.get().v; if (!v.histOpen || v.sel || v.selRel || v.calOpen) return false; close(); return true }
-
-// A click outside History closes it once that click has done its own job, unless the click opened or switched a panel
-// (wiring.js outPress). Presses in a panel, its resize edge or a dialog, a press that moved and keyboard clicks keep it.
-const inPanel = (t: Element) => !t.isConnected || !!t.closest('#dr,#hp,.drh,.ov,.lnh,.hsb');
-function useOutsideClose(open: boolean) {
-  useEffect(() => {
-    if (!open) return;
-    let press: { x: number; y: number } | null = null, timer: number | undefined;
-    const sig = () => { const v = store.get().v; return [v.sel, v.selRel, v.calOpen, v.histOpen].join() };
-    const down = (e: PointerEvent) => { press = e.button === 0 && e.isPrimary !== false && !inPanel(e.target as Element) ? { x: e.clientX, y: e.clientY } : null };
-    const click = (e: MouseEvent) => {
-      const p = press; press = null;
-      if (!p || inPanel(e.target as Element) || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 6) return;
-      const k = sig(); clearTimeout(timer); timer = window.setTimeout(() => { if (sig() === k && store.get().v.histOpen) setView({ histOpen: false }) }, 0);
-    };
-    document.addEventListener('pointerdown', down, true); document.addEventListener('click', click, true);
-    return () => { clearTimeout(timer); document.removeEventListener('pointerdown', down, true); document.removeEventListener('click', click, true) };
-  }, [open]);
-}
 
 /** Save a named version (#vdl): flush, then POST with base_rev; a 409 opens the conflict dialog. */
 export function SaveVersion() {

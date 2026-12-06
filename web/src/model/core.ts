@@ -5,6 +5,7 @@ import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX
 import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
 import { isoDay, today, ymdNum } from '../../../shared/dates';
+import { MAX_SP } from '../../../shared/plan';
 
 let uid = Date.now() % 1e6;
 export const nid = () => 'i' + (uid++).toString(36) + Math.random().toString(36).slice(2, 5);
@@ -117,8 +118,9 @@ export function blank(): Plan { const o = nid(), f = nid(), t = nid(); return { 
 function normLinks(ds: unknown): Link[] { const seen = new Set<string>(); return (Array.isArray(ds) ? ds : []).map((l: any) => typeof l === 'string' ? { id: l } : l).filter((l: any) => l && l.id && !seen.has(String(l.id)) && seen.add(String(l.id))).map((l: any) => { const o = link(String(l.id), TYPES[l.type] ? l.type : 'FS', clampLag(l.lag || 0), l.st === 'blocked' ? 'blocked' : 'auto', String(l.note ?? '')), nz = normNudge(l.nudge); if (nz) o.nudge = nz; return o }) }
 /** The task box width setting (#53) stays within TWMIN and TWMAX pixels at 100% zoom. */
 export const TWMIN = 60, TWMAX = 400;
+/** The status glyph class of a task (dot), milestone (diamond) or external (square). */
+export const GLYPH: Partial<Record<string, string>> = { task: 'dot', ms: 'dia', ext: 'xq' };
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
-export const MAX_SP = 999;
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
 // ------------------------------------------------------------------ Grid views (#187), run by norm() on `gridViews`
 const STR = (v: unknown, n: number) => String(v ?? '').slice(0, n);

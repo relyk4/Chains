@@ -6,6 +6,7 @@
 // update these rows instead of adding its own. Only behind a sign-in, like people and teams.
 import type { Database } from "bun:sqlite";
 import { dayNum, today, workdays } from "../shared/dates";
+import { MAX_SP } from "../shared/plan";
 import { can, canSee, type Person } from "./access";
 import { logTeamChange } from "./changes";
 import { CFG } from "./config";
@@ -54,7 +55,6 @@ const NOT_ALLOWED = "Only an admin or the team's PM can change sprints and story
 /** The longest a sprint may run. */
 export const MAX_DAYS = 120;
 /** The most SP one person may be given in one sprint. */
-const MAX_SP = 999;
 
 export const sprintById = (con: Database, id: number) => con.query("SELECT * FROM sprints WHERE id=?").get(id) as SprintRow | null;
 export const capRow = (con: Database, s: number, p: number) => con.query("SELECT * FROM capacity WHERE sprint_id=? AND person_id=?").get(s, p) as CapRow | null;

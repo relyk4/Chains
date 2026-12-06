@@ -91,7 +91,7 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component.
 |---|---|---|---|
 | A plan edit (AGENTS.md rule 5) | `mutate((S, C) => { … })` | one step | yes, debounced |
 | Typing in a plan field | `beginEdit()` on focus, `soft(S => { … })` on input | one step per field visit | yes |
-| View fields kept in the plan (`collapsed`, `msCollapsed`…, VIEW_KEYS in server/config.ts) | `editView((S, C) => { … })` | no | yes, no new rev |
+| View fields kept in the plan (`collapsed`, `msCollapsed`…, VIEW_KEYS in shared/plan.ts) | `editView((S, C) => { … })` | no | yes, no new rev |
 | View state | `setView({ … })` | no | no (except `S.view`) |
 | A per-browser preference | a setter in `store.ts` (`setLines`, `setTheme`, `setFlt`…) writing `prefs.ts` keys | no | localStorage |
 
@@ -102,7 +102,7 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component.
   autosave until Load or Keep; 404 stops saving; 5xx and network errors retry after 5 s. `flush()` waits for a save in
   flight; call it before anything that reads the saved plan on the server (Save version, Live sync).
 - New preferences: add the key to `K` in `prefs.ts` under `planner.` (AGENTS.md: stored names keep "planner").
-- New view-only plan fields still need `VIEW_KEYS` in the server.
+- New view-only plan fields still need `VIEW_KEYS` in `shared/plan.ts` (the page still has its own copy in `state/store.ts`).
 - Messages: `toast(text)`.
 
 ## Radix usage
