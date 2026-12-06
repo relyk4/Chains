@@ -12,6 +12,8 @@ export const exportText = (S: Plan) => JSON.stringify({ title: S.title, tl: S.tl
 /** One CSV cell. A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number
  * and a "- note" bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
 export const csvQ = (x: unknown) => { let v = String(x ?? ''); if (/^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
+/** Rows as CSV text, every cell through csvQ. */
+export const csvText = (rows: unknown[][], eol = '\n') => rows.map(r => r.map(csvQ).join(',')).join(eol);
 const tree = (C: Computed) => (C.kids.root || []).filter(x => x.type === 'obj').flatMap(o => [o, ...(C.kids[o.id] || []).filter(f => f.type === 'feat').flatMap(f => [f, ...(C.kids[f.id] || []).filter(t => t.type === 'task')])]);
 
 export function csv(S: Plan, C: Computed) {
@@ -28,7 +30,7 @@ export function csv(S: Plan, C: Computed) {
     out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status]! : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, it.notes, ...(isT ? dcols(it) : ['', '', '', '', ''])]);
   }
   for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '']);
-  return out.map(r => r.map(csvQ).join(',')).join('\n');
+  return csvText(out);
 }
 
 /** Jira download: one row per item, parents first. Issue Id numbers the rows and Parent holds the parent's Issue Id. FS
@@ -57,5 +59,5 @@ export function jiraCsv(S: Plan, C: Computed) {
     out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : n.type === 'feat' ? rn(n.rel) : '',
       ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [n.notes.trim(), m.length ? JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id]);
   }
-  return out.map(r => r.map(csvQ).join(',')).join('\r\n');
+  return csvText(out, '\r\n');
 }
