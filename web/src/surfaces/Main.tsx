@@ -129,8 +129,8 @@ function Filter({ C, v }: { C: Computed; v: ViewState }) {
   const hideSet = (k: string, show: boolean) => { const h = new Set(v.flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...v.flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
   const pick = (p: string) => setFlt({ ...v.flt, hide: p === 'done' ? ['done'] : p === 'stuck' ? ['ready', 'doing', 'done'] : [], owner: p === 'all' ? false : v.flt.owner });
   const oo = useStore(s => s.plan.oo);
-  // A Grid view other than Default filters the Grid itself (decision 101), so the status filter steps aside there.
-  const gvOwn = useGridView().own, rv = v.view === 'rel' || v.view === 'grid' && gvOwn !== 'default';
+  // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
+  const rv = v.view === 'rel' || v.view === 'grid';
   return <Pop id="flt" className="menu fl" label="Filter by status"
     trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${v.flt.hide.length + (v.flt.owner && ooOn ? 1 : 0)})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
     <p className="fh">Show tasks that are</p>

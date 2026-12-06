@@ -1054,6 +1054,11 @@ try {
     const heads = () => $$('#gridv thead th').map(th => th.dataset.col || (th.classList.contains('nmc') ? 'name' : '')).filter(Boolean).join();
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
     ok(btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default view: every column and the breakdown');
+    $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
+    ok($('#flt-btn').hidden && $('#gvf-btn').textContent.includes('Filter (1)') && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default it holds the status filter, and unticking Done hides done tasks');
+    $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
+    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
+    ok(mapFlt, 'the toolbar Filter is back on the map');
     $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle();
     ok(!heads().includes('notes') && btn().includes('Default · edited') && !$('#gv-save') && $('#gv-saveas') && $('#gv-discard'), 'unticking Notes hides the column and marks Default edited; Default can\'t be saved over, only saved as a new view');
     $('#gvc-btn').click(); await settle();
@@ -1076,7 +1081,7 @@ try {
     {const P = (await api('plans/' + pid)).data, g = P.gridViews?.[0];
       ok(g?.id === vid && g.name === 'Due soon' && !g.cols.some(c => c.k === 'notes') && g.sort[0]?.k === 'due' && !JSON.parse(w.localStorage.getItem('planner.gviews.' + pid)).length, 'Share with the plan moves the view into the plan JSON')}
     $('#gvf-btn').click(); await settle(); typeTo($('#gvf-text'), 'zz-no-such-item'); await settle(); $('#gvf-btn').click(); await settle();
-    ok($('#gvchips [data-gvchip=text]') && !$('#gridv td[data-k=name]') && btn().includes('Due soon · edited') && $('#flt-btn').hidden, 'a text filter shows as a chip and hides every row that doesn\'t match; the status filter steps aside');
+    ok($('#gvchips [data-gvchip=text]') && !$('#gridv td[data-k=name]') && btn().includes('Due soon · edited'), 'a text filter shows as a chip and hides every row that doesn\'t match');
     $('#gvchips [data-gvchip=text]').click(); await settle();
     ok(!$('#gvchips') && $$('#gridv td[data-k=name]').length > 5 && !btn().includes('edited'), 'removing the chip shows the rows again');
     $('#gvg-btn').click(); await settle(); $('#gvg-owner').click(); await settle();
@@ -1086,7 +1091,7 @@ try {
     ok($$('#gridv td[data-k=name]').length < n1 && $('#gridv tr.gh [data-gh]').getAttribute('aria-expanded') === 'false', 'a group heading collapses its rows');
     $('#gv-discard').click(); await settle();
     $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
-    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && !$('#flt-btn').hidden, 'switching to Default brings back every column, the breakdown and the status filter');
+    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').hidden && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
     $('[data-view=map]').click(); await settle()}
 
   // Item IDs: ticket keys in place of outline numbers for features and tasks
