@@ -14,6 +14,8 @@ export const K = {
   flt: (id: string) => 'planner.flt.' + id, rows: (id: string) => 'planner.rows.' + id, notex: (id: string) => 'planner.notex.' + id,
   /** Per plan: the time of the last live sync pull this browser applied. */
   syncseen: (id: string) => 'planner.syncseen.' + id,
+  /** Per plan (#187): my private Grid views (JSON) and the id of the Grid view I last used. */
+  gviews: (id: string) => 'planner.gviews.' + id, gview: (id: string) => 'planner.gview.' + id,
   /** Session only: the integrations admin token. */
   intAdmin: 'planner.intadmin',
   /** Per signed-in person (#191, #209): the Calendar tab, the people the Week and Month views hide (JSON ids) and what

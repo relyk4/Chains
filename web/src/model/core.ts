@@ -1,6 +1,7 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
 import type { Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './types';
+import { normViews } from './gridCols';
 import { PAL } from '../styles/palette';
 import { isoDay, today, ymdNum } from '../../../shared/dates';
 
@@ -136,5 +137,6 @@ export function norm(s: any): Plan | null {
  const tw = Math.round(+s.taskW), taskW = Number.isFinite(tw) && tw > 0 ? Math.min(TWMAX, Math.max(TWMIN, tw)) : null;
  const prio = [...new Set<string>((Array.isArray(s.prio) ? s.prio : []).map(sid))].filter(id => ty[id] === 'task');
  const sy = s.sync && typeof s.sync === 'object' && /^[a-z]{1,32}$/.test(String(s.sync.int || '')) ? { int: String(s.sync.int), scope: String(s.sync.scope ?? '').slice(0, 2000) } : null;
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}) };
+ const gridViews = normViews(s.gridViews, sid);
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}) };
 }

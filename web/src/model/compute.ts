@@ -179,8 +179,9 @@ function relHideSet(S: Plan, C: Computed, v: ViewCtx): Set<string> | null {
 /** Rows for the map, Grid and Gantt. With prio there are no objective or feature rows: milestones and externals in
  * their top sections, the ranked tasks in priority order, a "Not prioritized" divider, then the rest in outline order.
  * Otherwise each group's rows in groupRows() order, under their objective or feature unless it's collapsed. */
-export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean }): Row[] {
- const P = !!o?.prio, r: Row[] = [], F = C.fs, H = C.hr, ok = (n: Item) => (!F || F.has(n.id)) && (!H || H.has(n.id)), top = (n: Item) => (P || inTop(n)) && ok(n), ms = C.mss.filter(top), xs = C.exts.filter(top);
+/** The rows the map and Grid show. `keep`, when given, replaces the status filter's set (a Grid view's own filters). */
+export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean; keep?: Set<string> | null }): Row[] {
+ const P = !!o?.prio, r: Row[] = [], F = o && 'keep' in o ? o.keep : C.fs, H = C.hr, ok = (n: Item) => (!F || F.has(n.id)) && (!H || H.has(n.id)), top = (n: Item) => (P || inTop(n)) && ok(n), ms = C.mss.filter(top), xs = C.exts.filter(top);
  const grp = (g: string) => { for (const n of groupRows(C, g)) if (ok(n)) { r.push(n); if ((n.type === 'obj' || n.type === 'feat') && !n.collapsed) grp(n.id) } };
  const head = (id: string, type: HeadRow['type']): HeadRow => ({ id, type });
  if (ms.length) { r.push(head('__ms', 'msh')); if (!S.msCollapsed) r.push(...ms) }

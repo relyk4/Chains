@@ -80,6 +80,18 @@ describe("diff", () => {
     ]);
   });
 
+  test("shared Grid views: added, renamed, changed and removed, by id", () => {
+    const v = (id: string, name: string, group = "tree") => ({ id, name, cols: [{ k: "name" }], sort: [], filt: {}, group });
+    const a = plan({ gridViews: [v("g1", "Mine"), v("g2", "Due"), v("g3", "Old")] });
+    const b = plan({ gridViews: [v("g1", "Open tasks"), v("g2", "Due", "owner"), v("g4", "New")] });
+    expect(rows(a, b).map(r => r.slice(1))).toEqual([
+      ["Shared Grid view renamed", "Mine", "Open tasks"],
+      ["Shared Grid view changed", "Due", "Due"],
+      ["Shared Grid view added", "", "New"],
+      ["Shared Grid view removed", "Old", ""],
+    ]);
+  });
+
   test("dict and list values read as sorted JSON, and long text is clipped in code points", () => {
     const b = plan();
     (b.items as Dict[])[1]!.color = { b: [1, 2.5], a: "é" };

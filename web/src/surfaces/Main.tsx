@@ -5,6 +5,8 @@ import { KEY, withKey } from '../state/shortcuts';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { Gantt } from './Gantt';
 import { Grid } from './Grid';
+import { GridViewBar } from './GridViews';
+import { useGridView } from '../state/gridViews';
 import { Releases } from './Releases';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
@@ -127,7 +129,8 @@ function Filter({ C, v }: { C: Computed; v: ViewState }) {
   const hideSet = (k: string, show: boolean) => { const h = new Set(v.flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...v.flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
   const pick = (p: string) => setFlt({ ...v.flt, hide: p === 'done' ? ['done'] : p === 'stuck' ? ['ready', 'doing', 'done'] : [], owner: p === 'all' ? false : v.flt.owner });
   const oo = useStore(s => s.plan.oo);
-  const rv = v.view === 'rel';
+  // A Grid view other than Default filters the Grid itself (decision 101), so the status filter steps aside there.
+  const gvOwn = useGridView().own, rv = v.view === 'rel' || v.view === 'grid' && gvOwn !== 'default';
   return <Pop id="flt" className="menu fl" label="Filter by status"
     trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${v.flt.hide.length + (v.flt.owner && ooOn ? 1 : 0)})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
     <p className="fh">Show tasks that are</p>
@@ -217,14 +220,15 @@ function FullScreen({ on }: { on: boolean }) {
 // ------------------------------------------------------------------ main
 export function Main() {
   const { S, C } = usePlan(), v = useView(), noteX = useStore(s => s.noteX);
-  const on = fltOn(v.flt), rv = v.view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
+  const gvOwn = useGridView().own, on = fltOn(v.flt), rv = v.view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
     <div className="content">
       <Summary S={S} C={C} v={v} />
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} v={v} />
-      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks`}<button data-fp="all" onClick={() => setFlt({ ...v.flt, hide: [] })}>Clear</button></> : null}</p>
+      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || v.view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks`}<button data-fp="all" onClick={() => setFlt({ ...v.flt, hide: [] })}>Clear</button></> : null}</p>
+      {v.view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>
         <MapView hidden={v.view !== 'map'} />
