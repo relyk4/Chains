@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { ADA, demoServer, MO, NIA, PAT, type Json } from "./helpers";
 
 describe("SearchTest", () => {
-  const { as } = demoServer();
+  const { as, call } = demoServer();
   const q = (who: string, s: string, more = "") => as(who, "GET", `/api/search?q=${encodeURIComponent(s)}${more}`);
   const data = (title: string) => ({
     title,
@@ -53,6 +53,19 @@ describe("SearchTest", () => {
     expect(await names(ADA, "nia")).toEqual(["Nia Newcomer"]);
     // an item filter asks for items only
     expect(await names(ADA, "type:task member")).toEqual([]);
+  });
+
+  test("a query is capped at 200 characters and 10 words", async () => {
+    const msg = "A search can be at most 200 characters and 10 words";
+    expect(await call(MO, "GET", `/api/search?q=${"a".repeat(201)}`)).toEqual([400, { error: msg }]);
+    expect(await call(MO, "GET", `/api/search?q=${encodeURIComponent("w ".repeat(11))}`)).toEqual([400, { error: msg }]);
+    expect((await q(MO, "zq ".repeat(10))).items_total).toBe(0);
+  });
+
+  test("a renamed or edited plan is searched as it is now", async () => {
+    await as(PAT, "PATCH", `/api/plans/${a}`, { name: "Data lake" });
+    expect((await q(MO, "lake")).plans).toEqual([{ id: a, name: "Data lake" }]);
+    expect((await q(MO, "plan:lake type:task owner:jo")).items.map((x: Json) => x.plan_name)).toEqual(["Data lake"]);
   });
 
   test("an empty query finds nothing; limit caps the items but not the count", async () => {

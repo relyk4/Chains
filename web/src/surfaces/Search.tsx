@@ -1,6 +1,6 @@
 // Search (#242): the app bar's search box, the search dialog it opens (also Ctrl/Cmd+K, / and View > Find an item,
-// state/shortcuts.ts), and Find on map. The dialog lists groups (searchGroups.tsx); arrows move, Enter opens, Tab
-// goes to the next group, Ctrl/Cmd+Enter shows every match in this plan on the map, Grid or Gantt.
+// state/shortcuts.ts), and Find on map. The dialog lists groups (searchGroups.tsx); arrows move, Enter opens, Page Down
+// and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map, Grid or Gantt.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isEmpty, parseQuery } from '../../../shared/search';
 import { planPool } from '../model/search';
@@ -51,11 +51,12 @@ function useRemote(open: boolean, q: string, cur: string | null): [Remote | null
   useEffect(() => {
     if (!live) return;
     let gone = false;
+    const ac = new AbortController();
     const t = setTimeout(() => {
-      searchRemote(q, cur ?? '').then(r => { if (!gone) setSt({ q, r, err: '' }) },
+      searchRemote(q, cur ?? '', ac.signal).then(r => { if (!gone) setSt({ q, r, err: '' }) },
         (e: Error) => { if (!gone) setSt({ q, r: null, err: 'Couldn\'t search other plans: ' + e.message }) });
     }, WAIT_MS);
-    return () => { gone = true; clearTimeout(t) };
+    return () => { gone = true; clearTimeout(t); ac.abort() };
   }, [live, q, cur]);
   return live && st.q === q ? [st.r, st.err] : [null, ''];
 }
@@ -81,12 +82,14 @@ export function QuickFind() {
   const pick = (i: number) => { const x = flat[i]; if (x) x.o.run() };
   const key = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return }
+    // The list keys belong to the search field; Tab moves on to the chips and buttons as usual.
+    if (e.target !== qref.current) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (flat.length) setAt((sel + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length); return }
     if (e.key === 'Enter') { e.preventDefault(); if (e.ctrlKey || e.metaKey) onMap(); else pick(sel); return }
-    if (e.key === 'Tab') {
+    if (e.key === 'PageDown' || e.key === 'PageUp') {
       e.preventDefault(); if (!flat.length) return;
-      // The first row of the next (Shift: previous) group.
-      const gi = groups.indexOf(flat[sel]!.g), n = groups.length, step = e.shiftKey ? -1 : 1;
+      // The first row of the next (Page Up: previous) group.
+      const gi = groups.indexOf(flat[sel]!.g), n = groups.length, step = e.key === 'PageUp' ? -1 : 1;
       for (let k = 1; k <= n; k++) { const g = groups[(gi + step * k + n) % n]!, j = flat.findIndex(x => x.g === g); if (j >= 0) { setAt(j); return } }
     }
   };
@@ -101,7 +104,7 @@ export function QuickFind() {
     <div id="qf-list" className="qf-list" role="listbox" aria-label="Results" onMouseDown={e => e.preventDefault()}>
       {groups.map(g => <div key={g.key} role="group" className="qf-g" aria-labelledby={'qf-g-' + g.key}>
         <div className="qf-gh" role="presentation"><span id={'qf-g-' + g.key}>{g.total ? `${g.title} · ${g.total}` : g.title}</span>
-          {g.key === 'tp' && planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" tabIndex={-1} onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>Ctrl Enter</kbd></button> : null}</div>
+          {g.key === 'tp' && planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>Ctrl Enter</kbd></button> : null}</div>
         {g.note ? <div className="qf-none" role="presentation">{g.note}</div> : null}
         {[...g.rows, ...(g.more ? [g.more] : [])].map(o => { const i = idx++; return <div key={o.key} id={'qf-o' + i} className={'qf-o' + (i === sel ? ' on' : '') + (o === g.more ? ' qf-more' : '')} role="option" aria-selected={i === sel} aria-label={o.label}
           onClick={() => pick(i)} onMouseMove={() => { if (i !== sel) setAt(i) }}>
@@ -111,7 +114,7 @@ export function QuickFind() {
       </div>)}
       {!groups.length ? <div className="qf-none" role="presentation">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</div> : null}
     </div>
-    <p className="qf-foot"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>Tab</kbd>{' next group · '}</span><kbd>Enter</kbd>{' open · '}<span className="qf-fk"><kbd>Ctrl Enter</kbd>{' show on map · '}</span><kbd>Esc</kbd>{' close'}</p>
+    <p className="qf-foot"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' next group · '}</span><kbd>Enter</kbd>{' open · '}<span className="qf-fk"><kbd>Ctrl Enter</kbd>{' show on map · '}</span><kbd>Esc</kbd>{' close'}</p>
   </DialogShell>;
 }
 
@@ -121,13 +124,17 @@ export function SearchBox() {
     <Ico n="search" /><span className="srch-ph">Search…</span><kbd className="vkb">{KEY.find}</kbd></button></Tip>;
 }
 
-const SEL = (id: string) => `#grid :is(.b,.mk,.xk,.xb,.lr)[data-id="${id}"],#gridv td[data-id="${id}"],#ganttv :is(.tll,.tk,.tko,.tmk,.tsum)[data-id="${id}"]`;
+const SEL = (id: string) => `#grid :is(.b,.mk,.xk,.xb,.lr)[data-id="${id}"],#ganttv :is(.tll,.tk,.tko,.tmk,.tsum)[data-id="${id}"]`;
+// Grid cells take a tint rather than a ring each, so a matching row reads as one band.
+const CELL = (id: string) => `#gridv td[data-id="${id}"]`;
 /** Find on map: every match stands out and the rest dims (lists.css, while the bar is up), on the Map, Grid and Gantt;
  * ‹ › step through them, Esc or × clears it. Ids are [\w-] by norm(), so they are safe in a selector. */
 export function HitBar() {
   const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker } = useView();
   if (!h || h.plan !== cur || view === 'rel' || calendar || poker) return null;
-  const css = `${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(h.ids[h.at]!)}{outline:var(--hit-ring-at)}`;
+  const cur1 = h.ids[h.at]!;
+  const css = `${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
+    + `${h.ids.map(CELL).join(',')}{--hit-o:1;background:var(--hit-bg)}${CELL(cur1)}{background:var(--hit-bg-at)}`;
   return <><style>{css}</style><div id="hitbar" className="bulk hitbar" role="toolbar" aria-label="Matches on the map">
     <span className="bulk-n" aria-live="polite">{`${h.at + 1} of ${h.ids.length}`}</span>
     <span className="hitbar-q">{h.q}</span>

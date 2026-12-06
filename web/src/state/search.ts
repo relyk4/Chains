@@ -29,7 +29,7 @@ export function clearHits() { if (!hits.get()) return false; hits.set(null); ret
 store.subscribe(() => { const h = hits.get(); if (h && h.plan !== store.get().cur?.id) hits.set(null) });
 
 /** A pick to come back to: an item or release of a plan, a plan, a person or a sprint. */
-export interface Recent { kind: 'item' | 'rel' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string }
+export interface Recent { kind: 'item' | 'rel' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string; team?: number | null }
 const RK = 'planner.recent', MAX_RECENT = 8;
 interface Stored { picks: Recent[]; qs: string[] }
 const load = (): Stored => { try { const v = JSON.parse(LS.get(RK) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };
@@ -48,5 +48,5 @@ export interface Remote {
   items_total: number;
   people: { id: number; name: string; team_id: number | null }[];
 }
-export const searchRemote = (q: string, exclude: string, limit = 200) =>
-  api<Remote>('GET', `/api/search?q=${encodeURIComponent(q)}&exclude=${encodeURIComponent(exclude)}&limit=${limit}`);
+export const searchRemote = (q: string, exclude: string, signal: AbortSignal, limit = 200) =>
+  api<Remote>('GET', `/api/search?q=${encodeURIComponent(q)}&exclude=${encodeURIComponent(exclude)}&limit=${limit}`, undefined, undefined, signal);

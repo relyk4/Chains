@@ -16,10 +16,10 @@ let demoId: string | null = null;
 export const setDemoId = (id: string | null) => { demoId = id };
 export const user = () => signinWho ?? ((LS.get(K.user) || '').trim() || 'me');
 
-export async function api<T = Record<string, unknown>>(method: string, url: string, body?: unknown, hdr?: Record<string, string>): Promise<T> {
+export async function api<T = Record<string, unknown>>(method: string, url: string, body?: unknown, hdr?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}), ...hdr }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}), ...hdr }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal });
   } catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
   let j: Record<string, unknown> = {};
   try { j = await r.json() as Record<string, unknown> } catch { /* empty or non-JSON body */ }

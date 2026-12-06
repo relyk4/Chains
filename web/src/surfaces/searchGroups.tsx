@@ -94,7 +94,7 @@ function remoteGroups(ctx: Ctx): Group[] {
   if (r.people.length) out.push(capped('pp', 'People', r.people.map(p => {
     const team = teams.find(t => t.id === p.team_id)?.name ?? '';
     return { key: 'pp' + p.id, icon: ico('user'), name: p.name, sub: team, label: `Person ${p.name}${team ? ', ' + team : ''}`,
-      run: () => { rememberPick({ kind: 'person', id: String(p.id), name: p.name, sub: team }, ctx.q); leave(ctx.close, () => openPerson(p.id, p.team_id)) } };
+      run: () => { rememberPick({ kind: 'person', id: String(p.id), name: p.name, sub: team, team: p.team_id }, ctx.q); leave(ctx.close, () => openPerson(p.id, p.team_id)) } };
   }), ctx));
   return out;
 }
@@ -125,7 +125,7 @@ function recentGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): Group[]
     name: p.name || 'Untitled', sub: p.sub, label: `Recent: ${p.name}`,
     run: () => leave(ctx.close, () => {
       if (p.kind === 'plan') void openPlan(p.id);
-      else if (p.kind === 'person') openPerson(Number(p.id), null);
+      else if (p.kind === 'person') openPerson(Number(p.id), p.team ?? null);
       else if (p.kind === 'sprint' || p.kind === 'pi') openSprint(p.kind, Number(p.id));
       else if (p.plan && p.plan !== ctx.cur) openIn(p.plan, p.kind, p.id);
       else if (p.kind === 'rel') { openRel(p.id); setView({ selRel: p.id }) } else go(p.id);
