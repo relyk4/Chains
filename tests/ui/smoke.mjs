@@ -1686,10 +1686,18 @@ try {
       const up = []; for (let x = P.find(i => i.id === hitAt()); x?.parent; x = P.find(i => i.id === x.parent)) up.push(x.parent);
       ok(up.length && !up.some(a => gcol.includes(a)), '‹ on the Gantt opens the rows holding the match it lands on')}
     for (let b; (b = gtogs().find(b => b.getAttribute('aria-expanded') === 'false'));) {b.click(); await settle()}
-    $('[data-view=map]').click(); await settle(); $('#hit-next').click(); await settle();
+    $('[data-view=map]').click(); await settle();
+    $('#srch-box').click(); await settle(); setv($('#qf-q'), 'type:task'); await settle();
+    key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
     ok(!dlg() && $('#hitbar')?.textContent.startsWith(`1 of ${nt}`), 'Ctrl+Enter shows every match on the map with "1 of N"');
     $('#hit-next').click(); await settle();
     ok($('#hitbar').textContent.startsWith(`2 of ${nt}`), '› steps to the next match');
+    // ‹ › skip matches the view can't draw: done tasks with the Filter hiding them
+    $('#flt-btn').click(); await settle(); $('#flt [data-fs=done]').click(); await settle(); key('Escape'); await settle();
+    {const off = +($('#hit-n .hitbar-off')?.textContent.match(/(\d+) not on the map/)?.[1] || 0), seen = new Set();
+      for (let i = 0; i < nt; i++) {$('#hit-next').click(); await settle(); if ($(`#grid .b[data-id="${hitAt()}"]`)) seen.add(hitAt())}
+      ok(off > 0 && seen.size === nt - off, `with done tasks filtered out, the bar counts ${off} matches not on the map and › steps through only the ${nt - off} it draws`)}
+    $('#flt-btn').click(); await settle(); $('#flt [data-fs=done]').click(); await settle(); key('Escape'); await settle();
     back.focus(); key('Escape'); await settle();
     ok(!$('#hitbar'), 'Esc clears the matches');
     const rows = $$('#grid .lr').length; back.focus(); key('g'); key('n'); await settle();

@@ -1,7 +1,9 @@
 // Search (#242), outside the plan store: Find on map's matches (never saved, never in Undo), this browser's recent
 // picks and searches, and the server's answer for other plans and people.
 import { api } from './api';
+import { drawable } from '../model/search';
 import { cell } from './cell';
+import { gridViewNow } from './gridViews';
 import { expandTo, reveal } from './items';
 import { LS } from './prefs';
 import { store } from './store';
@@ -17,24 +19,33 @@ export function showHits(q: string, ids: string[]) {
   hits.set({ plan, q, ids, at: 0 });
   requestAnimationFrame(() => reveal(ids[0]!));
 }
-/** Steps to the next (d 1) or previous (d -1) match, opening the rows that hide it in the view showing. */
+/** The matches the view showing draws (Filter, Dated items only), collapsed rows aside. */
+const canDraw = () => { const { plan: { S, C }, v } = store.get(); return drawable(S, C, v.view, v.prioRows, gridViewNow()) };
+/** Steps to the next (d 1) or previous (d -1) match the view showing can draw, opening the rows that hide it; d 0 stays
+ * on the current one if it can be drawn. None can: nothing moves. */
 export function stepHit(d: number) {
   const h = hits.get(); if (!h) return;
-  const at = (h.at + d + h.ids.length) % h.ids.length;
-  expandTo([h.ids[at]!]);
-  hits.set({ ...h, at });
-  requestAnimationFrame(() => reveal(h.ids[at]!));
+  const ok = canDraw(), n = h.ids.length, dir = d || 1;
+  for (let k = d ? 1 : 0; k <= n; k++) {
+    const at = ((h.at + dir * k) % n + n) % n, id = h.ids[at]!;
+    if (!ok.has(id)) continue;
+    expandTo([id]);
+    if (at !== h.at) hits.set({ ...h, at });
+    requestAnimationFrame(() => reveal(id));
+    return;
+  }
 }
 /** Esc: clears Find on map. true: it was showing. */
 export function clearHits() { if (!hits.get()) return false; hits.set(null); return true }
-// Another plan opened: its items aren't the matches. Another view: open its rows that hide the current match.
+// Another plan opened: its items aren't the matches. Another view: open its rows that hide the current match, or go to
+// the next one it draws.
 let lastView = store.get().v.view;
 store.subscribe(() => {
   const s = store.get(), h = hits.get();
   if (h && h.plan !== s.cur?.id) { hits.set(null); return }
   if (s.v.view === lastView) return;
   lastView = s.v.view;
-  if (h) expandTo([h.ids[h.at]!]);
+  if (h) stepHit(0);
 });
 
 /** A pick to come back to: an item or release of a plan, a plan, a person or a sprint. */

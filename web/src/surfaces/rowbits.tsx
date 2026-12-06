@@ -1,6 +1,6 @@
 // Row pieces shared by the map, Grid, Gantt and release page (map.js row helpers, core.js tkHtml and tipA).
 import type { ReactNode } from 'react';
-import { days, dn, KIND, LBL, tkKey, tkUrl } from '../model/core';
+import { days, KIND, LBL, tkKey, tkUrl } from '../model/core';
 import { held, lateHeld, tasksUnder } from '../model/compute';
 import type { Computed, Item, Plan } from '../model/types';
 import { palCss, palNow } from '../styles/palette';
@@ -39,15 +39,6 @@ export function KindGlyph({ C, n, rich }: { C: Computed; n: Item; rich?: boolean
   return <span data-tip={`${LBL[ef]}${lh ? ', held up by overdue work' : ''}`} role="img" aria-label={`${LBL[ef]}${lh ? ', held up by overdue work' : ''}`} className={`${g} ${ef}${lh ? ' lchain' : ''}${n.type !== 'ext' && held(C, n.id) ? ' chain' : ''}`}></span>;
 }
 
-/** The dates an item shows on the timeline (a group: its tasks'). */
-export function tlDates(C: Computed, n: Item): number[] {
-  const ok = (v: number | null): v is number => v !== null;
-  if (n.type === 'task') return [n.startBy, n.startedOn, n.due, n.doneOn].map(dn).filter(ok);
-  if (n.type === 'ms') return [dn(n.due)].filter(ok);
-  if (n.type === 'ext') return [n.due, n.doneOn].map(dn).filter(ok);
-  if (n.type === 'feat' || n.type === 'obj') return tasksUnder(C, n).flatMap(t => tlDates(C, t));
-  return [];
-}
 
 
 /** core.js tkHtml: a ticket key as a link that opens in a new tab when the item has a ticket address. */

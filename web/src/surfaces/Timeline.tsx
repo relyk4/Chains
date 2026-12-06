@@ -5,7 +5,7 @@ import { Fragment, useLayoutEffect } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, MON, uLabel, uNext, uStart, ZO } from '../model/core';
 import { isoDay } from '../../../shared/dates';
-import { featsOf, idk, inTop, lvlOf, tasksUnder } from '../model/compute';
+import { featsOf, idk, inTop, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import type { Computed, HeadRow, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
@@ -13,7 +13,7 @@ import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
-import { Fcs, fcol, featDone, featLate, featRisk, KindGlyph, rowLbl, tlDates } from './rowbits';
+import { Fcs, fcol, featDone, featLate, featRisk, KindGlyph, rowLbl } from './rowbits';
 
 /** Set when the next draw should put today in the middle (a view opened, the scale changed). Whoever draws clears it. */
 export const tl = { reset: true };

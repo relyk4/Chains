@@ -181,4 +181,8 @@ body:has(#hitbar) :is(#grid :is(.b,.mk,.xk,.xb,.lr),#gridv td[data-id],#ganttv :
 /* One row at any width: the query gives way first. */
 .hitbar{flex-wrap:nowrap}
 .hitbar>*{flex:none}
+/* Matches the view can't draw (Filter, Dated items only): named in full, counted alone on a phone. */
+.hitbar-off{color:var(--mute)}
+.hitbar-off2{display:none;color:var(--mute)}
+@media(max-width:600px){.hitbar-off{display:none}.hitbar-off2{display:inline}}
 .hitbar>.hitbar-q{flex:0 1 auto;min-width:0;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
