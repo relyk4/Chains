@@ -476,22 +476,35 @@
 .to-chip{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-full);background:var(--raised);color:var(--ink);font-size:var(--t-xs);white-space:nowrap}
 .to-chip .ico{color:var(--ok)}
 .to-chip.neg{border-color:var(--late);color:var(--late)}
-/* On a phone each person becomes a block of labelled figures (the cell's data-l), so the table never scrolls sideways. */
+/* On a phone each row of a .cal-stack table becomes a block of labelled figures (the cell's data-l), so it never scrolls
+   sideways. --stack-cols sets how many figures share a line. */
 @media(max-width:600px){
-  .to-scroll{overflow:visible}
-  .to-t{min-width:0}
-  .to-t,.to-t thead,.to-t tbody,.to-t tfoot{display:block}
-  .to-t thead tr:not(.to-grp),.to-grp>.to-who,.to-t td:empty{display:none}
-  .to-grp{display:flex}
+  .to-scroll,.cap-scroll{width:auto;overflow:visible;border:0;background:none}
+  .cal-stack{min-width:0}
+  .cal-stack,.cal-stack thead,.cal-stack tbody,.cal-stack tfoot{display:block}
+  .cal-stack thead tr:not(.to-grp),.cal-stack td:empty{display:none}
+  .cal-stack tbody tr,.cal-stack tfoot tr{display:grid;grid-template-columns:repeat(var(--stack-cols,3),minmax(0,1fr));border:1px solid var(--line);border-top:0}
+  .cap-t.cal-stack tbody>tr:first-child{border-top:1px solid var(--line)}
+  .cal-stack th,.cal-stack td{border-bottom:0}
+  .cal-stack th[scope=row]{grid-column:1/-1;position:static;width:auto;border-right:0}
+  .cal-stack td{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);border-left:0;text-align:left;white-space:normal}
+  .cal-stack td[data-l]::before{content:attr(data-l);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+  .to-grp{display:flex;border:1px solid var(--line)}
+  .to-grp>.to-who{display:none}
   .to-grp>th{flex:1;text-align:left}
-  .to-t tbody tr,.to-t tfoot tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
-  .to-t th,.to-t td{border-bottom:0}
-  .to-t .to-who{grid-column:1/-1;position:static;width:auto;border-right:0}
   .to-t tbody tr.on .to-who{box-shadow:none}
   .to-t tbody tr.on{box-shadow:inset 3px 0 var(--accent)}
-  .to-t td{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);border-left:0;text-align:left;white-space:normal}
-  .to-t td[data-l]::before{content:attr(data-l);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
   .to-t .to-nt{grid-column:1/-1;align-items:center}
+  .cap-t.cal-stack{--stack-cols:2}
+  .cap-t.cal-stack :is(th,td){width:auto;height:auto;min-height:var(--ctl)}
+  .cap-t.cal-stack .cap-who{position:static;width:auto;border-right:0}
+  .cap-t.cal-stack tr.cap-open{box-shadow:inset 3px 0 var(--late)}
+  .cap-t.cal-stack tr.cap-open .cap-who{box-shadow:none}
+  .cap-t.cal-stack td.cap-av:has(.cap-flag){grid-column:1/-1;min-width:0}
+  .cap-t.cal-stack .cap-flag{flex-wrap:wrap;justify-content:flex-start}
+  .cap-t.cal-stack .cap-flag-t{align-items:flex-start}
+  .vel-pp.cal-stack,.vel-t.cal-stack{--stack-cols:3}
+  .vel-svg{min-width:0}
 }
 .om-hc{flex-basis:100%;color:var(--cal-holink);font-size:var(--t-xs)}
 .om-day:has(.om-hc){flex-wrap:wrap;align-content:flex-start}

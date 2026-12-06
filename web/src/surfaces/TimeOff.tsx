@@ -62,7 +62,7 @@ export function TimeOff() {
     </div> : null}
     <Summary data={data} />
     <div className="to-scroll">
-      <table className="to-t" id="to-table" aria-label={`Time off ${data.year}`}>
+      <table className="to-t cal-stack" id="to-table" aria-label={`Time off ${data.year}`}>
         <thead>
           <tr className="to-grp"><th rowSpan={2} scope="col" className="to-who">Person</th><th colSpan={9} scope="colgroup">PTO (hours)<InfoPop id="to-key" label="What the columns mean">
             <dl className="cal-info-t">{([['Rate', 'Hours added each pay day: the 15th and the last day of the month.'], ['Accrued', 'Pay days so far this year × the person\'s rate.'], ['Taken', `PTO days up to today × ${hpd} h.`], ['Balance', 'Orange: below zero, a warning only.'], ['Booked', 'PTO on the calendar after today.'],

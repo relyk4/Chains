@@ -130,14 +130,14 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
       <button className="btn sm quiet" id="cap-sug-x" onClick={() => setSug(false)}><Ico n="x" />Dismiss</button>
     </div> : null}
     <div className="cap-scroll">
-      <table className="cap-t" id="cap-table" aria-labelledby="cap-ttl">
+      <table className="cap-t cal-stack" id="cap-table" aria-labelledby="cap-ttl">
         <thead><tr>
           <th scope="col" className="cap-who">Person</th><th scope="col">Planned SP</th><th scope="col">OOO days</th><th scope="col">Available SP</th><th scope="col">Completed SP</th>
         </tr></thead>
         <tbody>{t.rows.map(r => <Row key={r.person_id} s={s} r={r} edit={edit} sug={sug ? suggestion(r, rate) : null} />)}</tbody>
         <tfoot><tr>
           <th scope="row" className="cap-who">Team total</th>
-          <td id="cap-total">{t.totals.planned_sp}</td><td></td><td id="cap-av-total">{t.totals.available_sp}</td><td id="cap-done-total">{t.totals.completed_sp}</td>
+          <td id="cap-total" data-l="Planned SP">{t.totals.planned_sp}</td><td></td><td id="cap-av-total" data-l="Available SP">{t.totals.available_sp}</td><td id="cap-done-total" data-l="Completed SP">{t.totals.completed_sp}</td>
         </tr></tfoot>
       </table>
     </div>
@@ -177,12 +177,12 @@ function Row({ s, r, edit, sug }: { s: Sprint; r: CapRow; edit: boolean; sug: { 
     </div>;
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
     <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <span className="cap-chip"><Ico n="flag" />Short</span> : null}</th>
-    <td>{sug && sug.sp !== r.planned_sp ? <div className="cap-plan">{field('planned_sp', 'Planned SP')}<Tip tip={sug.why}>
+    <td data-l="Planned SP">{sug && sug.sp !== r.planned_sp ? <div className="cap-plan">{field('planned_sp', 'Planned SP')}<Tip tip={sug.why}>
       <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
     </Tip></div> : field('planned_sp', 'Planned SP')}</td>
-    <td className="cap-ooo">{r.ooo_days || '–'}</td>
-    <td className="cap-av">{av}</td>
-    <td>{field('completed_sp', 'Completed SP')}</td>
+    <td className="cap-ooo" data-l="OOO days">{r.ooo_days || '–'}</td>
+    <td className="cap-av" data-l="Available SP">{av}</td>
+    <td data-l="Completed SP">{field('completed_sp', 'Completed SP')}</td>
   </tr>;
 }
 
