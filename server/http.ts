@@ -125,6 +125,8 @@ export function utf8Error(b: Uint8Array): string | null {
 
 async function readBody(req: Request): Promise<Dict> {
   const cl = req.headers.get("content-length");
+  // A chunked body has no length to cap it by: refuse it rather than read it as {}.
+  if (!cl && req.body) throw new BadValue("Content-Length required");
   let n: number;
   try {
     n = cl ? toInt(cl) : 0;

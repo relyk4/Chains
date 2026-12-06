@@ -41,6 +41,9 @@ describe("CadenceTest", () => {
       expect(ours(r)).toEqual([["Sp 40", "2031-12-15", "2031-12-26", true], ["Holiday sprint", "2031-12-29", "2032-01-09", false]]);
       // the PM sets planned SP in Sp 40: it is theirs now, and a change keeps it with its SP
       const s40 = r.sprints.find((s: Json) => s.name === "Sp 40"), row = (await as(PAT, "GET", `/api/capacity?sprint=${s40.id}`)).rows[0];
+      // saving the same planned SP changes nothing, so the sprint stays on the cadence (#280)
+      await as(PAT, "PATCH", `/api/capacity/${s40.id}/${row.person_id}`, { planned_sp: row.planned_sp, rev: row.rev });
+      expect(ours(await as(PAT, "GET", "/api/sprints"))[0]).toEqual(["Sp 40", "2031-12-15", "2031-12-26", true]);
       await as(PAT, "PATCH", `/api/capacity/${s40.id}/${row.person_id}`, { planned_sp: 12.5, rev: row.rev });
       r = await put({ pattern: "Sprint {n}" });
       expect(ours(r)).toEqual([["Sp 40", "2031-12-15", "2031-12-26", false], ["Holiday sprint", "2031-12-29", "2032-01-09", false]]);

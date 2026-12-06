@@ -293,6 +293,13 @@ describe("ServerTest", () => {
       expect(reply.split("\r\n")[0] + " ").toContain(" 400 ");
     },
 
+    async test_chunked_body_without_content_length_is_400() {
+      const reply = await rawExchange(port, "POST /api/plans HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+        + "Transfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n");
+      expect(reply.split("\r\n")[0] + " ").toContain(" 400 ");
+      expect(reply).toContain("Content-Length required");
+    },
+
     async test_security_headers() {
       const [code, , h] = await raw("GET", "/", null);
       expect(code).toBe(200);

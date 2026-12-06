@@ -185,22 +185,23 @@ export function teamArg(v: unknown, me: Person): number | null | Reply {
   return Number.isInteger(t) ? t : err(400, "team must be a team id");
 }
 
-/** Set one person's SP in a sprint and log it. `f` holds only the fields being changed. */
-export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person, f: Partial<Pick<CapRow, "planned_sp" | "base_sp" | "completed_sp" | "synced_sp" | "ext_id">>, ts: number): CapRow | null {
+/** Set one person's SP in a sprint and log it. `f` holds only the fields being changed. True when a change someone
+ * made was recorded (a new revision), false when nothing moved or only the value Jira last sent did. */
+export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person, f: Partial<Pick<CapRow, "planned_sp" | "base_sp" | "completed_sp" | "synced_sp" | "ext_id">>, ts: number): boolean {
   const was = capRow(con, s.id, p.id);
   const next = { planned_sp: was?.planned_sp ?? null, base_sp: was?.base_sp ?? null, completed_sp: was?.completed_sp ?? null, synced_sp: was?.synced_sp ?? null, ext_id: was?.ext_id ?? null, ...f };
   if (was && next.planned_sp === was.planned_sp && next.base_sp === was.base_sp && next.completed_sp === was.completed_sp && next.ext_id === was.ext_id) {
     // Only the value Jira last sent moved (#201): not a change anyone made, so no new revision or log entry.
     if (next.synced_sp !== was.synced_sp) con.query("UPDATE capacity SET synced_sp=? WHERE sprint_id=? AND person_id=?").run(next.synced_sp, s.id, p.id);
-    return capRow(con, s.id, p.id);
+    return false;
   }
-  if (!was && next.planned_sp === null && next.completed_sp === null && next.ext_id === null) return null;
+  if (!was && next.planned_sp === null && next.completed_sp === null && next.ext_id === null) return false;
   con.query(`INSERT INTO capacity(sprint_id, person_id, planned_sp, base_sp, completed_sp, synced_sp, ext_id, updated_by, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(sprint_id, person_id) DO UPDATE SET planned_sp=excluded.planned_sp, base_sp=excluded.base_sp, completed_sp=excluded.completed_sp, synced_sp=excluded.synced_sp, ext_id=excluded.ext_id,
     updated_by=excluded.updated_by, updated=excluded.updated, rev=rev+1`).run(s.id, p.id, next.planned_sp, next.base_sp, next.completed_sp, next.synced_sp, next.ext_id, me?.id ?? null, ts);
   const now_ = capRow(con, s.id, p.id)!;
   logTeamChange(con, me, "capacity", `${s.id}:${p.id}`, s.team_id, was && capRec(s, p, was), capRec(s, p, now_), ts);
-  return now_;
+  return true;
 }
 
 /** /api/sprints and /api/capacity. null for any other path. */
@@ -313,7 +314,7 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     if (Array.isArray(v)) return v;
     f.ext_id = v;
   }
-  if (setCap(con, me, s, person, f, ts) !== was) ownSprint(con, s, ts);
+  if (setCap(con, me, s, person, f, ts)) ownSprint(con, s, ts);
   const t = sprintTable(con, s) as { rows: Dict[] };
   return [t.rows.find(r => r.person_id === person.id), 200];
 }
