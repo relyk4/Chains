@@ -2,8 +2,14 @@
 // or a previous build) and this one (--new), and writes a pixel diff per state, plus a summary table. Dev-only.
 //   <reference server> --port 8730 --data <empty temp folder> &
 //   bun run server/main.ts --port 8731 --data <another empty temp folder> &
+//   <reference server> --port 8732 --data <empty temp folder> --demo-users &
+//   bun run server/main.ts --port 8733 --data <another empty temp folder> --demo-users &
 //   cd web && bun run shoot [-- --old http://127.0.0.1:8730/ --new http://127.0.0.1:8731/ --only shell,settings-gen --admin-token <the servers'>]
-// settings-int-unlocked needs both servers started with --integrations and one admin token (or PLANNER_INTEGRATIONS_ADMIN_TOKEN).
+// settings-int-unlocked needs the first two servers started with --integrations and one admin token (or
+// PLANNER_INTEGRATIONS_ADMIN_TOKEN). The team states (the Calendar's tabs, Scrum poker) run against the --demo-users pair,
+// --old-team and --new-team (8732 and 8733); pass --old-team '' to leave them out.
+// Each plan state starts on a fresh copy of the sample plan, made through the API and deleted after, so a state that
+// switches the view or adds items (view state is saved with the plan) never changes what the next one sees.
 // Output: web/.shots/<state>-<theme>-<width>-{old,new,diff}.png and web/.shots/summary.md.
 //
 // Browser: headless Chromium through playwright-core (a web/ dev dependency that downloads no browser), using
@@ -18,10 +24,47 @@ import type { Browser, Page } from 'playwright-core';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const { chromium } = createRequire(join(ROOT, 'web', 'package.json'))('playwright-core') as typeof PW;
-const { values: o } = parseArgs({ options: { old: { type: 'string', default: 'http://127.0.0.1:8730/' }, new: { type: 'string', default: 'http://127.0.0.1:8731/' }, out: { type: 'string', default: join(ROOT, 'web', '.shots') }, only: { type: 'string', default: '' }, threshold: { type: 'string', default: '0.1' }, 'admin-token': { type: 'string', default: process.env.PLANNER_INTEGRATIONS_ADMIN_TOKEN || '' } } });
+const { values: o } = parseArgs({ options: { old: { type: 'string', default: 'http://127.0.0.1:8730/' }, new: { type: 'string', default: 'http://127.0.0.1:8731/' }, 'old-team': { type: 'string', default: 'http://127.0.0.1:8732/' }, 'new-team': { type: 'string', default: 'http://127.0.0.1:8733/' }, out: { type: 'string', default: join(ROOT, 'web', '.shots') }, only: { type: 'string', default: '' }, threshold: { type: 'string', default: '0.1' }, 'admin-token': { type: 'string', default: process.env.PLANNER_INTEGRATIONS_ADMIN_TOKEN || '' } } });
 
-/** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. */
-interface State { name: string; run?: (p: Page) => Promise<void> }
+/** One API call; a failure stops the run with its status and text. `who` signs in as a demo person (--demo-users). */
+async function api<T>(url: string, path: string, method = 'GET', body?: unknown, who?: string): Promise<T> {
+  const r = await fetch(url + 'api/' + path, { method, headers: { 'Content-Type': 'application/json', 'X-User': 'Visual Test', ...(who ? { 'X-Demo-User': who } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${method} ${url}api/${path}: ${r.status} ${await r.text()}`);
+  return await r.json() as T;
+}
+type Ctx = { url: string; init: Record<string, string>; hash: string };
+/** Sets a state up on one server before its page loads (localStorage to add in `init`, the page's `hash`); returns its cleanup. */
+type Prep = (c: Ctx) => Promise<() => Promise<void>>;
+// The sample plan each server makes on its first page load, archived once so only the fresh copies show in the sidebar.
+const samples = new Map<string, Promise<{ name: string; data: unknown }>>();
+const sample = (url: string) => samples.get(url) ?? (samples.set(url, (async () => {
+  const open = async () => (await api<{ id: string; archived: boolean }[]>(url, 'plans')).find(p => !p.archived);
+  if (!await open()) { const p = await b.newPage(); await p.goto(url); await p.waitForSelector('#tal .ptx'); await p.close() }
+  const { id } = (await open())!, p = await api<{ name: string; data: unknown }>(url, 'plans/' + id);
+  await api(url, 'plans/' + id, 'PATCH', { archived: true });
+  return { name: p.name, data: p.data };
+})()), samples.get(url)!);
+const freshPlan: Prep = async c => {
+  const s = await sample(c.url), { id } = await api<{ id: string }>(c.url, 'plans', 'POST', s);
+  c.init['planner.last'] = id;
+  return async () => { await api(c.url, 'plans/' + id, 'PATCH', { archived: true }); await api(c.url, 'plans/' + id, 'DELETE') };
+};
+const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example';
+/** A Scrum poker session Pat started with three stories, Pat and Sam voted on the first; Mo (the page) joins it. */
+const poker = (revealed: boolean): Prep => async c => {
+  const { id } = await api<{ id: string }>(c.url, 'poker', 'POST', { name: 'Sprint 12 estimates' }, PAT), u = 'poker/' + id;
+  await api(c.url, u + '/stories', 'POST', { stories: [{ title: 'Sign-in page', desc: 'Email and password, with a reset link.' }, { title: 'Export the plan to CSV', desc: '' }, { title: 'Audit log', desc: '' }] }, PAT);
+  await api(c.url, u + '/join', 'POST', {}, SAM);
+  const { current: story } = await api<{ current: string }>(c.url, u, 'GET', undefined, PAT);
+  await api(c.url, u + '/vote', 'POST', { card: '5', story }, PAT); await api(c.url, u + '/vote', 'POST', { card: '8', story }, SAM);
+  if (revealed) await api(c.url, u + '/reveal', 'POST', { story }, PAT);
+  c.hash = '#poker=' + id;
+  return async () => { await api(c.url, u + '/end', 'POST', {}, PAT) };
+};
+
+/** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. `team` states
+ * run signed in as Mo on the --demo-users servers; `prep` (by default a fresh copy of the sample plan) runs first. */
+interface State { name: string; run?: (p: Page) => Promise<void>; team?: boolean; prep?: Prep }
 const settings = (k: string): State => ({ name: 'settings-' + k, run: async p => { await p.evaluate(s => { location.hash = '#settings/' + s }, k); await p.waitForSelector('#ap-' + k); if (k === 'int') await p.waitForSelector('#ap-intb .icard, #ap-intb .ilock'); await p.waitForTimeout(150) } });
 const press = (sel: string) => async (p: Page) => { await p.evaluate(s => (document.querySelector(s) as HTMLElement).click(), sel); await p.waitForTimeout(150) };
 /** A popover from the toolbar or app bar, opened by a click like the user's (it sits in view at both widths). */
@@ -88,6 +131,10 @@ const STATES: State[] = [
     await fetch(u, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-User': 'Alex' }, body: JSON.stringify({ data: sv.data, base_rev: sv.rev }) });
     document.dispatchEvent(new Event('visibilitychange'));
   }); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(400) } },
+  // Team states (--demo-users, signed in as Mo): the Calendar's tabs, and a Scrum poker round while voting and revealed.
+  ...['team', 'week', 'month', 'year', 'timeoff', 'cap'].map((k): State => ({ name: 'cal-' + k, team: true, run: async p => { await press('#cal-btn')(p); await p.waitForSelector('#calendar'); await press('#cal-tab-' + k)(p); await p.waitForSelector('#cal-p-' + k); await p.waitForTimeout(300) } })),
+  { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  { name: 'poker-revealed', team: true, prep: poker(true), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
 ];
 const CSV = 'Task name,Owner,Start,Finish,Predecessors,Status,Feature\nDesign,Ann,3/4/2027,3/14/2027,,Done,UI\nBuild,Bo,3/15/2027,4/30/2027,1,In progress,UI\nTest,Cy,5/3/2027,5/20/2027,2,,QA\n';
 const THEMES = ['light', 'dark'] as const;
@@ -98,21 +145,25 @@ const NOW = new Date('2026-12-03T15:00:00Z');
 const MASK = '#save{visibility:hidden!important}';
 
 async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: readonly [number, number]) {
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
-  await ctx.addInitScript(([t, tok]) => { localStorage.setItem('planner.user', 'Visual Test'); localStorage.setItem('planner.namehint', '1'); localStorage.setItem('planner.theme', t!); if (tok) sessionStorage.setItem('planner.intadmin', tok) }, [theme, st.name.endsWith('unlocked') ? o['admin-token'] : '']);
-  const p = await ctx.newPage(), errors: string[] = [];
-  p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()) });
-  p.on('pageerror', e => errors.push(String(e)));
-  await p.clock.setFixedTime(NOW);
-  await p.goto(url);
-  await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx');
-  await p.addStyleTag({ content: MASK });
-  await st.run?.(p);
-  await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(200);
-  const png = await p.screenshot();
-  await ctx.close();
-  return { png, errors };
+  const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}) }, hash: '' };
+  const done = await (st.prep ?? (st.team ? null : freshPlan))?.(c);
+  try {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
+    await ctx.addInitScript(([init, tok]) => { for (const [k, v] of Object.entries(init)) localStorage.setItem(k, v); if (tok) sessionStorage.setItem('planner.intadmin', tok) }, [c.init, st.name.endsWith('unlocked') ? o['admin-token'] : ''] as const);
+    const p = await ctx.newPage(), errors: string[] = [];
+    p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()) });
+    p.on('pageerror', e => errors.push(String(e)));
+    await p.clock.setFixedTime(NOW);
+    await p.goto(url + c.hash);
+    if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
+    await p.addStyleTag({ content: MASK });
+    await st.run?.(p);
+    await p.evaluate(() => document.fonts.ready);
+    await p.waitForTimeout(200);
+    const png = await p.screenshot();
+    await ctx.close();
+    return { png, errors };
+  } finally { await done?.() }
 }
 
 /** Pixel diff in a page canvas: no image libraries needed. Returns the share of pixels that differ and a diff image. */
@@ -153,10 +204,10 @@ const only = o.only ? new Set(o.only.split(',')) : null, limit = +o.threshold / 
 const rows: string[] = ['| State | Theme | Width | Diff pixels | Diff % | Sub-pixel shifts | Result | Console |', '|---|---|---|---|---|---|---|---|'];
 let bad = 0;
 for (const st of STATES) {
-  if (only && !only.has(st.name)) continue;
+  if ((only && !only.has(st.name)) || (st.team && !o['old-team'])) continue;
   for (const theme of THEMES) for (const sz of SIZES) {
     const tag = `${st.name}-${theme}-${sz[0]}`;
-    const old = await shoot(b, o.old, st, theme, sz), neu = await shoot(b, o.new, st, theme, sz);
+    const old = await shoot(b, st.team ? o['old-team'] : o.old, st, theme, sz), neu = await shoot(b, st.team ? o['new-team'] : o.new, st, theme, sz);
     const d = await diff(b, old.png, neu.png), ok = d.share <= limit && d.size[0] === d.size[2] && d.size[1] === d.size[3];
     writeFileSync(join(o.out, tag + '-old.png'), old.png); writeFileSync(join(o.out, tag + '-new.png'), neu.png); writeFileSync(join(o.out, tag + '-diff.png'), d.png);
     if (!ok) bad++;
