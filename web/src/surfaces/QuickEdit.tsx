@@ -10,6 +10,7 @@ import { KIND, XS } from '../model/core';
 import type { Computed, Item, Plan } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
+import { kl } from '../state/platform';
 import { mutate, setView, store } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
@@ -87,7 +88,7 @@ export function QuickEdit() {
         onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if (!v.sel && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
         <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
           <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
-          <IconButton icon="panel" id="qe-full" label="Open in panel" tip="Open in the side panel (Cmd/Ctrl+click, Shift+Enter)" onClick={() => toPanel(it.id)} />
+          <IconButton icon="panel" id="qe-full" label="Open in panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
           <IconButton icon="x" id="qe-x" label="Close quick edit" tip="Close" onClick={close} /></div>
         <Placer id={it.id} set={setPlaced} />
         {min ? null : <QuickFields S={S} C={C} it={it} />}

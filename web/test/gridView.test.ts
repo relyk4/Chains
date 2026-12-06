@@ -1,0 +1,96 @@
+// Grid views (#187): the rows a view shows from its filters, sort and grouping (model/gridView.ts).
+import { describe, expect, test } from 'bun:test';
+import { norm } from '../src/model/core';
+import { recalc } from '../src/model/compute';
+import { DEFAULT_VIEW } from '../src/model/gridCols';
+import { viewRows, type GHead } from '../src/model/gridView';
+import type { GridView, GVFilt, Plan, Row, ViewCtx } from '../src/model/types';
+
+const VC: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'grid', relHide: null, relPage: null };
+
+// Today is Thursday 2026-12-10, so this week runs to Sunday the 13th and the next two weeks to the 24th.
+function plan(): Plan {
+  return norm({
+    title: 'P', cal: { asof: '2026-12-10' }, releases: [{ id: 'r1', name: 'Spring' }, { id: 'r2', name: 'Autumn' }],
+    items: [
+      { id: 'o', type: 'obj', name: 'Objective' },
+      { id: 'f', type: 'feat', name: 'Feature', parent: 'o', rel: 'r2' },
+      { id: 'g', type: 'feat', name: 'Other feature', parent: 'o' },
+      { id: 'a', type: 'task', name: 'Alpha', parent: 'f', owner: 'Zed', due: '2026-12-01', status: 'doing', key: 'ABC-1' },
+      { id: 'b', type: 'task', name: 'beta', parent: 'f', owner: ' amy ', status: 'done', rel: 'r1' },
+      { id: 'c', type: 'task', name: 'Gamma 10', parent: 'f', due: '2026-12-12', notes: 'Waiting on the vendor' },
+      { id: 'd', type: 'task', name: 'Gamma 9', parent: 'g', owner: 'amy', due: '2026-12-20' },
+      { id: 'e', type: 'task', name: 'Epsilon', parent: 'g', due: '2027-01-15' },
+    ],
+  })!;
+}
+const S = plan(), C = recalc(S, VC).C;
+const view = (v: Partial<GridView>): GridView => ({ ...DEFAULT_VIEW, id: 'v', ...v });
+const ids = (rows: (Row | GHead)[]) => rows.map(r => 'gh' in r ? `[${r.label} ${r.n}]` : r.id);
+const flat = (filt: GVFilt, v: Partial<GridView> = {}) => ids(viewRows(S, C, view({ group: 'none', filt, ...v }), null, new Set()).rows);
+
+describe('Grid view filters', () => {
+  test('owner matches the trimmed name; a task\'s release is its own, else its feature\'s', () => {
+    expect(flat({ owner: ['amy'] })).toEqual(['b', 'd']);
+    expect(flat({ rel: ['r2'] })).toEqual(['f', 'a', 'c']);
+    expect(flat({ rel: ['r1'] })).toEqual(['b']);
+    expect(flat({ rel: [''] })).toEqual(['o', 'g', 'd', 'e']);
+  });
+  test('under keeps an item and everything below it; text finds the key and notes, any case', () => {
+    expect(flat({ under: ['g'] })).toEqual(['g', 'd', 'e']);
+    expect(flat({ text: 'abc-1' })).toEqual(['a']);
+    expect(flat({ text: 'VENDOR' })).toEqual(['c']);
+  });
+  test('due windows count from today and leave out undated kinds', () => {
+    expect(flat({ due: 'overdue' })).toEqual(['a']);
+    expect(flat({ due: 'week' })).toEqual(['c']);
+    expect(flat({ due: '2w' })).toEqual(['c', 'd']);
+    expect(flat({ due: 'none' })).toEqual(['b']);
+    expect(flat({ due: 'range', from: '2026-12-12', to: '2027-01-15' })).toEqual(['c', 'd', 'e']);
+  });
+  test('filters combine: every one must hold', () => {
+    expect(flat({ owner: ['amy'], due: '2w' })).toEqual(['d']);
+    expect(flat({ type: ['task'], status: ['ready'] })).toEqual(['c', 'd', 'e']);
+  });
+});
+
+describe('Grid view sorting', () => {
+  test('items with no value go last whichever way the sort runs', () => {
+    expect(flat({ type: ['task'] }, { sort: [{ k: 'due', dir: 'asc' }] })).toEqual(['a', 'c', 'd', 'e', 'b']);
+    expect(flat({ type: ['task'] }, { sort: [{ k: 'due', dir: 'desc' }] })).toEqual(['e', 'd', 'c', 'a', 'b']);
+  });
+  test('names compare without case and with numbers in number order', () => {
+    expect(flat({ type: ['task'] }, { sort: [{ k: 'name', dir: 'asc' }] })).toEqual(['a', 'b', 'e', 'd', 'c']);
+  });
+  test('a second key breaks ties in the first', () => {
+    expect(flat({ type: ['task'] }, { sort: [{ k: 'owner', dir: 'asc' }, { k: 'due', dir: 'desc' }] })).toEqual(['d', 'b', 'a', 'e', 'c']);
+  });
+});
+
+describe('Grid view grouping', () => {
+  test('owners in name order with a count, no owner last; a closed heading hides its rows only', () => {
+    const v = view({ group: 'owner', filt: { type: ['task'] } });
+    expect(ids(viewRows(S, C, v, null, new Set()).rows)).toEqual(['[amy 2]', 'b', 'd', '[Zed 1]', 'a', '[No owner 2]', 'c', 'e']);
+    expect(ids(viewRows(S, C, v, null, new Set(['amy'])).rows)).toEqual(['[amy 2]', '[Zed 1]', 'a', '[No owner 2]', 'c', 'e']);
+  });
+  test('releases follow the plan\'s release order, not their names', () => {
+    expect(ids(viewRows(S, C, view({ group: 'rel', filt: { type: ['task'] } }), null, new Set()).rows))
+      .toEqual(['[Spring 1]', 'b', '[Autumn 2]', 'a', 'c', '[No release 2]', 'd', 'e']);
+  });
+  test('statuses follow the workflow order', () => {
+    const r = viewRows(S, C, view({ group: 'status', filt: { type: ['task'] } }), null, new Set()).rows;
+    expect(r.filter(x => 'gh' in x).map(x => (x as GHead).gh)).toEqual(['ready', 'doing', 'done']);
+  });
+});
+
+describe('Grid view tree', () => {
+  test('a filtered tree keeps the found items\' objective and feature so it still reads', () => {
+    const r = viewRows(S, C, view({ filt: { owner: ['Zed'] } }), null, new Set());
+    expect(r.mode).toBe('tree');
+    expect(ids(r.rows).filter(x => S.items.some(i => i.id === x))).toEqual(['o', 'f', 'a']);
+  });
+  test('priority ascending alone keeps priority rows; any other sort is a flat list', () => {
+    expect(viewRows(S, C, view({ sort: [{ k: 'prio', dir: 'asc' }] }), null, new Set()).mode).toBe('prio');
+    expect(viewRows(S, C, view({ sort: [{ k: 'prio', dir: 'desc' }] }), null, new Set()).mode).toBe('flat');
+  });
+});

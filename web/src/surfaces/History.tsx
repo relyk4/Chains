@@ -127,20 +127,23 @@ function useOutsideClose(open: boolean) {
 
 /** Save a named version (#vdl): flush, then POST with base_rev; a 409 opens the conflict dialog. */
 export function SaveVersion() {
-  const open = vdl.use(), [dirty, setDirty] = useState(false), ref = useRef<HTMLInputElement>(null), back = useBack(() => ref.current);
+  const open = vdl.use(), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), ref = useRef<HTMLInputElement>(null), back = useBack(() => ref.current);
   if (!open && dirty) setDirty(false);
+  // The dialog stays open until the version is saved, so a failure keeps the typed name.
   const save = async () => {
-    const note = ref.current!.value.trim() || 'Saved version'; vdl.set(false); await flush();
-    const cur = store.get().cur!;
+    if (busy) return;
+    const note = ref.current!.value.trim() || 'Saved version'; setBusy(true);
     try {
-      const r = await api<{ rev: number }>('POST', planUrl('versions'), { note, base_rev: cur.rev }); versionSaved(r.rev); toast('Version saved: ' + note);
+      await flush();
+      const r = await api<{ rev: number }>('POST', planUrl('versions'), { note, base_rev: store.get().cur!.rev }); versionSaved(r.rev); vdl.set(false); toast('Version saved: ' + note);
       if (store.get().v.histOpen) { tab.set('versions'); reloadHist(); setTimeout(() => document.getElementById('ver-btn')?.focus()) }
-    } catch (e) { const err = e as ApiError; if (err.status === 409) conflict(err.body); else toast('Could not save the version: ' + err.message) }
+    } catch (e) { const err = e as ApiError; if (err.status === 409) { vdl.set(false); conflict(err.body) } else toast('Could not save the version: ' + err.message) }
+    finally { setBusy(false) }
   };
   return <DialogShell open={open} onClose={() => vdl.set(false)} ovId="vdl" labelledBy="vdh" dismiss="form" dirty={dirty} onOpenAutoFocus={back.onOpenAutoFocus} onCloseAutoFocus={back.onCloseAutoFocus}>
           <h2 id="vdh">Save a named version</h2><p>Name this point so you can find it in History and restore it later.</p>
           <label className="field">Version name<input id="vdn" ref={ref} onChange={e => setDirty(!!e.target.value)} placeholder="e.g. Baseline after PI planning" onKeyDown={e => { if (e.key === 'Enter') void save() }} /></label>
-          <div className="btns"><button className="btn pri" id="vd-save" onClick={save}>Save version</button><button className="btn" id="vd-close" onClick={() => vdl.set(false)}>Cancel</button></div>
+          <div className="btns"><button className="btn pri" id="vd-save" disabled={busy} onClick={() => void save()}>Save version</button><button className="btn" id="vd-close" onClick={() => vdl.set(false)}>Cancel</button></div>
   </DialogShell>;
 }
 

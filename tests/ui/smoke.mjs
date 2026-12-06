@@ -1613,7 +1613,10 @@ try {
     ok($('#hp.open #hpl .hc') && /Smoke test/.test($('#hpl').textContent), 'the change log lists who changed what');
     $('#ver-btn').click(); await settle();
     ok($('#vdl') && d.activeElement === $('#vdn'), 'Save version opens its dialog with the name field focused');
-    setv($('#vdn'), 'Smoke baseline'); $('#vd-save').click(); await saved();
+    {const f0 = w.fetch; w.fetch = (u, o) => o && o.method === 'POST' && String(u).endsWith('/versions') ? Promise.resolve(new Response(JSON.stringify({error: 'disk full'}), {status: 500, headers: {'Content-Type': 'application/json'}})) : f0(u, o);
+      setv($('#vdn'), 'Smoke baseline'); $('#vd-save').click(); await saved(); w.fetch = f0;
+      ok($('#vdl') && $('#vdn').value === 'Smoke baseline', 'a failed Save version keeps its dialog open with the name typed')}
+    $('#vd-save').click(); await saved();
     ok(!$('#vdl') && $('#hp [data-ht=versions]').getAttribute('aria-pressed') === 'true' && $('#hpl .hv b')?.textContent === 'Smoke baseline' && /Current/.test($('#hpl .hv').textContent), 'the named version is saved and shows first in Versions');
     $('#hp [data-hp=close]').click(); await settle();
     ok(!$('#hp').classList.contains('open') && !$('#hp .panel-hd') && d.activeElement === $('#hist-btn'), 'closing History empties it and puts focus back on its button');
@@ -1646,6 +1649,8 @@ try {
     back.focus(); key('?', {shiftKey: true}); await settle();
     ok(['General', 'Go to', 'Items', 'Map', 'Grid', 'Calendar', 'Poker'].every(g => $$('#qf-keys .qf-kh').some(h => h.textContent === g)), 'the shortcuts sheet lists its groups, Poker included');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
+    const kt = [...$$('#qf-keys dt'), $('#srch-box')].map(t => t.textContent).join('|');
+    ok($$('#qf-keys dt').some(t => t.textContent === 'Ctrl + K') && $('#srch-box kbd').textContent === 'Ctrl+K' && !/⌘|Cmd|Ctrl\//.test(kt), 'off a Mac, shortcut labels say Ctrl, never Ctrl/⌘ or Cmd');
     key('Escape'); await settle();
     back.focus(); key('g'); key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');

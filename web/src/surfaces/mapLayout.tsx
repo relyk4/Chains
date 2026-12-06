@@ -7,6 +7,7 @@ import { featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, placed
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types';
 import { gateTxt } from '../model/items';
+import { kl } from '../state/platform';
 import type { ViewState } from '../state/store';
 import { lbMax, LBMIN, LBNARROW, lbWidth, stClamp, stMin, tlBody, tlMax, TLMIN, type Sizes } from '../state/sizes';
 import { LateFlag, OwnerOut } from '../ui/controls';
@@ -274,7 +275,7 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
   // Column edges are positional: the nth line is the nth edge.
   // eslint-disable-next-line @eslint-react/no-array-index-key
   const CL = (p: string) => ex.map((x, i) => <i key={p + i} className="colln" style={{ left: x }}></i>);
-  const stTitle = (k: number) => `Drag to resize step ${k}${stOwn(k) ? ' (its own width)' : ''}. Shift+drag resizes every step without its own width. Double-click to reset it`;
+  const stTitle = (k: number) => `Drag to resize step ${k}${stOwn(k) ? ' (its own width)' : ''}. ${kl('Shift drag')} resizes every step without its own width. Double-click to reset it`;
   const cols = vs.map((k, ci) => {
     const gp = ci > 0 && vs[ci - 1] !== k - 1; if (gp) BG.push(<div key={'gap' + k} className="gapl" style={{ left: ex[ci]! - 1, height: H }}></div>);
     const hn = k - vs[ci - 1]! - 1;
