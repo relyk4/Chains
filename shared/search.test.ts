@@ -27,6 +27,6 @@ describe("snippet", () => {
   test("shows the notes around a word found only there", () => {
     expect(snippet("Waits on the vendor's export", "load orders", ["vendor"])).toBe("Waits on the vendor's export");
     expect(snippet("Waits on the vendor's export", "vendor", ["vendor"])).toBe("");
-    expect(snippet("x".repeat(100) + " vendor " + "y".repeat(100), "", ["vendor"], 20)).toMatch(/^….*vendor.*…$/);
+    expect(snippet("x".repeat(100) + " vendor " + "y".repeat(100), "", ["vendor"], 40)).toMatch(/^…x{19} vendor y{13}…$/);
   });
 });

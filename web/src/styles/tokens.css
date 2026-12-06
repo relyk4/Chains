@@ -145,7 +145,7 @@
  /* Focus and motion */
  /* Find on map (#242): the ring round every match, the stronger one round the match stepped to, and how far the rest
     fades. */
- --hit-ring:2px solid var(--yel);--hit-ring-at:3px solid var(--accent);--hit-dim:.22;
+ --hit-ring:2px solid var(--yel);--hit-ring-at:3px solid var(--accent);--hit-dim:.22;--hit-clear:96px;
  --hit-bg:color-mix(in srgb,var(--yel) 22%,var(--bg));--hit-bg-at:var(--accent-soft);
  --focus:2px solid var(--accent);--dur:.18s;
  /* Layers (z-index), one scale for the page, lowest first: the sticky toolbar and app bar, side panels (an .aux panel

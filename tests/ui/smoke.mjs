@@ -1556,6 +1556,8 @@ try {
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[aria-labelledby=qf-g-tp] .qf-ic .dot').length === 8 && $('[aria-labelledby=qf-g-tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
     setv($('#qf-q'), 'owner:'); await settle();
     ok($('#qf-g-sg') && $$('#qf-list [role=option]').some(o => /^owner:/.test(o.textContent)), 'typing owner: suggests owners');
+    setv($('#qf-q'), 'zq '.repeat(11)); await settle();
+    ok(/at most 200 characters and 10 words/.test($('[aria-labelledby=qf-g-op]')?.textContent || ''), 'a search past 10 words says so instead of asking the server');
     setv($('#qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
     ok(/Plans · \d/.test($('#qf-g-pl').textContent), 'search finds plans by name, from the server');
     setv($('#qf-q'), 'type:task'); await settle();

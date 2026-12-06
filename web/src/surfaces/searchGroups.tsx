@@ -1,7 +1,7 @@
 // What the search dialog lists (#242), built from the query: suggestions for a filter being typed, actions, this
 // plan's items, other plans' items, plans, people and sprints, each a group with its count. Picking runs `run`.
 import type { ReactNode } from 'react';
-import { FILTER_KEYS, isEmpty, typeOf, type Query } from '../../../shared/search';
+import { FILTER_KEYS, isEmpty, tooLong, TOO_LONG, typeOf, type Query } from '../../../shared/search';
 import { hitSnippet, rankHits, type PlanHit } from '../model/search';
 import type { Plan } from '../model/types';
 import { openRel } from '../state/actions';
@@ -149,7 +149,9 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   const planHits = ctx.cur && !empty && (!f.plan || (S.title || '').toLowerCase().includes(f.plan)) ? rankHits(ctx.pool, query) : [];
   if (planHits.length) groups.push(capped('tp', 'This plan', planOpts(planHits, ctx), ctx));
   else if (ctx.cur && !empty && !sg) groups.push({ key: 'tp', title: 'This plan', total: 0, rows: [], note: 'Nothing matches in this plan.' });
-  if (!empty) groups.push(...remoteGroups(ctx));
+  if (!empty && tooLong(ctx.q, query)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: `${TOO_LONG}, so other plans aren't searched. Shorten it to search them too.` });
+  else if (!empty && (query.late || query.risk)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: 'Late and at risk only apply to the open plan: other plans work out their dates when opened.' });
+  else if (!empty) groups.push(...remoteGroups(ctx));
   const sp = empty ? null : sprintGroup(ctx, itemOnly);
   if (sp) groups.push(sp);
   if (f.type && typeOf(f.type) === f.type && !Object.hasOwn(TYPE_WORD, f.type)) groups.unshift({ key: 'bad', title: 'Filter', total: 0, rows: [], note: `No type called "${f.type}". Try task, feature, objective, milestone, external or release.` });

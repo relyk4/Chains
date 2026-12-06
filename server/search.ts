@@ -4,7 +4,7 @@
 // states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
 // matches.
 import type { Database } from "bun:sqlite";
-import { isEmpty, matches, parseQuery, snippet, type Fields } from "../shared/search";
+import { isEmpty, matches, parseQuery, snippet, tooLong, TOO_LONG, type Fields } from "../shared/search";
 import { canSee, type Person } from "./access";
 import { isDict, loads, toInt, type Dict } from "./compat";
 import { BY_NAME, display } from "./people";
@@ -15,12 +15,14 @@ const low = (v: unknown) => (typeof v === "string" || typeof v === "number" ? St
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 interface Entry { id: string; type: string; name: string; f: Fields; notes: string; extra: Dict }
-/** Each plan's findable things, made once per rev: parsing every plan's JSON on each keystroke was most of the cost. */
-const prepared = new Map<string, { rev: number; name: string; entries: Entry[] }>();
+/** Each plan's findable things, made once per rev: parsing every plan's JSON on each keystroke was most of the cost.
+ * Least recently searched first (a Map keeps insertion order), at most MAX_CACHED plans. */
+const prepared = new Map<string, { rev: number; name: string; entries: Entry[] }>(), MAX_CACHED = 50;
 
 function prepare(con: Database, id: string, rev: number, name: string): Entry[] {
   const hit = prepared.get(id);
-  if (hit && hit.rev === rev && hit.name === name) return hit.entries;
+  prepared.delete(id);
+  if (hit && hit.rev === rev && hit.name === name) { prepared.set(id, hit); return hit.entries }
   const row = con.query("SELECT data FROM plans WHERE id=?").get(id) as { data: string } | null;
   const d = (row ? loads(row.data) : {}) as Dict, pn = name.toLowerCase();
   const items = (Array.isArray(d.items) ? d.items : []).filter(isDict), rels = (Array.isArray(d.releases) ? d.releases : []).filter(isDict);
@@ -36,15 +38,14 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
   for (const x of rels) entries.push({ id: str(x.id), type: "rel", name: str(x.name), notes: str(x.notes), extra: { key: "", owner: "", status: str(x.status) }, f: {
     type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn, hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes) } });
   prepared.set(id, { rev, name, entries });
+  if (prepared.size > MAX_CACHED) prepared.delete(prepared.keys().next().value!);
   return entries;
 }
-
-export const MAX_Q = 200, MAX_WORDS = 10;
 
 export function routeSearch(method: string, p: string[], q: Map<string, string>, con: Database, me: Person | null): Reply | null {
   if (!(p.length === 1 && p[0] === "search" && method === "GET")) return null;
   const raw = q.get("q") ?? "", query = parseQuery(raw), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
-  if (raw.length > MAX_Q || query.words.length + Object.keys(query.f).length > MAX_WORDS) return err(400, `A search can be at most ${MAX_Q} characters and ${MAX_WORDS} words`);
+  if (tooLong(raw, query)) return err(400, TOO_LONG);
   const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
   if (isEmpty(query)) return [out, 200];
   const rows = con.query("SELECT id,name,rev FROM plans WHERE archived=0 ORDER BY updated DESC").all() as { id: string; name: string; rev: number }[];

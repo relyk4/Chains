@@ -130,7 +130,7 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .qf-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .qf-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
 .qf-more{color:var(--accent);font-size:var(--t-sm)}
-.qf-foot{margin:0;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
+.qf-foot{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
 .qf-kg{overflow:auto;padding:0 var(--s4) var(--s4)}
 .qf-kg:focus-visible{outline-offset:-2px}
 .qf-kh{margin:var(--s4) 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-medium);color:var(--mute)}
@@ -140,5 +140,6 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 
 /* Find on map (#242, Search.tsx): while the bar is up, everything in the Map, Grid and Gantt fades but the matches, which
    the bar's own rules ring and set --hit-o on. */
+body:has(#hitbar) [data-id]{scroll-margin-bottom:var(--hit-clear)}
 body:has(#hitbar) :is(#grid :is(.b,.mk,.xk,.xb,.lr),#gridv td[data-id],#ganttv :is(.tll,.tk,.tko,.tmk,.tsum)){opacity:var(--hit-o,var(--hit-dim))}
 .hitbar-q{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}

@@ -2,7 +2,7 @@
 // state/shortcuts.ts), and Find on map. The dialog lists groups (searchGroups.tsx); arrows move, Enter opens, Page Down
 // and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map, Grid or Gantt.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isEmpty, parseQuery } from '../../../shared/search';
+import { isEmpty, parseQuery, tooLong } from '../../../shared/search';
 import { planPool } from '../model/search';
 import { clearHits, hits, recent, searchRemote, showHits, stepHit, type Remote } from '../state/search';
 import { usePlan, useStore, useView } from '../state/hooks';
@@ -47,7 +47,7 @@ function Chips({ q, setQ }: { q: string; setQ: (s: string) => void }) {
 /** The server's answer for the query, debounced; dropped when a newer query replaced it. */
 function useRemote(open: boolean, q: string, cur: string | null): [Remote | null, string] {
   const [st, setSt] = useState<{ q: string; r: Remote | null; err: string }>({ q: '', r: null, err: '' });
-  const live = open && !isEmpty(parseQuery(q));
+  const pq = parseQuery(q), live = open && !isEmpty(pq) && !tooLong(q, pq);
   useEffect(() => {
     if (!live) return;
     let gone = false;

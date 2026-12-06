@@ -27,6 +27,11 @@ export function parseQuery(s: string): Query {
   return q;
 }
 
+/** The longest search, in characters and in words plus filters; the server refuses longer ones and the page says so. */
+export const MAX_Q = 200, MAX_WORDS = 10;
+export const tooLong = (raw: string, q: Query) => raw.length > MAX_Q || q.words.length + Object.keys(q.f).length > MAX_WORDS;
+export const TOO_LONG = `A search can be at most ${MAX_Q} characters and ${MAX_WORDS} words`;
+
 /** The stored type a type: filter names, or the filter itself when it names none (so it matches nothing). */
 export const typeOf = (v: string) => TYPES[v] ?? v;
 
@@ -48,10 +53,10 @@ export function matches(x: Fields, q: Query): boolean {
   return q.words.every(w => x.hay.includes(w) || x.notes.includes(w));
 }
 
-/** A short piece of the notes around the first word found there but not in hay; '' when the notes add nothing. */
-export function snippet(notes: string, hay: string, words: string[], len = 90): string {
+/** A short piece of the notes starting just before the first word found there but not in hay; '' when the notes add nothing. */
+export function snippet(notes: string, hay: string, words: string[], len = 90, lead = 20): string {
   const lo = notes.toLowerCase(), w = words.find(w => !hay.includes(w) && lo.includes(w));
   if (!w) return "";
-  const at = lo.indexOf(w), from = Math.max(0, at - Math.floor((len - w.length) / 2)), to = Math.min(notes.length, from + len);
+  const at = lo.indexOf(w), from = Math.max(0, at - Math.min(lead, Math.max(0, len - w.length))), to = Math.min(notes.length, from + len);
   return (from ? "…" : "") + notes.slice(from, to).replace(/\s+/g, " ").trim() + (to < notes.length ? "…" : "");
 }
