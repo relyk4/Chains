@@ -1,7 +1,7 @@
 // The Gantt view (views.js renderGantt): the timeline at full height, scrolling sideways with the page's scrollbar.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rowsVisible } from '../model/compute';
-import { usePlan, useView } from '../state/hooks';
+import { usePlan, useStore } from '../state/hooks';
 import { Hsb, hsFit, hsSet, useHScroll } from '../state/hscroll';
 import { tl, Timeline, tlLayout } from './Timeline';
 
@@ -20,8 +20,8 @@ function useBoxWidth(id: string, on: boolean) {
 }
 
 export function Gantt() {
-  const { S, C } = usePlan(), v = useView(), on = v.view === 'gantt', bw = useBoxWidth('ganttv', on);
-  const W = bw || 1000, LW = W < 700 ? 190 : 320, gCol = v.gCol;
+  const { S, C } = usePlan(), on = useStore(s => s.v.view) === 'gantt', gCol = useStore(s => s.v.gCol), bw = useBoxWidth('ganttv', on);
+  const W = bw || 1000, LW = W < 700 ? 190 : 320;
   // Its own collapsed rows (#244), never the map's.
   const rows = useMemo(() => on ? rowsVisible(S, C, { col: new Set(gCol) }) : [], [on, S, C, gCol]);
   useHScroll('gantt');

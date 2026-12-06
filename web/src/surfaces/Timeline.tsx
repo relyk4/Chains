@@ -1,7 +1,7 @@
 // The timeline (map.js renderTimeline): the Gantt view, and the map's pinned timeline. It owns everything inside its
 // .tl root: the header buttons ([data-tl]), selecting a row or bar (click, Enter, Space) and dragging bar dates
 // (drag.js tdMove/tdEnd, including drawing a bar for an undated task).
-import { Fragment, useLayoutEffect } from 'react';
+import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, MON, uLabel, uNext, uStart, ZO } from '../model/core';
 import { isoDay } from '../../../shared/dates';
@@ -188,11 +188,11 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
 /** The timeline box. full: the Gantt (its own row collapse, no box collapse, as tall as its rows); flat: the map's Priority rows (labels at the
  *  left edge). body and rz are the map's: its box height and resize handle. */
 export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W: number; LW: number; full: boolean; flat?: boolean; body?: TlBody; rz?: ReactNode }) {
-  const { S, C, oo } = usePlan(), msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol);
-  const L = tlLayout(S, C, rows, W, LW, full, body), { list, lo, hi, ppd, z, T } = L;
+  const P = usePlan(), { S, C, oo } = P, msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol);
+  // P, not S: S changes in place, and P is new after every edit, S.tl's included.
+  const L = useMemo(() => tlLayout(P.S, P.C, rows, W, LW, full, body), [P, rows, W, LW, full, body]), { list, lo, hi, ppd, z, T } = L;
   const rangeTxt = list.length ? `${mY(L.lo0)} to ${mY(L.hi0)}` : 'No dates yet';
   const props = { className: 'tl', style: { width: px(W) } as CSSProperties, onClick, onKeyDown: onKey, onPointerDown: tdStart };
-  // eslint-disable-next-line react-hooks/immutability -- the date drag's module-level handlers read the last drawn geometry
   useLayoutEffect(() => { drawn.geo = L.open ? { lo, ppd, RH2: L.RH2, ids: L.ids } : null });
   if (!L.open) return <div {...props}><Head S={S} full={full} range={rangeTxt} open={false} /></div>;
   const X = (d: number) => (d - lo) * ppd, ax: ReactNode[] = [], gl: ReactNode[] = [];

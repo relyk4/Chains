@@ -2,7 +2,7 @@
 // editor.js (renderDrawer, calForm, mapSet, depBlock, depCard, pickList, closeEditor, edBack), the drawer handlers in
 // handlers.js, actions.js (moveRow, gateRow, relGateRow, underRow) and the outside click in wiring.js.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { usePlan, useView } from '../state/hooks';
+import { usePlan, useStore } from '../state/hooks';
 import { setView, store, type ViewState } from '../state/store';
 import { ItemEditor } from './ItemEditor';
 import { ReleaseEditor } from './ReleaseEditor';
@@ -53,9 +53,9 @@ function useOutsideClose() {
 
 // ------------------------------------------------------------------ the drawer
 export function Editor({ openSettings }: { openSettings: () => void }) {
-  const { S, C } = usePlan(), v = useView();
+  const { S, C } = usePlan(), sel = useStore(s => s.v.sel), qe = useStore(s => s.v.qe), selRel = useStore(s => s.v.selRel), calOpen = useStore(s => s.v.calOpen);
   // An item in quick edit (v.qe) shows in its popover, not here.
-  const it = v.sel && v.qe !== v.sel ? C.map[v.sel] : undefined, rx = v.selRel ? C.rel.find(x => x.r.id === v.selRel) : undefined, open = !!(it || rx || v.calOpen);
+  const it = sel && qe !== sel ? C.map[sel] : undefined, rx = selRel ? C.rel.find(x => x.r.id === selRel) : undefined, open = !!(it || rx || calOpen);
   useOutsideClose();
   // Focus return: when the editor closes with focus inside it, focus goes back to where it was opened from.
   const was = useRef<[string | null, string | null, boolean]>([null, null, false]), ref = useRef<HTMLElement>(null), gone = useRef(false);
@@ -63,13 +63,13 @@ export function Editor({ openSettings }: { openSettings: () => void }) {
     const [id, rid, cal] = was.current, inside = !open && (backNext || gone.current);
     gone.current = false;
     if (!open) backNext = false;
-    if (!open && (id || rid || cal) && inside) edBack(v, id, rid, cal);
-    was.current = [it ? it.id : null, rx ? rx.r.id : null, v.calOpen && !it && !rx];
+    if (!open && (id || rid || cal) && inside) edBack(store.get().v, id, rid, cal);
+    was.current = [it ? it.id : null, rx ? rx.r.id : null, calOpen && !it && !rx];
   });
   let body: ReactNode = null;
-  if (v.calOpen && !it && !rx) body = <PlanSettings S={S} openSettings={openSettings} />;
-  else if (rx) body = <ReleaseEditor key={rx.r.id} C={C} v={v} rx={rx} />;
-  else if (it) body = <ItemEditor key={it.id} S={S} C={C} v={v} it={it} />;
+  if (calOpen && !it && !rx) body = <PlanSettings S={S} openSettings={openSettings} />;
+  else if (rx) body = <ReleaseEditor key={rx.r.id} C={C} rx={rx} />;
+  else if (it) body = <ItemEditor key={it.id} S={S} C={C} it={it} />;
   // The probe comes first: React removes children in order, so it reads focus before the fields go.
   return <aside id="dr" ref={ref} className={'panel' + (open ? ' open' : '')} aria-label="Edit item">{open ? <FocusProbe box={ref} onGone={x => { gone.current = x }} /> : null}{body}</aside>;
 }
