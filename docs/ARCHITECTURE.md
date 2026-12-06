@@ -41,8 +41,9 @@ tests/tls/             A test CA and key, so the API suite's fake trackers can s
 tests/visual/shoot.ts  Screenshot comparison between two servers (dev-only)
 deploy/                systemd unit, launchd plist, Windows logon task
 deploy/keycloak-demo/  Keycloak and oauth2-proxy on one machine, to try sign-in (docs/HOSTING.md)
-docs/                  This file, DECISIONS.md, BACKLOG.md, DESIGN.md, design-gallery.html, HOSTING.md (a shared
-                       server with Keycloak sign-in), screenshots/ (a folder of screenshots per feature PR)
+docs/                  This file, DECISIONS.md, BACKLOG.md, DESIGN.md, design-gallery.html, HOSTING.md (running,
+                       options, sign-in, integrations, Keycloak), API.md (the HTTP API), GUIDE.md (user features),
+                       screenshots/ (a folder of screenshots per feature PR)
 Dockerfile, docker-compose.yml
 ```
 
@@ -53,10 +54,13 @@ Dockerfile, docker-compose.yml
    `boot()` (`state/store.ts`), which reads `/api/health` and the plan list
    (creating the sample plan when there is none) and opens the last plan.
 2. The plan is held in the store as `S` (the plan JSON, edited in place) and
-   `C` (everything computed from it: `recalc()` in `model/compute.ts`),
-   with the view state `v` beside them. Components subscribe through the
-   hooks in `state/hooks.ts` (`useSyncExternalStore`) and re-render when the
-   piece they selected changes.
+   `C` (everything computed from it: `planCalc()` for what depends on the
+   plan alone, then `viewCalc()` for what also depends on the view, both in
+   `model/compute.ts`), with the view state `v` beside them. A view-only
+   change (`setView()`) reruns only `viewCalc()` on the cached plan part.
+   Components subscribe through the hooks in `state/hooks.ts`
+   (`useSyncExternalStore`) and re-render when the piece they selected
+   changes.
 3. An edit calls `mutate()` (or `beginEdit()` + `soft()` while typing): it
    takes an Undo snapshot, edits `S`, recomputes `C`, publishes, and schedules
    a save.
@@ -430,7 +434,7 @@ those semantics.
   transaction and logs one `KINDS.restore` change, which bumps the counter
   so every page reloads. The page's *Import* sends a backup's `team_data`
   after its plans; a file without it restores as before.
-- **Integrations** (decision 37; README *Integrations*): off unless started
+- **Integrations** (decision 37; docs/HOSTING.md *Integrations*): off unless started
   with `--integrations` (`CFG.integrations`; `http()` in
   `integrations/http.ts` checks it on every call). `INT_KINDS`
   (`registry.ts`) maps a kind (`jira`, `github`, `gitlab`) to a `Provider`
@@ -486,36 +490,28 @@ those semantics.
   pinned; extensionless unknown paths fall back to `index.html`. The CSP
   allows scripts from the server only, plus `index.html`'s inline theme
   script by its hash, recomputed whenever the page served changes
-  (`refreshCsp`). Routes and options are listed in README.md.
+  (`refreshCsp`). Routes are listed in docs/API.md, options in docs/HOSTING.md.
 
 ## Page (`web/`)
 
 React 19 in TypeScript. `web/ARCHITECTURE.md` has the file layout and the
-rules for reading and changing state; this section is what each part does.
+rules for reading and changing state (`mutate`, `soft`, `editView`,
+`setView`); this section is what each part does.
 
-- **Model** (`src/model/`, pure, no React or DOM): `core.ts` (constants,
-  dates, `norm()`, `sample()`), `compute.ts` (`compute`, `calc`, `recalc`,
-  the filter, `rowsVisible`, `selChain`, `focusSet`), `links.ts` (map link
-  routing), `items.ts` (structure edits such as `placeItem` and `del`),
-  `import.ts`, `importPick.ts`, `export.ts`, `sync.ts`, `addAt.ts`, `gridCols.ts`,
-  `gridView.ts`, `keys.ts`, `ownerout.ts`, `plan.ts`, `poker.ts`, `search.ts`,
-  `velocity.ts` and `types.ts`. It was ported from the classic
-  page's scripts and kept their function names, which the sections below use;
+- **Model** (`src/model/`, pure, no React or DOM; files listed in
+  `web/ARCHITECTURE.md`). It was ported from the classic page's scripts and
+  kept their function names, which the sections below use;
   `web/test/golden.test.ts` runs the frozen classic code
   (`web/test/classic/`) beside it and asserts both give the same results.
 - **Store** (`src/state/store.ts`): one module-level store holding the plan
   `S`, the computed `C`, the view state `v` (selection, view, filter, zoom,
   open panels), the open plan `cur`, the plan list, the save status and the
-  toast. `commit()` recomputes (`recalc()` also clears a selection that no
-  longer exists) and publishes a new state object. Changing it:
-  `mutate(fn)` for every plan edit (an Undo snapshot, at most 80 kept, then
-  recompute and save); `beginEdit()` on a field's focus and `soft(fn)` on
-  each keystroke (the value shows at once, `C` is recomputed 180 ms later,
-  one Undo step per field visit); `editView(fn)` for view fields stored in
-  the plan (saved, no Undo); `setView(patch)` for view state (never saved).
-  Per-browser preferences go through setters that write the `planner.*`
-  keys in `prefs.ts`; panel, column and step sizes live in `state/sizes.ts`
-  (`useSizes()`).
+  toast. `commit()` recomputes through `computeAll()` (which also clears a
+  selection that no longer exists) and publishes a new state object. A plan
+  edit reruns `planCalc()` and `viewCalc()`; `setView()` keeps the plan part
+  and, when the filter's sets come out the same, the same `plan` object, so
+  views memoized on the plan don't redraw. Undo keeps 80 snapshots; `soft()`
+  recomputes 180 ms after the last keystroke.
 - **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`),
   the main column (`Main.tsx`: app bar, summary, toolbar, the four views),
   the editor drawer (`Editor.tsx` choosing `ItemEditor`, `ReleaseEditor` or

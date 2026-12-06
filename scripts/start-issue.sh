@@ -51,8 +51,11 @@ move_card() {
   [ -n "$pid" ] && [ -n "$fid" ] && [ -n "$oid" ] && [ -n "$iid" ] || return 1
   gh project item-edit --project-id "$pid" --id "$iid" --field-id "$fid" --single-select-option-id "$oid" >/dev/null
 }
-if move_card; then
+if err=$(move_card 2>&1); then
   echo "Moved #$n to In progress on project $project."
+elif printf '%s' "$err" | grep -qi 'scope'; then
+  echo "Note: couldn't move #$n on the project board: gh lacks the \"project\" scope. Run: gh auth refresh -s project" >&2
 else
+  [ -n "$err" ] && printf '%s\n' "$err" >&2
   echo "Note: couldn't move #$n on the project board (check it's on project $project and has an \"In progress\" status)." >&2
 fi
