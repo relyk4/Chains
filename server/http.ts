@@ -125,17 +125,30 @@ export function utf8Error(b: Uint8Array): string | null {
 
 async function readBody(req: Request): Promise<Dict> {
   const cl = req.headers.get("content-length");
-  // A chunked body has no length to cap it by: refuse it rather than read it as {}.
-  if (!cl && req.body) throw new BadValue("Content-Length required");
-  let n: number;
-  try {
-    n = cl ? toInt(cl) : 0;
-  } catch {
-    throw new BadValue("Bad Content-Length");
+  let raw: Uint8Array;
+  if (!cl && req.body) {
+    // A chunked body has no length up front: read it chunk by chunk and stop once it passes the cap.
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of req.body as AsyncIterable<Uint8Array>) {
+      size += chunk.byteLength;
+      if (size > MAX_BODY) throw new BadValue("Request is too large");
+      parts.push(chunk);
+    }
+    raw = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) { raw.set(part, at); at += part.byteLength }
+  } else {
+    let n: number;
+    try {
+      n = cl ? toInt(cl) : 0;
+    } catch {
+      throw new BadValue("Bad Content-Length");
+    }
+    if (n < 0) throw new BadValue("Bad Content-Length");
+    if (n > MAX_BODY) throw new BadValue("Request is too large");
+    raw = n ? new Uint8Array(await req.arrayBuffer()) : new Uint8Array();
   }
-  if (n < 0) throw new BadValue("Bad Content-Length");
-  if (n > MAX_BODY) throw new BadValue("Request is too large");
-  const raw = n ? new Uint8Array(await req.arrayBuffer()) : new Uint8Array();
   const bad = utf8Error(raw);
   if (bad) throw new BadValue(bad);
   const b = loads(new TextDecoder().decode(raw) || "{}");
