@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 import { dn, fd, RST } from '../model/core';
 import type { Computed, RelStat } from '../model/types';
 import { addRel, openRel } from '../state/actions';
-import { usePlan, useView } from '../state/hooks';
+import { usePlan, useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { relShow } from '../state/releases';
 import { setView, store } from '../state/store';
@@ -71,7 +71,7 @@ function onClick(e: MouseEvent) {
 }
 
 export function Releases() {
-  const { C } = usePlan(), v = useView(), on = v.view === 'rel', x = v.relPage ? C.rel.find(x => x.r.id === v.relPage) : undefined;
+  const { C } = usePlan(), on = useStore(s => s.v.view) === 'rel', relPage = useStore(s => s.v.relPage), x = relPage ? C.rel.find(x => x.r.id === relPage) : undefined;
   return <div id="relv" className="relv" hidden={!on} role="tabpanel" aria-labelledby="tab-rel" onClick={onClick}>
     {on ? x ? <Page C={C} x={x} /> : <List C={C} /> : null}
   </div>;

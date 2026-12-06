@@ -1040,6 +1040,12 @@ try {
     await dblPress();
     ok(gw() === 320 && !saved() && isOpen(), 'double-clicking the edge resets it to 320px and keeps the editor open');
     $('#dr [data-act=close]').click(); await settle()}
+  // A column drag released off the headers gets no click; the next sort click must still sort.
+  {const th = $('#gridv th[data-col=prio]'); d.elementFromPoint = () => d.body;
+    fire(th, 'pointerdown', 100, 5); fire(th, 'pointermove', 140, 5); fire(th, 'pointerup', 140, 5); await settle(); delete d.elementFromPoint;
+    pclick($('#gridv [data-sort=due]')); await settle();
+    ok($('#gridv th[data-col=due]').getAttribute('aria-sort') === 'ascending', 'a sort click after a column drag that dropped nowhere still sorts');
+    $('#gridv [data-sort=due]').click(); await settle(); $('#gridv [data-sort=due]').click(); await settle()}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'grid dependencies show the ID and link type');

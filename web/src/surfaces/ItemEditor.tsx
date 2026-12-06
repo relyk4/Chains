@@ -10,7 +10,7 @@ import { api } from '../state/api';
 import { useStore } from '../state/hooks';
 import { del, edLk, go, move, moveGate, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
 import { K, LS } from '../state/prefs';
-import { beginEdit, dtFmt, mutate, soft, store, toast, type ViewState } from '../state/store';
+import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
 import { addItem } from '../state/actions';
 import { CheckRow, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
@@ -279,8 +279,9 @@ function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]
   return [body, side];
 }
 
-export function ItemEditor({ S, C, v, it }: { S: Plan; C: Computed; v: ViewState; it: Item }) {
-  const kind = KIND[it.type], pm = v.view === 'map' && v.prioRows && it.type === 'task', ext = it.type === 'ext', id = it.id;
+export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
+  const pr = useStore(s => s.v.view === 'map' && s.v.prioRows);
+  const kind = KIND[it.type], pm = pr && it.type === 'task', ext = it.type === 'ext', id = it.id;
   const hasTk = ['task', 'feat', 'obj', 'ext'].includes(it.type), mo: string[] = [], more: ReactNode[] = [];
   if (hasTk) { more.push(<Frag key="url"><label className="field">Custom ticket link<input id="f-url" data-f="url" type="url" value={it.url} aria-invalid={urlBad(it) ? true : undefined} placeholder="Optional full https:// link" autoComplete="off" onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.url = v }) }} /></label><p className="hint" id="f-tkl"><TkSay S={S} it={it} /></p></Frag>); if (okUrl(it.url) || String(it.url || '').trim()) mo.push('custom ticket link') }
   if (it.type === 'task') { more.push(<Frag key="pin"><label className="field">Pinned to step<NumberField id="f-earliest" data-f="earliest" min={1} value={String(it.earliest || '')} placeholder="Auto" onFocus={beginEdit} onInput={v => { const n = +v; soft(S => { itm(S, id)!.earliest = n > 0 ? Math.floor(n) : null }) }} /></label><p className="hint">Keeps it at this step or later.</p></Frag>); if (it.earliest) mo.push('pinned to step ' + it.earliest) }

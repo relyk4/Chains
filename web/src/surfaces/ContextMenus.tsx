@@ -13,7 +13,7 @@ import { KIND, TYPES, XS } from '../model/core';
 import type { Item, ItemType, LinkType } from '../model/types';
 import { download, fileSafe } from '../state/api';
 import { addAt, addHome, addItem, collapseFeatures, expandAll, openRel, zoomBy, zoomTo } from '../state/actions';
-import { usePlan, useStore, useView } from '../state/hooks';
+import { usePlan, useStore } from '../state/hooks';
 import { del, go, reveal } from '../state/items';
 import { calendar, editOoo } from '../state/ooo';
 import type { DayType, Half } from '../../../shared/timeoff';
@@ -191,14 +191,14 @@ const ADDS: ItemType[] = ['task', 'feat', 'obj', 'ms', 'ext'];
 /** Add › on a map row (#219): Above or Below it, then a new task, feature, objective, milestone or external there, each
  * saying where it lands or why it can't. The one highlighted draws the insertion line on the map. */
 function AddSub({ id }: { id: string }) {
-  const { S, C } = usePlan(), v = useView(), [below, setBelow] = useState(addBelow), [hi, setHi] = useState<ItemType | null>(null);
-  const spots = useMemo(() => C.map[id] ? ADDS.map(t => [t, addSpot(C, id, t, below, v.prioRows)] as const) : [], [C, id, below, v.prioRows]);
+  const { S, C } = usePlan(), prioRows = useStore(s => s.v.prioRows), [below, setBelow] = useState(addBelow), [hi, setHi] = useState<ItemType | null>(null);
+  const spots = useMemo(() => C.map[id] ? ADDS.map(t => [t, addSpot(C, id, t, below, prioRows)] as const) : [], [C, id, below, prioRows]);
   const on = spots.find(([t]) => t === hi)?.[1];
   useLayoutEffect(() => {
     if (!hi || !on || 'no' in on) return;
-    const p = addPreview(S, v, hi, on.put, v.prioRows);
+    const p = addPreview(S, store.get().v, hi, on.put, prioRows);
     return p ? addLine(p.prev, p.next, p.lv, `New ${KIND[hi].toLowerCase()} ${on.ph}`) : undefined;
-  }, [S, v, hi, on]);
+  }, [S, prioRows, hi, on]);
   const n = C.map[id]; if (!n) return null;
   const add = (t: ItemType, put: AddPut) => {
     setHi(null); const nw = addAt(t, put);

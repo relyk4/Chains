@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { RST } from '../model/core';
 import type { Computed, RelStat, RelStatus } from '../model/types';
 import { moveRelGate, gateTxt } from '../state/items';
-import { beginEdit, mutate, setView, soft, type ViewState } from '../state/store';
+import { beginEdit, mutate, setView, soft } from '../state/store';
+import { useStore } from '../state/hooks';
 import { CheckRow, PanelHeader } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { act, Arm, DateIn, FeatDot, ItemChip, J, RelSay } from './edparts';
@@ -18,7 +19,8 @@ function RelGateRow({ C, x }: { C: Computed; x: RelStat }) {
 }
 
 // ------------------------------------------------------------------ release editor
-export function ReleaseEditor({ C, v, rx }: { C: Computed; v: ViewState; rx: RelStat }) {
+export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
+  const map = useStore(s => s.v.view) === 'map', relHide = useStore(s => s.v.relHide);
   const r = rx.r, rid = r.id, pct = rx.ts.length ? Math.round(rx.done / rx.ts.length * 100) : 0, lp = relLeft(rx);
   const [lst, setLst] = useState<string | null>(null), lk = lst && lp.some(p => p.k === lst) ? lst : '';
   const setR = (f: 'name' | 'target' | 'notes' | 'due', val: string) => soft(S => { const x = S.releases.find(x => x.id === rid); if (x) x[f] = val });
@@ -30,7 +32,7 @@ export function ReleaseEditor({ C, v, rx }: { C: Computed; v: ViewState; rx: Rel
       : lp.length ? J(<b>Left to release:</b>, ' ', lp.map((p, i) => [i ? ' · ' : '', <button className="lnk rlp" id={'rl-' + p.k} data-rl={p.k} aria-expanded={p.k === lk} onClick={() => setLst(p.k === lk ? null : p.k)}>{p.t}</button>]))
       : r.status === 'released' ? J(<b>Released</b>, '. Every task in it is done.') : J(<b>Ready to release</b>, '. Every task in it is done and nothing it waits on is still open.')}</div>
     {lk ? <div className="ilist">{chips(rx[lk as 'todo' | 'up' | 'ms' | 'xt'])}</div> : null}
-    {v.view === 'map' && rx.ts.length ? <><CheckRow cls="pk rhd" id="f-rhide" checked={v.relHide === rid} onChange={on => setView({ relHide: on ? rid : null })} inner={<span className="nm">Hide the rest</span>} /><p className="hint">Shows only the rows with this release's work and what it waits on, until you close the release.</p></> : null}
+    {map && rx.ts.length ? <><CheckRow cls="pk rhd" id="f-rhide" checked={relHide === rid} onChange={on => setView({ relHide: on ? rid : null })} inner={<span className="nm">Hide the rest</span>} /><p className="hint">Shows only the rows with this release's work and what it waits on, until you close the release.</p></> : null}
     <label className="field">Name{rf('name', 'f-name')}</label>
     <div className="two"><label className="field">Target{rf('target', 'f-target', { placeholder: 'e.g. end of PI or a date' })}</label><label className="field">Status<Select id="f-rstatus" data-rf="status" value={r.status} onChange={v => { const val = v as RelStatus; mutate(S => { const x = S.releases.find(x => x.id === rid); if (x) x.status = val }) }} options={Object.entries(RST).map(([v, l]) => ({ v, l }))} /></label></div>
     <DateIn label="Due date" id="f-rdue" data-rf="due" value={r.due || ''} set={(S, val) => { const x = S.releases.find(x => x.id === rid); if (x) x.due = val }} />{rx.land ? <RelGateRow C={C} x={rx} /> : null}<RelSay C={C} x={rx} />
