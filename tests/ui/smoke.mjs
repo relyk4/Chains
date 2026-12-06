@@ -1345,7 +1345,15 @@ try {
     await check();
     ok(!listed().includes(np.id) && puts === 0, 'and leaves it when they archive it');
     await fetch(origin + 'api/plans/' + np.id, {method: 'DELETE', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}});
-    $('#dr [data-act=close]').click(); await settle(); w.fetch = f0}
+    $('#dr [data-act=close]').click(); await settle(); w.fetch = f0;
+    // A failed check other than the server being unreachable says so, once (#290).
+    const say = /Couldn't check for other people's changes: list broke/;
+    w.fetch = (u, o) => /api\/plans(\?|$)/.test(String(u)) && !(o && o.method && o.method !== 'GET') ? Promise.resolve(new Response(JSON.stringify({error: 'list broke'}), {status: 500, headers: {'Content-Type': 'application/json'}})) : f0(u, o);
+    await check();
+    ok(say.test($('#toast').textContent) && !$('#toast').hidden, 'a check for others\' changes that fails says why');
+    await until(() => $('#toast').hidden, 'the toast to hide', 10000); await check();
+    ok($('#toast').hidden, 'and says it only once');
+    w.fetch = f0}
 
   // Account menu: name and theme are per browser, outside the plan
   const thm = () => [d.documentElement.dataset.theme || 'system', $('#acct [aria-pressed=true]')?.dataset.thm, w.localStorage.getItem('planner.theme')].join();

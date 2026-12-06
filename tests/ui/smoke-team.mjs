@@ -639,6 +639,12 @@ try {
   $('#cal-tab-cap').click(); await settle();
   const capRow = (P, pid) => P.$(`#cap-table tr[data-person="${pid}"]`);
   ok($('#cal-tab-cap').getAttribute('aria-selected') === 'true' && $$('#cap-table tbody tr').length === 4, 'the Capacity tab shows a row per person in the sprint');
+  // The Jira sprint sync failing to load says so instead of leaving the line out (#290).
+  {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
+    A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
+    await A.pick($('#demo-as'), 'ada@demo.example'); await settle(); await A.pick($('#demo-as'), MO); await settle();
+    ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
+    A.w.fetch = f0}
   ok([...$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = $$('#who-out li').map(x => x.textContent);
     ok($('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || $('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
