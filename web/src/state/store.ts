@@ -224,7 +224,7 @@ export async function flush(force?: boolean) {
   while (savingP) await savingP;
   const cur = state.cur;
   if (!cur || goneId === cur.id || (conflicted && force !== true)) return;
-  const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend') set({ save: savedSay({ ...cur, updated_by: state.plans.find(p => p.id === cur.id)?.updated_by }) }); return }
+  const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend') set({ save: savedSay({ ...cur, updated: cur.updated ?? 0, updated_by: state.plans.find(p => p.id === cur.id)?.updated_by }) }); return }
   conflicted = false; set({ conflict: null });
   savingP = saveNow(s, force === true);
   try { await savingP } finally { savingP = null }
