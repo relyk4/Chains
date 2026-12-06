@@ -47,12 +47,12 @@ function Chart({ shown }: { shown: Shown }) {
   useLayoutEffect(() => {
     const el = fig.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setW(Math.max(LEFT * 4, Math.floor(el.clientWidth))));
+    const ro = new ResizeObserver(() => setW(Math.max(LEFT * 8, Math.floor(el.clientWidth))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
   const max = Math.max(1, ...shown.flatMap(s => SERIES.map(([k]) => s.totals[k]))), step = niceStep(max), top = Math.ceil(max / step) * step;
-  const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / top), band = (w - LEFT) / shown.length, bar = Math.min(18, (band - 12) / 3);
+  const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / top), band = (w - LEFT) / shown.length, bar = Math.max(2, Math.min(18, (band - 12) / 3));
   // Name every k-th sprint, counting back from the newest, so each name has room.
   const every = Math.max(1, Math.ceil(MIN_LABEL / band));
   const ticks: number[] = [];
@@ -65,7 +65,7 @@ function Chart({ shown }: { shown: Shown }) {
         return <g key={s.start} data-sprint={s.name} data-entered={done ? undefined : 'no'}>
           {SERIES.map(([k, l, c], j) => k === 'completed_sp' && !done
             ? <text key={k} className="vel-ax vel-na" x={x0 + j * bar + bar / 2} y={y(0) - 4} textAnchor="middle">?<title>{`${s.name}: completed SP not entered yet`}</title></text>
-            : <rect key={k} className={c} x={x0 + j * bar} y={y(s.totals[k])} width={bar - 2} height={y(0) - y(s.totals[k])} data-k={k}><title>{`${s.name}: ${l} ${s.totals[k]} SP`}</title></rect>)}
+            : <rect key={k} className={c} x={x0 + j * bar} y={y(s.totals[k])} width={Math.max(0, bar - 2)} height={y(0) - y(s.totals[k])} data-k={k}><title>{`${s.name}: ${l} ${s.totals[k]} SP`}</title></rect>)}
           {named ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}{lbl !== s.name ? <title>{s.name}</title> : null}</text> : null}
         </g>;
       })}

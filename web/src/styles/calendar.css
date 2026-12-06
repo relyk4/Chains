@@ -493,7 +493,7 @@
   .to-grp>.to-who{display:none}
   .to-grp>th{flex:1;text-align:left}
   .to-t tbody tr.on .to-who{box-shadow:none}
-  .to-t tbody tr.on{box-shadow:inset 3px 0 var(--accent)}
+  .to-t tbody tr.on{background:var(--pick);box-shadow:inset 3px 0 var(--accent)}
   .to-t .to-nt{grid-column:1/-1;align-items:center}
   .cap-t.cal-stack{--stack-cols:2}
   .cap-t.cal-stack :is(th,td){width:auto;height:auto;min-height:var(--ctl)}
@@ -504,6 +504,8 @@
   .cap-t.cal-stack .cap-flag{flex-wrap:wrap;justify-content:flex-start}
   .cap-t.cal-stack .cap-flag-t{align-items:flex-start}
   .vel-pp.cal-stack,.vel-t.cal-stack{--stack-cols:3}
+  .cal-stack td[data-l]::before{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .to-chip{white-space:normal}
 }
 .om-hc{flex-basis:100%;color:var(--cal-holink);font-size:var(--t-xs)}
 .om-day:has(.om-hc){flex-wrap:wrap;align-content:flex-start}

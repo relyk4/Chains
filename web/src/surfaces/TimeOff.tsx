@@ -88,7 +88,7 @@ export function TimeOff() {
           <Hours n={-r.taken} hpd={hpd} days={r.taken_days} l="Taken" />
           <Hours n={r.balance} hpd={hpd} short l="Balance" />
           <Hours n={-r.booked} hpd={hpd} days={r.booked_days} l="Booked" />
-          <Hours n={r.projected} hpd={hpd} short l="Projected Dec 31" />
+          <Hours n={r.projected} hpd={hpd} short l="Dec 31" />
           <td className={'to-n' + (r.payout > 0 ? ' pay' : '')} data-l="Paid out">{r.payout > 0 ? h1(r.payout) : '—'}</td>
           <td className={'to-n' + (r.carries < 0 ? ' neg' : '')} data-l={`Carries to ${data.year + 1}`}>{(r.carries < 0 ? '−' : '') + h1(Math.abs(r.carries))}{r.changed ? <span className="to-short" data-flag="changed">Changed</span> : null}</td>
           </> : <td colSpan={9} className="to-nt">{`Not tracked: PTO tracking starts in ${data.settings.start.slice(0, 4)}`}</td>}
@@ -98,7 +98,7 @@ export function TimeOff() {
         {data.totals ? <tfoot><tr>
           <th scope="row" className="to-who">{`Team (${data.rows.length})`}</th>
           <td className="to-n" data-l="Start">{h1(data.totals.start)}</td><td></td><td className="to-n" data-l="Accrued">{signed(data.totals.accrued)}</td><td className="to-n" data-l="Taken">{signed(-data.totals.taken)}</td>
-          <td className="to-n" data-l="Balance">{h1(data.totals.balance)}</td><td className="to-n" data-l="Booked">{signed(-data.totals.booked)}</td><td className="to-n" data-l="Projected Dec 31">{h1(data.totals.projected)}</td>
+          <td className="to-n" data-l="Balance">{h1(data.totals.balance)}</td><td className="to-n" data-l="Booked">{signed(-data.totals.booked)}</td><td className="to-n" data-l="Dec 31">{h1(data.totals.projected)}</td>
           <td className="to-n pay" data-l="Paid out">{h1(data.totals.payout)}</td><td className="to-n" data-l={`Carries to ${data.year + 1}`}>{h1(data.totals.carries)}</td><td className="to-hb"></td><td></td>
         </tr></tfoot> : null}
       </table>
