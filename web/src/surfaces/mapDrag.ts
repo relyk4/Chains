@@ -325,7 +325,9 @@ function linkDraw(kx: K) {
   on(window, 'pointerup', () => lkEnd(false));
   on(window, 'pointercancel', () => lkEnd(true));
   // Hovers: link handles on bars and markers, a release's gate line, and with tags off the tag of the line pointed at.
-  const relHov = (id: string | null) => grid().querySelectorAll<HTMLElement>('.rgl').forEach(l => l.classList.toggle('hov', l.dataset.rg === id));
+  // Through the board, not grid(): Chromium fires focusout when the redraw after a row drag removes the focused Work
+  // breakdown row, and #grid's ref is already null then.
+  const relHov = (id: string | null) => board.querySelectorAll<HTMLElement>('#grid .rgl').forEach(l => l.classList.toggle('hov', l.dataset.rg === id));
   function tgShow(li: string | null) {
     if (tgHov && tgHov.li === li && tgHov.el.isConnected) return;
     tgHide(); const g = li === null ? null : geo().lines[+li], ch = q(grid(), '.chart'); if (!g?.th || !ch) return;
