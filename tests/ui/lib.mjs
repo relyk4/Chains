@@ -12,9 +12,10 @@ const freePort = () => new Promise(r => {const s = net.createServer().listen(0, 
 // As tests/api/helpers.ts: a quoted part may hold spaces.
 const shellSplit = s => [...s.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m[1] ?? m[2] ?? m[3]);
 
-/** Starts the server from source (after building web/dist) or PLANNER_SERVER_CMD, on a throwaway data folder. */
+/** Starts the server from source (after building web/dist) or PLANNER_SERVER_CMD, on a throwaway data folder. The free
+ *  port is released before the server binds it, so another process can take it first: the server then exits with
+ *  EADDRINUSE and we try a new port. Its own "running at …:<port>" line (printed even with PLANNER_QUIET) says it's ours. */
 export async function startServer(prefix, args = []) {
-  const port = await freePort();
   // Memory-backed when there is one: SQLite commits fsync, and a slow disk makes every save slow.
   const data = mkdtempSync(join(existsSync('/dev/shm') ? '/dev/shm' : tmpdir(), prefix));
   const bun = process.env.BUN || 'bun', env = {...process.env, PLANNER_QUIET: '1', BUN_OFFLOAD: '0'};
@@ -23,12 +24,26 @@ export async function startServer(prefix, args = []) {
     if (spawnSync(bun, [join(ROOT, 'web', 'scripts', 'build.ts')], {env, stdio: 'inherit'}).status !== 0) throw new Error('web build failed');
     cmd = [bun, 'run', join(ROOT, 'server', 'main.ts')];
   } else if (cmd[0].includes('/')) cmd[0] = resolve(cmd[0]);
-  const srv = spawn(cmd[0], [...cmd.slice(1), '--port', String(port), '--data', data, ...args], {cwd: ROOT, env, stdio: 'ignore'});
-  const origin = `http://127.0.0.1:${port}/`;
-  const stop = () => {srv.kill(); rmSync(data, {recursive: true, force: true})};
-  try {await until(async () => {try {return (await fetch(origin + 'api/health')).ok && (await fetch(origin)).ok} catch {}}, 'the server to answer', 20000)}
-  catch (e) {stop(); throw e}
-  return {origin, stop};
+  const drop = () => rmSync(data, {recursive: true, force: true});
+  for (let attempt = 0; ; attempt++) {
+    const port = await freePort();
+    const srv = spawn(cmd[0], [...cmd.slice(1), '--port', String(port), '--data', data, ...args], {cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']});
+    let out = '', err = '', exited = false;
+    // Read both pipes for the server's whole life so they never fill.
+    srv.stdout.on('data', d => {out += d});
+    srv.stderr.on('data', d => {err += d});
+    srv.on('exit', () => {exited = true});
+    const want = new RegExp(`running at http://\\S+:${port}\\b`);
+    let up;
+    try {up = await until(() => want.test(out) ? 'up' : exited && 'exited', 'the server to start', 20000)}
+    catch (e) {srv.kill(); drop(); throw new Error(`${e.message}\n${err}`)}
+    if (up === 'up') {out = ''; return {origin: `http://127.0.0.1:${port}/`, stop: () => {srv.kill(); drop()}}}
+    // Let stderr finish arriving after the exit.
+    await new Promise(r => srv.stderr.readableEnded ? r() : srv.stderr.once('end', r));
+    if (attempt < 4 && err.includes('EADDRINUSE')) continue;
+    drop();
+    throw new Error('the server did not start: ' + err);
+  }
 }
 
 /** Field helpers for window w. React tracks field values, so a value goes through the prototype's setter, then the
