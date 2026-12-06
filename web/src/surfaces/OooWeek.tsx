@@ -6,7 +6,7 @@
 // off opens prefilled), dragging a block moves it (to another day too, for a one-day entry) and its bottom edge changes
 // the end, in 15-minute steps; the server checks who may, as everywhere. The people panel gives each person's time off
 // this week and turns types off; the hours shown are remembered per person. Fed by the same `calendar` data.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { dayNum, holidays, isoDay, observed, weekday } from '../../../shared/dates';
 import { minTime } from '../../../shared/timeoff';
 import { DOW } from '../model/core';
@@ -21,12 +21,14 @@ import { useWeekDrag } from './oooWeekDrag';
 const json = <T,>(k: string, d: T): T => { try { return (JSON.parse(LS.get(k) ?? 'null') as T | null) ?? d } catch { return d } };
 
 /** How many days a narrow window shows: 3 under 900px, 1 under 480px, else null (the week). */
-function useNarrow(): number | null {
-  const q = () => (window.matchMedia?.('(max-width: 479px)').matches ? 1 : window.matchMedia?.('(max-width: 899px)').matches ? 3 : null);
-  const [n, setN] = useState(q);
-  useEffect(() => { const f = () => setN(q()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, []);
-  return n;
-}
+const narrowQs = () => ['(max-width: 479px)', '(max-width: 899px)'].map(q => window.matchMedia?.(q));
+const narrowNow = () => { const [one, three] = narrowQs(); return one?.matches ? 1 : three?.matches ? 3 : null };
+const narrowSub = (f: () => void) => {
+  const qs = narrowQs();
+  for (const m of qs) m?.addEventListener('change', f);
+  return () => { for (const m of qs) m?.removeEventListener('change', f) };
+};
+const useNarrow = (): number | null => useSyncExternalStore(narrowSub, narrowNow);
 
 /** The days the Week view shows from `start` (the picked first day) and how far ‹ › move: seven days or the work week
  * (remembered per person), or on a narrow window the first 3 or 1 from `start`. */

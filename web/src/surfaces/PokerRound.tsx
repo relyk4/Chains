@@ -1,7 +1,7 @@
 // Scrum poker's round (#157): the current story, the table with everyone's card, your deck before the reveal, and
 // after it the results, the vote chart and the final estimate, or the estimate auto-point saved with Undo.
 import { singleKeys } from '../state/shortcuts';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cardKey, cardName, cardText, keyCard, numCards, results, spText, type Results } from '../model/poker';
 import { addStories, nextStory, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store, toast } from '../state/store';
@@ -14,17 +14,20 @@ const Face = ({ c }: { c: string }) => c === 'coffee' ? <Ico n="coffee" /> : <>{
 
 /** Poker's keys (#261), off while typing in a field or with a dialog or menu open; `on` says whether it took the key. */
 function useKeys(on: (key: string, e: KeyboardEvent) => boolean) {
+  // The latest handler, so the listener is added once rather than on every render.
+  const cur = useRef(on);
+  useLayoutEffect(() => { cur.current = on });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null;
       // A key another handler took, or a letter, digit or symbol while Settings has single-key shortcuts off (#256).
       if (e.defaultPrevented || e.key.length === 1 && !singleKeys.get()) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || t?.closest('input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], .menu')) return;
-      if (on(e.key.length === 1 ? e.key.toUpperCase() : e.key, e)) e.preventDefault();
+      if (cur.current(e.key.length === 1 ? e.key.toUpperCase() : e.key, e)) e.preventDefault();
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
-  }, [on]);
+  }, []);
 }
 
 export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => void }) {

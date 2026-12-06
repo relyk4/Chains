@@ -35,6 +35,7 @@ function Delta({ c }: { c: Change }) {
 
 function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
   const [armed, setArmed] = useState<number | null>(null), t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
   const restore = async (id: number) => {
     if (armed !== id) { setArmed(id); clearTimeout(t.current); t.current = setTimeout(() => setArmed(null), 3500); return }
     setArmed(null); await flush();

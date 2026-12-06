@@ -50,9 +50,9 @@ describe("TransportTest", () => {
   });
 
   test("a Content-Length that isn't a whole number is refused", async () => {
-    // Bun's HTTP parser refuses every one of these itself with a bare 400 and no body, so readBody()'s own
-    // "Bad Content-Length" check never runs for them (checked by hand: abc, 1.5, -1, +5, 0x10, 1e3 and a 20-digit length).
-    for (const cl of ["abc", "1.5", "-1", "+5", "0x10", "1e3", "99999999999999999999"]) {
+    // Bun's HTTP parser refuses every one of these itself with a bare 400 and no body, before readBody() runs, which
+    // is why readBody() has no check of its own.
+    for (const cl of ["abc", "1.5", "-1", "+5", "0x10", "1e3", "1_0", "2, 2", "99999999999999999999"]) {
       expect(parse(await rawExchange(port, `POST /api/plans HTTP/1.1\r\n${JSON_HEAD}Content-Length: ${cl}\r\n\r\n`))).toEqual([400, null]);
     }
   });
