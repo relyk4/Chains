@@ -144,7 +144,7 @@
 
 /* Capacity (#105): a sprint picker, the sprint's line (name, days, working days), and its table: a row per person, the
    names sticky on a narrow window while the numbers scroll sideways, the team's total in the foot. */
-.cap-pick{width:auto;min-width:min(16em,100%);max-width:100%}
+.cap-pick{width:auto;min-width:min(16em,100%);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* A narrow window keeps ‹, the picker and › on one row: the picker takes what's left and cuts its label short (#255). */
 @media(max-width:600px){.cal-bar>.cap-pick{flex:1 1 0;min-width:0}.cal-bar>.cap-pick~.grow{display:none}}
 .cap-none{color:var(--mute)}

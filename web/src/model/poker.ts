@@ -20,6 +20,8 @@ export const keyCard = (key: string, deck: readonly string[]) => deck.find(c => 
 
 export interface Results {
   lo: string; hi: string; most: string; mostN: number; voted: number; avg: number; median: number;
+  /** No card has more picks than the others played: most is then the deck card nearest the median. */
+  tie: boolean;
   /** The highest is more than two cards above the lowest (3 → 13). */
   wide: boolean;
   /** How many picked each card from the lowest to the highest, in deck order. */
@@ -27,7 +29,7 @@ export interface Results {
 }
 
 /** The results of revealed cards on a deck's number cards; null when no card with a number was played. A tie for most
- * picked takes the higher card, the cautious estimate. */
+ * picked between some cards takes the higher, the cautious estimate; when every card played ties, the median's. */
 export function results(cards: readonly string[], nums: readonly string[]): Results | null {
   const played = cards.filter(c => nums.includes(c)).map(Number).sort((a, b) => a - b);
   if (!played.length) return null;
@@ -35,8 +37,11 @@ export function results(cards: readonly string[], nums: readonly string[]): Resu
   const bars = nums.slice(lo, hi + 1).map(card => ({ card, n: played.filter(n => String(n) === card).length }));
   const top = bars.reduce((a, b) => (b.n >= a.n ? b : a));
   const mid = played.length >> 1, median = played.length % 2 ? played[mid]! : (played[mid - 1]! + played[mid]!) / 2;
+  const pickd = bars.filter(b => b.n), tie = pickd.length > 1 && pickd.every(b => b.n === top.n);
+  // The deck card nearest the median, the higher of two equally near.
+  const mc = tie ? nums.reduce((a, c) => (Math.abs(+c - median) <= Math.abs(+a - median) ? c : a)) : top.card;
   return {
-    lo: nums[lo]!, hi: nums[hi]!, most: top.card, mostN: top.n, voted: played.length, median,
+    lo: nums[lo]!, hi: nums[hi]!, most: mc, mostN: top.n, tie, voted: played.length, median,
     avg: Math.round(played.reduce((a, b) => a + b, 0) / played.length * 10) / 10, wide: hi - lo > 2, bars,
   };
 }

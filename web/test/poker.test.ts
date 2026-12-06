@@ -11,7 +11,12 @@ describe('poker results', () => {
   });
   test('? and coffee are left out; two cards apart is not wide', () => {
     const r = results(['?', 'coffee', '0.5', '2'], FIB)!;
-    expect([r.voted, r.avg, r.median, r.wide, r.most]).toEqual([2, 1.3, 1.25, false, '2']);
+    expect([r.voted, r.avg, r.median, r.wide, r.most]).toEqual([2, 1.3, 1.25, false, '1']);
+  });
+  test('every card played once: a tie, the median preselected', () => {
+    const r = results(['1', '3', '8', '13'], FIB)!;
+    expect([r.tie, r.median, r.most]).toEqual([true, 5.5, '5']);
+    expect(results(['3', '3', '5'], FIB)!.tie).toBe(false);
   });
   test('no numbers, no results', () => expect(results(['?', 'coffee'], FIB)).toBeNull());
   test('another deck spaces its own cards: 4 and 16 on powers of 2 are two cards apart', () => {

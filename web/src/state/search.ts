@@ -17,16 +17,25 @@ export function showHits(q: string, ids: string[]) {
   hits.set({ plan, q, ids, at: 0 });
   requestAnimationFrame(() => reveal(ids[0]!));
 }
+/** Steps to the next (d 1) or previous (d -1) match, opening the rows that hide it in the view showing. */
 export function stepHit(d: number) {
   const h = hits.get(); if (!h) return;
   const at = (h.at + d + h.ids.length) % h.ids.length;
+  expandTo([h.ids[at]!]);
   hits.set({ ...h, at });
-  reveal(h.ids[at]!);
+  requestAnimationFrame(() => reveal(h.ids[at]!));
 }
 /** Esc: clears Find on map. true: it was showing. */
 export function clearHits() { if (!hits.get()) return false; hits.set(null); return true }
-// Another plan opened: its items aren't the matches.
-store.subscribe(() => { const h = hits.get(); if (h && h.plan !== store.get().cur?.id) hits.set(null) });
+// Another plan opened: its items aren't the matches. Another view: open its rows that hide the current match.
+let lastView = store.get().v.view;
+store.subscribe(() => {
+  const s = store.get(), h = hits.get();
+  if (h && h.plan !== s.cur?.id) { hits.set(null); return }
+  if (s.v.view === lastView) return;
+  lastView = s.v.view;
+  if (h) expandTo([h.ids[h.at]!]);
+});
 
 /** A pick to come back to: an item or release of a plan, a plan, a person or a sprint. */
 export interface Recent { kind: 'item' | 'rel' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string; team?: number | null }
