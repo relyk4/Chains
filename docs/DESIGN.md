@@ -14,6 +14,8 @@ into `dist/app.css`. To see every component in light and dark, open
 | `components.css` | buttons, segmented control, menus, panels, dialogs, chips, fields, callouts, glyphs |
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
+| `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
+| `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart |
 | `responsive.css` | breakpoints, last so they win |
 | `palette.ts` | the feature palette `PAL` (stored on items) |
 
@@ -58,17 +60,25 @@ them.
 |---|---|---|
 | Ground | `--bg` page, `--chrome` toolbar and table heads, `--pane` light band, `--raised` ground of menus, the legend, dialogs and side panels (a step above the page in dark), `--raised2` a band inside them, `--conc` concrete fill | surfaces |
 | Lines | `--line` row rules and menu dividers, `--hair` borders of buttons and cards, `--rim` the border of menus, the legend, dialogs and side panels (3:1 against the dark page), `--edge` field and checkbox borders (3:1) | borders |
-| Text | `--ink`, `--mute`; `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 11 in dark so marks don't glare | body and secondary text |
-| Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid` | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
-| States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
+| Text | `--ink`, `--mute`; `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 12 in both themes | body and secondary text |
+| Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
+| States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
 | Links | `--FS` ink, `--SS` teal, `--FF` violet, `--SF` plum | link type colours; none is blue, so a line never reads as in-progress work |
-| Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground | |
-| Feature colours | `--pal-1` … `--pal-10` | `PAL` as CSS, for the legend and the custom-colour wheel |
-| Person colours | `--who-1` … `--who-9` | A person's dot in the Calendar, by person id (`whoColor`); feature palette hues without Slate, the same in both themes |
-| Time off types | `--tt-pto`, `--tt-hol`, `--tt-ooo`, `--on-tt`; `--tt-*-soft` and `--tt-*-ink` | PTO (blue) and Holiday (pink) day blocks with white labels, part-day OOO a dashed violet pill; the soft ground and ink for chips; the same in every calendar view |
-| Holiday bank | `--hb-fed`, `--hb-left` | The bank's pips (#208): a federal date booked (amber) and a day left; Holiday on another day uses `--tt-hol` |
-| Rail | `--rail --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes |
-| Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (per theme) | CSS-drawn sprite glyphs |
+| Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground, `--note` the sample-plan note's band, `--demo-ink` the demo banner's text | |
+| Feature colours | `--pal-1`, `--pal-2`, `--pal-3`, `--pal-4`, `--pal-5`, `--pal-6`, `--pal-7`, `--pal-8`, `--pal-9`, `--pal-10` | `PAL` as CSS, for the legend and the custom-colour wheel |
+| Person colours | `--who-1`, `--who-2`, `--who-3`, `--who-4`, `--who-5`, `--who-6`, `--who-7`, `--who-8`, `--who-9` | A person's dot in the Calendar, by person id (`whoColor`); feature palette hues without Slate, the same in both themes |
+| Time off types | `--tt-pto`, `--tt-hol`, `--tt-ooo`, `--on-tt`; `--tt-pto-soft`, `--tt-hol-soft`, `--tt-ooo-soft` and `--tt-pto-ink`, `--tt-hol-ink`, `--tt-ooo-ink` | PTO (blue) and Holiday (pink) day blocks with white labels, part-day OOO a dashed violet pill; the soft ground and ink for chips; the same in every calendar view |
+| Holiday bank | `--hb-fed`, `--hb-left`; `--pay` | The bank's pips (#208): a federal date booked (amber) and a day left; Holiday on another day uses `--tt-hol`. `--pay` is a PTO payout figure (Amber 12) |
+| Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
+| PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
+| Velocity | `--vel-w` the chart's most width, `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
+| Settings | `--set-col` the column, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-help` the help's measure, `--set-idx` the section index's width | the Settings page (#250) |
+| Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
+| Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
+| Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
+| Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the lobby and round column, `--pk-lobby-gap` its gap and padding, `--pk-tile` / `--pk-tile-h` a session tile's least width and height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
+| Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
+| Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
 | Radius | `--r-hair` 1px tiny bars, `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots and pills | corners |
 | Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` | font sizes |
@@ -189,10 +199,19 @@ value.
 ## Components
 
 Shared React pieces live in `web/src/ui/`: `controls.tsx` (`IconButton`,
-`PanelHeader`, `Segmented`, `CheckRow`, `LateFlag`), `fields.tsx` (`Select`,
-`Checkbox`, `NumberField`, `SwatchPicker`), `DateField.tsx` (`DateField`), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
-`Dialog.tsx` (`DialogShell`),
-`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`) and `Icon.tsx` (`Ico`).
+`PanelHeader`, `Segmented`, `CheckRow`, `SetRow` a Settings row, `OwnerOut` the
+"Owner out" chip, `LateFlag`), `fields.tsx` (`Select`,
+`Checkbox`, `NumberField`, `SwatchPicker`), `DateField.tsx` (`DateField`, and
+`readDate` its parser), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
+`Dialog.tsx` (`DialogShell`), `back.ts` (`useBack`, focus back to a dialog's opener),
+`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`; `CtxItem`, `CtxSep`, `CtxSub` for
+right-click menus; `InDialog`, `usePopClass` and `inFlow` for pop-ups opened from a
+dialog and placed by Radix) and `Icon.tsx` (`Ico`). Row and editor bits shared
+by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
+`Tk`, `rowLbl`, `fcol`, `featDone`/`featLate`/`featRisk`) and `edparts.tsx` (`J`,
+`ItemChip`, `FeatDot`, `DateSay`, `RelSay`, `CommitInput`, `DateIn`, `Arm`,
+`act`, `nameOf`, `lateTxt`, `heldBy`, `heldTxt`); the Calendar's `InfoPop` (an info
+button whose text opens on click or tap) is in `surfaces/Ooo.tsx`.
 The page has no native select, checkbox, number, colour or date input: use these. Each renders the classes below and passes ids, `data-*`
 and `aria-*` through, so the styles and tests see the same markup. Use them
 rather than writing the markup again.
@@ -626,18 +645,18 @@ row into labelled figures (`.cal-stack`). The per-person table marks completed
 below planned in `--late`.
 
 ### Icons `.ico`
-One inline SVG sprite at the top of `<body>` in `index.html` (`<symbol id="i-NAME">`,
+One inline SVG sprite at the top of `<body>`: `web/src/sprite.svg`, put in place of `index.html`'s `<!--sprite-->` by `web/scripts/build.ts` (`<symbol id="i-NAME">`,
 paths adapted from Lucide, ISC). One style: 24-unit grid, `currentColor` stroke,
 no fill, round caps; `.ico` sets 1em square and `stroke-width:var(--ico-w,1.75)`.
 Draw one with `<Ico n="name" c="extraClass" />` from `web/src/ui/Icon.tsx`; it is `aria-hidden`, so the
 control carries the label. Sizes: `--ico-sm` 14px (carets, inline), `--ico-md`
 16px (buttons, menu items), `--ico-lg` 20px (`.btn.icon`). Names: plus, minus,
-upload, download, search, archive, history, settings, more, user, filter, undo,
-view, zoom-in, zoom-out, info, maximize, minimize, x, check, chev-down/-up/-left/-right,
+upload, download, log-in, log-out, search, archive, history, settings, more, user, users, filter, undo,
+view, zoom-in, zoom-out, info, maximize, minimize, x, check, chev-down, chev-up, chev-left, chev-right,
 grip, map, grid, gantt, flag, calendar, link, copy, sun, moon, monitor, server,
-alert, menu, tree, rank, trash, pencil, rename, folder-open, status, unfold,
-fold, clock, unlink, reset, swap, arrow-up, arrow-down, cards, coffee, help, eye,
-external. Add a new one as a
+alert, menu, panel, tree, rank, lock, unlock, trash, pencil, rename, folder-open, status, unfold,
+fold, clock, unlink, reset, swap, arrow-up, arrow-down, cards, list-checks, coffee, help, eye,
+skip, external. Add a new one as a
 `<symbol>` in the same style. Icons replace text stand-ins (×, ▾, ✓, ←); status
 glyphs below are data marks, not icons.
 

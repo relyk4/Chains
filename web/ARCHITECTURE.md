@@ -25,6 +25,13 @@ web/
       importPick.ts     Import's preview: the file's rows as a tree of the items they make, and the tick rules
       sync.ts           Live sync's pull apply and gone list (sync.js syncApply)
       velocity.ts       the velocity section's numbers from sprint totals: last-3 average, the chart's scale
+      addAt.ts          right-click Add › Above or Below: where a new item lands next to a row (#219)
+      gridCols.ts, gridView.ts  Grid views (#187): the column list; columns, widths, sort, filters, grouping
+      keys.ts           shortcut labels per platform (#277)
+      ownerout.ts       which tasks to flag when their owner is out (#200)
+      plan.ts           the Team tab's PI and sprint planning (#227)
+      poker.ts          scrum poker's decks and what a reveal shows (#157)
+      search.ts         the open plan's side of search and its ranking (#242)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
@@ -36,17 +43,29 @@ web/
       prefs.ts          every planner.* localStorage key, theme
       team.ts           shared team data behind a sign-in: who you are, people, teams, the change counter
       ooo.ts, sprints.ts, holidays.ts  the Calendar's OOO, sprints and capacity, and team holidays (also team data)
+      timeoff.ts, plan.ts  the Calendar's Time off tab (#210) and Team tab's PI and sprint planning (#227)
+      ownerOut.ts       who is out, for the owner-out flags (#200)
+      poker.ts          scrum poker's sessions (#157)
+      gridViews.ts      which Grid view shows and its unsaved changes (#187)
+      search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
+      shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
+      route.ts          Settings as a page at #settings (#250)
     ui/                 Dialog (the modal shell), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return)
-    surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag),
-                        Timeline, Grid, Gantt, Releases, Editor (+ ItemEditor, ReleaseEditor, PlanSettings, edparts),
-                        PanelEdge, History, Import, Find, Keys, Sync, Settings, Integrations, People, QuickEdit, Bulk
-                        (multi-select bar), ContextMenus, Calendar (+ Ooo, Capacity, Velocity, Holidays); rowbits and
-                        shared hold pieces the views share, legend.html the map legend
+    surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
+                        qePlace), Timeline, Grid (+ gridNav, GridViews), Gantt, Releases, Editor (+ ItemEditor,
+                        ReleaseEditor, PlanSettings, edparts), PanelEdge, History, Import (+ ImportPick), Find, Search
+                        (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
+                        QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
+                        OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff,
+                        Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd); rowbits and shared
+                        hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
-                        (radix.css is generated, the palette); velocity.test.ts (model/velocity)
+                        (radix.css is generated, the palette); placement.test.ts (milestone and external rows, #175);
+                        addAt.test.ts, export.test.ts, gridView.test.ts, keys.test.ts, ownerout.test.ts, plan.test.ts,
+                        poker.test.ts, search.test.ts, velocity.test.ts (the model modules they name)
 ```
 
 ## Where a surface goes
@@ -102,7 +121,7 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component.
   autosave until Load or Keep; 404 stops saving; 5xx and network errors retry after 5 s. `flush()` waits for a save in
   flight; call it before anything that reads the saved plan on the server (Save version, Live sync).
 - New preferences: add the key to `K` in `prefs.ts` under `planner.` (AGENTS.md: stored names keep "planner").
-- New view-only plan fields still need `VIEW_KEYS` in `shared/plan.ts` (the page still has its own copy in `state/store.ts`).
+- New view-only plan fields need `VIEW_KEYS` in `shared/plan.ts`, which the server and `state/store.ts` both import.
 - Messages: `toast(text)`.
 
 ## Radix usage
