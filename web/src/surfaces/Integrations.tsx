@@ -88,7 +88,7 @@ function fieldMakers(p: IntItem, locked: boolean, dirty: () => void) {
 /** One tracker: a head row (name, chip, switch); while on, its settings in deployment panes, permissions and actions. */
 function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
   const ref = useRef<HTMLDivElement>(null), [dep, setDep] = useState(p.deployment), [canWrite, setCanWrite] = useState(!!p.can_write);
-  const on = p.enabled || !!a.on[p.kind], h = p.hints || {}, jira = p.fields.includes('email'), s = a.say[p.kind];
+  const on = p.enabled || !!a.on[p.kind], s = a.say[p.kind];
   const put = async (b: Record<string, unknown>) => { const n = await intApi<IntItem>('PUT', '/api/integrations/' + encodeURIComponent(p.kind), b); a.setIntg(g => g && { ...g, items: g.items.map(x => x.kind === p.kind ? n : x) }); a.setOn(o => { const c = { ...o }; delete c[p.kind]; return c }); return n };
   const adminLost = async (e: ApiError) => { await a.load(); a.setSay(x => ({ ...x, [p.kind]: { text: e.message } })) };
   // The On switch saves at once. A tracker never set up opens its settings instead, and Save turns it on.
@@ -114,33 +114,17 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     try { await intApi('POST', `/api/integrations/${encodeURIComponent(p.kind)}/test`, {}); await a.load(); a.setSay(x => { const n = { ...x }; delete n[p.kind]; return n }) }
     catch (err) { a.setSay(x => ({ ...x, [p.kind]: { text: (err as Error).message, bad: true } })) }
   };
-  const { tf, token, ck } = fieldMakers(p, locked, () => a.markDirty(p.kind));
+  const f = fieldMakers(p, locked, () => a.markDirty(p.kind)), { ck } = f;
   const [canCreate, setCanCreate] = useState(!!p.can_create);
-  const moved = 'Changing it forgets the saved token.';
   const status = s ? s.text : p.tested ? <>{p.tested.ok ? <Ico n="check" /> : <Ico n="alert" />}{`${p.tested.message} (${ago(p.tested.ts)})`}</> : '';
   const hd = <div className="icard-hd"><h4>{p.label}</h4><Chip p={p} on={!!a.on[p.kind]} /><span className="grow"></span><Checkbox role="switch" className="tgl" data-ion="" aria-label={'Use ' + p.label} checked={on} disabled={locked} onChange={v => void toggle(v)} /></div>;
   if (!on) return <div className="icard off" data-int={p.kind} ref={ref}>{hd}{s ? <p className="hint ferr" role="status">{s.text}</p> : null}</div>;
-  const pane = (k: string, body: React.ReactNode) => <div className="icard-f" data-pane={k} hidden={dep !== k}>{body}</div>;
   return <div className="icard" data-int={p.kind} ref={ref} data-dirty={a.dirty[p.kind] ? '' : undefined}
     onInput={e => { if ((e.target as HTMLElement).matches('[data-ik],[data-ib]')) a.markDirty(p.kind) }}>
     {hd}
     <div className="icard-dep"><Segmented aria-label={`${p.label} deployment`} attr="data-idep" value={dep} onPick={v => { a.markDirty(p.kind); setDep(v) }} choices={p.deployments.map(([v, l]) => ({ v, label: l }))} /></div>
-    {pane('cloud', <>{p.cloud_base ? <div><label className="field">API address<input type="url" defaultValue={p.cloud_base} readOnly /></label><p className="hint">{h.cloud_say}</p></div>
-      : <>{tf('base_url', 'Site URL', h.cloud_url || '', 'url', `${h.cloud_say} ${moved}`)}{tf('email', 'Email', 'name@example.com', 'email')}</>}{token(h.cloud_token_label || '', h.cloud_token || '')}</>)}
-    {pane('server', <>{tf('base_url', 'Base URL', h.base_url || '', 'url', `${h.base_say} ${moved}`)}{token(h.token_label || '', h.token || '')}
-      {tf('ca_file', 'CA bundle on the server', '/etc/pki/tls/certs/agency-ca.pem', 'text', 'A PEM file, for an in-house certificate authority.')}<div></div>
-      {ck('insecure', 'Allow self-signed certificates', 'Skips certificate checks. Test setups only.')}
-      {ck('allow_http', 'Allow plain http:// addresses', 'Sends the token unencrypted. Test setups only.')}</>)}
-    <div className="icard-f">{tf('allow', h.allow_label || '', h.allow || '', 'text', `${h.allow_say} If you leave it empty, nothing syncs.`)}
-      <div><label className="field">Check for changes<Select data-ik="interval" defaultValue={String(p.interval)} disabled={locked} onChange={() => a.markDirty(p.kind)} options={INTIV.map(([n, l]) => ({ v: String(n), l }))} /></label></div></div>
-    <details className="more"><summary><Ico n="chev-right" c="cv" />{jira ? 'Fields and new issues' : 'New issues'}</summary>
-      <div className="icard-f">{jira ? <>{tf('start_field', 'Start date field', 'customfield_10015')}{tf('epic_field', 'Epic link field (Data Center)', 'customfield_10014')}{tf('sp_field', 'Story points field', 'customfield_10016')}<p className="hint ifw">Custom fields for start dates, older epic links and story points. Leave them blank if you don't use them; story points then use customfield_10016.</p>
-        {tf('project', 'Project key for new issues', h.project || '')}{tf('issue_type', 'Issue type for new issues', 'Task')}</> : tf('project', 'Where new issues go', h.project || '')}</div>
-    </details>
-    {jira ? <><h5>Sprints for the Calendar</h5>
-      <p className="hint">The Jira board each team's sprints and completed story points come from, by its number (in the board's address, rapidView=12 or boards/12). The board must be in an allowed project. Planned SP stay manual.</p>
-      {p.boards?.length ? <div className="icard-f">{p.boards.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ib={t.team_id} inputMode="numeric" defaultValue={t.board_id} placeholder="No board" autoComplete="off" disabled={locked} /></label></div>)}</div>
-        : <p className="hint">There are no teams yet. Add them in People &amp; teams.</p>}</> : null}
+    <Connection p={p} dep={dep} locked={locked} f={f} markDirty={() => a.markDirty(p.kind)} />
+    <Issues p={p} locked={locked} f={f} />
     <h5>Permissions</h5>
     <div className="icard-f">
       {/* Turning writing off also turns creating off; creating needs writing. */}
@@ -149,6 +133,40 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     </div>
     <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={!p.enabled} onClick={test}><Ico n="server" />Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
   </div>;
+}
+
+type Fields = ReturnType<typeof fieldMakers>;
+
+/** Where the tracker is: the deployment panes (cloud or own server, only the picked one shown), the allowed projects and
+ * how often to check. */
+function Connection({ p, dep, locked, f: { tf, token, ck }, markDirty }: { p: IntItem; dep: string; locked: boolean; f: Fields; markDirty: () => void }) {
+  const h = p.hints || {}, moved = 'Changing it forgets the saved token.';
+  const pane = (k: string, body: React.ReactNode) => <div className="icard-f" data-pane={k} hidden={dep !== k}>{body}</div>;
+  return <>
+    {pane('cloud', <>{p.cloud_base ? <div><label className="field">API address<input type="url" defaultValue={p.cloud_base} readOnly /></label><p className="hint">{h.cloud_say}</p></div>
+      : <>{tf('base_url', 'Site URL', h.cloud_url || '', 'url', `${h.cloud_say} ${moved}`)}{tf('email', 'Email', 'name@example.com', 'email')}</>}{token(h.cloud_token_label || '', h.cloud_token || '')}</>)}
+    {pane('server', <>{tf('base_url', 'Base URL', h.base_url || '', 'url', `${h.base_say} ${moved}`)}{token(h.token_label || '', h.token || '')}
+      {tf('ca_file', 'CA bundle on the server', '/etc/pki/tls/certs/agency-ca.pem', 'text', 'A PEM file, for an in-house certificate authority.')}<div></div>
+      {ck('insecure', 'Allow self-signed certificates', 'Skips certificate checks. Test setups only.')}
+      {ck('allow_http', 'Allow plain http:// addresses', 'Sends the token unencrypted. Test setups only.')}</>)}
+    <div className="icard-f">{tf('allow', h.allow_label || '', h.allow || '', 'text', `${h.allow_say} If you leave it empty, nothing syncs.`)}
+      <div><label className="field">Check for changes<Select data-ik="interval" defaultValue={String(p.interval)} disabled={locked} onChange={markDirty} options={INTIV.map(([n, l]) => ({ v: String(n), l }))} /></label></div></div>
+  </>;
+}
+
+/** Custom fields and where new issues go, and for Jira the board each team's sprints come from. */
+function Issues({ p, locked, f: { tf } }: { p: IntItem; locked: boolean; f: Fields }) {
+  const h = p.hints || {}, jira = p.fields.includes('email');
+  return <>
+    <details className="more"><summary><Ico n="chev-right" c="cv" />{jira ? 'Fields and new issues' : 'New issues'}</summary>
+      <div className="icard-f">{jira ? <>{tf('start_field', 'Start date field', 'customfield_10015')}{tf('epic_field', 'Epic link field (Data Center)', 'customfield_10014')}{tf('sp_field', 'Story points field', 'customfield_10016')}<p className="hint ifw">Custom fields for start dates, older epic links and story points. Leave them blank if you don't use them; story points then use customfield_10016.</p>
+        {tf('project', 'Project key for new issues', h.project || '')}{tf('issue_type', 'Issue type for new issues', 'Task')}</> : tf('project', 'Where new issues go', h.project || '')}</div>
+    </details>
+    {jira ? <><h5>Sprints for the Calendar</h5>
+      <p className="hint">The Jira board each team's sprints and completed story points come from, by its number (in the board's address, rapidView=12 or boards/12). The board must be in an allowed project. Planned SP stay manual.</p>
+      {p.boards?.length ? <div className="icard-f">{p.boards.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ib={t.team_id} inputMode="numeric" defaultValue={t.board_id} placeholder="No board" autoComplete="off" disabled={locked} /></label></div>)}</div>
+        : <p className="hint">There are no teams yet. Add them in People &amp; teams.</p>}</> : null}
+  </>;
 }
 
 /** Locked or unlocked as one slim bar: the state, why, and the token field or the button to lock again. */
