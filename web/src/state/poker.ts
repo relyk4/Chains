@@ -154,3 +154,9 @@ store.subscribe(() => {
   // After the rest of openPlan, which sets the view once it has set the plan.
   queueMicrotask(() => { if (pokerSession.get()?.s.id === id && !store.get().v.poker) showPoker() });
 });
+// An invite followed in a page already open (pasted in the address bar, or clicked from Settings) changes only the hash.
+addEventListener('hashchange', () => {
+  const id = /^#poker=([\w-]{1,64})$/.exec(location.hash)?.[1];
+  if (!id || pokerSession.get()?.s.id === id) return;
+  if (on()) void joinSession(id); else { invite = id; opened = false }
+});

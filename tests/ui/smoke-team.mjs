@@ -808,7 +808,8 @@ try {
   // to Nia as voted, not its value; the reveal shows both; saving writes Story points to the plan task
   {const pl = await api(MO, 'POST', 'plans', {name: 'Poker plan', data: {title: 'Poker plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'},
       {id: 't1', type: 'task', parent: 'f', name: 'Connector', key: 'UDM-1077'}, {id: 't2', type: 'task', parent: 'f', name: 'Validation'}]}});
-    const P = await page(MO, html), Q = await page(NIA, html);
+    const P = await page(MO, html), Q = await page(NIA, html), S = await page(SAM, html);
+    S.w.location.hash = '#settings'; await settle();
     ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
     P.$('#pk-btn').click(); await settle();
     ok(P.$('#pk-none') && !P.$('#pk-new').disabled && P.$('#pk-name').placeholder.startsWith('Estimating, '), 'it lists no sessions yet, and Start needs no name (one is made up)');
@@ -841,6 +842,9 @@ try {
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
     ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
     await until(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
+    S.w.location.hash = '#poker=' + sid; await until(() => S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam at the table');
+    ok(!S.$('#ap-gen'), 'an invite link followed in a page already open, from Settings, joins the session (#266)');
+    await api(SAM, 'POST', `poker/${sid}/leave`, {}); await settle(); S.close();
     // Poker keys (#261): a number votes the card at that place in the deck, C the coffee card, never from a field.
     const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
     press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
