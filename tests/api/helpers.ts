@@ -52,24 +52,29 @@ export type Json = any;
 
 export interface Server { proc: Bun.Subprocess<"ignore", "ignore", "pipe">; port: number }
 
-/** Start the server on a free port with its own data folder. env adds variables. */
+/** Start the server on a free port with its own data folder. env adds variables. freePort() releases the port before the
+ * server binds it, so under `bun test --parallel` another test can take it first: then try again on a fresh one. */
 export async function startServer(data: string, args: string[] = [], env: Record<string, string> = {}): Promise<Server> {
-  const port = freePort();
-  const proc = Bun.spawn([...serverCmd(), "--port", String(port), "--data", data, ...args], {
-    cwd: ROOT, env: { ...process.env, PLANNER_QUIET: "1", ...env }, stdin: "ignore", stdout: "ignore", stderr: "pipe",
-  });
-  for (let i = 0; i < 200; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(5000) });
-      await r.arrayBuffer();
-      return { proc, port };
-    } catch {
+  for (let attempt = 0; ; attempt++) {
+    const port = freePort();
+    const proc = Bun.spawn([...serverCmd(), "--port", String(port), "--data", data, ...args], {
+      cwd: ROOT, env: { ...process.env, PLANNER_QUIET: "1", ...env }, stdin: "ignore", stdout: "ignore", stderr: "pipe",
+    });
+    for (let i = 0; i < 200; i++) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(5000) });
+        await r.arrayBuffer();
+        // Another test's server on the same port answers too; ours must still be running to count.
+        if (proc.exitCode === null) return { proc, port };
+      } catch { /* not listening yet */ }
       if (proc.exitCode !== null) break;
       await Bun.sleep(50);
     }
+    proc.kill();
+    const err = await new Response(proc.stderr).text();
+    if (attempt < 4 && err.includes("EADDRINUSE")) continue;
+    throw new Error("server did not start: " + err);
   }
-  proc.kill();
-  throw new Error("server did not start: " + (await new Response(proc.stderr).text()));
 }
 
 export async function stopServer(s: Server): Promise<void> {
