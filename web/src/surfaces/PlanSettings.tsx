@@ -2,6 +2,7 @@
 import { fd, dn, okd, okUrl, tkKey, TWMAX, TWMIN } from '../model/core';
 import { today } from '../../../shared/dates';
 import type { Plan } from '../model/types';
+import { kl as keyKl } from '../state/platform';
 import { mutate, setPlanTeam } from '../state/store';
 import { people } from '../state/team';
 import { useStore } from '../state/hooks';
@@ -60,7 +61,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <p className="hint">{tw ? `Every task bar on the map is ${tw}px wide (${TWMIN} to ${TWMAX}), at the start of its step. Widen a step to make room for lines after its bars.` : 'Task bars on the map stretch to the width of their step.'}</p>
     <label className="field">Task box shows<Select id="c-tl" data-pf="taskLabel" value={kl ? 'key' : 'full'} onChange={v => set(S => { S.taskLabel = v === 'key' ? 'key' : 'full' })} options={[{ v: 'full', l: 'ID and name' }, { v: 'key', l: 'Ticket key only' }]} /></label>
     <p className="hint">{kl ? 'Task bars on the map show just their ticket key, or their ID when they have no key. The name is in the bar\'s tooltip and everywhere else.' : 'Task bars on the map show their ID and name.'}</p>
-    <div className="field">Step widths</div><p className="hint">{`${n ? `${n} ${n === 1 ? 'step has its' : 'steps have their'} own width. ` : 'Every step uses the default width. '}Drag a step's right edge on the map to resize just that step, or Shift+drag to resize all of them.`}</p>
+    <div className="field">Step widths</div><p className="hint">{`${n ? `${n} ${n === 1 ? 'step has its' : 'steps have their'} own width. ` : 'Every step uses the default width. '}Drag a step's right edge on the map to resize just that step, or ${keyKl('Shift drag')} to resize all of them.`}</p>
     <div className="btns"><button className="btn" data-act="st-reset" disabled={!n} onClick={() => set(S => { S.stepW = {} })}><Ico n="reset" />Reset step widths</button></div>
     <LiveSync />
   </>;

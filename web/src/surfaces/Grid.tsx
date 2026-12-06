@@ -18,6 +18,7 @@ import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Fcs, KindGlyph, Tk } from './rowbits';
 import { K, LS } from '../state/prefs';
+import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { setSp } from './ItemEditor';
@@ -279,7 +280,7 @@ function ColEdge({ c }: { c: Col }) {
 type Sort = { k: string; dir: 'asc' | 'desc' }[];
 function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
   const i = sort.findIndex(s => s.k === c.k), s = sort[i], next = !s ? 'ascending' : s.dir === 'asc' ? 'descending' : 'off';
-  return <button className="lnk bare gsb" data-sort={c.k} data-tip={`Sort by ${c.l}: ${next}. Shift+click adds it as another sort`}>{c.l}{s ? <><Ico n={s.dir === 'asc' ? 'arrow-up' : 'arrow-down'} />{sort.length > 1 ? <sup>{i + 1}</sup> : null}</> : null}</button>;
+  return <button className="lnk bare gsb" data-sort={c.k} data-tip={`Sort by ${c.l}: ${next}. ${kl('Shift click')} adds it as another sort`}>{c.l}{s ? <><Ico n={s.dir === 'asc' ? 'arrow-up' : 'arrow-down'} />{sort.length > 1 ? <sup>{i + 1}</sup> : null}</> : null}</button>;
 }
 const ariaSort = (sort: Sort, k: string) => sort[0]?.k === k ? (sort[0].dir === 'asc' ? 'ascending' : 'descending') : undefined;
 function gridHead(cols: Col[], sort: Sort, nw: number, W: number, wrap: boolean) {

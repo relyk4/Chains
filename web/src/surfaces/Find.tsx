@@ -28,7 +28,7 @@ export function Shortcuts() {
       <h3 className="qf-kh" id={'qf-kh-' + g.replace(/\W/g, '')}>{g}</h3>
       {/* A shortcut's text split at its separators: fixed for each shortcut, so a part's place is its identity. */}
       {/* eslint-disable-next-line @eslint-react/no-array-index-key */}
-      <dl className="qf-kl">{rows.map(([k, d]) => <Fragment key={k + d}><dt>{k.split(/(, or |, | \+ | then )/).map((p, i) => i % 2 ? (isMac && p === ' + ' ? ' ' : p) : <kbd key={i}>{kl(p)}</kbd>)}</dt><dd>{d}</dd></Fragment>)}</dl>
+      <dl className="qf-kl">{rows.map(([k, d]) => <Fragment key={k + d}><dt>{(isMac ? k.replace(/(Mod|Shift|Alt|Ctrl) \+ (?=[a-z])/g, '$1 ') : k).split(/(, or |, | \+ | then )/).map((p, i) => i % 2 ? (isMac && p === ' + ' ? ' ' : p) : <kbd key={i}>{kl(p)}</kbd>)}</dt><dd>{d}</dd></Fragment>)}</dl>
     </section>)}</div>
   </Wrap>;
 }

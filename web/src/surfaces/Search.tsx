@@ -122,7 +122,7 @@ export function QuickFind() {
 
 /** The app bar's search box: a button that looks like a field and opens the dialog. Just the icon on narrow windows. */
 export function SearchBox() {
-  return <Tip tip={`Search (${KEY.find} or /)`}><button type="button" className="btn srch-box" id="srch-box" aria-label="Search" aria-keyshortcuts={isMac ? 'Meta+K /' : 'Control+K /'} onClick={openFind}>
+  return <Tip tip={`Search (${KEY.find} or /)`}><button type="button" className="btn srch-box" id="srch-box" aria-label="Search" aria-keyshortcuts={isMac ? 'Meta+K Control+K /' : 'Control+K /'} onClick={openFind}>
     <Ico n="search" /><span className="srch-ph">Search…</span><kbd className="vkb">{KEY.find}</kbd></button></Tip>;
 }
 
