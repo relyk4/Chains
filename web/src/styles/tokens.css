@@ -145,6 +145,8 @@
     the yellow halo round critical-path bars, milestones and externals. --sel-bar: the one marker of a selected row
     (Releases, Quick find, the rail's plans), an accent bar at its left edge. */
  --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset 3px 0 0 var(--accent);
+ /* Grid notes (#184): the notes box and long-note tooltip width, and the Notes column's width when wrapped. */
+ --note-w:360px;--note-wrap-w:480px;--note-wrap-min:280px;
  /* Focus and motion */
  --focus:2px solid var(--accent);--dur:.18s;
  /* Layers (z-index), one scale for the page, lowest first: the sticky toolbar and app bar, side panels (an .aux panel
