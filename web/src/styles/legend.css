@@ -2,7 +2,7 @@
 /* legend: a panel over the view, opened with Legend in the toolbar and placed by Radix (Pop in ui/menus.tsx). Its swatches are the
    views' own elements (.b, .dot, .mk, .tk ...) taken out of absolute positioning, so they always match what's drawn. */
 .lgd-bd{isolation:isolate;padding:var(--s1) var(--s5) var(--s5)}
-.lgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:var(--s2) var(--s6);align-items:start}
+.lgc{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--w-pop)),1fr));gap:var(--s2) var(--s6);align-items:start}
 .lgd h3{margin:var(--s4) 0 var(--s3);font-size:var(--t-xs);font-weight:var(--w-bold);color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
 .lgd h4{margin:var(--s4) 0 var(--s3);font-size:var(--t-sm);font-weight:var(--w-bold);color:var(--ink)}
 .lgh{margin:var(--s5) 0 0;padding-top:var(--s4);border-top:1px solid var(--hair);font-size:var(--t-lg);color:var(--ink)}

@@ -70,15 +70,16 @@ them.
 | Rail | `--rail --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (per theme) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
-| Radius | `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots and pills | corners |
-| Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading); `--font`, `--mono` | font sizes |
+| Radius | `--r-hair` 1px tiny bars, `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots and pills | corners |
+| Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` | font sizes |
 | Weights | `--w-regular` 400 text, `--w-medium` 600 labels, headings, controls, `--w-bold` 700 numbers and state words | font weights; no others |
 | Controls | `--ctl` 36px, `--ctl-sm` 30px, `--ctl-xs` 24px | button heights; table rows in the Grid and on a release page; summary problems |
+| Widths | `--w-pop` 260px least popover/card width, `--w-pop-max` 340px most a menu grows, `--w-grow` 220px growing toolbar field, `--w-field-sm` 180px short field, `--grab` 12px resize hit strip | repeated widths |
 | Elevation | `--e1` lifted while dragged, `--e2` menus/popovers/toast, `--e3` dialogs and panels | box-shadow |
-| Rings | `--ring-on` a pressed part of the summary bar, `--crit-halo` the yellow critical-path halo, `--sel-bar` the selected-row bar | box-shadow drawn as a ring or bar |
+| Rings | `--ring-on` a pressed part of the summary bar, `--crit-halo` the yellow critical-path halo, `--sel-bar` the selected-row bar (`--sel-bar-late` in `--late`) | box-shadow drawn as a ring or bar |
 | Layers | see below | z-index |
 | Focus | `--focus` | `outline` on `:focus-visible` |
-| Motion | `--dur` (0s with reduced motion) | transitions |
+| Motion | `--dur` (0s with reduced motion), `--dur-flash` the 1.2s flash on a link just reached (0s too) | transitions, animations |
 
 ### Layers
 

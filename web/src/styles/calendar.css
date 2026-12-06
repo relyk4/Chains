@@ -187,7 +187,7 @@
 .cap-sum{margin:var(--s1) 0 0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .cap-ttl h3{margin:0;font-size:inherit}
 .cap-flagged{color:var(--late);font-weight:var(--w-medium)}
-.cap-t tr.cap-open .cap-who{box-shadow:inset 3px 0 var(--late)}
+.cap-t tr.cap-open .cap-who{box-shadow:var(--sel-bar-late)}
 .cap-chip{display:inline-flex;align-items:center;gap:var(--s1);margin-left:var(--s2);padding:0 var(--s1);border-radius:var(--r-1);background:var(--late-soft);color:var(--late);font-size:var(--t-xs);font-weight:var(--w-medium);vertical-align:middle}
 .cap-chip .ico{font-size:var(--ico-sm)}
 /* The sprint line, its copy action and the table share one width, so the action sits at the table's edge. */
@@ -335,7 +335,7 @@
 /* The Holiday bank (#208): pips under each name, and a federal holiday on a person's row, booked ("HOL") or worked. */
 .hb{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-xs);font-weight:var(--w-regular);color:var(--mute)}
 .hb-pips{display:inline-flex;gap:1px}
-.hb-p{display:inline-block;width:5px;height:8px;border-radius:1px;background:var(--hb-left)}
+.hb-p{display:inline-block;width:5px;height:8px;border-radius:var(--r-hair);background:var(--hb-left)}
 .hb-p.fed{background:var(--hb-fed)}
 .hb-p.other{background:var(--tt-hol)}
 .hb-n{color:var(--fl-num);white-space:nowrap}
@@ -440,7 +440,7 @@
 .to-h{display:block}
 .to-d{display:block;color:var(--mute);font-size:var(--t-xs)}
 .to-t tbody tr.on th,.to-t tbody tr.on td{background:var(--pick)}
-.to-t tbody tr.on .to-who{box-shadow:inset 3px 0 var(--accent)}
+.to-t tbody tr.on .to-who{box-shadow:var(--sel-bar)}
 .to-pick{padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:var(--w-medium);text-align:left;cursor:pointer}
 .to-pick:hover{text-decoration:underline}
 .to-sub{display:block;color:var(--mute);font-size:var(--t-xs);font-weight:normal}
@@ -493,12 +493,12 @@
   .to-grp>.to-who{display:none}
   .to-grp>th{flex:1;text-align:left}
   .to-t tbody tr.on .to-who{box-shadow:none}
-  .to-t tbody tr.on{background:var(--pick);box-shadow:inset 3px 0 var(--accent)}
+  .to-t tbody tr.on{background:var(--pick);box-shadow:var(--sel-bar)}
   .to-t .to-nt{grid-column:1/-1;align-items:center}
   .cap-t.cal-stack{--stack-cols:2}
   .cap-t.cal-stack :is(th,td){width:auto;height:auto;min-height:var(--ctl)}
   .cap-t.cal-stack .cap-who{position:static;width:auto;border-right:0}
-  .cap-t.cal-stack tr.cap-open{box-shadow:inset 3px 0 var(--late)}
+  .cap-t.cal-stack tr.cap-open{box-shadow:var(--sel-bar-late)}
   .cap-t.cal-stack tr.cap-open .cap-who{box-shadow:none}
   .cap-t.cal-stack td.cap-av:has(.cap-flag){grid-column:1/-1;min-width:0}
   .cap-t.cal-stack .cap-flag{flex-wrap:wrap;justify-content:flex-start}

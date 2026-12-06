@@ -24,9 +24,9 @@
  .hsb{scrollbar-width:thin;scrollbar-color:var(--conc) var(--bg)}
 }
 /* Drag handle on the Work breakdown column's right edge (one in the corner, one along the labels). */
-.lbw{position:absolute;top:0;bottom:0;right:-7px;width:12px;z-index:3;cursor:col-resize;touch-action:none}
+.lbw{position:absolute;top:0;bottom:0;right:-7px;width:var(--grab);z-index:3;cursor:col-resize;touch-action:none}
 html.lbdrag,html.lbdrag *{cursor:col-resize!important;user-select:none}
-.stw{position:absolute;top:0;bottom:0;width:12px;z-index:3;cursor:col-resize;touch-action:none}
+.stw{position:absolute;top:0;bottom:0;width:var(--grab);z-index:3;cursor:col-resize;touch-action:none}
 html.stdrag,html.stdrag *{cursor:col-resize!important;user-select:none}
 /* The map's timeline sits in the sticky header between the step row and the Releases row (#52). Its bottom edge (.tlrz)
    drags to resize it; the handle runs 6px into the row below and a few pixels up into the timeline. */
@@ -206,7 +206,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .sg.done{background:var(--ok)}
 .sg.over{background:var(--late)}
 .sg.ls{background:repeating-linear-gradient(135deg,var(--late) 0 3px,transparent 3px 6px);border:1px solid var(--late)}
-.th{position:absolute;top:-4px;bottom:-4px;width:12px;cursor:ew-resize;z-index:1}
+.th{position:absolute;top:-4px;bottom:-4px;width:var(--grab);cursor:ew-resize;z-index:1}
 .th.l{left:-6px}
 .th.r{right:-6px}
 .th::after{content:'';position:absolute;top:6px;bottom:6px;left:5px;width:2px;border-radius:var(--r-1);background:var(--mark);opacity:0}
@@ -242,7 +242,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 /* The map's timeline scrolls on its own, both ways, within the height sizes.js gives it; the Gantt's slides with #ganttv (scroll.js). */
 .tlb{overflow:auto;position:relative;border-top:1px solid var(--line)}
 .tli{position:relative}
-.tla{position:sticky;top:0;z-index:3;height:42px;background:var(--bg);border-bottom:1px solid var(--hair);display:flex}
+.tla{position:sticky;top:0;z-index:3;height:var(--tla-h);background:var(--bg);border-bottom:1px solid var(--hair);display:flex}
 .tlc{position:sticky;left:0;z-index:4;flex:none;height:41px;background:var(--bg);border-right:1px solid var(--hair);padding:var(--s2) var(--s4);font-size:var(--t-xs);font-weight:var(--w-medium);color:var(--mute);display:flex;align-items:end}
 .tlx{position:relative;flex:none;height:41px}
 .tlu{position:absolute;height:20px;border-left:1px solid var(--line);font-size:var(--t-xs);padding-left:var(--s2);white-space:nowrap;overflow:hidden;line-height:20px;color:var(--mute)}
