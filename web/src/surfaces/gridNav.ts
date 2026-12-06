@@ -52,7 +52,8 @@ export const sortBy = (k: string, add: boolean) => editGridView(v => {
 export function useHeaderDrag() {
   const hd = useRef<{ k: string; x0: number; on: boolean; th: HTMLElement } | null>(null), moved = useRef(false);
   // Captured only once it's a drag: capturing on press would send the click to the header cell, not its sort button.
-  const onPointerDown = (e: RPointerEvent) => { const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return; hd.current = { k: th.dataset.col!, x0: e.clientX, on: false, th } };
+  // A drag released off a sort button gets no click, so the flag would swallow the next real one: every press starts clean.
+  const onPointerDown = (e: RPointerEvent) => { moved.current = false; const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return; hd.current = { k: th.dataset.col!, x0: e.clientX, on: false, th } };
   const onPointerMove = (e: RPointerEvent) => { const h = hd.current; if (!h) return; if (!h.on && Math.abs(e.clientX - h.x0) > 6) { h.on = true; h.th.setPointerCapture?.(e.pointerId); document.documentElement.classList.add('gcdrag') } };
   const onPointerUp = (e: RPointerEvent) => {
     const h = hd.current; hd.current = null; if (!h?.on) return; document.documentElement.classList.remove('gcdrag'); moved.current = true;
