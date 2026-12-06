@@ -1,0 +1,154 @@
+// The Grid's view controls (#187), in the toolbar while the Grid shows: the View menu (Default, my views, shared views
+// and what can be done to the open one), Save / Save as new / Discard once it's edited, then Columns, Filter and Group.
+// The active filters show as removable chips under the toolbar (GridViewChips). Views only change what the Grid shows.
+import { useState, type ReactNode } from 'react';
+import { DEFAULT_ID, DUES, filtCount, FLAGS, GCOL, GCOLS, GROUPS } from '../model/gridCols';
+import { STATUSES, TYPES_F } from '../model/gridView';
+import type { Computed, GridView, GVFilt, Plan } from '../model/types';
+import { usePlan, useStore, useView } from '../state/hooks';
+import { setFlt } from '../state/store';
+import { FST, fltOn } from '../model/compute';
+import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
+import { CheckRow, IconButton } from '../ui/controls';
+import { DateField } from '../ui/DateField';
+import { DialogShell } from '../ui/Dialog';
+import { Ico } from '../ui/Icon';
+import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
+import { Tip } from '../ui/Tip';
+
+type Ask = { mode: 'new' } | { mode: 'rename'; id: string; name: string };
+
+function ViewMenu({ g, ask }: { g: GridViewNow; ask: (a: Ask) => void }) {
+  const b = g.base, item = (v: GridView) => <Check key={v.id} id={'gv-' + v.id} checked={b.id === v.id} onSelect={() => pickGridView(v.id)}>{v.name}</Check>;
+  return <Menu id="gvm" label="Grid views" trigger={<button className="btn quiet gvb" id="gv-btn" aria-haspopup="true" aria-label={`Grid view: ${b.name}${g.edited ? ', edited' : ''}`}><Ico n="view" /><span className="tbl">View:</span><span className="gvn">{b.name + (g.edited ? ' · edited' : '')}</span><Ico n="chev-down" c="cv" /></button>}>
+    <Check id="gv-default" checked={b.id === DEFAULT_ID} onSelect={() => pickGridView(DEFAULT_ID)}>Default</Check>
+    {g.mine.length ? <><p className="fh" aria-hidden="true">My views</p>{g.mine.map(item)}</> : null}
+    {g.shared.length ? <><p className="fh" aria-hidden="true">Shared views</p>{g.shared.map(item)}</> : null}
+    <Sep />
+    <Item id="gv-new" onSelect={() => ask({ mode: 'new' })}><Ico n="plus" />Save as new view…</Item>
+    <Item id="gv-dup" onSelect={() => duplicateGridView(b.id)}><Ico n="copy" />{`Duplicate ${b.name}`}</Item>
+    {g.own === 'default' ? null : <>
+      <Item id="gv-ren" onSelect={() => ask({ mode: 'rename', id: b.id, name: b.name })}><Ico n="rename" />Rename…</Item>
+      <Item id="gv-share" onSelect={() => shareGridView(b.id, g.own === 'mine')}><Ico n={g.own === 'mine' ? 'users' : 'lock'} />{g.own === 'mine' ? 'Share with the plan' : 'Make private'}<span className="msub">{g.own === 'mine' ? 'Everyone who opens this plan sees it' : 'Only you see it, in this browser'}</span></Item>
+      <Item id="gv-del" onSelect={() => deleteGridView(b.id)}><Ico n="trash" />{`Delete ${b.name}`}</Item>
+    </>}
+  </Menu>;
+}
+
+function Columns({ V }: { V: GridView }) {
+  const shown = new Set(V.cols.map(c => c.k)), rest = GCOLS.filter(c => !shown.has(c.k));
+  const toggle = (k: string, on: boolean) => editGridView(v => { if (on) v.cols.push({ k }); else { v.cols = v.cols.filter(c => c.k !== k); v.sort = v.sort.filter(s => s.k !== k) } });
+  const move = (i: number, d: number) => editGridView(v => { const j = i + d; if (j < 1 || j >= v.cols.length) return; [v.cols[i], v.cols[j]] = [v.cols[j]!, v.cols[i]!] });
+  const row = (k: string, on: boolean, i: number) => <div className="gvc-r" key={k}>
+    <CheckRow cls="fo" data-gvc={k} checked={on} disabled={k === 'name'} onChange={o => toggle(k, o)} inner={<span className="fl1">{GCOL[k]!.l}</span>} />
+    {on && k !== 'name' ? <><IconButton icon="arrow-up" className="sm" label={`Move ${GCOL[k]!.l} left`} disabled={i <= 1} onClick={() => move(i, -1)} /><IconButton icon="arrow-down" className="sm" label={`Move ${GCOL[k]!.l} right`} disabled={i >= V.cols.length - 1} onClick={() => move(i, 1)} /></> : null}
+  </div>;
+  return <Pop id="gvc" className="menu fl" label="Columns" trigger={<button className="btn quiet" id="gvc-btn" aria-haspopup="true"><Ico n="list-checks" /><span className="tbl">Columns</span><Ico n="chev-down" c="cv" /></button>}>
+    <p className="fh">Columns shown, in order</p>
+    {V.cols.map((c, i) => row(c.k, true, i))}
+    {rest.length ? <><p className="fh">Hidden</p>{rest.map(c => row(c.k, false, -1))}</> : null}
+    <p className="fn">Name always shows first. Drag a column header to move it, or its right edge to resize it.</p>
+    <div className="fq"><button className="btn sm" id="gvc-reset" disabled={!V.cols.some(c => c.w)} onClick={() => editGridView(v => { v.cols = v.cols.map(c => ({ k: c.k })) })}>Reset widths</button></div>
+  </Pop>;
+}
+
+type ArrK = 'status' | 'type' | 'owner' | 'rel' | 'under' | 'flags';
+const setF = <K extends keyof GVFilt>(k: K, val: GVFilt[K]) => editGridView(v => { if (val === undefined || val === '' || Array.isArray(val) && !val.length) delete v.filt[k]; else v.filt[k] = val });
+const tog = (f: GVFilt, k: ArrK, x: string, on: boolean) => { const s = new Set<string>(f[k]); if (on) s.add(x); else s.delete(x); setF(k, [...s] as GVFilt[ArrK]) };
+/** The choices each list filter offers, with their names. */
+function filterOpts(S: Plan, C: Computed): Record<ArrK, [string, string][]> {
+  const owners = [...new Set(S.items.map(i => i.owner.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return {
+    status: STATUSES, type: TYPES_F, flags: FLAGS,
+    owner: [...owners.map(o => [o, o] as [string, string]), ['', 'No owner']],
+    rel: [...S.releases.map(r => [r.id, r.name || 'Untitled release'] as [string, string]), ['', 'No release']],
+    under: S.items.filter(i => i.type === 'obj' || i.type === 'feat').map(i => [i.id, `${C.lbl[i.id] || ''} ${i.name || 'Untitled'}`]),
+  };
+}
+const F_NAMES: Record<ArrK, string> = { status: 'Status', type: 'Type', owner: 'Owner', rel: 'Release', under: 'Objective / Feature', flags: 'Flags' };
+
+/** Default's status section: the toolbar's status filter (the same state the map, Gantt and Releases use). */
+function StatusFilter() {
+  const { C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), c: Record<string, number> = {};
+  C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
+  const hide = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(x => x[0]).filter(x => h.has(x)) }) };
+  return <>
+    <p className="fh">Show tasks that are</p>
+    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
+    {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<span className="fl1">Owner out</span>} /> : null}
+    <p className="fn">In Default this is the status filter the map, Gantt and Releases use too.</p>
+  </>;
+}
+
+function Filter({ V }: { V: GridView }) {
+  const { S, C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), def = V.id === DEFAULT_ID;
+  const f = V.filt, n = filtCount(f) + (def && fltOn(flt, ooOn) ? 1 : 0), opts = filterOpts(S, C);
+  const has = (k: ArrK, x: string) => { const on: readonly string[] = f[k] ?? []; return on.includes(x) };
+  const list = (k: ArrK) => <><p className="fh">{F_NAMES[k]}</p>{opts[k].map(([x, l]) => <CheckRow key={x || '-'} cls="fo" data-gvf={`${k}:${x}`} checked={has(k, x)} onChange={on => tog(f, k, x, on)} inner={<span className="fl1">{l}</span>} />)}</>;
+  return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">{n ? `Filter (${n})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
+    <label className="field gvf-q">Name, key or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
+    {/* The toolbar's filter knows only task states, so in Default it is the one Status list. */}
+    {def ? <StatusFilter /> : list('status')}{list('type')}
+    <p className="fh">Due</p>
+    {DUES.map(([k, l]) => <CheckRow key={k} cls="fo" data-gvf={'due:' + k} checked={f.due === k} onChange={on => setF('due', on ? k : undefined)} inner={<span className="fl1">{l}</span>} />)}
+    {f.due === 'range' ? <div className="gvf-dates"><DateField id="gvf-from" label="From" value={f.from || ''} max={f.to || undefined} onChange={d => setF('from', d || undefined)} /><DateField id="gvf-to" label="To" value={f.to || ''} min={f.from || undefined} onChange={d => setF('to', d || undefined)} /></div> : null}
+    {list('flags')}{list('owner')}{list('rel')}{list('under')}
+    <p className="fn">Filters combine: a row shows only when it matches every one. They change this Grid view only, not the map, Gantt or Releases.</p>
+    <div className="fq"><button className="btn sm" id="gvf-clear" disabled={!n} onClick={() => editGridView(v => { v.filt = {} })}>Clear filters</button></div>
+  </Pop>;
+}
+
+function Group({ V }: { V: GridView }) {
+  return <Menu id="gvg" label="Group and rows" trigger={<button className="btn quiet" id="gvg-btn" aria-haspopup="true"><Ico n="tree" /><span className="tbl">{`Group: ${GROUPS.find(x => x[0] === V.group)![1]}`}</span><Ico n="chev-down" c="cv" /></button>}>
+    <p className="fh" aria-hidden="true">Group by</p>
+    {GROUPS.map(([k, l]) => <Check key={k} id={'gvg-' + k} checked={V.group === k} onSelect={() => editGridView(v => { v.group = k })}>{l}</Check>)}
+    <p className="fh" aria-hidden="true">Rows</p>
+    <Check id="gvg-dense" checked={!!V.dense} onSelect={() => editGridView(v => { if (v.dense) delete v.dense; else v.dense = true })}>Compact rows</Check>
+  </Menu>;
+}
+
+function NameDialog({ ask, close }: { ask: Ask; close: () => void }) {
+  const [name, setName] = useState(ask.mode === 'rename' ? ask.name : ''), [share, setShare] = useState(false);
+  const ok = () => { if (!name.trim()) return; if (ask.mode === 'rename') renameGridView(ask.id, name); else saveGridViewAs(name, share); close() };
+  return <DialogShell open onClose={close} id="gv-dlg" labelledBy="gv-h" dismiss="form" dirty={!!name.trim() && (ask.mode === 'new' || name !== ask.name)}>
+    <h2 id="gv-h">{ask.mode === 'rename' ? 'Rename view' : 'Save as new view'}</h2>
+    <form onSubmit={e => { e.preventDefault(); ok() }}>
+      <label className="field">Name<input id="gv-name" maxLength={80} value={name} placeholder="My open tasks" onChange={e => setName(e.target.value)} /></label>
+      {ask.mode === 'new' ? <CheckRow cls="ckf" id="gv-shared" checked={share} onChange={setShare} inner={<span>Share with everyone who opens this plan</span>} /> : null}
+      <div className="btns"><span className="grow"></span><button type="button" className="btn" id="gv-cancel" onClick={close}>Cancel</button><button type="submit" className="btn pri" id="gv-ok" disabled={!name.trim()}>{ask.mode === 'rename' ? 'Rename' : 'Save'}</button></div>
+    </form>
+  </DialogShell>;
+}
+
+/** The Grid's view bar under the toolbar, shown only while the Grid shows. Default can't be saved over, so it offers
+ *  only Save as new and Discard once edited. */
+export function GridViewBar() {
+  const g = useGridView(), [ask, setAsk] = useState<Ask | null>(null);
+  return <div className="gvbar" role="toolbar" aria-label="Grid view">
+    <ViewMenu g={g} ask={setAsk} />
+    {g.edited ? <span className="gve" role="group" aria-label="Unsaved view changes">
+      {g.own === 'default' ? null : <Tip tip={`Save the changes to ${g.base.name}`}><button className="btn sm pri" id="gv-save" onClick={saveGridView}>Save</button></Tip>}
+      <button className={'btn sm' + (g.own === 'default' ? ' pri' : '')} id="gv-saveas" onClick={() => setAsk({ mode: 'new' })}>Save as new view…</button>
+      <button className="btn sm quiet" id="gv-discard" onClick={discardGridView}>Discard</button>
+    </span> : null}
+    <span className="tsep"></span>
+    <Columns V={g.V} />
+    <Filter V={g.V} />
+    <Group V={g.V} />
+    <GridViewChips V={g.V} />
+    {ask ? <NameDialog ask={ask} close={() => setAsk(null)} /> : null}
+  </div>;
+}
+
+/** The view's active filters as chips, each removable. */
+function GridViewChips({ V }: { V: GridView }) {
+  const { S, C } = usePlan(), f = V.filt;
+  if (!filtCount(f)) return null;
+  const opts = filterOpts(S, C), name = (k: ArrK, x: string) => opts[k].find(o => o[0] === x)?.[1] ?? x;
+  const chip = (id: string, label: ReactNode, rm: () => void) => <button key={id} className="chip gvchip" data-gvchip={id} aria-label={`Remove filter ${id}`} onClick={rm}>{label}<Ico n="x" /></button>;
+  const chips: ReactNode[] = [];
+  for (const k of ['status', 'type', 'owner', 'rel', 'under', 'flags'] as ArrK[]) if (f[k]) chips.push(chip(k, `${F_NAMES[k]}: ${f[k].map(x => name(k, x)).join(', ')}`, () => setF(k, undefined)));
+  if (f.due) chips.push(chip('due', f.due === 'range' ? `Due ${f.from || '…'} to ${f.to || '…'}` : DUES.find(d => d[0] === f.due)![1], () => editGridView(v => { delete v.filt.due; delete v.filt.from; delete v.filt.to })));
+  if (f.text) chips.push(chip('text', `Contains “${f.text}”`, () => setF('text', undefined)));
+  return <div className="gvchips" id="gvchips" role="group" aria-label="Filters on this Grid view">{chips}<button className="lnk bare accent" id="gvchips-clear" onClick={() => editGridView(v => { v.filt = {} })}>Clear all</button></div>;
+}

@@ -117,6 +117,16 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
   // shows on that task ("Priority 3 → 2"); anything more is one plan line with the old and new order.
   const pc = prioChange(prio(old, oi, ni), prio(nw, ni, ni), ni, ttl);
   if (pc) out.push(pc);
+  // Shared Grid views (#187): one line per view added, removed, renamed or changed.
+  const ov = byId(get(old, "gridViews", []), true), nv = byId(get(nw, "gridViews", []), true);
+  const vname = (d: Dict) => s(get(d, "name"));
+  for (const [vid, d] of nv) {
+    const o = ov.get(vid);
+    if (!o) out.push(["plan", "plan", ttl, "Shared Grid view added", "", vname(d)]);
+    else if (vname(o) !== vname(d)) out.push(["plan", "plan", ttl, "Shared Grid view renamed", vname(o), vname(d)]);
+    else if (s(o) !== s(d)) out.push(["plan", "plan", ttl, "Shared Grid view changed", vname(d), vname(d)]);
+  }
+  for (const [vid, o] of ov) if (!nv.has(vid)) out.push(["plan", "plan", ttl, "Shared Grid view removed", vname(o), ""]);
 
   for (const [iid, it] of ni) {
     const kind = lookup(KIND, get(it, "type"), get(it, "type", ""));

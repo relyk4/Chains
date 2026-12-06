@@ -84,6 +84,30 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt tr.addr td.nmc:hover{text-decoration:underline}
 .gt .fcs{left:0}
 .gt tr.lane.np td{background:var(--pane);color:var(--mute);height:30px}
+/* Grid views (#187): sortable headers, column edges (.gcw) and header drags, group headings and compact rows; the toolbar's view controls and the filter chips under it. */
+.gt th .gsb{display:inline-flex;align-items:center;gap:var(--s1);color:inherit;font:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.gt th .gsb:hover{color:var(--ink)}
+.gt th .gsb sup{font-size:var(--t-xs)}
+.gt th[aria-sort] .gsb{color:var(--ink)}
+.gcw{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none;z-index:1}
+html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
+.gt tr.gh td{height:32px}
+.gt tr.gh .ghb{display:inline-flex;align-items:center;color:var(--ink);font:inherit}
+.gt tr.gh .ghn{margin-left:var(--s3);font-weight:var(--w-regular);font-variant-numeric:tabular-nums}
+.gt.dense td{height:var(--ctl-sm)}
+.gvbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin-top:calc(-1*var(--s2));padding:0 var(--s2)}
+.gvbar .btn{min-height:var(--ctl-sm);font-size:var(--t-sm)}
+.gvbar .btn.quiet .cv{color:var(--mute);margin-left:calc(-1*var(--s1))}
+.gvb .gvn{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gve{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
+.gvc-r{display:flex;align-items:center}
+.gvc-r .fo{flex:1}
+.gvf-q{margin:0 var(--s2) var(--s2)}
+.gvf-dates{display:flex;gap:var(--s2);padding:0 var(--s2) var(--s2)}
+.gvchips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-left:var(--s2)}
+.gvchip{display:inline-flex;align-items:center;gap:var(--s1);max-width:28em;cursor:pointer;padding-top:var(--s1);padding-bottom:var(--s1)}
+.gvchip:hover{border-color:var(--accent)}
+.gvchip .ico{color:var(--mute)}
 /* history panel */
 .hv,.hc{padding:var(--s3) 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
 .hcm{margin-bottom:var(--s1)}

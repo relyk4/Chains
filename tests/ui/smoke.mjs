@@ -1029,9 +1029,9 @@ try {
     ok(gw() === 420 && saved() === '420' && edge().getAttribute('aria-valuenow') === '420' && !$('#gridv td.sel, #gridv td.editing') && isOpen(), 'dragging the Name edge widens the column and remembers it, without selecting a cell or closing the editor');
     edge().focus(); edge().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true})); await settle();
     ok(gw() === 410 && d.activeElement === edge() && !$('#gridv td.sel'), 'Left arrow on the focused edge narrows it and keeps focus');
-    $('#gridv [data-gsort]').click(); await settle();
+    $('#gridv [data-sort=prio]').click(); await settle();
     ok(gw() === 410 && edge().getAttribute('aria-valuenow') === '410', 'the width survives a re-render');
-    $('#gridv [data-gsort]').click(); await settle();
+    $('#gridv [data-sort=prio]').click(); await settle(); $('#gridv [data-sort=prio]').click(); await settle();
     await dragTo(0);
     ok(gw() === 160 && saved() === '160', 'the Name column stops at 160px');
     await dblPress();
@@ -1104,6 +1104,60 @@ try {
     ok($('#ganttv [data-tl=z-months]').getAttribute('aria-pressed') === 'true' && $$('#ganttv .tlu.up').length > 0, 'the Gantt timescale switches to months');
     $('#ganttv [data-tl=z-weeks]').click(); await settle()}
   $('[data-view=map]').click(); await settle();
+
+  // Grid views (#187): hide Notes and sort by Due, save it as my view, reload, share it, filter and group, back to Default
+  {$('[data-view=grid]').click(); await settle();
+    const heads = () => $$('#gridv thead th').map(th => th.dataset.col || (th.classList.contains('nmc') ? 'name' : '')).filter(Boolean).join();
+    const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
+    ok(btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default view: every column and the breakdown');
+    $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
+    ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn').textContent.includes('Filter (1)') && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
+    $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
+    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
+    ok(mapFlt, 'the toolbar Filter is back on the map');
+    $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle();
+    ok(!heads().includes('notes') && btn().includes('Default · edited') && !$('#gv-save') && $('#gv-saveas') && $('#gv-discard'), 'unticking Notes hides the column and marks Default edited; Default can\'t be saved over, only saved as a new view');
+    $('#gvc-btn').click(); await settle();
+    $('#gridv [data-sort=due]').click(); await settle();
+    const dues = () => $$('#gridv td[data-k=due] [data-tip]').map(s => s.dataset.tip);
+    ok($('#gridv th[data-col=due]').getAttribute('aria-sort') === 'ascending' && !$('#gridv tr.addr') && dues().length > 2 && dues().every((x, i, a) => !i || a[i - 1] <= x), 'clicking the Due header sorts every row by due date as one flat list');
+    $('#gv-saveas').click(); await settle(); typeTo($('#gv-name'), 'Due soon'); $('#gv-ok').click(); await settle();
+    const mine = JSON.parse(w.localStorage.getItem('planner.gviews.' + pid) || '[]'), vid = mine[0]?.id;
+    ok(btn().includes('Due soon') && !btn().includes('edited') && mine.length === 1 && mine[0].name === 'Due soon' && w.localStorage.getItem('planner.gview.' + pid) === vid && !(await saved(), (await api('plans/' + pid)).data.gridViews), 'Save as new keeps it in my views in this browser, opens it and leaves the plan alone');
+    // A reload: a fresh page on this browser's storage reopens the view.
+    {let ld3; const keep = Object.fromEntries(['planner.user', 'planner.last', 'planner.gviews.' + pid, 'planner.gview.' + pid].map(k => [k, w.localStorage.getItem(k)]));
+      const dom3 = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w3) {
+        w3.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w3.Element.prototype.scrollIntoView = () => {}; w3.scrollTo = () => {};
+        w3.fetch = (u, o) => fetch(new URL(u, base), o); for (const [k, v] of Object.entries(keep)) w3.localStorage.setItem(k, v); instrument(w3); ld3 = new Promise(r => w3.addEventListener('load', r))}});
+      const w3 = dom3.window, $3 = s => w3.document.querySelector(s); await ld3; await until(() => $3('[data-view=grid]'), 'the second page');
+      $3('[data-view=grid]').click(); await settle();
+      ok($3('#gv-btn')?.textContent.includes('Due soon') && !$3('#gridv th[data-col=notes]') && $3('#gridv th[data-col=due]')?.getAttribute('aria-sort') === 'ascending', 'after a reload the Grid reopens the last view used, without Notes and sorted by Due');
+      w3.close()}
+    $('#gv-btn').click(); await settle(); $('#gv-share').click(); await settle(); await saved();
+    {const P = (await api('plans/' + pid)).data, g = P.gridViews?.[0];
+      ok(g?.id === vid && g.name === 'Due soon' && !g.cols.some(c => c.k === 'notes') && g.sort[0]?.k === 'due' && !JSON.parse(w.localStorage.getItem('planner.gviews.' + pid)).length, 'Share with the plan moves the view into the plan JSON')}
+    $('#gvf-btn').click(); await settle(); typeTo($('#gvf-text'), 'zz-no-such-item'); await settle(); $('#gvf-btn').click(); await settle();
+    ok($('#gvchips [data-gvchip=text]') && !$('#gridv td[data-k=name]') && btn().includes('Due soon · edited'), 'a text filter shows as a chip and hides every row that doesn\'t match');
+    $('#gvchips [data-gvchip=text]').click(); await settle();
+    ok(!$('#gvchips') && $$('#gridv td[data-k=name]').length > 5 && !btn().includes('edited'), 'removing the chip shows the rows again');
+    $('#gvg-btn').click(); await settle(); $('#gvg-owner').click(); await settle();
+    const gh = $$('#gridv tr.gh'), n1 = $$('#gridv td[data-k=name]').length;
+    ok(gh.length > 1 && gh[0].querySelector('.ghn').textContent !== '', 'Group by Owner puts a heading with a count over each owner\'s rows');
+    gh[0].querySelector('[data-gh]').click(); await settle();
+    ok($$('#gridv td[data-k=name]').length < n1 && $('#gridv tr.gh [data-gh]').getAttribute('aria-expanded') === 'false', 'a group heading collapses its rows');
+    $('#gv-discard').click(); await settle();
+    $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
+    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').hidden && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
+    {const g0 = w.localStorage.getItem('planner.gnotes'); $('#gridv [data-gwrap]').click(); await settle();
+      ok(!btn().includes('edited') && w.localStorage.getItem('planner.gnotes') !== g0 && !$('#gvg-wrap'), 'in Default the Notes header\'s Wrap is the one wrap control, kept per browser');
+      $('#gridv [data-gwrap]').click(); await settle()}
+    $('#gv-btn').click(); await settle(); $('#gv-dup').click(); await settle();
+    $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
+    const gone = btn().includes('Default') && !JSON.parse(w.localStorage.getItem('planner.gviews.' + pid)).length;
+    $('#toast-act').click(); await settle();
+    ok(gone && btn().includes('Default copy') && JSON.parse(w.localStorage.getItem('planner.gviews.' + pid)).length === 1, 'deleting a private view can be undone from the toast');
+    $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
+    $('[data-view=map]').click(); await settle()}
 
   // Item IDs: ticket keys in place of outline numbers for features and tasks
   {const bar = c => barOf(c), row = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c);
@@ -1654,9 +1708,9 @@ try {
     $('.tabs [data-view=grid]').click(); await settle();
     const gp = () => $$('#gridv td[data-k=prio]').map(td => td.textContent).join();
     ok(gp() === ',,1,3,2', 'the Grid has a Priority column');
-    $('#gridv [data-gsort]').click(); await settle();
+    $('#gridv [data-sort=prio]').click(); await settle();
     ok(gp() === '1,2,3' && $$('#gridv td[data-k=name]').map(td => td.dataset.id).join() === 'a,c,b', 'clicking its header sorts the Grid by priority');
-    $('#gridv [data-gsort]').click(); await settle();
+    $('#gridv [data-sort=prio]').click(); await settle(); $('#gridv [data-sort=prio]').click(); await settle();
     $('.tabs [data-view=map]').click(); await settle();
     ok(rowIds() === 'a,c,b,nph', 'the map keeps Priority rows after switching views');
     $('#rows-sw [data-rows=tree]').click(); await settle();

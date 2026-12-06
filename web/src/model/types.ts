@@ -56,6 +56,21 @@ export interface Plan {
   items: Item[];
   /** false: don't flag tasks whose owner is out on this plan (#200); absent: flag them. */
   ownerOut?: false;
+  /** Grid views shared with everyone who opens the plan (#187); absent: none. */
+  gridViews?: GridView[];
+}
+
+export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step';
+/** A Grid view's filters (#187); each one set narrows the rows, and they combine. */
+export interface GVFilt {
+  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[];
+  due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
+}
+/** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */
+export interface GridView {
+  id: string; name: string; cols: { k: string; w?: number }[]; sort: { k: string; dir: 'asc' | 'desc' }[];
+  /** wrap: the Notes column's Wrap (#184) for this view; absent, the per-browser setting applies. */
+  filt: GVFilt; group: GVGroup; wrap?: boolean; dense?: boolean;
 }
 
 /** One task's, milestone's or external's dates and lateness (calc()). */

@@ -180,9 +180,9 @@ function relHideSet(S: Plan, C: Computed, v: ViewCtx): Set<string> | null {
  * their top sections, the ranked tasks in priority order, a "Not prioritized" divider, then the rest in outline order.
  * Otherwise each group's rows in groupRows() order, under their objective or feature unless it's collapsed.
  * col: the Gantt's own collapsed item ids and section keys (#244) in place of the plan's; a collapsed section's header
- * then carries its items in hid. */
-export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean; col?: ReadonlySet<string> }): Row[] {
- const P = !!o?.prio, col = o?.col, r: Row[] = [], F = C.fs, H = C.hr, ok = (n: Item) => (!F || F.has(n.id)) && (!H || H.has(n.id)), top = (n: Item) => (P || inTop(n)) && ok(n), ms = C.mss.filter(top), xs = C.exts.filter(top);
+ * then carries its items in hid. keep, when given, replaces the status filter's set (a Grid view's own filters). */
+export function rowsVisible(S: Plan, C: Computed, o?: { prio?: boolean; col?: ReadonlySet<string>; keep?: Set<string> | null }): Row[] {
+ const P = !!o?.prio, col = o?.col, r: Row[] = [], F = o && 'keep' in o ? o.keep : C.fs, H = C.hr, ok = (n: Item) => (!F || F.has(n.id)) && (!H || H.has(n.id)), top = (n: Item) => (P || inTop(n)) && ok(n), ms = C.mss.filter(top), xs = C.exts.filter(top);
  const grp = (g: string) => { for (const n of groupRows(C, g)) if (ok(n)) { r.push(n); if ((n.type === 'obj' || n.type === 'feat') && !(col ? col.has(n.id) : n.collapsed)) grp(n.id) } };
  const head = (id: string, type: HeadRow['type']): HeadRow => ({ id, type });
  const sec = (id: string, type: HeadRow['type'], ns: Item[], shut: boolean) => { if (!ns.length) return; if (col) shut = col.has(id); r.push(shut && col ? { id, type, hid: ns } : head(id, type)); if (!shut) r.push(...ns) };
