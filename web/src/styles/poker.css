@@ -137,8 +137,8 @@
 .pk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
 .pk-tile2{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3) var(--s4);border:1px solid transparent;border-radius:var(--r-2);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .pk-tile2 b{color:var(--ink);font-size:var(--t-xl)}
-.pk-tile2.warn{border-color:var(--late);color:var(--late)}
-.pk-tile2.warn b{color:var(--late)}
+.pk-tile2.warn{border-color:var(--pk-hi);color:var(--pk-hi)}
+.pk-tile2.warn b{color:var(--pk-hi)}
 .pk-chart{display:block;max-width:100%;height:auto}
 .pk-cb{fill:var(--pk-bar);stroke:var(--pk-bar-line)}
 .pk-cb.top{fill:var(--solid);stroke:var(--solid)}

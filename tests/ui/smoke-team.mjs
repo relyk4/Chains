@@ -844,7 +844,11 @@ try {
     await until(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
     S.w.location.hash = '#poker=' + sid; await until(() => S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam at the table');
     ok(!S.$('#ap-gen'), 'an invite link followed in a page already open, from Settings, joins the session (#266)');
-    await api(SAM, 'POST', `poker/${sid}/leave`, {}); await settle(); S.close();
+    { const s2 = (await api(PAT, 'POST', 'poker', {name: 'Other room'})).id;
+      S.w.location.hash = '#poker=' + s2; await until(() => S.w.location.hash === '#poker=' + s2 && S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam in the other room');
+      await until(async () => (await api(MO, 'GET', 'poker/' + sid)).people.length === 2, 'Sam gone from the first room');
+      ok(!(await api(MO, 'GET', 'poker/' + sid)).people.some(x => x.name === 'Sam Member'), 'pasting another session\'s invite leaves the current session before joining it (#266)');
+      await api(SAM, 'POST', `poker/${s2}/leave`, {}); await api(PAT, 'POST', `poker/${s2}/end`, {}); await settle(); S.close() }
     // Poker keys (#261): a number votes the card at that place in the deck, C the coffee card, never from a field.
     const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
     press(P, '8'); await until(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
