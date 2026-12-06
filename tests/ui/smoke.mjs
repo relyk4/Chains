@@ -540,6 +540,27 @@ try {
   {const k = $('#ganttv .tk[data-id]'), id = k.dataset.id; k.focus(); k.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
     ok(k.tabIndex === 0 && isOpen() && $('#dr .panel-hd h2').textContent.length && $$('#ganttv .tsum[tabindex="0"], #ganttv .tmk[tabindex="0"]').length > 1, `Enter on a focused Gantt bar opens it (${id})`);
     $('#dr [data-act=close]').click(); await settle()}
+  // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
+  {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
+    const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
+    $('[data-view=map]').click(); await settle();
+    mrow('1').querySelector('[data-tog]').click(); await settle();
+    $('[data-view=gantt]').click(); await settle();
+    ok(has('1.2') && gcar('1').getAttribute('aria-expanded') === 'true', 'objective 1 collapsed on the map still shows its rows on the Gantt');
+    ok(gcar('1.2').getAttribute('aria-label').startsWith('Collapse 1.2 ') && gcar('1.2').tagName === 'BUTTON', 'Gantt row arrows are buttons named for their row');
+    const n0 = $$('#ganttv .tll').length; gcar('1.2').click(); await settle();
+    ok(!has('1.2.1') && $$('#ganttv .tll').length < n0 && gcar('1.2').getAttribute('aria-expanded') === 'false' && $('#ganttv .tsum[data-id="' + grow('1.2').dataset.id + '"]'), 'collapsing 1.2 on the Gantt hides its tasks and keeps its summary bar');
+    ok(JSON.parse(w.localStorage.getItem('planner.gcol.' + w.localStorage.getItem('planner.last')) || '[]').includes(grow('1.2').dataset.id), 'and is remembered in this browser');
+    const ms = $('#ganttv .tlsec [data-gtog="__ms"]'), mk0 = $$('#ganttv .tmk').length; ms.click(); await settle();
+    ok($('#ganttv .tlsec [data-gtog="__ms"]').getAttribute('aria-expanded') === 'false' && $$('#ganttv .tmk').length === mk0, 'a collapsed Milestones section keeps its markers on its row');
+    await viewItem('#exp');
+    ok(has('1.2.1') && !$$('#ganttv [data-gtog][aria-expanded=false]').length, 'Expand all on the Gantt expands the Gantt');
+    gcar('1.2').click(); await settle();
+    $('[data-view=map]').click(); await settle();
+    ok(!mrow('1.2') && mrow('1').querySelector('[data-tog]').getAttribute('aria-expanded') === 'false', 'the map keeps its own collapse');
+    mrow('1').querySelector('[data-tog]').click(); await settle();
+    ok(mrow('1.2') && mrow('1.2').querySelector('[data-tog]').getAttribute('aria-expanded') === 'true', 'and 1.2 collapsed on the Gantt is still expanded on the map');
+    $('[data-view=gantt]').click(); await settle(); await viewItem('#exp')}
   $('[data-view=map]').click(); await settle();
   // milestones and externals: pin to a later gate, reset to auto, undo
   {const x2 = () => $$('#grid .xk').find(e => e.getAttribute('aria-label').startsWith('X2')), bar221 = () => barOf('2.2.1').style.left, left0 = bar221();

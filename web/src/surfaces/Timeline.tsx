@@ -6,9 +6,9 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointer
 import { days, dn, dObj, fd, fr, LBL, MON, uLabel, uNext, uStart, ZO } from '../model/core';
 import { isoDay } from '../../../shared/dates';
 import { featsOf, idk, lvlOf, tasksUnder } from '../model/compute';
-import type { Computed, Item, Plan, Release, Row } from '../model/types';
+import type { Computed, HeadRow, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
-import { editView, mutate, store, toast, toastClear } from '../state/store';
+import { editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
@@ -21,13 +21,18 @@ export const tl = { reset: true };
 const drawn: { geo: { lo: number; ppd: number; RH2: number; ids: string[] } | null } = { geo: null };
 
 interface TlBody { h: number; max: boolean }
-const isHead = (r: Row) => r.type === 'msh' || r.type === 'exth' || r.type === 'nph';
+const isHead = (r: Row): r is HeadRow => r.type === 'msh' || r.type === 'exth' || r.type === 'nph';
+const SEC = { msh: 'Milestones', exth: 'External dependencies' } as const;
+/** A row's dates: a collapsed Gantt section's are its items'. */
+const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n => tlDates(C, n)) : tlDates(C, r);
 
 /** What the timeline will draw: rows, date range and sizes, without drawing it. body: the map's chosen box height. */
 export function tlLayout(S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, body?: TlBody) {
   const t = S.tl, z = ZO[t.zoom]!, T = C.T;
-  const list = rows.filter((r): r is Item => !isHead(r) && (!t.only || tlDates(C, r as Item).length > 0));
-  const all = [...list.flatMap(n => tlDates(C, n)), ...S.releases.map(r => dn(r.due)).filter((v): v is number => v !== null), T];
+  // The Gantt keeps its Milestones and External dependencies headers, to collapse them (#244).
+  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' : !t.only || tlDates(C, r).length > 0);
+  if (!list.some(r => !isHead(r) || r.hid)) list = [];
+  const all = [...list.flatMap(n => rowDates(C, n)), ...S.releases.map(r => dn(r.due)).filter((v): v is number => v !== null), T];
   // ±10 years around the status date: one stray date (year 0002, 9999) would otherwise build millions of cells.
   const lo0 = Math.max(T - 3653, Math.min(...all)), hi0 = Math.min(T + 3653, Math.max(...all));
   const open = full || t.open;
@@ -109,6 +114,8 @@ function onClick(e: MouseEvent) {
   const tg = e.target as HTMLElement;
   if (noClick) { noClick = false; return }
   if (tg.closest('a[href]')) return;
+  const g = tg.closest<HTMLElement>('[data-gtog]');
+  if (g) { e.stopPropagation(); const id = g.dataset.gtog!, c = store.get().v.gCol; setGCol(c.includes(id) ? c.filter(x => x !== id) : [...c, id]); return }
   const b = tg.closest<HTMLElement>('[data-tl]');
   if (b) { const a = b.dataset.tl!; editView(S => { if (a === 'toggle') { S.tl.open = !S.tl.open; tl.reset = true } else if (a === 'only') S.tl.only = !S.tl.only; else { S.tl.zoom = a.slice(2); tl.reset = true } }); return }
   const el = tg.closest<HTMLElement>('[data-id]');
@@ -176,10 +183,10 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
   </>;
 }
 
-/** The timeline box. full: the Gantt (no collapse, as tall as its rows); flat: the map's Priority rows (labels at the
+/** The timeline box. full: the Gantt (its own row collapse, no box collapse, as tall as its rows); flat: the map's Priority rows (labels at the
  *  left edge). body and rz are the map's: its box height and resize handle. */
 export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W: number; LW: number; full: boolean; flat?: boolean; body?: TlBody; rz?: ReactNode }) {
-  const { S, C, oo } = usePlan(), msel = useStore(s => s.v.msel);
+  const { S, C, oo } = usePlan(), msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol);
   const L = tlLayout(S, C, rows, W, LW, full, body), { list, lo, hi, ppd, z, T } = L;
   const rangeTxt = list.length ? `${mY(L.lo0)} to ${mY(L.hi0)}` : 'No dates yet';
   const props = { className: 'tl', style: { width: px(W) } as CSSProperties, onClick, onKeyDown: onKey, onPointerDown: tdStart };
@@ -199,9 +206,12 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   gl.push(<i key="t" data-tip={`Today, ${fd(T)}`} className="tlt" role="img" aria-label={`Today, ${fd(T)}`} style={{ left: px(tx - 1) }}></i>);
   const bars = list.map((n, i) => {
     const y = i * L.RH2;
+    if (isHead(n)) return <Fragment key={n.id}>{(n.hid || []).map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} />)}</Fragment>;
     return <Fragment key={n.id}>{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
   });
-  const lab = list.map(n => <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="button" tabIndex={0} aria-label={rowLbl(C, n)} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}><Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
+  const car = (id: string, open: boolean, what: string) => <button type="button" className="car" data-gtog={id} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${what}`}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>;
+  const lab = list.map(n => isHead(n) ? <div key={n.id} className="tlrow"><div className="tll tlsec" style={{ width: px(LW) }}>{car(n.id, !n.hid, SEC[n.type as keyof typeof SEC])}<span className="nm">{SEC[n.type as keyof typeof SEC]}</span></div></div>
+    : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="button" tabIndex={0} aria-label={rowLbl(C, n)} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
     {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(42), width: px(L.span), height: px(L.H2) }}>{gl}{bars}</div></div></div>
