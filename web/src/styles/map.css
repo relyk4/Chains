@@ -243,8 +243,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlb{overflow:auto;position:relative;border-top:1px solid var(--line)}
 .tli{position:relative}
 .tla{position:sticky;top:0;z-index:3;height:var(--tla-h);background:var(--bg);border-bottom:1px solid var(--hair);display:flex}
-.tlc{position:sticky;left:0;z-index:4;flex:none;height:41px;background:var(--bg);border-right:1px solid var(--hair);padding:var(--s2) var(--s4);font-size:var(--t-xs);font-weight:var(--w-medium);color:var(--mute);display:flex;align-items:end}
-.tlx{position:relative;flex:none;height:41px}
+.tlc{position:sticky;left:0;z-index:4;flex:none;height:calc(var(--tla-h) - 1px);background:var(--bg);border-right:1px solid var(--hair);padding:var(--s2) var(--s4);font-size:var(--t-xs);font-weight:var(--w-medium);color:var(--mute);display:flex;align-items:end}
+.tlx{position:relative;flex:none;height:calc(var(--tla-h) - 1px)}
 .tlu{position:absolute;height:20px;border-left:1px solid var(--line);font-size:var(--t-xs);padding-left:var(--s2);white-space:nowrap;overflow:hidden;line-height:20px;color:var(--mute)}
 .tlu.up{top:0;color:var(--ink);font-weight:var(--w-medium);border-left-color:var(--hair)}
 .tlu.lo{top:21px}
