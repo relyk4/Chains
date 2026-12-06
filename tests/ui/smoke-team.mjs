@@ -534,7 +534,7 @@ try {
   {B.$('#cal-tab-timeoff').click(); await settle();
     const to = () => B.$$('#to-table tbody tr'), cellOf = (pid, i) => B.$(`#to-table tbody tr[data-person="${pid}"]`).children[i];
     ok(to().length === 4 && /^\d+ of 24 pay days so far/.test(B.$('#to-pays').textContent) && B.$('#to-table tfoot')?.textContent.startsWith('Team (4)'), 'Time off has a row per person and a team total: ' + B.$('#to-pays').textContent);
-    ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === `Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries to ${+B.$('#to-year').textContent + 1},Holidays used,Holidays left`, 'every figure carries its label, shown beside it on a phone (#265)');
+    ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
     ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$('#to-ledger [data-kind=accrual]')?.textContent.includes('pay days × 6.67 h'), 'clicking a person shows their ledger');
