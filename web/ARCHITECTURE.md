@@ -20,7 +20,7 @@ web/
       compute.ts        planCalc (compute, calc, relStats: the plan alone), viewCalc (fltSet, selection fixes: plan + view),
                         recalc (both), rowsVisible, selChain, focusSet, helpers
       links.ts          poly, route, fanOut, laneOut, xings, tagAt (shapes frozen: decision 9)
-      export.ts         exportText, csv, jiraCsv, csvQ
+      export.ts         exportText, csv, jiraCsv, csvQ, csvText
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)
       importPick.ts     Import's preview: the file's rows as a tree of the items they make, and the tick rules
@@ -110,6 +110,10 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component.
   `<details>`, a search box, a card's unsaved fields).
 - Rows for any view come from `rowsVisible(S, C, {prio})`, the highlight from `focusSet(C, v)`, the chain from
   `selChain(C, v.sel)`, the filter from `C.fs` and `stepsShown(C, v.flt)`.
+- `setView()` reruns only `viewCalc()` on the cached `planCalc()` result (`model/compute.ts`, `computeAll` in
+  `store.ts`); a plan edit reruns both. Keep work that depends on the plan alone in `planCalc`.
+- Shortcut labels go through `kl('Mod K')` (`state/platform.ts`, built on `keyLabel()` in `model/keys.ts`): ⌘ ⇧ ⌥ on
+  Apple platforms, Ctrl, Shift, Alt elsewhere. Never hard-code "Ctrl"; the key scheme is `state/shortcuts.ts`.
 
 ## Changing state
 

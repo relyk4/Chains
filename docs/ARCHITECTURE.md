@@ -40,9 +40,9 @@ tests/ui/lib.mjs       Their shared server start, field helpers and condition wa
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
 tests/visual/shoot.ts  Screenshot comparison between two servers (dev-only)
 deploy/                systemd unit, launchd plist, Windows logon task
-deploy/keycloak-demo/  Keycloak and oauth2-proxy on one machine, to try sign-in (docs/HOSTING.md)
+deploy/keycloak-demo/  Keycloak and oauth2-proxy on one machine, to try sign-in (docs/KEYCLOAK.md)
 docs/                  This file, DECISIONS.md, BACKLOG.md, DESIGN.md, design-gallery.html, HOSTING.md (running,
-                       options, sign-in, integrations, Keycloak), API.md (the HTTP API), GUIDE.md (user features),
+                       options, sign-in, integrations), KEYCLOAK.md (a team server with Keycloak), API.md (the HTTP API), GUIDE.md (user features),
                        screenshots/ (a folder of screenshots per feature PR)
 Dockerfile, docker-compose.yml
 ```
@@ -977,7 +977,7 @@ selectors) and rewrites every reference to it.
   `.drh`, applied as `--drw`/`--hpw`), `planner.theme`, `planner.edmore`,
   `planner.plansrail` / `planner.relrail` (rail sections collapsed),
   `planner.edsec` (editor sections open), `planner.clickopens` (what a click
-  opens), `planner.keys` (`'0'`: single-key shortcuts off),
+  opens), `planner.keys` (`'0'`: single-key shortcuts off), `planner.recent` (Quick find's recent picks and searches),
   `planner.namehint`, `planner.notex.<planId>` (sample note dismissed),
   `planner.syncseen.<planId>` (last live-sync pull applied), and per signed-in
   person `planner.oooview.<person>` (Calendar tab), `planner.ooohide.<person>` /

@@ -25,26 +25,13 @@ holds in the main checkout, a `.wt/` worktree and an Orca workspace alike.
 
 ## What this is
 
-An offline dependency planner for one project manager now and a small team
-later. Objectives → features → tasks are laid out in **steps** (sequence, not
-dates) by typed links (FS, SS, FF, SF, with lag), plus milestones, other
-teams' deliverables ("externals"), releases and dates. Four views of the same
-data: **Dependency map** (the main one), **Grid**, **Gantt**, **Releases**.
-Behind a sign-in come team features (People & teams, Calendar, Time off,
-Capacity, Scrum poker). Plans, versions and a field-level change log live in
-one SQLite file. It must run on air-gapped and classified networks; that
-drives most rules below. *Relyk* is "Kyler" backwards, said like *relic*.
+An offline dependency planner (map, Grid, Gantt, Releases, plus team features behind a sign-in) that
+must run on air-gapped networks; that drives most rules below. Product tour: `README.md`.
 
-Where to look:
-- `docs/ARCHITECTURE.md`: repository layout, server modules, data model, how
-  steps, states and dates are computed, saving and conflicts.
-- `web/ARCHITECTURE.md`: the page's folders, reading and changing state,
-  Radix usage, where a new surface goes.
-- `docs/DECISIONS.md`: choices already made. Don't undo one without asking.
-- `docs/DESIGN.md`: tokens, components, icons. Read it before changing how
-  anything looks; `docs/design-gallery.html` shows every component.
-- `docs/HOSTING.md` (running, flags, env vars), `docs/API.md` (HTTP API),
-  `docs/GUIDE.md` (user features), `docs/BACKLOG.md` (planned work).
+Where to look: `docs/ARCHITECTURE.md` (layout, server, data model, compute, saving), `web/ARCHITECTURE.md` (the
+page's folders, state, Radix, surfaces), `docs/DECISIONS.md` (choices made; don't undo one without asking),
+`docs/DESIGN.md` (read before changing any look; `docs/design-gallery.html`), `docs/HOSTING.md`, `docs/KEYCLOAK.md`, `docs/API.md`,
+`docs/GUIDE.md`, `docs/BACKLOG.md`.
 
 ## Hard rules
 
@@ -117,13 +104,9 @@ every feature. Add `--demo-users` to try the team features as sample people.
    `EADDRINUSE`. Never wait a fixed time: `await settle()` after an action,
    `await saved()` before reading what autosave wrote, `await until(fn,
    'what')` otherwise.
-6. Anything visible: `tests/visual/shoot.ts` (`cd web && bun run shoot`,
-   usage in its header and `web/README.md`) screenshots scripted states,
-   old build against new: plan states on a fresh sample plan each,
-   `settings-*` tabs, and team states (`cal-*` Calendar tabs, Scrum poker)
-   against a `--demo-users` server pair; `--only` picks states. Also check a
-   real browser with the sample plan: all four views, light and dark, a
-   window under 900px, a clean console. Attach a screenshot.
+6. Anything visible: `cd web && bun run shoot` (`tests/visual/shoot.ts`; usage in its header and `web/README.md`)
+   diffs scripted states old vs new, team states against a `--demo-users` pair; `--only` picks states. Also a real
+   browser with the sample plan: four views, light and dark, under 900px, clean console. Attach a screenshot.
 7. Component changes: click through under `bun run dev` with the console
    open; it must stay empty (no key warnings, no errors).
 
@@ -172,10 +155,6 @@ Lint enforces most; the rest are for review.
 - **Boundaries (lint-enforced):** `src/model` imports nothing from react,
   Radix, `state`, `surfaces` or `ui`; `server/` only `node:*`, `bun:*` and
   relative paths (incl. `../shared/`); `shared/` only its own files.
-- **Shortcut labels** go through `kl('Mod K')` (`state/platform.ts`, built on
-  `keyLabel()` in `model/keys.ts`), which writes ⌘ ⇧ ⌥ on Apple platforms and
-  Ctrl, Shift, Alt elsewhere. Never hard-code "Ctrl"; the key scheme is
-  `state/shortcuts.ts`.
 - **Outbound reads** are capped in bytes and bounded by the deadline, error
   replies included.
 - TypeScript 5.9, pinned in both `package.json` files; lockfiles stay frozen
@@ -189,21 +168,13 @@ Lint enforces most; the rest are for review.
 - A save that changes only view state (`VIEW_KEYS` in `shared/plan.ts`, plus
   each item's `collapsed`) gets no new rev, so browsing never conflicts. A new
   view-only plan field belongs in `VIEW_KEYS`.
-- On the page, `setView()` reruns only `viewCalc()` on the cached `planCalc()`
-  result (`model/compute.ts`, `computeAll` in `store.ts`); a plan edit reruns
-  both. Keep plan-only work in `planCalc`.
-- Writes need `Content-Type: application/json` from an allowed Host and
-  Origin. Bad plan shapes get 400.
-- The CSP allows scripts from the server only, plus `index.html`'s inline
-  theme script by hash. Never add `eval`, `new Function` or another inline
-  script.
+- View-only changes recompute less than plan edits: see `web/ARCHITECTURE.md`, *Reading state*.
+- Never add `eval`, `new Function` or another inline script (the CSP allows only the server's scripts).
 
 ## Gotchas
 
 - **Right-click menus** live in `surfaces/ContextMenus.tsx`: a new target is
   a case in `resolve()` calling existing actions. Never over text fields.
-- **Grid keyboard and header drag** live in `surfaces/gridNav.ts`; `Grid.tsx`
-  owns the cells and editors.
 - **Short global class names collide.** Grep `web/src` before adding one
   (`.ms` became `.mk`; `.ghost` is the map's drag ghost).
 - **Split text renders off by a sub-pixel.** Build a run of text as one
@@ -218,9 +189,7 @@ Lint enforces most; the rest are for review.
   storage keys, `planner.db`, `data/`, the `planner-data` volume, `PLANNER_*`
   variables. Renaming loses data. New keys use `planner.`; everything people
   see says **Relyk Chains**.
-- **Worktrees:** `.wt/<branch>` inside the main checkout (gitignored), e.g.
-  worktrunk's `wt switch -c <branch>` or `git worktree add .wt/<name> -b
-  <branch>`. Each gets its own port and `--data` folder.
+- **Worktrees:** `.wt/<branch>` in the main checkout, each with its own port and `--data` folder.
 - **Parallel agents:** use absolute paths, and stop only servers you started,
   never by pattern.
 
@@ -237,8 +206,5 @@ Lint enforces most; the rest are for review.
 
 ## Git
 
-- One issue per branch; note other findings in the PR instead of fixing them.
-- Commits: short imperative subject. PRs use the template and say
-  `Closes #<n>`.
 - Never commit `data/`, `.data-*/`, `backups/`, `*.db*`, `node_modules/`,
   `dist/`, `.wt/` or `AGENTS.local.md`.
