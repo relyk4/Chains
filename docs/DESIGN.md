@@ -617,10 +617,12 @@ change to capacity in a `.cal-note` line with a `--late` icon. Velocity
 (`.vel`) sits under the table, at most `--vel-w` wide: a plain SVG bar chart,
 three bars a sprint in `--vel-planned`, `--vel-avail` and `--vel-done` (step 9,
 Grass 10 in light, so each bar is 3:1 on the page), grid
-lines in `--line` and labels in `--mute`, a key below, and a Chart/Table
-switch (`.seg`, `aria-pressed`); on a phone the chart keeps `--vel-min` and
-scrolls sideways. The per-person table marks completed below planned in
-`--late`.
+lines in `--line` and labels in `--mute` at `--t-xs`, a key below, and a Chart/Table
+switch (`.seg`, `aria-pressed`). The chart is drawn at its box's width, so on a
+phone its text stays the same size and only every second (or third) sprint is
+named. Below 600px the Capacity and velocity tables, like Time off's, stack each
+row into labelled figures (`.cal-stack`). The per-person table marks completed
+below planned in `--late`.
 
 ### Icons `.ico`
 One inline SVG sprite at the top of `<body>` in `index.html` (`<symbol id="i-NAME">`,

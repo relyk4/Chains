@@ -222,9 +222,9 @@
 .vel-h4{margin:var(--s4) 0 var(--s1);font-size:var(--t-sm);font-weight:var(--w-bold)}
 .vel-sum{max-width:var(--vel-w);margin:0 0 var(--s3)}
 .vel-fig{max-width:var(--vel-w);margin:0;overflow-x:auto}
-.vel-svg{display:block;width:100%;min-width:var(--vel-min);height:auto}
+.vel-svg{display:block}
 .vel-grid{stroke:var(--line);stroke-width:1}
-.vel-ax{fill:var(--mute);font-size:11px}
+.vel-ax{fill:var(--mute);font-size:var(--t-xs)}
 .vel-planned{fill:var(--vel-planned)}
 .vel-avail{fill:var(--vel-avail)}
 .vel-done{fill:var(--vel-done)}
@@ -504,7 +504,6 @@
   .cap-t.cal-stack .cap-flag{flex-wrap:wrap;justify-content:flex-start}
   .cap-t.cal-stack .cap-flag-t{align-items:flex-start}
   .vel-pp.cal-stack,.vel-t.cal-stack{--stack-cols:3}
-  .vel-svg{min-width:0}
 }
 .om-hc{flex-basis:100%;color:var(--cal-holink);font-size:var(--t-xs)}
 .om-day:has(.om-hc){flex-wrap:wrap;align-content:flex-start}
