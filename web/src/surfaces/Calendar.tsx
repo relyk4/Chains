@@ -13,6 +13,7 @@ import { AppBarStart } from './Main';
 import { Ooo } from './Ooo';
 import { TimeOff } from './TimeOff';
 import { EMPTY, outLines } from './WhosOut';
+import { SearchBox } from './Search';
 
 const TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity']] as const;
 
@@ -29,6 +30,8 @@ export function Calendar() {
     <header className="appbar">
       <AppBarStart />
       <h2 className="cal-ttl"><Ico n="calendar" />Calendar</h2>
+      <span className="grow"></span>
+      <SearchBox />
     </header>
     <div className="content">
       <div className="seg tabs cal-tabs" role="tablist" aria-label="Calendar" onKeyDown={key}>

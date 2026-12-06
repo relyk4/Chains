@@ -25,6 +25,7 @@ import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { MapView } from './Map';
 import legendHtml from './legend.html' with { type: 'text' };
 import { Tip } from '../ui/Tip';
+import { SearchBox } from './Search';
 
 // ------------------------------------------------------------------ app bar
 /** The app bar's start, shared with the Calendar's: the demo sign-in warning and, on phones, the sidebar button. */
@@ -46,6 +47,7 @@ function AppBar() {
       onBlur={e => { if (!e.target.value.trim()) soft(S => { S.title = 'Untitled plan' }) }} />
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
+    <SearchBox />
     <SaveDot />
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
     <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>

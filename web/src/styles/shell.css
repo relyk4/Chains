@@ -66,6 +66,10 @@
 .appbar>.btn{flex:none;min-height:var(--ctl-sm);font-size:var(--t-sm)}
 .appbar>.btn.quiet{color:var(--mute)}
 .appbar>.btn.quiet:hover{color:var(--ink)}
+/* The search box (#242): a button that looks like a field; just its icon on narrow windows. */
+.appbar .srch-box{flex:0 1 220px;min-width:0;justify-content:flex-start;min-height:var(--ctl-sm);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
+.appbar .srch-box:hover{color:var(--ink)}
+.srch-ph{flex:1;text-align:left}
 .appbar>.btn.icon{width:var(--ctl-sm)}
 #rail-tg{display:none}
 .ttl{flex:0 1 auto;field-sizing:content;min-width:8ch;max-width:min(460px,50%);padding:var(--s2) var(--s3);border:1px solid transparent;border-radius:var(--r-2);background:none;font-size:var(--t-lg);font-weight:var(--w-bold);line-height:1.25}

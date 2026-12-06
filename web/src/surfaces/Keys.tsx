@@ -13,6 +13,7 @@ import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { openFind } from './Find';
 import { escHistory } from './History';
+import { clearHits } from '../state/search';
 import { mselAll, mselClear } from './Bulk';
 
 const GO: Record<string, () => void> = { m: () => goView('map'), g: () => goView('grid'), t: () => goView('gantt'), r: () => goView('rel'), c: goCalendar, p: goPoker, s: goSettings };
@@ -21,7 +22,7 @@ let gAt = 0;
 const G_WAIT = 1500;
 
 function esc() {
-  if (escHistory()) return;
+  if (escHistory() || clearHits()) return;
   const v = store.get().v;
   if (v.msel.length && !v.sel) { mselClear(); return }
   if (v.sel || v.selRel || v.calOpen) setView({ sel: null, selRel: null, calOpen: false });

@@ -1,0 +1,76 @@
+// SearchTest: GET /api/search (#242), across plans (notes included), plans by name and people, as each person may see.
+import { describe, expect, test } from "bun:test";
+import { ADA, demoServer, MO, NIA, PAT, type Json } from "./helpers";
+
+describe("SearchTest", () => {
+  const { as, call } = demoServer();
+  const q = (who: string, s: string, more = "") => as(who, "GET", `/api/search?q=${encodeURIComponent(s)}${more}`);
+  const data = (title: string) => ({
+    title,
+    releases: [{ id: "r1", name: "R2 spring", status: "planned", notes: "" }],
+    items: [
+      { id: "o1", type: "obj", parent: null, name: "Orders", deps: [] },
+      { id: "f1", type: "feat", parent: "o1", name: "Checkout", rel: "r1", deps: [] },
+      { id: "t1", type: "task", parent: "f1", name: "Load orders", owner: "Jo Smith", status: "blocked", key: "UDM-7", notes: "Waits on the vendor's nightly export", deps: [] },
+      { id: "t2", type: "task", parent: "f1", name: "Ship labels", owner: "Kim", status: "todo", deps: [] },
+    ],
+  });
+  let a = "", b = "";
+
+  test("finds other plans' items by name, key and notes, with the plan and a notes snippet", async () => {
+    a = (await as(PAT, "POST", "/api/plans", { name: "Data platform", data: data("Data platform") })).id;
+    b = (await as(PAT, "POST", "/api/plans", { name: "Web shop", data: data("Web shop") })).id;
+    const r = await q(MO, "vendor", `&exclude=${a}`);
+    expect(r.items.map((x: Json) => [x.plan, x.plan_name, x.id, x.type, x.key, x.owner, x.status])).toEqual([[b, "Web shop", "t1", "task", "UDM-7", "Jo Smith", "blocked"]]);
+    expect(r.items[0].snippet).toContain("vendor's nightly export");
+    expect(r.items_total).toBe(1);
+    expect((await q(MO, "udm-7")).items[0].snippet).toBe("");
+  });
+
+  test("filters: type, status, owner, release (a task in its feature's), plan", async () => {
+    const ids = async (s: string) => (await q(MO, s)).items.map((x: Json) => `${x.plan_name}/${x.id}`).sort();
+    expect(await ids("type:task owner:jo")).toEqual(["Data platform/t1", "Web shop/t1"]);
+    expect(await ids('status:todo plan:"web shop"')).toEqual(["Web shop/t2"]);
+    expect(await ids("release:r2 type:task plan:data")).toEqual(["Data platform/t1", "Data platform/t2"]);
+    expect(await ids("type:release")).toEqual(["Data platform/r1", "Web shop/r1"]);
+    // late and at-risk need computed dates, which only the open plan has
+    expect(await ids("late")).toEqual([]);
+  });
+
+  test("plans by name; archived plans are left out", async () => {
+    expect((await q(MO, "web")).plans).toEqual([{ id: b, name: "Web shop" }]);
+    await as(PAT, "PATCH", `/api/plans/${b}`, { archived: true });
+    const r = await q(MO, "web");
+    expect([r.plans, r.items.filter((x: Json) => x.plan === b)]).toEqual([[], []]);
+    await as(PAT, "PATCH", `/api/plans/${b}`, { archived: false });
+  });
+
+  test("people only as the Calendar shows them: your team and yourself, everyone for an admin", async () => {
+    const names = async (who: string, s: string) => (await q(who, s)).people.map((p: Json) => p.name);
+    expect(await names(MO, "member")).toEqual(["Mo Member", "Sam Member"]);
+    expect(await names(MO, "nia")).toEqual([]);
+    expect(await names(NIA, "nia")).toEqual(["Nia Newcomer"]);
+    expect(await names(ADA, "nia")).toEqual(["Nia Newcomer"]);
+    // an item filter asks for items only
+    expect(await names(ADA, "type:task member")).toEqual([]);
+  });
+
+  test("a query is capped at 200 characters and 10 words", async () => {
+    const msg = "A search can be at most 200 characters and 10 words";
+    expect(await call(MO, "GET", `/api/search?q=${"a".repeat(201)}`)).toEqual([400, { error: msg }]);
+    expect(await call(MO, "GET", `/api/search?q=${encodeURIComponent("w ".repeat(11))}`)).toEqual([400, { error: msg }]);
+    expect((await q(MO, "zq ".repeat(10))).items_total).toBe(0);
+  });
+
+  test("a renamed or edited plan is searched as it is now", async () => {
+    await as(PAT, "PATCH", `/api/plans/${a}`, { name: "Data lake" });
+    expect((await q(MO, "lake")).plans).toEqual([{ id: a, name: "Data lake" }]);
+    expect((await q(MO, "plan:lake type:task owner:jo")).items.map((x: Json) => x.plan_name)).toEqual(["Data lake"]);
+  });
+
+  test("an empty query finds nothing; limit caps the items but not the count", async () => {
+    expect(await q(MO, "  ")).toEqual({ plans: [], items: [], items_total: 0, people: [] });
+    const r = await q(MO, "type:task", "&limit=1");
+    expect([r.items.length, r.items_total]).toEqual([1, 4]);
+  });
+});

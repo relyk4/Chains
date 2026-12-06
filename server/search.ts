@@ -1,0 +1,74 @@
+// GET /api/search (#242): the page's search box asks here for what it can't see itself: other plans' items (notes
+// included), plans by name and, behind a sign-in, people. Same plans as GET /api/plans (archived ones left out); people
+// only as canSee() allows, which is who the Calendar shows. The open plan is searched in the page, with its computed
+// states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
+// matches.
+import type { Database } from "bun:sqlite";
+import { isEmpty, matches, parseQuery, snippet, tooLong, TOO_LONG, type Fields } from "../shared/search";
+import { canSee, type Person } from "./access";
+import { isDict, loads, toInt, type Dict } from "./compat";
+import { BY_NAME, display } from "./people";
+import { listedFilter } from "./groups";
+import { err, type Reply } from "./routes";
+
+const low = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).toLowerCase() : "");
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+interface Entry { id: string; type: string; name: string; f: Fields; notes: string; extra: Dict }
+/** Each plan's findable things, made once per rev: parsing every plan's JSON on each keystroke was most of the cost.
+ * Least recently searched first (a Map keeps insertion order), at most MAX_CACHED plans. */
+const prepared = new Map<string, { rev: number; name: string; entries: Entry[] }>(), MAX_CACHED = 50;
+
+function prepare(con: Database, id: string, rev: number, name: string): Entry[] {
+  const hit = prepared.get(id);
+  prepared.delete(id);
+  if (hit && hit.rev === rev && hit.name === name) { prepared.set(id, hit); return hit.entries }
+  const row = con.query("SELECT data FROM plans WHERE id=?").get(id) as { data: string } | null;
+  const d = (row ? loads(row.data) : {}) as Dict, pn = name.toLowerCase();
+  const items = (Array.isArray(d.items) ? d.items : []).filter(isDict), rels = (Array.isArray(d.releases) ? d.releases : []).filter(isDict);
+  const relName = new Map(rels.map(x => [str(x.id), str(x.name)])), byId = new Map(items.map(i => [str(i.id), i]));
+  // A task without its own release is in its feature's (the page's relOf); '-' opts it out.
+  const relOf = (i: Dict): string => { for (let x: Dict | undefined = i, n = 0; x && n < 50; x = byId.get(str(x.parent)), n++) { const v = str(x.rel); if (v) return v === "-" ? "" : relName.get(v) ?? "" } return "" };
+  const entries: Entry[] = items.map(i => {
+    const key = str(i.type === "ext" ? i.ref : i.key), rel = relOf(i);
+    return { id: str(i.id), type: str(i.type), name: str(i.name), notes: str(i.notes), extra: { key, owner: str(i.owner), status: str(i.status) }, f: {
+      type: str(i.type), status: [low(i.status)], owner: low(i.owner), release: rel.toLowerCase(), plan: pn,
+      hay: [i.name, i.id, key, i.owner, i.team, i.status, rel].map(low).join("\n"), notes: low(i.notes) } };
+  });
+  for (const x of rels) entries.push({ id: str(x.id), type: "rel", name: str(x.name), notes: str(x.notes), extra: { key: "", owner: "", status: str(x.status) }, f: {
+    type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn, hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes) } });
+  prepared.set(id, { rev, name, entries });
+  if (prepared.size > MAX_CACHED) prepared.delete(prepared.keys().next().value!);
+  return entries;
+}
+
+export function routeSearch(method: string, p: string[], q: Map<string, string>, con: Database, me: Person | null): Reply | null {
+  if (!(p.length === 1 && p[0] === "search" && method === "GET")) return null;
+  const raw = q.get("q") ?? "", query = parseQuery(raw), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
+  if (tooLong(raw, query)) return err(400, TOO_LONG);
+  const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
+  if (isEmpty(query)) return [out, 200];
+  const rows = con.query("SELECT id,name,rev FROM plans WHERE archived=0 ORDER BY updated DESC").all() as { id: string; name: string; rev: number }[];
+  const live = new Set(rows.map(r => r.id));
+  for (const id of prepared.keys()) if (!live.has(id)) prepared.delete(id);
+  const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
+  for (const r of rows) {
+    const pn = r.name.toLowerCase();
+    if (!itemOnly && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });
+    if (r.id === skip || query.late || query.risk || (query.f.plan && !pn.includes(query.f.plan))) continue;
+    for (const e of prepare(con, r.id, r.rev, r.name)) {
+      if (!matches(e.f, query)) continue;
+      if (out.items.length < limit) out.items.push({ plan: r.id, plan_name: r.name, id: e.id, type: e.type, name: e.name, ...e.extra, snippet: snippet(e.notes, e.f.hay, query.words) });
+      out.items_total++;
+    }
+  }
+  if (me && !itemOnly && !query.f.plan) {
+    const ppl = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(listedFilter(con, me));
+    for (const x of ppl) {
+      const nm = display(x), hay = (nm + "\n" + x.login).toLowerCase();
+      if (canSee(me, { team_id: x.team_id, person_id: x.id }) && query.words.every(w => hay.includes(w))) out.people.push({ id: x.id, name: nm, team_id: x.team_id });
+      if (out.people.length >= limit) break;
+    }
+  }
+  return [out, 200];
+}

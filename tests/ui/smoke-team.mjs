@@ -534,6 +534,7 @@ try {
   {B.$('#cal-tab-timeoff').click(); await settle();
     const to = () => B.$$('#to-table tbody tr'), cellOf = (pid, i) => B.$(`#to-table tbody tr[data-person="${pid}"]`).children[i];
     ok(to().length === 4 && /^\d+ of 24 pay days so far/.test(B.$('#to-pays').textContent) && B.$('#to-table tfoot')?.textContent.startsWith('Team (4)'), 'Time off has a row per person and a team total: ' + B.$('#to-pays').textContent);
+    ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
     ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$('#to-ledger [data-kind=accrual]')?.textContent.includes('pay days × 6.67 h'), 'clicking a person shows their ledger');
@@ -638,6 +639,7 @@ try {
   $('#cal-tab-cap').click(); await settle();
   const capRow = (P, pid) => P.$(`#cap-table tr[data-person="${pid}"]`);
   ok($('#cal-tab-cap').getAttribute('aria-selected') === 'true' && $$('#cap-table tbody tr').length === 4, 'the Capacity tab shows a row per person in the sprint');
+  ok([...$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = $$('#who-out li').map(x => x.textContent);
     ok($('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || $('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
   ok(/^Sprint \d+ · .+ · \d+ working days?$/.test($('#cap-ttl').textContent), 'the sprint shows its working days: ' + $('#cap-ttl').textContent);
