@@ -17,8 +17,8 @@ import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Plan, View } from '../model/types';
 import { addHome, addItem, addRel, collapseFeatures, expandAll, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
 import { download, fileSafe } from '../state/api';
-import { usePlan, useStore, useView } from '../state/hooks';
-import { archivePlan, beginEdit, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN, type ViewState } from '../state/store';
+import { usePlan, useStore } from '../state/hooks';
+import { archivePlan, beginEdit, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
@@ -67,7 +67,8 @@ function AppBar() {
 const openPlanSettings = () => setView({ calOpen: true, sel: null, selRel: null, histOpen: false });
 
 // ------------------------------------------------------------------ summary (map.js renderStats)
-function Summary({ S, C, v }: { S: Plan; C: Computed; v: ViewState }) {
+function Summary({ S, C }: { S: Plan; C: Computed }) {
+  const focus = useStore(s => s.v.focus);
   const c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
   const nodes = [...C.mss, ...C.exts, ...C.order];
   const down = C.order.filter(t => held(C, t.id) && C.eff[t.id] !== 'blocked').length, mr = C.mss.filter(m => C.done(m.id)).length;
@@ -76,7 +77,7 @@ function Summary({ S, C, v }: { S: Plan; C: Computed; v: ViewState }) {
   const lh = nodes.filter(n => lateHeld(C, n.id) && !C.df[n.id]?.od && !C.df[n.id]?.ls).length;
   const xd = C.exts.filter(x => C.done(x.id)).length, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
   const n = C.order.length, nd = c.done || 0, pct = n ? Math.min(nd < n ? 99 : 100, Math.round(nd / n * 100)) : 0;
-  const pr = (k: string) => ({ 'data-focus': k, 'aria-pressed': v.focus === k, onClick: () => toggleFocus(k) });
+  const pr = (k: string) => ({ 'data-focus': k, 'aria-pressed': focus === k, onClick: () => toggleFocus(k) });
   const s = (x: number, one: string, many: string) => x === 1 ? one : many;
   const segs = ([['done', 'done'], ['doing', 'in progress'], ['ready', 'ready now'], ['waiting', 'waiting'], ['blocked', 'blocked']] as const).filter(([k]) => c[k]);
   // Three problems show as compact chips (blocked, late, at risk); every problem, with its full counts, and the
@@ -127,22 +128,23 @@ function Tabs({ view }: { view: View }) {
   </div>;
 }
 
-function Filter({ C, v }: { C: Computed; v: ViewState }) {
-  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), on = fltOn(v.flt, ooOn), c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
-  const hideSet = (k: string, show: boolean) => { const h = new Set(v.flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...v.flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
-  const pick = (p: string) => setFlt({ ...v.flt, hide: p === 'done' ? ['done'] : p === 'stuck' ? ['ready', 'doing', 'done'] : [], owner: p === 'all' ? false : v.flt.owner });
+function Filter({ C }: { C: Computed }) {
+  const flt = useStore(s => s.v.flt), view = useStore(s => s.v.view);
+  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), on = fltOn(flt, ooOn), c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
+  const hideSet = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
+  const pick = (p: string) => setFlt({ ...flt, hide: p === 'done' ? ['done'] : p === 'stuck' ? ['ready', 'doing', 'done'] : [], owner: p === 'all' ? false : flt.owner });
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
-  const rv = v.view === 'rel' || v.view === 'grid';
+  const rv = view === 'rel' || view === 'grid';
   return <Pop id="flt" className="menu fl" label="Filter by status"
-    trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${v.flt.hide.length + (v.flt.owner && ooOn ? 1 : 0)})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
+    trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${flt.hide.length + (flt.owner && ooOn ? 1 : 0)})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
     <p className="fh">Show tasks that are</p>
-    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!v.flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
-    {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!v.flt.owner} onChange={on => setFlt({ ...v.flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
+    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
+    {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
     <div className="fq" role="group" aria-label="Quick picks"><button className="btn sm" data-fp="done" onClick={() => pick('done')}>Hide done</button><button className="btn sm" data-fp="stuck" onClick={() => pick('stuck')}>Blocked and waiting</button><button className="btn sm" data-fp="all" disabled={!on} onClick={() => pick('all')}>Show all</button></div>
     <p className="fn">Hiding done work also hides reached milestones and delivered external items. The item you have open always shows.</p>
     <p className="fh">On the map</p>
-    <CheckRow cls="fo" data-fc="" checked={v.flt.compact} onChange={on => setFlt({ ...v.flt, compact: on })} inner={<span className="fl1">Close up empty steps</span>} />
+    <CheckRow cls="fo" data-fc="" checked={flt.compact} onChange={on => setFlt({ ...flt, compact: on })} inner={<span className="fl1">Close up empty steps</span>} />
   </Pop>;
 }
 
@@ -163,7 +165,10 @@ const ROWS = [
   { v: 'prio', label: <><Ico n="rank" /><span className="tbl">Priority</span></>, tip: 'Show one row per task, in priority order. Steps and links stay the same' },
 ] as const;
 
-function Toolbar({ C, v }: { C: Computed; v: ViewState }) {
+function Toolbar({ C }: { C: Computed }) {
+  const view = useStore(s => s.v.view), prioRows = useStore(s => s.v.prioRows), sel = useStore(s => s.v.sel), critOn = useStore(s => s.v.critOn);
+  const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
+  const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
   const rv = v.view === 'rel', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
@@ -172,7 +177,7 @@ function Toolbar({ C, v }: { C: Computed; v: ViewState }) {
     <span className="tsep" id="rows-sep" hidden={!map}></span>
     <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
     <span className="tsep" id="flt-sep" hidden={rv}></span>
-    <Filter C={C} v={v} />
+    <Filter C={C} />
     <Menu id="vwl" label="View options" trigger={<button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button>}>
       <p className="fh" aria-hidden="true">Rows</p>
       <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}><Ico n="unfold" />Expand all</Item>
@@ -222,19 +227,19 @@ function FullScreen({ on }: { on: boolean }) {
 
 // ------------------------------------------------------------------ main
 export function Main() {
-  const { S, C } = usePlan(), v = useView(), noteX = useStore(s => s.noteX);
-  const gvOwn = useGridView().own, on = fltOn(v.flt), rv = v.view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX);
+  const gvOwn = useGridView().own, on = fltOn(flt), rv = view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
     <div className="content">
-      <Summary S={S} C={C} v={v} />
+      <Summary S={S} C={C} />
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
-      <Toolbar C={C} v={v} />
-      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || v.view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks`}<button data-fp="all" onClick={() => setFlt({ ...v.flt, hide: [] })}>Clear</button></> : null}</p>
-      {v.view === 'grid' ? <GridViewBar /> : null}
+      <Toolbar C={C} />
+      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks`}<button data-fp="all" onClick={() => setFlt({ ...flt, hide: [] })}>Clear</button></> : null}</p>
+      {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>
-        <MapView hidden={v.view !== 'map'} />
+        <MapView hidden={view !== 'map'} />
         <Grid />
         <Gantt />
         <Releases />

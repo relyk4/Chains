@@ -1,12 +1,12 @@
 // The Grid view (grid.js): the plan as a spreadsheet. Arrow keys and Tab move the selected cell (Tab leaves the Grid
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { clampLag, dn, fd, KIND, lagTxt, link, mk, nid, okd, XS, XSL } from '../model/core';
 import { today } from '../../../shared/dates';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
-import { usePlan, useStore, useView } from '../state/hooks';
+import { usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, hsReveal, useHScroll } from '../state/hscroll';
 import { GNMIN, gnMax, gnWidth, gridPad, setGnW, sizes, useSizes } from '../state/sizes';
 import { editView, mutate, pollBusyWhen, store, toast } from '../state/store';
@@ -338,7 +338,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
 }
 
 export function Grid() {
-  const { S, C } = usePlan(), v = useView(), on = v.view === 'grid';
+  const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel);
   const [gsel, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
   const { V } = useGridView(), cols: Col[] = V.cols.map(c => ({ ...GCOL[c.k]!, cw: c.w }));
   // The global status filter applies in Default (edited or not); any other view's own filters replace it (decision 101).
@@ -356,7 +356,9 @@ export function Grid() {
   // Switching views or opening a release clears the selected cell.
   const [wasOn, setWasOn] = useState(on);
   if (on !== wasOn) { setWasOn(on); if (!on) { setGsel(null); setEd(null) } }
-  const vr = on ? viewRows(S, C, V, base, shut) : null, rows = vr ? gridRows(C, vr) : [], items = rows.filter(isItem), flat = vr?.mode !== 'tree';
+  // P, not S: S changes in place, and P is new after every edit (typing included).
+  const vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut) : null, [on, P, V, base, shut]);
+  const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const revealSel = useRef(false);
   useLayoutEffect(() => {
@@ -447,7 +449,7 @@ export function Grid() {
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" tabIndex={0} style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onPointerDown={gtDown} onDragStart={e => e.preventDefault()}>
     {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} onPointerDown={headDown} onPointerMove={headMove} onPointerUp={headUp} onPointerCancel={() => { hd.current = null; document.documentElement.classList.remove('gcdrag') }}>{gridHead(cols, V.sort, nw, W, gwrap)}
-      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel: v.msel, gwrap, done })}</tbody></table> : null}
+      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done })}</tbody></table> : null}
     <Hsb />
   </div>;
 }
