@@ -6,7 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm, sample } from '../model/core';
-import { FST, recalc } from '../model/compute';
+import { FST, inTop, recalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx } from '../model/types';
@@ -18,6 +18,8 @@ type Timer = ReturnType<typeof setTimeout> | undefined;
 export interface ViewState extends ViewCtx {
   /** The map's Rows switch: Priority instead of Breakdown (#73). Per viewer and plan. */
   prioRows: boolean;
+  /** The Gantt's collapsed objective and feature ids and section keys (#244), apart from the map's. Per viewer and plan. */
+  gCol: string[];
   /** The item `sel` shows in quick edit instead of the drawer (surfaces/QuickEdit.tsx); quick edit only while it equals sel. */
   qe: string | null;
   /** Quick edit dragged out of the way: its top left in the window, held until it closes (#179). */
@@ -75,7 +77,7 @@ export interface AppState {
 
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
-  prioRows: false, qe: null, qePos: null, qeMin: false, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
+  prioRows: false, gCol: [], qe: null, qePos: null, qeMin: false, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
   calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -144,7 +146,10 @@ export function soft(fn: (S: Plan) => void) {
  * server keeps such a save without a new rev, so browsing never causes conflicts. */
 export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit() }
 /** View-only state. Never in Undo; saved with the plan only where S keeps it (S.view). */
-export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) }) }
+export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) })
+  // Highlighting a release on the Gantt opens the Gantt rows holding its tasks and what they wait on (#244).
+  if (p.selRel && state.v.view === 'gantt') { const x = state.plan.C.rel.find(x => x.r.id === p.selRel); if (x) gReveal([...x.ids, ...x.need, ...x.up]) }
+}
 
 // ------------------------------------------------------------------ toasts
 let toastT: Timer;
@@ -171,6 +176,17 @@ export function setTags(on: boolean) { LS.set(K.tags, on ? '1' : ''); setView({ 
 /** New owner-out data (#200): flags and the filter follow, with nothing saved. */
 export function setOwnerOut(d: OwnerOutData | null) { set({ ownerOut: d, ...computeAll(state.plan.S, state.v, d) }) }
 export function setFlt(flt: Flt) { if (state.cur) LS.set(K.flt(state.cur.id), JSON.stringify(flt)); setView({ flt }) }
+export function setGCol(gCol: string[]) { if (state.cur) LS.set(K.gcol(state.cur.id), JSON.stringify(gCol)); setView({ gCol }) }
+/** Expands in the Gantt only what hides these items there: their objectives and features, and a top section. */
+export function gReveal(ids: string[]) {
+  const { C } = state.plan, drop = new Set<string>();
+  for (const id of ids) { const n = C.map[id]; if (!n) continue; if (inTop(n) && (n.type === 'ms' || n.type === 'ext')) drop.add(n.type === 'ms' ? '__ms' : '__ext'); for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) drop.add(q.id) }
+  const g = state.v.gCol.filter(x => !drop.has(x)); if (g.length !== state.v.gCol.length) setGCol(g);
+}
+function gColLoad(id: string): string[] {
+  let v: unknown = null; try { v = JSON.parse(LS.get(K.gcol(id)) || '[]') } catch { /* corrupt: all expanded */ }
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
 export function setPrioRows(on: boolean) { if (state.cur) LS.set(K.rows(state.cur.id), on ? 'prio' : 'tree'); setView({ prioRows: on }) }
 export function dismissNote() { if (state.cur) LS.set(K.notex(state.cur.id), '1'); set({ noteX: true }) }
 function fltLoad(id: string): Flt {
@@ -261,7 +277,7 @@ export async function openPlan(id: string) {
   conflicted = false; hist = []; behind = false;
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false };
   set({
     cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),

@@ -253,6 +253,9 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer}
 .tll.obj{background:var(--pane);font-weight:var(--w-medium)}
 .tll.feat{font-weight:var(--w-medium)}
+.tll.tlsec{background:var(--pane);font-weight:var(--w-medium);cursor:default}
+.tll.tlsec:hover .nm{text-decoration:none}
+.tll>.car{margin-left:calc(-1*var(--s2))}
 .tll .cd{color:var(--mute);flex:none}
 .tll .nm{overflow:hidden;text-overflow:ellipsis}
 .tll>.chip{flex:none}

@@ -3,7 +3,7 @@
 import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeItem as place, placeMark, prioAt, prioPut } from '../model/items';
 import { inTop } from '../model/compute';
 import type { Computed, Plan } from '../model/types';
-import { editView, mutate, setView, store, toast } from './store';
+import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
 type Also = (S: Plan, C: Computed) => void;
@@ -62,8 +62,8 @@ export function go(id: string, from?: string) {
   const { C } = st(), v = store.get().v, n = C.map[id]; if (!n) return;
   const top = inTop(n) || v.view === 'map' && v.prioRows;
   if (from) edLk.add(id + '>' + from);
-  // Collapsed rows and sections are view fields of the plan (VIEW_KEYS): saved, never in Undo.
-  editView((S, C) => { if (n.type === 'ms' && top) S.msCollapsed = false; if (n.type === 'ext' && top) S.extCollapsed = false; for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) q.collapsed = false });
+  // Collapsed rows and sections are view fields of the plan (VIEW_KEYS): saved, never in Undo. The Gantt has its own (#244).
+  if (v.view === 'gantt') gReveal([id]); else editView((S, C) => { if (n.type === 'ms' && top) S.msCollapsed = false; if (n.type === 'ext' && top) S.extCollapsed = false; for (let q = C.map[n.parent!]; q; q = C.map[q.parent!]) q.collapsed = false });
   setView({ sel: id, selRel: null, calOpen: false });
   requestAnimationFrame(() => {
     reveal(id);

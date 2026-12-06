@@ -36,13 +36,16 @@ export function Tip({ tip, side = 'top', wrap, children, ...pass }: { tip?: Reac
 /** A pending or shown data-tip: its element, text and box (read in the event, not while rendering). */
 interface Shown { text: string; box: { left: number; top: number; width: number; height: number } }
 const DELAY = 400, SKIP = 300;
+/** A hint longer than this, or on several lines, gets the wide tooltip that keeps line breaks (.tipl). */
+const LONG = 120;
 
 /** The one tooltip for every [data-tip] element: after DELAY on hover (none within SKIP of the last), at once on keyboard focus. */
 export function TipLayer() {
   const [t, setT] = useState<Shown | null>(null);
   useEffect(() => {
     let timer = 0, cur: Element | null = null, last = 0;
-    const show = (el: Element) => { const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
+    // A [data-tipcut] element (a Grid note) shows its hint only when its text is on several lines or cut off.
+    const show = (el: Element) => { if (el.hasAttribute('data-tipcut') && !el.getAttribute('data-tip')!.includes('\n') && el.scrollWidth <= el.clientWidth) return; const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
     const hide = () => { clearTimeout(timer); if (cur) last = performance.now(); cur = null; setT(null) };
     const over = (e: PointerEvent) => {
       const el = e.pointerType === 'touch' ? null : (e.target as Element).closest?.('[data-tip]') ?? null;
@@ -63,6 +66,6 @@ export function TipLayer() {
   const text = t?.text ?? '';
   return <T.Root open={!!text} onOpenChange={o => { if (!o) setT(null) }} disableHoverableContent>
     <T.Trigger asChild><span className="tipa" aria-hidden="true" style={t?.box}></span></T.Trigger>
-    {text ? <T.Portal><T.Content className="tip" side="top" sideOffset={6} collisionPadding={8}>{text}</T.Content></T.Portal> : null}
+    {text ? <T.Portal><T.Content className={text.includes('\n') || text.length > LONG ? 'tip tipl' : 'tip'} side="top" sideOffset={6} collisionPadding={8}>{text}</T.Content></T.Portal> : null}
   </T.Root>;
 }

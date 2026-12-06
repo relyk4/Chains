@@ -108,14 +108,14 @@
 .pk-face{display:grid;place-items:center;width:var(--pk-card-w);height:var(--pk-card-h);border:1px solid var(--mark);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-xl);font-weight:var(--w-bold)}
 .pk-face.down{border-color:var(--solid);background:repeating-linear-gradient(135deg,var(--solid) 0 var(--pk-stripe),var(--solid-hover) var(--pk-stripe) calc(2*var(--pk-stripe)))}
 .pk-face:is(.think,.watch){border:1px dashed var(--hair);color:var(--mute);font-size:var(--ico-lg)}
-.pk-face.hi{border-color:var(--late);color:var(--late)}
+.pk-face.hi{border-color:var(--pk-hi);color:var(--pk-hi)}
 .pk-face.lo{border-color:var(--doing);color:var(--doing)}
 .pk-face .ico{font-size:var(--ico-lg)}
 .pk-name{max-width:8em;margin-top:var(--s1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pk-seat.me .pk-name{font-weight:var(--w-medium)}
 .pk-say{min-height:1.5em;color:var(--mute);font-size:var(--t-xs)}
 .pk-say.ok{color:var(--ok)}
-.pk-say.hi{color:var(--late)}
+.pk-say.hi{color:var(--pk-hi)}
 .pk-say.lo{color:var(--doing)}
 
 .pk-btns{display:flex;gap:var(--s2);margin-left:auto}
@@ -137,10 +137,10 @@
 .pk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
 .pk-tile2{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s3) var(--s4);border:1px solid transparent;border-radius:var(--r-2);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .pk-tile2 b{color:var(--ink);font-size:var(--t-xl)}
-.pk-tile2.warn{border-color:var(--late);color:var(--late)}
-.pk-tile2.warn b{color:var(--late)}
+.pk-tile2.warn{border-color:var(--pk-hi);color:var(--pk-hi)}
+.pk-tile2.warn b{color:var(--pk-hi)}
 .pk-chart{display:block;max-width:100%;height:auto}
-.pk-cb{fill:var(--accent-soft);stroke:var(--accent-line)}
+.pk-cb{fill:var(--pk-bar);stroke:var(--pk-bar-line)}
 .pk-cb.top{fill:var(--solid);stroke:var(--solid)}
 .pk-cn{fill:var(--mute);font-size:var(--t-xs)}
 .pk-cl{fill:var(--ink);font-size:var(--t-sm);font-weight:var(--w-bold)}

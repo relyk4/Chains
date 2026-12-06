@@ -153,6 +153,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Tooltip (ui/Tip.tsx): ink on the page colour, small text, over dialogs (--z-tip); .tipw wraps a disabled button so
    its hint still shows on hover. */
 .tip{z-index:var(--z-tip);max-width:min(320px,calc(100vw - 16px));padding:var(--s1) var(--s2);border-radius:var(--r-2);background:var(--ink);color:var(--bg);font-size:var(--t-xs);line-height:1.35;box-shadow:var(--e1);pointer-events:none;overflow-wrap:break-word}
+/* A long or several-line hint (a Grid note, #184) keeps its line breaks, wider; past 20 lines it ends in an ellipsis. */
+.tipl{white-space:pre-wrap;max-width:min(var(--note-w),calc(100vw - 16px));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:20;line-clamp:20;overflow:hidden}
 .tipw{display:inline-flex}
 /* TipLayer's anchor: an invisible box over the [data-tip] element being hinted. */
 .tipa{position:fixed;pointer-events:none;opacity:0}
