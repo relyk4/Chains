@@ -131,6 +131,10 @@ const VIEW_NAME: Record<string, string> = { map: 'map', grid: 'Grid', gantt: 'Ga
 const SEL = (id: string) => `#grid :is(.b,.mk,.xk,.xb,.lr)[data-id="${id}"],#ganttv :is(.tll,.tk,.tko,.tmk,.tsum)[data-id="${id}"]`;
 // Grid cells take a tint rather than a ring each, so a matching row reads as one band.
 const CELL = (id: string) => `#gridv td[data-id="${id}"]`;
+// Everything else fades (--hit-dim) while the bar is up; the Gantt's pinned label column stays opaque over the bars, so
+// its contents dim, not the cell. Kept in the bar's own <style> (lists.css says why).
+const HIT_CSS = '#app [data-id]{scroll-margin-bottom:var(--hit-clear)}'
+  + '#grid :is(.b,.mk,.xk,.xb,.lr),#gridv td[data-id],#ganttv :is(.tll>*,.tk,.tko,.tmk,.tsum){opacity:var(--hit-o,var(--hit-dim))}';
 /** Find on map: every match stands out and the rest dims (lists.css, while the bar is up), on the Map, Grid and Gantt;
  * ‹ › step through them, Esc or × clears it. Ids are [\w-] by norm(), so they are safe in a selector. */
 export function HitBar() {
@@ -138,7 +142,7 @@ export function HitBar() {
   const can = useMemo(() => drawable(S, C, view, prioRows, V), [S, C, view, prioRows, V]);
   if (!h || h.plan !== cur || view === 'rel' || calendar || poker || retro || decisions) return null;
   const cur1 = h.ids[h.at]!, n = h.ids.length, off = h.ids.filter(id => !can.has(id)).length, where = VIEW_NAME[view] ?? 'view';
-  const css = `${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
+  const css = `${HIT_CSS}${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
     + `${h.ids.map(CELL).join(',')}{--hit-o:1;background:var(--hit-bg)}${CELL(cur1)}{background:var(--hit-bg-at)}`;
   return <><style>{css}</style><div id="hitbar" className="bulk hitbar" role="toolbar" aria-label="Matches on the map">
     {off === n ? <span className="bulk-n" id="hit-n" aria-live="polite">{`None of ${n} on the ${where}`}</span>
