@@ -209,7 +209,8 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     bd.finished = t;
     bd.revealed = true;
     bd.ends = null;
-    here.delete(bd.id);
+    // The seats go, but not the count of comings and goings: the revision must keep growing.
+    seatsOf(bd.id).seats.clear();
     return done();
   }
   // options
