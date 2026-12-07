@@ -10,7 +10,7 @@ import { useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { ago, newPlan, openPlan, restorePlan, setTheme, setView, switchDemo, toggleArchived } from '../state/store';
 import { Select } from '../ui/fields';
-import { IconButton } from '../ui/controls';
+import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
 import { Conn, MeHint, NameInput, ThemeSeg } from './shared';
@@ -35,7 +35,7 @@ function DecisionsEntry() {
   const on = useDecOn(), cur = useStore(s => s.cur) !== null, n = useStore(s => s.plan.S.decisions?.length ?? 0), open = useStore(s => s.v.decisions), setOn = useSettingsRoute() !== null;
   return on && cur ? <nav className="rail-dec" aria-label="Decision log"><Tip tip="What was decided in this plan, by whom and why" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="dec-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showDecisions() }}>
-      <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n || ''}</span></button></Tip></nav> : null;
+      <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n ? <Count n={n} label={n === 1 ? '1 decision' : `${n} decisions`} /> : null}</span></button></Tip></nav> : null;
 }
 /** The open plan's Status report (#332), under Risks & issues, while the module is on. */
 function ReportEntry() {
@@ -49,7 +49,7 @@ function RaidEntry() {
   const on = useRaidOn(), cur = useStore(s => s.cur) !== null, n = useStore(s => s.plan.S.raid)?.filter(r => r.status === 'open').length ?? 0, open = useStore(s => s.v.raid), setOn = useSettingsRoute() !== null;
   return on && cur ? <nav className="rail-dec" aria-label="Risks and issues"><Tip tip="This plan's risks, assumptions, issues and dependencies" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="raid-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showRaid() }}>
-      <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n || ''}</span></button></Tip></nav> : null;
+      <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n ? <Count n={n} label={`${n} open`} /> : null}</span></button></Tip></nav> : null;
 }
 /** The Scrum poker button, under the Calendar's: behind a sign-in only and while its module is on (#157). */
 function PokerEntry() {

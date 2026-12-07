@@ -3,11 +3,20 @@
 // The drawn views (map, Gantt, Grid rows, releases) have hundreds of hinted elements, so they carry data-tip instead and
 // share TipLayer's one tooltip, which follows the pointer or keyboard focus to them.
 import * as T from '@radix-ui/react-tooltip';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type FocusEvent as RFocusEvent, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+
+/** True while focus is moving by Tab: only then does focus show a tip. Focus put back on a menu's button as it closes,
+ * or moved by a script, shows none (it would cover what the user is reading or press Esc into). */
+let tabbed = false;
 
 /** The page's tooltip timing: a short wait before the first, none while moving between neighbours. */
 export function TipProvider({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { tabbed = e.key === 'Tab' }, press = () => { tabbed = false };
+    window.addEventListener('keydown', key, true); window.addEventListener('pointerdown', press, true);
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', press, true) };
+  }, []);
   return <T.Provider delayDuration={400} skipDelayDuration={300}>{children}</T.Provider>;
 }
 
@@ -28,7 +37,7 @@ export function Tip({ tip, side = 'top', wrap, children, ...pass }: { tip?: Reac
     return () => window.removeEventListener('keydown', esc, true);
   }, [open]);
   return <T.Root open={has && open} onOpenChange={setOpen}>
-    <T.Trigger asChild {...pass}>{wrap ? <span className="tipw">{children}</span> : children}</T.Trigger>
+    <T.Trigger asChild {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (!tabbed) e.preventDefault() }}>{wrap ? <span className="tipw">{children}</span> : children}</T.Trigger>
     {has ? <T.Portal><T.Content className="tip" side={side} sideOffset={6} collisionPadding={8}>{tip}</T.Content></T.Portal> : null}
   </T.Root>;
 }
@@ -48,12 +57,13 @@ export function TipLayer() {
     const show = (el: Element) => { if (el.hasAttribute('data-tipcut') && !el.getAttribute('data-tip')!.includes('\n') && el.scrollWidth <= el.clientWidth) return; const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
     const hide = () => { clearTimeout(timer); if (cur) last = performance.now(); cur = null; setT(null) };
     const over = (e: PointerEvent) => {
+      if (e.buttons) { hide(); return } // a drag is under way: no tip over what it passes
       const el = e.pointerType === 'touch' ? null : (e.target as Element).closest?.('[data-tip]') ?? null;
       if (el === cur) return;
       hide(); if (!el) return;
       cur = el; timer = window.setTimeout(() => show(el), performance.now() - last < SKIP ? 0 : DELAY);
     };
-    const focus = (e: FocusEvent) => { const el = (e.target as Element).closest?.('[data-tip]'); if (el && el === e.target && el.matches(':focus-visible')) { hide(); cur = el; show(el) } };
+    const focus = (e: FocusEvent) => { const el = (e.target as Element).closest?.('[data-tip]'); if (el && el === e.target && tabbed && el.matches(':focus-visible')) { hide(); cur = el; show(el) } };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && cur) flushSync(hide) };
     document.addEventListener('pointerover', over); document.addEventListener('pointerdown', hide, true); document.addEventListener('focusin', focus);
     document.addEventListener('focusout', hide); document.addEventListener('scroll', hide, true); window.addEventListener('keydown', esc, true);

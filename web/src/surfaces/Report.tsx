@@ -12,7 +12,7 @@ import { usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
 import { getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
-import { Segmented } from '../ui/controls';
+import { Count, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { baseName } from './Baseline';
@@ -137,7 +137,7 @@ function Rows({ rows, none }: { rows: ReportRow[]; none: string }) {
 }
 
 function Sec({ id, title, n, children }: { id: string; title: string; n?: number; children: ReactNode }) {
-  return <section className="rpt-sec" id={'rpt-' + id}><h4>{title}{n !== undefined ? <span className="rlt">{String(n)}</span> : null}</h4>{children}</section>;
+  return <section className="rpt-sec" id={'rpt-' + id}><h4>{title}{n !== undefined ? <Count n={n} /> : null}</h4>{children}</section>;
 }
 
 /** The report itself, the part that prints. */

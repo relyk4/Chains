@@ -5,6 +5,7 @@ import { fd, dn, KIND, XSL } from '../model/core';
 import { DATE_KEYS, stepTxt, type DateKey, type ItemDiff } from '../model/compare';
 import { compared, stopCompare } from '../state/baseline';
 import { dtFmt } from '../state/store';
+import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
 import { Tip } from '../ui/Tip';
@@ -51,7 +52,7 @@ export function BaselineBar({ hidden }: { hidden: boolean }) {
   return <div className="cmpbar" id="cmpbar" role="status" hidden={hidden}>
     <Ico n="swap" c="nti" />
     <p><span className="muted">Compared with </span><b>{baseName(c.meta.note)}</b><span className="muted">{`, ${dtFmt(c.meta.ts)}: `}</span>{counts}{t.changed > t.later + t.earlier ? <span className="muted">{` · ${plural(t.changed - t.later - t.earlier, 'other item changed', 'other items changed')}`}</span> : null}</p>
-    {gone.length ? <Pop id="cmp-gone" label="Removed since the baseline" className="menu cmpgone" trigger={<button className="btn sm" id="cmp-gone-btn"><Ico n="trash" />{`Removed (${gone.length})`}</button>}>
+    {gone.length ? <Pop id="cmp-gone" label="Removed since the baseline" className="menu cmpgone" trigger={<button className="btn sm" id="cmp-gone-btn"><Ico n="trash" />Removed<Count n={gone.length} /></button>}>
       <p className="fh">Removed since the baseline</p>
       <ul>{gone.map(d => <li key={d.id}><span className="muted">{KIND[d.type]}</span>{' '}<b>{d.label}</b>{' '}{d.name || 'Untitled'}</li>)}</ul>
     </Pop> : null}
