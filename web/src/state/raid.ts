@@ -3,12 +3,12 @@
 // hides the log and the flags, and the plan keeps its entries as they are.
 import { useMemo } from 'react';
 import { today } from '../../../shared/dates';
-import { nid, RAIDT, raidLate } from '../model/core';
+import { nid, raidFlags, type RaidFlagInfo } from '../model/core';
 import type { Plan, Raid, RaidType } from '../model/types';
 import { cell } from './cell';
 import { useStore } from './hooks';
 import { usePlanModOn } from './planModules';
-import { mutate, setView, soft, store } from './store';
+import { mutate, onThisPlan, setView, soft, store, toast } from './store';
 
 /** Is Risks & issues on? */
 export const useRaidOn = () => usePlanModOn('raid');
@@ -37,36 +37,35 @@ export function setRaid(id: string, f: (r: Raid) => void) {
 export function linkRaid(id: string, item: string, on: boolean) {
   setRaid(id, r => { r.items = on ? [...new Set([...r.items, item])] : r.items.filter(x => x !== item) });
 }
+/** Archive the entry (#355), or bring it back: archived ones leave the flags, search and the Status report. */
+export const archiveRaid = (id: string, on: boolean) => setRaid(id, r => { if (on) r.archived = true; else delete r.archived });
+/** Delete it, then a toast whose Undo puts it back where it was (links to items deleted since dropped). */
 export function deleteRaid(id: string) {
+  const all = store.get().plan.S.raid ?? [], at = all.findIndex(r => r.id === id), was = all[at];
+  if (!was) return;
   mutate(S => { const rest = (S.raid ?? []).filter(r => r.id !== id); if (rest.length) S.raid = rest; else delete S.raid });
   if (store.get().v.selRaid === id) setView({ selRaid: null });
+  toast(`Deleted ${was.title.trim() || 'the entry'}`, { label: 'Undo', run: onThisPlan(() => {
+    mutate(S => {
+      if (find(S, id)) return;
+      const xs = S.raid ??= [], has = new Set(S.items.map(t => t.id));
+      xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
+    });
+    showRaid(id);
+  }) });
 }
 
-/** An item's flag: its open entries, how many are past due, and a tip naming them. */
-export interface RaidFlagInfo { n: number; late: number; tip: string }
 const NONE: ReadonlyMap<string, RaidFlagInfo> = new Map();
 /** Today (YYYY-MM-DD), checked each minute, so flags turn red at midnight without a plan change. */
 const day = cell(today());
 setInterval(() => day.set(today()), 60_000);
-/** The flags, on day d, of the items the open entries link to, or of `only` alone. */
-function flagsOf(raid: Raid[], d: string, only?: string): Map<string, RaidFlagInfo> {
-  const m = new Map<string, RaidFlagInfo>();
-  for (const r of raid) {
-    if (r.status !== 'open' || (only && !r.items.includes(only))) continue;
-    const late = raidLate(r, d), line = `${RAIDT[r.type]}: ${r.title.trim() || 'Untitled'}${late ? ' (overdue)' : ''}`;
-    for (const id of only ? [only] : r.items) {
-      const f = m.get(id); if (f) { f.n++; if (late) f.late++; f.tip += '\n' + line } else m.set(id, { n: 1, late: late ? 1 : 0, tip: line });
-    }
-  }
-  return m;
-}
 /** Each linked item's flag while the module is on: for a view that draws every row at once (Map, Gantt). */
 export function useRaidFlags(): ReadonlyMap<string, RaidFlagInfo> {
   const on = useRaidOn(), raid = useStore(s => s.plan.S.raid), d = day.use();
-  return useMemo(() => on && raid ? flagsOf(raid, d) : NONE, [on, raid, d]);
+  return useMemo(() => on && raid ? raidFlags(raid, d) : NONE, [on, raid, d]);
 }
 /** One item's flag while the module is on: for a Grid cell. */
 export function useRaidFlag(id: string): RaidFlagInfo | undefined {
   const on = useRaidOn(), raid = useStore(s => s.plan.S.raid), d = day.use();
-  return useMemo(() => on && raid ? flagsOf(raid, d, id).get(id) : undefined, [on, raid, d, id]);
+  return useMemo(() => on && raid ? raidFlags(raid, d, id).get(id) : undefined, [on, raid, d, id]);
 }

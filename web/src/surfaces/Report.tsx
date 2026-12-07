@@ -41,22 +41,22 @@ export function Report({ plan }: { plan: string }) {
   // The open report's group stays open, so the list always shows what is on the right.
   const archOpen = showArch || arch.some(m => m.id === open);
   const row = (m: SavedMeta) => <li key={m.id}>
-    <button className={'dec-row' + (m.id === open ? ' on' : '')} data-rpt={m.id} aria-current={m.id === open ? 'true' : undefined} onClick={() => setOpen(m.id)}>
-      <span className="dec-rt">{dtFmt(m.ts)}</span>
-      <span className="dec-rm"><RagChip rag={m.rag} />{m.user ? <span>{m.user}</span> : null}</span>
+    <button className={'log-row' + (m.id === open ? ' on' : '')} data-rpt={m.id} aria-current={m.id === open ? 'true' : undefined} onClick={() => setOpen(m.id)}>
+      <span className="log-rt">{dtFmt(m.ts)}</span>
+      <span className="log-rm"><RagChip rag={m.rag} />{m.user ? <span>{m.user}</span> : null}</span>
     </button></li>;
   const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
     <h3 className="rpt-lh" id="rpt-saved-h">Saved reports<Count n={cur.length} /></h3>
-    {list === null ? <p className="rpt-empty muted">Loading…</p> : cur.length ? <ul className="dec-ul" id="rpt-ul">{cur.map(row)}</ul>
+    {list === null ? <p className="rpt-empty muted">Loading…</p> : cur.length ? <ul className="log-ul" id="rpt-ul">{cur.map(row)}</ul>
       : <p className="rpt-empty muted" id="rpt-none">{arch.length ? 'No current reports. Archived ones are below.' : 'None yet. Save one to keep it as it was sent.'}</p>}
     {arch.length ? <>
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
-      {archOpen ? <ul className="dec-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
+      {archOpen ? <ul className="log-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
     <header className="appbar">
       <AppBarStart />
-      <h2 className="dec-h" id="rpt-h">Status report</h2><span className="dec-pn muted">{title}</span>
+      <h2 className="log-h" id="rpt-h">Status report</h2><span className="log-pn muted">{title}</span>
       <span className="grow"></span>
       <button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>
     </header>

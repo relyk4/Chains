@@ -3,7 +3,7 @@
 // layoutMap() returns the #grid content and the geometry (geo) the drags and hovers read. Pure apart from what it's
 // given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
-import { days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES } from '../model/core';
+import { days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
 import { featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
@@ -14,7 +14,6 @@ import type { ViewState } from '../state/store';
 
 import { lbMax, LBMIN, LBNARROW, lbWidth, stClamp, stMin, tlBody, tlMax, TLMIN, type Sizes } from '../state/sizes';
 import { LateFlag, OwnerOut } from '../ui/controls';
-import type { RaidFlagInfo } from '../state/raid';
 import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';

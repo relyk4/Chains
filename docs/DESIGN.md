@@ -579,6 +579,26 @@ glyph (milestones and externals always, every kind with
 `all`), a `.lnk` name that opens the item, then a link tag for link `l` or a
 count in `meta`.
 
+### Log layout `.log` (`logs.css`, #355)
+The Decision log and Risks & issues share one layout, built from
+`surfaces/logparts.tsx` so they can't drift apart; a new log uses it too.
+`LogPage`: the app bar with the title (`.log-h`), a `Count`, Quick find and the
+primary *New …*; the list column (`.log-list`, `--log-list` wide, on
+`--chrome`) with search, the log's own `Select` filters and *Show archived*;
+the panel (`.log-pane`) beside it. Under 900px the panel replaces the list,
+with Back. `LogList` rows are `.log-row` cards with the tone on the left edge
+(`data-tone`: a status or RAID type) and chips under the title.
+`LogDetails`: Back, the archived note, *Archive* and an `Arm` Delete (its toast
+has Undo), then `LogSection`s (a bold heading over a hairline) in two columns
+when the panel is 720px or wider (a container query), else one. Fields carry a
+`p.hint`; status and type are `.seg.log-seg`, the pressed choice in its colour.
+`LogEmpty`, while the log has no entry: an icon in an accent disc, one sentence
+and the primary *New …*, centered both ways like Scrum poker's empty lobby.
+Colour: Decided `--ok`, Superseded and Closed `--mute`, RAID types
+`--raid-risk` amber, `--raid-issue` plum, `--raid-asm` teal, `--raid-dep`
+blue (each with `-ink` for text, step 12 in light where step 11 is under 4.5:1, and
+`-soft`), overdue `.chip.late.bad`. A status chip is `.chip.log-st`.
+
 ### Check row `.fo` / `.pk`
 A checkbox whose whole row is its label, from `<CheckRow cls inner>` in
 `ui/controls.tsx`: the Filter menu (`.fo`), Settings and integration options

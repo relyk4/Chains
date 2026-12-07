@@ -378,6 +378,15 @@ those semantics.
   `usePlanModOn()` (`state/planModules.ts`) whether they are on. View state
   `raid` shows the log, with `selRaid` in its details panel. `useRaidFlags()`
   (Map, Gantt) and `useRaidFlag()` (a Grid cell) give each linked item its flag.
+- **The logs' shared layout** (#355, decision 113; `surfaces/logparts.tsx`,
+  `styles/logs.css`): both logs are a `LogPage` (header, filters, the list
+  beside the panel, or `LogEmpty` while the log is empty), `LogList` rows and a
+  `LogDetails` panel of `LogSection`s, text through `LogText` (the one place a
+  richer editor can replace the plain input and textarea). An entry's optional
+  `archived: true` hides it from the default list; `live()` in `model/core.ts`
+  drops archived entries from `raidFlags()`, `planPool()`, `buildReport()` and
+  the item editor's lists, and `/api/search` skips them. Delete's toast Undo
+  puts the entry back through `mutate()`.
 - **Status report** (#332, decision 106; `model/report.ts`, `state/report.ts`,
   `surfaces/Report.tsx`, `server/reports.ts`, `styles/report.css`): view state
   `report` shows it instead of the plan. `buildReport(base, now, {raid, dec})`
@@ -635,9 +644,9 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   ownerOut: false,                           // optional (#200): don't flag tasks whose owner is out; absent = flag
   gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
   raid: [{ id, type: 'risk'|'assumption'|'issue'|'dependency', title, owner, due, impact, likelihood,  // optional (#328); levels '' | 'low'|'medium'|'high'
-          status: 'open'|'closed', roam, notes, items: [itemId] }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'
+          status: 'open'|'closed', roam, notes, items: [itemId], archived }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'; archived (#355): optional true
   decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
-                status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy }],  // supersededBy: another decision's id, optional
+                status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy, archived }],  // supersededBy: another decision's id, optional; archived (#355): optional true
   items: [{
     id, type: 'obj'|'feat'|'task'|'ms'|'ext', parent,   // ms/ext: null or an obj/feat id ("Show under", display only)
     after,                       // ms/ext only, optional (#175): on its own row, after this row id ('' = first); no parent: between objectives

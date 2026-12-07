@@ -178,6 +178,7 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
     const st = String(x.status), o: Decision = { id, title: txt(x.title, 200), date: okd(x.date), by: txt(x.by, 200), decision: txt(x.decision, 10000), why: txt(x.why, 10000), options: txt(x.options, 10000),
       status: Object.hasOwn(DST, st) ? st as DecStatus : 'proposed', items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
     if (x.supersededBy) o.supersededBy = sid(x.supersededBy);
+    if (x.archived === true) o.archived = true;
     out.push(o);
     if (out.length === MAX_DEC) break;
   }
@@ -202,6 +203,7 @@ export function normRaid(rs: unknown, sid: (x: unknown) => string, has: (id: str
     const type = pick(RAIDT, x.type) ?? 'risk', o: Raid = { id, type, title: txt(x.title, 200), owner: txt(x.owner, 200), due: okd(x.due), impact: pick(LEVEL, x.impact) ?? '',
       likelihood: pick(LEVEL, x.likelihood) ?? '', status: pick(RAIDS, x.status) ?? 'open', notes: txt(x.notes, 10000), items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
     const roam = pick(ROAM, x.roam); if (roam && type === 'risk') o.roam = roam;
+    if (x.archived === true) o.archived = true;
     out.push(o);
     if (out.length === MAX_DEC) break;
   }
@@ -209,6 +211,23 @@ export function normRaid(rs: unknown, sid: (x: unknown) => string, has: (id: str
 }
 /** Open and past its due date on `day` (YYYY-MM-DD). */
 export const raidLate = (r: Raid, day: string) => r.status === 'open' && !!r.due && r.due < day;
+/** A log's entries that aren't archived (#355): what flags, search and the Status report see. */
+export const live = <T extends { archived?: true }>(xs: readonly T[] | undefined): T[] => (xs ?? []).filter(x => !x.archived);
+
+/** An item's RAID flag: its open entries, how many are past due, and a tip naming them. */
+export interface RaidFlagInfo { n: number; late: number; tip: string }
+/** The flags, on day d, of the items the open, unarchived entries link to, or of `only` alone. */
+export function raidFlags(raid: readonly Raid[], d: string, only?: string): Map<string, RaidFlagInfo> {
+  const m = new Map<string, RaidFlagInfo>();
+  for (const r of raid) {
+    if (r.status !== 'open' || r.archived || (only && !r.items.includes(only))) continue;
+    const late = raidLate(r, d), line = `${RAIDT[r.type]}: ${r.title.trim() || 'Untitled'}${late ? ' (overdue)' : ''}`;
+    for (const id of only ? [only] : r.items) {
+      const f = m.get(id); if (f) { f.n++; if (late) f.late++; f.tip += '\n' + line } else m.set(id, { n: 1, late: late ? 1 : 0, tip: line });
+    }
+  }
+  return m;
+}
 
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {

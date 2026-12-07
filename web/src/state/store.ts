@@ -177,6 +177,8 @@ export interface ToastAct { label: string; run: () => void }
 /** Show a message; with `act`, a button too, and the toast stays a little longer so it can be reached. */
 export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : 4200) }
 /** Hides the toast now (a cancelled drag takes back the toast it was updating). */
+/** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
+export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }
 export function toastClear() { clearTimeout(toastT); if (state.toast) set({ toast: null }) }
 
 // ------------------------------------------------------------------ preferences
@@ -306,7 +308,7 @@ export const isConflicted = () => conflicted;
 export async function openPlan(id: string) {
   if (state.cur) await flush();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
-  conflicted = false; hist = []; behind = false;
+  conflicted = false; hist = []; behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null };

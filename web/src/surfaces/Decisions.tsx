@@ -1,83 +1,66 @@
 // The Decision log (#330): the open plan's decisions in the main area instead of the plan (view state `decisions`),
-// while its module is on. A searchable list on the left, the decision picked (v.selDec) in a details panel beside it;
-// under 900px wide the panel replaces the list, with Back. Every change goes through state/decisions.ts.
+// while its module is on, in the logs' shared layout (logparts.tsx, #355). Every change goes through state/decisions.ts.
 import { useState } from 'react';
 import { DST } from '../model/core';
 import type { Computed, Decision, DecStatus, Plan } from '../model/types';
-import { addDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision, type DecText } from '../state/decisions';
+import { addDecision, archiveDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision } from '../state/decisions';
 import { usePlan, useStore } from '../state/hooks';
-import { beginEdit, setView } from '../state/store';
-import { IconButton, Segmented } from '../ui/controls';
+import { setView } from '../state/store';
+import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { Ico } from '../ui/Icon';
 import { DecChip, decName } from './decparts';
-import { Arm, DateIn, LinkedItems } from './edparts';
-import { AppBarStart } from './Main';
-import { SearchBox } from './Search';
+import { DateIn, LinkedItems } from './edparts';
+import { LogDetails, LogEmpty, LogHint, LogList, LogNoSel, LogOwner, LogPage, LogSection, LogText } from './logparts';
 
 const STS = Object.keys(DST) as DecStatus[];
 const longDate = (iso: string) => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+const ADD = { label: 'New decision', run: () => addDecision() };
 
 export function Decisions() {
-  const { S, C } = usePlan(), selDec = useStore(s => s.v.selDec), [q, setQ] = useState(''), [only, setOnly] = useState<DecStatus | 'all'>('all');
-  const all = S.decisions ?? [], d = all.find(x => x.id === selDec);
-  const ql = q.trim().toLowerCase(), list = all.filter(x => (only === 'all' || x.status === only)
+  const { S, C } = usePlan(), selDec = useStore(s => s.v.selDec), [q, setQ] = useState(''), [only, setOnly] = useState<DecStatus | ''>(''), [arch, setArch] = useState(false);
+  const all = S.decisions ?? [], d = all.find(x => x.id === selDec), nArch = all.filter(x => x.archived).length;
+  const ql = q.trim().toLowerCase(), list = all.filter(x => (arch || !x.archived) && (!only || x.status === only)
     && (!ql || [x.title, x.by, x.decision, x.why, x.options, DST[x.status]].join('\n').toLowerCase().includes(ql)));
-  return <main className={'main decs' + (d ? ' has-sel' : '')} id="decs">
-    <header className="appbar">
-      <AppBarStart />
-      <h2 className="dec-h" id="dec-h">Decision log</h2><span className="dec-pn muted">{S.title}</span>
-      <span className="grow"></span>
-      <SearchBox />
-      <button className="btn pri" id="dec-add" onClick={() => addDecision()}><Ico n="plus" /><span className="bl">New decision</span></button>
-    </header>
-    <div className="dec-body">
-      <section className="dec-list" aria-labelledby="dec-h">
-        <span className="srch"><Ico n="search" /><input id="dec-q" type="search" aria-label="Search decisions" placeholder="Search decisions" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
-        <Segmented className="dec-only" aria-label="Show" attr="data-dst" value={only} onPick={setOnly} choices={[{ v: 'all', label: 'All' }, ...STS.map(s => ({ v: s, label: DST[s] }))]} />
-        {list.length ? <ul className="dec-ul" id="dec-ul">{list.map(x => <li key={x.id}>
-          <button className={'dec-row' + (x.id === selDec ? ' on' : '')} data-dec={x.id} aria-current={x.id === selDec ? 'true' : undefined} onClick={() => setView({ selDec: x.id })}>
-            <span className="dec-rt">{decName(x)}</span>
-            <span className="dec-rm"><DecChip st={x.status} />{x.date ? <span>{longDate(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</span>
-          </button></li>)}</ul>
-          : <p className="dec-none" id="dec-none">{all.length ? 'No decisions match.' : 'No decisions yet. Record what was decided, by whom and why, and link it to the items it concerns.'}</p>}
-      </section>
-      {d ? <Details key={d.id} S={S} C={C} d={d} /> : <section className="dec-pane dec-empty"><p className="dec-none">{all.length ? 'Pick a decision to see it here.' : 'New decision starts one.'}</p></section>}
-    </div>
-  </main>;
-}
-
-function Text({ d, f, label, area, ...rest }: { d: Decision; f: DecText; label: string; area?: boolean; id: string; placeholder?: string }) {
-  const p = { value: d[f], onFocus: beginEdit, 'data-df': f, ...rest };
-  return <label className="field">{label}{area
-    ? <textarea {...p} onChange={e => typeDecision(d.id, f, e.target.value)} />
-    : <input {...p} autoComplete="off" onChange={e => typeDecision(d.id, f, e.target.value)} />}</label>;
+  return <LogPage pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={ADD} sel={!!d} q={q} setQ={setQ}
+    empty={all.length ? null : <LogEmpty pre="dec" icon="scale" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={ADD} />}
+    filters={<Select id="dec-fs" aria-label="Status" value={only} onChange={v => setOnly(v as DecStatus | '')} options={[{ v: '', l: 'Any status' }, ...STS.map(s => ({ v: s, l: DST[s] }))]} />}
+    archived={{ n: nArch, on: arch, set: setArch }}
+    list={<LogList pre="dec" data="data-dec" sel={selDec} pick={id => setView({ selDec: id })} none={nArch === all.length ? 'Every decision is archived.' : 'No decisions match.'}
+      rows={list.map(x => ({ id: x.id, name: decName(x), tone: x.status, archived: !!x.archived,
+        meta: <><DecChip st={x.status} />{x.date ? <span>{longDate(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</> }))} />}
+    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogNoSel say="Pick a decision to see it here." />} />;
 }
 
 function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
-  const all = S.decisions ?? [], others = all.filter(x => x.id !== d.id), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
+  const all = S.decisions ?? [], others = all.filter(x => x.id !== d.id && (!x.archived || x.id === d.supersededBy)), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
   const goDec = (id: string) => setView({ selDec: id });
-  return <section className="dec-pane" id="dec-pane" aria-label={decName(d)}>
-    <div className="dec-ph">
-      <IconButton icon="chev-left" className="sm dec-back" id="dec-back" label="Back to the list" onClick={() => setView({ selDec: null })} />
-      <span className="grow"></span>
-      <Arm key={d.id} className="btn sm danger" id="dec-del" icon="trash" tip="Delete this decision" label="Delete" armed="Click again to delete" onFire={() => deleteDecision(d.id)} />
-    </div>
-    <Text d={d} f="title" label="Title" id="dec-title" placeholder="What was decided, in a few words" />
-    <div className="two">
-      <DateIn label="Date" id="dec-date" data-df="date" value={d.date} set={(S, v) => { const x = S.decisions?.find(y => y.id === d.id); if (x) x.date = v }} />
-      <Text d={d} f="by" label="Decided by" id="dec-by" placeholder="A person or a group" />
-    </div>
-    <div className="field" id="dec-st-l">Status
-      <Segmented aria-labelledby="dec-st-l" id="dec-st" attr="data-st" value={d.status} onPick={st => setDecStatus(d.id, st)} choices={STS.map(s => ({ v: s, label: DST[s] }))} /></div>
-    {d.status === 'superseded' ? <label className="field">Replaced by<Select id="dec-by-sel" value={d.supersededBy ?? ''} onChange={v => supersede(d.id, v)}
-      options={[{ v: '', l: 'Not named' }, ...others.map(x => ({ v: x.id, l: decName(x) }))]} /></label> : null}
-    {by ? <p className="hint" id="dec-repl"><button className="lnk inl" data-dec-go={by.id} onClick={() => goDec(by.id)}>Open the decision that replaced it</button></p> : null}
-    {replaces.length ? <p className="hint" id="dec-repls">{'Replaces '}{replaces.map((x, i) => <span key={x.id}>{i ? ', ' : ''}<button className="lnk inl" data-dec-go={x.id} onClick={() => goDec(x.id)}>{decName(x)}</button></span>)}</p> : null}
-    <Text d={d} f="decision" label="Decision" area id="dec-text" placeholder="What was decided" />
-    <Text d={d} f="why" label="Why" area id="dec-why" placeholder="The reasons behind it" />
-    <Text d={d} f="options" label="Options considered" area id="dec-opts" placeholder="What else was on the table, and why not" />
-    <LinkedItems C={C} ids={d.items} pre="dec" link={(x, on) => linkDecision(d.id, x, on)} />
-  </section>;
+  return <LogDetails pre="dec" name={decName(d)} noun="decision" archived={!!d.archived} back={() => setView({ selDec: null })}
+    archive={on => archiveDecision(d.id, on)} del={() => deleteDecision(d.id)}
+    main={<LogSection title="The decision">
+      <LogText label="Title" id="dec-title" data={{ 'data-df': 'title' }} value={d.title} onType={v => typeDecision(d.id, 'title', v)} placeholder="Use the vendor's data feed" hint="What was decided, in a few words." />
+      <LogText label="Decision" area id="dec-text" data={{ 'data-df': 'decision' }} value={d.decision} onType={v => typeDecision(d.id, 'decision', v)} placeholder="What was agreed, in full" />
+      <LogText label="Why" area id="dec-why" data={{ 'data-df': 'why' }} value={d.why} onType={v => typeDecision(d.id, 'why', v)} placeholder="The reasons behind it" hint="What tipped it: the facts, costs or constraints." />
+      <LogText label="Options considered" area id="dec-opts" data={{ 'data-df': 'options' }} value={d.options} onType={v => typeDecision(d.id, 'options', v)} placeholder="What else was on the table, and why not" />
+    </LogSection>}
+    side={<>
+      <LogSection title="Where it stands">
+        <div className="field" id="dec-st-l">Status
+          <Segmented className="log-seg" aria-labelledby="dec-st-l" id="dec-st" attr="data-st" value={d.status} onPick={st => setDecStatus(d.id, st)} choices={STS.map(s => ({ v: s, label: DST[s] }))} /></div>
+        <LogHint id="dec-st-hint">Proposed until it's agreed; Superseded once another decision replaces it.</LogHint>
+        {d.status === 'superseded' ? <label className="field">Replaced by<Select id="dec-by-sel" value={d.supersededBy ?? ''} onChange={v => supersede(d.id, v)}
+          options={[{ v: '', l: 'Not named' }, ...others.map(x => ({ v: x.id, l: decName(x) }))]} /></label> : null}
+        {by ? <p className="hint" id="dec-repl"><button className="lnk inl" data-dec-go={by.id} onClick={() => goDec(by.id)}>Open the decision that replaced it</button></p> : null}
+        {replaces.length ? <p className="hint" id="dec-repls">{'Replaces '}{replaces.map((x, i) => <span key={x.id}>{i ? ', ' : ''}<button className="lnk inl" data-dec-go={x.id} onClick={() => goDec(x.id)}>{decName(x)}</button></span>)}</p> : null}
+      </LogSection>
+      <LogSection title="Who and when">
+        <div className="two">
+          <div className="log-fld">
+            <DateIn label="Date" id="dec-date" data-df="date" aria-describedby="dec-date-hint" value={d.date} set={(S, v) => { const x = S.decisions?.find(y => y.id === d.id); if (x) x.date = v }} />
+            <LogHint id="dec-date-hint">When it was made.</LogHint>
+          </div>
+          <LogOwner label="Decided by" id="dec-by" data={{ 'data-df': 'by' }} value={d.by} onType={v => typeDecision(d.id, 'by', v)} placeholder="A person or a group" hint="Who made the call." />
+        </div>
+      </LogSection>
+      <LogSection title="What it concerns"><LinkedItems C={C} ids={d.items} pre="dec" link={(x, on) => linkDecision(d.id, x, on)} /></LogSection>
+    </>} />;
 }
-

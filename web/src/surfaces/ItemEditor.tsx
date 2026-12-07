@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
 import { MAX_SP } from '../../../shared/plan';
 import { today } from '../../../shared/dates';
 import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
@@ -312,8 +312,8 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const date = (f: 'startBy' | 'startedOn' | 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} />;
   const crit = C.crit.has(id) ? [<br />, 'On the critical path.'] : [];
   const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)({ S, C, it, id, owner, key, kk, status, due, date, crit });
-  const nt = String(it.notes || '').trim(), decs = useDecOn() ? (S.decisions ?? []).filter(d => d.items.includes(id)) : null;
-  const raid = useRaidOn() ? (S.raid ?? []).filter(r => r.items.includes(id)) : null, raidOpen = raid?.filter(r => r.status === 'open').length ?? 0;
+  const nt = String(it.notes || '').trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;
+  const raid = useRaidOn() ? live(S.raid).filter(r => r.items.includes(id)) : null, raidOpen = raid?.filter(r => r.status === 'open').length ?? 0;
   const up = (a: 'up' | 'down') => act(a, () => (pm ? prioMove : move)(id, a === 'up' ? -1 : 1));
   return <>
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
