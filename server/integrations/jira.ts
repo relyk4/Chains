@@ -5,6 +5,8 @@
 import { get, isDict, lower, or, quote, str, strip, truthy, urlencode, W, WS, type Dict, type JsonVal } from "../compat";
 import { allow, at, day, INT_MAX, INT_PAGES, iter, needAllow, og, rec, step, type Provider, type Rec, type StepResult } from "./common";
 import { http, IntError, type IntCfg } from "./http";
+import { fieldMapOf, JIRA_ID_RE, type FieldMapRow, type FieldType } from "./fieldmap";
+import { jiraText } from "../../shared/jiratext";
 
 const CAT: Record<string, string> = { new: "todo", indeterminate: "doing", done: "done" };
 // Plan status to Jira status category, for pushes. Blocked has no category, so it is never pushed.
@@ -71,7 +73,52 @@ function sprintOf(v: unknown): string {
   return (ss.find(s => s.state === "active") ?? ss[ss.length - 1])?.name ?? "";
 }
 
-function norm(cfg: IntCfg, baseUrl: string, i: Dict): Rec {
+/** A mapped field's value from an issue, as the plan field's type wants it; undefined when empty or unusable. */
+function cfVal(v: unknown, type: FieldType, wiki: boolean): string | number | undefined {
+  if (type === "number") {
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
+    return Number.isFinite(n) ? n : undefined;
+  }
+  const t = type === "date" ? day(v) : jiraText(v, wiki && type === "text");
+  return t || undefined;
+}
+
+interface JField { id: string; adf: boolean }
+/** The mapped fields' Jira ids, by plan field name. A mapping by name looks the field up in Jira's field list, fetched
+ * only when a name or (for a push to Cloud) a text field's kind is needed. adf: Cloud wants rich text there. A name Jira
+ * doesn't know is left out and said in `missing`, so one stale mapping never stops a pull. */
+async function jiraFields(cfg: IntCfg, maps: FieldMapRow[], push: boolean, missing: string[] = []): Promise<Map<string, JField>> {
+  const cloud = str(or(cfg.api_version, "2")) === "3";
+  const need = maps.some(m => !JIRA_ID_RE.test(m.jira)) || push && cloud && maps.some(m => m.type === "text");
+  const all = need ? iter(or(await call(cfg, "GET", "field"), [])).filter(isDict) : [];
+  const out = new Map<string, JField>();
+  for (const m of maps) {
+    const byId = JIRA_ID_RE.test(m.jira), want = m.jira.toLowerCase();
+    const f = all.find(x => byId ? get(x, "id") === m.jira : str(or(get(x, "name"), "")).toLowerCase() === want);
+    if (!byId && !f) { missing.push(`No Jira field is named "${m.jira}", so ${m.name} was not synced. Check the field mappings in Settings > Modules & Integrations.`); continue }
+    const sc = og(f, "schema", {}), custom = str(or(get(isDict(sc) ? sc : {}, "custom"), ""));
+    out.set(m.name, { id: byId ? m.jira : str(at(f, "id")), adf: cloud && (custom.endsWith(":textarea") || ["description", "environment"].includes(m.jira)) });
+  }
+  return out;
+}
+
+/** A plan value as Jira wants it in a field; null clears it. */
+function toJira(m: FieldMapRow, f: JField, v: unknown): JsonVal {
+  if (v === null || v === undefined || v === "") return null;
+  if (m.type === "number") {
+    const n = Number(v);
+    if (typeof v === "boolean" || !Number.isFinite(n)) throw new IntError(`${m.name} must be a number`);
+    return n;
+  }
+  const t = str(v);
+  if (m.type === "date") { if (!day(t)) throw new IntError(`${m.name} must be a date`); return day(t) }
+  if (m.type === "select") return { value: t };
+  if (!f.adf) return t;
+  return { type: "doc", version: 1, content: t.split(/\n{2,}/).map(p => ({ type: "paragraph",
+    content: p.split("\n").flatMap((l, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(l ? [{ type: "text", text: l }] : [])]) })) };
+}
+
+function norm(cfg: IntCfg, baseUrl: string, i: Dict, maps: [FieldMapRow, string][]): Rec {
   const f = or(get(i, "fields"), {});
   const st = or(get(f, "status"), {});
   const epic = truthy(cfg.epic_field) ? get(f, str(cfg.epic_field)) : null;
@@ -91,6 +138,8 @@ function norm(cfg: IntCfg, baseUrl: string, i: Dict): Rec {
     parent_key: or(og(get(f, "parent"), "key", ""), typeof epic === "string" ? epic : ""),
     blocks, labels: iter(or(get(f, "labels"), [])).map(x => str(x)), release: vers.length ? vers[0] : "",
     sprint: truthy(cfg.sprint_field) ? sprintOf(get(f, str(cfg.sprint_field))) : "",
+    notes: jiraText(get(f, "description"), str(or(cfg.api_version, "2")) !== "3"),
+    custom: Object.fromEntries(maps.map(([m, id]) => [m.name, cfVal(get(f, id), m.type, str(or(cfg.api_version, "2")) !== "3")]).filter(([, v]) => v !== undefined)),
   });
 }
 
@@ -113,7 +162,7 @@ export const Jira: Provider = {
   cloud_base: null,
   cloud_hosts: ["atlassian.net"],
   fields: ["deployment", "base_url", "email", "start_field", "epic_field", "sp_field", "sprint_field", "project", "issue_type", "ca_file",
-    "insecure", "allow", "allow_http"],
+    "insecure", "allow", "allow_http", "field_map"],
   hints: {
     cloud_url: "https://your-site.atlassian.net", cloud_say: "Your Jira Cloud site's https:// address.",
     cloud_token_label: "API token", cloud_token: "An Atlassian API token made by the account with that email.",
@@ -145,8 +194,11 @@ export const Jira: Provider = {
 
   async pull(cfg, scope) {
     const [q0, keys] = jql(cfg, scope);
-    const fields = ["summary", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
-      "fixVersions", "resolutiondate", ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f]))];
+    const maps = fieldMapOf(cfg), warnings: string[] = [], ids = await jiraFields(cfg, maps, false, warnings);
+    const mapped = maps.flatMap(m => { const f = ids.get(m.name); return f ? [[m, f.id] as [FieldMapRow, string]] : [] });
+    const fields = [...new Set(["summary", "description", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
+      "fixVersions", "resolutiondate", ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
+      ...mapped.map(([, id]) => id)])];
     const issues: JsonVal[] = [];
     const ver = str(or(cfg.api_version, "2"));
     const q: [string, unknown][] = [["jql", q0], ["fields", fields.join(",")], ["maxResults", 100]];
@@ -171,9 +223,10 @@ export const Jira: Provider = {
     }
     const b = base(cfg);
     // Only issues from allowed projects, whatever the search returned.
-    return issues.slice(0, INT_MAX)
+    const records = issues.slice(0, INT_MAX)
       .filter(i => isDict(i) && typeof get(i, "key") === "string" && keys.has((i.key as string).split("-")[0]!.toUpperCase()))
-      .map(i => norm(cfg, b, i));
+      .map(i => norm(cfg, b, i, mapped));
+    return { records, warnings };
   },
 
   /** Apply one item's changes. Returns [(field, ok, error)]. */
@@ -199,6 +252,20 @@ export const Jira: Provider = {
     }
     if (Object.hasOwn(ch, "due")) {
       await step(out, "Jira", "due", () => call(cfg, "PUT", `issue/${k}`, { fields: { duedate: or(ch.due, null) } }));
+    }
+    const custom = isDict(ch.custom) ? Object.entries(ch.custom) : [];
+    if (custom.length) {
+      const maps = fieldMapOf(cfg);
+      let ids: Map<string, JField> | null = null;
+      for (const [name, v] of custom) {
+        const m = maps.find(x => x.name === name)!; // the route only lets writable mappings through
+        await step(out, "Jira", `custom:${name}`, async () => {
+          ids ??= await jiraFields(cfg, maps.filter(x => x.write), true);
+          const f = ids.get(name);
+          if (!f) throw new IntError(`No Jira field is named "${m.jira}"`);
+          return call(cfg, "PUT", `issue/${k}`, { fields: { [f.id]: toJira(m, f, v) } });
+        });
+      }
     }
     for (const other of iter(or(ch.blocks, []))) {
       if (!KEY_RE.test(other)) {

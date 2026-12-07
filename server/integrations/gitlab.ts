@@ -101,7 +101,7 @@ export const GitLab: Provider = {
         type: "Epic", status: get(full, "state", ""), status_category: gitCat(get(full, "state"), []), due: day(get(full, "due_date")),
       }));
     }
-    return recs;
+    return { records: recs };
   },
 
   async push(cfg, ch) {

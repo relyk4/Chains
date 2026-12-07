@@ -5,6 +5,7 @@
 import type { Computed, GridView, GVFilt, Item, ItemType, Plan, Row } from './types';
 import { filtCount, ST_KEYS, TYPE_KEYS } from './gridCols';
 import { dn, KIND, LBL, uStart, XSL } from './core';
+import { cfOfKey } from './fields';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 
 /** Statuses with their names, in ST_KEYS order. */
@@ -48,7 +49,7 @@ function passes(C: Computed, f: GVFilt, it: Item): boolean {
     else if (f.due === '2w' && (d < T || d > T + 14)) return false;
     else if (f.due === 'range' && (f.from && d < dn(f.from)! || f.to && d > dn(f.to)!)) return false;
   }
-  if (f.text) { const q = f.text.toLowerCase(), k = it.type === 'ext' ? it.ref : it.key; if (![it.name, k, it.notes, C.lbl[it.id]].join('\n').toLowerCase().includes(q)) return false }
+  if (f.text) { const q = f.text.toLowerCase(), k = it.type === 'ext' ? it.ref : it.key; if (![it.name, k, it.notes, C.lbl[it.id], ...Object.values(it.custom ?? {})].join('\n').toLowerCase().includes(q)) return false }
   return true;
 }
 
@@ -57,6 +58,8 @@ const calOrder = (ks: string[], cal: readonly string[]) => { const at = new Map(
 
 type SV = string | number | null | undefined;
 function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
+  const f = cfOfKey(S, k);
+  if (f) { const v = it.custom?.[f.id]; return v === undefined ? null : f.type === 'date' ? dn(v) : f.type === 'select' ? f.options?.indexOf(String(v)) ?? null : typeof v === 'string' ? v.toLowerCase() : v }
   switch (k) {
     case 'name': return it.name.toLowerCase();
     case 'key': return String((it.type === 'ext' ? it.ref : it.key) ?? '').toLowerCase();
