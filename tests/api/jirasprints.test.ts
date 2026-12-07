@@ -111,7 +111,11 @@ describe("JiraSprintsTest", () => {
       expect((await sprints())[2].name).toBe("Hardening");
       expect(st.pending).toEqual([{ sprint_id: s3.id, sprint: "Hardening", field: "name", have: "Hardening", jira: "PLAT 3 (Jira)" }]);
       await ok("pat", "POST", "/api/integrations/jira/sprints/accept", { team_id: team, sprint_id: s3.id, field: "name" });
-      expect((await sprints())[2].name).toBe("PLAT 3 (Jira)");
+      const taken = (await sprints())[2];
+      expect(taken.name).toBe("PLAT 3 (Jira)");
+      // accepting again (a double click) changes nothing: same rev
+      await ok("pat", "POST", "/api/integrations/jira/sprints/accept", { team_id: team, sprint_id: s3.id, field: "name" });
+      expect((await sprints())[2].rev).toBe(taken.rev);
       // Every synced change is in the team's history.
       const h = await ok("pat", "GET", `/api/team/history?team=${team}&limit=50`);
       expect(JSON.stringify(h)).toContain("PLAT 3 (Jira)");

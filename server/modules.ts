@@ -41,7 +41,7 @@ const put = (con: Database, k: string, on: boolean) =>
 
 /** Was the module turned off in Settings? (Not the lock.) */
 const switchedOff = (con: Database, id: string) =>
-  (con.query("SELECT value FROM team_settings WHERE key=?").get(key(id)) as { value: string } | null)?.value === "off";
+  setting(con, key(id)) === "off";
 
 const optionOf = (id: string, opt: string) => MODULES.find(m => m.id === id)!.options.find(o => o.id === opt)!;
 /** Option `opt` of module `id` as set, or its legacy key, or its default; whether or not the module is on. */

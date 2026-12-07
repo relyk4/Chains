@@ -5,6 +5,11 @@
 const DAY_MS = 864e5;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Short month names, January first. */
+export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A YYYY-MM-DD day as "Mar 7". */
+export const monDay = (d: string): string => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+
 /** A YYYY-MM-DD day as its day number, or null when it isn't one (Feb 31 and month 13 included). */
 export function dayNum(s: string): number | null {
   if (!ISO.test(s)) return null;

@@ -1,6 +1,6 @@
 # Try it: Relyk Chains with Keycloak sign-in, on your laptop
 
-This runs the same setup as [docs/HOSTING.md](../../docs/HOSTING.md) on one
+This runs the same setup as [docs/KEYCLOAK.md](../../docs/KEYCLOAK.md) on one
 machine, so you can see sign-in, *People & teams* and the Calendar working
 before setting up the real thing. Everything stays on `localhost` over plain
 http. Demo passwords and secrets only: never use it for real data.
@@ -87,11 +87,11 @@ console and Chains picks it up at that person's next sign-in, unless someone
 set a name for them in *People & teams*, which always wins.
 
 oauth2-proxy's settings are in `oauth2-proxy.yaml`: a settings file is the only
-way to pass Keycloak's name on to Chains (see HOSTING.md, *Show people by
+way to pass Keycloak's name on to Chains (see KEYCLOAK.md, *Show people by
 their name from Keycloak*).
 
 Keycloak's admin console is at http://localhost:8180 (`admin` / `admin`), if you
-want to see how the `chains` client is set up. It matches HOSTING.md step 1.
+want to see how the `chains` client is set up. It matches KEYCLOAK.md step 1.
 
 ## Stop and clean up
 

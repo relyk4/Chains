@@ -3,9 +3,9 @@
 // dashed pill with its time (--tt-ooo), so the person still reads as in that day. Weekends and holidays inside an
 // entry stay as they are.
 import type { ReactNode } from 'react';
-import { dayNum, isoDay, weekday } from '../../../shared/dates';
+import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
 import { longSpan, shortSpan, tally, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
-import { DOW, MON } from '../model/core';
+import { DOW } from '../model/core';
 import { Ico } from '../ui/Icon';
 
 export const TYPE_NAME: Record<DayType, string> = { ooo: 'OOO', pto: 'PTO', holiday: 'Holiday' };
@@ -24,7 +24,7 @@ export function usesText(days: readonly DaySpec[], sep = ' · '): string {
 export const hours = (h: number) => `${Math.round(h * 100) / 100} h`;
 
 /** "Thu Jan 14". */
-export const dayName = (d: string) => `${DOW[weekday(dayNum(d)!)]!.slice(0, 3)} ${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+export const dayName = (d: string) => `${DOW[weekday(dayNum(d)!)]!.slice(0, 3)} ${monDay(d)}`;
 
 /** Each OOO day as "Thu Jan 14, 1:00 PM to 3:30 PM", for labels and tips. */
 const oooTimes = (days: readonly DaySpec[]) => days.filter(d => d.type === 'ooo').map(d => `${dayName(d.day)}, ${longSpan(d.from!, d.to!)}`);

@@ -1,4 +1,4 @@
-# Same as the `docker run` line in the README, kept so `docker compose up -d` works.
+# Same as the `docker run` line in docs/HOSTING.md, kept so `docker compose up -d` works.
 services:
   relyk-chains:
     build: .
@@ -11,7 +11,7 @@ services:
     # requests addressed to it (403). For a team server, list the names people type:
     #   PLANNER_ALLOWED_HOSTS=planner.corp docker compose up -d
     # Behind a sign-in proxy that alone can reach port 8080, name the header it sets
-    # (README, Sign-in through a proxy): PLANNER_USER_HEADER=Remote-User
+    # (docs/HOSTING.md, Sign-in through a proxy): PLANNER_USER_HEADER=Remote-User
     # and the first admins of people and teams: PLANNER_ADMINS=alice@agency.mil
     # The container's clock is UTC; name the team's zone so "today" is theirs: PLANNER_TZ=America/New_York
     environment:

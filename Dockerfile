@@ -1,6 +1,6 @@
 # Relyk Chains: one compiled binary on a slim base. The first stage builds it from source; the image itself holds only
 # the binary. Air-gapped? Build the binary on a connected machine (bun run build), or build this image there and carry
-# it across with docker save / docker load (see the README).
+# it across with docker save / docker load (see docs/HOSTING.md, Run it in Docker).
 # Pinned by digest so a rebuild gets the same bases; update both together.
 FROM oven/bun:1.4@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 WORKDIR /src

@@ -4,9 +4,9 @@
 // ringed. Hovering or focusing a day lists who is out; clicking it (or Enter) opens the Month view there. The people
 // panel is the Month view's, with the same hide/show and type choices, and counts days off in the year.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { dayNum, holidays, isoDay, weekday } from '../../../shared/dates';
+import { dayNum, holidays, isoDay, monDay, weekday } from '../../../shared/dates';
 import { dayWeight, offCount } from '../../../shared/timeoff';
-import { DOW, MON, MONTHS } from '../model/core';
+import { DOW, MONTHS } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calPick, type CalData } from '../state/ooo';
 import { focusDay, PeoplePanel, usePanel } from './OooMonth';
@@ -76,7 +76,7 @@ export function OooYear({ data, year, meId }: { data: CalData; year: number; meI
     // Four steps of the tint; any day with time off (a half day too) gets at least the first.
     const lvl = full ? Math.min(4, Math.max(1, Math.ceil(score * 4))) : 0;
     const cls = ['oy-d', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', lvl ? 'l' + lvl : part ? 'part' : ''].filter(Boolean).join(' ');
-    const date = `${DOW[weekday(n)]}, ${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+    const date = `${DOW[weekday(n)]}, ${monDay(d)}`;
     const list = who.map(w => `${w.name} (${w.type === 'ooo' ? 'OOO, part day' : w.w < 1 ? 'half-day PTO' : TYPE_NAME[w.type]})`).join(', ');
     const tip = [name, who.length ? `Out: ${list}` : ''].filter(Boolean).join('. ');
     return <button key={d} className={cls} data-date={d} data-out={who.length || undefined} style={col ? { gridColumnStart: col } : undefined} data-tip={tip || undefined} tabIndex={d === at ? 0 : -1}

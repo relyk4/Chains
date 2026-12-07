@@ -4,15 +4,20 @@
 // never by row ids. Restoring matches on those and updates instead of adding a second copy. Admins only: anyone else's
 // export is as before, and older readers ignore the key.
 import type { Database } from "bun:sqlite";
+import { dayNum, today } from "../shared/dates";
+import { DEFAULT_CARRY } from "../shared/pto";
 import { badDays, cleanDays, workingDays, type DaySpec } from "../shared/timeoff";
 import { ROLES, type Person } from "./access";
-import { logTeamChange } from "./changes";
 import { banking, BANKINGS, defaultAllowance, setBanking, setDefaultAllowance } from "./bank";
-import { optionValue, setOption } from "./modules";
+import { logTeamChange } from "./changes";
 import { head, now, strip, type Dict } from "./compat";
-import { dateOrNull as day, err, type Reply } from "./routes";
+import { CFG } from "./config";
+import { setting } from "./groups";
+import { optionValue, setOption } from "./modules";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
+import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
+import { hoursOk, rateOk } from "./timeoff";
 
 /** The format of `team_data`; a later change adds fields, so a reader takes what it knows. */
 const FORMAT = 1;
@@ -188,16 +193,18 @@ function restorePto(ctx: Restore): void {
   for (const s of list(td.pto_settings)) {
     const team = s.team === "" ? null : teamId(s.team);
     if (team === null && s.team !== "") { ctx.skip(); continue }
-    const rates = list(s.rates).flatMap(r => (day(r.from) && hrs(r.rate) !== null ? [{ from: day(r.from)!, rate: hrs(r.rate)! }] : []));
-    const value = JSON.stringify({ rates, carry: hrs(s.carry) ?? 80, start: day(s.start) ?? `${new Date().getUTCFullYear()}-01-01` });
-    const k = `pto.${team ?? "none"}`, was = con.query("SELECT value FROM team_settings WHERE key=?").get(k) as { value: string } | null;
-    if (was?.value === value) continue;
+    // The API's bounds (timeoff.ts): a bad rate is dropped, a bad carry skips the row.
+    if (s.carry != null && !hoursOk(s.carry, 0)) { ctx.skip(); continue }
+    const rates = list(s.rates).flatMap(r => (day(r.from) && rateOk(r.rate) ? [{ from: day(r.from)!, rate: r.rate }] : []));
+    const value = JSON.stringify({ rates, carry: s.carry ?? DEFAULT_CARRY, start: day(s.start) ?? `${today(CFG.timezone).slice(0, 4)}-01-01` });
+    const k = `pto.${team ?? "none"}`, was = setting(con, k);
+    if (was === value) continue;
     con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1").run(k, value);
-    bump("pto", !was);
+    bump("pto", was === undefined);
   }
   for (const r of list(td.pto_rates)) {
-    const pid = personId(r.login), from = day(r.from), rate = r.rate === null ? null : hrs(r.rate);
-    if (pid === null || !from || (r.rate !== null && rate === null)) { ctx.skip(); continue }
+    const pid = personId(r.login), from = day(r.from), rate = r.rate;
+    if (pid === null || !from || (rate !== null && !rateOk(rate))) { ctx.skip(); continue }
     const was = con.query("SELECT rate FROM pto_rates WHERE person_id=? AND from_day=?").get(pid, from) as { rate: number | null } | null;
     if (was && was.rate === rate) continue;
     con.query("INSERT INTO pto_rates(person_id, from_day, rate, by, ts) VALUES (?, ?, ?, ?, ?) ON CONFLICT(person_id, from_day) DO UPDATE SET rate=excluded.rate").run(pid, from, rate, me.id, ts);
@@ -295,6 +302,9 @@ function restoreCapacity(ctx: Restore): void {
   for (const c of list(td.capacity)) {
     const sid = sprintId(teamId(c.team), day(c.start), day(c.end)), pid = personId(c.login);
     if (sid === null || pid === null) { ctx.skip(); continue }
+    // Half days (#202) make it a multiple of 0.5, from 0 to the sprint's length in days; anything else counts as none.
+    const sr = sprintById(con, sid)!, a = c.ack_ooo_days;
+    const ack = typeof a === "number" && Number.isInteger(a * 2) && a >= 0 && a <= dayNum(sr.end)! - dayNum(sr.start)! + 1 ? a : null;
     const v = [sp(c.planned_sp), sp(c.base_sp), sp(c.completed_sp), opt(c.ext_id)] as const;
     const was = con.query("SELECT planned_sp, base_sp, completed_sp, ext_id FROM capacity WHERE sprint_id=? AND person_id=?").get(sid, pid) as Dict | null;
     if (!was) {
@@ -305,8 +315,6 @@ function restoreCapacity(ctx: Restore): void {
       bump("capacity", false);
     }
     // Keep anyway (#106) as the file has it: set, changed, or (none in the file) taken back.
-    // Half days (#202) make it a multiple of 0.5.
-    const ack = typeof c.ack_ooo_days === "number" && Number.isInteger(c.ack_ooo_days * 2) ? c.ack_ooo_days : null;
     const had = (con.query("SELECT ack_ooo_days FROM capacity_ack WHERE sprint_id=? AND person_id=?").get(sid, pid) as { ack_ooo_days: number } | null)?.ack_ooo_days ?? null;
     if (ack !== had) {
       if (ack === null) con.query("DELETE FROM capacity_ack WHERE sprint_id=? AND person_id=?").run(sid, pid);
