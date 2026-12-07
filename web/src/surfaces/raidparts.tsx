@@ -17,7 +17,7 @@ export const RaidChip = ({ r }: { r: Raid }) => <i className={'chip raid-st ' + 
 export function RaidFlag({ f }: { f: RaidFlagInfo | undefined }) {
   if (!f) return null;
   const late = f.late > 0, say = `${f.n} open ${f.n === 1 ? 'RAID entry' : 'RAID entries'}${late ? `, ${f.late} overdue` : ''}`;
-  return <Tip tip={<span className="raid-tip">{f.tip}</span>}><i className={'chip raid-f' + (late ? ' late bad' : '')} data-raid={late ? 'late' : 'open'} role="img" aria-label={say}>{`RAID ${f.n}`}</i></Tip>;
+  return <Tip tip={<span className="raid-tip">{f.tip}</span>}><i className={'chip raid-f' + (late ? ' late bad' : '')} data-raid={late ? 'late' : 'open'} role="img" aria-label={say}><span className="raid-w">RAID </span>{f.n}</i></Tip>;
 }
 
 /** The item editor's Risks & issues section: the entries linked to the item, each opening in the log, and New entry. */

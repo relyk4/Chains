@@ -399,6 +399,12 @@ those semantics.
   `ViewCtx.oo`. A task's owner is its `ownerId` (picked in the editor) or a
   person whose name or sign-in id is the owner text exactly; the plan's
   `ownerOut: false` turns the flags off.
+- **Owner, team and My work filters** (#333, decision 107;
+  `state/who.ts`, `surfaces/WhoFilter.tsx`): `flt.owners`, `flt.teams` and
+  `flt.mine` sit in the status filter. With a sign-in the page loads
+  everyone People & teams lists into the store's `who`, which
+  `computeAll()` passes as `ViewCtx.who`; `fltSet()` finds a task's team
+  through its owner (`ownerOf()`) and My work's set with `mineSet()`.
 - **Sprints and capacity** (#105, decision 67; `server/sprints.ts`,
   `web/src/state/sprints.ts`, `surfaces/Capacity.tsx`): `sprints(id,
   team_id, name, start, end, ext_id, board_id, created, updated, rev,

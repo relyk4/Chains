@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { today } from '../../../shared/dates';
 import { nid, RAIDT, raidLate } from '../model/core';
 import type { Plan, Raid, RaidType } from '../model/types';
+import { cell } from './cell';
 import { useStore } from './hooks';
 import { usePlanModOn } from './planModules';
 import { mutate, setView, soft, store } from './store';
@@ -44,12 +45,15 @@ export function deleteRaid(id: string) {
 /** An item's flag: its open entries, how many are past due, and a tip naming them. */
 export interface RaidFlagInfo { n: number; late: number; tip: string }
 const NONE: ReadonlyMap<string, RaidFlagInfo> = new Map();
-/** The flags of the items the open entries link to, or of `only` alone. */
-function flagsOf(raid: Raid[], only?: string): Map<string, RaidFlagInfo> {
-  const m = new Map<string, RaidFlagInfo>(), day = today();
+/** Today (YYYY-MM-DD), checked each minute, so flags turn red at midnight without a plan change. */
+const day = cell(today());
+setInterval(() => day.set(today()), 60_000);
+/** The flags, on day d, of the items the open entries link to, or of `only` alone. */
+function flagsOf(raid: Raid[], d: string, only?: string): Map<string, RaidFlagInfo> {
+  const m = new Map<string, RaidFlagInfo>();
   for (const r of raid) {
     if (r.status !== 'open' || (only && !r.items.includes(only))) continue;
-    const late = raidLate(r, day), line = `${RAIDT[r.type]}: ${r.title.trim() || 'Untitled'}${late ? ' (overdue)' : ''}`;
+    const late = raidLate(r, d), line = `${RAIDT[r.type]}: ${r.title.trim() || 'Untitled'}${late ? ' (overdue)' : ''}`;
     for (const id of only ? [only] : r.items) {
       const f = m.get(id); if (f) { f.n++; if (late) f.late++; f.tip += '\n' + line } else m.set(id, { n: 1, late: late ? 1 : 0, tip: line });
     }
@@ -58,11 +62,11 @@ function flagsOf(raid: Raid[], only?: string): Map<string, RaidFlagInfo> {
 }
 /** Each linked item's flag while the module is on: for a view that draws every row at once (Map, Gantt). */
 export function useRaidFlags(): ReadonlyMap<string, RaidFlagInfo> {
-  const on = useRaidOn(), raid = useStore(s => s.plan.S.raid);
-  return useMemo(() => on && raid ? flagsOf(raid) : NONE, [on, raid]);
+  const on = useRaidOn(), raid = useStore(s => s.plan.S.raid), d = day.use();
+  return useMemo(() => on && raid ? flagsOf(raid, d) : NONE, [on, raid, d]);
 }
 /** One item's flag while the module is on: for a Grid cell. */
 export function useRaidFlag(id: string): RaidFlagInfo | undefined {
-  const on = useRaidOn(), raid = useStore(s => s.plan.S.raid);
-  return useMemo(() => on && raid ? flagsOf(raid, id).get(id) : undefined, [on, raid, id]);
+  const on = useRaidOn(), raid = useStore(s => s.plan.S.raid), d = day.use();
+  return useMemo(() => on && raid ? flagsOf(raid, d, id).get(id) : undefined, [on, raid, d, id]);
 }

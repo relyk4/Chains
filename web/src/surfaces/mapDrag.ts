@@ -12,7 +12,7 @@ import { hsBusyWhen, hsGet, hsSet } from '../state/hscroll';
 import { edLk, go, moveGate, moveRelGate, moveTo, placeItem } from '../state/items';
 import { relShow } from '../state/releases';
 import { setLbW, setStDef, setStLive, setTlH, sizes, stMin } from '../state/sizes';
-import { editView, mutate, pollBusyWhen, setFlt, setView, store, toast, zClamp } from '../state/store';
+import { clearFlt, editView, mutate, pollBusyWhen, setView, store, toast, zClamp } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { zoomTo } from '../state/actions';
@@ -559,7 +559,7 @@ export function installMap(x: MapCtx): () => void {
     const t = e.target as Element; if (!t.isConnected || t.closest('.hsb')) return;
     if (noClick) { noClick = false; return }
     if (t.closest('.lnh') || t.closest('a[href]') || t.closest('.tl')) return;
-    const fp = t.closest('[data-fp]'); if (fp) { setFlt({ ...vw().flt, hide: [] }); return }
+    const fp = t.closest('[data-fp]'); if (fp) { clearFlt(); return }
     const lk = t.closest<HTMLElement>('.lk'); if (lk) { go(lk.dataset.lk!, lk.dataset.from); return }
     const ad = t.closest<HTMLElement>('[data-addto]'); if (ad) { const p = st().C.map[ad.dataset.addto!]; if (p) addItem(p.type === 'obj' ? 'feat' : 'task', p.id); return }
     const v = vw(), rm = t.closest<HTMLElement>('[data-rmk]');

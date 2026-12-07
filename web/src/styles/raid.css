@@ -26,6 +26,7 @@
 #f-raid .irow .chip{margin-left:auto}
 
 @media (max-width:900px){
+ .lr .raid-w,.tll .raid-w{display:none}
  .raid-body{grid-template-columns:minmax(0,1fr)}
  .raid-list{border-right:0}
  .raids.has-sel .raid-list,.raids:not(.has-sel) .raid-pane{display:none}

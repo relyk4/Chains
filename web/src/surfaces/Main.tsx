@@ -12,13 +12,15 @@ import { Releases } from './Releases';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
-import { FST, fltOn, held, lateHeld } from '../model/compute';
+import { FST, fltN, held, lateHeld } from '../model/compute';
+import { WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
-import type { Computed, Plan, View } from '../model/types';
+import type { Computed, Flt, Plan, View, Who } from '../model/types';
+import { people, type Team } from '../state/team';
 import { addHome, addItem, addRel, collapseFeatures, expandAll, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
 import { download, fileSafe } from '../state/api';
 import { usePlan, useStore } from '../state/hooks';
-import { archivePlan, beginEdit, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
+import { archivePlan, beginEdit, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
@@ -130,17 +132,18 @@ function Tabs({ view }: { view: View }) {
 
 function Filter({ C }: { C: Computed }) {
   const flt = useStore(s => s.v.flt), view = useStore(s => s.v.view);
-  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), on = fltOn(flt, ooOn), c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
+  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
   const hideSet = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
-  const pick = (p: string) => setFlt({ ...flt, hide: p === 'done' ? ['done'] : p === 'stuck' ? ['ready', 'doing', 'done'] : [], owner: p === 'all' ? false : flt.owner });
+  const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
   const rv = view === 'rel' || view === 'grid';
-  return <Pop id="flt" className="menu fl" label="Filter by status"
-    trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${flt.hide.length + (flt.owner && ooOn ? 1 : 0)})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
+  return <Pop id="flt" className="menu fl" label="Filter"
+    trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${n})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
     <p className="fh">Show tasks that are</p>
     {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
+    <WhoFilter C={C} flt={flt} />
     <div className="fq" role="group" aria-label="Quick picks"><button className="btn sm" data-fp="done" onClick={() => pick('done')}>Hide done</button><button className="btn sm" data-fp="stuck" onClick={() => pick('stuck')}>Blocked and waiting</button><button className="btn sm" data-fp="all" disabled={!on} onClick={() => pick('all')}>Show all</button></div>
     <p className="fn">Hiding done work also hides reached milestones and delivered external items. The item you have open always shows.</p>
     <p className="fh">On the map</p>
@@ -226,16 +229,25 @@ function FullScreen({ on }: { on: boolean }) {
 }
 
 // ------------------------------------------------------------------ main
+/** The people part of "Showing X of Y tasks" (#333): whose work, which owners, which teams. */
+function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
+  const p: string[] = [];
+  if (flt.mine === true && who) p.push(`${who.me.name}'s work`); else if (typeof flt.mine === 'string') p.push(`${flt.mine}'s work`);
+  if (flt.owners?.length) p.push('owned by ' + flt.owners.map(o => o || 'no one').join(', '));
+  const tn = who && flt.teams?.length ? flt.teams.map(id => teams?.find(t => t.id === id)?.name).filter(Boolean) : [];
+  if (tn.length) p.push('in ' + tn.join(', '));
+  return p.length ? ': ' + p.join(', ') : '';
+}
 export function Main() {
-  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX);
-  const gvOwn = useGridView().own, on = fltOn(flt), rv = view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
+  const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
     <div className="content">
       <Summary S={S} C={C} />
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
-      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks`}<button data-fp="all" onClick={() => setFlt({ ...flt, hide: [] })}>Clear</button></> : null}</p>
+      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
       {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>

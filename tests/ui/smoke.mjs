@@ -139,6 +139,15 @@ try {
   ok(w.localStorage.getItem('planner.flt.' + w.localStorage.getItem('planner.last')) === '{"hide":["done"],"compact":true}', 'the filter is remembered per plan in this browser');
   $('#fltsum [data-fp=all]').click(); await settle();
   ok($('#fltsum').hidden && $('#flt-btn').textContent.trim() === 'Filter', 'Clear shows every task again');
+  {const own = $('#flt [data-fo]').dataset.fo;
+    $(`#flt [data-fo="${own}"]`).click(); await settle();
+    ok(!$('#fltsum').hidden && $('#fltsum').textContent.includes(`owned by ${own}`) && $('#flt-btn').textContent.includes('Filter (1)'), 'ticking an owner filters to their tasks and says so');
+    $(`#flt [data-fo="${own}"]`).click(); await settle();
+    ok(!$('#flt [data-ft]') && $('#flt-mine'), 'without a sign-in there is no team filter and My work asks whose work');
+    await pick($('#flt-mine'), own);
+    ok($('#fltsum').textContent.includes(`${own}'s work`) && JSON.parse(w.localStorage.getItem('planner.flt.' + w.localStorage.getItem('planner.last'))).mine === own, 'My work shows the picked owner\'s work and is remembered');
+    $('#fltsum [data-fp=all]').click(); await settle();
+    ok($('#fltsum').hidden, 'Clear turns My work off too')}
   pclick($('#tal')); await settle();
   ok(!$('#flt'), 'a click outside closes the filter');
 
@@ -1727,6 +1736,7 @@ try {
     $('#srch-box').click(); await settle(); setv($('#qf-q'), 'type:task'); await settle();
     key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
     ok(!dlg() && $('#hitbar')?.textContent.startsWith(`1 of ${nt}`), 'Ctrl+Enter shows every match on the map with "1 of N"');
+    ok($('#hitbar').previousElementSibling.textContent.includes('opacity:var(--hit-o,var(--hit-dim))') && ![...d.styleSheets].some(s => [...s.cssRules].some(r => r.cssText.includes('#hitbar'))), 'the bar brings its own fading rule, not a body:has(#hitbar) one that restyles the map on every change to <body> (#325)');
     $('#hit-next').click(); await settle();
     ok($('#hitbar').textContent.startsWith(`2 of ${nt}`), '› steps to the next match');
     // ‹ › skip matches the view can't draw: done tasks with the Filter hiding them
