@@ -63,6 +63,8 @@ these appear too:
   how big a task is.
 - **Scrum poker**: the team estimates stories together, live; agreed points go
   straight onto the plan's tasks.
+- **Retrospectives**: a live board per team and sprint; actions become plan
+  tasks, and finished retros are kept.
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and

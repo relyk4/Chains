@@ -129,3 +129,26 @@ Jira can't hold some of the plan. Those parts are written as follows:
   description. Importing the file back turns them into milestones and
   externals again.
 - Feature and objective status: worked out from their tasks.
+
+## Retrospectives
+
+*Retrospectives* in the sidebar (signed in, when an admin has the module on in
+Settings) opens the retro boards.
+
+- **Start one** for a sprint of your team (from the Calendar, when it's on) or
+  under any name. Copy the invite link to bring people in; anyone signed in
+  can join, and cards show up for everyone within a second or two.
+- **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
+  pencil.
+- **Hidden cards**: until the facilitator (who started the board) presses
+  *Reveal*, you see only your own cards' words. Switch this off in the *Retro*
+  menu, where the facilitator also starts a timer.
+- **Dots**: everyone has 5 to put on the cards that matter most.
+- **Groups**: drag a card onto another to group them, or onto a column to move
+  it. A card's menu does the same without a mouse.
+- **Actions become tasks**: an action's menu has *Make a plan task…*. Pick the
+  plan and the feature; the task shows up there with the retro named in its
+  notes. *Undo* in the message takes it back out.
+- **Finish retro** keeps the board, read-only, under *Finished*, listed by
+  team. The team's next retro shows the actions that aren't done yet at the
+  top.

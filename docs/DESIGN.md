@@ -15,7 +15,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
 | `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
-| `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart |
+| `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart; Retrospectives' board, which reuses poker's lobby and bar |
 | `responsive.css` | breakpoints, last so they win |
 | `palette.ts` | the feature palette `PAL` (stored on items) |
 

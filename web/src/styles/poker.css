@@ -194,3 +194,45 @@
  body:has(#poker) .toast{top:var(--s3);bottom:auto}
  body:has(#poker) .toast:not(:has(.toast-act)){pointer-events:none}
 }
+
+/* ======================================================================= Retrospectives (#329)
+   The lobby and bar reuse Scrum poker's (.pk-lobby, .pk-bar). The board: last sprint's open actions (.rt-carried),
+   then three columns (.rt-col) of cards (.rt-card); a group is its cards indented under the first. Hidden cards are
+   dashed, like a card still thinking on the poker table. */
+.rt-body{display:flex;flex-direction:column;gap:var(--s5);padding:var(--s5) var(--s6)}
+.rt-sub{margin:0}
+.rt-carried{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--pane)}
+.rt-carried ul{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+.rt-carried li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.rt-carried li>.ico{color:var(--mute)}
+.rt-carried .rt-ct{flex:1 1 12em}
+.rt-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s5);align-items:start}
+.rt-col{display:flex;flex-direction:column;gap:var(--s3);min-height:var(--pk-tile-h);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-3);background:var(--chrome)}
+.rt-col.over{border-color:var(--accent-line);background:var(--accent-soft)}
+.rt-ch{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm)}
+.rt-ch .pk-h{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-cn{flex:1;min-width:0}
+.rt-cards,.rt-group{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+.rt-group{margin-top:var(--s2);padding-left:var(--s5);border-left:2px solid var(--line)}
+.rt-card{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);cursor:grab}
+.rt-card[draggable=false]{cursor:default}
+.rt-card.over{border-color:var(--accent-line);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.rt-card.hid{border-style:dashed;background:none;color:var(--mute)}
+.rt-ct{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.rt-cf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.rt-task{max-width:16em}
+.rt-task.gone{border-color:var(--late);color:var(--late)}
+.rt-dots{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-full);background:var(--bg);color:var(--mute);font:inherit;font-size:var(--t-sm);font-weight:var(--w-bold);cursor:pointer}
+.rt-dots .pk-dot{background:var(--todo)}
+.rt-dots.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
+.rt-dots.on .pk-dot{background:var(--accent)}
+.rt-dots:disabled{cursor:default}
+.rt-add{display:flex;gap:var(--s2)}
+.rt-add input{flex:1;min-width:0}
+.rt-low{border-color:var(--late);color:var(--late)}
+.rt-fin{display:flex;flex-direction:column;gap:var(--s5)}
+#rt-tk p{overflow-wrap:anywhere}
+@media (max-width:900px){
+ .rt-body{padding:var(--s4)}
+ .rt-cols{grid-template-columns:minmax(0,1fr)}
+}

@@ -108,7 +108,7 @@ try {
 
   // the Calendar button (#103)
   const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
-  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 2 === kids.findIndex(k => k.contains($('#acct-btn'))), 'the Calendar button sits above Scrum poker (#157), which sits directly above your name');
+  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 3 === kids.findIndex(k => k.contains($('#acct-btn'))), 'the Calendar button sits above Scrum poker (#157), then Retrospectives (#329), directly above your name');
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -893,6 +893,42 @@ try {
     await until(() => Q.$(`[data-archived="${sid}"]`), 'the archive on Nia\'s page');
     Q.$(`[data-archived="${sid}"]`).click(); await until(() => Q.$('#pk-av'), 'the archived session');
     ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8,13', 'an archived session opens read-only with its final estimates');
+    P.close(); Q.close()}
+
+  // Retrospectives (#329): Mo starts a board, Nia joins from the list; Nia's card is hidden from Mo until Mo reveals;
+  // Mo turns Nia's action into a task on a plan, Undo takes it back out; a finished board is read-only
+  {const pl = await api(MO, 'POST', 'plans', {name: 'Retro plan', data: {title: 'Retro plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}]}});
+    const P = await page(MO, html), Q = await page(NIA, html);
+    ok(P.$('#pk-btn').compareDocumentPosition(P.$('#rt-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Retrospectives button sits under Scrum poker\'s');
+    P.$('#rt-btn').click(); await settle();
+    ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
+    P.typeTo(P.$('#rt-name'), 'Sprint 15 retro');
+    P.$('#rt-new').click(); await until(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
+    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well · 0,To improve · 0,Actions · 0', 'a board has Went well, To improve and Actions');
+    await Q.refresh();
+    Q.$('#rt-btn').click(); await until(() => Q.$('#rt-boards [data-join]'), 'the board in Nia\'s list');
+    Q.$('#rt-boards [data-join]').click(); await until(() => Q.$('#rt-ttl'), 'Nia on the board');
+    await until(() => P.$('#rt-here')?.getAttribute('aria-label') === 'Live, 2 here', 'Nia here, on Mo\'s page');
+    Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook'); Q.$('[data-col="actions"] .rt-add button').click();
+    await until(() => Q.$$('[data-col="actions"] .rt-card').length === 1, 'Nia\'s card');
+    await until(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Nia\'s card on Mo\'s page');
+    ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
+    P.$('#rt-reveal').click();
+    await until(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
+    ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
+    const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
+    P.$(`[data-card="${cid}"] .rt-cmb`).click(); await settle();
+    P.$(`[data-mktask="${cid}"]`).click(); await settle();
+    await P.pick(P.$('#rt-tk-plan'), pl.id); await until(() => P.$('#rt-tk-feat') && !P.$('#rt-tk-feat').disabled, 'the plan\'s features');
+    P.$('#rt-tk-ok').click(); await until(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
+    const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
+    const made = await items();
+    ok(made.length === 1 && made[0].name === 'Write a runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
+    P.$('#toast-act').click(); await until(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
+    ok(true, 'Undo takes the new task back out of the plan');
+    P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();
+    await until(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board');
+    ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
     P.close(); Q.close()}
 
   // picking a plan switches back

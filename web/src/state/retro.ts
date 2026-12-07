@@ -1,0 +1,155 @@
+// Retrospectives (#329): the boards and the one you're in, behind a sign-in and while the module is on. Live like
+// Scrum poker (decision 92): on an open board the page asks GET /api/retros/<id>?rev=N every second and gets the board
+// only when it changed; the list (and the sidebar's "N live" badge) is asked every few seconds while Retrospectives is
+// shown and on the plans' timer otherwise. A finished board doesn't change, so it isn't polled. Nothing polls while the
+// tab is hidden.
+import { api, ApiError } from './api';
+import { cell } from './cell';
+import { POLL_MS, setView, store, toast } from './store';
+import { moduleOn, people } from './team';
+
+export type ColId = 'well' | 'improve' | 'actions';
+/** The plan task an action became, as it is now: gone when its plan or task was deleted since. */
+export interface TaskRef { plan: string; plan_name: string; item: string; feature: string; gone: boolean; status: string | null }
+/** A card. text and by_name are null for someone else's card before the reveal. votes: every dot on it; voted: yours. */
+export interface Card { id: string; col: ColId; text: string | null; by_name: string | null; mine: boolean; votes: number; voted: number; group: string | null; owner: string; task: TaskRef | null }
+/** An action from the team's last finished retro that isn't done yet. */
+export interface Carried { id: string; text: string; from: string; owner: string; task: TaskRef | null }
+export interface Board {
+  id: string; name: string; rev: number; team_id: number | null; team: string | null; sprint_id: number | null; sprint: string | null;
+  created: number; finished: number | null; facilitator: string; can_facilitate: boolean; columns: { id: ColId; name: string }[];
+  hidden: boolean; revealed: boolean; ends_in: number | null; dots: number; dots_left: number; here: number;
+  people: { id: number; name: string; me: boolean }[]; cards: Card[]; carried: Carried[];
+}
+export interface Summary { id: string; name: string; team_id: number | null; team: string | null; sprint: string | null; created: number; finished: number | null; cards: number; actions: number; here?: number }
+interface List { live: number; boards: Summary[]; finished: Summary[] }
+
+export const retroList = cell<List | null>(null);
+/** The board you're in, and when it arrived (performance.now()), so the timer counts on between changes. */
+export const retroBoard = cell<{ b: Board; at: number } | null>(null);
+
+const BOARD_MS = 1000, LIST_MS = 3000;
+const on = () => moduleOn(people.get(), 'retros');
+const base = (id: string) => '/api/retros/' + encodeURIComponent(id);
+const HASH = /^#retro=([\w-]{1,64})$/;
+const gone = () => { retroBoard.set(null); if (location.hash.startsWith('#retro=')) history.replaceState(null, '', location.pathname + location.search) };
+const put = (b: Board) => retroBoard.set({ b, at: performance.now() });
+
+let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infinity;
+function later() {
+  clearTimeout(pollT);
+  if (!on() || document.visibilityState === 'hidden') return;
+  const open = retroBoard.get(), live = open && open.b.finished === null;
+  pollT = setTimeout(() => void poll(), live ? BOARD_MS : store.get().v.retro ? LIST_MS : POLL_MS);
+}
+async function poll() {
+  clearTimeout(pollT);
+  const n = ++asked, cur = retroBoard.get();
+  try {
+    if (cur && cur.b.finished === null && store.get().v.retro) {
+      const r = await api<Board | { rev: number; unchanged: true }>('GET', `${base(cur.b.id)}?rev=${cur.b.rev}`);
+      if (n === asked && retroBoard.get()?.b.id === cur.b.id && !('unchanged' in r)) put(r);
+    }
+    if (!cur || !store.get().v.retro || performance.now() - listAt > POLL_MS) {
+      const r = await api<List>('GET', '/api/retros');
+      listAt = performance.now();
+      if (n === asked) retroList.set(r);
+    }
+  } catch (e) {
+    if (cur && e instanceof ApiError && e.status === 404 && retroBoard.get()?.b.id === cur.b.id) { gone(); toast('That retro is gone.') }
+    // Other failures: the plans' poll shows the connection state; try again on the next tick.
+  }
+  later();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
+
+/** A change on the board: the reply is the board as it is now. Errors are shown here; false when it failed. */
+async function act(path: string, body: unknown = {}, method = 'POST'): Promise<boolean> {
+  const cur = retroBoard.get(); if (!cur) return false;
+  try {
+    const b = await api<Board>(method, base(cur.b.id) + path, body);
+    if (retroBoard.get()?.b.id === cur.b.id) put(b);
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404 && e.body.error === 'Retro not found') { gone(); toast('That retro is gone.') }
+    else toast('Couldn\'t update the retro: ' + (e as Error).message);
+    return false;
+  }
+}
+
+export function showRetros() {
+  setView({ retro: true, poker: false, calendar: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  void poll();
+}
+export async function openRetro(id: string) {
+  try {
+    put(await api<Board>('POST', base(id) + '/join', {}));
+    history.replaceState(null, '', '#retro=' + id);
+    if (!store.get().v.retro) showRetros();
+  } catch (e) { toast('Couldn\'t open that retro: ' + (e as Error).message); void poll() }
+  later();
+}
+export async function newRetro(f: { name: string } | { sprint_id: number }) {
+  const b = await api<Board>('POST', '/api/retros', f);
+  put(b);
+  history.replaceState(null, '', '#retro=' + b.id);
+  later();
+}
+export async function leaveRetro() {
+  const cur = retroBoard.get(); if (!cur) return;
+  gone();
+  if (cur.b.finished === null) {
+    try { await api('POST', base(cur.b.id) + '/leave', {}) } catch { /* it's gone or the server is away: you've left either way */ }
+  }
+  void poll();
+}
+export function copyRetroLink(id: string) {
+  const link = `${location.origin}${location.pathname}#retro=${id}`;
+  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied.'), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+}
+
+const card = (id: string) => '/cards/' + encodeURIComponent(id);
+export const addCard = (col: ColId, text: string) => act('/cards', { col, text });
+export const editCard = (id: string, f: { text?: string; owner?: string; col?: ColId }) => act(card(id), f, 'PATCH');
+export const removeCard = (id: string) => act(card(id), {}, 'DELETE');
+export const dot = (id: string, onOff: boolean) => act(card(id) + '/vote', { on: onOff });
+export const groupCard = (id: string, into: string | null) => act(card(id) + '/group', { into });
+export const renameColumn = (col: ColId, name: string) => act('/columns/' + col, { name }, 'PUT');
+export const reveal = () => act('/reveal');
+export const setRetroOptions = (o: { hidden?: boolean; timer?: number }) => act('/options', o);
+export async function finishRetro() {
+  if (await act('/finish')) { toast('Retro finished. It\'s kept, read-only.'); void poll() }
+}
+/** Make the action a task on the plan, with an Undo that takes it back out. */
+export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
+  if (!await act(card(id) + '/task', f)) return false;
+  toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
+  return true;
+}
+
+// Who is signed in and which modules are on decide what polls. An invite link (#retro=<id>) opens its board once the
+// module is known to be on; turned off while open goes back to the plan.
+let invite = HASH.exec(location.hash)?.[1] ?? null, opened = false;
+people.subscribe(() => {
+  if (!on()) {
+    clearTimeout(pollT); retroList.set(null); retroBoard.set(null);
+    if (store.get().v.retro) { setView({ retro: false }); if (people.get()) toast('Retrospectives were turned off.') }
+    return;
+  }
+  if (invite && !opened) { opened = true; void openRetro(invite); return }
+  void poll();
+});
+// The plan the page opens at start switches to the plan view; a board opened by then comes back.
+store.subscribe(() => {
+  const st = store.get();
+  if (!invite || !st.cur) return;
+  const id = invite;
+  invite = null;
+  queueMicrotask(() => { if (retroBoard.get()?.b.id === id && !store.get().v.retro) showRetros() });
+});
+addEventListener('hashchange', () => queueMicrotask(() => {
+  const id = HASH.exec(location.hash)?.[1];
+  if (!id || retroBoard.get()?.b.id === id) return;
+  if (!on()) { invite = id; opened = false; return }
+  void (retroBoard.get() ? leaveRetro() : Promise.resolve()).then(() => openRetro(id));
+}));
