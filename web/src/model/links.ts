@@ -76,7 +76,8 @@ export function laneOut(rts: RouteTask[], go: (t: RouteTask) => void, sp: number
  const re=(t:RouteTask)=>{go(t);const xs=t.R.p.map(p=>p[0]),ys=t.R.p.map(p=>p[1]);t.bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
  // Pieces of other lines running alongside t's piece k (closer than a lane, overlapping it), counting only fixed and placed ones.
  const near=(t:RouteTask,k:string)=>{const [p,q]=seg(t,k),i=k==='y'?1:0,[lo,hi]=span(p,q,1-i);let n=0;
-  for(const u of rts)if(u!==t)u.R.ks.forEach((kk,j)=>{if(isL(kk)&&!u.set.has(kk))return;const a=u.R.p[j]!,b=u.R.p[j+1]!;if(Math.abs(a[i]-b[i])>.5||Math.abs(a[i]-p[i])>=sp*.8)return;const [l2,h2]=span(a,b,1-i);if(h2>l2&&l2<hi+1&&lo<h2+1)n++});
+  // A line whose bounding box is out of reach has no piece that counts (#319).
+  for(const u of rts){const B=u.bb;if(u===t||p[i]<=B[i]-sp*.8||p[i]>=B[i+2]!+sp*.8||B[1-i]!>=hi+1||B[3-i]!<=lo-1)continue;u.R.ks.forEach((kk,j)=>{if(isL(kk)&&!u.set.has(kk))return;const a=u.R.p[j]!,b=u.R.p[j+1]!;if(Math.abs(a[i]-b[i])>.5||Math.abs(a[i]-p[i])>=sp*.8)return;const [l2,h2]=span(a,b,1-i);if(h2>l2&&l2<hi+1&&lo<h2+1)n++})}
   return n};
  const cross=(t:RouteTask)=>{let n=0;const [x0,y0,x1,y1]=t.bb;for(const u of rts){const B=u.bb;if(u!==t&&B[0]<=x1&&x0<=B[2]&&B[1]<=y1&&y0<=B[3])n+=xings(t.R.p,u.R.p)}return n};
  for(const t of rts){t.set=new Set();re(t)}
@@ -93,8 +94,10 @@ export function laneOut(rts: RouteTask[], go: (t: RouteTask) => void, sp: number
   r.t.ln[r.k]=best?best[1]:0;re(r.t);r.t.set.add(r.k);
  }
  for(let pass=0;pass<2;pass++)for(const r of runs)for(const s of runs){
-  if(r.t===s.t||r.v!==s.v)continue;const pr=at(r),ps=at(s),i=r.v?1:0,[a0,a1]=span(...seg(r.t,r.k),i),[b0,b1]=span(...seg(s.t,s.k),i);
-  if(Math.abs(pr-ps)<.5||Math.abs(pr-ps)>3*Math.max(r.sp,s.sp)||a1<b0||b1<a0||!ok(r,ps)||!ok(s,pr))continue;
+  // The cheap distance test first (#319): seg() and span() only read the routes, so the order doesn't change the result.
+  if(r.t===s.t||r.v!==s.v)continue;const pr=at(r),ps=at(s);if(Math.abs(pr-ps)<.5||Math.abs(pr-ps)>3*Math.max(r.sp,s.sp))continue;
+  const i=r.v?1:0,[a0,a1]=span(...seg(r.t,r.k),i),[b0,b1]=span(...seg(s.t,s.k),i);
+  if(a1<b0||b1<a0||!ok(r,ps)||!ok(s,pr))continue;
   const n0=near(r.t,r.k)+near(s.t,s.k),c0=cross(r.t)+cross(s.t),o0:[number,number]=[r.t.ln[r.k]!,s.t.ln[s.k]!];
   r.t.ln[r.k]=(ps-r.v0)/r.d;s.t.ln[s.k]=(pr-s.v0)/s.d;re(r.t);re(s.t);
   if(near(r.t,r.k)+near(s.t,s.k)>n0||cross(r.t)+cross(s.t)>=c0){[r.t.ln[r.k],s.t.ln[s.k]]=o0;re(r.t);re(s.t)}
@@ -122,7 +125,7 @@ export function tagAt(pts: Pt[], w: number, RH: number, kinds: string[], free: (
   const clearer=(p:Pt)=>{const v=hit(p[0],p[1]);if(v<hv){hv=v;pt=p}};
   if(h){s=len>=w+18?len+1e4:len*.3;if(len>=w+18){const a=Math.min(x0,x1)+w/2+9,b=Math.max(x0,x1)-w/2-9;for(const t of [.3,.7,.15,.85])if(hv)clearer([a+(b-a)*t,y0])}}
   else{const lo=Math.min(y0,y1)+11,hi=Math.max(y0,y1)-11,mid=(y0+y1)/2;let c:number|null=null;
-   let cr=9;for(let r=0;r<kinds.length;r++){const cy=r*RH+RH/2;if(cy<lo||cy>hi)continue;const rk=(free(r,x0,w)?0:kinds[r]==='obj'||kinds[r]==='feat'?2:1)+(hit(x0,cy)?3:0);if(c===null||rk<cr||(rk===cr&&Math.abs(cy-mid)<Math.abs(c-mid))){c=cy;cr=rk}}
+   let cr=9;for(let r=Math.max(0,Math.ceil((lo-RH/2)/RH)-1);r<kinds.length;r++){const cy=r*RH+RH/2;if(cy<lo)continue;if(cy>hi)break;const rk=(free(r,x0,w)?0:kinds[r]==='obj'||kinds[r]==='feat'?2:1)+(hit(x0,cy)?3:0);if(c===null||rk<cr||(rk===cr&&Math.abs(cy-mid)<Math.abs(c-mid))){c=cy;cr=rk}}
    s=c===null?len*.2:len-cr*20;if(c!==null){pt=[x0,c];hv=hit(x0,c)}
    const y0p=pt[1];for(let d=2;hv&&d<=hi-lo;d+=2)for(const y of [y0p-d,y0p+d])if(y>=lo&&y<=hi)clearer([x0,y])}
   s-=2e4*hv;

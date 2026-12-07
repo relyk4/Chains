@@ -19,6 +19,7 @@ web/
       core.ts           constants, dates, mk, sample, blank, norm, tkUrl…
       compute.ts        compute, relStats, calc, recalc, fltSet, rowsVisible, selChain, focusSet, helpers
       links.ts          poly, route, fanOut, laneOut, xings, tagAt (shapes frozen: decision 9)
+      ptgrid.ts         PtGrid: points in a uniform grid, for tagAt's nearby checks
       export.ts         exportText, csv, jiraCsv, csvQ
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)

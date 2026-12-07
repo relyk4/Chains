@@ -6,7 +6,7 @@ import { Hsb, hsFit, hsGet, hsSet, useHScroll } from '../state/hscroll';
 import { tlBody, useSizes } from '../state/sizes';
 import { setView, store } from '../state/store';
 import { installMap, zAnchorTake } from './mapDrag';
-import { keyW, layoutMap, type Geo } from './mapLayout';
+import { keyW, layoutMap, mapStage, type Geo } from './mapLayout';
 import { tl } from './Timeline';
 
 export function MapView({ hidden }: { hidden: boolean }) {
@@ -20,9 +20,11 @@ export function MapView({ hidden }: { hidden: boolean }) {
   const last = useRef<{ z: number; tsl: number | null; tst: number; chartTop: number; chartLeft: number; LW: number; hdr: number } | null>(null);
   const taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
   // Redrawn only when what it reads changed; nonce is a redraw() call (the window's height moved the timeline's limit).
-  const lay = useMemo(() => hidden ? null : layoutMap(P.S, P.C, { sel, selRel, focus, flt, prioRows, critOn, linesOn, tagsOn, mapZ, msel }, sz, W || 960, kw, P.oo),
+  // Routing and tag placement (the costly part) don't rerun for critOn or msel, which only restyle.
+  const stage = useMemo(() => hidden ? null : mapStage(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ }, sz, W || 960, kw, P.oo),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce isn't read: redraw() asks for a new layout
-    [hidden, P, sel, selRel, focus, flt, prioRows, critOn, linesOn, tagsOn, mapZ, msel, sz, W, kw, nonce]);
+    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, sz, W, kw, nonce]);
+  const lay = useMemo(() => stage && layoutMap(stage, { critOn, msel }), [stage, critOn, msel]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.
