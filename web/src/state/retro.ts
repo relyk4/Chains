@@ -5,7 +5,7 @@
 // tab is hidden.
 import { api, ApiError } from './api';
 import { cell } from './cell';
-import { POLL_MS, setView, store, toast } from './store';
+import { flush, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
 export type ColId = 'well' | 'improve' | 'actions';
@@ -34,6 +34,8 @@ const base = (id: string) => '/api/retros/' + encodeURIComponent(id);
 const HASH = /^#retro=([\w-]{1,64})$/;
 const gone = () => { retroBoard.set(null); if (location.hash.startsWith('#retro=')) history.replaceState(null, '', location.pathname + location.search) };
 const put = (b: Board) => retroBoard.set({ b, at: performance.now() });
+/** A reply only lands when it is newer than the board shown, so a slow poll can't undo your own change on screen. */
+const newer = (b: Board) => { const cur = retroBoard.get(); if (!cur || cur.b.id !== b.id || b.rev > cur.b.rev) put(b) };
 
 let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infinity;
 function later() {
@@ -48,7 +50,7 @@ async function poll() {
   try {
     if (cur && cur.b.finished === null && store.get().v.retro) {
       const r = await api<Board | { rev: number; unchanged: true }>('GET', `${base(cur.b.id)}?rev=${cur.b.rev}`);
-      if (n === asked && retroBoard.get()?.b.id === cur.b.id && !('unchanged' in r)) put(r);
+      if (n === asked && retroBoard.get()?.b.id === cur.b.id && !('unchanged' in r)) newer(r);
     }
     if (!cur || !store.get().v.retro || performance.now() - listAt > POLL_MS) {
       const r = await api<List>('GET', '/api/retros');
@@ -68,7 +70,7 @@ async function act(path: string, body: unknown = {}, method = 'POST'): Promise<b
   const cur = retroBoard.get(); if (!cur) return false;
   try {
     const b = await api<Board>(method, base(cur.b.id) + path, body);
-    if (retroBoard.get()?.b.id === cur.b.id) put(b);
+    if (retroBoard.get()?.b.id === cur.b.id) newer(b);
     return true;
   } catch (e) {
     if (e instanceof ApiError && e.status === 404 && e.body.error === 'Retro not found') { gone(); toast('That retro is gone.') }
@@ -89,7 +91,7 @@ export async function openRetro(id: string) {
   } catch (e) { toast('Couldn\'t open that retro: ' + (e as Error).message); void poll() }
   later();
 }
-export async function newRetro(f: { name: string } | { sprint_id: number }) {
+export async function newRetro(f: { name: string; team_id: number | null } | { sprint_id: number }) {
   const b = await api<Board>('POST', '/api/retros', f);
   put(b);
   history.replaceState(null, '', '#retro=' + b.id);
@@ -122,6 +124,8 @@ export async function finishRetro() {
 }
 /** Make the action a task on the plan, with an Undo that takes it back out. */
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
+  // Your unsaved edits to that plan go first, so the server's save of the task doesn't conflict with them.
+  if (store.get().cur?.id === f.plan) await flush();
   if (!await act(card(id) + '/task', f)) return false;
   toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
   return true;

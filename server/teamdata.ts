@@ -17,6 +17,7 @@ import { optionValue, setOption } from "./modules";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
+import { exportRetros, restoreRetros } from "./retroBackup";
 import { hoursOk, rateOk } from "./timeoff";
 
 /** The format of `team_data`; a later change adds fields, so a reader takes what it knows. */
@@ -50,15 +51,17 @@ export function exportTeamData(con: Database): Dict | null {
     capacity: all(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days
       FROM capacity c JOIN sprints s ON s.id=c.sprint_id JOIN teams t ON t.id=s.team_id JOIN people p ON p.id=c.person_id
       LEFT JOIN capacity_ack a ON a.sprint_id=c.sprint_id AND a.person_id=c.person_id ORDER BY s.team_id, s.start, p.id`),
+    // Retrospectives (#329); an older reader ignores them, an older file has none.
+    retros: exportRetros(con),
   };
 }
 
-type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "capacity" | "acks" | "floating" | "worked" | "pto", { added: number; updated: number }>;
+type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros", { added: number; updated: number }>;
 const LABELS: [keyof Count, string, string][] = [
   ["people", "person", "people"], ["teams", "team", "teams"], ["ooo", "OOO entry", "OOO entries"], ["holidays", "holiday change", "holiday changes"],
   ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
   ["floating", "floating holiday allowance", "floating holiday allowances"], ["worked", "federal holiday worked", "federal holidays worked"],
-  ["pto", "PTO record", "PTO records"],
+  ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"],
 ];
 
 const list = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter((x): x is Dict => !!x && typeof x === "object" && !Array.isArray(x)) : []);
@@ -324,11 +327,16 @@ function restoreCapacity(ctx: Restore): void {
   }
 }
 
+/** Retrospectives (#329), after the teams, people and sprints they name: only boards not here yet. */
+function restoreRetroBoards(ctx: Restore): void {
+  ctx.n.retros.added += restoreRetros(ctx.con, ctx.td.retros, ctx);
+}
+
 /** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be
  * placed (a bad date, OOO or a sprint overlapping a different one already here) are skipped and counted. */
 function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
   const ctx = newRestore(con, me, td);
-  for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreCapacity]) step(ctx);
+  for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreCapacity, restoreRetroBoards]) step(ctx);
   const { n, skipped, ts } = ctx;
   const parts = LABELS.flatMap(([k, one, many]) => { const t = n[k].added + n[k].updated; return t ? [`${t} ${t === 1 ? one : many}`] : [] });
   const summary = (parts.join(", ") || "Nothing new") + (skipped ? `; ${skipped} skipped` : "");

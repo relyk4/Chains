@@ -8,34 +8,24 @@
 // version and the change log), and that can be undone while the board is open. A new board for a team starts with the
 // open actions of the team's last finished retro.
 import type { Database } from "bun:sqlite";
-import type { Person } from "./access";
-import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
+import { canSee, type Person } from "./access";
+import { now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
-import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
+import { cardAct, colArg, COLS, DOTS, fromRow, newId, taskNow, txt, type Board, type Carried, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
 import { sprintById } from "./sprints";
 
-const COLS = [["well", "Went well"], ["improve", "To improve"], ["actions", "Actions"]] as const;
-type ColId = typeof COLS[number][0];
 /** Seen in the last 20 seconds is here. */
 const HERE_S = 20;
-/** Dots each person has per board. */
-export const DOTS = 5;
-const MAX_CARDS = 300, LIST_MAX = 100;
+/** Most cards on a board, boards listed of each kind, open boards one person may have started, actions carried over. */
+const MAX_CARDS = 300, LIST_MAX = 100, OPEN_MAX = 20, CARRY_MAX = 50;
+/** Added to every revision pollers see: a restart starts the comings-and-goings count over, and this keeps the
+ * revision higher than any the page saw before (it only takes a newer one). */
+const START = Math.floor(now() * 1000);
 const TIMER_MIN = 10, TIMER_MAX = 3600;
 const READ_ONLY = "This retro is finished; it's read-only";
 
-interface TaskRef { plan: string; plan_name: string; item: string; feature: string }
-interface Card { id: string; col: ColId; text: string; by: number; by_name: string; votes: number[]; group: string | null; task: TaskRef | null; owner: string }
-/** An action from the team's last finished retro, shown at the top of this one while it is open. */
-interface Carried { id: string; text: string; from: string; owner: string; task: TaskRef | null }
-interface Board {
-  id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; by: number; by_name: string;
-  finished: number | null; cols: { id: ColId; name: string }[]; hidden: boolean; revealed: boolean; ends: number | null;
-  cards: Card[]; carried: Carried[]; rev: number;
-}
-interface Row { id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; created_by: number; finished: number | null; rev: number; data: string }
 interface Seat { id: number; name: string; seen: number }
 
 export const RETRO_SCHEMA = `
@@ -47,16 +37,7 @@ CREATE INDEX IF NOT EXISTS ix_retros_team ON retros(team_id, finished);
 
 /** Who is at each board, and how often that changed: part of the revision pollers see. */
 const here = new Map<string, { seats: Map<number, Seat>; key: string; moves: number }>();
-const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
 
-/** What the data column holds: the board's parts that change. */
-type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "ends" | "cards" | "carried">;
-function fromRow(r: Row): Board {
-  const d = loads(r.data) as Data;
-  return { by_name: d.by_name, cols: d.cols, hidden: d.hidden, revealed: d.revealed, ends: d.ends, cards: d.cards, carried: d.carried,
-    id: r.id, name: r.name, team_id: r.team_id, sprint_id: r.sprint_id, created: r.created, by: r.created_by, finished: r.finished, rev: r.rev };
-}
 const load = (con: Database, id: string) => {
   const r = con.query("SELECT * FROM retros WHERE id=?").get(id) as Row | null;
   return r ? fromRow(r) : null;
@@ -83,24 +64,22 @@ function touch(b: Board, me: Person, t: number) {
   seatsOf(b.id).seats.set(me.id, { id: me.id, name: display(me), seen: t });
   checkHere(b.id, t);
 }
-const revOf = (b: Board) => b.rev + (here.get(b.id)?.moves ?? 0);
+const revOf = (b: Board) => START + b.rev + (here.get(b.id)?.moves ?? 0);
+/** Retros are team data (like the Calendar): a team's board is for whoever can see the team; one with no team is for
+ * anyone signed in. */
+const sees = (me: Person, team: number | null) => team === null || canSee(me, { team_id: team });
 
 const teamName = (con: Database, id: number | null) =>
   id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 const sprintName = (con: Database, id: number | null) => (id === null ? null : sprintById(con, id)?.name ?? null);
 
-/** The plan task a card or carried action became, as it is now: undefined when the plan or task is gone. */
-function taskNow(con: Database, ref: TaskRef): Dict | undefined {
-  const r = planById(con, ref.plan);
-  return r ? (get(loads(r.data), "items", []) as Dict[]).find(x => isDict(x) && x.id === ref.item && x.type === "task") : undefined;
-}
 const taskJson = (con: Database, ref: TaskRef | null) => {
   if (!ref) return null;
   const it = taskNow(con, ref);
-  return { ...ref, gone: !it, status: it ? txt(it.status, 20) || "todo" : null };
+  return { plan: ref.plan, plan_name: ref.plan_name, item: ref.item, feature: ref.feature, gone: !it, status: it ? txt(it.status, 20) || "todo" : null };
 };
 
-/** The board as `me` sees it: hidden cards (before the reveal) are only someone else's card, without its text. */
+/** The board as `me` sees it: a hidden card (someone else's, before the reveal) is only where it is and its dots. */
 function view(con: Database, b: Board, me: Person, t: number): Dict {
   const hide = b.hidden && !b.revealed && b.finished === null;
   const fac = b.by === me.id || me.role === "admin";
@@ -114,7 +93,7 @@ function view(con: Database, b: Board, me: Person, t: number): Dict {
     cards: b.cards.map(c => {
       const mine = c.by === me.id, shown = !hide || mine;
       return { id: c.id, col: c.col, text: shown ? c.text : null, by_name: shown ? c.by_name : null, mine, votes: c.votes.length,
-        voted: c.votes.filter(v => v === me.id).length, group: c.group, owner: c.owner, task: taskJson(con, c.task) };
+        voted: c.votes.filter(v => v === me.id).length, group: shown ? c.group : null, owner: shown ? c.owner : "", task: shown ? taskJson(con, c.task) : null };
     }),
     // Carried actions done on their plan since are left out; the rest stay until the board is finished.
     carried: b.carried.map(c => ({ ...c, task: taskJson(con, c.task) })).filter(c => c.task?.status !== "done"),
@@ -126,15 +105,17 @@ const summary = (con: Database, r: Row) => {
   return { id: b.id, name: b.name, team_id: b.team_id, team: teamName(con, b.team_id), sprint_id: b.sprint_id, sprint: sprintName(con, b.sprint_id),
     created: b.created, finished: b.finished, cards: b.cards.length, actions: b.cards.filter(c => c.col === "actions").length };
 };
-function listJson(con: Database, team: string | undefined, t: number) {
-  const rows = con.query("SELECT * FROM retros ORDER BY created DESC LIMIT ?").all(LIST_MAX * 2) as Row[];
-  const want = team === undefined || team === "" ? null : team === "none" ? "none" : Number(team);
-  const keep = rows.filter(r => want === null || (want === "none" ? r.team_id === null : r.team_id === want));
-  const open = keep.filter(r => r.finished === null);
+function listJson(con: Database, me: Person, team: string | undefined, t: number) {
+  // Boards of teams `me` can see, and boards with no team; ?team= (an id, or none) narrows it.
+  const where = ["(team_id IS NULL" + (me.role === "admin" ? " OR 1)" : me.team_id === null ? ")" : " OR team_id=?)")], args: (number | null)[] = me.role !== "admin" && me.team_id !== null ? [me.team_id] : [];
+  if (team === "none") where.push("team_id IS NULL");
+  else if (team) { where.push("team_id=?"); args.push(Number(team)) }
+  const rows = (cond: string, order: string) => con.query(`SELECT * FROM retros WHERE ${[...where, cond].join(" AND ")} ORDER BY ${order} DESC LIMIT ?`).all(...args, LIST_MAX) as Row[];
+  const open = rows("finished IS NULL", "created");
   return {
     live: open.filter(r => present(r.id, t).length).length,
-    boards: open.slice(0, LIST_MAX).map(r => ({ ...summary(con, r), here: present(r.id, t).length })),
-    finished: keep.filter(r => r.finished !== null).sort((a, b) => (b.finished ?? 0) - (a.finished ?? 0)).slice(0, LIST_MAX).map(r => summary(con, r)),
+    boards: open.map(r => ({ ...summary(con, r), here: present(r.id, t).length })),
+    finished: rows("finished IS NOT NULL", "finished").map(r => summary(con, r)),
   };
 }
 
@@ -145,7 +126,7 @@ function lastActions(con: Database, team: number | null): Carried[] {
   const b = fromRow(r);
   const left = b.carried.filter(c => !c.task || taskNow(con, c.task)?.status !== "done");
   return [...left, ...b.cards.filter(c => c.col === "actions").map(c => ({ id: c.id, text: c.text, from: b.name, owner: c.owner, task: c.task }))]
-    .filter(c => !c.task || taskNow(con, c.task)?.status !== "done");
+    .filter(c => !c.task || taskNow(con, c.task)?.status !== "done").slice(0, CARRY_MAX);
 }
 
 function create(con: Database, b: Dict, me: Person, t: number): Reply {
@@ -159,7 +140,11 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
     if (b.team_id !== null && (typeof b.team_id !== "number" || !teamName(con, b.team_id))) return err(404, "Team not found");
     team = b.team_id;
   }
+  if (!sees(me, team)) return err(403, "You can only start a retro for a team you can see");
   if (!name) return err(400, "Name the retro");
+  if ((con.query("SELECT COUNT(*) n FROM retros WHERE created_by=? AND finished IS NULL").get(me.id) as { n: number }).n >= OPEN_MAX) {
+    return err(409, `You have ${OPEN_MAX} open retros; finish one first`);
+  }
   const id = newId();
   const data = { by_name: display(me), cols: COLS.map(([cid, n]) => ({ id: cid, name: n })), hidden: b.hidden !== false, revealed: false, ends: null,
     cards: [], carried: lastActions(con, team) };
@@ -169,118 +154,16 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
   touch(nb, me, t);
   return [view(con, nb, me, t), 201];
 }
-
-/** Make the action card a task under the feature, through the normal plan save. */
-function toTask(con: Database, user: string, b: Board, c: Card, body: Dict): Reply | null {
-  if (c.col !== "actions") return err(400, "Only an action can become a task");
-  if (c.task && taskNow(con, c.task)) return err(409, "That action is already a task");
-  const r = typeof body.plan === "string" ? planById(con, body.plan) : null;
-  if (!r) return err(404, "Plan not found");
-  const data = loads(r.data) as Dict, items = get(data, "items", []) as Dict[];
-  const feat = items.find(x => isDict(x) && x.id === body.feature && x.type === "feat");
-  if (!feat) return err(404, "Feature not found in that plan");
-  const owner = body.owner === undefined ? c.owner : txt(body.owner, 80);
-  const item = "retro-" + newId();
-  items.push({ id: item, type: "task", parent: feat.id, name: head(c.text, 200), owner, status: "todo", deps: [],
-    notes: `From the retro "${b.name}" (Retrospectives).` });
-  data.items = items;
-  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`);
-  c.task = { plan: r.id, plan_name: r.name, item, feature: txt(feat.name, 200) };
-  c.owner = owner;
-  return null;
-}
-/** Take the task back out of its plan (Undo), with any links to it. */
-function untask(con: Database, user: string, b: Board, c: Card): Reply | null {
-  if (!c.task) return err(409, "That action isn't a task");
-  const r = planById(con, c.task.plan);
-  if (r) {
-    const data = loads(r.data) as Dict, items = (get(data, "items", []) as Dict[]);
-    if (items.some(x => isDict(x) && x.id === c.task!.item)) {
-      data.items = items.filter(x => !isDict(x) || x.id !== c.task!.item).map(x => isDict(x) && Array.isArray(x.deps)
-        ? { ...x, deps: x.deps.filter(d => !isDict(d) || d.id !== c.task!.item) } : x);
-      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`);
-    }
-  }
-  c.task = null;
-  return null;
-}
-
-/** The root of a card's group: the card it was dropped onto, or itself. */
-const rootOf = (b: Board, c: Card) => (c.group ? b.cards.find(x => x.id === c.group) ?? c : c);
-
-function cardAct(con: Database, user: string, b: Board, me: Person, method: string, rest: string[], body: Dict): Reply | null {
-  const c = b.cards.find(x => x.id === rest[0]);
-  if (!c) return err(404, "Card not found");
-  const act = rest.slice(1).join("/");
-  const hiddenToMe = b.hidden && !b.revealed && c.by !== me.id;
-  if (act === "" && method === "PATCH") {
-    if (body.text !== undefined) {
-      if (c.by !== me.id) return err(403, "Only who wrote a card can change its words");
-      const text = txt(body.text, 500);
-      if (!text) return err(400, "A card needs some words");
-      c.text = text;
-    }
-    if (body.owner !== undefined) {
-      if (c.col !== "actions") return err(400, "Only an action has an owner");
-      c.owner = txt(body.owner, 80);
-    }
-    if (body.col !== undefined) {
-      if (!COLS.some(([id]) => id === body.col)) return err(400, `col must be one of ${COLS.map(x => x[0]).join(", ")}`);
-      c.col = body.col as ColId;
-      c.group = null;
-      for (const k of b.cards) if (k.group === c.id) k.col = c.col;
-    }
-    return null;
-  }
-  if (act === "" && method === "DELETE") {
-    if (c.by !== me.id && b.by !== me.id && me.role !== "admin") return err(403, "Only who wrote a card or the facilitator can remove it");
-    b.cards = b.cards.filter(x => x.id !== c.id);
-    for (const k of b.cards) if (k.group === c.id) k.group = null;
-    return null;
-  }
-  if (method !== "POST" && !(act === "task" && method === "DELETE")) return err(404, "Unknown endpoint");
-  if (act === "vote") {
-    if (typeof body.on !== "boolean") return err(400, "on must be true or false");
-    if (hiddenToMe) return err(409, "Reveal the cards first");
-    if (body.on) {
-      if (DOTS - b.cards.reduce((n, k) => n + k.votes.filter(v => v === me.id).length, 0) <= 0) return err(409, `You've used all ${DOTS} dots`);
-      c.votes.push(me.id);
-    } else {
-      const i = c.votes.indexOf(me.id);
-      if (i < 0) return err(409, "You have no dot on that card");
-      c.votes.splice(i, 1);
-    }
-    return null;
-  }
-  if (act === "group") {
-    if (hiddenToMe) return err(409, "Reveal the cards before grouping them");
-    if (body.into === null) { c.group = null; return null }
-    const into = b.cards.find(x => x.id === body.into);
-    if (!into) return err(404, "Card not found");
-    const root = rootOf(b, into);
-    if (root.id === c.id) return err(400, "A card can't go into its own group");
-    if (b.hidden && !b.revealed && root.by !== me.id) return err(409, "Reveal the cards before grouping them");
-    // The card's own group comes along.
-    for (const k of b.cards) if (k.group === c.id) k.group = root.id;
-    c.group = root.id;
-    c.col = root.col;
-    for (const k of b.cards) if (k.group === root.id) k.col = root.col;
-    return null;
-  }
-  if (act === "task" && method === "POST") return hiddenToMe ? err(409, "Reveal the cards first") : toTask(con, user, b, c, body);
-  if (act === "task" && method === "DELETE") return untask(con, user, b, c);
-  return err(404, "Unknown endpoint");
-}
-
 /** /api/retros…: null for other paths. The caller has checked the module is on. */
 export function routeRetros(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (p[0] !== "retros") return null;
   if (!me) return err(404, "Retrospectives need a sign-in proxy (--trust-user-header)");
   const t = now();
-  if (p.length === 1 && method === "GET") return [listJson(con, q.get("team"), t), 200];
+  if (p.length === 1 && method === "GET") return [listJson(con, me, q.get("team"), t), 200];
   if (p.length === 1 && method === "POST") return create(con, b, me, t);
   const bd = load(con, p[1] ?? "");
-  if (!bd) return err(404, "Retro not found");
+  // Someone who can't see the team gets what a wrong link gets, invite link included.
+  if (!bd || !sees(me, bd.team_id)) return err(404, "Retro not found");
   const act = p.slice(2).join("/");
   if (act === "" && method === "GET") {
     touch(bd, me, t);
@@ -298,7 +181,8 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
   const fac = bd.by === me.id || me.role === "admin";
   const done = (): Reply => { store(con, bd); return [view(con, bd, me, t), 200] };
   if (act === "cards" && method === "POST") {
-    if (!COLS.some(([id]) => id === b.col)) return err(400, `col must be one of ${COLS.map(x => x[0]).join(", ")}`);
+    const bad = colArg(b.col);
+    if (bad) return bad;
     const text = txt(b.text, 500);
     if (!text) return err(400, "A card needs some words");
     if (bd.cards.length >= MAX_CARDS) return err(409, `A retro holds up to ${MAX_CARDS} cards`);

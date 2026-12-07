@@ -66,12 +66,12 @@ function Hero() {
   }, [calOn, team]);
   // Newest first: the sprint just ended is the one a retro is usually for.
   const sprints = calOn && sp?.team_id === team ? [...sp.sprints].reverse() : [];
-  const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [busy, setBusy] = useState(false);
+  const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [who, setWho] = useState('team'), [busy, setBusy] = useState(false);
   const create = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    newRetro(sprint !== 'name' ? { sprint_id: Number(sprint) } : { name: name.trim() || defaultName() })
+    newRetro(sprint !== 'name' ? { sprint_id: Number(sprint) } : { name: name.trim() || defaultName(), team_id: team !== null && who === 'team' ? team : null })
       .then(() => toast('Retro started. Copy the link to bring people in.'), (x: Error) => toast('Couldn\'t start the retro: ' + x.message)).finally(() => setBusy(false));
   };
   return <section className="pk-hero" aria-labelledby="rt-hero-h">
@@ -80,6 +80,9 @@ function Hero() {
     <form className="pk-start" onSubmit={create}>
       {sprints.length ? <Select id="rt-sprint" aria-label="Sprint" value={sprint} onChange={setSprint}
         options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: s.name }))]} /> : null}
+      {/* A team's retro is for whoever can see the team; one for anyone signed in has no team. */}
+      {sprint === 'name' && team !== null ? <Select id="rt-team" aria-label="Who can see it" value={who} onChange={setWho}
+        options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /> : null}
       {sprint !== 'name' ? null : <input id="rt-name" aria-label="Retro name (optional)" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} />}
       <button className="btn pri lg" id="rt-new" type="submit" disabled={busy}><Ico n="plus" />Start retro</button>
     </form>

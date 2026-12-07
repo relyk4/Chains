@@ -895,10 +895,10 @@ try {
     ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8,13', 'an archived session opens read-only with its final estimates');
     P.close(); Q.close()}
 
-  // Retrospectives (#329): Mo starts a board, Nia joins from the list; Nia's card is hidden from Mo until Mo reveals;
-  // Mo turns Nia's action into a task on a plan, Undo takes it back out; a finished board is read-only
+  // Retrospectives (#329): Mo starts a board for his team, Sam (on it too) joins from the list; Sam's card is hidden from Mo until Mo reveals;
+  // Mo turns Sam's action into a task on a plan, Undo takes it back out; a finished board is read-only
   {const pl = await api(MO, 'POST', 'plans', {name: 'Retro plan', data: {title: 'Retro plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}]}});
-    const P = await page(MO, html), Q = await page(NIA, html);
+    const P = await page(MO, html), Q = await page(SAM, html);
     ok(P.$('#pk-btn').compareDocumentPosition(P.$('#rt-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Retrospectives button sits under Scrum poker\'s');
     P.$('#rt-btn').click(); await settle();
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
@@ -906,12 +906,12 @@ try {
     P.$('#rt-new').click(); await until(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well · 0,To improve · 0,Actions · 0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
-    Q.$('#rt-btn').click(); await until(() => Q.$('#rt-boards [data-join]'), 'the board in Nia\'s list');
-    Q.$('#rt-boards [data-join]').click(); await until(() => Q.$('#rt-ttl'), 'Nia on the board');
-    await until(() => P.$('#rt-here')?.getAttribute('aria-label') === 'Live, 2 here', 'Nia here, on Mo\'s page');
+    Q.$('#rt-btn').click(); await until(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
+    Q.$('#rt-boards [data-join]').click(); await until(() => Q.$('#rt-ttl'), 'Sam on the board');
+    await until(() => P.$('#rt-here')?.getAttribute('aria-label') === 'Live, 2 here', 'Sam here, on Mo\'s page');
     Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook'); Q.$('[data-col="actions"] .rt-add button').click();
-    await until(() => Q.$$('[data-col="actions"] .rt-card').length === 1, 'Nia\'s card');
-    await until(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Nia\'s card on Mo\'s page');
+    await until(() => Q.$$('[data-col="actions"] .rt-card').length === 1, 'Sam\'s card');
+    await until(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
     P.$('#rt-reveal').click();
     await until(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
