@@ -170,7 +170,7 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
     out.push(o);
     if (out.length === MAX_DEC) break;
   }
-  for (const o of out) if (o.supersededBy && (o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
+  for (const o of out) if (o.supersededBy && (o.status !== 'superseded' || o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
   return out;
 }
 

@@ -31,7 +31,9 @@ export function checkPlan(d: unknown): Dict {
   for (const r of get(d, "releases", []) as unknown[]) {
     if (!isDict(r) || !scalar(get(r, "id"))) throw new BadValue("Each release must be an object with an id");
   }
-  for (const x of get(d, "decisions", []) as unknown[]) {
+  const decs = get(d, "decisions", []) as unknown[];
+  if (decs.length > 1000) throw new BadValue("A plan can hold at most 1000 decisions");
+  for (const x of decs) {
     const id = isDict(x) ? get(x, "id") : null;
     if (!((typeof id === "string" && id) || typeof id === "number")) throw new BadValue("Each decision must be an object with an id");
   }

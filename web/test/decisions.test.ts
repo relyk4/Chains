@@ -34,8 +34,8 @@ describe('norm() decisions', () => {
   });
 
   test('links only to items the plan holds; duplicates go; replacement must be another decision', () => {
-    const S = norm({ items, decisions: [dec({ items: ['t1', 't1', 'gone', 'toString'] }), dec({ id: 'd2', supersededBy: 'd2' }), dec({ id: 'd3', supersededBy: 'nope' }), dec({ id: 'd4', supersededBy: 'd1' }), dec()] })!;
-    expect(S.decisions!.map(d => [d.id, d.items, d.supersededBy])).toEqual([['d1', ['t1'], undefined], ['d2', ['t1'], undefined], ['d3', ['t1'], undefined], ['d4', ['t1'], 'd1']]);
+    const S = norm({ items, decisions: [dec({ items: ['t1', 't1', 'gone', 'toString'] }), dec({ id: 'd2', status: 'superseded', supersededBy: 'd2' }), dec({ id: 'd3', status: 'superseded', supersededBy: 'nope' }), dec({ id: 'd4', status: 'superseded', supersededBy: 'd1' }), dec({ id: 'd5', supersededBy: 'd1' }), dec()] })!;
+    expect(S.decisions!.map(d => [d.id, d.items, d.supersededBy])).toEqual([['d1', ['t1'], undefined], ['d2', ['t1'], undefined], ['d3', ['t1'], undefined], ['d4', ['t1'], 'd1'], ['d5', ['t1'], undefined]]);
   });
 
   test('text is capped', () => {

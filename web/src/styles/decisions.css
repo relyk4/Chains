@@ -4,8 +4,10 @@
 .rail-dec{display:flex;flex-direction:column;margin-top:var(--s2)}
 .dec-h{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold);white-space:nowrap}
 .dec-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dec-body{flex:1;display:grid;grid-template-columns:var(--dec-list) minmax(0,1fr);min-height:0}
-.dec-list{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
+/* The page is one screen tall, so the list and the panel each scroll on their own. */
+.decs{height:100vh;height:100dvh;overflow:hidden}
+.dec-body{flex:1;display:grid;grid-template-columns:var(--dec-list) minmax(0,1fr);min-height:0;overflow:hidden}
+.dec-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
 .dec-only{display:flex}
 .dec-only>button{flex:1;padding-inline:var(--s2)}
 .dec-ul{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
@@ -18,7 +20,7 @@
 .chip.dec-st{font-size:var(--t-sm);font-style:normal}
 .chip.dec-st.decided{color:var(--ok);border-color:var(--ok)}
 .chip.dec-st.superseded{color:var(--mute);border-color:var(--line);text-decoration:line-through}
-.dec-pane{width:100%;max-width:var(--dec-pane);padding:var(--s4) var(--s6) var(--s7);overflow:auto}
+.dec-pane{width:100%;max-width:var(--dec-pane);min-height:0;padding:var(--s4) var(--s6) var(--s7);overflow:auto}
 .dec-pane .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2)}
 .dec-pane textarea{min-height:var(--dec-text-h)}
 .dec-ph{display:flex;align-items:center;gap:var(--s2)}

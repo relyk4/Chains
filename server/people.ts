@@ -167,7 +167,8 @@ export function planTeamArg(con: Database, v: unknown, me: Person | null, from: 
 export function routePeople(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
   if (!["me", "people", "teams", "team"].includes(p[0] ?? "")) return null;
   if (p[0] === "me" && p.length === 1 && method === "GET") {
-    if (!me) return [{ signin: false, person: null, team: null }, 200];
+    // locked: modules --modules-off turns off, which apply to plan data without a sign-in too (the Decision log, #330).
+    if (!me) return [{ signin: false, person: null, team: null, locked: [...CFG.modules_off] }, 200];
     const t = me.team_id === null ? null : teamById(con, me.team_id);
     return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin", modules: modulesJson(con) }, 200];
   }

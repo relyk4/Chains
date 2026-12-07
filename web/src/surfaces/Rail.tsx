@@ -21,6 +21,7 @@ import { NO_TEAM } from './People';
 import { CalendarButton } from './Calendar';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { PokerButton } from './Poker';
+import { RetroButton } from './Retro';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
 function CalendarEntry() {
@@ -38,6 +39,11 @@ function DecisionsEntry() {
 function PokerEntry() {
   const pkOn = moduleOn(people.use(), 'poker'), pk = useStore(s => s.v.poker), setOn = useSettingsRoute() !== null, on = pk && !setOn;
   return pkOn ? <PokerButton on={on} /> : null;
+}
+/** The Retrospectives button, under Scrum poker's: behind a sign-in only and while its module is on (#329). */
+function RetroEntry() {
+  const rtOn = moduleOn(people.use(), 'retros'), rt = useStore(s => s.v.retro), setOn = useSettingsRoute() !== null;
+  return rtOn ? <RetroButton on={rt && !setOn} /> : null;
 }
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
@@ -62,13 +68,13 @@ function NoTeam() {
 }
 
 function Plans() {
-  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker);
+  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker || s.v.retro);
   const myTeam = people.use()?.me.team_id ?? null, setOn = useSettingsRoute() !== null;
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
-  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, decisions: false }) };
+  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, decisions: false }) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
   const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && !calOn && !setOn} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.id) } }}
@@ -139,11 +145,12 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <DecisionsEntry />
     {/* Rail footer: you and this app, not the open plan (decision 34). Pinned to the bottom of the rail. */}
     <NoTeam />
-    {/* The Calendar and Scrum poker buttons leave Settings, even when that is what Settings was opened from. */}
-    <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pk-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
+    {/* The Calendar, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}
+    <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
       <CalendarEntry />
       <PokerEntry />
+      <RetroEntry />
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>

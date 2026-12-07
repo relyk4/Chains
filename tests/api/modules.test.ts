@@ -6,6 +6,7 @@ import { ADA, demoServer, inOrder, MO, PAT, removeDir, request, runServer, start
 const CAL = { id: "calendar", name: "Calendar", description: expect.any(String), options: [
   { id: "half_day_pto", name: "Allow half-day PTO", on: false }, { id: "owner_out", name: "Flag tasks whose owner is out", on: true }] };
 const POKER = { id: "poker", name: "Scrum poker", description: expect.any(String), options: [], on: true, locked: false };
+const RETROS = { id: "retros", name: "Retrospectives", description: expect.any(String), options: [], on: true, locked: false };
 const DEC = { id: "decisions", name: "Decision log", description: expect.any(String), options: [], on: true, locked: false };
 
 describe("ModulesTest", () => {
@@ -14,8 +15,8 @@ describe("ModulesTest", () => {
 
   inOrder({
     async test_1_on_by_default_for_everyone() {
-      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, DEC]);
-      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, DEC]);
+      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, DEC]);
+      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, DEC]);
       ooo = await as(MO, "POST", "/api/ooo", { start: "2030-02-04", end: "2030-02-08", note: "Trip" });
     },
 
@@ -60,10 +61,25 @@ describe("ModulesTest", () => {
     const srv = await startServer(tmp, ["--demo-users"], { PLANNER_MODULES_OFF: "Calendar" });
     try {
       const h = { "X-Demo-User": ADA };
-      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, DEC]);
+      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, DEC]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: true }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: false }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect((await request(srv.port, "GET", "/api/ooo", undefined, h))[0]).toBe(404);
+    } finally {
+      await stopServer(srv);
+      removeDir(tmp);
+    }
+  });
+
+  test("modules_off_locks_the_decision_log_without_a_sign_in", async () => {
+    const tmp = tempDir();
+    const srv = await startServer(tmp, [], { PLANNER_MODULES_OFF: "decisions" });
+    try {
+      expect((await request(srv.port, "GET", "/api/me"))[1]).toEqual({ signin: false, person: null, team: null, locked: ["decisions"] });
+      const decisions = [{ id: "d1", title: "Use the feed", date: "", by: "", decision: "", why: "A bespoke extract costs more", options: "", status: "decided", items: [] }];
+      const [, p] = await request(srv.port, "POST", "/api/plans", { name: "Locked", data: { title: "Locked", items: [], decisions } });
+      expect((await request(srv.port, "GET", "/api/search?q=bespoke"))[1].items_total).toBe(0);
+      expect((await request(srv.port, "GET", `/api/plans/${p.id}`))[1].data.decisions).toEqual(decisions);
     } finally {
       await stopServer(srv);
       removeDir(tmp);

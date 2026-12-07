@@ -52,7 +52,7 @@ export function CalendarButton({ on }: { on: boolean }) {
   const soon = cal ? outLines(cal.out_soon, cal.today) : [];
   const full = cal ? <>{tip}<span className="cal-tip-out" id="cal-tip-out">{soon.length ? soon.map(l => <span key={l.key} className="cal-tip-out">{l.text}</span>) : EMPTY}</span></> : tip;
   return <Tip tip={full} side="right"><button className={'rli rail-cal' + (on ? ' on' : '')} id="cal-btn" aria-current={on ? 'page' : undefined} aria-label={`Calendar, ${tip}`}
-    onClick={() => setView({ calendar: true, poker: false, decisions: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false })}>
+    onClick={() => setView({ calendar: true, poker: false, retro: false, decisions: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false })}>
     <Ico n="calendar" /><span className="rln">Calendar</span><span className="rlt">{n ? `${n} out` : ''}{flags ? <span className="cal-badge" id="cal-flags">{flags}</span> : null}</span>
   </button></Tip>;
 }

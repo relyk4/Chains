@@ -18,18 +18,19 @@ export const delAsk = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.decisions && !inSettings() };
+const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && !s.v.decisions && !inSettings() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
   const v = store.get().v;
-  setView({ view, calendar: false, poker: false, decisions: false, relPage: view === 'rel' ? null : v.relPage });
+  setView({ view, calendar: false, poker: false, retro: false, decisions: false, relPage: view === 'rel' ? null : v.relPage });
   if (view === 'grid') requestAnimationFrame(() => document.getElementById('gridv')?.focus({ preventScroll: true }));
 }
 /** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
 const press = (id: string) => { const b = document.getElementById(id); if (b) b.click(); return !!b };
 export const goCalendar = () => press('cal-btn');
 export const goPoker = () => press('pk-btn');
+export const goRetros = () => press('rt-btn');
 export const goSettings = () => openSettings();
 
 export function newTask() {
@@ -99,6 +100,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-rel', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
   { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
+  { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
   { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
   { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },

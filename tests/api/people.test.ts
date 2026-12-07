@@ -148,7 +148,7 @@ describe("PeopleOffTest", () => {
     const srv = await startServer(tmp);
     try {
       const [, me] = await request(srv.port, "GET", "/api/me");
-      expect(me).toEqual({ signin: false, person: null, team: null });
+      expect(me).toEqual({ signin: false, person: null, team: null, locked: [] });
       for (const [method, path] of [["GET", "/api/people"], ["GET", "/api/teams"], ["POST", "/api/teams"], ["PATCH", "/api/people/1"]]) {
         const [code] = await request(srv.port, method!, path!, method === "GET" ? undefined : { name: "x" });
         expect([path, code]).toEqual([path, 404]);

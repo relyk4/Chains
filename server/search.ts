@@ -11,6 +11,7 @@ import { BY_NAME, display } from "./people";
 import { listedFilter } from "./groups";
 import { err, type Reply } from "./routes";
 import { moduleOn } from "./modules";
+import { CFG } from "./config";
 
 const low = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).toLowerCase() : "");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -59,8 +60,8 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
   const live = new Set(rows.map(r => r.id));
   for (const id of prepared.keys()) if (!live.has(id)) prepared.delete(id);
   const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
-  // Without a sign-in modules don't apply, so the Decision log is on.
-  const decOn = !me || moduleOn(con, "decisions");
+  // Without a sign-in only the server's lock (--modules-off) turns the Decision log off.
+  const decOn = me ? moduleOn(con, "decisions") : !CFG.modules_off.has("decisions");
   for (const r of rows) {
     const pn = r.name.toLowerCase();
     if (!itemOnly && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });
