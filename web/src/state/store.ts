@@ -190,7 +190,7 @@ export function setTags(on: boolean) { LS.set(K.tags, on ? '1' : ''); setView({ 
 /** New owner-out data (#200): flags and the filter follow, with nothing saved. */
 export function setOwnerOut(d: OwnerOutData | null) { set({ ownerOut: d, ...computeAll(state.plan.S, state.v, d) }) }
 /** New People & teams lists (#333): the team and My work filters follow, with nothing saved. */
-export function setWho(w: Who | null) { set({ who: w, ...computeAll(state.plan.S, state.v, state.ownerOut, undefined, false, w) }) }
+export function setWho(w: Who | null) { set({ who: w, ...computeAll(state.plan.S, state.v, state.ownerOut, state.plan, false, w) }) }
 /** The filter's Show all: every part off, Close up empty steps kept. */
 export function clearFlt() { setFlt({ hide: [], compact: state.v.flt.compact }) }
 export function setFlt(flt: Flt) { if (state.cur) LS.set(K.flt(state.cur.id), JSON.stringify(flt)); setView({ flt }) }

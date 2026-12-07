@@ -15,4 +15,4 @@ async function load() {
   const pick = ({ id, name, login, team_id }: WhoP): WhoP => ({ id, name, login, team_id });
   setWho({ people: all.map(pick), me: pick(p.me) });
 }
-people.subscribe(() => { load().catch((e: Error) => toast('Couldn\'t load People & teams for the filter: ' + e.message)) });
+people.subscribe(() => { load().catch((e: Error) => { setWho(null); toast('Couldn\'t load People & teams for the filter: ' + e.message) }) });

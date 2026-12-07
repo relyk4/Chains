@@ -1,5 +1,6 @@
 // The filter's people part (#333): My work, owners and teams. In the toolbar's Filter menu and in the Grid's Default
 // view, which share the status filter (decision 101).
+import { ownKey } from '../model/compute';
 import type { Computed, Flt } from '../model/types';
 import { useStore } from '../state/hooks';
 import { setFlt } from '../state/store';
@@ -7,26 +8,33 @@ import { people } from '../state/team';
 import { CheckRow } from '../ui/controls';
 import { Select } from '../ui/fields';
 
-const tog = <T,>(a: readonly T[] | undefined, x: T, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
+const tog = (a: readonly number[] | undefined, x: number, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
 /** The filter without the parts that are off, so a saved filter stays small. */
 const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {} });
 
 export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
   const who = useStore(s => s.who), teams = people.use()?.teams;
-  const oc = new Map<string, number>(); C.order.forEach(t => { const o = t.owner.trim(); oc.set(o, (oc.get(o) || 0) + 1) });
-  const owners = [...oc.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  // Owners as the filter matches them (ownKey), each shown as first written; saved ones gone from the plan stay, at 0,
+  // so they can be unticked.
+  const oc = new Map<string, number>(), nm = new Map<string, string>();
+  C.order.forEach(t => { const k = ownKey(t.owner); oc.set(k, (oc.get(k) || 0) + 1); if (!nm.has(k)) nm.set(k, t.owner.trim()) });
+  for (const o of flt.owners ?? []) if (!nm.has(ownKey(o))) nm.set(ownKey(o), o.trim());
+  const owners = [...nm.values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const picked = new Set((flt.owners ?? []).map(ownKey)), has = (o: string) => picked.has(ownKey(o));
+  const untick = (o: string) => (flt.owners ?? []).filter(x => ownKey(x) !== ownKey(o));
+  const mine = typeof flt.mine === 'string' ? flt.mine : '', mineOpts = mine && !owners.some(o => ownKey(o) === ownKey(mine)) ? [...owners, mine] : owners;
   const tc = new Map<number, number>(); if (who) for (const p of who.people) if (p.team_id !== null) tc.set(p.team_id, (tc.get(p.team_id) || 0) + 1);
   const ts = (teams ?? []).filter(t => tc.has(t.id));
   return <>
     <p className="fh">My work</p>
     {who
       ? <CheckRow cls="fo" data-fw="mine" checked={flt.mine === true} onChange={on => put({ ...flt, mine: on ? true : undefined })} inner={<span className="fl1">{`Only ${who.me.name}'s work`}</span>} />
-      : <label className="field fw-pick">Only the work of<Select id="flt-mine" value={typeof flt.mine === 'string' ? flt.mine : ''} onChange={v => put({ ...flt, mine: v || undefined })}
-        options={[{ v: '', l: 'Everyone' }, ...owners.map(o => ({ v: o, l: o }))]} /></label>}
+      : <label className="field fw-pick">Only the work of<Select id="flt-mine" value={mineOpts.find(o => ownKey(o) === ownKey(mine)) ?? ''} onChange={v => put({ ...flt, mine: v || undefined })}
+        options={[{ v: '', l: 'Everyone' }, ...mineOpts.map(o => ({ v: o, l: o }))]} /></label>}
     <p className="fn">My work also shows what that work waits on: the items linked before it.</p>
     {owners.length ? <><p className="fh">Owner</p>
-      {[...owners, ''].map(o => <CheckRow key={o || '-'} cls="fo" data-fo={o} checked={!!flt.owners?.includes(o)} onChange={on => put({ ...flt, owners: tog(flt.owners, o, on) })}
-        inner={<><span className="fl1">{o || 'No owner'}</span><span className="fc">{oc.get(o) || 0}</span></>} />)}</> : null}
+      {[...owners, ''].map(o => <CheckRow key={o || '-'} cls="fo" data-fo={o} checked={has(o)} onChange={on => put({ ...flt, owners: on ? [...untick(o), o] : untick(o) })}
+        inner={<><span className="fl1">{o || 'No owner'}</span><span className="fc">{oc.get(ownKey(o)) || 0}</span></>} />)}</> : null}
     {ts.length ? <><p className="fh">Team</p>
       {ts.map(t => <CheckRow key={t.id} cls="fo" data-ft={t.id} checked={!!flt.teams?.includes(t.id)} onChange={on => put({ ...flt, teams: tog(flt.teams, t.id, on) })} inner={<span className="fl1">{t.name}</span>} />)}</> : null}
   </>;

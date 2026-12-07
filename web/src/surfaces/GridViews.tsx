@@ -89,12 +89,12 @@ function Filter({ V }: { V: GridView }) {
   const list = (k: ArrK) => <><p className="fh">{F_NAMES[k]}</p>{opts[k].map(([x, l]) => <CheckRow key={x || '-'} cls="fo" data-gvf={`${k}:${x}`} checked={has(k, x)} onChange={on => tog(f, k, x, on)} inner={<span className="fl1">{l}</span>} />)}</>;
   return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">{n ? `Filter (${n})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
     <label className="field gvf-q">Name, key or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
-    {/* The toolbar's filter knows only task states, so in Default it is the one Status list. */}
+    {/* In Default the toolbar's filter is the one Status and Owner list (decision 107). */}
     {def ? <StatusFilter /> : list('status')}{list('type')}
     <p className="fh">Due</p>
     {DUES.map(([k, l]) => <CheckRow key={k} cls="fo" data-gvf={'due:' + k} checked={f.due === k} onChange={on => setF('due', on ? k : undefined)} inner={<span className="fl1">{l}</span>} />)}
     {f.due === 'range' ? <div className="gvf-dates"><DateField id="gvf-from" label="From" value={f.from || ''} max={f.to || undefined} onChange={d => setF('from', d || undefined)} /><DateField id="gvf-to" label="To" value={f.to || ''} min={f.from || undefined} onChange={d => setF('to', d || undefined)} /></div> : null}
-    {list('flags')}{list('owner')}{list('rel')}{list('under')}
+    {list('flags')}{def ? null : list('owner')}{list('rel')}{list('under')}
     <p className="fn">Filters combine: a row shows only when it matches every one. They change this Grid view only, not the map, Gantt or Releases.</p>
     <div className="fq"><button className="btn sm" id="gvf-clear" disabled={!n} onClick={() => editGridView(v => { v.filt = {} })}>Clear filters</button></div>
   </Pop>;

@@ -159,8 +159,10 @@ export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
 export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
 const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
 /** Is this item the viewer's for My work: owned by the signed-in person, or by the owner text picked without one? */
+/** Owner text as the Owner filter and My work compare it: trimmed, in any case. */
+export const ownKey = (o: string) => o.trim().toLowerCase();
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
- return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : it.owner.trim().toLowerCase() === mine.trim().toLowerCase();
+ return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : ownKey(it.owner) === ownKey(mine);
 }
 /** My work (#333): the viewer's tasks, milestones and externals, and what they wait on: their predecessors, with a
  * feature or objective as a predecessor standing for its tasks. */
@@ -180,9 +182,9 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  const rx = v.selRel ? C.rel.find(x => x.r.id === v.selRel) : undefined;
  // "Owner out" (#200) keeps only the tasks whose owner is out.
  const oo = f.owner && v.ooOn ? v.oo ?? new Map<string, string>() : null;
- const ow = f.owners?.length ? new Set(f.owners) : null, tm = f.teams?.length && who ? new Set(f.teams) : null;
+ const ow = f.owners?.length ? new Set(f.owners.map(ownKey)) : null, tm = f.teams?.length && who ? new Set(f.teams) : null;
  const mn = f.mine !== undefined && mineOn(f, who) ? mineSet(C, f.mine, who) : null;
- const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(t.owner.trim())) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id));
+ const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id));
  for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
  for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) || n.id === sel) s.add(n.id);
  // A group stays visible while any task or placed milestone/external under it is.

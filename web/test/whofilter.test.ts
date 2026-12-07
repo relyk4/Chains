@@ -24,8 +24,9 @@ const shown = (flt: Partial<Flt>, who: Who | null = WHO) => {
 };
 
 describe('owner and team filters', () => {
-  test('owners keep their tasks; the empty owner is the tasks with none', () => {
+  test('owners keep their tasks, trimmed and in any case; the empty owner is the tasks with none', () => {
     expect(shown({ owners: ['Alex Kim', ''] })).toEqual(['a', 'c']);
+    expect(shown({ owners: [' alex kim'] })).toEqual(['a']);
   });
   test('teams keep the tasks whose owner is in them, matched by name or sign-in id', () => {
     expect(shown({ teams: [7] })).toEqual(['a', 'd']);
