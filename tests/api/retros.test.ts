@@ -12,7 +12,7 @@ describe("RetrosTest", () => {
 
   inOrder({
     async test_1_create_from_a_sprint_or_a_name() {
-      expect(await as(MO, "GET", "/api/retros")).toEqual({ live: 0, boards: [], finished: [] });
+      expect(await as(MO, "GET", "/api/retros")).toEqual({ live: 0, boards: [], finished: [], archived: [] });
       expect(await call(MO, "POST", "/api/retros", { name: " " })).toEqual([400, { error: "Name the retro" }]);
       expect(await call(MO, "POST", "/api/retros", { sprint_id: 99999 })).toEqual([404, { error: "Sprint not found" }]);
       const sprints = (await as(MO, "GET", "/api/sprints"));
@@ -83,6 +83,74 @@ describe("RetrosTest", () => {
       expect(r.ends_in).toBeNull();
     },
 
+    async test_3a_dislikes_and_taking_votes_back() {
+      const [a, b] = r.cards.map((c: Json) => c.id);
+      expect(r).toMatchObject({ downs: 3, downs_left: 3 });
+      expect(await call(PAT, "POST", url(`/cards/${b}/vote`), { on: true, down: "yes" })).toEqual([400, { error: "down must be true or false" }]);
+      expect(await call(PAT, "POST", url(`/cards/${b}/vote`), { on: false, down: true })).toEqual([409, { error: "You have no dislike on that card" }]);
+      for (let i = 0; i < 3; i++) r = await as(PAT, "POST", url(`/cards/${b}/vote`), { on: true, down: true });
+      // Dislikes are their own allowance: Pat's last dot is still there.
+      expect([r.cards[1].downs, r.cards[1].downed, r.downs_left, r.dots_left]).toEqual([3, 3, 0, 1]);
+      expect(await call(PAT, "POST", url(`/cards/${a}/vote`), { on: true, down: true })).toEqual([409, { error: "You've used all 3 dislikes" }]);
+      r = await as(PAT, "POST", url(`/cards/${b}/vote`), { on: false, down: true });
+      expect([r.cards[1].downs, r.downs_left, r.cards[0].votes]).toEqual([2, 1, 4]);
+      // Someone else sees the count, not as theirs.
+      expect((await as(MO, "GET", url())).cards[1]).toMatchObject({ downs: 2, downed: 0 });
+    },
+
+    async test_3b_the_facilitator_shapes_the_columns() {
+      for (const [m, path, body] of [["POST", "/columns", { name: "Kudos" }], ["PUT", "/columns/well", { index: 1 }], ["DELETE", "/columns/well", {}]] as const) {
+        expect(await call(SAM, m, url(path), body)).toEqual([403, { error: "Only the facilitator can do that" }]);
+      }
+      expect(await call(MO, "POST", url("/columns"), { name: "" })).toEqual([400, { error: "Name the column" }]);
+      r = await as(MO, "POST", url("/columns"), { name: "Kudos" });
+      const k = r.columns.at(-1).id;
+      expect(r.columns.map((c: Json) => c.name)).toEqual(["Keep", "To improve", "Actions", "Kudos"]);
+      expect(await call(MO, "PUT", url(`/columns/${k}`), { index: 9 })).toEqual([400, { error: "index must be a whole number from 0 to 3" }]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { index: 0, name: "Thanks" });
+      expect(r.columns.map((c: Json) => c.name)).toEqual(["Thanks", "Keep", "To improve", "Actions"]);
+      // A card goes in the new column, then goes with it.
+      r = await as(SAM, "POST", url("/cards"), { col: k, text: "Thanks Pat" });
+      const n = r.cards.length;
+      expect(await call(MO, "DELETE", url("/columns/actions"))).toEqual([409, { error: "The Actions column stays: its cards become tasks" }]);
+      r = await as(MO, "DELETE", url(`/columns/${k}`));
+      expect([r.columns.length, r.cards.length]).toEqual([3, n - 1]);
+      expect(await call(MO, "DELETE", url(`/columns/${k}`))).toEqual([404, { error: "Column not found" }]);
+    },
+
+    async test_3c_comments() {
+      const a = r.cards[0].id;
+      expect(await call(SAM, "POST", url(`/cards/${a}/comments`), { text: " " })).toEqual([400, { error: "A comment needs some words" }]);
+      r = await as(SAM, "POST", url(`/cards/${a}/comments`), { text: "Agreed" });
+      r = await as(PAT, "POST", url(`/cards/${a}/comments`), { text: "x".repeat(600) });
+      const [s, p] = r.cards[0].comments;
+      expect(s).toMatchObject({ text: "Agreed", mine: false, can_delete: false, at: expect.any(Number) });
+      expect(s.by_name).toStartWith("Sam");
+      expect([p.text.length, p.mine, p.can_delete]).toEqual([500, true, true]);
+      expect((await as(MO, "GET", url())).cards[0].comments.map((c: Json) => c.can_delete)).toEqual([true, true]);
+      expect(await call(PAT, "DELETE", url(`/cards/${a}/comments/${s.id}`))).toEqual([403, { error: "Only who wrote a comment or the facilitator can delete it" }]);
+      r = await as(PAT, "DELETE", url(`/cards/${a}/comments/${p.id}`));
+      r = await as(MO, "DELETE", url(`/cards/${a}/comments/${s.id}`));
+      expect(r.cards[0].comments).toEqual([]);
+      for (let i = 0; i < 50; i++) await as(SAM, "POST", url(`/cards/${a}/comments`), { text: `c${i}` });
+      expect(await call(SAM, "POST", url(`/cards/${a}/comments`), { text: "one more" })).toEqual([409, { error: "A card holds up to 50 comments" }]);
+      r = await as(MO, "GET", url());
+    },
+
+    async test_3d_a_hidden_cards_comments_stay_hidden() {
+      const h = await as(MO, "POST", "/api/retros", { name: "Hidden talk" }), hu = (rest: string) => `/api/retros/${h.id}${rest}`;
+      const c = (await as(SAM, "POST", hu("/cards"), { col: "well", text: "Secret" })).cards[0].id;
+      const cm = (await as(SAM, "POST", hu(`/cards/${c}/comments`), { text: "Only mine" })).cards[0].comments[0];
+      const seen = await as(MO, "GET", hu(""));
+      expect(seen.cards[0]).toMatchObject({ text: null, comments: null });
+      expect(JSON.stringify(seen)).not.toContain("Only mine");
+      expect(await call(MO, "POST", hu(`/cards/${c}/comments`), { text: "peek" })).toEqual([409, { error: "Reveal the cards first" }]);
+      expect(await call(MO, "DELETE", hu(`/cards/${c}/comments/${cm.id}`))).toEqual([404, { error: "Comment not found" }]);
+      expect((await as(MO, "POST", hu("/reveal"))).cards[0].comments.map((x: Json) => x.text)).toEqual(["Only mine"]);
+      await as(MO, "POST", hu("/finish"));
+      await as(MO, "DELETE", hu(""));
+    },
+
     async test_4_an_action_becomes_a_task_and_back() {
       pid = (await as(ADA, "POST", "/api/plans", { name: "P", data: plan() })).id;
       const act = r.cards.find((x: Json) => x.col === "actions").id, well = r.cards[0].id;
@@ -118,10 +186,22 @@ describe("RetrosTest", () => {
         expect(await call(MO, m, url(path), body)).toEqual([409, { error: "This retro is finished; it's read-only" }]);
       }
       const list = await as(MO, "GET", "/api/retros");
-      expect(list.finished[0]).toMatchObject({ id: rid, name: "Sprint 15 retro", cards: 3, actions: 1 });
+      expect(list.finished[0]).toMatchObject({ id: rid, name: "Sprint 15 retro", cards: 3, actions: 1, archived: null });
+      // The facilitator (or an admin) archives a finished retro, and can bring it back.
+      expect(await call(SAM, "POST", url("/archive"), { on: true })).toEqual([403, { error: "Only the facilitator or an admin can archive a retro" }]);
+      expect((await as(MO, "POST", url("/archive"), { on: true })).archived).toEqual(expect.any(Number));
+      const arch = await as(MO, "GET", "/api/retros");
+      expect([arch.finished.some((x: Json) => x.id === rid), arch.archived.map((x: Json) => x.id)]).toEqual([false, [rid]]);
+      expect((await as(ADA, "POST", url("/archive"), { on: false })).archived).toBeNull();
       // Mo's next retro for the same team opens with the open action on top.
       const next = await as(MO, "POST", "/api/retros", { name: "Sprint 16 retro" });
       expect(next.carried.map((c: Json) => [c.text, c.from, c.task?.plan])).toEqual([["Write a runbook", "Sprint 15 retro", pid]]);
+      // Only a finished retro can be deleted, by its facilitator or an admin.
+      expect(await call(MO, "DELETE", `/api/retros/${next.id}`)).toEqual([409, { error: "Finish the retro before deleting it" }]);
+      await as(MO, "POST", `/api/retros/${next.id}/finish`);
+      expect(await call(SAM, "DELETE", `/api/retros/${next.id}`)).toEqual([403, { error: "Only the facilitator or an admin can delete a retro" }]);
+      expect(await as(MO, "DELETE", `/api/retros/${next.id}`)).toEqual({ deleted: next.id });
+      expect(await call(MO, "GET", `/api/retros/${next.id}`)).toEqual([404, { error: "Retro not found" }]);
     },
   }, test);
 
@@ -154,10 +234,13 @@ describe("RetrosTest", () => {
       const c = (await mo("POST", `/api/retros/${id}/cards`, { col: "well", text: "Pairing" })).cards[0].id;
       await mo("POST", `/api/retros/${id}/reveal`);
       await mo("POST", `/api/retros/${id}/cards/${c}/vote`, { on: true });
+      await mo("POST", `/api/retros/${id}/cards/${c}/vote`, { on: true, down: true });
+      await mo("POST", `/api/retros/${id}/cards/${c}/comments`, { text: "Keep it" });
       await mo("POST", `/api/retros/${id}/finish`);
+      await mo("POST", `/api/retros/${id}/archive`, { on: true });
       const td = (await ada("GET", "/api/export")).team_data;
-      expect(td.retros).toEqual([expect.objectContaining({ id, name: "Backed up", team: "Data platform", sprint: null, created_by: MO,
-        cards: [expect.objectContaining({ text: "Pairing", by: MO, votes: [MO] })] })]);
+      expect(td.retros).toEqual([expect.objectContaining({ id, name: "Backed up", team: "Data platform", sprint: null, created_by: MO, archived: expect.any(Number),
+        cards: [expect.objectContaining({ text: "Pairing", by: MO, votes: [MO], downs: [MO], comments: [expect.objectContaining({ text: "Keep it", by: MO })] })] })]);
       const bad = { ...td, retros: [...td.retros, { id: "bad id!", name: "x" }, { ...td.retros[0], id: "noteam", team: "Gone team" }] };
       const r = await on(two, ADA)("POST", "/api/team/restore", { team_data: bad });
       expect(r.retros).toEqual({ added: 1, updated: 0 });
@@ -165,7 +248,8 @@ describe("RetrosTest", () => {
       expect(r.skipped).toBeGreaterThanOrEqual(2);
       const there = await on(two, MO)("GET", `/api/retros/${id}`);
       expect(there).toMatchObject({ name: "Backed up", team: "Data platform", finished: expect.any(Number) });
-      expect(there.cards[0]).toMatchObject({ text: "Pairing", mine: true, voted: 1 });
+      expect(there.cards[0]).toMatchObject({ text: "Pairing", mine: true, voted: 1, downed: 1, comments: [expect.objectContaining({ text: "Keep it", mine: true })] });
+      expect(there.archived).toEqual(expect.any(Number));
       // Again: nothing new, never overwritten.
       expect((await on(two, ADA)("POST", "/api/team/restore", { team_data: td })).retros).toEqual({ added: 0, updated: 0 });
     } finally {

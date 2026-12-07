@@ -10,7 +10,7 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
 import { suggestSp, suggestWhy } from '../../../shared/capacity';
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor } from '../../../shared/cadence';
-import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setSp, sprints, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Sprint, type SprintCadence } from '../state/sprints';
+import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Sprint, type SprintCadence } from '../state/sprints';
 import { ago, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
@@ -25,7 +25,7 @@ import { WhosOut } from './WhosOut';
 import { pl } from '../model/core';
 
 /** "Sprint 14 · Jan 5 to Jan 16 · 9 working days". */
-const sprintLabel = (s: Sprint) => `${s.name} · ${dayRange(s.start, s.end)} · ${pl(s.workdays, 'working day')}`;
+const sprintLabel = (s: Sprint) => `${sprintTitle(s)} · ${dayRange(s.start, s.end)} · ${pl(s.workdays, 'working day')}`;
 /** SP as shown: halves kept, nothing set as a dash. */
 export const sp = (v: number | null) => (v === null ? '–' : String(v));
 
@@ -35,7 +35,7 @@ export function Capacity() {
   if (!list || !cal) return <p className="muted">Loading the sprints…</p>;
   const s = table?.sprint, i = s ? list.sprints.findIndex(x => x.id === s.id) : -1, team = list.team_id;
   const go = (k: number) => { const x = list.sprints[i + k]; if (x) capPick.set(x.id) };
-  const opts = list.sprints.map(x => ({ v: String(x.id), l: `${x.name} · ${dayRange(x.start, x.end)}${x.totals.flagged ? ` · ${pl(x.totals.flagged, 'person', 'people')} flagged` : ''}` }));
+  const opts = list.sprints.map(x => ({ v: String(x.id), l: `${sprintTitle(x)} · ${dayRange(x.start, x.end)}${x.totals.flagged ? ` · ${pl(x.totals.flagged, 'person', 'people')} flagged` : ''}` }));
   return <section className="cap" aria-label="Capacity">
     <div className="cal-bar" role="toolbar" aria-label="Sprint">
       <IconButton icon="chev-left" className="quiet" id="cap-prev" label="Previous sprint" disabled={i <= 0} onClick={() => go(-1)} />
@@ -196,22 +196,27 @@ function SprintForm({ sprint, team, last, today, onClose }: { sprint: Sprint | n
   // A new sprint follows the last one: the next number, from the Monday after it, two weeks long.
   const n = last && /(\d+)\s*$/.exec(last.name), start0 = last ? monday(addDays(last.end, 1)) : monday(today);
   const [name, setName] = useState(sprint?.name ?? (n ? last.name.replace(/\d+\s*$/, String(+n[1]! + 1)) : 'Sprint 1'));
+  const [label, setLabel] = useState(sprint?.label ?? '');
   const [start, setStart] = useState(sprint?.start ?? start0), [end, setEnd] = useState(sprint?.end ?? addDays(start0, 11));
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), ov = overridesOf(holidayYears.use());
-  const [first] = useState({ name, start, end }), dirty = name !== first.name || start !== first.start || end !== first.end;
+  const [first] = useState({ name, label, start, end }), dirty = name !== first.name || label !== first.label || start !== first.start || end !== first.end;
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr('');
     try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const save = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
-    const f = { name: name.trim(), start, end };
+    const f = { name: name.trim(), label: label.trim() || null, start, end };
     void run(() => (sprint ? editSprint(sprint, f) : addSprint(team, f)));
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg" id="sp-dlg" labelledBy="sp-h" dismiss="form" dirty={dirty}>
     <h2 id="sp-h">{sprint ? `Change ${sprint.name}` : 'Add sprint'}</h2>
     <form onSubmit={e => { e.preventDefault(); save() }}>
-      <label className="field">Name<input id="sp-name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
+      <div className="ooo-dates">
+        <label className="field">Name<input id="sp-name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
+        {/* A label leaves a repeating sprint the cadence's: only a name or date change makes it the PM's. */}
+        <label className="field">Label<input id="sp-label" maxLength={60} placeholder="Optional, e.g. Payments" value={label} onChange={e => setLabel(e.target.value)} /></label>
+      </div>
       <div className="ooo-dates">
         <DateField id="sp-start" label="First day" value={start} clearable={false} onChange={v => { setStart(v); if (v && end && end < v) setEnd(v) }} />
         <DateField id="sp-end" label="Last day" value={end} min={start || undefined} clearable={false} onChange={setEnd} />

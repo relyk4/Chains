@@ -4,7 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../state/api';
 import { newRetro, openRetro, retroBoard, retroList, showRetros, type Summary } from '../state/retro';
-import type { Sprints } from '../state/sprints';
+import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { Select } from '../ui/fields';
@@ -49,7 +49,8 @@ function Lobby() {
           </li>)}
         </ul> : <p className="pk-none" id="rt-none"><Ico n="users" />No retros open. Start one and share the link; anyone signed in can join.</p>}
       </section>
-      {list?.finished.length ? <Finished items={list.finished} /> : null}
+      {list?.finished.length ? <Finished items={list.finished} what="Finished" k="arch" open0 /> : null}
+      {list?.archived?.length ? <Finished items={list.archived} what="Archived" k="archived" open0={false} /> : null}
     </div>
   </>;
 }
@@ -79,7 +80,7 @@ function Hero() {
     <p>Everyone adds cards, you reveal them together, vote with dots, and actions become tasks on the plan.</p>
     <form className="pk-start" onSubmit={create}>
       {sprints.length ? <Select id="rt-sprint" aria-label="Sprint" value={sprint} onChange={setSprint}
-        options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: s.name }))]} /> : null}
+        options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /> : null}
       {/* A team's retro is for whoever can see the team; one for anyone signed in has no team. */}
       {sprint === 'name' && team !== null ? <Select id="rt-team" aria-label="Who can see it" value={who} onChange={setWho}
         options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /> : null}
@@ -89,14 +90,14 @@ function Hero() {
   </section>;
 }
 
-/** Finished retros, read-only, by team; each opens the board as it was. */
-function Finished({ items }: { items: Summary[] }) {
-  const [open, setOpen] = useState(true);
+/** Finished (or archived) retros, read-only, by team; each opens the board as it was. */
+function Finished({ items, what, k, open0 }: { items: Summary[]; what: string; k: string; open0: boolean }) {
+  const [open, setOpen] = useState(open0);
   const teams = [...new Set(items.map(x => x.team ?? 'No team'))];
-  return <section className="pk-sec" aria-labelledby="rt-arch-h">
-    <h3 className="pk-h" id="rt-arch-h"><button className="pk-fold" id="rt-arch" aria-expanded={open} aria-controls="rt-finished" onClick={() => setOpen(o => !o)}>
-      <Ico n={open ? 'chev-down' : 'chev-right'} />{`Finished · ${items.length}`}</button></h3>
-    {open ? <div className="rt-fin" id="rt-finished">{teams.map(t => <div key={t} className="pk-sec">
+  return <section className="pk-sec" aria-labelledby={`rt-${k}-h`}>
+    <h3 className="pk-h" id={`rt-${k}-h`}><button className="pk-fold" id={`rt-${k}`} aria-expanded={open} aria-controls={`rt-${k}-list`} onClick={() => setOpen(o => !o)}>
+      <Ico n={open ? 'chev-down' : 'chev-right'} />{`${what} · ${items.length}`}</button></h3>
+    {open ? <div className="rt-fin" id={`rt-${k}-list`}>{teams.map(t => <div key={t} className="pk-sec">
       <h4 className="pk-h">{t}</h4>
       <ul className="pk-arch">
         {items.filter(x => (x.team ?? 'No team') === t).map(a => <li key={a.id}>

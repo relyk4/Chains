@@ -946,7 +946,7 @@ try {
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
     P.typeTo(P.$('#rt-name'), 'Sprint 15 retro');
     P.$('#rt-new').click(); await until(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
-    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well · 0,To improve · 0,Actions · 0', 'a board has Went well, To improve and Actions');
+    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .rt-n').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
     Q.$('#rt-btn').click(); await until(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     Q.$('#rt-boards [data-join]').click(); await until(() => Q.$('#rt-ttl'), 'Sam on the board');
@@ -959,6 +959,11 @@ try {
     await until(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
     const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
+    Q.$(`[data-comments="${cid}"]`).click(); await settle();
+    Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
+    await until(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
+    P.$(`[data-comments="${cid}"]`).click(); await settle();
+    ok(P.$(`[data-thread="${cid}"] .rt-cma`)?.textContent.startsWith('Sam') && P.$(`[data-thread="${cid}"] [data-rmcomment]`), 'a comment arrives live with its author, and the facilitator can delete it');
     P.$(`[data-card="${cid}"] .rt-cmb`).click(); await settle();
     P.$(`[data-mktask="${cid}"]`).click(); await settle();
     await P.pick(P.$('#rt-tk-plan'), pl.id); await until(() => P.$('#rt-tk-feat') && !P.$('#rt-tk-feat').disabled, 'the plan\'s features');

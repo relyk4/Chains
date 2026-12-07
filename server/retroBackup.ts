@@ -1,9 +1,9 @@
 // Retrospectives in the admin's team-data backup (#329): each board by its id, its team by name, its sprint by team and
-// dates, and people (who started it, who wrote each card, who put each dot) by sign-in id, so a restore on another
+// dates, and people (who started it, who wrote each card and comment, who put each dot and dislike) by sign-in id, so a restore on another
 // server finds them. A restore only adds boards whose id isn't there; it never changes one.
 import type { Database } from "bun:sqlite";
 import { isDict, loads, type Dict } from "./compat";
-import { COLS, DOTS, MAX_CARDS, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
+import { COLS, COMMENT_LEN, DOTS, DOWNS, MAX_CARDS, MAX_COLS, MAX_COMMENTS, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
 
 /** Every board for the export. */
 export function exportRetros(con: Database): Dict[] {
@@ -13,8 +13,10 @@ export function exportRetros(con: Database): Dict[] {
   return rows.map(r => {
     const d = loads(r.data as string) as Data;
     return { id: r.id, name: r.name, team: r.team ?? null, sprint: r.s_start ? { start: r.s_start, end: r.s_end } : null, created: r.created,
-      created_by: login.get(r.created_by as number) ?? null, finished: r.finished, by_name: d.by_name, cols: d.cols, hidden: d.hidden, revealed: d.revealed,
-      cards: d.cards.map(({ by, votes, ...c }) => ({ ...c, by: login.get(by) ?? null, votes: votes.map(v => login.get(v)).filter(v => v !== undefined) })),
+      created_by: login.get(r.created_by as number) ?? null, finished: r.finished, archived: r.archived ?? null, by_name: d.by_name, cols: d.cols, hidden: d.hidden, revealed: d.revealed,
+      cards: d.cards.map(({ by, votes, downs, comments, ...c }) => ({ ...c, by: login.get(by) ?? null, votes: votes.map(v => login.get(v)).filter(v => v !== undefined),
+        downs: (downs ?? []).map(v => login.get(v)).filter(v => v !== undefined),
+        comments: (comments ?? []).map(({ by: cb, ...m }) => ({ ...m, by: login.get(cb) ?? null })) })),
       carried: d.carried };
   });
 }
@@ -30,7 +32,7 @@ const task = (v: unknown): TaskRef | null => {
   const m = v.made;
   return isDict(m) ? { ...t, made: Object.fromEntries(MADE.map(k => [k, txt(m[k], 200)])) } : t;
 };
-const isCol = (v: unknown): v is ColId => COLS.some(([id]) => id === v);
+const isCol = (v: unknown): v is ColId => typeof v === "string" && ID.test(v);
 const list = (v: unknown) => (Array.isArray(v) ? v.filter(isDict) : []);
 
 /** What a restore needs from teamdata.ts: lookups by what stays the same across servers. */
@@ -45,24 +47,32 @@ export function restoreRetros(con: Database, items: unknown, ctx: Lookups): numb
     if (con.query("SELECT 1 FROM retros WHERE id=?").get(x.id)) continue;
     const team = x.team === null ? null : ctx.teamId(x.team), by = ctx.personId(x.created_by), name = txt(x.name, 120), created = num(x.created);
     const sp = isDict(x.sprint) ? ctx.sprintId(team, typeof x.sprint.start === "string" ? x.sprint.start : null, typeof x.sprint.end === "string" ? x.sprint.end : null) : null;
-    const cols = list(x.cols).filter(c => isCol(c.id)).map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)![1] }));
-    if ((x.team !== null && team === null) || (isDict(x.sprint) && sp === null) || by === null || !name || created === null || cols.length !== COLS.length) { ctx.skip(); continue }
-    // Dots past each person's DOTS are dropped, counted across the board in card order.
-    const used = new Map<number, number>();
-    const dots = (v: unknown) => (Array.isArray(v) ? v : []).map(l => ctx.personId(l)).filter((p): p is number => {
-      if (p === null || (used.get(p) ?? 0) >= DOTS) return false;
-      used.set(p, (used.get(p) ?? 0) + 1);
-      return true;
-    });
-    const cards: Card[] = list(x.cards).filter(c => isCol(c.col) && typeof c.id === "string" && ID.test(c.id) && txt(c.text, 500)).slice(0, MAX_CARDS).map(c => ({
+    // Columns since #359 are any the facilitator made, Actions always among them; older files have the three fixed ones.
+    const cols = list(x.cols).filter(c => isCol(c.id)).slice(0, MAX_COLS)
+      .map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)?.[1] || "" })).filter(c => c.name);
+    if ((x.team !== null && team === null) || (isDict(x.sprint) && sp === null) || by === null || !name || created === null || !cols.some(c => c.id === "actions")) { ctx.skip(); continue }
+    // Dots past each person's DOTS (dislikes past DOWNS) are dropped, counted across the board in card order.
+    const tally = (max: number) => {
+      const used = new Map<number, number>();
+      return (v: unknown) => (Array.isArray(v) ? v : []).map(l => ctx.personId(l)).filter((p): p is number => {
+        if (p === null || (used.get(p) ?? 0) >= max) return false;
+        used.set(p, (used.get(p) ?? 0) + 1);
+        return true;
+      });
+    };
+    const dots = tally(DOTS), downs = tally(DOWNS);
+    const cards: Card[] = list(x.cards).filter(c => cols.some(k => k.id === c.col) && typeof c.id === "string" && ID.test(c.id) && txt(c.text, 500)).slice(0, MAX_CARDS).map(c => ({
       id: c.id as string, col: c.col as ColId, text: txt(c.text, 500), by: ctx.personId(c.by) ?? 0, by_name: txt(c.by_name, 200),
-      votes: dots(c.votes),
+      votes: dots(c.votes), downs: downs(c.downs),
+      comments: list(c.comments).filter(m => typeof m.id === "string" && ID.test(m.id) && txt(m.text, COMMENT_LEN)).slice(0, MAX_COMMENTS)
+        .map(m => ({ id: m.id as string, by: ctx.personId(m.by) ?? 0, by_name: txt(m.by_name, 200), text: txt(m.text, COMMENT_LEN), at: num(m.at) ?? created })),
       group: typeof c.group === "string" && ID.test(c.group) ? c.group : null, task: task(c.task), owner: txt(c.owner, 80) }));
     const carried: Carried[] = list(x.carried).filter(c => typeof c.id === "string" && txt(c.text, 500)).slice(0, 50)
       .map(c => ({ id: c.id as string, text: txt(c.text, 500), from: txt(c.from, 120), owner: txt(c.owner, 80), task: task(c.task) }));
     const data: Data = { by_name: txt(x.by_name, 200), cols, hidden: x.hidden === true, revealed: x.revealed !== false, ends: null, cards, carried };
-    con.query("INSERT INTO retros(id, name, team_id, sprint_id, created, created_by, finished, rev, data) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)")
-      .run(x.id, name, team, sp, created, by, num(x.finished), JSON.stringify(data));
+    const finished = num(x.finished);
+    con.query("INSERT INTO retros(id, name, team_id, sprint_id, created, created_by, finished, archived, rev, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)")
+      .run(x.id, name, team, sp, created, by, finished, finished === null ? null : num(x.archived), JSON.stringify(data));
     added++;
   }
   return added;
