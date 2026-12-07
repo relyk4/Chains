@@ -84,3 +84,22 @@ test('routing and tag placement on 1500 items take seconds, not tens of seconds 
   expect(st.dl.lines.length).toBeGreaterThan(1200);
   expect(ms).toBeLessThan(8000);
 });
+
+test('a selection drawn along the routes kept for its key matches a fresh draw (#325)', async () => {
+  const { mapDraw, mapPre, mapRoutes, mapStage } = await import('../src/surfaces/mapLayout');
+  const S = synth(2);
+  // A collapsed feature: selecting across it adds the chain's lines into it (#240), which changes the routes' key.
+  S.items.find(i => i.type === 'feat' && S.items.some(t => t.parent === i.id && t.deps.length))!.collapsed = true;
+  const { C } = recalc(S, { ...V0, view: 'map', relHide: null, relPage: null } satisfies ViewCtx);
+  type Drawn = { props: { className: string; d?: string; style?: { left: number; top: number } } };
+  const look = (st: ReturnType<typeof mapStage>) => [...(st.dl.E as Drawn[]), ...(st.dl.T as Drawn[])].map(e => `${e.props.className} ${e.props.d ?? ''} ${e.props.style ? `${e.props.style.left},${e.props.style.top}` : ''}`);
+  const p0 = mapPre(S, C, V0, SZ, 1400, 0, new Map()), R0 = mapRoutes(p0);
+  let kept = 0, moved = 0;
+  for (const it of S.items) {
+    const v = { ...V0, sel: it.id }, p = mapPre(S, C, v, SZ, 1400, 0, new Map());
+    if (p.key !== p0.key) { moved++; continue }
+    kept++; expect(look(mapDraw(p, R0))).toEqual(look(mapStage(S, C, v, SZ, 1400, 0, new Map())));
+  }
+  expect(kept).toBeGreaterThan(40);
+  expect(moved).toBeGreaterThan(0);
+});
