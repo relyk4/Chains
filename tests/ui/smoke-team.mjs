@@ -946,7 +946,7 @@ try {
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
     P.typeTo(P.$('#rt-name'), 'Sprint 15 retro');
     P.$('#rt-new').click(); await until(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
-    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .rt-n').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
+    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
     Q.$('#rt-btn').click(); await until(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     Q.$('#rt-boards [data-join]').click(); await until(() => Q.$('#rt-ttl'), 'Sam on the board');

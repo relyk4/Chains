@@ -7,11 +7,11 @@ import { useEffect, useState, type DragEvent, type FormEvent, type KeyboardEvent
 import { timerText } from '../model/poker';
 import { addCard, addColumn, archiveRetro, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, setRetroOptions, type Board, type Card } from '../state/retro';
 import { toast } from '../state/store';
-import { IconButton } from '../ui/controls';
+import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
-import { Tip } from '../ui/Tip';
+import { Info } from '../ui/Info';
 import { AppBarStart } from './Main';
 import { when } from './Retro';
 import { CardView, drag, taskSay } from './RetroCard';
@@ -36,9 +36,10 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         <h2 className="pk-ttl" id="rt-ttl">{b.name}</h2>
         {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${when(b.archived)}` : `Finished ${when(b.finished!)}`}</span>
           : <span className="pk-pill live" id="rt-here" aria-label={`Live, ${b.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${b.here} here`}</span><span className="pk-narrow-only">{String(b.here)}</span></span>}
-        {ro ? null : <Tip tip={VOTE_TIP}><span className="pk-pill rt-left" id="rt-dots" tabIndex={0} aria-label={`${pl(b.dots_left, 'vote')} left of ${b.dots}, ${pl(b.downs_left, 'dislike')} left of ${b.downs}. ${VOTE_TIP}`}>
-          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'vote')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="rt-dl"><Ico n="thumbs-down" />{String(b.downs_left)}</span><Ico n="info" c="pk-wide-only" />
-        </span></Tip>}
+        {ro ? null : <span className="pk-pill rt-left" id="rt-dots" aria-label={`${pl(b.dots_left, 'vote')} left of ${b.dots}, ${pl(b.downs_left, 'dislike')} left of ${b.downs}`}>
+          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'vote')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="rt-dl"><Ico n="thumbs-down" />{String(b.downs_left)}</span>
+        </span>}
+        {ro ? null : <Info id="rt-votes-info" label="About votes">{VOTE_TIP}</Info>}
       </div>
       <SearchBox />
       {ro ? null : <button className="btn pk-inv" id="rt-invite" aria-label="Copy invite link" onClick={() => copyRetroLink(b.id)}><Ico n="link" /><span>Copy invite link</span></button>}
@@ -128,7 +129,7 @@ function Column({ b, col, i, ro, onTask }: { b: Board; col: Board['columns'][num
       {naming !== null ? <input className="rt-cn" aria-label="Column name" maxLength={60} autoFocus value={naming} onChange={e => setNaming(e.target.value)} onBlur={name}
         onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter') name(); else if (e.key === 'Escape') setNaming(null) }} />
         : <h3 className="pk-h" id={`rt-ch-${col.id}`}>{col.name}</h3>}
-      {naming === null ? <span className="chip rt-n" aria-label={pl(n, 'card')}>{String(n)}</span> : null}
+      {naming === null ? <Count n={n} label={pl(n, 'card')} /> : null}
       {ro || naming !== null ? null : b.can_facilitate
         ? <Menu id={`rt-colm-${col.id}`} label="Column" open={menu} onOpenChange={setMenu} trigger={<button className="btn sm quiet rt-cmb" data-colmenu={col.id} aria-label={`${col.name} column actions`}><Ico n="more" /></button>}>
           <Item data-rename={col.id} onSelect={() => setNaming(col.name)}><Ico n="pencil" />Rename</Item>
