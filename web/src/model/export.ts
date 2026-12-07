@@ -14,6 +14,9 @@ export const exportText = (S: Plan) => JSON.stringify({ title: S.title, tl: S.tl
 export const csvQ = (x: unknown) => { let v = String(x ?? ''); if (/^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
 /** Rows as CSV text, every cell through csvQ. */
 export const csvText = (rows: unknown[][], eol = '\n') => rows.map(r => r.map(csvQ).join(',')).join(eol);
+/** Text without the characters XML 1.0 forbids (most C0 controls, lone surrogates, U+FFFE/U+FFFF), which plan text
+ * can hold and which would make an exported SVG unreadable. */
+export const xmlSafe = (s: string) => s.replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '');
 const tree = (C: Computed) => (C.kids.root || []).filter(x => x.type === 'obj').flatMap(o => [o, ...(C.kids[o.id] || []).filter(f => f.type === 'feat').flatMap(f => [f, ...(C.kids[f.id] || []).filter(t => t.type === 'task')])]);
 
 export function csv(S: Plan, C: Computed) {

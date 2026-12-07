@@ -161,14 +161,17 @@ created.* One Undo takes the whole import back.
   just what's on screen, at twice the screen's sharpness, in the theme you're
   using. *Image, light theme (PNG)* does the same in the light theme, for
   slides and documents.
-- *PDF* opens the browser's print with only the map, in the light theme,
-  fitted to a landscape page under the plan name and status date. Pick *Save
-  as PDF* as the printer.
+- *PDF* opens the browser's print with only the map, in the light theme, on
+  landscape pages, each headed with the plan name and status date. The map
+  keeps close to its screen size: a tall map runs down as many pages as it
+  needs, and a very wide one across pages too. Pick *Save as PDF* as the
+  printer.
 
 Both show the map as you see it: collapsed rows stay collapsed, filters,
-lines and tags apply. A very large map is saved at a lower sharpness, and one
-too large for the browser to draw asks you to collapse rows, filter or zoom
-out first.
+lines and tags apply. A very large map is saved as a PNG at a lower
+sharpness, and one too large for the browser to draw as one image is refused
+with a message: export it as a PDF instead, or collapse rows, filter or zoom
+out.
 
 **To Jira.** *More* > *Download for Jira (CSV)* saves
 `relyk-chains-<plan name>-jira.csv` for Jira's CSV importer. Rows come parents

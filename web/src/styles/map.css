@@ -355,8 +355,10 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
   /* !important: #root carries display:contents inline (index.html). */
   html.pmap body>:not(#print-map){display:none!important}
   html.pmap #print-map{display:block;color:var(--ink)}
-  #print-map h1{margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
-  #print-map img{display:block;max-width:100%;max-height:90vh;object-fit:contain}
+  html.pmap .pm-page{break-after:page}
+  html.pmap .pm-page:last-child{break-after:auto}
+  html.pmap .pm-page h1{margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
+  html.pmap .pm-page img{display:block;max-width:100%}
 }
 /* Baseline compare (#335): where a moved item was (a dashed ghost under it), its step change and New marks. Not hit
    targets: the drags and clicks find the item itself. */
