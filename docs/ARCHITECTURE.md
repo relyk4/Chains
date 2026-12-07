@@ -116,6 +116,7 @@ those semantics.
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
+| `objectives.ts` | PI objectives and the confidence vote (#331) |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
 ### How the server works
@@ -454,6 +455,20 @@ those semantics.
   bands and the Team grid's `Row`s (columns may skip weekends, so a block
   spans the columns its days cover), then a `tbody` of capacity cells whose
   `colSpan` is the sprint's column count.
+- **PI objectives** (#331, decision 105; `server/objectives.ts`,
+  `shared/objectives.ts`, `state/objectives.ts`, `surfaces/PiObjectives.tsx`):
+  a module that `needs` the Calendar (`moduleOn()` is off while the one it
+  needs is). `pi_objectives(id, team_id, pi_id, title, stretch, planned_bv,
+  actual_bv, items, created, updated, rev)`, `items` a JSON list of `{plan,
+  item}`; `pi_votes(pi_id, closed, rev)` and `pi_ballots(pi_id, person_id,
+  value, reason, ts)`, all deleted with their PI. `pi_votes.rev` is the PI
+  section's revision, moved by any objective or vote change, so the page's
+  one-second poll (`?rev=`) gets `unchanged` until something moves.
+  `predictability()` and `voteSummary()` are pure, in `shared/`. Objective
+  changes log as `KINDS.objective`, closing and reopening the vote as
+  `KINDS.objective_vote`; votes aren't logged. `server/objrestore.ts`
+  restores them add-only. `PlanView` shows
+  `PiObjectives` under the plan table whenever a PI is shown.
 - **Team data in export and restore** (#136, decision 70;
   `server/teamdata.ts`): `exportTeamData()` writes `team_data` (`format`
   1) into an admin's `/api/export`, every record naming the others by what

@@ -600,3 +600,42 @@ button.plan-cb:hover{background:var(--hover)}
 .plan-v{display:block;color:var(--mute);font-size:var(--t-xs)}
 .pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
 .pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
+
+/* PI objectives (#331), under the PI on the Team tab: the objectives table and the confidence vote side by side,
+   stacked on narrow windows. */
+.pio{margin-top:var(--s6);border-top:1px solid var(--hair);padding-top:var(--s4)}
+.pio-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s3)}
+.pio-head h3,.pio-head h4{margin:0}
+.pio-pred{font-weight:var(--w-bold);font-variant-numeric:tabular-nums}
+.pio-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s6);align-items:start}
+@media(max-width:900px){.pio-body{grid-template-columns:minmax(0,1fr)}}
+.pio-t{width:100%;border-collapse:collapse}
+.pio-t th,.pio-t td{padding:var(--s1) var(--s2);border-bottom:1px solid var(--hair);text-align:left}
+.pio-t thead th{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.pio-t .num{text-align:right;font-variant-numeric:tabular-nums}
+.pio-t tbody th{font-weight:var(--w-regular)}
+.pio-open{text-align:left}
+.chip.pio-st{border-style:dashed;color:var(--mute)}
+.chip.pio-live{border-color:var(--ok);color:var(--ok)}
+.pio-vote{padding:var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--pane)}
+.pio-fist{margin-bottom:var(--s3)}
+.pio-fist button{min-width:var(--ctl)}
+.pio-why{display:flex;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3)}
+.pio-why .field{flex:1;margin-top:0}
+.pio-why input{display:block;width:100%;margin-top:var(--s1)}
+.pio-type{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
+.pio-avg{margin:0 0 var(--s2);font-weight:var(--w-bold)}
+.pio-spread{display:flex;flex-direction:column;gap:var(--s1)}
+.pio-bar{display:grid;grid-template-columns:1em minmax(0,1fr) 2em;align-items:center;gap:var(--s2);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.pio-bt{height:var(--s2);border-radius:var(--r-full);background:var(--hair);overflow:hidden}
+.pio-bt i{display:block;height:100%;background:var(--accent)}
+.pio-bar[data-n="1"] .pio-bt i,.pio-bar[data-n="2"] .pio-bt i{background:var(--late)}
+.pio-bc{text-align:right}
+.pio-reasons{margin:var(--s3) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s2);font-size:var(--t-sm)}
+.pio-reasons b{display:block}
+.pio-items{margin:var(--s3) 0}
+.pio-item{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
+.pio-item .muted{font-size:var(--t-xs)}
+.pio-link{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
+.pio-facts{color:var(--mute)}
+.pio-scroll{overflow-x:auto}

@@ -11,6 +11,7 @@ import { TIMEOFF_SCHEMA } from "./timeoff";
 import { PEOPLE_SCHEMA } from "./people";
 import { SETTINGS_SCHEMA } from "./bank";
 import { SPRINTS_SCHEMA } from "./sprints";
+import { OBJECTIVES_SCHEMA } from "./objectives";
 import { PIS_SCHEMA } from "./pis";
 import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
@@ -157,6 +158,7 @@ export function initDb(): boolean {
     c.run(TIMEOFF_SCHEMA);
     c.run(SPRINTS_SCHEMA);
     c.run(PIS_SCHEMA);
+    c.run(OBJECTIVES_SCHEMA);
     c.run(SETTINGS_SCHEMA);
     c.run(FEED_SCHEMA);
     c.run(POKER_SCHEMA);
