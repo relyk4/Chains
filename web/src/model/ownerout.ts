@@ -10,7 +10,7 @@ export interface OwnerOutData { on: boolean; today: string; sprint: { name: stri
 const NONE: ReadonlyMap<string, string> = new Map();
 
 /** The person a task's owner is: the one picked (ownerId), else one whose name or sign-in id is the owner text exactly. */
-export function ownerOf(it: Pick<Item, 'owner' | 'ownerId'>, people: readonly OutPerson[]): OutPerson | null {
+export function ownerOf<P extends OutPerson>(it: Pick<Item, 'owner' | 'ownerId'>, people: readonly P[]): P | null {
   const o = it.owner.trim();
   return (it.ownerId !== undefined ? people.find(p => p.id === it.ownerId) : undefined)
     ?? (o ? people.find(p => p.name === o || p.login.toLowerCase() === o.toLowerCase()) : undefined) ?? null;

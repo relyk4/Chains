@@ -139,6 +139,15 @@ try {
   ok(w.localStorage.getItem('planner.flt.' + w.localStorage.getItem('planner.last')) === '{"hide":["done"],"compact":true}', 'the filter is remembered per plan in this browser');
   $('#fltsum [data-fp=all]').click(); await settle();
   ok($('#fltsum').hidden && $('#flt-btn').textContent.trim() === 'Filter', 'Clear shows every task again');
+  {const own = $('#flt [data-fo]').dataset.fo;
+    $(`#flt [data-fo="${own}"]`).click(); await settle();
+    ok(!$('#fltsum').hidden && $('#fltsum').textContent.includes(`owned by ${own}`) && $('#flt-btn').textContent.includes('Filter (1)'), 'ticking an owner filters to their tasks and says so');
+    $(`#flt [data-fo="${own}"]`).click(); await settle();
+    ok(!$('#flt [data-ft]') && $('#flt-mine'), 'without a sign-in there is no team filter and My work asks whose work');
+    await pick($('#flt-mine'), own);
+    ok($('#fltsum').textContent.includes(`${own}'s work`) && JSON.parse(w.localStorage.getItem('planner.flt.' + w.localStorage.getItem('planner.last'))).mine === own, 'My work shows the picked owner\'s work and is remembered');
+    $('#fltsum [data-fp=all]').click(); await settle();
+    ok($('#fltsum').hidden, 'Clear turns My work off too')}
   pclick($('#tal')); await settle();
   ok(!$('#flt'), 'a click outside closes the filter');
 
