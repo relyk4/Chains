@@ -100,8 +100,8 @@
  --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
  /* Decision log (#330): the list's width, the details panel's most width and a text box's least height. */
  --dec-list:320px;--dec-pane:760px;--dec-text-h:96px;
- /* Risks & issues (#328): the details panel's width beside the table. */
- --raid-pane:440px;
+ /* Risks & issues (#328): the details panel's width beside the table and a filter's least width. */
+ --raid-pane:440px;--raid-filt:160px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;

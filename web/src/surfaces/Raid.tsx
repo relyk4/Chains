@@ -52,15 +52,15 @@ export function Raid() {
 function Table({ list, sel, day }: { list: Entry[]; sel: string | null; day: string }) {
   const T = dn(day)!;
   return <div className="raid-scroll"><table className="raid-t" id="raid-t">
-    <thead><tr><th scope="col">Type</th><th scope="col">Title</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col">Impact</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col" className="raid-opt">Type</th><th scope="col">Title</th><th scope="col" className="raid-opt">Owner</th><th scope="col">Due</th><th scope="col" className="raid-opt">Impact</th><th scope="col">Status</th></tr></thead>
     <tbody>{list.map(x => {
       const late = raidLate(x, day), d = dn(x.due);
       return <tr key={x.id} className={x.id === sel ? 'on' : undefined} data-raid={x.id} onClick={() => setView({ selRaid: x.id })}>
-        <td className="raid-ty">{RAIDT[x.type]}</td>
+        <td className="raid-ty raid-opt">{RAIDT[x.type]}</td>
         <td className="raid-tt"><button className="lnk" aria-current={x.id === sel ? 'true' : undefined} onClick={e => { e.stopPropagation(); setView({ selRaid: x.id }) }}>{raidName(x)}</button></td>
-        <td>{x.owner}</td>
+        <td className="raid-opt">{x.owner}</td>
         <td>{d === null ? null : late ? <i className="chip late bad" data-od="">{`${fd(d)}, ${T - d}d over`}</i> : fd(d)}</td>
-        <td>{x.impact ? LEVEL[x.impact] : ''}</td>
+        <td className="raid-opt">{x.impact ? LEVEL[x.impact] : ''}</td>
         <td><RaidChip r={x} /></td>
       </tr>;
     })}</tbody>

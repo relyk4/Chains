@@ -7,6 +7,7 @@
 .raid-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4);border-right:1px solid var(--line);overflow:auto}
 .raid-filt{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
 .raid-filt .ckf{margin-top:0}
+.raid-filt .sel{width:auto;min-width:var(--raid-filt)}
 .raid-scroll{overflow-x:auto}
 .raid-t{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--t-sm)}
 .raid-t th,.raid-t td{height:var(--ctl);padding:var(--s1) var(--s3);border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -31,3 +32,5 @@
  .raids .dec-back{display:inline-flex}
  .raids .appbar .bl,.raids .dec-pn{display:none}
 }
+/* Phones: the title, due date and status; type, owner and impact are in the details panel. */
+@media (max-width:600px){.raid-t .raid-opt{display:none}}
