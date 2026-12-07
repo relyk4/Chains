@@ -2015,7 +2015,9 @@ try {
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the new report');
     ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');
     $('#rpt-ul [data-rpt]').click(); await until(() => $('#rpt-saved-by'), 'the saved report again');
-    ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes')}
+    ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes');
+    $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
+    ok(!$('#rpt') && $('#views'), 'picking the plan in the sidebar leaves the report')}
 
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
