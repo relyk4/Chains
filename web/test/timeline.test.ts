@@ -1,0 +1,54 @@
+// The timeline's geometry (model/timeline.ts): the header's cells and the bars are on one scale, so a bar starting on a
+// day lines up with that day's column in the header, at every zoom.
+import { describe, expect, test } from 'bun:test';
+import { dn, norm, uStart, ZO } from '../src/model/core';
+import { recalc, rowsVisible } from '../src/model/compute';
+import { tlGeometry, tlUnits } from '../src/model/timeline';
+import type { Plan, ViewCtx } from '../src/model/types';
+
+const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'gantt', relHide: null, relPage: null };
+const plan = (zoom: string): Plan => norm({ title: 'P', cal: { asof: '2026-12-10' }, tl: { zoom, only: false },
+  releases: [{ id: 'r', name: 'R', due: '2027-03-31' }],
+  items: [
+    { id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
+    { id: 'a', type: 'task', name: 'A', parent: 'f', startBy: '2026-11-03', due: '2026-11-20' },
+    { id: 'b', type: 'task', name: 'B', parent: 'f', startBy: '2027-01-15', due: '2027-02-02' },
+    { id: 'm', type: 'ms', name: 'M', due: '2027-02-27' },
+  ] })!;
+const LW = 300, W = 1400, HEAD = 42;
+
+describe.each(Object.keys(ZO))('at the %s zoom', zoom => {
+  const S = plan(zoom), C = recalc(S, V).C, L = tlGeometry(S, C, rowsVisible(S, C), W, LW, true, HEAD), U = tlUnits(L);
+  const X = (d: number) => (d - L.lo) * L.ppd, lo = U.filter(u => u.cls === 'lo'), up = U.filter(u => u.cls === 'up');
+  test('the range starts and ends on whole header cells and fills the width', () => {
+    expect(uStart(L.lo, L.z.bot)).toBe(L.lo);
+    expect(uStart(L.hi, L.z.bot)).toBe(L.hi);
+    expect(L.span).toBeGreaterThanOrEqual(W - LW - 6);
+  });
+  test('each header row tiles the drawn width with no gap or overlap', () => {
+    for (const row of [lo, up]) {
+      expect(X(row[0]!.a)).toBe(0);
+      row.forEach((u, i) => { if (i) expect(u.a).toBe(row[i - 1]!.b) });
+      expect(Math.round(X(row.at(-1)!.b))).toBe(L.span);
+    }
+  });
+  test('every top cell starts where a bottom cell does (weeks cross months, so not at that zoom)', () => {
+    const starts = new Set(lo.map(u => u.a));
+    for (const u of up) expect(L.z.bot === 'week' || starts.has(u.a)).toBe(true);
+  });
+  test('a bar\'s start and end, and today\'s line, fall in the header cell of their day', () => {
+    const cellOf = (x: number) => lo.find(u => X(u.a) <= x && x < X(u.b));
+    for (const d of ['2026-11-03', '2026-11-20', '2027-01-15', '2027-02-27'].map(s => dn(s)!)) {
+      const c = cellOf(X(d));
+      expect(c && c.a <= d && d < c.b).toBe(true);
+    }
+    const today = lo.filter(u => u.now);
+    expect(today.length).toBe(1);
+    expect(cellOf(L.tx - LW)).toBe(today[0]);
+  });
+  test('the Gantt\'s body is its header plus a row per drawn row, the Milestones heading among them', () => {
+    expect(L.ids).toEqual(expect.arrayContaining(['o', 'f', 'a', 'b', 'm']));
+    expect(L.list.length).toBe(6);
+    expect(L.bh).toBe(HEAD + 6 * L.RH2 + 3);
+  });
+});

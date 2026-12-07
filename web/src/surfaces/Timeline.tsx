@@ -3,13 +3,14 @@
 // (drag.js tdMove/tdEnd, including drawing a bar for an undated task).
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
-import { days, dn, dObj, fd, fr, LBL, MON, uLabel, uNext, uStart, ZO } from '../model/core';
+import { days, dn, dObj, fd, fr, LBL, MON, uLabel, ZO } from '../model/core';
 import { isoDay } from '../../../shared/dates';
-import { featsOf, idk, inTop, lvlOf, tasksUnder, tlDates } from '../model/compute';
-import type { Computed, HeadRow, Item, Plan, Release, Row } from '../model/types';
+import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
+import type { Computed, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
+import { isHead, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
@@ -21,33 +22,10 @@ export const tl = { reset: true };
 /** The drawn geometry the date drag reads; null while the timeline is collapsed. */
 const drawn: { geo: { lo: number; ppd: number; RH2: number; ids: string[] } | null } = { geo: null };
 
-interface TlBody { h: number; max: boolean }
-const isHead = (r: Row): r is HeadRow => r.type === 'msh' || r.type === 'exth' || r.type === 'nph';
 const SEC = { msh: 'Milestones', exth: 'External dependencies' } as const;
-/** A row's dates: a collapsed Gantt section's are its items'. */
-const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n => tlDates(C, n)) : tlDates(C, r);
 
 /** What the timeline will draw: rows, date range and sizes, without drawing it. body: the map's chosen box height. */
-export function tlLayout(S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, body?: TlBody) {
-  const t = S.tl, z = ZO[t.zoom]!, T = C.T;
-  // The Gantt keeps its Milestones and External dependencies headers, to collapse them (#244).
-  // A section header goes with Dated items only when none of its items has a date.
-  const dated = (r: HeadRow) => !t.only || (r.hid || rows.filter(n => !isHead(n) && n.type === (r.type === 'msh' ? 'ms' : 'ext') && inTop(n))).some(n => !isHead(n) && tlDates(C, n).length > 0);
-  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && dated(r) : !t.only || tlDates(C, r).length > 0);
-  if (!list.some(r => !isHead(r) || r.hid)) list = [];
-  const all = [...list.flatMap(n => rowDates(C, n)), ...S.releases.map(r => dn(r.due)).filter((v): v is number => v !== null), T];
-  // ±10 years around the status date: one stray date (year 0002, 9999) would otherwise build millions of cells.
-  const lo0 = Math.max(T - 3653, Math.min(...all)), hi0 = Math.min(T + 3653, Math.max(...all));
-  const open = full || t.open;
-  const ppd = z.ppd, lo = uStart(lo0 - 2, z.bot); let hi = uNext(uStart(hi0 + 3, z.bot), z.bot);
-  while ((hi - lo) * ppd < W - LW - 6) hi = uNext(hi, z.bot);
-  const span = Math.round((hi - lo) * ppd), RH2 = 30, H2 = Math.max(list.length, 1) * RH2;
-  const tx = (T - lo) * ppd + ppd / 2;
-  // The Gantt's is as tall as its rows (the page scrolls). The map's is as tall as its rows up to the box height
-  // it's given, or exactly that height (max false).
-  const tb = full || !body ? 0 : body.h, bh = full || !body ? TLA_H + H2 + 3 : body.max ? Math.min(TLA_H + 1 + H2, tb) : tb;
-  return { z, T, list, lo0, hi0, open, lo, hi, ppd, span, RH2, H2, ids: list.map(n => n.id), tx: LW + tx, tb, bh, h: open ? (full ? 52 : 54) + (list.length ? bh : 48) : 36 };
-}
+export const tlLayout = (S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, body?: TlBody) => tlGeometry(S, C, rows, W, LW, full, TLA_H, body);
 
 const mY = (n: number) => { const d = dObj(n); return MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() };
 // A month cutting into the range's start can be too narrow for "Oct 2026": it says "Oct '26", or nothing when narrower.
@@ -197,8 +175,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   useLayoutEffect(() => { drawn.geo = L.open ? { lo, ppd, RH2: L.RH2, ids: L.ids } : null });
   if (!L.open) return <div {...props}><Head S={S} full={full} range={rangeTxt} open={false} /></div>;
   const X = (d: number) => (d - lo) * ppd, ax: ReactNode[] = [], gl: ReactNode[] = [];
-  for (const [u, cls] of [[z.top, 'up'], [z.bot, 'lo']] as const) for (let n = uStart(lo, u); n < hi; n = uNext(n, u)) {
-    const a = Math.max(n, lo), b = Math.min(uNext(n, u), hi), now = cls === 'lo' && T >= n && T < uNext(n, u);
+  for (const { u, cls, n, a, b, now } of tlUnits(L)) {
     const txt = cls === 'up' ? (u === 'month' ? mYfit(n, (b - a) * ppd) : uLabel(n, u)) : uLabel(n, u);
     ax.push(<span key={cls + n} className={`tlu ${cls}${now ? ' now' : ''}`} style={{ left: px(X(a)), width: px((b - a) * ppd) }}>{txt}</span>);
     if (cls === 'lo') gl.push(<i key={'g' + n} className="tlg" style={{ left: px(X(n)) }}></i>);

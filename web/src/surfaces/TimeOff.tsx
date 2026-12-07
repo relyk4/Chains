@@ -16,7 +16,7 @@ import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { MON, pl } from '../model/core';
-import { csvText } from '../model/export';
+import { timeOffCsv } from '../model/timeOffCsv';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { CalMore, InfoPop } from './Ooo';
@@ -283,14 +283,4 @@ function Settings({ data, team, onClose }: { data: Data; team: number | null; on
   </DialogShell>;
 }
 
-/** The table and every ledger as one CSV, from the numbers the server gave. */
-function download(d: Data) {
-  const rows = [
-    ['Person', 'Start Jan 1 (h)', 'Rate per pay day (h)', 'Custom rate', 'Accrued (h)', 'Taken (h)', 'Taken (days)', 'Balance now (h)', 'Booked (h)', 'Booked (days)', 'Projected Dec 31 (h)', `Paid out over ${d.settings.carry} (h)`, `Carries to ${d.year + 1} (h)`, 'Holiday used', 'Holiday bank', 'Holiday left'],
-    ...d.rows.map(r => [r.name, r.start, r.rate, r.custom ? 'yes' : '', r.accrued, r.taken, r.taken_days, r.balance, r.booked, r.booked_days, r.projected, r.payout, r.carries, r.holiday.used, r.holiday.size, r.holiday.left]),
-    [],
-    ['Ledger', 'From', 'To', 'Entry', 'Note', 'Hours'],
-    ...d.rows.flatMap(r => r.lines.map(l => [r.name, l.day, l.to ?? '', l.kind === 'today' ? 'Balance today' : l.label, l.note ?? '', l.hours ?? ''])),
-  ];
-  saveFile(`time-off-${d.year}.csv`, csvText(rows) + '\n', 'text/csv');
-}
+function download(d: Data) { saveFile(`time-off-${d.year}.csv`, timeOffCsv(d), 'text/csv') }

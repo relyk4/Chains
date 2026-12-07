@@ -10,6 +10,8 @@ import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 /** Statuses with their names, in ST_KEYS order. */
 export const STATUSES: [string, string][] = ST_KEYS.map(k => [k, k === 'open' ? 'Open milestone' : XSL[k] && k !== 'blocked' ? XSL[k] : LBL[k]!]);
 export const TYPES_F: [ItemType, string][] = TYPE_KEYS.map(t => [t, KIND[t]]);
+// Made once: localeCompare with options builds a collator on every call, which dominated sorting a large Grid.
+const numColl = new Intl.Collator(undefined, { numeric: true }), coll = new Intl.Collator();
 
 // ------------------------------------------------------------------ what an item is, for filters, sorting and groups
 const isDated = (it: Item) => it.type === 'task' || it.type === 'ms' || it.type === 'ext';
@@ -111,7 +113,7 @@ export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | 
       const va = vals.get(a.id)!, vb = vals.get(b.id)!;
       for (let i = 0; i < V.sort.length; i++) {
         const x = va[i], y = vb[i]; if (empty(x) && empty(y)) continue; if (empty(x)) return 1; if (empty(y)) return -1;
-        const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+        const c = typeof x === 'number' && typeof y === 'number' ? x - y : numColl.compare(String(x), String(y));
         if (c) return V.sort[i]!.dir === 'desc' ? -c : c;
       }
       return 0;
@@ -120,7 +122,7 @@ export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | 
   if (V.group === 'tree' || V.group === 'none') return { rows: all, mode: 'flat' };
   const key = (it: Item): string => V.group === 'owner' ? it.owner.trim() : V.group === 'status' ? stKey(C, it) : V.group === 'rel' ? relKey(C, it) : isDated(it) ? String(C.step[it.id] ?? '') : '';
   const by = new Map<string, Item[]>(); for (const it of all) { const k = key(it); const a = by.get(k); if (a) a.push(it); else by.set(k, [it]) }
-  const order = V.group === 'status' ? STATUSES.map(s => s[0]) : V.group === 'rel' ? S.releases.map(r => r.id) : V.group === 'step' ? [...by.keys()].filter(Boolean).sort((a, b) => +a - +b) : [...by.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const order = V.group === 'status' ? STATUSES.map(s => s[0]) : V.group === 'rel' ? S.releases.map(r => r.id) : V.group === 'step' ? [...by.keys()].filter(Boolean).sort((a, b) => +a - +b) : [...by.keys()].filter(Boolean).sort(coll.compare);
   const label = (k: string) => !k ? ({ owner: 'No owner', status: 'No status', rel: 'No release', step: 'No step' } as Record<string, string>)[V.group]! : V.group === 'status' ? STATUSES.find(s => s[0] === k)![1] : V.group === 'rel' ? S.releases.find(r => r.id === k)?.name || 'Untitled release' : V.group === 'step' ? 'Step ' + k : k;
   const rows: (Row | GHead)[] = [];
   for (const k of [...order, '']) { const a = by.get(k); if (!a) continue; rows.push({ gh: k, label: label(k), n: a.length }); if (!shut.has(k)) rows.push(...a) }

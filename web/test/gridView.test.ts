@@ -83,6 +83,23 @@ describe('Grid view grouping', () => {
   });
 });
 
+describe('Grid view order matches localeCompare', () => {
+  // The sort and the owner groups use cached collators; their order must be what localeCompare gave before.
+  const names = ['Task 10', 'task 9', 'Task 9', 'Ärger', 'apple', 'Apple', 'zebra', 'Zebra 2', 'zebra 10', 'élan', 'Elan', '10', '9', 'a-b', 'ab', 'a b', 'X1.10', 'X1.9', 'Ω'];
+  const P = norm({ title: 'P', items: [{ id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
+    ...names.map((n, i) => ({ id: 't' + i, type: 'task', name: n, parent: 'f', owner: n }))] })!;
+  const PC = recalc(P, VC).C, byName = new Map(names.map((n, i) => ['t' + i, n]));
+  test('sorting by name', () => {
+    const got = ids(viewRows(P, PC, view({ group: 'none', filt: { type: ['task'] }, sort: [{ k: 'name', dir: 'asc' }] }), null, new Set()).rows);
+    const want = [...byName.keys()].sort((a, b) => byName.get(a)!.localeCompare(byName.get(b)!, undefined, { numeric: true }));
+    expect(got.map(i => byName.get(i))).toEqual(want.map(i => byName.get(i)));
+  });
+  test('owner groups', () => {
+    const got = viewRows(P, PC, view({ group: 'owner', filt: { type: ['task'] } }), null, new Set()).rows.filter(x => 'gh' in x).map(x => (x as GHead).gh);
+    expect(got).toEqual([...new Set(names)].sort((a, b) => a.localeCompare(b)));
+  });
+});
+
 describe('Grid view tree', () => {
   test('a filtered tree keeps the found items\' objective and feature so it still reads', () => {
     const r = viewRows(S, C, view({ filt: { owner: ['Zed'] } }), null, new Set());
