@@ -117,7 +117,7 @@ those semantics.
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
 | `objectives.ts` | PI objectives and the confidence vote (#331) |
-| `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` |
+| `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
 ### How the server works

@@ -80,6 +80,7 @@ describe("ReportsTest", () => {
         expect(await call(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).toEqual([404, { error: "Unknown endpoint" }]);
         expect(await call(MO, "POST", `/api/plans/${pid}/reports`, { rag: "red", data: DATA })).toEqual([404, { error: "Unknown endpoint" }]);
         expect(await call(MO, "DELETE", `/api/plans/${pid}/reports/${rid}`)).toEqual([404, { error: "Unknown endpoint" }]);
+        expect(await call(MO, "PATCH", `/api/plans/${pid}/reports/${rid}`, { archived: true })).toEqual([404, { error: "Unknown endpoint" }]);
       } finally { await as(ADA, "PATCH", "/api/modules/reports", { on: true }) }
       expect((await as(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).data).toEqual(DATA);
     },

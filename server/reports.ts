@@ -30,8 +30,8 @@ export function routeReports(method: string, rest: string[], pid: string, b: Dic
   if (rest[0] !== "reports" || rest.length > 2) return null;
   if (!(me ? moduleOn(con, "reports") : !CFG.modules_off.has("reports"))) return err(404, "Unknown endpoint");
   if (rest.length === 2) {
-    const r = con.query("SELECT * FROM reports WHERE plan_id=? AND id=?").get(pid, rest[1]!) as Dict | null;
     if (method !== "GET" && method !== "PATCH" && method !== "DELETE") return null;
+    const r = con.query("SELECT * FROM reports WHERE plan_id=? AND id=?").get(pid, rest[1]!) as Dict | null;
     if (!r) return err(404, "Report not found");
     if (method === "DELETE") {
       con.query("DELETE FROM reports WHERE id=?").run(r.id as number);

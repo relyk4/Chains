@@ -38,6 +38,8 @@ export function Report({ plan }: { plan: string }) {
   const changed = (m: SavedMeta) => setList(l => l?.map(x => x.id === m.id ? m : x) ?? null);
   const gone = (id: number) => { setList(l => l?.filter(x => x.id !== id) ?? null); setOpen(null) };
   const cur = list?.filter(m => !m.archived) ?? [], arch = list?.filter(m => m.archived) ?? [];
+  // The open report's group stays open, so the list always shows what is on the right.
+  const archOpen = showArch || arch.some(m => m.id === open);
   const row = (m: SavedMeta) => <li key={m.id}>
     <button className={'dec-row' + (m.id === open ? ' on' : '')} data-rpt={m.id} aria-current={m.id === open ? 'true' : undefined} onClick={() => setOpen(m.id)}>
       <span className="dec-rt">{dtFmt(m.ts)}</span>
@@ -48,8 +50,8 @@ export function Report({ plan }: { plan: string }) {
     {list === null ? <p className="rpt-empty muted">Loading…</p> : cur.length ? <ul className="dec-ul" id="rpt-ul">{cur.map(row)}</ul>
       : <p className="rpt-empty muted" id="rpt-none">{arch.length ? 'No current reports. Archived ones are below.' : 'None yet. Save one to keep it as it was sent.'}</p>}
     {arch.length ? <>
-      <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={showArch} onClick={() => setShowArch(x => !x)}><Ico n={showArch ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
-      {showArch ? <ul className="dec-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
+      <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
+      {archOpen ? <ul className="dec-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
     <header className="appbar">
@@ -164,7 +166,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
     <aside className="rpt-side">
       <section className="rpt-tools" aria-labelledby="rpt-ro-h">
         <button className="btn sm" id="rpt-back" onClick={back}><Ico n="chev-left" />New report</button>
-        <h3 className="rpt-fh" id="rpt-ro-h">{r ? `Report of ${dtFmt(r.ts)}` : 'Saved report'}</h3>
+        <h3 className="rpt-fh" id="rpt-ro-h">Saved report</h3>
         {r ? <p className="hint" id="rpt-saved-by">{`Saved ${dtFmt(r.ts)}${r.user ? ' by ' + r.user : ''}. Read-only.${r.archived ? ' Archived.' : ''}`}</p> : null}
         {r ? <div className="rpt-act">
           <button className="btn sm" id="rpt-arch" disabled={busy} onClick={() => void archive(!r.archived)}><Ico n={r.archived ? 'undo' : 'archive'} />{r.archived ? 'Restore' : 'Archive'}</button>
