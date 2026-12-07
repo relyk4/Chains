@@ -3,7 +3,7 @@
 // server finds them. A restore only adds boards whose id isn't there; it never changes one.
 import type { Database } from "bun:sqlite";
 import { isDict, loads, type Dict } from "./compat";
-import { COLS, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
+import { COLS, DOTS, MAX_CARDS, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
 
 /** Every board for the export. */
 export function exportRetros(con: Database): Dict[] {
@@ -20,11 +20,15 @@ export function exportRetros(con: Database): Dict[] {
 }
 
 const ID = /^[\w-]{1,64}$/;
+const MADE = ["parent", "name", "owner", "status", "notes"] as const;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const task = (v: unknown): TaskRef | null => {
   if (!isDict(v)) return null;
   const t = { plan: txt(v.plan, 64), plan_name: txt(v.plan_name, 200), item: txt(v.item, 64), feature: txt(v.feature, 200) };
-  return ID.test(t.plan) && ID.test(t.item) ? { ...t, ...(isDict(v.made) ? { made: v.made } : {}) } : null;
+  if (!ID.test(t.plan) || !ID.test(t.item)) return null;
+  // Only the fields the retro writes, as short strings: Undo compares them with the task.
+  const m = v.made;
+  return isDict(m) ? { ...t, made: Object.fromEntries(MADE.map(k => [k, txt(m[k], 200)])) } : t;
 };
 const isCol = (v: unknown): v is ColId => COLS.some(([id]) => id === v);
 const list = (v: unknown) => (Array.isArray(v) ? v.filter(isDict) : []);
@@ -43,9 +47,16 @@ export function restoreRetros(con: Database, items: unknown, ctx: Lookups): numb
     const sp = isDict(x.sprint) ? ctx.sprintId(team, typeof x.sprint.start === "string" ? x.sprint.start : null, typeof x.sprint.end === "string" ? x.sprint.end : null) : null;
     const cols = list(x.cols).filter(c => isCol(c.id)).map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)![1] }));
     if ((x.team !== null && team === null) || (isDict(x.sprint) && sp === null) || by === null || !name || created === null || cols.length !== COLS.length) { ctx.skip(); continue }
-    const cards: Card[] = list(x.cards).filter(c => isCol(c.col) && typeof c.id === "string" && ID.test(c.id) && txt(c.text, 500)).map(c => ({
+    // Dots past each person's DOTS are dropped, counted across the board in card order.
+    const used = new Map<number, number>();
+    const dots = (v: unknown) => (Array.isArray(v) ? v : []).map(l => ctx.personId(l)).filter((p): p is number => {
+      if (p === null || (used.get(p) ?? 0) >= DOTS) return false;
+      used.set(p, (used.get(p) ?? 0) + 1);
+      return true;
+    });
+    const cards: Card[] = list(x.cards).filter(c => isCol(c.col) && typeof c.id === "string" && ID.test(c.id) && txt(c.text, 500)).slice(0, MAX_CARDS).map(c => ({
       id: c.id as string, col: c.col as ColId, text: txt(c.text, 500), by: ctx.personId(c.by) ?? 0, by_name: txt(c.by_name, 200),
-      votes: (Array.isArray(c.votes) ? c.votes : []).map(v => ctx.personId(v)).filter((v): v is number => v !== null),
+      votes: dots(c.votes),
       group: typeof c.group === "string" && ID.test(c.group) ? c.group : null, task: task(c.task), owner: txt(c.owner, 80) }));
     const carried: Carried[] = list(x.carried).filter(c => typeof c.id === "string" && txt(c.text, 500)).slice(0, 50)
       .map(c => ({ id: c.id as string, text: txt(c.text, 500), from: txt(c.from, 120), owner: txt(c.owner, 80), task: task(c.task) }));

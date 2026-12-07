@@ -13,13 +13,13 @@ import { now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
-import { cardAct, colArg, COLS, DOTS, fromRow, newId, taskNow, txt, type Board, type Carried, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
+import { cardAct, colArg, COLS, DOTS, MAX_CARDS, fromRow, newId, taskNow, txt, type Board, type Carried, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
 import { sprintById } from "./sprints";
 
 /** Seen in the last 20 seconds is here. */
 const HERE_S = 20;
 /** Most cards on a board, boards listed of each kind, open boards one person may have started, actions carried over. */
-const MAX_CARDS = 300, LIST_MAX = 100, OPEN_MAX = 20, CARRY_MAX = 50;
+const LIST_MAX = 100, OPEN_MAX = 20, CARRY_MAX = 50;
 /** Added to every revision pollers see: a restart starts the comings-and-goings count over, and this keeps the
  * revision higher than any the page saw before (it only takes a newer one). */
 const START = Math.floor(now() * 1000);

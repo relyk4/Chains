@@ -10,6 +10,8 @@ export const COLS = [["well", "Went well"], ["improve", "To improve"], ["actions
 export type ColId = typeof COLS[number][0];
 /** Dots each person has per board. */
 export const DOTS = 5;
+/** Most cards on a board. */
+export const MAX_CARDS = 300;
 const HIDDEN = "Reveal the cards first";
 
 /** made: the task's fields as the retro created it, so Undo leaves alone a task someone changed since. */
