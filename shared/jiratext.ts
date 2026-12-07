@@ -21,7 +21,9 @@ function mark(t: string, m: unknown): string {
   if (m.type === 'link') { const href = s(isObj(m.attrs) ? m.attrs.href : ''); return !href || href === t ? (href || t) : `[${t}](${href})` }
   return t;
 }
-function inline(n: Node): string {
+/** Inline text; d counts nesting from the document, so a hostile or broken document can't exhaust the stack. */
+function inline(n: Node, d: number): string {
+  if (d > DEPTH) return '';
   switch (n.type) {
     case 'text': {
       // Code first, so a link around code reads [`x`](url).
@@ -34,7 +36,7 @@ function inline(n: Node): string {
     case 'inlineCard': case 'blockCard': case 'embedCard': return s(attr(n, 'url'));
     case 'status': return s(attr(n, 'text'));
     case 'date': { const t = Number(attr(n, 'timestamp')); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString().slice(0, 10) : '' }
-    default: return kids(n).map(inline).join('');
+    default: return kids(n).map(c => inline(c, d + 1)).join('');
   }
 }
 const indent = (t: string, pad: string) => t.split('\n').map((l, i) => i && l ? pad + l : l).join('\n');
@@ -48,17 +50,17 @@ function list(n: Node, ordered: boolean, d: number): string {
 function block(n: Node, d: number): string {
   if (d > DEPTH) return '';
   switch (n.type) {
-    case 'paragraph': return inline(n);
-    case 'heading': { const l = Number(attr(n, 'level')); return '#'.repeat(l >= 1 && l <= 6 ? l : 1) + ' ' + inline(n) }
+    case 'paragraph': return inline(n, d);
+    case 'heading': { const l = Number(attr(n, 'level')); return '#'.repeat(l >= 1 && l <= 6 ? l : 1) + ' ' + inline(n, d) }
     case 'bulletList': return list(n, false, d);
     case 'orderedList': return list(n, true, d);
-    case 'taskList': return kids(n).map(t => (attr(t, 'state') === 'DONE' ? '- [x] ' : '- [ ] ') + inline(t)).join('\n');
-    case 'codeBlock': return '```' + s(attr(n, 'language')) + '\n' + kids(n).map(inline).join('') + '\n```';
+    case 'taskList': return kids(n).map(t => (attr(t, 'state') === 'DONE' ? '- [x] ' : '- [ ] ') + inline(t, d + 1)).join('\n');
+    case 'codeBlock': return '```' + s(attr(n, 'language')) + '\n' + kids(n).map(c => inline(c, d + 1)).join('') + '\n```';
     case 'blockquote': return blocks(n, d).split('\n').map(l => '> ' + l).join('\n');
     case 'rule': return '---';
     case 'table': return kids(n).map(r => kids(r).map(c => blocks(c, d).replace(/\n+/g, ' ')).join(' | ')).join('\n');
     case 'media': case 'mediaSingle': case 'mediaGroup': case 'mediaInline': return '';
-    case 'text': case 'hardBreak': case 'mention': case 'emoji': case 'inlineCard': case 'status': case 'date': return inline(n);
+    case 'text': case 'hardBreak': case 'mention': case 'emoji': case 'inlineCard': case 'status': case 'date': return inline(n, d);
     // Panels, expands, layouts and anything newer: their blocks.
     default: return blocks(n, d);
   }
@@ -103,16 +105,18 @@ export function wikiText(src: string): string {
   return out.join('\n').trim().slice(0, JIRA_TEXT_MAX);
 }
 
+/** Longest option, user or key name kept. */
+const NAME_MAX = 200;
 /** A Jira field's value as text: ADF to Markdown, wiki markup (when `wiki`) to Markdown, options and users by their
- * value or name, lists joined with commas. '' for empty. */
-export function jiraText(v: unknown, wiki: boolean): string {
-  if (v === null || v === undefined) return '';
+ * value or name, lists joined with commas. '' for empty, and for lists nested past DEPTH. */
+export function jiraText(v: unknown, wiki: boolean, d = 0): string {
+  if (v === null || v === undefined || d > DEPTH) return '';
   if (typeof v === 'string') return wiki ? wikiText(v) : v.trim().slice(0, JIRA_TEXT_MAX);
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  if (Array.isArray(v)) return v.map(x => jiraText(x, wiki)).filter(Boolean).join(', ').slice(0, JIRA_TEXT_MAX);
+  if (Array.isArray(v)) return v.map(x => jiraText(x, wiki, d + 1)).filter(Boolean).join(', ').slice(0, JIRA_TEXT_MAX);
   if (isObj(v)) {
     if (v.type === 'doc') return adfText(v);
-    for (const k of ['value', 'name', 'displayName', 'key']) { const x = v[k]; if (typeof x === 'string') return x.trim() }
+    for (const k of ['value', 'name', 'displayName', 'key']) { const x = v[k]; if (typeof x === 'string') return x.trim().slice(0, NAME_MAX) }
   }
   return '';
 }

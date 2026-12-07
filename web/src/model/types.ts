@@ -34,6 +34,9 @@ export interface Item {
   pi?: string; sprint?: string;
   /** Custom field values (#360) by the plan field's id: text, a number or a YYYY-MM-DD date; absent when none is set. */
   custom?: Record<string, CValue>;
+  /** What the last live sync pulled (#360): the description and mapped values (by field id). A local value that still
+   * equals it follows the tracker; one that differs is a local edit and is kept. Absent: nothing pulled yet. */
+  synced?: { notes?: string; custom?: Record<string, CValue> };
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';
@@ -57,7 +60,8 @@ export interface Plan {
   tl: { open: boolean; zoom: string; only: boolean };
   releases: Release[];
   prio: string[];
-  sync?: { int?: string; scope?: string } | null;
+  /** fields (#360): each Jira mapping's plan field id, by the mapping's field name, so a renamed field stays linked. */
+  sync?: { int?: string; scope?: string; fields?: Record<string, string> } | null;
   items: Item[];
   /** false: don't flag tasks whose owner is out on this plan (#200); absent: flag them. */
   ownerOut?: false;

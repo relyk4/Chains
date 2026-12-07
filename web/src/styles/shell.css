@@ -185,6 +185,7 @@
 .icard-f .ifw{grid-column:1/-1}
 .icard-f .hint{margin:var(--s1) 0 0}
 /* Jira field mappings (#360): Jira field, plan field and type side by side, then Write back and Remove; stacked on phones. */
+.icard h5.ifm-h{display:flex;align-items:center;gap:var(--s1)}
 .ifm-rows{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0 0;padding:0;list-style:none}
 .ifm-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr) auto auto;align-items:end;gap:var(--s3)}
 .ifm-row .ifm-w{margin:0 0 var(--s2);white-space:nowrap}

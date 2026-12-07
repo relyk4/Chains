@@ -17,23 +17,33 @@ export interface SyncRec {
 export interface SyncField { name: string; type: CFieldType; write: boolean }
 /** GET/POST api/plans/:id/sync. records is absent before a first pull; running while one is in flight. A type, not an
  * interface, so an error reply's body (a Record) can be read as one. */
-export type SyncState = { int?: string; scope?: string; label: string; ts?: number; records?: SyncRec[]; owns?: string[]; fields?: SyncField[]; error?: string; running?: boolean };
+export type SyncState = { int?: string; scope?: string; label: string; ts?: number; records?: SyncRec[]; owns?: string[]; fields?: SyncField[]; warnings?: string[]; error?: string; running?: boolean };
 
 /** Rows in the Jira CSV's columns, with the import's field map set directly instead of guessed. Mapped fields follow,
  * one column each under the plan field's name, which the import reads into custom values. */
-function syncRows(st: SyncState & { records: SyncRec[] }, fields: readonly CField[]): ImportSrc {
-  const cat = new Map([['todo', 'To Do'], ['doing', 'In Progress'], ['done', 'Done']]), m: FieldMap = Object.fromEntries(IFIELDS.map(([f]) => [f, -1])), fs = st.fields ?? [];
+function syncRows(st: SyncState & { records: SyncRec[] }, mapped: readonly (readonly [SyncField, CField])[], fields: readonly CField[]): ImportSrc {
+  const cat = new Map([['todo', 'To Do'], ['doing', 'In Progress'], ['done', 'Done']]), m: FieldMap = Object.fromEntries(IFIELDS.map(([f]) => [f, -1]));
   Object.assign(m, { key: 0, name: 1, type: 2, parent: 3, status: 4, cat: 5, owner: 6, startBy: 7, due: 8, doneOn: 9, blocks: 10, labels: 11, rel: 12, sprint: 13, notes: 14 });
-  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), (r.labels || []).join(','), r.release, r.sprint, r.notes, ...fs.map(f => r.custom?.[f.name])].map(v => String(v ?? '')));
-  return { head: ['Issue key', 'Summary', 'Issue Type', 'Parent', 'Status', 'Status Category', 'Assignee', 'Start date', 'Due date', 'Resolved', 'Outward issue link (Blocks)', 'Labels', 'Fix Version/s', 'Sprint', 'Description', ...fs.map(f => f.name)], rows, m, fields, place: { feat: { name: 'Ungrouped' }, obj: { name: 'From ' + st.label } } };
+  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), (r.labels || []).join(','), r.release, r.sprint, r.notes, ...mapped.map(([s]) => r.custom?.[s.name])].map(v => String(v ?? '')));
+  return { head: ['Issue key', 'Summary', 'Issue Type', 'Parent', 'Status', 'Status Category', 'Assignee', 'Start date', 'Due date', 'Resolved', 'Outward issue link (Blocks)', 'Labels', 'Fix Version/s', 'Sprint', 'Description', ...mapped.map(([, f]) => f.name)], rows, m, fields, place: { feat: { name: 'Ungrouped' }, obj: { name: 'From ' + st.label } } };
 }
-/** The plan fields the mapped tracker fields fill, made where the plan has none of that name. A choice field gains the
- * values the pull holds as choices. Replaces S.fields only when it changed (gridCols.defaultView() keys on it). */
-function syncFields(P: Plan, st: SyncState & { records: SyncRec[] }): [SyncField, CField][] {
-  const fs = [...P.fields ?? []], out: [SyncField, CField][] = []; let changed = false;
+/** The plan field a mapping fills: the one it was linked to (S.sync.fields, so a renamed field stays linked), else the
+ * one of its name. */
+function planField(S: Plan, m: SyncField) {
+  const id = S.sync?.fields?.[m.name];
+  return (id ? S.fields?.find(f => f.id === id) : undefined) ?? cfNamed(S, m.name);
+}
+const mismatch = (f: CField, m: SyncField, label: string) => `${f.name} is a ${f.type} field in this plan but ${label} sends ${m.type}, so it was not synced. Change its type or the mapping.`;
+/** The plan fields the mapped tracker fields fill, made where the plan has none and linked by id. A field of another
+ * type is skipped with a warning, its values kept. A choice field gains the values the pull holds as choices (options
+ * only grow). Replaces S.fields only when it changed (gridCols.defaultView() keys on it). */
+function syncFields(P: Plan, st: SyncState & { records: SyncRec[] }, say: string[]): [SyncField, CField][] {
+  const fs = [...P.fields ?? []], out: [SyncField, CField][] = [], ids: Record<string, string> = {}; let changed = false;
   for (const m of st.fields ?? []) {
-    let f = fs.find(x => x.name.toLowerCase() === m.name.trim().toLowerCase());
+    let f = planField({ ...P, fields: fs }, m);
     if (!f) { f = { id: nid(), name: m.name, type: m.type, ...(m.type === 'select' ? { options: [] } : {}) }; fs.push(f); changed = true }
+    ids[m.name] = f.id;
+    if (f.type !== m.type) { say.push(mismatch(f, m, st.label)); continue }
     if (f.type === 'select') {
       const opts = cfOpts([...f.options ?? [], ...st.records.map(r => r.custom?.[m.name]).filter(v => v !== undefined)]);
       if (opts.length !== (f.options ?? []).length) { const g: CField = { ...f, options: opts }; fs[fs.indexOf(f)] = g; f = g; changed = true }
@@ -41,20 +51,42 @@ function syncFields(P: Plan, st: SyncState & { records: SyncRec[] }): [SyncField
     out.push([m, f]);
   }
   if (changed) P.fields = fs;
+  if (P.sync && JSON.stringify(P.sync.fields ?? {}) !== JSON.stringify(ids)) { if (Object.keys(ids).length) P.sync.fields = ids; else delete P.sync.fields }
   return out;
 }
-/** Applies a pull to plan P. Fields the tracker owns (st.owns) and mapped fields follow it even when it blanked them;
- * plan-only things stay. A description replaces the notes when the issue has one. */
-export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched {
-  const mapped = syncFields(P, st);
-  const x = impApply(P, buildImport(syncRows(st, P.fields ?? []))), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
+const same = (a: CValue | undefined, b: CValue | undefined) => String(a ?? '') === String(b ?? '');
+/** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
+ * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
+ * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`. */
+export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & { say: string[] } {
+  const say: string[] = [], mapped = syncFields(P, st, say);
+  const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom } }]));
+  const x = impApply(P, buildImport(syncRows(st, mapped, P.fields ?? []))), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
+  const desc: string[] = [], kept: string[] = [];
+  const follow = (e: Item, r: SyncRec) => {
+    const w = was.get(e.id), base = e.synced ?? {}, next: NonNullable<Item['synced']> = {}, d = r.notes ?? '';
+    if (w) { e.notes = w.notes; if (w.custom) e.custom = w.custom; else delete e.custom }
+    if (!e.notes.trim() || e.notes === (base.notes ?? '')) e.notes = d;
+    else if (d !== (base.notes ?? '') && d !== e.notes) desc.push(r.key);
+    if (d) next.notes = d;
+    for (const [m, f] of mapped) {
+      const v = cfParse(f, r.custom?.[m.name]), jv = v === null ? '' : v, loc = e.custom?.[f.id], b = base.custom?.[f.id];
+      if (same(loc, b)) setCustom(e, f.id, jv); else if (!same(jv, b) && !same(jv, loc)) kept.push(`${f.name} on ${r.key}`);
+      if (jv !== '') (next.custom ??= {})[f.id] = jv;
+    }
+    if (next.notes !== undefined || next.custom) e.synced = next; else delete e.synced;
+  };
   for (const [e, it] of x.upd) { const r = rec(e); if (!r) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
     // Back in the backlog: a blank sprint clears it (#336).
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
-    for (const [m, f] of mapped) { const v = cfParse(f, r.custom?.[m.name]); setCustom(e, f.id, v === null ? '' : v) } }
+    follow(e, r) }
+  for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
-  return x;
+  const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
+  if (desc.length) say.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
+  if (kept.length) say.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
+  return { ...x, say };
 }
 /** Items with a ticket key that the last pull didn't return: deleted, moved or outside the scope now. */
 export function syncGone(P: Plan, st: { records: SyncRec[] }) {
@@ -67,7 +99,7 @@ export interface Change { item_id: string; key: string; status?: string; assigne
 /** What Send changes would write: status (not Blocked), owner, due, Blocks links and writable mapped fields per keyed
  * task; keyless tasks to create. */
 export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[] }, canCreate: boolean) {
-  const wf = (st.fields ?? []).filter(m => m.write).flatMap(m => { const f = cfNamed(S, m.name); return f ? [[m, f] as const] : [] });
+  const wf = (st.fields ?? []).filter(m => m.write).flatMap(m => { const f = planField(S, m); return f && f.type === m.type ? [[m, f] as const] : [] });
   const by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), ch: Change[] = [], make: { item_id: string }[] = [], say: string[] = [];
   for (const it of S.items) {
     if (it.type !== 'task') continue; const k = String(it.key || '').trim();

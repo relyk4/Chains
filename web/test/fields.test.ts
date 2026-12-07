@@ -62,7 +62,41 @@ describe('live sync', () => {
     expect([task(S).custom, task(S).notes]).toEqual([{ [ac.id]: 'Given a user', [sev.id]: 'Major' }, '## Goal']);
     const was = S.fields;
     syncApply(S, { label: 'Jira', fields, records: [rec({ Severity: 'Major' })] });
-    expect([task(S).custom, task(S).notes, S.fields === was]).toEqual([{ [sev.id]: 'Major' }, '## Goal', true]);
+    expect([task(S).custom, task(S).notes, S.fields === was]).toEqual([{ [sev.id]: 'Major' }, '', true]);
+  });
+  test('local notes and unsent field edits survive a pull; untouched ones follow, and a change under an edit is said', () => {
+    const S = norm({ title: 'P', sync: { int: 'jira', scope: 'x' }, items: items() })!;
+    syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A1' }, 'D1')] });
+    const ac = S.fields!.find(f => f.name === 'Acceptance criteria')!;
+    expect([task(S).notes, task(S).synced]).toEqual(['D1', { notes: 'D1', custom: { [ac.id]: 'A1' } }]);
+    // Untouched: both follow Jira.
+    let x = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A2' }, 'D2')] });
+    expect([task(S).notes, task(S).custom![ac.id], x.say]).toEqual(['D2', 'A2', []]);
+    // Edited here: a timed pull keeps them and says Jira changed too.
+    task(S).notes = 'Mine'; task(S).custom![ac.id] = 'Unsent';
+    x = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
+    expect([task(S).notes, task(S).custom![ac.id]]).toEqual(['Mine', 'Unsent']);
+    expect(x.say).toEqual(['Description changed in Jira for PLAT-1; your notes were kept.', 'Kept your unsent Acceptance criteria on PLAT-1; Jira changed it too.']);
+    // Emptied notes take the description again.
+    task(S).notes = ''; syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
+    expect(task(S).notes).toBe('D3');
+    expect(norm(JSON.parse(JSON.stringify(S)))!.items.find(i => i.id === 't')!.synced).toEqual({ notes: 'D3', custom: { [ac.id]: 'A3' } });
+  });
+  test('notes written before the first pull are kept', () => {
+    const S = norm({ title: 'P', items: items() })!; task(S).notes = 'Planning notes';
+    const x = syncApply(S, { label: 'Jira', records: [rec({}, 'From Jira')] });
+    expect([task(S).notes, x.say.length]).toEqual(['Planning notes', 1]);
+  });
+  test('a renamed field stays linked by id; a field of another type is skipped with its values kept', () => {
+    const S = norm({ title: 'P', sync: { int: 'jira', scope: 'x' }, items: items() })!;
+    syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A1', Severity: 'Major' })] });
+    const ac = S.fields!.find(f => f.name === 'Acceptance criteria')!, sev = S.fields!.find(f => f.name === 'Severity')!;
+    expect(norm(JSON.parse(JSON.stringify(S)))!.sync!.fields).toEqual({ 'Acceptance criteria': ac.id, Severity: sev.id });
+    S.fields = S.fields!.map(f => f.id === ac.id ? { ...f, name: 'Done when' } : f.id === sev.id ? { id: f.id, name: f.name, type: 'number' as const } : f);
+    task(S).custom![sev.id] = 3;
+    const x = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A2', Severity: 'Minor' })] });
+    expect([S.fields.length, task(S).custom]).toEqual([2, { [ac.id]: 'A2', [sev.id]: 3 }]);
+    expect(x.say).toEqual(['Severity is a number field in this plan but Jira sends select, so it was not synced. Change its type or the mapping.']);
   });
   test('Send changes carries writable fields that differ, and a cleared one as null', () => {
     const S = plan({ ac: 'Changed here ' }, [{ id: 'ac', name: 'Acceptance criteria', type: 'text' }, { id: 'sev', name: 'Severity', type: 'text' }]);

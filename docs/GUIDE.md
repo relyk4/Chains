@@ -96,7 +96,8 @@ a list you set.
 - Live sync with Jira fills the fields an admin maps on the Jira card's
   *Custom fields* (an *Acceptance criteria* mapping is one click), making them
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
-  description also becomes the item's notes.
+  description fills the item's notes. Neither ever replaces text you wrote in
+  the plan, and a choice field's choices only grow.
 
 ## Import and export
 

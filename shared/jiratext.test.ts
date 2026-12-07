@@ -55,3 +55,10 @@ describe("jiraText", () => {
       .toEqual(["High", "Sam Lee", "a, b", "x", "- a", "* a", "", "3"]);
   });
 });
+test("20,000 levels of nesting end in text, not a stack overflow; long names are cut", () => {
+  let inl: unknown = t("deep"), blk: unknown = { type: "paragraph", content: [t("deep")] }, arr: unknown = "deep";
+  for (let i = 0; i < 20000; i++) { inl = { type: "strong-ish", content: [inl] }; blk = { type: "panel", content: [blk] }; arr = [arr] }
+  expect([adfText({ type: "doc", content: [{ type: "paragraph", content: [t("top "), inl] }] }), adfText({ type: "doc", content: [blk] }), jiraText(arr, false)])
+    .toEqual(["top", "", ""]);
+  expect(jiraText({ value: "x".repeat(500) }, false)).toHaveLength(200);
+});

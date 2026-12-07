@@ -14,7 +14,7 @@ const INT_POLLED = new Map<string, number>();   // kind -> time of the last back
 const INT_RUNNING = new Set<string>();          // (kind, scope) pulls in progress: one at a time each
 const INT_MANUAL = new Map<string, number>();   // (kind, scope) -> time of the last manual sync
 
-interface PullRow { ts: number | null; records: string | null; error: string | null; error_ts: number | null }
+interface PullRow { ts: number | null; records: string | null; error: string | null; error_ts: number | null; warnings: string | null }
 
 export function intState(con: Database, kind: string, scope: string): Dict {
   const r = intRow(con, kind);
@@ -28,6 +28,8 @@ export function intState(con: Database, kind: string, scope: string): Dict {
     fields: r ? fieldMapOf(loads(r.cfg || "{}") as Dict).map(({ name, type, write }) => ({ name, type, write: write && !!r.can_write })) : [],
     records: c && c.records ? loads(c.records) : null,
     error: c ? c.error : null, error_ts: c ? c.error_ts : null,
+    // What the last good pull skipped (#360), such as a mapped Jira field that no longer exists.
+    warnings: c && c.warnings ? loads(c.warnings) : [],
   };
 }
 
@@ -44,7 +46,7 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
   let err: string | null = null;
   try {
     const r = intRow(db(), kind);
-    let recs: unknown[] | null = null;
+    let recs: unknown[] | null = null, warn: unknown[] = [];
     const p = INT_KINDS.get(kind)!;
     if (!r || !r.enabled) err = `${p.label} is turned off in Settings > Modules & Integrations`;
     else {
@@ -52,6 +54,7 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
       cfg._deadline = now() + CFG.pull_timeout;
       try {
         recs = await p.pull(cfg, scope);
+        warn = Array.isArray(cfg._warnings) ? cfg._warnings : [];
       } catch (e) {
         if (e instanceof IntError) err = e.message;
         else { // a malformed reply: cache a plain message, log only its type
@@ -63,8 +66,8 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
     const at = now();
     tx(con => {
       if (recs !== null) {
-        con.query("INSERT OR REPLACE INTO int_pulls(int_id,scope,ts,records,error,error_ts) VALUES(?,?,?,?,NULL,NULL)")
-          .run(kind, scope, at, dumps(recs, { compact: true }));
+        con.query("INSERT OR REPLACE INTO int_pulls(int_id,scope,ts,records,error,error_ts,warnings) VALUES(?,?,?,?,NULL,NULL,?)")
+          .run(kind, scope, at, dumps(recs, { compact: true }), warn.length ? dumps(warn, { compact: true }) : null);
       } else if (!con.query("UPDATE int_pulls SET error=?,error_ts=? WHERE int_id=? AND scope=?").run(err, at, kind, scope).changes) {
         con.query("INSERT INTO int_pulls(int_id,scope,error,error_ts) VALUES(?,?,?,?)").run(kind, scope, err, at);
       }

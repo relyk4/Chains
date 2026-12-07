@@ -7,6 +7,7 @@ import type { CFieldType } from '../model/types';
 import { CheckRow, IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Info } from '../ui/Info';
 
 export interface FieldMapRow { jira: string; name: string; type: CFieldType; write: boolean }
 type Row = FieldMapRow & { k: string };
@@ -24,8 +25,8 @@ export function FieldMap({ map, locked, dirty }: { map: readonly FieldMapRow[]; 
   const set = (k: string, p: Partial<Row>) => { dirty(); setRows(rs => rs.map(r => r.k === k ? { ...r, ...p } : r)) };
   const hasAc = rows.some(r => r.name.trim().toLowerCase() === AC.toLowerCase());
   return <>
-    <h5>Custom fields</h5>
-    <p className="hint">Each Jira field fills a custom field of the same name on plan items, made in each synced plan that lacks it. Name the Jira field by its id (customfield_10042) or as Jira shows it. With <i>Write back</i>, Send changes also updates it in Jira.</p>
+    <h5 className="ifm-h">Custom fields<Info id="ifm-info" label="About custom field mappings"><p className="infot">Name the Jira field by its id (customfield_10042) or as Jira shows it. A sync makes a plan field of that name where a plan lacks one and remembers it, so renaming it in the plan keeps it linked. Jira never overwrites text written in the plan, and a choice field&apos;s choices only grow. With <i>Write back</i>, Send changes also updates the field in Jira.</p></Info></h5>
+    <p className="hint">Each Jira field fills a custom field on the items of every synced plan.</p>
     {rows.length ? <ul className="ifm-rows">{rows.map(r => <li key={r.k} className="ifm-row" data-ifm="">
       <label className="field">Jira field<input data-ifm-j="" value={r.jira} placeholder="customfield_10042" autoComplete="off" disabled={locked} onChange={e => set(r.k, { jira: e.target.value })} /></label>
       <label className="field">Plan field<input data-ifm-n="" value={r.name} maxLength={80} placeholder={AC} autoComplete="off" disabled={locked} onChange={e => set(r.k, { name: e.target.value })} /></label>

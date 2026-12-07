@@ -85,8 +85,9 @@ function cfVal(v: unknown, type: FieldType, wiki: boolean): string | number | un
 
 interface JField { id: string; adf: boolean }
 /** The mapped fields' Jira ids, by plan field name. A mapping by name looks the field up in Jira's field list, fetched
- * only when a name or (for a push to Cloud) a text field's kind is needed. adf: Cloud wants rich text there. */
-async function jiraFields(cfg: IntCfg, maps: FieldMapRow[], push: boolean): Promise<Map<string, JField>> {
+ * only when a name or (for a push to Cloud) a text field's kind is needed. adf: Cloud wants rich text there. A name Jira
+ * doesn't know is left out and said in `missing`, so one stale mapping never stops a pull. */
+async function jiraFields(cfg: IntCfg, maps: FieldMapRow[], push: boolean, missing: string[] = []): Promise<Map<string, JField>> {
   const cloud = str(or(cfg.api_version, "2")) === "3";
   const need = maps.some(m => !JIRA_ID_RE.test(m.jira)) || push && cloud && maps.some(m => m.type === "text");
   const all = need ? iter(or(await call(cfg, "GET", "field"), [])).filter(isDict) : [];
@@ -94,7 +95,7 @@ async function jiraFields(cfg: IntCfg, maps: FieldMapRow[], push: boolean): Prom
   for (const m of maps) {
     const byId = JIRA_ID_RE.test(m.jira), want = m.jira.toLowerCase();
     const f = all.find(x => byId ? get(x, "id") === m.jira : str(or(get(x, "name"), "")).toLowerCase() === want);
-    if (!byId && !f) throw new IntError(`No Jira field is named "${m.jira}". Check the field mappings in Settings > Modules & Integrations.`);
+    if (!byId && !f) { missing.push(`No Jira field is named "${m.jira}", so ${m.name} was not synced. Check the field mappings in Settings > Modules & Integrations.`); continue }
     const sc = og(f, "schema", {}), custom = str(or(get(isDict(sc) ? sc : {}, "custom"), ""));
     out.set(m.name, { id: byId ? m.jira : str(at(f, "id")), adf: cloud && (custom.endsWith(":textarea") || ["description", "environment"].includes(m.jira)) });
   }
@@ -193,7 +194,10 @@ export const Jira: Provider = {
 
   async pull(cfg, scope) {
     const [q0, keys] = jql(cfg, scope);
-    const maps = fieldMapOf(cfg), ids = await jiraFields(cfg, maps, false), mapped = maps.map(m => [m, ids.get(m.name)!.id] as [FieldMapRow, string]);
+    // Warnings reach intPull through the call's own cfg, like _deadline; it stores them with the pull.
+    const maps = fieldMapOf(cfg), warn: string[] = [], ids = await jiraFields(cfg, maps, false, warn);
+    const mapped = maps.flatMap(m => { const f = ids.get(m.name); return f ? [[m, f.id] as [FieldMapRow, string]] : [] });
+    cfg._warnings = warn;
     const fields = [...new Set(["summary", "description", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
       "fixVersions", "resolutiondate", ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
       ...mapped.map(([, id]) => id)])];
@@ -258,7 +262,8 @@ export const Jira: Provider = {
         const m = maps.find(x => x.name === name)!; // the route only lets writable mappings through
         await step(out, "Jira", `custom:${name}`, async () => {
           ids ??= await jiraFields(cfg, maps.filter(x => x.write), true);
-          const f = ids.get(name)!;
+          const f = ids.get(name);
+          if (!f) throw new IntError(`No Jira field is named "${m.jira}"`);
           return call(cfg, "PUT", `issue/${k}`, { fields: { [f.id]: toJira(m, f, v) } });
         });
       }
