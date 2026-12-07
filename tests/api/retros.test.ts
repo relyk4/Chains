@@ -176,7 +176,7 @@ describe("RetrosTest", () => {
       expect((await as(MO, "GET", `/api/plans/${pid}`)).data.items.some((i: Json) => i.id === task.item)).toBe(false);
       r = await as(MO, "POST", url(`/cards/${act}/task`), { plan: pid, feature: "f1" });
       // A card that is a task stays in Actions, so its task keeps its card (and Undo).
-      const held = [409, { error: "\"Write a runbook\" is a task in P; undo the task first" }];
+      const held: [number, Json] = [409, { error: "\"Write a runbook\" is a task in P; undo the task first" }];
       expect(await call(MO, "PATCH", url(`/cards/${act}`), { col: "well" })).toEqual(held);
       expect(await call(MO, "POST", url(`/cards/${act}/group`), { into: well })).toEqual(held);
       expect(r.cards.find((x: Json) => x.id === act).col).toBe("actions");
