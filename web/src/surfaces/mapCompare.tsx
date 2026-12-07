@@ -23,8 +23,8 @@ export function cmpLayer({ C, zf, P, RH, TW, bx, bL, bR, step, rows, cy }: MapBa
       const g = step(it.id);
       if (mv) {
         out.push(<div key={'cg' + it.id} className={'mghost ' + it.type} aria-hidden="true" style={{ left: bx(mv.from) - 8 * zf, top: cy(i) - 8 * zf }}></div>);
-        badge(it.id, bx(g) + 6 * zf, y + 1 * zf, stepTxt(mv.delta), mv.delta > 0 ? 'later' : 'earlier', moveTip);
-      } else if (d.kind === 'added') badge(it.id, bx(g) + 6 * zf, y + 1 * zf, 'New', 'new', 'New since the baseline');
+        badge(it.id, bx(g) - 34 * zf, cy(i) - 8 * zf, stepTxt(mv.delta), mv.delta > 0 ? 'later' : 'earlier', moveTip);
+      } else if (d.kind === 'added') badge(it.id, bx(g) - 42 * zf, cy(i) - 8 * zf, 'New', 'new', 'New since the baseline');
     } else if (d.kind === 'added') {
       const ss = tasksUnder(C, it).map(t => step(t.id)), x = ss.length ? bx(Math.min(...ss) - 1) + P / 2 : 0;
       badge(it.id, x + 2 * zf, y + 1 * zf, 'New', 'new', 'New since the baseline');
