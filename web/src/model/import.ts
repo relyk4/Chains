@@ -1,7 +1,7 @@
 // CSV and .xlsx import (import.js): parsing, the column guess, building plan items from rows, and re-import matching
 // (impMatch/impApply) so importing the same file again updates instead of duplicating. Live sync reuses buildImport and
 // impApply with a field map of its own. readXlsx needs DOMParser (the page's); everything else is plain data.
-import { link, mk, nid, pl } from './core';
+import { hasPs, link, mk, nid, pl, psName } from './core';
 import { isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
 import type { Item, LinkType, Plan, Release } from './types';
@@ -29,11 +29,13 @@ export const IFIELDS: [string, string, boolean, string[]][] = [
   ['deps', 'Depends on (keys or row numbers)', false, ['predecessors', 'depends on', 'blocked by', 'inward issue link (blocks)', 'dependencies', 'dependency']],
   ['blocks', 'Blocks (issues this one blocks)', false, ['outward issue link (blocks)']],
   ['rel', 'Release (Jira Fix Version)', false, ['fix version/s', 'fix versions', 'fix version', 'release']],
+  ['pi', 'PI', false, ['pi', 'program increment', 'pi name']],
+  ['sprint', 'Sprint', false, ['sprint', 'sprints', 'iteration', 'sprint name']],
   ['labels', 'Labels', false, ['labels']],
   ['rid', 'Relyk Chains id', false, ['relyk chains id']],
   ['notes', 'Notes', false, ['description', 'notes', 'comments', 'comment']]];
 // Jira repeats a column header once per value (links, versions, labels): every column with the mapped header is read.
-const IMULTI = new Set(['deps', 'blocks', 'rel', 'labels']);
+const IMULTI = new Set(['deps', 'blocks', 'rel', 'labels', 'sprint']);
 /** Field → column index, -1 when not in the file. */
 export type FieldMap = Record<string, number>;
 export type Rows = string[][];
@@ -212,6 +214,8 @@ export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): B
   const lvl = rows.map((r, ri) => !val(r, 'name') ? '' : lab[ri]!.has('relyk-milestone') ? 'ms' : lab[ri]!.has('relyk-external') ? 'ext' : /^(initiative|objective|theme)/.test(ty[ri]!) || up.has(ri) ? 'obj' : epic(ri) ? 'feat' : 'task');
   const hasSt = m.status! >= 0 || m.cat! >= 0;
   const st = (r: string[]) => stOf(val(r, 'cat'), val(r, 'status'), m.status! >= 0);
+  // An issue carried over keeps every sprint it was in, oldest first: the last is the one it's in now.
+  const ps = (r: string[]) => ({ pi: psName(val(r, 'pi')), sprint: psName(vals(r, 'sprint').at(-1)) });
   const notes = (r: string[]) => { const v = val(r, 'notes'), i = v.indexOf(JMARK); return (i < 0 ? v : v.slice(0, i)).trim() };
   const rels: Release[] = [], relBy = new Map<string, Release>(); let multiRel = 0;
   const relOf = (r: string[], ri: number) => { const vs = vals(r, 'rel'); if (!vs.length) return ''; if (vs.length > 1 && on(ri)) multiRel++; const k = vs[0]!.toLowerCase(); let rl = relBy.get(k); if (!rl) { rl = { id: nid(), name: vs[0]!, target: '', status: 'planned', notes: '' }; relBy.set(k, rl); rels.push(rl) } return rl.id };
@@ -227,7 +231,7 @@ export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): B
   rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); rowItem[ri] = o });
   rows.forEach((r, ri) => {
     if (lvl[ri] !== 'feat') return; const nm = val(r, 'name'), po = rowItem[pr[ri]!];
-    const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
+    const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
   });
   const featFor = (r: string[], ri: number): string => {
     const u = picked(ri, 'feat'); if (u) return u;
@@ -237,14 +241,14 @@ export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): B
     if (fv) return group(fv.toLowerCase(), objOf(r), fv);
     loose.feat = true; return 'id' in place.feat ? place.feat.id : group(place.feat.name.toLowerCase(), objOf(r), place.feat.name);
   };
-  const task = (r: string[], ri: number) => { const t = keyed(mk(nid(), 'task', featFor(r, ri), val(r, 'name'), { owner: val(r, 'owner'), status: hasSt ? st(r) : 'todo', startBy: pdate(val(r, 'startBy')), due: pdate(val(r, 'due')), startedOn: pdate(val(r, 'startedOn')), doneOn: pdate(val(r, 'doneOn')), notes: notes(r), rel: relOf(r, ri) }), r); items.push(t); rowItem[ri] = t };
+  const task = (r: string[], ri: number) => { const t = keyed(mk(nid(), 'task', featFor(r, ri), val(r, 'name'), { owner: val(r, 'owner'), status: hasSt ? st(r) : 'todo', startBy: pdate(val(r, 'startBy')), due: pdate(val(r, 'due')), startedOn: pdate(val(r, 'startedOn')), doneOn: pdate(val(r, 'doneOn')), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); items.push(t); rowItem[ri] = t };
   // Sub-tasks go after the tasks they belong to and join the same feature: the plan has three levels.
   let sub = 0;
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && lvl[pr[ri]!] !== 'task') task(r, ri) });
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && !rowItem[ri]) { if (on(ri)) sub++; task(r, ri) } });
   rows.forEach((r, ri) => {
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
-    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: pdate(val(r, 'due')), notes: notes(r) }), r); items.push(x); rowItem[ri] = x;
+    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: pdate(val(r, 'due')), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
   // Every row's item is made, so a picked row lands where it would in a whole import; then only the picked rows' items,
   // the items above them and the releases they use are kept.
@@ -295,6 +299,7 @@ export function impApply(P: Plan, b: Built): Matched {
     // A new owner text no longer means the person picked before (#200).
     if (it.owner && it.owner !== e.owner) delete e.ownerId;
     for (const f of ['owner', 'notes', 'due', 'startBy', 'startedOn', 'doneOn', 'key', 'rel'] as const) if (it[f]) e[f] = it[f];
+    if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
     if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) e.status = it.status;
     for (const l of it.deps) if (l.id !== e.id && !e.deps.some(d => d.id === l.id)) e.deps.push(l);

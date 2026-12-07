@@ -4,34 +4,17 @@
 import { today } from '../../../shared/dates';
 import { nid } from '../model/core';
 import type { DecStatus, Plan } from '../model/types';
-import { api } from './api';
-import { cell } from './cell';
-import { useStore } from './hooks';
-import { mutate, setView, soft, store, toast } from './store';
-import { moduleOn, people } from './team';
+import { mutate, setView, soft, store } from './store';
+import { usePlanModOn } from './planModules';
 
-/** Without a sign-in, whether the server locked the Decision log off (--modules-off); asked once the server is up. */
-const locked = cell(false);
-let asked = false;
-store.subscribe(() => {
-  const s = store.get();
-  if (asked || !s.server.up || s.signin !== null) return;
-  asked = true;
-  api<{ locked?: string[] }>('GET', '/api/me').then(me => { locked.set(!!me.locked?.includes('decisions')) })
-    .catch((e: Error) => toast('Couldn\'t ask the server which modules are on: ' + e.message));
-});
-
-/** Is the Decision log on? Behind a sign-in as Settings says; without one unless the server locked it off. */
-export function useDecOn() {
-  const si = useStore(s => s.signin) !== null, p = people.use(), off = locked.use();
-  return si ? moduleOn(p, 'decisions') : !off;
-}
+/** Is the Decision log on? */
+export const useDecOn = () => usePlanModOn('decisions');
 
 const find = (S: Plan, id: string) => S.decisions?.find(d => d.id === id);
 
 /** The open plan's Decision log in the main area; sel: the decision to show in its details panel. */
 export function showDecisions(sel?: string | null) {
-  setView({ decisions: true, calendar: false, poker: false, retro: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false, ...(sel === undefined ? {} : { selDec: sel }) });
+  setView({ decisions: true, raid: false, calendar: false, poker: false, retro: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false, ...(sel === undefined ? {} : { selDec: sel }) });
 }
 /** A new proposed decision dated today, by you, first in the log and open in its panel; items: what it concerns. */
 export function addDecision(items: string[] = []) {

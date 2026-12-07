@@ -9,7 +9,7 @@ const ITEM_FIELDS: [string, string][] = [
   ["startBy", "Start by"], ["due", "Due"], ["startedOn", "Started"],
   ["doneOn", "Done"], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
-  ["color", "Color"], ["sp", "Story points"], ["notes", "Notes"],
+  ["color", "Color"], ["sp", "Story points"], ["pi", "PI"], ["sprint", "Sprint"], ["notes", "Notes"],
 ];
 const REL_FIELDS: [string, string][] = [["name", "Name"], ["target", "Target"], ["status", "Status"],
   ["due", "Due"], ["gate", "Pinned gate"], ["notes", "Notes"]];
@@ -180,34 +180,51 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     if (!nrl.has(rid)) out.push([rid, "release", get(r, "name", ""), "Deleted", get(r, "name", ""), ""]);
   }
   decisionChanges(old, nw, names, out);
+  raidChanges(old, nw, names, out);
   return out;
 }
 
 const DEC_FIELDS: [string, string][] = [["title", "Title"], ["date", "Date"], ["by", "Decided by"], ["status", "Status"],
   ["supersededBy", "Replaced by"], ["items", "Linked items"], ["decision", "Decision"], ["why", "Why"], ["options", "Options considered"]];
 const DEC_STATUS: Record<string, string> = { proposed: "Proposed", decided: "Decided", superseded: "Superseded" };
+// Plan-data entries' fields aren't validated by checkPlan(), so a list or object here reads as nothing rather than throwing.
+const scalarKey = (v: unknown) => (v !== null && typeof v === "object" ? undefined : v);
+const itemNames = (names: Map<unknown, unknown>, v: unknown) => Array.isArray(v) ? v.map(x => s(names.get(scalarKey(x)) ?? "?")).join(", ") : "";
 
-/** The Decision log (#330): one line per decision added or deleted, and per field changed. */
-function decisionChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, out: Change[]) {
-  const od = byId(get(old, "decisions", []), true), nd = byId(get(nw, "decisions", []), true);
-  // Decision fields aren't validated by checkPlan(), so a list or object here reads as nothing rather than throwing.
-  const key = (v: unknown) => (v !== null && typeof v === "object" ? undefined : v);
-  const title = (id: unknown) => s(get(nd.get(key(id)) ?? od.get(key(id)) ?? {}, "title"));
-  const show = (f: string, v: unknown): string => {
-    if (f === "status") return lookup(DEC_STATUS, v, s(v));
-    if (f === "supersededBy") return blank(v) ? "" : title(v);
-    if (f === "items") return Array.isArray(v) ? v.map(x => s(names.get(key(x)) ?? "?")).join(", ") : "";
-    return s(v);
-  };
+/** One line per entry added or deleted, and per field changed, under item_type `type`. */
+function entryChanges(od: Map<unknown, Dict>, nd: Map<unknown, Dict>, type: string, fields: [string, string][], show: (f: string, v: unknown) => string, out: Change[]) {
   for (const [id, d] of nd) {
     const o = od.get(id), nm = get(d, "title", "");
-    if (!o) { out.push([id, "decision", nm, "Created", "", nm]); continue }
-    for (const [f, label] of DEC_FIELDS) {
+    if (!o) { out.push([id, type, nm, "Created", "", nm]); continue }
+    for (const [f, label] of fields) {
       const a = show(f, get(o, f)), b = show(f, get(d, f));
-      if (a !== b) out.push([id, "decision", nm, label, a, b]);
+      if (a !== b) out.push([id, type, nm, label, a, b]);
     }
   }
-  for (const [id, o] of od) if (!nd.has(id)) out.push([id, "decision", get(o, "title", ""), "Deleted", get(o, "title", ""), ""]);
+  for (const [id, o] of od) if (!nd.has(id)) out.push([id, type, get(o, "title", ""), "Deleted", get(o, "title", ""), ""]);
+}
+
+/** The Decision log (#330). */
+function decisionChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, out: Change[]) {
+  const od = byId(get(old, "decisions", []), true), nd = byId(get(nw, "decisions", []), true);
+  const title = (id: unknown) => s(get(nd.get(scalarKey(id)) ?? od.get(scalarKey(id)) ?? {}, "title"));
+  entryChanges(od, nd, "decision", DEC_FIELDS, (f, v) => {
+    if (f === "status") return lookup(DEC_STATUS, v, s(v));
+    if (f === "supersededBy") return blank(v) ? "" : title(v);
+    if (f === "items") return itemNames(names, v);
+    return s(v);
+  }, out);
+}
+
+const RAID_FIELDS: [string, string][] = [["title", "Title"], ["type", "Type"], ["owner", "Owner"], ["due", "Due"], ["impact", "Impact"],
+  ["likelihood", "Likelihood"], ["status", "Status"], ["roam", "ROAM"], ["items", "Linked items"], ["notes", "Notes"]];
+const RAID_WORDS: Record<string, string> = { risk: "Risk", assumption: "Assumption", issue: "Issue", dependency: "Dependency", open: "Open", closed: "Closed",
+  resolved: "Resolved", owned: "Owned", accepted: "Accepted", mitigated: "Mitigated", low: "Low", medium: "Medium", high: "High" };
+
+/** Risks & issues (#328). */
+function raidChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, out: Change[]) {
+  const od = byId(get(old, "raid", []), true), nd = byId(get(nw, "raid", []), true);
+  entryChanges(od, nd, "raid", RAID_FIELDS, (f, v) => f === "items" ? itemNames(names, v) : ["title", "owner", "due", "notes"].includes(f) ? s(v) : lookup(RAID_WORDS, v, s(v)), out);
 }
 
 /** Where a milestone or external shows (planner issue #175), or "" for other items: in its top section, last in its

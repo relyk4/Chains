@@ -46,7 +46,7 @@
  .relp-a{flex-basis:100%;flex-direction:row-reverse;justify-content:flex-end}
  .relp-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .relp-k .kpi{min-width:0;flex-direction:column;align-items:flex-start;gap:var(--s1)}.relp-k .kpi span{white-space:normal}
- .lr .chip.late,.tll .chip.late{flex:none;width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}
+ .lr .chip.late:not(.raid-f),.tll .chip.late:not(.raid-f){flex:none;width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}
  .qf-st,.qf-fk,.qf-onmap kbd{display:none}
  .appbar .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
  .srch-box :is(.srch-ph,.vkb){display:none}

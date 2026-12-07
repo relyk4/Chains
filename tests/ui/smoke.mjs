@@ -1062,6 +1062,8 @@ try {
     ok(cell('1.1.2', 'key').textContent === 'UDM-1031' && $('#gridv td.gsel')?.dataset.k === 'key' && $('#gridv td.gsel') === cell('1.1.3', 'key'), 'a ticket key typed in the grid saves, and Enter moves down a row');
     await typeIn(cell('1.1.3', 'deps'), 'udm-1031 ss');
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 SS', 'typing a key and link type in the grid links to it');
+    await typeIn(cell('1.1.3', 'sprint'), ' Sprint 9 '); await saved();
+    ok(cell('1.1.3', 'sprint').textContent === 'Sprint 9' && (await mplan()).data.items.some(i => i.sprint === 'Sprint 9'), 'a sprint typed in the Grid saves on the task, trimmed (#336)');
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -1169,6 +1171,9 @@ try {
     ok(gh.length > 1 && gh[0].querySelector('.ghn').textContent !== '', 'Group by Owner puts a heading with a count over each owner\'s rows');
     gh[0].querySelector('[data-gh]').click(); await settle();
     ok($$('#gridv td[data-k=name]').length < n1 && $('#gridv tr.gh [data-gh]').getAttribute('aria-expanded') === 'false', 'a group heading collapses its rows');
+    $('#gvg-btn').click(); await settle(); $('#gvg-sprint').click(); await settle();
+    {const hs = $$('#gridv tr.gh').map(h => h.textContent);
+      ok(hs.length > 1 && /^Sprint \d/.test(hs[0]) && hs[hs.length - 1].includes('No sprint'), 'Group by Sprint heads each sprint, then the rows with none (#336): ' + hs.join(' | '))}
     $('#gv-discard').click(); await settle();
     // Save, rename, make private, save as shared and delete a shared view, each landing where it should.
     {const plan = async () => (await saved(), (await api('plans/' + pid)).data.gridViews), mineLS = () => JSON.parse(w.localStorage.getItem('planner.gviews.' + pid) || '[]');
@@ -1847,7 +1852,7 @@ try {
     ok(/Jira export/.test($('#impmap').textContent) && $('#im-blocks').value !== '-1' && $('#im-cat').value !== '-1' && $('#im-parent').value !== '-1', 'a Jira CSV is recognised and its Parent, Blocks and Status Category columns are mapped');
     ok(/2 objectives, 3 features, 5 tasks, 3 links and 2 releases/.test($('#impsum').textContent), 'the import summary counts what it found: ' + $('#impsum').textContent);
     const nt = $('#impnote').textContent;
-    ok(/1 sub-task became a task/.test(nt) && /1 dependency entry names no item/.test(nt) && /1 issue with more than one Fix Version/.test(nt) && /Priority, Sprint, Original estimate, Outward issue link \(Relates\)/.test(nt), 'it says what was skipped and why: ' + nt);
+    ok(/1 sub-task became a task/.test(nt) && /1 dependency entry names no item/.test(nt) && /1 issue with more than one Fix Version/.test(nt) && /Priority, Original estimate, Outward issue link \(Relates\)/.test(nt), 'it says what was skipped and why: ' + nt);
     $('#impgo').click(); await saved();
     const p = await plan(), by = k => p.items.find(i => i.key === k), nm = id => p.items.find(i => i.id === id)?.name, rel = k => p.releases.find(r => r.id === by(k).rel)?.name;
     ok(by('INI-1').type === 'obj' && by('PLAT-10').type === 'feat' && by('PLAT-10').parent === by('INI-1').id && by('PLAT-11').parent === by('PLAT-10').id && by('PLAT-13').type === 'task' && by('PLAT-13').parent === by('PLAT-10').id && nm(by('PLAT-20').parent) === 'jira-export' && nm(by('PLAT-30').parent) === 'Ungrouped', 'initiative → objective, epic → feature, story, bug and sub-task → tasks under the epic');
@@ -1962,6 +1967,32 @@ try {
     ok(!$('#qf') && $('#decs') && $('#dec-title')?.value === 'Use the vendor feed', 'picking the hit opens the decision in the log');
     $('#dec-links [data-go]').click(); await settle();
     ok(!$('#decs') && $('#f-decs [data-dec-open]')?.textContent === 'Use the vendor feed', 'a linked item opens in the plan, and its editor lists the decision');
+    $('#dr [data-act=close]').click(); await settle()}
+
+  // Risks & issues (#328): add an entry, link it, make it overdue, see the flag on the map and in the item's editor, filter, Quick find, Undo
+  {ok($('#raid-btn'), 'without a sign-in Risks & issues is in the sidebar');
+    $('#raid-btn').click(); await settle();
+    ok($('#raids') && $('#raid-filt'), 'the Risks & issues log opens in the main area with its filters');
+    $('#raid-add').click(); await settle();
+    typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
+    commit($('#raid-due'), '2020-01-02'); await settle();
+    $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
+    const r = (await mplan()).data.raid?.[0];
+    ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-t tbody tr').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
+    ok($('#raid-t tr.on .chip.late.bad'), 'an open entry past its due date shows as overdue in the table');
+    $('#raid-st [data-st=closed]').click(); await settle();
+    ok(!$('#raid-t tr.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');
+    press('z', d.body, {ctrlKey: true}); await settle(); await saved();
+    ok((await mplan()).data.raid?.[0]?.status === 'open' && $('#raid-t tr.on'), 'Undo reopens it');
+    d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
+    const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));
+    ok(hit, 'Quick find finds the entry by a word in its notes');
+    hit.click(); await settle();
+    ok(!$('#qf') && $('#raids') && $('#raid-title')?.value === 'Vendor feed slips', 'picking the hit opens the entry in the log');
+    const linked = r.items[0];
+    $('#raid-links [data-go]').click(); await settle();
+    ok(!$('#raids') && $(`[data-id="${linked}"] [data-raid=late]`), 'a linked item opens in the plan with a red RAID flag');
+    ok($('#f-raid [data-raid-open]')?.textContent === 'Risk: Vendor feed slips', 'the item editor lists the entry');
     $('#dr [data-act=close]').click(); await settle()}
 
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

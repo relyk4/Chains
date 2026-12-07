@@ -159,7 +159,7 @@ function Issues({ p, locked, f: { tf } }: { p: IntItem; locked: boolean; f: Fiel
   const h = p.hints || {}, jira = p.fields.includes('email');
   return <>
     <details className="more"><summary><Ico n="chev-right" c="cv" />{jira ? 'Fields and new issues' : 'New issues'}</summary>
-      <div className="icard-f">{jira ? <>{tf('start_field', 'Start date field', 'customfield_10015')}{tf('epic_field', 'Epic link field (Data Center)', 'customfield_10014')}{tf('sp_field', 'Story points field', 'customfield_10016')}<p className="hint ifw">Custom fields for start dates, older epic links and story points. Leave them blank if you don't use them; story points then use customfield_10016.</p>
+      <div className="icard-f">{jira ? <>{tf('start_field', 'Start date field', 'customfield_10015')}{tf('epic_field', 'Epic link field (Data Center)', 'customfield_10014')}{tf('sp_field', 'Story points field', 'customfield_10016')}{tf('sprint_field', 'Sprint field', 'customfield_10020')}<p className="hint ifw">Custom fields for start dates, older epic links, story points and sprints. Leave them blank if you don't use them; story points then use customfield_10016.</p>
         {tf('project', 'Project key for new issues', h.project || '')}{tf('issue_type', 'Issue type for new issues', 'Task')}</> : tf('project', 'Where new issues go', h.project || '')}</div>
     </details>
     {jira ? <><h5>Sprints for the Calendar</h5>

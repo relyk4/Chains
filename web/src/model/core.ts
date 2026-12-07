@@ -1,6 +1,6 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
-import type { Decision, DecStatus, Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './types';
+import type { Decision, DecStatus, Item, ItemType, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
@@ -48,7 +48,7 @@ const normNudge = (v: unknown): Nudge | null => { if (!v || typeof v !== 'object
 /** The same nudges give the same text; '' when there are none. */
 export const nzSig = (n: Nudge | null | undefined) => { const s = NZK.map(k => n?.[k] || 0).join(); return /[^0,]/.test(s) ? s : '' };
 /** A new item with every field defaulted. */
-export const mk = (id: string, type: ItemType, parent: string | null, name: string, o: Partial<Item> = {}): Item => ({ id, type, parent, name, owner: o.owner || '', status: o.status || 'todo', deps: o.deps || [], blocker: o.blocker || '', earliest: o.earliest || null, gate: o.gate || null, collapsed: false, notes: o.notes || '', rel: o.rel || '', target: o.target || '', due: o.due || '', startBy: o.startBy || '', startedOn: o.startedOn || '', doneOn: o.doneOn || '', team: o.team || '', ref: o.ref || '', color: o.color || '', key: o.key || '', url: o.url || '' });
+export const mk = (id: string, type: ItemType, parent: string | null, name: string, o: Partial<Item> = {}): Item => ({ id, type, parent, name, owner: o.owner || '', status: o.status || 'todo', deps: o.deps || [], blocker: o.blocker || '', earliest: o.earliest || null, gate: o.gate || null, collapsed: false, notes: o.notes || '', rel: o.rel || '', target: o.target || '', due: o.due || '', startBy: o.startBy || '', startedOn: o.startedOn || '', doneOn: o.doneOn || '', team: o.team || '', ref: o.ref || '', color: o.color || '', key: o.key || '', url: o.url || '', ...(o.pi ? { pi: o.pi } : {}), ...(o.sprint ? { sprint: o.sprint } : {}) });
 /** Ticket links. Only http(s) addresses count, so a typo or a script: address never becomes a link. */
 export const okUrl = (v: unknown) => { const s = String(v ?? '').trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '' };
 /** The ticket an item points at: its key, or for an external item, their ticket or link. */
@@ -76,11 +76,11 @@ export function sample(): Plan {
  a('1.2','feat','Source connectors',{color:PAL[1],owner:'Jo',rel:R1});
  a('1.2.1','task','Request schema registry access',{owner:'Jo',status:'done',startBy:rd(-9),due:rd(-7),startedOn:rd(-8),doneOn:rd(-7)});
  a('X5','ext','Schema registry access granted',{owner:'Platform service desk',team:'Platform team',status:'pending',due:rd(14),ref:'PLAT-430',deps:['1.2.1'],under:'1.2',notes:'They needed our access request (1.2.1) before they could start. Shown under 1.2 Source connectors, the only feature that needs it.'});
- a('1.2.2','task','Connector for system A',{owner:'Jo',status:'doing',startBy:rd(-6),due:rd(6),startedOn:rd(-4),deps:['1.1.2','X1']});
- a('1.2.3','task','Connector for system B',{owner:'Priya',startBy:rd(10),due:rd(22),rel:R2,deps:['1.1.2',['1.2.2','SS',1,'auto','Start a step after system A starts so the pattern is proven.'],'X5'],notes:'Deferred to R2 at PI planning (this task overrides its feature release).'});
+ a('1.2.2','task','Connector for system A',{owner:'Jo',pi:'PI 1',sprint:'Sprint 2',status:'doing',startBy:rd(-6),due:rd(6),startedOn:rd(-4),deps:['1.1.2','X1']});
+ a('1.2.3','task','Connector for system B',{owner:'Priya',pi:'PI 2',startBy:rd(10),due:rd(22),rel:R2,deps:['1.1.2',['1.2.2','SS',1,'auto','Start a step after system A starts so the pattern is proven.'],'X5'],notes:'Deferred to R2 at PI planning (this task overrides its feature release).'});
  a('1.3','feat','Validation layer',{color:PAL[2],owner:'Priya',rel:R1});
- a('1.3.1','task','Write validation rules',{owner:'Priya',status:'doing',startBy:rd(-5),due:rd(-1),startedOn:rd(-5),deps:['1.1.1']});
- a('1.3.2','task','Wire validation into pipeline',{owner:'Jo',startBy:rd(8),due:rd(18),deps:['1.2.2','1.3.1','X3']});
+ a('1.3.1','task','Write validation rules',{owner:'Priya',pi:'PI 1',sprint:'Sprint 2',status:'doing',startBy:rd(-5),due:rd(-1),startedOn:rd(-5),deps:['1.1.1']});
+ a('1.3.2','task','Wire validation into pipeline',{owner:'Jo',pi:'PI 1',sprint:'Sprint 3',startBy:rd(8),due:rd(18),deps:['1.2.2','1.3.1','X3']});
  a('1.3.3','task','Reject queue and alerting',{owner:'Sam',startBy:rd(19),due:rd(28),deps:['1.3.2']});
  a('1.3.4','task','Retire legacy ingest feed',{owner:'Jo',startBy:rd(24),due:rd(33),deps:[['1.3.3','SF',0,'auto','Legacy feed cannot be switched off until the reject queue is running.']]});
  a('M3','ms','Ingest pipeline live',{owner:'Alex',due:rd(24),deps:['1.3.3'],target:'Sprint 3'});
@@ -119,6 +119,10 @@ function normLinks(ds: unknown): Link[] { const seen = new Set<string>(); return
 export const TWMIN = 60, TWMAX = 400;
 /** The status glyph class of a task (dot), milestone (diamond) or external (square). */
 export const GLYPH: Partial<Record<string, string>> = { task: 'dot', ms: 'dia', ext: 'xq' };
+/** Whether an item type has a PI and sprint (#336): tasks, features and milestones; objectives and other teams' items don't. */
+export const hasPs = (t: ItemType) => t === 'task' || t === 'feat' || t === 'ms';
+/** A PI or sprint name as stored: trimmed, at most 120 characters, '' for none. */
+export const psName = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 120) : '';
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
 // ------------------------------------------------------------------ Grid views (#187), run by norm() on `gridViews`
@@ -140,6 +144,8 @@ function normView(v: any, sid: (x: unknown) => string): GridView | null {
   const ow = strs(f.owner); if (ow.length) filt.owner = ow;
   const rl = strs(f.rel); if (rl.length) filt.rel = rl.map(x => x && sid(x));
   const un = strs(f.under); if (un.length) filt.under = un.map(sid);
+  const pi = strs(f.pi); if (pi.length) filt.pi = pi;
+  const sp = strs(f.sprint); if (sp.length) filt.sprint = sp;
   if (DUES.some(d => d[0] === f.due)) filt.due = f.due;
   if (filt.due === 'range') { if (ISO.test(String(f.from))) filt.from = f.from; if (ISO.test(String(f.to))) filt.to = f.to }
   const fl = strs(f.flags).filter(s => FLAGS.some(x => x[0] === s)); if (fl.length) filt.flags = fl;
@@ -174,10 +180,35 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
   return out;
 }
 
+// ------------------------------------------------------------------ Risks & issues (#328), run by norm() on `raid`
+export const RAIDT: Record<RaidType, string> = { risk: 'Risk', assumption: 'Assumption', issue: 'Issue', dependency: 'Dependency' };
+export const RAIDS: Record<RaidStatus, string> = { open: 'Open', closed: 'Closed' };
+export const ROAM: Record<Roam, string> = { resolved: 'Resolved', owned: 'Owned', accepted: 'Accepted', mitigated: 'Mitigated' };
+export const LEVEL: Record<Level, string> = { low: 'Low', medium: 'Medium', high: 'High' };
+const pick = <K extends string>(m: Record<K, string>, v: unknown): K | undefined => { const k = String(v); return Object.hasOwn(m, k) ? k as K : undefined };
+/** The stored RAID entries made whole, like normDecisions(): ids kept to [\w-]{1,64}, links only to items the plan holds,
+ * ROAM only on risks. */
+export function normRaid(rs: unknown, sid: (x: unknown) => string, has: (id: string) => boolean): Raid[] {
+  const seen = new Set<string>(), out: Raid[] = [];
+  for (const r of Array.isArray(rs) ? rs : []) {
+    if (!r || typeof r !== 'object' || !(r as Raid).id) continue;
+    const x = r as Record<string, unknown>, id = sid(x.id);
+    if (seen.has(id)) continue; seen.add(id);
+    const type = pick(RAIDT, x.type) ?? 'risk', o: Raid = { id, type, title: txt(x.title, 200), owner: txt(x.owner, 200), due: okd(x.due), impact: pick(LEVEL, x.impact) ?? '',
+      likelihood: pick(LEVEL, x.likelihood) ?? '', status: pick(RAIDS, x.status) ?? 'open', notes: txt(x.notes, 10000), items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
+    const roam = pick(ROAM, x.roam); if (roam && type === 'risk') o.roam = roam;
+    out.push(o);
+    if (out.length === MAX_DEC) break;
+  }
+  return out;
+}
+/** Open and past its due date on `day` (YYYY-MM-DD). */
+export const raidLate = (r: Raid, day: string) => r.status === 'open' && !!r.due && r.due < day;
+
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {
  if (!s || !Array.isArray(s.items)) return null;
- const items: Item[] = s.items.filter((i: any) => i && i.id && ['obj', 'feat', 'task', 'ms', 'ext'].includes(i.type)).map((i: any) => ({ id: String(i.id), type: i.type, parent: i.parent ? String(i.parent) : null, name: String(i.name ?? ''), owner: String(i.owner ?? ''), status: (i.type === 'ext' ? XSV : ['todo', 'doing', 'done', 'blocked']).includes(i.status) ? i.status : i.type === 'ext' ? 'pending' : 'todo', deps: normLinks(i.deps), blocker: String(i.blocker ?? ''), earliest: +i.earliest > 0 ? Math.floor(+i.earliest) : null, gate: (i.type === 'ms' || i.type === 'ext') && +i.gate > 0 ? Math.floor(+i.gate) : null, collapsed: !!i.collapsed, notes: String(i.notes ?? ''), rel: String(i.rel ?? ''), target: String(i.target ?? ''), due: okd(i.due), startBy: okd(i.startBy), startedOn: okd(i.startedOn), doneOn: okd(i.doneOn), team: String(i.team ?? ''), ref: String(i.ref ?? ''), color: /^#[0-9a-fA-F]{6}$/.test(String(i.color ?? '')) ? String(i.color) : '', key: String(i.key ?? ''), url: String(i.url ?? ''), ...((i.type === 'ms' || i.type === 'ext') && typeof i.after === 'string' ? { after: i.after } : {}), ...(Number.isInteger(i.ownerId) && i.ownerId > 0 ? { ownerId: i.ownerId as number } : {}), ...(i.type === 'task' && okSp(i.sp) ? { sp: i.sp as number } : {}) }));
+ const items: Item[] = s.items.filter((i: any) => i && i.id && ['obj', 'feat', 'task', 'ms', 'ext'].includes(i.type)).map((i: any) => ({ id: String(i.id), type: i.type, parent: i.parent ? String(i.parent) : null, name: String(i.name ?? ''), owner: String(i.owner ?? ''), status: (i.type === 'ext' ? XSV : ['todo', 'doing', 'done', 'blocked']).includes(i.status) ? i.status : i.type === 'ext' ? 'pending' : 'todo', deps: normLinks(i.deps), blocker: String(i.blocker ?? ''), earliest: +i.earliest > 0 ? Math.floor(+i.earliest) : null, gate: (i.type === 'ms' || i.type === 'ext') && +i.gate > 0 ? Math.floor(+i.gate) : null, collapsed: !!i.collapsed, notes: String(i.notes ?? ''), rel: String(i.rel ?? ''), target: String(i.target ?? ''), due: okd(i.due), startBy: okd(i.startBy), startedOn: okd(i.startedOn), doneOn: okd(i.doneOn), team: String(i.team ?? ''), ref: String(i.ref ?? ''), color: /^#[0-9a-fA-F]{6}$/.test(String(i.color ?? '')) ? String(i.color) : '', key: String(i.key ?? ''), url: String(i.url ?? ''), ...((i.type === 'ms' || i.type === 'ext') && typeof i.after === 'string' ? { after: i.after } : {}), ...(Number.isInteger(i.ownerId) && i.ownerId > 0 ? { ownerId: i.ownerId as number } : {}), ...(i.type === 'task' && okSp(i.sp) ? { sp: i.sp as number } : {}), ...(hasPs(i.type) && psName(i.pi) ? { pi: psName(i.pi) } : {}), ...(hasPs(i.type) && psName(i.sprint) ? { sprint: psName(i.sprint) } : {}) }));
  // Ids reach HTML attributes and selectors, so any id outside [\w-]{1,64} gets a fresh one; every reference to it follows.
  const ren = new Map<string, string>(), sid = (v: unknown) => { const s = String(v); if (/^[\w-]{1,64}$/.test(s)) return s; if (!ren.has(s)) ren.set(s, nid()); return ren.get(s)! };
  for (const i of items) { i.id = sid(i.id); if (i.parent) i.parent = sid(i.parent); for (const l of i.deps) l.id = sid(l.id); if (i.rel) i.rel = sid(i.rel); if (i.after) i.after = sid(i.after) }
@@ -192,6 +223,6 @@ export function norm(s: any): Plan | null {
  const tw = Math.round(+s.taskW), taskW = Number.isFinite(tw) && tw > 0 ? Math.min(TWMAX, Math.max(TWMIN, tw)) : null;
  const prio = [...new Set<string>((Array.isArray(s.prio) ? s.prio : []).map(sid))].filter(id => ty[id] === 'task');
  const sy = s.sync && typeof s.sync === 'object' && /^[a-z]{1,32}$/.test(String(s.sync.int || '')) ? { int: String(s.sync.int), scope: String(s.sync.scope ?? '').slice(0, 2000) } : null;
- const gridViews = normViews(s.gridViews, sid), decisions = normDecisions(s.decisions, sid, id => Object.hasOwn(ty, id));
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}) };
+ const gridViews = normViews(s.gridViews, sid), has = (id: string) => Object.hasOwn(ty, id), decisions = normDecisions(s.decisions, sid, has), raid = normRaid(s.raid, sid, has);
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}) };
 }

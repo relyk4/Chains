@@ -834,6 +834,26 @@ try {
     ok(!G.$('.lr [data-oo]') && (await api(MO, 'GET', 'plans/' + pl.id)).data.ownerOut === false, 'Plan settings turns it off for the plan');
     G.close()}
 
+  // PI and sprint (#336): in a team's plan, Sprint is a list of the team's Calendar sprints, and a pick saves.
+  {const team = (await api(MO, 'GET', 'people')).find(p => p.login === MO).team_id, names = (await api(MO, 'GET', 'sprints?team=' + team)).sprints.map(s => s.name);
+    const pl = await api(MO, 'POST', 'plans', {name: 'Sprint plan', data: {title: 'Sprint plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Pick a sprint'}]}});
+    // Only the team's PM (or an admin) puts a plan in a team.
+    const put = await api(PAT, 'PATCH', 'plans/' + pl.id, {team}), got = (await api(MO, 'GET', 'plans/' + pl.id)).team;
+    ok(got === team, `the PM puts the plan in the team: ${got} ${JSON.stringify(put)}`);
+    const G = await page(MO, html);
+    G.$(`#plans [data-plan="${pl.id}"]`).click(); await settle();
+    await until(() => G.$('.lr[data-id=t1]'), 'the plan\'s task row');
+    G.$('.lr[data-id=t1]').click(); await settle(); G.$('#qe-full').click(); await settle();
+    await until(() => G.$('#f-sprint'), 'the editor\'s Sprint field');
+    await until(() => G.$('#f-sprint').tagName === 'BUTTON', 'the Sprint picker');
+    G.$('#f-sprint').click(); await settle();
+    const opts = G.$$('.sel-m [role=option]').map(o => o.dataset.v);
+    G.d.activeElement.dispatchEvent(new G.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(names.length > 1 && opts.join() === ['', ...names].join(), 'a team plan\'s Sprint field lists the team\'s Calendar sprints in order, after None');
+    await G.pick(G.$('#f-sprint'), names[1]); await saved();
+    ok((await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sprint === names[1], 'picking a sprint saves its name on the task');
+    G.close()}
+
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows
   // to Nia as voted, not its value; the reveal shows both; saving writes Story points to the plan task
   {const pl = await api(MO, 'POST', 'plans', {name: 'Poker plan', data: {title: 'Poker plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'},

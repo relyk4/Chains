@@ -3,6 +3,7 @@
 // Scrolling slides the content with a transform and the pinned columns back by the same amount, set straight on those
 // few elements. A thin native scrollbar (.hsb), sticky at the window's bottom, is kept in step both ways.
 import { createElement, useEffect } from 'react';
+import { focusTarget } from './hsfocus';
 import { setHsReveal } from './items';
 
 type HsKey = 'map' | 'grid' | 'gantt';
@@ -63,12 +64,17 @@ function tEnd(e: PointerEvent) {
   stop(); raf = requestAnimationFrame(step);
 }
 let winOn = false;
+// A press focuses what it lands on (a Gantt bar, a cell); sliding the view then would move it under the pointer
+// mid-drag, so only focus that comes without a press (Tab, a screen reader, an editor opening) reveals.
+let pressed = false;
+const unpress = () => { pressed = false }, press = () => { pressed = true };
+
 
 /** Installs view k's listeners on its box (scrollbar, wheel, touch swipes). Call once from the view's component. */
 export function useHScroll(k: HsKey) {
   useEffect(() => {
     const b = box(k); if (!b) return;
-    if (!winOn) { winOn = true; window.addEventListener('pointermove', tMove); window.addEventListener('pointerup', tEnd); window.addEventListener('pointercancel', tEnd) }
+    if (!winOn) { winOn = true; window.addEventListener('pointerup', unpress, true); window.addEventListener('pointercancel', unpress, true); window.addEventListener('pointermove', tMove); window.addEventListener('pointerup', tEnd); window.addEventListener('pointercancel', tEnd) }
     const onScroll = (e: Event) => { const s = e.target as HTMLElement; if (s.parentNode === b && s.classList.contains('hsb') && Math.abs(s.scrollLeft - HSV[k]) >= 1) hsSet(k, s.scrollLeft) };
     const onWheel = (e: WheelEvent) => {
       const tg = e.target as Element;
@@ -86,9 +92,9 @@ export function useHScroll(k: HsKey) {
     };
     // overflow:clip can't scroll, so the browser can't bring a focused cell, editor or header into view sideways
     // itself (#344): Tab and screen readers reach every column through this.
-    const onFocus = (e: FocusEvent) => { const tg = e.target as Element; if (tg !== b && !tg.closest('.hsb')) hsReveal(k, tg.closest('td,th') ?? tg) };
-    b.addEventListener('scroll', onScroll, true); b.addEventListener('wheel', onWheel, { passive: false }); b.addEventListener('pointerdown', onDown); b.addEventListener('focusin', onFocus);
-    return () => { b.removeEventListener('scroll', onScroll, true); b.removeEventListener('wheel', onWheel); b.removeEventListener('pointerdown', onDown); b.removeEventListener('focusin', onFocus) };
+    const onFocus = (e: FocusEvent) => { const el = focusTarget(b, e.target as Element, pressed); if (el) { stop(); hsReveal(k, el) } };
+    b.addEventListener('scroll', onScroll, true); b.addEventListener('wheel', onWheel, { passive: false }); b.addEventListener('pointerdown', press, true); b.addEventListener('pointerdown', onDown); b.addEventListener('focusin', onFocus);
+    return () => { b.removeEventListener('scroll', onScroll, true); b.removeEventListener('wheel', onWheel); b.removeEventListener('pointerdown', press, true); b.removeEventListener('pointerdown', onDown); b.removeEventListener('focusin', onFocus) };
   }, [k]);
 }
 setHsReveal((k, el) => hsReveal(k as HsKey, el));

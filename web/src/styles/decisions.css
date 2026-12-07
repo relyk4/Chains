@@ -26,7 +26,7 @@
 .dec-ph{display:flex;align-items:center;gap:var(--s2)}
 .dec-back{display:none}
 .dec-empty{display:flex;align-items:center;justify-content:center}
-.dec-links .ilist,.dec-links .pickw{margin-top:var(--s2)}
+.ilinks .ilist,.ilinks .pickw{margin-top:var(--s2)}
 #f-decs .irow .chip{margin-left:auto}
 
 @media (max-width:900px){
