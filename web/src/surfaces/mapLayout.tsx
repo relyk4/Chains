@@ -20,6 +20,8 @@ import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
 import { relLeft, relLeftShort } from '../state/releases';
 import { Timeline, tlLayout } from './Timeline';
+import type { Comparison } from '../model/compare';
+import { cmpLayer } from './mapCompare';
 
 /** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
 type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
@@ -117,6 +119,7 @@ function mapBase(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: numb
   return { S, C, v, oo, W, zf, sel, selRel, N, X0, LW0, LW, FV, vs, NC, RH, P, D, TW, SM, stOwn, CW0, CW, w0, cws, ex, bc, bx, bL, bR, gap, cu, cx, step, map, RL, rcol, rgs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC, ri, kinds, occ, free, cy };
 }
 type Base = ReturnType<typeof mapBase>;
+export type MapBase = Base;
 /** A stage with the restyling view fields added: what rows and markers read. */
 type Ctx = Base & { v: MapV };
 
@@ -375,7 +378,8 @@ export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, K
   return mapDraw(p, mapRoutes(p));
 }
 
-export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV): Layout {
+/** cmp: the baseline comparison (#335), drawn in its own layer over the bars. */
+export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV, cmp: Comparison | null): Layout {
   const K: Ctx = { ...K0, v: { ...K0.v, ...sv } }, { W, zf, N, X0, LW0, LW, FV, NC, RH, CW0, CW, w0, ex, cu, cx, vs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC } = K;
   const { L, B, BG, G, pt } = mapRows(K, lk.hid), { NH, E, T, lines } = dl, { CL, cols, stw, gw, RR } = mapHeader(K, BG);
   const U = sv.critOn ? dl.uc.map(({ li, dim, pa }) => <path key={'u' + li} className={`e u${dim}`} data-li={li} d={pa} />) : [];
@@ -390,7 +394,7 @@ export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV): Layout {
     <div className="labels" style={{ width: LW, minHeight: H }}>{L.length ? L : empty}{lbHtml(LW0, W, false)}</div>
     <div className="chart" style={{ left: LW + X0, width: ex[NC]! + 1, height: H }}>{CL('c')}{BG}
       <svg className="edges" width={ex[NC]} height={H} aria-hidden="true"><Defs />{G}{U}{E}</svg>
-      <svg className="edges lnhs" width={ex[NC]} height={H} aria-hidden="true">{NH}</svg>{B}{T}</div>
+      <svg className="edges lnhs" width={ex[NC]} height={H} aria-hidden="true">{NH}</svg>{cmp ? cmpLayer(K, cmp) : null}{B}{T}</div>
   </>;
   const cls = 'grid' + (LW0 < LBNARROW ? ' lbn' : '') + (SC || (rx && F) ? ' sfo' : '');
   const geo: Geo = { W, LW, LW0, X0, CW, CW0, w0, ex: [...ex, ex[NC]! + CW], cu, cx, H, N, HH: SH + TLg.h + RRH, vs, RH, pt, lines, TB: TLg.tb, TBH: TLg.bh, tx: TLg.tx, gw };

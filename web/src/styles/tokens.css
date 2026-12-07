@@ -156,6 +156,9 @@
     (Releases, Quick find, the rail's plans, the Calendar's tables), an accent bar --bar-w wide at its left edge;
     --sel-bar-late the same in --late, for a row that is over. --bar-w also sizes the Calendar's resize handles. */
  --bar-w:3px;
+ /* Baseline compare (#335): the map's ghost outline (border, tint, a marker ghost's size), its step badge's line
+    height, and the Gantt's baseline bar (height, strength). */
+ --cmp-ghost-bw:1.5px;--cmp-ghost-tint:8%;--cmp-mark:16px;--cmp-badge-lh:14px;--cmp-base-h:3px;--cmp-base-o:.6;
  --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset var(--bar-w) 0 0 var(--accent);--sel-bar-late:inset var(--bar-w) 0 0 var(--late);
  /* A person's or status's colour dot. */
  --dot:8px;

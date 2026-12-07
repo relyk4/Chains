@@ -30,6 +30,11 @@ import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
 import { addRow } from '../state/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
+import { compared } from '../state/baseline';
+import { ChangeCell } from './Baseline';
+
+/** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
+const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
 
 const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'sp', 'notes'], ms: ['name', 'owner', 'status', 'due', 'pi', 'sprint', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
@@ -290,6 +295,7 @@ function gridHead(cols: Col[], sort: Sort, nw: number, W: number, wrap: boolean)
   return <thead><tr><th className="rn">#</th>{cols.map(c => c.k === 'name'
     ? <th key={c.k} className="nmc" aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><NameEdge w={nw} W={W} /></th>
     : c.k === 'notes' ? <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} />{' '}<button data-tip={wrap ? 'Show the first line of each note' : 'Show every note in full'} className="lnk bare gwrapb" data-gwrap="" aria-pressed={wrap}>Wrap</button><ColEdge c={c} /></th>
+    : c.k === CHG.k ? <th key={c.k} className="gchg" style={{ minWidth: c.w + 'px' }}>{c.l}</th>
     : <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><ColEdge c={c} /></th>)}</tr></thead>;
 }
 
@@ -327,7 +333,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
   return rows.map(r => {
     if ('add' in r) { const lab = { task: 'Add task', feat: 'Add feature', obj: 'Add objective' }[r.add as 'task']; return <tr key={`a${r.add}:${r.parent || ''}`} className="addr"><td className="rn"></td><td className="nmc" data-add={r.add} data-p={r.parent || ''} style={{ paddingLeft: gridPad(r.lvl, true) + 'px' }}><Ico n="plus" />{' ' + lab}</td>{blank(1)}</tr> }
     if ('gh' in r) { const open = !shut.has(r.gh); return <tr key={'g:' + r.gh} className="lane gh"><td className="rn"></td><td className="nmc"><button className="lnk bare ghb" data-gh={r.gh} aria-expanded={open}><span className="gcar"><Ico n={open ? 'chev-down' : 'chev-right'} /></span>{r.label}</button><span className="ghn">{String(r.n)}</span></td>{blank(1)}</tr> }
-    if (r.type === 'msh' || r.type === 'exth') { const ms = r.type === 'msh'; return <tr key={r.id} className="lane"><td className="rn"></td><td className="nmc" data-tog={r.id}><span className="gcar"><Ico n={(ms ? S.msCollapsed : S.extCollapsed) ? 'chev-right' : 'chev-down'} /></span>{ms ? 'Milestones' : 'External dependencies'}</td><td colSpan={2}><button className="lnk bare accent" data-gadd={ms ? 'ms' : 'ext'}><Ico n="plus" />{`Add ${ms ? 'milestone' : 'external dependency'}`}</button></td>{blank(3)}</tr> }
+    if (r.type === 'msh' || r.type === 'exth') { const ms = r.type === 'msh', off = cols[1]?.k === CHG.k ? 1 : 0; return <tr key={r.id} className="lane"><td className="rn"></td><td className="nmc" data-tog={r.id}><span className="gcar"><Ico n={(ms ? S.msCollapsed : S.extCollapsed) ? 'chev-right' : 'chev-down'} /></span>{ms ? 'Milestones' : 'External dependencies'}</td>{off ? <td></td> : null}<td colSpan={2}><button className="lnk bare accent" data-gadd={ms ? 'ms' : 'ext'}><Ico n="plus" />{`Add ${ms ? 'milestone' : 'external dependency'}`}</button></td>{blank(3 + off)}</tr> }
     if (r.type === 'nph') return <tr key={r.id} className="lane np"><td className="rn"></td><td className="nmc"><span className="gcar"></span>Not prioritized</td>{blank(1)}</tr>;
     n++; const it = r as Item, lvl = flat ? 0 : lvlOf(C, it);
     return <tr key={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip="Open in editor" className="rn" data-open={it.id}>{n}</td>{cols.map((c, ci) => {
@@ -335,7 +341,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />}</td>;
+      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
     })}</tr>;
   });
 }
@@ -343,7 +349,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
 export function Grid() {
   const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel);
   const [gsel, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
-  const { V } = useGridView(), cols: Col[] = V.cols.map(c => ({ ...GCOL[c.k]!, cw: c.w }));
+  const { V } = useGridView(), cmpOn = !!compared.use(), vcols: Col[] = V.cols.map(c => ({ ...GCOL[c.k]!, cw: c.w })), cols = cmpOn ? [vcols[0]!, CHG, ...vcols.slice(1)] : vcols;
   // The global status filter applies in Default (edited or not); any other view's own filters replace it (decision 101).
   const base = V.id === DEFAULT_ID ? C.fs : null;
   // Wrap (#184): a saved view that set it keeps its own; otherwise the per-browser setting, which Default always uses.
