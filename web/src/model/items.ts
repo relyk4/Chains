@@ -52,6 +52,7 @@ export function delApply(S: Plan, gone: Set<string>, back: Item[]) {
   for (const x of S.items.filter(i => gone.has(i.id))) unanchor(S, x);
   back.forEach(i => { i.parent = null; delete i.after }); if (ms) S.msCollapsed = false; if (xs) S.extCollapsed = false;
   S.items = S.items.filter(i => !gone.has(i.id)); S.items.forEach(i => i.deps = i.deps.filter(l => !gone.has(l.id))); S.prio = S.prio.filter(x => !gone.has(x));
+  for (const d of S.decisions ?? []) if (d.items.some(x => gone.has(x))) d.items = d.items.filter(x => !gone.has(x));
 }
 /** The sibling a Move up (-1) or down (1) passes, or null at the end. */
 export function moveSib(S: Plan, C: Computed, id: string, dir: number) {

@@ -1,16 +1,16 @@
-// The open plan's side of search (#242): every item and release with what the shared rule (shared/search.ts) matches,
+// The open plan's side of search (#242): every item, release and decision with what the shared rule (shared/search.ts) matches,
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
-import { KIND, LBL, RST, tkKey } from './core';
+import { DST, KIND, LBL, RST, tkKey } from './core';
 import { rowsVisible, tasksUnder, tlDates } from './compute';
 import { DEFAULT_ID } from './gridCols';
 import { viewKeeps, viewTree } from './gridView';
 import type { Computed, GridView, Item, Plan, Row } from './types';
 
-export interface PlanHit { kind: 'item' | 'rel'; id: string; type?: string; eff?: string; code: string; name: string; owner: string; st: string; f: Fields; notes: string }
+export interface PlanHit { kind: 'item' | 'rel' | 'dec'; id: string; type?: string; eff?: string; code: string; name: string; owner: string; st: string; f: Fields; notes: string }
 
-/** Everything findable in the open plan: items in outline order, then releases. */
-export function planPool(S: Plan, C: Computed): PlanHit[] {
+/** Everything findable in the open plan: items in outline order, then releases, then decisions while the Decision log is on (#330). */
+export function planPool(S: Plan, C: Computed, decOn = false): PlanHit[] {
   const out: PlanHit[] = [], ord: Record<string, number> = {}, pn = (S.title || '').toLowerCase(); let i = 0;
   const walk = (p: string) => (C.kids[p] || []).forEach(n => { ord[n.id] = i++; walk(n.id) }); walk('root');
   const relName = new Map(S.releases.map(r => [r.id, r.name || '']));
@@ -26,6 +26,11 @@ export function planPool(S: Plan, C: Computed): PlanHit[] {
     const x = C.rel.find(s => s.r.id === r.id), hay = [r.name, 'release', r.target, RST[r.status]].join('\n').toLowerCase();
     out.push({ kind: 'rel', id: r.id, code: '', name: r.name || 'Untitled release', owner: '', st: RST[r.status] || '', notes: r.notes || '',
       f: { type: 'rel', status: [r.status, (RST[r.status] || '').toLowerCase()], owner: '', release: (r.name || '').toLowerCase(), plan: pn, hay, notes: (r.notes || '').toLowerCase(), late: !!x?.od, risk: !!x?.rk } });
+  }
+  for (const d of decOn ? S.decisions ?? [] : []) {
+    const notes = [d.decision, d.why, d.options].join('\n'), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
+    out.push({ kind: 'dec', id: d.id, type: 'dec', code: '', name: d.title || 'Untitled decision', owner: d.by, st: DST[d.status], notes,
+      f: { type: 'dec', status: [d.status, DST[d.status].toLowerCase()], owner: d.by.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase() } });
   }
   return out;
 }

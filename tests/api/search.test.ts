@@ -73,4 +73,25 @@ describe("SearchTest", () => {
     const r = await q(MO, "type:task", "&limit=1");
     expect([r.items.length, r.items_total]).toEqual([1, 4]);
   });
+
+  test("decisions (#330): found by a word in the reason; off, Search leaves them out and plans keep them", async () => {
+    const dec = { id: "d1", title: "Use the vendor feed", date: "2030-01-10", by: "Jo Smith", decision: "Take the nightly feed", why: "Cheaper than a bespoke extract", options: "", status: "decided", items: ["t1"] };
+    const c = await as(PAT, "POST", "/api/plans", { name: "Decided", data: { ...data("Decided"), decisions: [dec] } });
+    const r = await q(MO, "bespoke");
+    expect(r.items.map((x: Json) => [x.plan, x.id, x.type, x.name, x.owner, x.status])).toEqual([[c.id, "d1", "dec", "Use the vendor feed", "Jo Smith", "decided"]]);
+    expect(r.items[0].snippet).toContain("bespoke extract");
+    expect((await q(MO, "type:decision status:decided")).items_total).toBe(1);
+    expect((await call(PAT, "PUT", `/api/plans/${c.id}`, { data: { ...data("Decided"), decisions: "x" }, base_rev: c.rev }))).toEqual([400, { error: "Plan decisions must be a list" }]);
+    expect((await call(PAT, "PUT", `/api/plans/${c.id}`, { data: { ...data("Decided"), decisions: [{ title: "No id" }] }, base_rev: c.rev }))).toEqual([400, { error: "Each decision must be an object with an id" }]);
+    await as(ADA, "PATCH", "/api/modules/decisions", { on: false });
+    try {
+      expect((await q(MO, "bespoke")).items_total).toBe(0);
+      const next = { ...data("Decided"), decisions: [{ ...dec, why: "Cheaper still" }] };
+      await as(PAT, "PUT", `/api/plans/${c.id}`, { data: next, base_rev: c.rev });
+      expect((await as(PAT, "GET", `/api/plans/${c.id}`)).data.decisions).toEqual(next.decisions);
+      const log = await as(PAT, "GET", `/api/plans/${c.id}/changes`);
+      expect(log.map((x: Json) => [x.item_id, x.item_type, x.field, x.old, x.new])).toContainEqual(["d1", "decision", "Why", "Cheaper than a bespoke extract", "Cheaper still"]);
+    } finally { await as(ADA, "PATCH", "/api/modules/decisions", { on: true }) }
+    expect((await q(MO, "still")).items.map((x: Json) => x.id)).toEqual(["d1"]);
+  });
 });

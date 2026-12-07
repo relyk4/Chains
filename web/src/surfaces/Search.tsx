@@ -9,6 +9,7 @@ import { useGridView } from '../state/gridViews';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { sprints } from '../state/sprints';
 import { people } from '../state/team';
+import { useDecOn } from '../state/decisions';
 import { isMac } from '../state/platform';
 import { KEY } from '../state/shortcuts';
 import { setView } from '../state/store';
@@ -65,7 +66,7 @@ function useRemote(open: boolean, q: string, cur: string | null): [Remote | null
 
 export function QuickFind() {
   const open = useView().findOpen, { S, C } = usePlan(), cur = useStore(s => s.cur?.id ?? null), rec = recent.use(), sp = sprints.use(), ppl = people.use(), plans = useStore(s => s.plans);
-  const pool = useMemo(() => (open && cur ? planPool(S, C) : []), [open, cur, S, C]);
+  const decOn = useDecOn(), pool = useMemo(() => (open && cur ? planPool(S, C, decOn) : []), [open, cur, S, C, decOn]);
   const planNames = useMemo(() => plans.map(p => p.name), [plans]);
   const [q, setQRaw] = useState(''), [at, setAt] = useState(0), [more, setMoreS] = useState<Set<string>>(new Set()), qref = useRef<HTMLInputElement>(null), back = useBack(() => qref.current);
   // Opening starts a fresh search: adjust state while rendering rather than in an effect.
@@ -133,9 +134,9 @@ const CELL = (id: string) => `#gridv td[data-id="${id}"]`;
 /** Find on map: every match stands out and the rest dims (lists.css, while the bar is up), on the Map, Grid and Gantt;
  * ‹ › step through them, Esc or × clears it. Ids are [\w-] by norm(), so they are safe in a selector. */
 export function HitBar() {
-  const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker, prioRows } = useView(), { S, C } = usePlan(), { V } = useGridView();
+  const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker, decisions, prioRows } = useView(), { S, C } = usePlan(), { V } = useGridView();
   const can = useMemo(() => drawable(S, C, view, prioRows, V), [S, C, view, prioRows, V]);
-  if (!h || h.plan !== cur || view === 'rel' || calendar || poker) return null;
+  if (!h || h.plan !== cur || view === 'rel' || calendar || poker || decisions) return null;
   const cur1 = h.ids[h.at]!, n = h.ids.length, off = h.ids.filter(id => !can.has(id)).length, where = VIEW_NAME[view] ?? 'view';
   const css = `${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
     + `${h.ids.map(CELL).join(',')}{--hit-o:1;background:var(--hit-bg)}${CELL(cur1)}{background:var(--hit-bg-at)}`;

@@ -11,6 +11,7 @@ export interface Query { words: string[]; f: Partial<Record<FilterKey, string>>;
 const TYPES: Record<string, string> = {
   task: "task", tasks: "task", feature: "feat", feat: "feat", features: "feat", objective: "obj", obj: "obj", objectives: "obj",
   milestone: "ms", ms: "ms", milestones: "ms", external: "ext", ext: "ext", externals: "ext", release: "rel", releases: "rel",
+  decision: "dec", dec: "dec", decisions: "dec",
 };
 
 /** Split a query into words and filters. A filter's value may be quoted to hold spaces; an unknown key is a word. */

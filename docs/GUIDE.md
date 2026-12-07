@@ -13,6 +13,14 @@ Jira. The [README](../README.md) has the short tour.
   editor has its own *Change history*.
 - **Names**: set *Your name* in the account menu (the round button at the foot
   of the sidebar) or in *Settings*. It is sent with each save and shown in history.
+- **Decision log**: under the releases in the sidebar, each plan's decisions:
+  title, date, who decided, the decision, why, the options considered and a
+  status (Proposed, Decided, Superseded, with the decision that replaced it).
+  Search the list, pick one to edit it, and link it to plan items; each item's
+  editor lists its decisions under *Decisions*. Decisions are part of the plan,
+  so Undo, versions, the change log, plan downloads and Search include them.
+  Behind a sign-in an admin can turn the Decision log off in *Settings*; the
+  decisions stay in the plan and come back when it is turned on.
 
 ## Import and export
 

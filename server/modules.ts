@@ -33,6 +33,9 @@ export const MODULES: Module[] = [
     ] },
   { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
     paths: ["poker"], kinds: [], options: [] },
+  // Plan data (#330): no paths of its own. Off, the page hides the log and Search leaves decisions out; plans keep them.
+  { id: "decisions", name: "Decision log", description: "Each plan's decisions: what was decided, by whom and why, linked to the items it concerns.",
+    paths: [], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;

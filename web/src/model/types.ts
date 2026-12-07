@@ -58,6 +58,15 @@ export interface Plan {
   ownerOut?: false;
   /** Grid views shared with everyone who opens the plan (#187); absent: none. */
   gridViews?: GridView[];
+  /** The Decision log (#330); absent: none. */
+  decisions?: Decision[];
+}
+
+export type DecStatus = 'proposed' | 'decided' | 'superseded';
+/** One entry of the Decision log (#330). items: the plan items it concerns; supersededBy: the decision that replaced it. */
+export interface Decision {
+  id: string; title: string; date: string; by: string; decision: string; why: string; options: string;
+  status: DecStatus; items: string[]; supersededBy?: string;
 }
 
 export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step';

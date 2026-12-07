@@ -179,7 +179,35 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
   for (const [rid, r] of orl) {
     if (!nrl.has(rid)) out.push([rid, "release", get(r, "name", ""), "Deleted", get(r, "name", ""), ""]);
   }
+  decisionChanges(old, nw, names, out);
   return out;
+}
+
+const DEC_FIELDS: [string, string][] = [["title", "Title"], ["date", "Date"], ["by", "Decided by"], ["status", "Status"],
+  ["supersededBy", "Replaced by"], ["items", "Linked items"], ["decision", "Decision"], ["why", "Why"], ["options", "Options considered"]];
+const DEC_STATUS: Record<string, string> = { proposed: "Proposed", decided: "Decided", superseded: "Superseded" };
+
+/** The Decision log (#330): one line per decision added or deleted, and per field changed. */
+function decisionChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, out: Change[]) {
+  const od = byId(get(old, "decisions", []), true), nd = byId(get(nw, "decisions", []), true);
+  // Decision fields aren't validated by checkPlan(), so a list or object here reads as nothing rather than throwing.
+  const key = (v: unknown) => (v !== null && typeof v === "object" ? undefined : v);
+  const title = (id: unknown) => s(get(nd.get(key(id)) ?? od.get(key(id)) ?? {}, "title"));
+  const show = (f: string, v: unknown): string => {
+    if (f === "status") return lookup(DEC_STATUS, v, s(v));
+    if (f === "supersededBy") return blank(v) ? "" : title(v);
+    if (f === "items") return Array.isArray(v) ? v.map(x => s(names.get(key(x)) ?? "?")).join(", ") : "";
+    return s(v);
+  };
+  for (const [id, d] of nd) {
+    const o = od.get(id), nm = get(d, "title", "");
+    if (!o) { out.push([id, "decision", nm, "Created", "", nm]); continue }
+    for (const [f, label] of DEC_FIELDS) {
+      const a = show(f, get(o, f)), b = show(f, get(d, f));
+      if (a !== b) out.push([id, "decision", nm, label, a, b]);
+    }
+  }
+  for (const [id, o] of od) if (!nd.has(id)) out.push([id, "decision", get(o, "title", ""), "Deleted", get(o, "title", ""), ""]);
 }
 
 /** Where a milestone or external shows (planner issue #175), or "" for other items: in its top section, last in its

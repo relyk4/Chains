@@ -6,6 +6,8 @@ import { openSettings, useSettingsRoute } from './state/route';
 import { moduleOn, people } from './state/team';
 import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
+import { Decisions } from './surfaces/Decisions';
+import { useDecOn } from './state/decisions';
 import { Editor } from './surfaces/Editor';
 import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
@@ -40,7 +42,7 @@ function Toast() {
 }
 
 export function App() {
-  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar);
+  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn();
   const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
@@ -48,7 +50,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : calendar && calOn ? <Calendar /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
