@@ -135,13 +135,13 @@ try {
   ok($('#flt'), 'filter menu opens');
   ok($('#flt [data-fs=waiting]').closest('label').textContent.startsWith('To do, waiting on a link'), 'waiting tasks are labelled "To do, waiting on a link" in the filter');
   $('#flt [data-fs=done]').click(); await settle();
-  ok(!$('#fltsum').hidden && /^Showing 16 of 22 tasks/.test($('#fltsum').textContent) && $('#flt-btn').textContent.includes('Filter (1)') && $('#flt-btn').getAttribute('aria-pressed') === 'true', 'unticking Done filters, says how many show and marks the button');
+  ok(!$('#fltsum').hidden && /^Showing 16 of 22 tasks/.test($('#fltsum').textContent) && $('#flt-btn .cnt')?.textContent === '1' && $('#flt-btn').getAttribute('aria-pressed') === 'true', 'unticking Done filters, says how many show and marks the button');
   ok(w.localStorage.getItem('planner.flt.' + w.localStorage.getItem('planner.last')) === '{"hide":["done"],"compact":true}', 'the filter is remembered per plan in this browser');
   $('#fltsum [data-fp=all]').click(); await settle();
   ok($('#fltsum').hidden && $('#flt-btn').textContent.trim() === 'Filter', 'Clear shows every task again');
   {const own = $('#flt [data-fo]').dataset.fo;
     $(`#flt [data-fo="${own}"]`).click(); await settle();
-    ok(!$('#fltsum').hidden && $('#fltsum').textContent.includes(`owned by ${own}`) && $('#flt-btn').textContent.includes('Filter (1)'), 'ticking an owner filters to their tasks and says so');
+    ok(!$('#fltsum').hidden && $('#fltsum').textContent.includes(`owned by ${own}`) && $('#flt-btn .cnt')?.textContent === '1', 'ticking an owner filters to their tasks and says so');
     $(`#flt [data-fo="${own}"]`).click(); await settle();
     ok(!$('#flt [data-ft]') && $('#flt-mine'), 'without a sign-in there is no team filter and My work asks whose work');
     await pick($('#flt-mine'), own);
@@ -1148,7 +1148,7 @@ try {
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
     ok(btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
-    ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn').textContent.includes('Filter (1)') && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
+    ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
     $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
     $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
     ok(mapFlt, 'the toolbar Filter is back on the map');
@@ -1436,10 +1436,11 @@ try {
     ok(!pn('people') && !pn('mod') && !$('#no-team') && !$('#plans-mine') && !$('#c-team'), 'without a sign-in there is no Modules or People & teams section, team note or plan team');
     ok(!$('#cal-btn') && !$('#calendar'), 'without a sign-in there is no Calendar button or Calendar');
     ok(pn('map').contains($('#ap-tags')) && pn('map').contains($('#ap-lay')) && pn('plans').contains($('#ap-backup')) && pn('plans').contains($('#ap-sample')), 'Map holds link tags and Reset sizes; Plans and storage holds backup and the sample plan');
-    {const b = pn('map').querySelector('[aria-label="About sizes and zoom"]'), h = $('#' + b.getAttribute('aria-controls'));
-      ok(h.hidden && b.getAttribute('aria-expanded') === 'false', 'longer help sits behind an info toggle');
+    {const b = pn('map').querySelector('[aria-label="About sizes and zoom"]'), h = () => d.getElementById(b.getAttribute('aria-controls'));
+      ok(!h() && b.getAttribute('aria-expanded') === 'false', 'longer help sits behind an info button, out of the layout');
       b.click(); await settle();
-      ok(!h.hidden && /map zoom back to their defaults/.test(h.textContent) && b.getAttribute('aria-expanded') === 'true', 'the info toggle shows the help')}
+      ok(h()?.classList.contains('infop') && /map zoom back to their defaults/.test(h().textContent) && b.getAttribute('aria-expanded') === 'true', 'the info button opens its help in a popover');
+      b.click(); await settle(); ok(!h(), 'a second click closes it')}
     ok($('#app-set').getAttribute('aria-current') === 'page' && !$('#plans .rli.on'), 'the sidebar\'s gear marks Settings as the page shown');
     w.history.back(); await until(() => !$('#apd'), 'Back to leave Settings');
     ok(!$('#apd') && $('#views') && w.location.hash === '', 'Back leaves Settings for the plan');
@@ -1780,7 +1781,7 @@ try {
       for (let i = 0; i < nt; i++) {$('#hit-next').click(); await settle(); if ($(`#grid .b[data-id="${hitAt()}"]`)) seen.add(hitAt())}
       ok(off > 0 && seen.size === nt - off, `with done tasks filtered out, the bar counts ${off} matches not on the map and › steps through only the ${nt - off} it draws`)}
     $('#flt-btn').click(); await settle(); $('#flt [data-fs=done]').click(); await settle(); key('Escape'); await settle();
-    back.focus(); key('Escape'); await settle();
+    back.focus(); await settle(); key('Escape'); await settle();
     ok(!$('#hitbar'), 'Esc clears the matches');
     const rows = $$('#grid .lr').length; back.focus(); key('g'); key('n'); await settle();
     ok($$('#grid .lr').length === rows && tab('map'), 'a G followed by a letter that goes nowhere does nothing')}

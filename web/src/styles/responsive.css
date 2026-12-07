@@ -32,7 +32,6 @@
  .aprow-c{justify-content:flex-end}
  .aprow:has(.seg,input) .aprow-c{justify-content:flex-start}
  .aprow.aprow-go{grid-template-columns:minmax(0,1fr) auto auto}
- .aphelp{grid-column:1/-1}
  .pt-person{grid-template-columns:minmax(0,1fr) var(--ctl-sm)}.pt-person>:is(.pt-sel,.pt-join){grid-row:2;grid-column:1/-1}
  .grid.lbn .lr .nm{min-width:2.5em}
  .grid.lbn .lr:has([data-oo]) .nm{min-width:0}

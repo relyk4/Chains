@@ -10,7 +10,7 @@ import { setFlt } from '../state/store';
 import { FST, fltN } from '../model/compute';
 import { WhoFilter } from './WhoFilter';
 import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
-import { CheckRow, IconButton } from '../ui/controls';
+import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
@@ -21,7 +21,7 @@ type Ask = { mode: 'new' } | { mode: 'rename'; id: string; name: string };
 
 function ViewMenu({ g, ask }: { g: GridViewNow; ask: (a: Ask) => void }) {
   const b = g.base, item = (v: GridView) => <Check key={v.id} id={'gv-' + v.id} checked={b.id === v.id} onSelect={() => pickGridView(v.id)}>{v.name}</Check>;
-  return <Menu id="gvm" label="Grid views" trigger={<button className="btn quiet gvb" id="gv-btn" aria-haspopup="true" aria-label={`Grid view: ${b.name}${g.edited ? ', edited' : ''}`}><Ico n="view" /><span className="tbl">View:</span><span className="gvn">{b.name + (g.edited ? ' · edited' : '')}</span><Ico n="chev-down" c="cv" /></button>}>
+  return <Menu id="gvm" label="Grid views" trigger={<Tip tip="Saved Grid views: switch, save, share or rename"><button className="btn quiet gvb" id="gv-btn" aria-haspopup="true" aria-label={`Grid view: ${b.name}${g.edited ? ', edited' : ''}`}><Ico n="view" /><span className="tbl">View:</span><span className="gvn">{b.name + (g.edited ? ' · edited' : '')}</span><Ico n="chev-down" c="cv" /></button></Tip>}>
     <Check id="gv-default" checked={b.id === DEFAULT_ID} onSelect={() => pickGridView(DEFAULT_ID)}>Default</Check>
     {g.mine.length ? <><p className="fh" aria-hidden="true">My views</p>{g.mine.map(item)}</> : null}
     {g.shared.length ? <><p className="fh" aria-hidden="true">Shared views</p>{g.shared.map(item)}</> : null}
@@ -44,7 +44,7 @@ function Columns({ V }: { V: GridView }) {
     <CheckRow cls="fo" data-gvc={k} checked={on} disabled={k === 'name'} onChange={o => toggle(k, o)} inner={<span className="fl1">{GCOL[k]!.l}</span>} />
     {on && k !== 'name' ? <><IconButton icon="arrow-up" className="sm" label={`Move ${GCOL[k]!.l} left`} disabled={i <= 1} onClick={() => move(i, -1)} /><IconButton icon="arrow-down" className="sm" label={`Move ${GCOL[k]!.l} right`} disabled={i >= V.cols.length - 1} onClick={() => move(i, 1)} /></> : null}
   </div>;
-  return <Pop id="gvc" className="menu fl" label="Columns" trigger={<button className="btn quiet" id="gvc-btn" aria-haspopup="true"><Ico n="list-checks" /><span className="tbl">Columns</span><Ico n="chev-down" c="cv" /></button>}>
+  return <Pop id="gvc" className="menu fl" label="Columns" trigger={<Tip tip="Columns: choose and order the Grid's columns"><button className="btn quiet" id="gvc-btn" aria-haspopup="true"><Ico n="list-checks" /><span className="tbl">Columns</span><Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Columns shown, in order</p>
     {V.cols.map((c, i) => row(c.k, true, i))}
     {rest.length ? <><p className="fh">Hidden</p>{rest.map(c => row(c.k, false, -1))}</> : null}
@@ -91,7 +91,7 @@ function Filter({ V }: { V: GridView }) {
   const f = V.filt, n = filtCount(f) + (def ? fltN(flt, ooOn, who) : 0), opts = filterOpts(S, C);
   const has = (k: ArrK, x: string) => { const on: readonly string[] = f[k] ?? []; return on.includes(x) };
   const list = (k: ArrK) => <><p className="fh">{F_NAMES[k]}</p>{opts[k].map(([x, l]) => <CheckRow key={x || '-'} cls="fo" data-gvf={`${k}:${x}`} checked={has(k, x)} onChange={on => tog(f, k, x, on)} inner={<span className="fl1">{l}</span>} />)}</>;
-  return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">{n ? `Filter (${n})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
+  return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<Tip tip="Filter the rows of this view"><button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">Filter</span>{n ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <label className="field gvf-q">Name, key or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
     {/* In Default the toolbar's filter is the one Status and Owner list (decision 107). */}
     {def ? <StatusFilter /> : list('status')}{list('type')}
@@ -105,7 +105,7 @@ function Filter({ V }: { V: GridView }) {
 }
 
 function Group({ V }: { V: GridView }) {
-  return <Menu id="gvg" label="Group and rows" trigger={<button className="btn quiet" id="gvg-btn" aria-haspopup="true"><Ico n="tree" /><span className="tbl">{`Group: ${GROUPS.find(x => x[0] === V.group)![1]}`}</span><Ico n="chev-down" c="cv" /></button>}>
+  return <Menu id="gvg" label="Group and rows" trigger={<Tip tip="Group rows by a column, or show the plan's tree"><button className="btn quiet" id="gvg-btn" aria-haspopup="true"><Ico n="tree" /><span className="tbl">{`Group: ${GROUPS.find(x => x[0] === V.group)![1]}`}</span><Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh" aria-hidden="true">Group by</p>
     {GROUPS.map(([k, l]) => <Check key={k} id={'gvg-' + k} checked={V.group === k} onSelect={() => editGridView(v => { v.group = k })}>{l}</Check>)}
     <p className="fh" aria-hidden="true">Rows</p>

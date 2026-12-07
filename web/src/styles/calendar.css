@@ -14,9 +14,8 @@
 .cal-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
 .cal-month{min-width:9.5em;margin:0;text-align:center;font-size:var(--t-md);font-weight:var(--w-bold)}
 .cal-team{min-width:12em}
-/* The info buttons beside a table's header (InfoPop): the explanation opens on click or tap. */
+/* The Info buttons beside a table's header. */
 .cal-ib{vertical-align:middle;margin-left:var(--s1)}
-.cal-info{max-width:min(calc(var(--s6) * 16),calc(100vw - var(--s5)));padding:var(--s3)}
 .cal-info-t{margin:0;color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-regular);text-align:left;white-space:normal}
 .cal-info-t>div{margin:0 0 var(--s2)}
 .cal-info-t dt{font-weight:var(--w-bold)}
@@ -200,8 +199,7 @@
 .cap-flag-d{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .cap-acts{display:flex;flex-wrap:nowrap;gap:var(--s1)}
 .cap-acts .btn .ico{font-size:var(--ico-sm)}
-.rail-cal .rlt:has(.cal-badge){display:flex;align-items:center;gap:var(--s1)}
-.cal-badge{display:inline-block;min-width:1.6em;line-height:1.6;padding:0 var(--s1);border-radius:var(--r-full);background:var(--late);color:var(--onfill);font-size:var(--t-xs);font-weight:var(--w-bold);text-align:center}
+.rail-cal .rlt:has(.cnt){display:flex;align-items:center}
 /* The Calendar's notes (#249): one quiet line under the toolbar, no box: the capacity change, the November Holiday
    reminder, December's payout, and the empty states. */
 .cal-note{display:flex;align-items:flex-start;gap:var(--s2);margin:0 0 var(--s3);color:var(--mute);font-size:var(--t-sm)}

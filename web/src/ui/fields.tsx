@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEventHandler, t
 import { Ico } from './Icon';
 import { PAL } from '../styles/palette';
 import { inFlow, Pop, usePopClass } from './menus';
+import { Tip } from './Tip';
 
 type Data = Partial<Record<`data-${string}`, string>>;
 
@@ -104,10 +105,10 @@ export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFo
  */
 export function SwatchPicker({ value, onPick, onHex, onFocus }: { value: string; onPick: (c: string) => void; onHex: (c: string) => void; onFocus: () => void }) {
   const [open, setOpen] = useState(false), custom = value !== '' && !PAL.includes(value);
-  const sw = (c: string, label: string, inner?: ReactNode) => <button key={c || 'none'} className={'sw2' + (value === c ? ' on' : '')} data-col={c} style={c ? { background: c } : undefined}
-    aria-label={label} aria-pressed={value === c} onClick={() => { setOpen(false); onPick(c) }}>{inner}</button>;
+  const sw = (c: string, label: string, inner?: ReactNode) => <Tip key={c || 'none'} tip={label}><button className={'sw2' + (value === c ? ' on' : '')} data-col={c} style={c ? { background: c } : undefined}
+    aria-label={label} aria-pressed={value === c} onClick={() => { setOpen(false); onPick(c) }}>{inner}</button></Tip>;
   return <Pop id="f-colors" label="Feature color" className="menu swp" open={open} onOpenChange={setOpen}
-    trigger={<button id="f-colbtn" className="btn swp-t" aria-label={'Color: ' + (value || 'none')}><span className={'sw2' + (value ? '' : ' none')} style={value ? { background: value } : undefined}>{value ? null : <Ico n="x" />}</span><Ico n="chev-down" /></button>}>
+    trigger={<Tip tip="The feature's colour on the map and Gantt"><button id="f-colbtn" className="btn swp-t" aria-label={'Color: ' + (value || 'none')}><span className={'sw2' + (value ? '' : ' none')} style={value ? { background: value } : undefined}>{value ? null : <Ico n="x" />}</span><Ico n="chev-down" /></button></Tip>}>
     <div className="sws" role="group" aria-label="Palette">{PAL.map(c => sw(c, 'Color ' + c))}{sw('', 'No color', <Ico n="x" />)}</div>
     <label className="field">Any other color<input id="f-color" data-f="color" defaultValue={custom ? value : ''} placeholder="#RRGGBB" maxLength={7} autoComplete="off" spellCheck={false}
       onFocus={onFocus} onChange={e => { const v = e.currentTarget.value.trim(); if (/^#[0-9a-f]{6}$/i.test(v)) onHex(v.toLowerCase()) }} /></label>

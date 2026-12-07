@@ -35,7 +35,7 @@ const Row = memo(function Row({ n, i, st, open, res, warn, wn, act, g, opts, ove
       <td className="imkey">{n.key}</td>
       <td className="imnm" style={{ '--d': n.depth } as CSSProperties}>
         {open === null ? <span className="gcar"></span>
-          : <button type="button" className="gcar imcar" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${n.name}`} onClick={() => act.fold(n.k)}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>}
+          : <button type="button" className="gcar imcar" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${n.name}`} data-tip={open ? 'Collapse' : 'Expand'} onClick={() => act.fold(n.k)}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>}
         {n.type ? n.name : <span className="muted">No name: not imported</span>}</td>
       <td className="imty"><Mark n={n} />{n.type ? KIND[n.type] : ''}{n.ftype ? <span className="muted">{` · ${n.ftype}`}</span> : null}</td>
       <td className="imun">{opts && g.v
