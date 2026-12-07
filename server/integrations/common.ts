@@ -40,12 +40,14 @@ export function day(v: unknown): string {
 export interface Rec {
   key: string; url: string; title: string; type: string; status: string; status_category: string; assignee: string;
   due: string; start: string; done: string; parent_key: string; blocks: string[]; labels: string[]; release: string;
+  /** The sprint's name (#336); Jira only, with a sprint field set. */
+  sprint: string;
 }
 
 /** A normalized issue: the one shape every provider returns and the page turns into import rows. */
 export function rec(kw: Partial<Record<keyof Rec, JsonVal>>): Rec {
   return { key: "", url: "", title: "", type: "", status: "", status_category: "todo", assignee: "", due: "", start: "",
-    done: "", parent_key: "", blocks: [], labels: [], release: "", ...kw };
+    done: "", parent_key: "", blocks: [], labels: [], release: "", sprint: "", ...kw };
 }
 
 export type StepResult = [field: string, ok: boolean, error: string];
