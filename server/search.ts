@@ -40,13 +40,14 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
   for (const x of rels) entries.push({ id: str(x.id), type: "rel", name: str(x.name), notes: str(x.notes), extra: { key: "", owner: "", status: str(x.status) }, f: {
     type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn, hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes) } });
   // The Decision log (#330): what was decided, why and the options are its notes. Left out at search time while the module is off.
-  for (const x of (Array.isArray(d.decisions) ? d.decisions : []).filter(isDict)) {
+  // Archived entries (#355) are left out of search.
+  for (const x of (Array.isArray(d.decisions) ? d.decisions : []).filter(isDict).filter(e => e.archived !== true)) {
     const notes = [x.decision, x.why, x.options].map(str).join("\n");
     entries.push({ id: str(x.id), type: "dec", name: str(x.title), notes, extra: { key: "", owner: str(x.by), status: str(x.status) }, f: {
       type: "dec", status: [low(x.status)], owner: low(x.by), release: "", plan: pn, hay: [x.title, "decision", x.status, x.by, x.date].map(low).join("\n"), notes: notes.toLowerCase() } });
   }
   // Risks & issues (#328): its notes are the entry's notes. Left out at search time while the module is off.
-  for (const x of (Array.isArray(d.raid) ? d.raid : []).filter(isDict)) {
+  for (const x of (Array.isArray(d.raid) ? d.raid : []).filter(isDict).filter(e => e.archived !== true)) {
     const st = str(x.roam) || str(x.status);
     entries.push({ id: str(x.id), type: "raid", name: str(x.title), notes: str(x.notes), extra: { key: "", owner: str(x.owner), status: st }, f: {
       type: "raid", status: [low(x.status), low(x.roam)], owner: low(x.owner), release: "", plan: pn, hay: [x.title, "raid", x.type, st, x.owner, x.due].map(low).join("\n"), notes: low(x.notes) } });

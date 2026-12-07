@@ -3,7 +3,7 @@
 // Every rule is an existing one: the comparison is comparePlans() (#335), late and at risk are the map's Late and At
 // risk focus (C.df's od, ls and rk, and lateHeld()), and an overdue RAID entry is raidLate().
 import { isoDay } from '../../../shared/dates';
-import { dn, fd, KIND, RAIDT, raidLate, DST, XSL } from './core';
+import { dn, live, fd, KIND, RAIDT, raidLate, DST, XSL } from './core';
 import { flagT, lateHeld, planCalc } from './compute';
 import { comparePlans, stepTxt, type ItemDiff } from './compare';
 import type { Computed, Item, ItemType, Plan } from './types';
@@ -75,7 +75,7 @@ export function buildReport(B: Plan, N: Plan, on: { raid: boolean; dec: boolean 
   const asof = isoDay(CN.T);
   const r: ReportData = { title: N.title, asof, progress, finished, slipped, added, removed, milestones: flagged(CN.mss), externals: flagged(CN.exts) };
   if (on.raid) {
-    const was = new Set((B.raid ?? []).map(x => x.id)), open = (N.raid ?? []).filter(x => x.status === 'open');
+    const was = new Set((B.raid ?? []).map(x => x.id)), open = live(N.raid).filter(x => x.status === 'open');
     const isNew = (id: string) => !was.has(id), late = (x: typeof open[number]) => raidLate(x, asof);
     r.raid = {
       open: open.length, added: open.filter(x => isNew(x.id)).length, overdue: open.filter(late).length,
@@ -85,7 +85,7 @@ export function buildReport(B: Plan, N: Plan, on: { raid: boolean; dec: boolean 
   }
   if (on.dec) {
     const was = new Map((B.decisions ?? []).map(x => [x.id, x.status]));
-    r.decisions = (N.decisions ?? []).filter(x => x.status === 'decided' && was.get(x.id) !== 'decided')
+    r.decisions = live(N.decisions).filter(x => x.status === 'decided' && was.get(x.id) !== 'decided')
       .map(x => ({ id: x.id, type: 'dec', label: DST[x.status], name: x.title || 'Untitled', owner: x.by, note: [x.date ? day(x.date) : '', x.decision].filter(Boolean).join(': ') }));
   }
   return r;

@@ -1,8 +1,8 @@
 // Risks & issues pieces (#328) shared by the log (Raid.tsx), the item editor and the Map, Grid and Gantt rows, kept apart
 // so they don't load the whole log page.
-import { RAIDS, RAIDT, ROAM } from '../model/core';
-import type { Raid } from '../model/types';
-import { addRaid, showRaid, type RaidFlagInfo } from '../state/raid';
+import { RAIDS, RAIDT, ROAM, type RaidFlagInfo } from '../model/core';
+import type { Raid, RaidType } from '../model/types';
+import { addRaid, showRaid } from '../state/raid';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 
@@ -11,6 +11,8 @@ export const raidName = (r: Raid) => r.title.trim() || `Untitled ${RAIDT[r.type]
 export const raidSt = (r: Raid) => r.roam ? ROAM[r.roam] : RAIDS[r.status];
 /** The status as a chip: closed ones quiet. */
 export const RaidChip = ({ r }: { r: Raid }) => <i className={'chip raid-st ' + r.status}>{raidSt(r)}</i>;
+/** The type as a chip in its colour (#355). */
+export const RaidTypeChip = ({ t }: { t: RaidType }) => <i className="chip raid-ty" data-tone={t}>{RAIDT[t]}</i>;
 
 /** An item's flag for its open RAID entries: a quiet chip with the count, the late colour (.chip.late.bad) while one is
  * overdue. A click opens the log. */

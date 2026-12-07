@@ -1,7 +1,7 @@
 // The open plan's side of search (#242): every item, release, decision and RAID entry with what the shared rule (shared/search.ts) matches,
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
-import { DST, KIND, LBL, RAIDS, RAIDT, ROAM, RST, raidLate, tkKey } from './core';
+import { DST, live, KIND, LBL, RAIDS, RAIDT, ROAM, RST, raidLate, tkKey } from './core';
 import { rowsVisible, tasksUnder, tlDates } from './compute';
 import { DEFAULT_ID } from './gridCols';
 import { viewKeeps, viewTree } from './gridView';
@@ -28,12 +28,12 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
     out.push({ kind: 'rel', id: r.id, code: '', name: r.name || 'Untitled release', owner: '', st: RST[r.status] || '', notes: r.notes || '',
       f: { type: 'rel', status: [r.status, (RST[r.status] || '').toLowerCase()], owner: '', release: (r.name || '').toLowerCase(), plan: pn, hay, notes: (r.notes || '').toLowerCase(), late: !!x?.od, risk: !!x?.rk } });
   }
-  for (const d of decOn ? S.decisions ?? [] : []) {
+  for (const d of decOn ? live(S.decisions) : []) {
     const notes = [d.decision, d.why, d.options].join('\n'), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
     out.push({ kind: 'dec', id: d.id, type: 'dec', code: '', name: d.title || 'Untitled decision', owner: d.by, st: DST[d.status], notes,
       f: { type: 'dec', status: [d.status, DST[d.status].toLowerCase()], owner: d.by.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase() } });
   }
-  for (const r of raidOn ? S.raid ?? [] : []) {
+  for (const r of raidOn ? live(S.raid) : []) {
     const st = r.roam ? ROAM[r.roam] : RAIDS[r.status], hay = [r.title, 'raid', RAIDT[r.type], st, r.owner, r.due].join('\n').toLowerCase();
     out.push({ kind: 'raid', id: r.id, type: 'raid', code: '', name: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, owner: r.owner, st: `${RAIDT[r.type]}, ${st}`, notes: r.notes,
       f: { type: 'raid', status: [r.status, r.roam ?? ''], owner: r.owner.toLowerCase(), release: '', plan: pn, hay, notes: r.notes.toLowerCase(), late: !!day && raidLate(r, day) } });

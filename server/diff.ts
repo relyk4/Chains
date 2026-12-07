@@ -185,7 +185,7 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
 }
 
 const DEC_FIELDS: [string, string][] = [["title", "Title"], ["date", "Date"], ["by", "Decided by"], ["status", "Status"],
-  ["supersededBy", "Replaced by"], ["items", "Linked items"], ["decision", "Decision"], ["why", "Why"], ["options", "Options considered"]];
+  ["supersededBy", "Replaced by"], ["items", "Linked items"], ["decision", "Decision"], ["why", "Why"], ["options", "Options considered"], ["archived", "Archived"]];
 const DEC_STATUS: Record<string, string> = { proposed: "Proposed", decided: "Decided", superseded: "Superseded" };
 // Plan-data entries' fields aren't validated by checkPlan(), so a list or object here reads as nothing rather than throwing.
 const scalarKey = (v: unknown) => (v !== null && typeof v === "object" ? undefined : v);
@@ -212,19 +212,20 @@ function decisionChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, out:
     if (f === "status") return lookup(DEC_STATUS, v, s(v));
     if (f === "supersededBy") return blank(v) ? "" : title(v);
     if (f === "items") return itemNames(names, v);
+    if (f === "archived") return v === true ? "Yes" : "";
     return s(v);
   }, out);
 }
 
 const RAID_FIELDS: [string, string][] = [["title", "Title"], ["type", "Type"], ["owner", "Owner"], ["due", "Due"], ["impact", "Impact"],
-  ["likelihood", "Likelihood"], ["status", "Status"], ["roam", "ROAM"], ["items", "Linked items"], ["notes", "Notes"]];
+  ["likelihood", "Likelihood"], ["status", "Status"], ["roam", "ROAM"], ["items", "Linked items"], ["notes", "Notes"], ["archived", "Archived"]];
 const RAID_WORDS: Record<string, string> = { risk: "Risk", assumption: "Assumption", issue: "Issue", dependency: "Dependency", open: "Open", closed: "Closed",
   resolved: "Resolved", owned: "Owned", accepted: "Accepted", mitigated: "Mitigated", low: "Low", medium: "Medium", high: "High" };
 
 /** Risks & issues (#328). */
 function raidChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, out: Change[]) {
   const od = byId(get(old, "raid", []), true), nd = byId(get(nw, "raid", []), true);
-  entryChanges(od, nd, "raid", RAID_FIELDS, (f, v) => f === "items" ? itemNames(names, v) : ["title", "owner", "due", "notes"].includes(f) ? s(v) : lookup(RAID_WORDS, v, s(v)), out);
+  entryChanges(od, nd, "raid", RAID_FIELDS, (f, v) => f === "archived" ? (v === true ? "Yes" : "") : f === "items" ? itemNames(names, v) : ["title", "owner", "due", "notes"].includes(f) ? s(v) : lookup(RAID_WORDS, v, s(v)), out);
 }
 
 /** Where a milestone or external shows (planner issue #175), or "" for other items: in its top section, last in its

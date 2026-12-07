@@ -72,17 +72,19 @@ export type RaidStatus = 'open' | 'closed';
 /** A risk's ROAM answer (#328); none yet: still open. */
 export type Roam = 'resolved' | 'owned' | 'accepted' | 'mitigated';
 export type Level = 'low' | 'medium' | 'high';
-/** One entry of the Risks & issues log (#328). likelihood and roam apply to risks; items: the plan items it concerns. */
+/** One entry of the Risks & issues log (#328). likelihood and roam apply to risks; items: the plan items it concerns;
+ * archived (#355): put away, out of the log's default list, the flags, search and the Status report. */
 export interface Raid {
   id: string; type: RaidType; title: string; owner: string; due: string; impact: Level | ''; likelihood: Level | '';
-  status: RaidStatus; roam?: Roam; notes: string; items: string[];
+  status: RaidStatus; roam?: Roam; notes: string; items: string[]; archived?: true;
 }
 
 export type DecStatus = 'proposed' | 'decided' | 'superseded';
-/** One entry of the Decision log (#330). items: the plan items it concerns; supersededBy: the decision that replaced it. */
+/** One entry of the Decision log (#330). items: the plan items it concerns; supersededBy: the decision that replaced it;
+ * archived (#355) as on a RAID entry. */
 export interface Decision {
   id: string; title: string; date: string; by: string; decision: string; why: string; options: string;
-  status: DecStatus; items: string[]; supersededBy?: string;
+  status: DecStatus; items: string[]; supersededBy?: string; archived?: true;
 }
 
 export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'pi' | 'sprint';

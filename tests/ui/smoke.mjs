@@ -1969,7 +1969,7 @@ try {
   {ok($('#dec-btn'), 'without a sign-in the Decision log is in the sidebar');
     $('#dec-btn').click(); await settle();
     const n0 = (await mplan()).data.decisions?.length ?? 0;
-    ok($('#decs') && $('#dec-q'), 'the Decision log opens in the main area with a search box');
+    ok($('#decs') && (n0 ? $('#dec-q') : $('#dec-empty #dec-add1')), 'the Decision log opens in the main area: its list, or a centered empty state with New decision');
     $('#dec-add').click(); await settle();
     typeTo($('#dec-title'), 'Use the vendor feed'); typeTo($('#dec-why'), 'Cheaper than a bespoke extract'); d.activeElement.blur(); await settle();
     $('#dec-st [data-st=decided]').click(); await settle();
@@ -1987,6 +1987,14 @@ try {
     ok(hit, 'Quick find finds the decision by a word in its reason');
     hit.click(); await settle();
     ok(!$('#qf') && $('#decs') && $('#dec-title')?.value === 'Use the vendor feed', 'picking the hit opens the decision in the log');
+    const decId = (await mplan()).data.decisions[0].id;
+    $('#dec-arch').click(); await settle(); await saved();
+    ok((await mplan()).data.decisions[0].archived === true && !$(`#dec-ul [data-dec="${decId}"]`) && $('#dec-arch-on') && $('#dec-pane.arch'), 'Archive keeps the decision open but drops it from the list until Show archived');
+    $('#dec-arch').click(); await settle();
+    $('#dec-del').click(); await settle(); $('#dec-del').click(); await settle(); await saved();
+    ok(!(await mplan()).data.decisions?.some(x => x.id === decId) && $('#toast-act'), 'Delete asks for a second click, then offers Undo');
+    $('#toast-act').click(); await settle(); await saved();
+    ok((await mplan()).data.decisions?.[0]?.id === decId && $('#dec-title')?.value === 'Use the vendor feed', 'Undo puts the decision back where it was');
     $('#dec-links [data-go]').click(); await settle();
     ok(!$('#decs') && $('#f-decs [data-dec-open]')?.textContent === 'Use the vendor feed', 'a linked item opens in the plan, and its editor lists the decision');
     $('#dr [data-act=close]').click(); await settle()}
@@ -1994,18 +2002,19 @@ try {
   // Risks & issues (#328): add an entry, link it, make it overdue, see the flag on the map and in the item's editor, filter, Quick find, Undo
   {ok($('#raid-btn'), 'without a sign-in Risks & issues is in the sidebar');
     $('#raid-btn').click(); await settle();
-    ok($('#raids') && $('#raid-filt'), 'the Risks & issues log opens in the main area with its filters');
-    $('#raid-add').click(); await settle();
+    ok($('#raids') && $('#raid-empty #raid-add1') && !$('#raid-filt'), 'the Risks & issues log opens in the main area, empty: a centered New risk or issue');
+    $('#raid-add1').click(); await settle();
+    ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
     $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
     const r = (await mplan()).data.raid?.[0];
-    ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-t tbody tr').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
-    ok($('#raid-t tr.on .chip.late.bad'), 'an open entry past its due date shows as overdue in the table');
+    ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-ul .log-row').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
+    ok($('#raid-ul .log-row.on .chip.late.bad') && $('#raid-ul .log-row.on .chip.raid-ty[data-tone=risk]'), 'an open entry past its due date shows as overdue in the list, with its type chip');
     $('#raid-st [data-st=closed]').click(); await settle();
-    ok(!$('#raid-t tr.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');
+    ok(!$('#raid-ul .log-row.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');
     press('z', d.body, {ctrlKey: true}); await settle(); await saved();
-    ok((await mplan()).data.raid?.[0]?.status === 'open' && $('#raid-t tr.on'), 'Undo reopens it');
+    ok((await mplan()).data.raid?.[0]?.status === 'open' && $('#raid-ul .log-row.on'), 'Undo reopens it');
     d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));
     ok(hit, 'Quick find finds the entry by a word in its notes');
@@ -2025,7 +2034,7 @@ try {
     $('#rpt-save').click(); await until(() => $('#rpt-saved-by'), 'the saved report');
     const sent = $('#rpt-doc').textContent;
     ok($$('#rpt-ul [data-rpt]').length === 1 && $('#rpt-summary')?.textContent === 'Steady week.' && $('#rpt-doc .rag.amber') && !$('#rpt-sum'), 'Save report lists it and opens it read-only with its summary and RAG');
-    $('#raid-btn').click(); await settle(); if (!$('#raid-title')) {$('#raid-t tbody tr').click(); await settle()}
+    $('#raid-btn').click(); await settle(); if (!$('#raid-title')) {$('#raid-ul .log-row').click(); await settle()}
     typeTo($('#raid-title'), 'Vendor feed renamed'); d.activeElement.blur(); await settle(); await saved();
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the new report');
     ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');

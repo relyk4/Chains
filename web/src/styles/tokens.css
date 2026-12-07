@@ -98,12 +98,16 @@
  --set-col:680px;--set-lbl:200px;--set-field:320px;--set-idx:200px;
  /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, and the paste box's height. */
  --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
- /* Decision log (#330): the list's width, the details panel's most width and a text box's least height. */
- --dec-list:320px;--dec-pane:760px;--dec-text-h:96px;
+ /* The logs (Decision log #330, Risks & issues #328, one layout #355): the list's width, a text box's least height,
+    the details panel's most width, a list filter's least width, and the empty state's icon and column. */
+ --dec-list:320px;--dec-text-h:96px;--log-pane:1040px;--log-filt:140px;--log-empty-i:40px;--log-empty-w:440px;
+ /* A RAID entry's type (#355): its row edge, chip and pressed choice. Each is a Radix step 11 ink on its step 3 ground,
+    both light-dark() through radix.css. Risk amber, Issue ruby, Assumption cyan, Dependency violet: none is --late's
+    brown-orange or --red, so an overdue or blocked flag still stands apart. */
+ --raid-risk:var(--amber-11);--raid-risk-soft:var(--amber-3);--raid-issue:var(--ruby-11);--raid-issue-soft:var(--ruby-3);
+ --raid-asm:var(--cyan-11);--raid-asm-soft:var(--cyan-3);--raid-dep:var(--violet-11);--raid-dep-soft:var(--violet-3);
  /* The Status report (#332): the report's width on screen and the progress bar's height. */
  --rpt-doc:820px;--rpt-bar-h:8px;
- /* Risks & issues (#328): the details panel's width beside the table and a filter's least width. */
- --raid-pane:440px;--raid-filt:160px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;

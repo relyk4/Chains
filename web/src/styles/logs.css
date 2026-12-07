@@ -1,0 +1,89 @@
+/* ======================================================================= The logs (#355)
+   The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the app bar with the title
+   and count (.dec-h); the list (.log-list) of filters and rows (.dec-row.log-row) beside the entry's panel (.log-pane);
+   under 900px the panel replaces the list while one is open. With no entry at all the page shows one centered empty
+   state (.log-empty), Scrum poker's lobby pattern. The Status report's list reuses .dec-h, .dec-ul and .dec-row.
+   Colour: a row's left edge and its chips say the status (Decided done green, Superseded muted) or the RAID type
+   (--raid-*); an overdue date is .chip.late.bad. The sidebar rows reuse the Calendar's (.rail-cal). */
+.rail-dec{display:flex;flex-direction:column;margin-top:var(--s2)}
+.dec-h{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold);white-space:nowrap}
+.dec-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The page is one screen tall, so the list and the panel each scroll on their own. */
+.log{height:100vh;height:100dvh;overflow:hidden}
+.log-body{flex:1;display:grid;grid-template-columns:var(--dec-list) minmax(0,1fr);min-height:0;overflow:hidden}
+.log-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
+.log-filt{display:flex;flex-direction:column;gap:var(--s2)}
+.log-fsel{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.log-fsel .sel{flex:1;width:auto;min-width:var(--log-filt)}
+.log-filt .ckf{display:flex;align-items:center;gap:var(--s2);margin-top:0;font-weight:var(--w-regular)}
+
+/* The rows: a card with its tone on the left edge. */
+.dec-ul{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+.dec-row{display:flex;flex-direction:column;gap:var(--s2);width:100%;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.dec-row:hover{border-color:var(--hair)}
+.dec-row.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.log-row{--tone:var(--accent-line);box-shadow:inset var(--bar-w) 0 0 var(--tone);padding-left:calc(var(--s3) + var(--bar-w))}
+.log-row.on{box-shadow:inset var(--bar-w) 0 0 var(--tone),0 0 0 1px var(--accent)}
+.log-row[data-tone=decided]{--tone:var(--ok)}
+.log-row[data-tone=superseded]{--tone:var(--line)}
+.log-row.arch{background:var(--pane);color:var(--mute)}
+.dec-rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
+.dec-rm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
+.dec-none{margin:var(--s4) var(--s2);color:var(--mute);font-size:var(--t-sm);text-wrap:pretty}
+
+/* RAID types: the row edge, the chip and the pressed choice in the form. */
+[data-tone=risk]{--tone:var(--raid-risk);--tone-soft:var(--raid-risk-soft)}
+[data-tone=issue]{--tone:var(--raid-issue);--tone-soft:var(--raid-issue-soft)}
+[data-tone=assumption]{--tone:var(--raid-asm);--tone-soft:var(--raid-asm-soft)}
+[data-tone=dependency]{--tone:var(--raid-dep);--tone-soft:var(--raid-dep-soft)}
+.chip.raid-ty{border-color:var(--tone);background:var(--tone-soft);color:var(--tone);font-size:var(--t-sm)}
+.chip.dec-st,.chip.raid-st{font-size:var(--t-sm);font-style:normal}
+.chip.dec-st.decided{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.chip.dec-st.superseded,.chip.raid-st.closed,.chip.log-arch{color:var(--mute);border-color:var(--line)}
+.chip.dec-st.superseded{text-decoration:line-through}
+.chip.log-arch{background:var(--pane);font-size:var(--t-sm)}
+
+/* The first-run state, centered in the page both ways. */
+.log-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s4);min-height:0;padding:var(--s6);color:var(--mute);text-align:center}
+.log-empty p{max-width:var(--log-empty-w);margin:0;font-size:var(--t-md);text-wrap:pretty}
+.log-empty-i{display:inline-flex;align-items:center;justify-content:center;width:calc(var(--log-empty-i)*1.6);height:calc(var(--log-empty-i)*1.6);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--log-empty-i)}
+
+/* The panel: a bar (Back, archived note, Archive, Delete), then titled sections, two columns where it is wide. */
+.log-pane{width:100%;max-width:var(--log-pane);min-height:0;padding:var(--s4) var(--s6) var(--s7);overflow:auto;container-type:inline-size}
+.log-nosel{display:flex;align-items:center;justify-content:center;max-width:none}
+.log-ph{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.log-archn{flex:1;display:inline-flex;align-items:center;gap:var(--s2);min-width:0;color:var(--mute);font-size:var(--t-sm)}
+.dec-back{display:none}
+.log-form{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--s6)}
+.log-col{display:flex;flex-direction:column;min-width:0}
+.log-sec{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line)}
+.log-sh{margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold)}
+.log-sec>.field:first-of-type,.log-sec>.log-fld:first-of-type>.field{margin-top:var(--s3)}
+.log-fld .hint,.log-sec>.hint{margin:var(--s1) 0 0}
+.log-pane textarea{min-height:var(--dec-text-h)}
+.log-pane .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2);flex-wrap:wrap}
+/* The status and type choices are coloured chips: the pressed one in its state's colour. */
+.log-seg>button[aria-pressed=true]{color:var(--tone,var(--accent));background:var(--tone-soft,var(--pick));box-shadow:inset 0 0 0 1px var(--tone,var(--pick-line))}
+.log-seg>button[data-st=decided]{--tone:var(--ok);--tone-soft:var(--ok-soft)}
+.log-seg>button:is([data-st=superseded],[data-st=closed]){--tone:var(--mute);--tone-soft:var(--pane)}
+.log-seg>button[data-rt=risk]{--tone:var(--raid-risk);--tone-soft:var(--raid-risk-soft)}
+.log-seg>button[data-rt=issue]{--tone:var(--raid-issue);--tone-soft:var(--raid-issue-soft)}
+.log-seg>button[data-rt=assumption]{--tone:var(--raid-asm);--tone-soft:var(--raid-asm-soft)}
+.log-seg>button[data-rt=dependency]{--tone:var(--raid-dep);--tone-soft:var(--raid-dep-soft)}
+@container (min-width:720px){.log-form{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+
+.ilinks .ilist,.ilinks .pickw{margin-top:var(--s2)}
+.log-sec .ilinks{margin-top:var(--s3)}
+#f-decs .irow .chip,#f-raid .irow .chip{margin-left:auto}
+/* An item's RAID flag (.raid-f) is a quiet chip, .chip.late.bad while an open entry is overdue. */
+.raid-tip{white-space:pre-line}
+
+@media (max-width:900px){
+ .lr .raid-w,.tll .raid-w{display:none}
+ .log-body{grid-template-columns:minmax(0,1fr)}
+ .log-list{border-right:0}
+ .log.has-sel .log-list,.log:not(.has-sel) .log-pane{display:none}
+ .dec-back{display:inline-flex}
+ .log-pane{padding-inline:var(--s4)}
+ .log .appbar .bl,.log .dec-pn{display:none}
+}

@@ -4,7 +4,7 @@
 import { today } from '../../../shared/dates';
 import { nid } from '../model/core';
 import type { DecStatus, Plan } from '../model/types';
-import { mutate, setView, soft, store } from './store';
+import { mutate, setView, soft, store, toast } from './store';
 import { usePlanModOn } from './planModules';
 
 /** Is the Decision log on? */
@@ -38,12 +38,29 @@ export function supersede(id: string, by: string) {
 export function linkDecision(id: string, item: string, on: boolean) {
   mutate(S => { const d = find(S, id); if (!d) return; d.items = on ? [...new Set([...d.items, item])] : d.items.filter(x => x !== item) });
 }
-/** Delete it; decisions it replaced keep their Superseded status without a replacement. */
+/** Archive the decision (#355), or bring it back: archived ones leave search and the Status report. */
+export function archiveDecision(id: string, on: boolean) {
+  mutate(S => { const d = find(S, id); if (!d) return; if (on) d.archived = true; else delete d.archived });
+}
+/** Delete it; decisions it replaced keep their Superseded status without a replacement. A toast's Undo puts it back
+ * where it was, with those replacements (links to items deleted since dropped). */
 export function deleteDecision(id: string) {
+  const all = store.get().plan.S.decisions ?? [], at = all.findIndex(d => d.id === id), was = all[at];
+  if (!was) return;
+  const replaced = all.filter(d => d.supersededBy === id).map(d => d.id);
   mutate(S => {
     const rest = (S.decisions ?? []).filter(d => d.id !== id);
     for (const d of rest) if (d.supersededBy === id) delete d.supersededBy;
     if (rest.length) S.decisions = rest; else delete S.decisions;
   });
   if (store.get().v.selDec === id) setView({ selDec: null });
+  toast(`Deleted ${was.title.trim() || 'the decision'}`, { label: 'Undo', run: () => {
+    mutate(S => {
+      if (find(S, id)) return;
+      const xs = S.decisions ??= [], has = new Set(S.items.map(t => t.id));
+      xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
+      for (const d of xs) if (replaced.includes(d.id) && d.status === 'superseded' && !d.supersededBy) d.supersededBy = id;
+    });
+    showDecisions(id);
+  } });
 }

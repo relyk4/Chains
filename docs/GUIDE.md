@@ -33,12 +33,19 @@ Jira. The [README](../README.md) has the short tour.
 - **Risks & issues**: under the Decision log in the sidebar, each plan's risks,
   assumptions, issues and dependencies: title, owner, due date, impact, status
   (Open or Closed) and notes; risks also have a likelihood and a ROAM answer
-  (Resolved, Owned, Accepted or Mitigated). Filter the table by type, status,
+  (Resolved, Owned, Accepted or Mitigated). Filter the list by type, status,
   owner or *Overdue only*, and pick an entry to edit it. *New risk or issue* is on
   an item's right-click menu, and *New entry* in its editor's *Risks & issues*.
   Linked items show a small *RAID* flag on the map, the Grid and the Gantt; it
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
+- **Both logs** look and work the same: a list with search and filters on the
+  left, the picked entry's form beside it (two columns on a wide screen), and a
+  centered *New decision* or *New risk or issue* button while the log is
+  empty. *Archive* puts an entry away: it leaves the list (tick *Show
+  archived* to see it again), search, the item flags and the Status report,
+  and *Unarchive* brings it back. *Delete* asks for a second click, and the
+  message after it has *Undo*.
 - **Status report**: under Risks & issues in the sidebar, a one-page report of
   the plan to send to leadership. *Since* picks the version to compare with: by
   default the version saved with the last report (History lists it as
