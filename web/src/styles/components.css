@@ -12,7 +12,7 @@
 .btn[aria-pressed=true]{background:var(--pick);color:var(--accent);border-color:var(--pick-line)}
 .btn.danger{color:var(--red)}
 .btn.danger:hover{background:var(--red-soft);border-color:var(--red)}
-.btn[data-armed]{background:var(--red);border-color:var(--red);color:var(--onfill)}
+.btn[data-armed],.btn[data-armed]:hover{background:var(--red);border-color:var(--red);color:var(--onfill)}
 .btn.icon{width:var(--ctl);padding:0;border-color:transparent;background:none;color:var(--mute);font-size:var(--t-md);font-weight:var(--w-regular);line-height:1}
 .btn.icon:hover{background:var(--hover);color:var(--ink)}
 .btn.icon.danger:hover{background:var(--red-soft);color:var(--red)}

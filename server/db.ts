@@ -204,6 +204,8 @@ export function initDb(): boolean {
     // Jira sprint sync (#201): the values Jira last sent, so a sync only replaces what nobody changed by hand since.
     addColumn(c, "capacity", "synced_sp", "REAL");
     addColumn(c, "sprints", "synced", "TEXT");
+    // Archived status reports (#356): kept, but listed apart from the current ones.
+    addColumn(c, "reports", "archived", "INTEGER NOT NULL DEFAULT 0");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

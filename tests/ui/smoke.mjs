@@ -2031,6 +2031,10 @@ try {
     ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');
     $('#rpt-ul [data-rpt]').click(); await until(() => $('#rpt-saved-by'), 'the saved report again');
     ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes');
+    $('#rpt-arch').click(); await until(() => $('#rpt-arch-t'), 'the archived toggle');
+    ok(!$('#rpt-ul') && $('#rpt-saved-by').textContent.includes('Archived'), 'Archive moves the report out of the current list (#356)');
+    $('#rpt-del').click(); await settle(); $('#rpt-del').click(); await until(() => $('#rpt-save'), 'the new report after Delete');
+    ok(!$('#rpt-arch-t') && !$('[data-rpt]'), 'Delete, clicked twice, removes the report');
     $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
     ok(!$('#rpt') && $('#views'), 'picking the plan in the sidebar leaves the report')}
 
