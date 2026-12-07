@@ -48,7 +48,7 @@ export function addRel() {
   setView({ view: 'rel', relPage: r.id, selRel: r.id, sel: null });
   requestAnimationFrame(nameFocus);
 }
-export function openRel(id: string | null) { setView({ view: 'rel', relPage: id || null, sel: null, selRel: null, calOpen: false, railOpen: false, calendar: false, poker: false }) }
+export function openRel(id: string | null) { setView({ view: 'rel', relPage: id || null, sel: null, selRel: null, calOpen: false, railOpen: false, calendar: false, poker: false, retro: false }) }
 export function expandAll() { if (store.get().v.view === 'gantt') { setGCol([]); return } editView(S => { S.items.forEach(i => i.collapsed = false); S.msCollapsed = false; S.extCollapsed = false; S.relCollapsed = false }) }
 /** Collapses every feature and expands every objective, in the Gantt's own rows when it's open (#244). */
 export function collapseFeatures() { if (store.get().v.view === 'gantt') { setGCol([...store.get().v.gCol.filter(k => k.startsWith('__')), ...store.get().plan.S.items.filter(i => i.type === 'feat').map(i => i.id)]); return } editView(S => S.items.forEach(i => { if (i.type === 'feat') i.collapsed = true; if (i.type === 'obj') i.collapsed = false })) }

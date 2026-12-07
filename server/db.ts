@@ -14,6 +14,7 @@ import { SPRINTS_SCHEMA } from "./sprints";
 import { OBJECTIVES_SCHEMA } from "./objectives";
 import { PIS_SCHEMA } from "./pis";
 import { loadPokerArchive, POKER_SCHEMA } from "./poker";
+import { RETRO_SCHEMA } from "./retro";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -161,6 +162,7 @@ export function initDb(): boolean {
     c.run(SETTINGS_SCHEMA);
     c.run(FEED_SCHEMA);
     c.run(POKER_SCHEMA);
+    c.run(RETRO_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");

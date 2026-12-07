@@ -6,6 +6,7 @@ import { openSettings, useSettingsRoute } from './state/route';
 import { moduleOn, people } from './state/team';
 import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
+import { Retro } from './surfaces/Retro';
 import { Editor } from './surfaces/Editor';
 import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
@@ -40,15 +41,15 @@ function Toast() {
 }
 
 export function App() {
-  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar);
-  const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker');
+  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro);
+  const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros');
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
     <a className="skip" href="#views">Skip to the plan</a>
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : calendar && calOn ? <Calendar /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : calendar && calOn ? <Calendar /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
