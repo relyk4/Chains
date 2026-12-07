@@ -11,7 +11,7 @@
 .rpt-fh{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
 .rpt-tools .field .hint{font-weight:var(--w-regular)}
 .rpt-tools .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2)}
-.rpt-tools textarea{min-height:var(--log-text-h)}
+.rpt-tools :is(textarea,.lt-view){min-height:var(--log-text-h)}
 .rpt-tools .hint{margin:0}
 .rpt-act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
 .rpt-list{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s4);border-top:1px solid var(--line)}

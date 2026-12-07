@@ -177,6 +177,8 @@
  --dot:8px;
  /* Grid notes (#184): the notes box and long-note tooltip width, and the Notes column's width when wrapped. */
  --note-w:360px;--note-wrap-w:480px;--note-wrap-min:280px;
+ /* A textarea's least height; links in text (#353): the longest chip, and the link picker's least and most width. */
+ --ta-h:84px;--lt-chip-w:24em;--lt-pop-min:240px;--lt-pop-w:420px;
  /* Focus and motion */
  /* Find on map (#242): the ring round every match, the stronger one round the match stepped to, and how far the rest
     fades. */
