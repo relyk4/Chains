@@ -1,6 +1,6 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
-import type { Decision, DecStatus, Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './types';
+import type { Decision, DecStatus, Item, ItemType, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
@@ -174,6 +174,31 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
   return out;
 }
 
+// ------------------------------------------------------------------ Risks & issues (#328), run by norm() on `raid`
+export const RAIDT: Record<RaidType, string> = { risk: 'Risk', assumption: 'Assumption', issue: 'Issue', dependency: 'Dependency' };
+export const RAIDS: Record<RaidStatus, string> = { open: 'Open', closed: 'Closed' };
+export const ROAM: Record<Roam, string> = { resolved: 'Resolved', owned: 'Owned', accepted: 'Accepted', mitigated: 'Mitigated' };
+export const LEVEL: Record<Level, string> = { low: 'Low', medium: 'Medium', high: 'High' };
+const pick = <K extends string>(m: Record<K, string>, v: unknown): K | undefined => { const k = String(v); return Object.hasOwn(m, k) ? k as K : undefined };
+/** The stored RAID entries made whole, like normDecisions(): ids kept to [\w-]{1,64}, links only to items the plan holds,
+ * ROAM only on risks. */
+export function normRaid(rs: unknown, sid: (x: unknown) => string, has: (id: string) => boolean): Raid[] {
+  const seen = new Set<string>(), out: Raid[] = [];
+  for (const r of Array.isArray(rs) ? rs : []) {
+    if (!r || typeof r !== 'object' || !(r as Raid).id) continue;
+    const x = r as Record<string, unknown>, id = sid(x.id);
+    if (seen.has(id)) continue; seen.add(id);
+    const type = pick(RAIDT, x.type) ?? 'risk', o: Raid = { id, type, title: txt(x.title, 200), owner: txt(x.owner, 200), due: okd(x.due), impact: pick(LEVEL, x.impact) ?? '',
+      likelihood: pick(LEVEL, x.likelihood) ?? '', status: pick(RAIDS, x.status) ?? 'open', notes: txt(x.notes, 10000), items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
+    const roam = pick(ROAM, x.roam); if (roam && type === 'risk') o.roam = roam;
+    out.push(o);
+    if (out.length === MAX_DEC) break;
+  }
+  return out;
+}
+/** Open and past its due date on `day` (YYYY-MM-DD). */
+export const raidLate = (r: Raid, day: string) => r.status === 'open' && !!r.due && r.due < day;
+
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {
  if (!s || !Array.isArray(s.items)) return null;
@@ -192,6 +217,6 @@ export function norm(s: any): Plan | null {
  const tw = Math.round(+s.taskW), taskW = Number.isFinite(tw) && tw > 0 ? Math.min(TWMAX, Math.max(TWMIN, tw)) : null;
  const prio = [...new Set<string>((Array.isArray(s.prio) ? s.prio : []).map(sid))].filter(id => ty[id] === 'task');
  const sy = s.sync && typeof s.sync === 'object' && /^[a-z]{1,32}$/.test(String(s.sync.int || '')) ? { int: String(s.sync.int), scope: String(s.sync.scope ?? '').slice(0, 2000) } : null;
- const gridViews = normViews(s.gridViews, sid), decisions = normDecisions(s.decisions, sid, id => Object.hasOwn(ty, id));
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}) };
+ const gridViews = normViews(s.gridViews, sid), has = (id: string) => Object.hasOwn(ty, id), decisions = normDecisions(s.decisions, sid, has), raid = normRaid(s.raid, sid, has);
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}) };
 }

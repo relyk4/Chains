@@ -1,16 +1,17 @@
-// The open plan's side of search (#242): every item, release and decision with what the shared rule (shared/search.ts) matches,
+// The open plan's side of search (#242): every item, release, decision and RAID entry with what the shared rule (shared/search.ts) matches,
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
-import { DST, KIND, LBL, RST, tkKey } from './core';
+import { DST, KIND, LBL, RAIDS, RAIDT, ROAM, RST, raidLate, tkKey } from './core';
 import { rowsVisible, tasksUnder, tlDates } from './compute';
 import { DEFAULT_ID } from './gridCols';
 import { viewKeeps, viewTree } from './gridView';
 import type { Computed, GridView, Item, Plan, Row } from './types';
 
-export interface PlanHit { kind: 'item' | 'rel' | 'dec'; id: string; type?: string; eff?: string; code: string; name: string; owner: string; st: string; f: Fields; notes: string }
+export interface PlanHit { kind: 'item' | 'rel' | 'dec' | 'raid'; id: string; type?: string; eff?: string; code: string; name: string; owner: string; st: string; f: Fields; notes: string }
 
-/** Everything findable in the open plan: items in outline order, then releases, then decisions while the Decision log is on (#330). */
-export function planPool(S: Plan, C: Computed, decOn = false): PlanHit[] {
+/** Everything findable in the open plan: items in outline order, then releases, then decisions while the Decision log is on (#330),
+ * then RAID entries while Risks & issues is on (#328); day (YYYY-MM-DD) decides which are late. */
+export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, day = ''): PlanHit[] {
   const out: PlanHit[] = [], ord: Record<string, number> = {}, pn = (S.title || '').toLowerCase(); let i = 0;
   const walk = (p: string) => (C.kids[p] || []).forEach(n => { ord[n.id] = i++; walk(n.id) }); walk('root');
   const relName = new Map(S.releases.map(r => [r.id, r.name || '']));
@@ -31,6 +32,11 @@ export function planPool(S: Plan, C: Computed, decOn = false): PlanHit[] {
     const notes = [d.decision, d.why, d.options].join('\n'), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
     out.push({ kind: 'dec', id: d.id, type: 'dec', code: '', name: d.title || 'Untitled decision', owner: d.by, st: DST[d.status], notes,
       f: { type: 'dec', status: [d.status, DST[d.status].toLowerCase()], owner: d.by.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase() } });
+  }
+  for (const r of raidOn ? S.raid ?? [] : []) {
+    const st = r.roam ? ROAM[r.roam] : RAIDS[r.status], hay = [r.title, 'raid', RAIDT[r.type], st, r.owner, r.due].join('\n').toLowerCase();
+    out.push({ kind: 'raid', id: r.id, type: 'raid', code: '', name: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, owner: r.owner, st: `${RAIDT[r.type]}, ${st}`, notes: r.notes,
+      f: { type: 'raid', status: [r.status, r.roam ?? ''], owner: r.owner.toLowerCase(), release: '', plan: pn, hay, notes: r.notes.toLowerCase(), late: !!day && raidLate(r, day) } });
   }
   return out;
 }

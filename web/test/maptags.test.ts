@@ -60,7 +60,7 @@ const SZ = { gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { 
 async function stage(S: Plan) {
   const { mapStage } = await import('../src/surfaces/mapLayout');
   const { C } = recalc(S, { ...V0, view: 'map', relHide: null, relPage: null } satisfies ViewCtx);
-  const t = performance.now(), st = mapStage(S, C, V0, SZ, 1400, 0, new Map());
+  const t = performance.now(), st = mapStage(S, C, V0, SZ, 1400, 0, new Map(), new Map());
   return { C, st, ms: performance.now() - t };
 }
 

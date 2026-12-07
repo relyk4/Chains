@@ -14,6 +14,8 @@ import type { ViewState } from '../state/store';
 
 import { lbMax, LBMIN, LBNARROW, lbWidth, stClamp, stMin, tlBody, tlMax, TLMIN, type Sizes } from '../state/sizes';
 import { LateFlag, OwnerOut } from '../ui/controls';
+import type { RaidFlagInfo } from '../state/raid';
+import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
 import { relLeft, relLeftShort } from '../state/releases';
@@ -86,7 +88,7 @@ export function keyW(taskLabel: Plan['taskLabel'], C: Computed) {
 interface Layout { body: ReactNode; style: CSSProperties; cls: string; geo: Geo; tlTx: number }
 
 /** Sizes, columns, rows and the focus/chain sets every later stage reads. */
-function mapBase(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
+function mapBase(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>, rf: ReadonlyMap<string, RaidFlagInfo>) {
   const zf = v.mapZ, sel = v.sel, selRel = v.selRel;
   const N = C.N, X0 = 18 * zf, LW0 = lbWidth(W), LW = Math.round(LW0 * zf), FV = C.fs, vs = stepsShown(C, v.flt), NC = Math.max(1, vs.length), RH = Math.round(42 * zf), P = 14 * zf, D = 10 * zf;
   const TW = S.taskW ? S.taskW * zf : 0, SM = stMin(S.taskW), KW = TW ? 0 : KW0;
@@ -110,7 +112,7 @@ function mapBase(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: numb
   const ri: Record<string, number> = {}; rows.forEach((r, i) => ri[r.id] = i); const kinds = rows.map(r => r.type), occ: [number, number][] = [];
   const free = (r: number, x: number, w: number) => { const o = occ[r]; return !o || x + w / 2 + 3 < o[0] || x - w / 2 - 3 > o[1] };
   const cy = (i: number) => i * RH + RH / 2;
-  return { S, C, v, oo, W, zf, sel, selRel, N, X0, LW0, LW, FV, vs, NC, RH, P, D, TW, SM, stOwn, CW0, CW, w0, cws, ex, bc, bx, bL, bR, gap, cu, cx, step, map, RL, rcol, rgs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC, ri, kinds, occ, free, cy };
+  return { S, C, v, oo, rf, W, zf, sel, selRel, N, X0, LW0, LW, FV, vs, NC, RH, P, D, TW, SM, stOwn, CW0, CW, w0, cws, ex, bc, bx, bL, bR, gap, cu, cx, step, map, RL, rcol, rgs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC, ri, kinds, occ, free, cy };
 }
 type Base = ReturnType<typeof mapBase>;
 /** A stage with the restyling view fields added: what rows and markers read. */
@@ -152,7 +154,7 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
 }
 
 function mapRows(K: Ctx, hid: HidLinks) {
-  const { S, C, v, oo, W, zf, sel, F, FV, PM, RH, P, D, TW, bx, bL, bR, step, map, rows, H, cy } = K;
+  const { S, C, v, oo, rf, W, zf, sel, F, FV, PM, RH, P, D, TW, bx, bL, bR, step, map, rows, H, cy } = K;
   const { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark } = rowBits(K);
   const grpIn = (it: Item) => !F || tasksUnder(C, it).some(t => F.has(t.id));
   const L: ReactNode[] = [], B: ReactNode[] = [], BG: ReactNode[] = [], G: ReactNode[] = [];
@@ -190,7 +192,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       {icon}
       {idk(C, it.id) ? <Tk S={S} it={it} cls="cd idk">{cd}</Tk> : <span className="cd">{cd}</span>}
       {it.key && !(S.itemIds === 'key' && (it.type === 'feat' || it.type === 'task')) ? <Tk S={S} it={it} cls="ky">{it.key}</Tk> : null}
-      <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
+      <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}<RaidFlag f={rf.get(it.id)} />{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
     </div>);
     if (it.type === 'task') {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
@@ -343,8 +345,8 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
 }
 
 /** Sizes, link routes and tag places: the costly part, which a change to critOn or msel doesn't redo. */
-export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
-  const K = mapBase(S, C, v, sz, W, KW0, oo), lk = mapLinks(K); rowOcc(K);
+export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>, rf: ReadonlyMap<string, RaidFlagInfo>) {
+  const K = mapBase(S, C, v, sz, W, KW0, oo, rf), lk = mapLinks(K); rowOcc(K);
   return { K, lk, dl: drawLinks(K, lk) };
 }
 export type MapStage = ReturnType<typeof mapStage>;

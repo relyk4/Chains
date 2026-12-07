@@ -369,6 +369,14 @@ those semantics.
   Off, the plan keeps its decisions and saves them unchanged. View state
   `decisions` shows the log instead of the plan, like `poker`, with
   `selDec` in its details panel; `go()` leaves it.
+- **Risks & issues** (#328, decision 104; `state/raid.ts`, `surfaces/Raid.tsx`,
+  `surfaces/raidparts.tsx`, `normRaid()` in `model/core.ts`): plan data like the
+  Decision log, in the plan's optional `raid`, edited with `mutate()` (`soft()`
+  while typing); `diff()` writes one line per field (`item_type` `raid`) and
+  `delApply()` unlinks deleted items. Both plan-data modules ask
+  `usePlanModOn()` (`state/planModules.ts`) whether they are on. View state
+  `raid` shows the log, with `selRaid` in its details panel. `useRaidFlags()`
+  (Map, Gantt) and `useRaidFlag()` (a Grid cell) give each linked item its flag.
 - **Retrospectives** (#329, decision 100; `server/retro.ts`, `retroCards.ts`, `retroBackup.ts`,
   `state/retro.ts`, `surfaces/Retro.tsx`, `RetroBoard.tsx`, `RetroTask.tsx`):
   each board is a row in `retros`, its cards, columns and options a JSON
@@ -599,6 +607,8 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   sync: null | { int, scope },              // live sync: integration kind and scope; optional
   ownerOut: false,                           // optional (#200): don't flag tasks whose owner is out; absent = flag
   gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
+  raid: [{ id, type: 'risk'|'assumption'|'issue'|'dependency', title, owner, due, impact, likelihood,  // optional (#328); levels '' | 'low'|'medium'|'high'
+          status: 'open'|'closed', roam, notes, items: [itemId] }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'
   decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
                 status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy }],  // supersededBy: another decision's id, optional
   items: [{

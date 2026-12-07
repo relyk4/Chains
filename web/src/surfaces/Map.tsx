@@ -8,6 +8,7 @@ import { setView, store } from '../state/store';
 import { installMap, zAnchorTake } from './mapDrag';
 import { keyW, layoutMap, mapStage, type Geo } from './mapLayout';
 import { tl } from './Timeline';
+import { useRaidFlags } from '../state/raid';
 
 export function MapView({ hidden }: { hidden: boolean }) {
   const P = usePlan(), { S, C } = P, sz = useSizes();
@@ -18,12 +19,12 @@ export function MapView({ hidden }: { hidden: boolean }) {
   const posts = useRef<(() => void)[]>([]);
   // Where things were at the last draw, for keeping the timeline's scroll and the zoom's anchor point.
   const last = useRef<{ z: number; tsl: number | null; tst: number; chartTop: number; chartLeft: number; LW: number; hdr: number } | null>(null);
-  const taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
+  const rf = useRaidFlags(), taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
   // Redrawn only when what it reads changed; nonce is a redraw() call (the window's height moved the timeline's limit).
   // Routing and tag placement (the costly part) don't rerun for critOn or msel, which only restyle.
-  const stage = useMemo(() => hidden ? null : mapStage(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ }, sz, W || 960, kw, P.oo),
+  const stage = useMemo(() => hidden ? null : mapStage(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ }, sz, W || 960, kw, P.oo, rf),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce isn't read: redraw() asks for a new layout
-    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, sz, W, kw, nonce]);
+    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, sz, W, kw, rf, nonce]);
   const lay = useMemo(() => stage && layoutMap(stage, { critOn, msel }), [stage, critOn, msel]);
 
   useHScroll('map');
