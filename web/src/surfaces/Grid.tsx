@@ -28,9 +28,10 @@ import { CWMAX, CWMIN, DEFAULT_ID, GCOL } from '../model/gridCols';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
 import { addRow } from '../state/items';
+import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
 
-const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'deps', 'prio', 'sp', 'notes'], ms: ['name', 'owner', 'status', 'due', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
+const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'sp', 'notes'], ms: ['name', 'owner', 'status', 'due', 'pi', 'sprint', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
 let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
@@ -125,6 +126,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
       const own = it.rel === '-' ? 'None' : rn(it.rel), inh = rn(C.relOf[it.id]);
       return own ? <>{own}</> : inh ? <span className="muted">{inh}</span> : null;
     }
+    case 'pi': case 'sprint': return <>{it[k] || ''}</>;
     case 'deps': return ['task', 'feat', 'ms', 'ext'].includes(it.type) ? <>{depsText(C, it)}</> : null;
     case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
@@ -200,6 +202,7 @@ function setCell(id: string, k: string, v: string) {
     if (k === 'status') applyStatus(it, v);
     else if (k === 'key') { if (it.type === 'ext') it.ref = v; else it.key = v }
     else if (DATES[k]) fld(it)[k] = okd(v);
+    else if (k === 'pi' || k === 'sprint') { const x = v.trim().slice(0, 120); if (x) it[k] = x; else delete it[k] }
     else fld(it)[k] = v;
     // Typed owner text matches people by name (#200); a person picked before no longer applies.
     if (k === 'owner') delete it.ownerId;
@@ -211,8 +214,8 @@ interface Ed extends Sel { initial?: string }
 
 /** The open cell editor: its own value until it commits. */
 function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed; done: (mv: [number, number] | null) => void }) {
-  const k = ed.k, col = GCOL[k]!, sel = k === 'status' || k === 'rel';
-  const [val, setVal] = useState(() => sel ? (k === 'status' ? it.status || '' : it.rel || '') : col.d ? fld(it)[k] || '' : ed.initial ?? cellVal(C, it, k));
+  const k = ed.k, col = GCOL[k]!, names = psNames(calNames.use(), k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names;
+  const [val, setVal] = useState(() => sel ? (k === 'status' ? it.status || '' : k === 'rel' ? it.rel || '' : fld(it)[k] || '') : col.d ? fld(it)[k] || '' : ed.initial ?? cellVal(C, it, k));
   const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
@@ -236,7 +239,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   };
   const p = { ref, 'aria-label': `${col.l}, ${C.lbl[it.id]} ${it.name || 'Untitled'}`, onKeyDown: key, onBlur: () => commit(null) };
   if (sel) {
-    const opts: [string, string][] = k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
+    const opts: [string, string][] = ps ? psOpts(names!, fld(it)[k] || '').map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
       : it.type === 'task' ? [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']] : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Mark as reached']] : XS;
     // The list opens with the editor, and focus moving into it isn't leaving the cell. Closing it ends the edit: a pick
     // has already committed (Radix reports the change first), Esc or a click away leave the value as it was. Enter picks
@@ -252,7 +255,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
   if (k === 'notes') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
-  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : {})} />;
+  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : {})} />;
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a
@@ -355,7 +358,7 @@ export function Grid() {
   const [wasOn, setWasOn] = useState(on);
   if (on !== wasOn) { setWasOn(on); if (!on) { setGsel(null); setEd(null) } }
   // P, not S: S changes in place, and P is new after every edit (typing included).
-  const vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut) : null, [on, P, V, base, shut]);
+  const cal = calNames.use(), vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut, cal) : null, [on, P, V, base, shut, cal]);
   const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
@@ -365,7 +368,7 @@ export function Grid() {
   const add = (type: ItemType, parent?: string) => {
     const it = addRow(type, parent);
     // A view's filters or grouping may hide the new row: say so, with a way to show it.
-    const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut).rows.some(r => 'id' in r && r.id === it.id);
+    const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut, calNames.get()).rows.some(r => 'id' in r && r.id === it.id);
     if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); editGridView(v => { v.filt = {} }) } }); return }
     const s = { id: it.id, k: 'name' }; setGsel(s); setEd(s);
   };

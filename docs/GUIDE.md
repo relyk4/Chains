@@ -31,6 +31,27 @@ Jira. The [README](../README.md) has the short tour.
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
 
+## PI and sprint
+
+Tasks, features and milestones have optional **PI** and **Sprint** fields, in
+the editor (a task's and a feature's under *Details*) and as Grid columns you
+can type in.
+
+- When the *Calendar* module is on and the plan has a team (*Settings* > *Plan
+  settings*), you pick from that team's PIs and sprints. Otherwise you type
+  them, for example `PI 26.1` or `Sprint 4`.
+- The plan keeps the name, not a link to the Calendar, so it reads the same
+  in a download or on another server. Renaming a sprint on the Calendar
+  doesn't rename it on items; the picker shows such a value as *not on the
+  Calendar* until you pick again.
+- In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
+  *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
+  puts a heading over each one. Both work in saved Grid views.
+- Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
+  included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
+  (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
+- The CSV download has PI and Sprint columns; the plan JSON keeps both.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps
@@ -81,6 +102,7 @@ pick the file. The app recognises a Jira export and fills in the column choices:
 | Status Category (To Do, In Progress, Done) | status; a status named like "Blocked" stays Blocked |
 | Start date, Due date | Start by, Due |
 | Fix Version/s | releases (the first one, if an issue has several) |
+| Sprint | sprint (the last one, if an issue was carried over) |
 | Issue key | ticket key |
 | Description | notes |
 

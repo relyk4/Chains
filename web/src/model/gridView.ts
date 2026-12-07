@@ -34,6 +34,8 @@ function passes(C: Computed, f: GVFilt, it: Item): boolean {
   if (f.status && !f.status.includes(stKey(C, it))) return false;
   if (f.owner && !f.owner.includes(it.owner.trim())) return false;
   if (f.rel && !f.rel.includes(relKey(C, it))) return false;
+  if (f.pi && !f.pi.includes(it.pi || '')) return false;
+  if (f.sprint && !f.sprint.includes(it.sprint || '')) return false;
   if (f.under) { let p: Item | undefined = it, hit = false; while (p && !hit) { hit = f.under.includes(p.id); p = p.parent ? C.map[p.parent] : undefined } if (!hit) return false }
   if (f.flags) { const k = flagKeys(C, it); if (!f.flags.some(x => k.includes(x))) return false }
   if (f.due) {
@@ -50,6 +52,9 @@ function passes(C: Computed, f: GVFilt, it: Item): boolean {
   return true;
 }
 
+/** Names in the Calendar's order, then the rest in natural order (Sprint 2 before Sprint 10). */
+const calOrder = (ks: string[], cal: readonly string[]) => { const at = new Map(cal.map((n, i) => [n, i])); return ks.sort((a, b) => (at.get(a) ?? Infinity) - (at.get(b) ?? Infinity) || numColl.compare(a, b)) };
+
 type SV = string | number | null | undefined;
 function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
   switch (k) {
@@ -63,6 +68,8 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'due': return isDated(it) ? dn(it.due) : null;
     case 'doneOn': return it.type === 'task' || it.type === 'ext' ? dn(it.doneOn) : null;
     case 'rel': { const r = relKey(C, it); const i = r ? S.releases.findIndex(x => x.id === r) : -1; return i < 0 ? null : i }
+    case 'pi': return it.pi || null;
+    case 'sprint': return it.sprint || null;
     case 'deps': return C.own(it).length || null;
     case 'step': return it.type === 'task' || it.type === 'ms' || it.type === 'ext' ? C.step[it.id] : null;
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
@@ -74,7 +81,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
 }
 const empty = (v: SV) => v === null || v === undefined || v === '';
 
-/** A heading row over a group (owner, status, release or step) with its item count. */
+/** A heading row over a group (owner, status, release, step, PI or sprint) with its item count. */
 export interface GHead { gh: string; label: string; n: number }
 export interface ViewRows { rows: (Row | GHead)[]; mode: 'tree' | 'prio' | 'flat' }
 
@@ -98,7 +105,9 @@ export function viewKeeps(C: Computed, V: GridView, base: Set<string> | null) {
 }
 /** Whether a Grid view lists the outline with its collapsed rows (tree), rather than sorted or grouped. */
 export const viewTree = (V: GridView) => V.group === 'tree' && (!V.sort.length || V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc');
-export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | null, shut: ReadonlySet<string>): ViewRows {
+/** `cal`: the plan team's PI and sprint names in Calendar order (state/planCal.ts); their groups come in that order, then
+ * names not on the Calendar in natural order. */
+export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | null, shut: ReadonlySet<string>, cal?: { pis: readonly string[]; sprints: readonly string[] } | null): ViewRows {
   const on = filtCount(V.filt) > 0, ok = viewKeeps(C, V, base);
   const prio = V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc';
   if (viewTree(V)) {
@@ -120,10 +129,10 @@ export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | 
     });
   }
   if (V.group === 'tree' || V.group === 'none') return { rows: all, mode: 'flat' };
-  const key = (it: Item): string => V.group === 'owner' ? it.owner.trim() : V.group === 'status' ? stKey(C, it) : V.group === 'rel' ? relKey(C, it) : isDated(it) ? String(C.step[it.id] ?? '') : '';
+  const key = (it: Item): string => V.group === 'owner' ? it.owner.trim() : V.group === 'status' ? stKey(C, it) : V.group === 'rel' ? relKey(C, it) : V.group === 'pi' ? it.pi || '' : V.group === 'sprint' ? it.sprint || '' : isDated(it) ? String(C.step[it.id] ?? '') : '';
   const by = new Map<string, Item[]>(); for (const it of all) { const k = key(it); const a = by.get(k); if (a) a.push(it); else by.set(k, [it]) }
-  const order = V.group === 'status' ? STATUSES.map(s => s[0]) : V.group === 'rel' ? S.releases.map(r => r.id) : V.group === 'step' ? [...by.keys()].filter(Boolean).sort((a, b) => +a - +b) : [...by.keys()].filter(Boolean).sort(coll.compare);
-  const label = (k: string) => !k ? ({ owner: 'No owner', status: 'No status', rel: 'No release', step: 'No step' } as Record<string, string>)[V.group]! : V.group === 'status' ? STATUSES.find(s => s[0] === k)![1] : V.group === 'rel' ? S.releases.find(r => r.id === k)?.name || 'Untitled release' : V.group === 'step' ? 'Step ' + k : k;
+  const order = V.group === 'status' ? STATUSES.map(s => s[0]) : V.group === 'rel' ? S.releases.map(r => r.id) : V.group === 'step' ? [...by.keys()].filter(Boolean).sort((a, b) => +a - +b) : V.group === 'pi' || V.group === 'sprint' ? calOrder([...by.keys()].filter(Boolean), (V.group === 'pi' ? cal?.pis : cal?.sprints) ?? []) : [...by.keys()].filter(Boolean).sort(coll.compare);
+  const label = (k: string) => !k ? ({ owner: 'No owner', status: 'No status', rel: 'No release', step: 'No step', pi: 'No PI', sprint: 'No sprint' } as Record<string, string>)[V.group]! : V.group === 'status' ? STATUSES.find(s => s[0] === k)![1] : V.group === 'rel' ? S.releases.find(r => r.id === k)?.name || 'Untitled release' : V.group === 'step' ? 'Step ' + k : k;
   const rows: (Row | GHead)[] = [];
   for (const k of [...order, '']) { const a = by.get(k); if (!a) continue; rows.push({ gh: k, label: label(k), n: a.length }); if (!shut.has(k)) rows.push(...a) }
   return { rows, mode: 'flat' };

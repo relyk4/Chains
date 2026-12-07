@@ -58,6 +58,18 @@ export function jql(cfg: Dict, scope: string): [string, Set<string>] {
 }
 
 const nameOf = (v: unknown): JsonVal => (isDict(v) ? get(v, "name", "") : "");
+/** One value of an old Data Center sprint string, "com.atlassian.greenhopper…Sprint@1a[id=1,state=ACTIVE,name=S 1,…]". */
+// name= runs to the next ",key=" or the closing "]", so a name with commas survives.
+const sprintPart = (s: string, k: string) => new RegExp(`[[,]${k}=(.*?)(?=,[a-zA-Z]+=|\\]$)`).exec(s)?.[1] ?? "";
+
+/** The sprint an issue is in now (#336), from the sprint field's list: the active one, else the last. Cloud and newer
+ * Data Center send objects, older Data Center strings. */
+function sprintOf(v: unknown): string {
+  const ss = iter(v ?? []).map(s => isDict(s) ? { name: str(get(s, "name", "")), state: lower(get(s, "state", "")) }
+    : typeof s === "string" ? { name: sprintPart(s, "name"), state: lower(sprintPart(s, "state")) } : null)
+    .filter((s): s is { name: string; state: string } => !!s?.name);
+  return (ss.find(s => s.state === "active") ?? ss[ss.length - 1])?.name ?? "";
+}
 
 function norm(cfg: IntCfg, baseUrl: string, i: Dict): Rec {
   const f = or(get(i, "fields"), {});
@@ -78,6 +90,7 @@ function norm(cfg: IntCfg, baseUrl: string, i: Dict): Rec {
     done: day(get(f, "resolutiondate")),
     parent_key: or(og(get(f, "parent"), "key", ""), typeof epic === "string" ? epic : ""),
     blocks, labels: iter(or(get(f, "labels"), [])).map(x => str(x)), release: vers.length ? vers[0] : "",
+    sprint: truthy(cfg.sprint_field) ? sprintOf(get(f, str(cfg.sprint_field))) : "",
   });
 }
 
@@ -99,7 +112,7 @@ export const Jira: Provider = {
   deployments: [["cloud", "Cloud"], ["server", "Data Center/Server"]],
   cloud_base: null,
   cloud_hosts: ["atlassian.net"],
-  fields: ["deployment", "base_url", "email", "start_field", "epic_field", "sp_field", "project", "issue_type", "ca_file",
+  fields: ["deployment", "base_url", "email", "start_field", "epic_field", "sp_field", "sprint_field", "project", "issue_type", "ca_file",
     "insecure", "allow", "allow_http"],
   hints: {
     cloud_url: "https://your-site.atlassian.net", cloud_say: "Your Jira Cloud site's https:// address.",
@@ -122,7 +135,7 @@ export const Jira: Provider = {
 
   /** Plan fields Jira is the source of truth for: a sync overwrites them, even with a blank. */
   owns(cfg) {
-    return ["name", "status", "owner", "due", ...(truthy(cfg.start_field) ? ["startBy"] : [])];
+    return ["name", "status", "owner", "due", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
   },
 
   async test(cfg) {
@@ -133,7 +146,7 @@ export const Jira: Provider = {
   async pull(cfg, scope) {
     const [q0, keys] = jql(cfg, scope);
     const fields = ["summary", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
-      "fixVersions", "resolutiondate", ...["start_field", "epic_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f]))];
+      "fixVersions", "resolutiondate", ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f]))];
     const issues: JsonVal[] = [];
     const ver = str(or(cfg.api_version, "2"));
     const q: [string, unknown][] = [["jql", q0], ["fields", fields.join(",")], ["maxResults", 100]];

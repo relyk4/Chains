@@ -15,7 +15,7 @@ import { Jira } from "./jira";
 
 export const INT_KINDS = new Map<string, Provider>([["jira", Jira], ["github", GitHub], ["gitlab", GitLab]]);
 // Settings a provider row keeps besides its token. All optional except base_url (required to turn it on).
-const INT_CFG = ["deployment", "base_url", "email", "start_field", "epic_field", "sp_field", "project", "issue_type", "ca_file",
+const INT_CFG = ["deployment", "base_url", "email", "start_field", "epic_field", "sp_field", "sprint_field", "project", "issue_type", "ca_file",
   "insecure", "allow", "allow_http"];
 // On-premises transport options. A cloud deployment never uses them; they stay stored for switching back.
 const INT_ONPREM = ["ca_file", "insecure", "allow_http"];

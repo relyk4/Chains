@@ -29,6 +29,9 @@ export interface Item {
   ownerId?: number;
   /** Story points (#157), tasks only: 0 to 999 in halves; absent when unset. */
   sp?: number;
+  /** The PI and sprint (#336) of a task, feature or milestone: the name as shown, so the plan stays portable (decision
+   * 110). Picked from the plan team's Calendar when it has one, else typed; absent when unset. */
+  pi?: string; sprint?: string;
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';
@@ -82,10 +85,10 @@ export interface Decision {
   status: DecStatus; items: string[]; supersededBy?: string;
 }
 
-export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step';
+export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'pi' | 'sprint';
 /** A Grid view's filters (#187); each one set narrows the rows, and they combine. */
 export interface GVFilt {
-  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[];
+  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[];
   due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
 }
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */

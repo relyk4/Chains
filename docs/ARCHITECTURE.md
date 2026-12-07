@@ -622,6 +622,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
     after,                       // ms/ext only, optional (#175): on its own row, after this row id ('' = first); no parent: between objectives
     ownerId,                     // optional (#200): the People & teams person the owner is
     sp,                          // tasks only, optional (#157): story points, 0 to 999 in halves
+    pi, sprint,                  // task/feat/ms only, optional (#336): PI and sprint names, trimmed, ≤120 chars (decision 110)
     auto,                        // import only, optional: a group the import made up
     name, key, owner, status, notes, collapsed,
     deps: [{ id, type: 'FS'|'SS'|'FF'|'SF', lag, st: 'auto'|'blocked', note,
@@ -871,6 +872,12 @@ selectors) and rewrites every reference to it.
   from `state/sizes.ts`; drag `.gnw` in `th.nmc` (`gnEnd`), Left/Right,
   double-click reset;
   `gnWidth()` clamps to 160px … 70% of the Grid's width. Longer names end in "…".
+  PI and Sprint (#336) are columns, filters (`GVFilt.pi`/`sprint`) and
+  groups; their cells and the editor's fields are a `Select` over
+  `calNames` (`state/planCal.ts`: the plan team's PI and sprint names from
+  `GET /api/sprints?team=`, when the Calendar module is on and the plan has a
+  team; reloaded when the plan's team or the Calendar's sprints change), else
+  free text.
 - **Gantt** (`Gantt.tsx` → `Timeline.tsx`): dates only; drag or
   resize bars to change `startBy`/`due`. Opening it centres today.
   Timelines clamp to ±10 years around the status date.
@@ -974,7 +981,8 @@ selectors) and rewrites every reference to it.
 - `syncRows()` turns records into Jira-CSV rows with a fixed field map, then
   `buildImport(src)` and `impApply()` (`model/import.ts`) match and add exactly as a
   Jira CSV import does; `syncApply()` then sets the `owns` fields even when
-  blank and fills a missing `url`. `syncRun()` applies on a copy first and
+  blank and fills a missing `url`. Jira records carry `sprint` (the active
+  sprint, else the last) when the admin sets `sprint_field`. `syncRun()` applies on a copy first and
   calls `mutate()` only when something changed; `syncGone()` lists keyed items
   missing from the pull (never deleted).
 - `syncCheck()` (`SyncRunner`) runs on opening a plan and every minute: a cached pull whose
