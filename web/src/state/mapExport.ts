@@ -11,6 +11,10 @@ import { store, toast } from './store';
 const SIDE = 16384, AREA = 16_777_216, MIN = 0.5;
 /** A landscape page's printable area in CSS pixels (Letter and A4 with the browser's margins), under the header. */
 const PW = 960, PH = 640;
+/** Less than this share of a page spilling onto the next page across is fitted to the width instead. */
+const SLIVER = 1 / 3;
+/** The smallest scale the PDF prints the map at, so it stays readable. */
+const PMIN = 0.6;
 // Elements the sideways scroll slides with an inline transform (hscroll.ts); the copy shows the map from its start.
 const SLID = '.labels,.corner,.lr.rlh,.tl';
 const NS = 'http://www.w3.org/1999/xhtml';
@@ -42,12 +46,18 @@ function themeStyle(light: boolean, board: HTMLElement) {
   }
 }
 
-/** The SVG document of the whole map and its size in CSS pixels, or null when the map isn't on screen. */
-function mapSvg(light: boolean): { svg: string; w: number; h: number } | null {
+interface MapSvg { svg: string; w: number; h: number; lw: number; rows: number[] }
+/**
+ * The SVG document of the whole map, its size in CSS pixels, the labels column's width and the bottom edge of every
+ * row (for page breaks), or null when the map isn't on screen.
+ */
+function mapSvg(light: boolean): MapSvg | null {
   const grid = document.getElementById('grid'), board = document.getElementById('board');
   if (!grid || !board || board.hidden) return null;
   const w = Math.ceil(grid.offsetWidth), h = Math.ceil(grid.offsetHeight);
   if (!w || !h) return null;
+  const top = grid.getBoundingClientRect().top, lw = grid.querySelector('.corner')?.getBoundingClientRect().width ?? 0;
+  const rows = [...new Set([...grid.querySelectorAll('.hdr,.labels .lr')].map(e => Math.round(e.getBoundingClientRect().bottom - top)))].sort((a, b) => a - b);
   const copy = grid.cloneNode(true) as HTMLElement;
   copy.style.transform = '';
   for (const e of copy.querySelectorAll<HTMLElement>(SLID)) e.style.transform = '';
@@ -64,11 +74,11 @@ function mapSvg(light: boolean): { svg: string; w: number; h: number } | null {
   wrap.append(st, copy);
   const body = new XMLSerializer().serializeToString(wrap);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs>${syms}</defs><foreignObject x="0" y="0" width="${w}" height="${h}">${body}</foreignObject></svg>`;
-  return { svg: xmlSafe(svg), w, h };
+  return { svg: xmlSafe(svg), w, h, lw, rows };
 }
 
 /** The map as a loaded image, or a message saying why not. */
-async function mapImage(light: boolean): Promise<{ img: HTMLImageElement; w: number; h: number } | string> {
+async function mapImage(light: boolean): Promise<(Omit<MapSvg, 'svg'> & { img: HTMLImageElement }) | string> {
   const m = mapSvg(light);
   if (!m) return 'Open the Dependency map to export it.';
   const img = new Image();
@@ -76,16 +86,20 @@ async function mapImage(light: boolean): Promise<{ img: HTMLImageElement; w: num
   img.onload = () => resolve(); img.onerror = () => reject(new Error('load'));
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(m.svg);
   try { await promise } catch { return FAIL }
-  return { img, w: m.w, h: m.h };
+  return { img, w: m.w, h: m.h, lw: m.lw, rows: m.rows };
 }
 
-/** Draws the part of img at (x, y, w, h) at scale s onto a new canvas, as a PNG blob (null when the browser can't). */
-async function slice(img: HTMLImageElement, x: number, y: number, w: number, h: number, s: number) {
+/**
+ * Draws the strips of img at [x, w] (side by side, rows y to y + h) at scale s onto a new canvas, as a PNG blob (null
+ * when the browser can't).
+ */
+async function slice(img: HTMLImageElement, xs: [number, number][], y: number, h: number, s: number) {
   const c = document.createElement('canvas');
-  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.width = Math.round(xs.reduce((a, [, w]) => a + w, 0) * s); c.height = Math.round(h * s);
   const g = c.getContext('2d');
   if (!g) return null;
-  g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+  let dx = 0;
+  for (const [x, w] of xs) { g.drawImage(img, x, y, w, h, dx, 0, w * s, h * s); dx += w * s }
   const { promise, resolve } = Promise.withResolvers<Blob | null>();
   c.toBlob(resolve, 'image/png');
   return promise;
@@ -100,7 +114,7 @@ export async function exportPng(light: boolean) {
   if (typeof r === 'string') { toast(r); return }
   const s = Math.min(2, SIDE / r.w, SIDE / r.h, Math.sqrt(AREA / (r.w * r.h)));
   if (s < MIN) { toast(TOO_BIG); return }
-  const blob = await slice(r.img, 0, 0, r.w, r.h, s);
+  const blob = await slice(r.img, [[0, r.w]], 0, r.h, s);
   if (!blob) { toast(TOO_BIG); return }
   download(fname() + '.png', blob, 'image/png');
   if (s < 2) toast(`The map is large, so the image is at ${Math.round(s * 100) / 100}× instead of 2×. For a sharper copy, export it as a PDF.`);
@@ -111,14 +125,33 @@ let undoPrint: (() => void) | null = null;
 
 /**
  * Prints the map in the light theme on landscape pages under the plan name and status date. The map is fitted to the
- * page's width down to 0.6×, wider maps go on across pages too, and a tall one runs down as many pages as it needs.
+ * page's width but never below 0.6×; a wider one goes on across pages, each repeating the labels column. When only a
+ * sliver would spill onto a last page, it is shrunk to fit the pages before it, if that keeps it at 0.6× or more. A tall
+ * one runs down as many pages as it needs, broken at row edges.
  */
 export async function exportPdf() {
   undoPrint?.();
   toast('Preparing the map for print…');
   const r = await mapImage(true);
   if (typeof r === 'string') { toast(r); return }
-  const s = Math.max(0.6, Math.min(1, PW / r.w)), sw = PW / s, sh = PH / s;
+  let s = Math.max(PMIN, Math.min(1, PW / r.w));
+  // The chart width each page after the first shows beside the repeated labels, and what spills past the last full one.
+  const more = PW / s - r.lw, over = r.w - PW / s;
+  if (over > 0 && more > 0 && over % more > 0 && over % more < SLIVER * more) {
+    // Shrink just enough that the full pages hold it all: n pages show PW/s, then n-1 strips beside the labels.
+    const n = 1 + Math.floor(over / more), fit = PW * n / (r.w + (n - 1) * r.lw);
+    if (fit >= PMIN) s = fit;
+  }
+  const sw = PW / s, sh = PH / s, cw = sw - r.lw;
+  // Columns: the first page from 0; the rest the labels plus the next chart strip.
+  const cols: [number, number][][] = [[[0, Math.min(sw, r.w)]]];
+  for (let x = sw; x < r.w && cw > 0; x += cw) cols.push([[0, r.lw], [x, Math.min(cw, r.w - x)]]);
+  // Rows: each page ends at the last row edge that fits, or cuts a row taller than a page.
+  const ys: number[] = [0];
+  while (ys[ys.length - 1]! < r.h) {
+    const y = ys[ys.length - 1]!, fit = r.rows.filter(e => e > y && e <= y + sh).pop();
+    ys.push(Math.min(r.h, fit ?? y + sh));
+  }
   const { S, C } = store.get().plan, d = new Date(C.T * 864e5);
   const head = `${S.title} · ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
   const box = document.createElement('div'); box.id = 'print-map';
@@ -133,16 +166,16 @@ export async function exportPdf() {
   const onMq = (e: MediaQueryListEvent) => { if (!e.matches) done() };
   undoPrint = done;
   const imgs: HTMLImageElement[] = [];
-  for (let y = 0; y < r.h; y += sh) {
-    for (let x = 0; x < r.w; x += sw) {
+  for (let i = 1; i < ys.length; i++) {
+    for (const xs of cols) {
       // Print at 2× the page's pixels so text stays sharp on paper.
-      const blob = await slice(r.img, x, y, Math.min(sw, r.w - x), Math.min(sh, r.h - y), 2 * s);
+      const blob = await slice(r.img, xs, ys[i - 1]!, ys[i]! - ys[i - 1]!, 2 * s);
       if (undoPrint !== done) return;
       if (!blob) { done(); toast(FAIL); return }
       const u = URL.createObjectURL(blob); urls.push(u);
       const pg = document.createElement('section'); pg.className = 'pm-page';
       const hd = document.createElement('h1'); hd.textContent = head;
-      const img = document.createElement('img'); img.src = u; img.alt = 'Dependency map'; img.style.width = Math.min(sw, r.w - x) * s + 'px';
+      const img = document.createElement('img'); img.src = u; img.alt = 'Dependency map'; img.style.width = xs.reduce((a, [, w]) => a + w, 0) * s + 'px';
       pg.append(hd, img); box.append(pg); imgs.push(img);
     }
   }
