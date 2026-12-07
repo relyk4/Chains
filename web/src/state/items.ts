@@ -88,7 +88,7 @@ export function go(id: string, from?: string) {
   if (!st().C.map[id]) return;
   if (from) edLk.add(id + '>' + from);
   expandTo([id]);
-  setView({ sel: id, selRel: null, calOpen: false, decisions: false, raid: false, report: false });
+  setView({ sel: id, selRel: null, calOpen: false, decisions: false, raid: false, report: false, pio: false });
   requestAnimationFrame(() => {
     reveal(id);
     if (from) { const el = document.getElementById('dep-' + from); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash') } }

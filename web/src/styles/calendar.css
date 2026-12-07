@@ -599,14 +599,17 @@ button.plan-cb:hover{background:var(--hover)}
 .pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
 .pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
 
-/* PI objectives (#331), under the PI on the Team tab: the objectives table and the confidence vote side by side,
-   stacked on narrow windows. */
-.pio{margin-top:var(--s6);border-top:1px solid var(--hair);padding-top:var(--s4)}
-.pio-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s3)}
-.pio-head h3,.pio-head h4{margin:0}
-.pio-pred{font-weight:var(--w-bold);font-variant-numeric:tabular-nums}
-.pio-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s6);align-items:start}
+/* PI objectives (#331): the summary under a PI on the Team tab, and their own page (#357). */
+.pio-sum{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin:var(--s5) 0 0;padding-top:var(--s4);border-top:1px solid var(--hair);font-variant-numeric:tabular-nums}
+.pio-sum .ico{color:var(--mute)}
+.pio-content{flex:1;gap:var(--s5)}
+.pio-page .appbar .sel{width:auto;flex:none;--fh:var(--ctl-sm)}
+.pio-empty{flex:1;justify-content:center;padding-block:var(--s7)}
+.pio-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s4)}
+.pio-head h3{margin:0;font-size:var(--t-md)}
+.pio-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s5);align-items:start}
 @media(max-width:900px){.pio-body{grid-template-columns:minmax(0,1fr)}}
+.pio-card{padding:var(--s4) var(--s5);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane)}
 .pio-t{width:100%;border-collapse:collapse}
 .pio-t th,.pio-t td{padding:var(--s1) var(--s2);border-bottom:1px solid var(--hair);text-align:left}
 .pio-t thead th{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
@@ -615,7 +618,6 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-open{text-align:left}
 .chip.pio-st{border-style:dashed;color:var(--mute)}
 .chip.pio-live{border-color:var(--ok);color:var(--ok)}
-.pio-vote{padding:var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--pane)}
 .pio-fist{margin-bottom:var(--s3)}
 .pio-fist button{min-width:var(--ctl)}
 .pio-why{display:flex;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3)}

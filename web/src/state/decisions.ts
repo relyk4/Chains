@@ -14,7 +14,7 @@ const find = (S: Plan, id: string) => S.decisions?.find(d => d.id === id);
 
 /** The open plan's Decision log in the main area; sel: the decision to show in its details panel. */
 export function showDecisions(sel?: string | null) {
-  setView({ decisions: true, raid: false, report: false, calendar: false, poker: false, retro: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false, ...(sel === undefined ? {} : { selDec: sel }) });
+  setView({ decisions: true, raid: false, report: false, calendar: false, poker: false, retro: false, pio: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false, ...(sel === undefined ? {} : { selDec: sel }) });
 }
 /** A new proposed decision dated today, by you, first in the log and open in its panel; items: what it concerns. */
 export function addDecision(items: string[] = []) {

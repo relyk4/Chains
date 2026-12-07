@@ -20,7 +20,7 @@ import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
 import { commitSp, FlagActs } from './Capacity';
 import { daysOff, Row, type Form } from './Ooo';
-import { PiObjectives } from './PiObjectives';
+import { PiSummary } from './PiObjectives';
 import { whoColor } from './OooMonth';
 
 type Drag = { person: number; a: string; b: string } | null;
@@ -151,7 +151,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
         </tbody>
       </table>
     </div>
-    {plan.pi && moduleOn(ps, 'objectives') ? <PiObjectives pi={plan.pi.id} name={plan.pi.name} /> : null}
+    {plan.pi && moduleOn(ps, 'objectives') ? <PiSummary pi={plan.pi.id} team={plan.pi.team_id} /> : null}
   </>;
 }
 

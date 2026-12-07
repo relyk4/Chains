@@ -53,6 +53,8 @@ export interface ViewState extends ViewCtx {
   raid: boolean; selRaid: string | null;
   /** The open plan's Status report (#332), the same way. */
   report: boolean;
+  /** The PI objectives page (#357), the same way; its team and PI are objPick (state/objectives.ts). Behind a sign-in only. */
+  pio: boolean;
 }
 interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number }
 export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
@@ -89,7 +91,7 @@ export interface AppState {
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
   prioRows: false, gCol: [], qe: null, qePos: null, qeMin: false, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
-  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null,
+  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
@@ -307,7 +309,7 @@ export async function openPlan(id: string) {
   conflicted = false; hist = []; behind = false;
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null };
   set({
     cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),

@@ -499,8 +499,11 @@ those semantics.
   `predictability()` and `voteSummary()` are pure, in `shared/`. Objective
   changes log as `KINDS.objective`, closing and reopening the vote as
   `KINDS.objective_vote`; votes aren't logged. `server/objrestore.ts`
-  restores them add-only. `PlanView` shows
-  `PiObjectives` under the plan table whenever a PI is shown.
+  restores them add-only. The page (#357, decision 115;
+  `surfaces/ObjectivesPage.tsx`) is `v.pio`, its team and PI the `objPick`
+  cell, opened by `showObjectives()`; it reuses `PiObjectives`' table, vote
+  card and dialog. `PlanView` shows `PiSummary`, one line with a link to the
+  page, under the plan table whenever a PI is shown.
 - **Team data in export and restore** (#136, decision 70;
   `server/teamdata.ts`): `exportTeamData()` writes `team_data` (`format`
   1) into an admin's `/api/export`, every record naming the others by what
