@@ -149,9 +149,12 @@
  --e3:0 24px 60px color-mix(in srgb,var(--shade) 50%,transparent);
  /* Rings drawn with box-shadow: --ring-on a pressed part of the summary bar (a ground gap, then the accent), --crit-halo
     the yellow halo round critical-path bars, milestones and externals. --sel-bar: the one marker of a selected row
-    (Releases, Quick find, the rail's plans, the Calendar's tables), an accent bar at its left edge; --sel-bar-late the
-    same in --late, for a row that is over. */
- --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset 3px 0 0 var(--accent);--sel-bar-late:inset 3px 0 0 var(--late);
+    (Releases, Quick find, the rail's plans, the Calendar's tables), an accent bar --bar-w wide at its left edge;
+    --sel-bar-late the same in --late, for a row that is over. --bar-w also sizes the Calendar's resize handles. */
+ --bar-w:3px;
+ --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset var(--bar-w) 0 0 var(--accent);--sel-bar-late:inset var(--bar-w) 0 0 var(--late);
+ /* A person's or status's colour dot. */
+ --dot:8px;
  /* Grid notes (#184): the notes box and long-note tooltip width, and the Notes column's width when wrapped. */
  --note-w:360px;--note-wrap-w:480px;--note-wrap-min:280px;
  /* Focus and motion */
@@ -159,7 +162,8 @@
     fades. */
  --hit-ring:2px solid var(--yel);--hit-ring-at:3px solid var(--accent);--hit-dim:.22;--hit-clear:96px;
  --hit-bg:color-mix(in srgb,var(--yel) 22%,var(--bg));--hit-bg-at:var(--accent-soft);
- --focus:2px solid var(--accent);--dur:.18s;--dur-flash:1.2s;
+ /* --focus-w: the focus ring's width, also for focus drawn as an inset box-shadow (the Grid's selected cell). */
+ --focus-w:2px;--focus:var(--focus-w) solid var(--accent);--dur:.18s;--dur-flash:1.2s;
  /* Layers (z-index), one scale for the page, lowest first: the sticky toolbar and app bar, side panels (an .aux panel
     over the editor), the rail, the phone drawer's scrim and drawer, menus (over panels and the drawer the account menu
     opens from), dialogs, pop-ups opened from inside a dialog (.menu.indlg), then tooltips, toasts and the skip link.

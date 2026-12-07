@@ -71,7 +71,7 @@
 .tt-seg.ooo{border:1px dashed var(--tt-ooo);border-radius:var(--r-full);background:var(--tt-ooo-soft);color:var(--tt-ooo-ink)}
 .tt-seg.ooo.dot{justify-self:center;justify-content:center;width:calc(var(--ctl) - 2*var(--s2));margin:0;padding:0}
 .tt-seg .ico{flex:none;width:12px;height:12px}
-.tt-seg .who-dot{width:8px;height:8px;border-radius:var(--r-full);box-shadow:0 0 0 1px var(--on-tt)}
+.tt-seg .who-dot{width:var(--dot);height:var(--dot);border-radius:var(--r-full);box-shadow:0 0 0 1px var(--on-tt)}
 .tt-seg.ooo .who-dot{box-shadow:none}
 .tt-tag{flex:none;font-weight:var(--w-bold);letter-spacing:.02em}
 .tt-l,.tt-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -254,8 +254,8 @@
 .ooo-wrap{position:relative}
 .ooo-b.mv{cursor:grab}
 .ooo-h{position:absolute;top:0;bottom:0;width:var(--s2);cursor:ew-resize;opacity:0}
-.ooo-h.l{left:0;z-index:1;border-left:3px solid var(--ink)}
-.ooo-h.r{right:0;z-index:1;border-right:3px solid var(--ink)}
+.ooo-h.l{left:0;z-index:1;border-left:var(--bar-w) solid var(--ink)}
+.ooo-h.r{right:0;z-index:1;border-right:var(--bar-w) solid var(--ink)}
 .ooo-b.mv:hover .ooo-h,.ooo-b.dragging .ooo-h{opacity:1}
 .ooo-hint{position:absolute;right:0;bottom:100%;z-index:2;margin:0 0 var(--s1);padding:var(--s1) var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--raised);font-size:var(--t-sm);font-weight:var(--w-medium);box-shadow:var(--e1)}
 .ooo-hint.bad{border-color:var(--red);color:var(--red)}
@@ -376,7 +376,7 @@
 .wk-dh:disabled{cursor:default}
 .wk-dh:not(:disabled):hover{background:var(--hover)}
 .wk-dw{font-size:var(--t-xs);font-weight:var(--w-medium);text-transform:uppercase}
-.wk-dn{display:grid;place-items:center;min-width:calc(var(--s6) + var(--s2));aspect-ratio:1;border-radius:50%;color:var(--ink);font-size:var(--t-lg)}
+.wk-dn{display:grid;place-items:center;min-width:calc(var(--s6) + var(--s2));aspect-ratio:1;border-radius:var(--r-full);color:var(--ink);font-size:var(--t-lg)}
 .wk-dh.tdy .wk-dn{background:var(--accent);color:var(--onfill)}
 .wk-all{gap:var(--s1) 0;padding:var(--s1) 0;border-bottom:2px solid var(--line);min-height:calc(var(--s6) + var(--s2))}
 .wk-allh{grid-column:1;padding:0 var(--s1);color:var(--mute);font-size:var(--t-xs);text-align:right}

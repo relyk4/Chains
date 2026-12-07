@@ -1,0 +1,45 @@
+// The timeline's geometry (the Gantt view and the map's pinned timeline), pure so it can be tested: which rows it
+// draws, its date range, its sizes and the header's unit cells. surfaces/Timeline.tsx draws from these.
+import { dn, uNext, uStart, ZO } from './core';
+import { inTop, tlDates } from './compute';
+import type { Computed, HeadRow, Plan, Row } from './types';
+
+export interface TlBody { h: number; max: boolean }
+export const isHead = (r: Row): r is HeadRow => r.type === 'msh' || r.type === 'exth' || r.type === 'nph';
+/** A row's dates: a collapsed Gantt section's are its items'. */
+const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n => tlDates(C, n)) : tlDates(C, r);
+
+/** What the timeline will draw: rows, date range and sizes, without drawing it. headH: the header's height (TLA_H);
+ * body: the map's chosen box height. */
+export function tlGeometry(S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, headH: number, body?: TlBody) {
+  const t = S.tl, z = ZO[t.zoom]!, T = C.T;
+  // The Gantt keeps its Milestones and External dependencies headers, to collapse them (#244).
+  // A section header goes with Dated items only when none of its items has a date.
+  const dated = (r: HeadRow) => !t.only || (r.hid || rows.filter(n => !isHead(n) && n.type === (r.type === 'msh' ? 'ms' : 'ext') && inTop(n))).some(n => !isHead(n) && tlDates(C, n).length > 0);
+  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && dated(r) : !t.only || tlDates(C, r).length > 0);
+  if (!list.some(r => !isHead(r) || r.hid)) list = [];
+  const all = [...list.flatMap(n => rowDates(C, n)), ...S.releases.map(r => dn(r.due)).filter((v): v is number => v !== null), T];
+  // ±10 years around the status date: one stray date (year 0002, 9999) would otherwise build millions of cells.
+  const lo0 = Math.max(T - 3653, Math.min(...all)), hi0 = Math.min(T + 3653, Math.max(...all));
+  const open = full || t.open;
+  const ppd = z.ppd, lo = uStart(lo0 - 2, z.bot); let hi = uNext(uStart(hi0 + 3, z.bot), z.bot);
+  while ((hi - lo) * ppd < W - LW - 6) hi = uNext(hi, z.bot);
+  const span = Math.round((hi - lo) * ppd), RH2 = 30, H2 = Math.max(list.length, 1) * RH2;
+  const tx = (T - lo) * ppd + ppd / 2;
+  // The Gantt's is as tall as its rows (the page scrolls). The map's is as tall as its rows up to the box height
+  // it's given, or exactly that height (max false).
+  const tb = full || !body ? 0 : body.h, bh = full || !body ? headH + H2 + 3 : body.max ? Math.min(headH + 1 + H2, tb) : tb;
+  return { z, T, list, lo0, hi0, open, lo, hi, ppd, span, RH2, H2, ids: list.map(n => n.id), tx: LW + tx, tb, bh, h: open ? (full ? 52 : 54) + (list.length ? bh : 48) : 36 };
+}
+
+export interface TlUnit { u: string; cls: 'up' | 'lo'; n: number; a: number; b: number; now: boolean }
+/** The header's cells, top row ('up') then bottom ('lo'): unit start n, cut to the range as days a to b; now marks the
+ * bottom cell holding today. A cell's left is (a - lo) * ppd, the same scale as the bars. */
+export function tlUnits(L: { z: { top: string; bot: string }; lo: number; hi: number; T: number }): TlUnit[] {
+  const { z, lo, hi, T } = L, out: TlUnit[] = [];
+  for (const [u, cls] of [[z.top, 'up'], [z.bot, 'lo']] as const) for (let n = uStart(lo, u); n < hi; n = uNext(n, u)) {
+    const next = uNext(n, u);
+    out.push({ u, cls, n, a: Math.max(n, lo), b: Math.min(next, hi), now: cls === 'lo' && T >= n && T < next });
+  }
+  return out;
+}

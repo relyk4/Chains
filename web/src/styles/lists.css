@@ -37,6 +37,8 @@
 .relp-nt{white-space:pre-wrap;margin:0;font-size:var(--t-md)}
 /* grid view */
 .gridv{isolation:isolate;border:1px solid var(--hair);border-radius:var(--r-3);overflow:clip;background:var(--bg);outline:none;touch-action:pan-y pinch-zoom}
+/* Keyboard focus on the Grid itself; once a cell is selected its .gsel ring shows where focus is instead. */
+.gridv:focus-visible:not(:has(.gsel)){outline:var(--focus);outline-offset:calc(-1 * var(--focus-w))}
 .gt{border-collapse:separate;border-spacing:0;font-size:var(--t-md);min-width:100%}
 /* Every column has a soft line on its right (#176), in the header and every row, as in a spreadsheet; the last one has
    none, since .gridv's border closes the table. */
@@ -60,7 +62,7 @@ html.gndrag,html.gndrag *{cursor:col-resize!important;user-select:none}
 .gt td.ed{cursor:cell}
 html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt td.ro{color:var(--mute)}
-.gt td.gsel{box-shadow:inset 0 0 0 2px var(--accent)}
+.gt td.gsel{box-shadow:inset 0 0 0 var(--focus-w) var(--accent)}
 .gt td.editing{padding:var(--s1) var(--s2);overflow:visible}
 /* A cell editor is the compact field, already focused, filling its cell. */
 .gt td :is(input,.sel){min-width:120px}

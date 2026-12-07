@@ -1155,6 +1155,21 @@ try {
     gh[0].querySelector('[data-gh]').click(); await settle();
     ok($$('#gridv td[data-k=name]').length < n1 && $('#gridv tr.gh [data-gh]').getAttribute('aria-expanded') === 'false', 'a group heading collapses its rows');
     $('#gv-discard').click(); await settle();
+    // Save, rename, make private, save as shared and delete a shared view, each landing where it should.
+    {const plan = async () => (await saved(), (await api('plans/' + pid)).data.gridViews), mineLS = () => JSON.parse(w.localStorage.getItem('planner.gviews.' + pid) || '[]');
+      $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle(); $('#gvc-btn').click(); await settle();
+      $('#gv-save').click(); await settle();
+      ok(!btn().includes('edited') && (await plan())?.[0]?.cols.some(c => c.k === 'notes'), 'Save writes the change into the shared view in the plan');
+      $('#gv-btn').click(); await settle(); $('#gv-ren').click(); await settle(); typeTo($('#gv-name'), 'Due later'); $('#gv-ok').click(); await settle();
+      ok(btn().includes('Due later') && (await plan())?.[0]?.name === 'Due later', 'Rename renames the shared view in the plan');
+      $('#gv-btn').click(); await settle(); $('#gv-share').click(); await settle();
+      ok(btn().includes('Due later') && !(await plan()) && mineLS()[0]?.id === vid, 'Make private moves the view out of the plan into my views, keeping its id');
+      $('#gv-btn').click(); await settle(); $('#gv-new').click(); await settle(); typeTo($('#gv-name'), 'Team view'); $('#gv-shared').click(); await settle(); $('#gv-ok').click(); await settle();
+      ok(btn().includes('Team view') && (await plan())?.[0]?.name === 'Team view' && mineLS().length === 1, 'Save as new, shared, puts it in the plan and not in my views');
+      $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
+      ok(btn().includes('Default') && !(await plan()) && mineLS().length === 1, 'deleting a shared view takes it out of the plan and opens Default');
+      $('#gv-btn').click(); await settle(); $('#gv-' + vid).click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
+      ok(!mineLS().length, 'deleting a private view takes it out of my views')}
     $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
     ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').hidden && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
     {const g0 = w.localStorage.getItem('planner.gnotes'); $('#gridv [data-gwrap]').click(); await settle();

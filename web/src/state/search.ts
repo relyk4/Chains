@@ -5,7 +5,7 @@ import { drawable } from '../model/search';
 import { cell } from './cell';
 import { gridViewNow } from './gridViews';
 import { expandTo, reveal } from './items';
-import { LS } from './prefs';
+import { K, LS } from './prefs';
 import { store } from './store';
 
 /** Find on map: the matching items of plan, in outline order, and the one stepped to. */
@@ -50,11 +50,11 @@ store.subscribe(() => {
 
 /** A pick to come back to: an item or release of a plan, a plan, a person or a sprint. */
 export interface Recent { kind: 'item' | 'rel' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string; team?: number | null }
-const RK = 'planner.recent', MAX_RECENT = 8;
+const MAX_RECENT = 8;
 interface Stored { picks: Recent[]; qs: string[] }
-const load = (): Stored => { try { const v = JSON.parse(LS.get(RK) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };
+const load = (): Stored => { try { const v = JSON.parse(LS.get(K.recent) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };
 export const recent = cell<Stored>(load());
-function keep(s: Stored) { LS.set(RK, JSON.stringify(s)); recent.set(s) }
+function keep(s: Stored) { LS.set(K.recent, JSON.stringify(s)); recent.set(s) }
 export function rememberPick(r: Recent, q: string) {
   const s = recent.get(), t = q.trim();
   keep({ picks: [r, ...s.picks.filter(x => !(x.kind === r.kind && x.id === r.id && x.plan === r.plan))].slice(0, MAX_RECENT),
