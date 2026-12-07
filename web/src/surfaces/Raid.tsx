@@ -59,7 +59,7 @@ function Details({ C, r }: { C: Computed; r: Entry }) {
       <LogText label="Notes" area id="raid-notes" data={{ 'data-rf': 'notes' }} value={r.notes} onType={v => typeRaid(r.id, 'notes', v)} placeholder="What it is, what's being done about it, what would close it" />
     </LogSection>}
     side={<>
-      <LogSection title="Status">
+      <LogSection title="Where it stands">
         <div className="field" id="raid-st-l">Status
           <Segmented className="log-seg" aria-labelledby="raid-st-l" id="raid-st" attr="data-st" value={r.status} onPick={st => setRaid(r.id, x => { x.status = st })} choices={STS.map(s => ({ v: s, label: RAIDS[s] }))} /></div>
         {risk ? <div className="log-fld"><label className="field">ROAM<Select id="raid-roam" aria-describedby="raid-roam-hint" value={r.roam ?? ''} onChange={v => setRaid(r.id, x => { if (v) x.roam = v as Roam; else delete x.roam })}

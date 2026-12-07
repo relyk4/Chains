@@ -43,7 +43,7 @@ function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
       <LogText label="Options considered" area id="dec-opts" data={{ 'data-df': 'options' }} value={d.options} onType={v => typeDecision(d.id, 'options', v)} placeholder="What else was on the table, and why not" />
     </LogSection>}
     side={<>
-      <LogSection title="Status">
+      <LogSection title="Where it stands">
         <div className="field" id="dec-st-l">Status
           <Segmented className="log-seg" aria-labelledby="dec-st-l" id="dec-st" attr="data-st" value={d.status} onPick={st => setDecStatus(d.id, st)} choices={STS.map(s => ({ v: s, label: DST[s] }))} /></div>
         <LogHint id="dec-st-hint">Proposed until it's agreed; Superseded once another decision replaces it.</LogHint>
