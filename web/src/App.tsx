@@ -10,6 +10,8 @@ import { Decisions } from './surfaces/Decisions';
 import { useDecOn } from './state/decisions';
 import { Raid } from './surfaces/Raid';
 import { useRaidOn } from './state/raid';
+import { Report } from './surfaces/Report';
+import { useRepOn } from './state/report';
 import { Retro } from './surfaces/Retro';
 import { Editor } from './surfaces/Editor';
 import { QuickEdit } from './surfaces/QuickEdit';
@@ -45,7 +47,7 @@ function Toast() {
 }
 
 export function App() {
-  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn();
+  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn(), report = useStore(s => s.v.report ? s.cur?.id ?? null : null), repOn = useRepOn();
   const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros');
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
@@ -53,7 +55,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />

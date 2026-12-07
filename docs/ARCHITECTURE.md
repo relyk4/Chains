@@ -117,6 +117,7 @@ those semantics.
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
 | `objectives.ts` | PI objectives and the confidence vote (#331) |
+| `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
 ### How the server works
@@ -377,6 +378,21 @@ those semantics.
   `usePlanModOn()` (`state/planModules.ts`) whether they are on. View state
   `raid` shows the log, with `selRaid` in its details panel. `useRaidFlags()`
   (Map, Gantt) and `useRaidFlag()` (a Grid cell) give each linked item its flag.
+- **Status report** (#332, decision 106; `model/report.ts`, `state/report.ts`,
+  `surfaces/Report.tsx`, `server/reports.ts`, `styles/report.css`): view state
+  `report` shows it instead of the plan. `buildReport(base, now, {raid, dec})`
+  is pure: `comparePlans()` for slipped, added and removed items, `C.done()`
+  for finished, the map's Late and At risk rules (`C.df` `od`/`ls`/`rk`,
+  `lateHeld()`) for milestones and externals, `raidLate()` for overdue RAID
+  entries; every row is plain text, ready to show. `defaultSince()` picks the
+  version. Saving `flush()`es, then posts the rendered `ReportData` with the
+  RAG and summary; the server stores it in its own `reports` table (keyed by
+  plan id, deleted with the plan) with `at_vid`, the newest version then, which
+  is the next report's default *Since*. The module owns no top-level path, so
+  `routeReports()` checks it itself (404 *Unknown endpoint* while off); the
+  page asks `usePlanModOn('reports')`. Print rules in `report.css` apply only
+  while `#rpt-doc` is on the page (`:has()`), so they can't meet other print
+  styles.
 - **Retrospectives** (#329, decision 100; `server/retro.ts`, `retroCards.ts`, `retroBackup.ts`,
   `state/retro.ts`, `surfaces/Retro.tsx`, `RetroBoard.tsx`, `RetroTask.tsx`):
   each board is a row in `retros`, its cards, columns and options a JSON

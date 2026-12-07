@@ -39,6 +39,20 @@ Jira. The [README](../README.md) has the short tour.
   Linked items show a small *RAID* flag on the map, the Grid and the Gantt; it
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
+- **Status report**: under Risks & issues in the sidebar, a one-page report of
+  the plan to send to leadership. *Since* picks the version to compare with: by
+  default the one the last saved report was made at, else the newest version a
+  week old or more. The report shows overall progress, what finished, what
+  slipped (a later step, start-by or due date), what was added or removed,
+  milestones and externals that are late or at risk (the map's Late and At
+  risk flags), and, while those modules are on, open risks and issues (new and
+  overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
+  write a summary and *Save report*: saved reports are listed on the left and
+  open read-only, exactly as they were saved, however the plan changes later.
+  *Print or save as PDF* uses the browser's print and prints only the report.
+  Saved reports are kept on the server with the plan (they are in the daily
+  backups, not in plan downloads). Behind a sign-in an admin can turn the module
+  off in *Settings*; saved reports stay and come back when it is turned on.
 
 ## PI and sprint
 

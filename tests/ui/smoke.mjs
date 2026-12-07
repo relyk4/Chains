@@ -2002,6 +2002,21 @@ try {
     ok($('#f-raid [data-raid-open]')?.textContent === 'Risk: Vendor feed slips', 'the item editor lists the entry');
     $('#dr [data-act=close]').click(); await settle()}
 
+  // Status report (#332): save one with a summary and RAG, change the plan, and the saved one still reads as it was sent
+  {ok($('#rpt-btn'), 'without a sign-in the Status report is in the sidebar');
+    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
+    ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
+    typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
+    $('#rpt-save').click(); await until(() => $('#rpt-saved-by'), 'the saved report');
+    const sent = $('#rpt-doc').textContent;
+    ok($$('#rpt-ul [data-rpt]').length === 1 && $('#rpt-summary')?.textContent === 'Steady week.' && $('#rpt-doc .rag.amber') && !$('#rpt-sum'), 'Save report lists it and opens it read-only with its summary and RAG');
+    $('#raid-btn').click(); await settle(); if (!$('#raid-title')) {$('#raid-t tbody tr').click(); await settle()}
+    typeTo($('#raid-title'), 'Vendor feed renamed'); d.activeElement.blur(); await settle(); await saved();
+    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the new report');
+    ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');
+    $('#rpt-ul [data-rpt]').click(); await until(() => $('#rpt-saved-by'), 'the saved report again');
+    ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes')}
+
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
   // Behind a sign-in proxy (--trust-user-header) the server's name replaces the typed one, read only. The page reads

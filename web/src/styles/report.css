@@ -1,0 +1,54 @@
+/* ======================================================================= Status report (#332)
+   The Decision log's layout: saved reports in a list (.rpt-list) beside the report (.rpt-pane). The report itself
+   (.rpt-doc) is what prints: the print rules at the end apply only while it is on the page, so other print styles
+   (#347) never meet these. */
+.rpts{height:100vh;height:100dvh;overflow:hidden}
+.rpt-body{flex:1;display:grid;grid-template-columns:var(--dec-list) minmax(0,1fr);min-height:0;overflow:hidden}
+.rpt-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
+.rpt-lh{margin:var(--s3) 0 0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.rpt-pane{display:flex;flex-direction:column;gap:var(--s5);width:100%;max-width:var(--rpt-doc);min-height:0;padding:var(--s4) var(--s6) var(--s7);overflow:auto}
+.rpt-tools{display:flex;flex-direction:column;gap:var(--s3)}
+.rpt-tools .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2)}
+.rpt-tools textarea{min-height:var(--dec-text-h)}
+.rpt-ro{flex-direction:row;flex-wrap:wrap;align-items:center}
+.rpt-act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.chip.rag{font-style:normal;font-weight:var(--w-medium)}
+.chip.rag.red{color:var(--red);border-color:var(--red);background:var(--red-soft)}
+.chip.rag.amber{color:var(--ink);border-color:var(--yel);background:var(--yel-soft)}
+.chip.rag.green{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.rpt-doc{display:flex;flex-direction:column;gap:var(--s5);padding:var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg);color:var(--ink)}
+.rpt-dh{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4)}
+.rpt-dh h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-bold)}
+.rpt-dh p{margin:var(--s2) 0 0;font-size:var(--t-sm)}
+.rpt-dh .rag{font-size:var(--t-md)}
+.rpt-sum{margin:0;white-space:pre-wrap;text-wrap:pretty}
+.rpt-sec h4{display:flex;align-items:center;gap:var(--s3);margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line);font-size:var(--t-lg);font-weight:var(--w-medium);break-after:avoid}
+.rpt-sec h4 .rlt{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
+.rpt-sec>p{margin:var(--s2) 0;font-size:var(--t-md)}
+.rpt-bar{height:var(--rpt-bar-h);border-radius:var(--r-full);background:var(--line);overflow:hidden}
+.rpt-bar>span{display:block;height:100%;background:var(--ok)}
+.rpt-rows{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none;font-size:var(--t-md)}
+.rpt-rows li{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3);break-inside:avoid}
+.rpt-lbl{color:var(--mute);font-variant-numeric:tabular-nums}
+.rpt-nm{font-weight:var(--w-medium)}
+.rpt-note{margin-left:auto;color:var(--mute);font-size:var(--t-sm)}
+.rpt-empty{margin:0;font-size:var(--t-sm)}
+
+@media (max-width:900px){
+ .rpts{height:auto;overflow:visible}
+ .rpt-body{grid-template-columns:minmax(0,1fr);overflow:visible}
+ .rpt-list{border-right:0;border-bottom:1px solid var(--line)}
+ .rpt-pane{padding-inline:var(--s4);overflow:visible}
+ .rpts .appbar .bl,.rpts .dec-pn{display:none}
+ .rpt-note{margin-left:0}
+}
+
+/* Print: only the report, in the light theme, on plain pages. */
+@media print{
+ html:has(#rpt-doc){color-scheme:light}
+ body:has(#rpt-doc)>:not(#root),#root:has(#rpt-doc)>:not(#app),#app:has(#rpt-doc)>:not(#rpt),#rpt>.appbar,.rpt-list,.rpt-tools{display:none !important}
+ #app:has(#rpt-doc),.rpts,.rpt-body,.rpt-pane{display:block;height:auto;max-width:none;padding:0;border:0;overflow:visible}
+ .rpt-doc{padding:0;border:0;background:none}
+ .rpt-bar{print-color-adjust:exact}
+ .rpt-sec{margin-top:var(--s5)}
+}

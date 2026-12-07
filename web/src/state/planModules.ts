@@ -6,7 +6,7 @@ import { useStore } from './hooks';
 import { store, toast } from './store';
 import { moduleOn, people } from './team';
 
-export type PlanModule = 'decisions' | 'raid';
+export type PlanModule = 'decisions' | 'raid' | 'reports';
 
 /** Without a sign-in, the modules the server locked off; asked once the server is up. */
 const locked = cell<readonly string[]>([]);
