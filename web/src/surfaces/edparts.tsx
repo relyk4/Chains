@@ -1,10 +1,11 @@
 // Small pieces of the editor drawer (editor.js, actions.js, map.js, views.js and core.js helpers it draws with).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { days, fd, TYPES, tag } from '../model/core';
 import { lateHeld, rkTxt, tasksUnder, upOf } from '../model/compute';
 import type { Computed, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
 import { go } from '../state/items';
+import { CheckRow, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { Ico } from '../ui/Icon';
 import { featDone, featLate, KindGlyph } from './rowbits';
@@ -92,4 +93,27 @@ export function Arm({ label, armed: alabel, onFire, tip, icon, ...rest }: { labe
   const [on, setOn] = useState(false), t = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
   return <button data-tip={tip} {...rest} data-armed={on ? '1' : undefined} onClick={() => { clearTimeout(t.current); if (on) { setOn(false); onFire(); return } setOn(true); t.current = setTimeout(() => setOn(false), 3500) }}>{icon ? <Ico n={icon} /> : null}{on ? alabel : label}</button>;
+}
+
+/** The items an entry of a plan-data log concerns (Decision log #330, Risks & issues #328), each opening in the plan, then
+ * a search to link more; pre: the id prefix (`${pre}-links`, `-link`, `-iq`). */
+export function LinkedItems({ C, ids, pre, link }: { C: Computed; ids: string[]; pre: string; link: (item: string, on: boolean) => void }) {
+  const [open, setOpen] = useState(false), [q, setQ] = useState(''), items = ids.filter(x => C.map[x]);
+  return <div className="field ilinks" id={pre + '-links'}>{`Linked items (${items.length})`}
+    {items.length ? <div className="ilist">{items.map(x => <ItemChip key={x} C={C} d={x} all meta={<IconButton icon="x" className="sm" data-unlink={x} label={`Unlink ${C.lbl[x]} ${C.map[x]!.name}`} onClick={() => link(x, false)} />} />)}</div> : null}
+    <div className="btns"><button className="btn sm" id={pre + '-link'} aria-expanded={open} onClick={() => setOpen(!open)}><Ico n="link" />{open ? 'Done linking' : 'Link items'}</button></div>
+    {open ? <div className="pickw"><span className="srch"><Ico n="search" /><input id={pre + '-iq'} type="search" aria-label="Find an item to link" placeholder="Search the plan's items" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
+      <div className="pick"><Pick C={C} q={q} on={new Set(ids)} link={link} /></div></div> : null}
+  </div>;
+}
+function Pick({ C, q, on, link }: { C: Computed; q: string; on: Set<string>; link: (item: string, on: boolean) => void }) {
+  const ql = q.trim().toLowerCase(), order = useOutline(C);
+  const list = order.filter(t => !ql || `${C.lbl[t.id]} ${t.name}`.toLowerCase().includes(ql)).slice(0, 200);
+  if (!list.length) return <p className="empty">Nothing matches.</p>;
+  return <>{list.map(t => <CheckRow key={t.id} cls="pk" data-dlink={t.id} checked={on.has(t.id)} onChange={v => link(t.id, v)}
+    inner={<><span className="cd">{C.lbl[t.id]}</span><span className="nm">{t.name}</span></>} />)}</>;
+}
+/** Every item in outline order: milestones, externals, then the tree. */
+function useOutline(C: Computed): Item[] {
+  return useMemo(() => { const out: Item[] = [...C.mss, ...C.exts], seen = new Set(out.map(i => i.id)); const walk = (p: string) => (C.kids[p] || []).forEach(n => { if (!seen.has(n.id)) { seen.add(n.id); out.push(n) } walk(n.id) }); walk('root'); return out }, [C]);
 }

@@ -20,6 +20,7 @@ import { moduleOn, people } from '../state/team';
 import { NO_TEAM } from './People';
 import { CalendarButton } from './Calendar';
 import { showDecisions, useDecOn } from '../state/decisions';
+import { showRaid, useRaidOn } from '../state/raid';
 import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
 
@@ -34,6 +35,13 @@ function DecisionsEntry() {
   return on && cur ? <nav className="rail-dec" aria-label="Decision log"><Tip tip="What was decided in this plan, by whom and why" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="dec-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showDecisions() }}>
       <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n || ''}</span></button></Tip></nav> : null;
+}
+/** The open plan's Risks & issues log (#328), under the Decision log, while the module is on; the count is its open entries. */
+function RaidEntry() {
+  const on = useRaidOn(), cur = useStore(s => s.cur) !== null, n = useStore(s => s.plan.S.raid)?.filter(r => r.status === 'open').length ?? 0, open = useStore(s => s.v.raid), setOn = useSettingsRoute() !== null;
+  return on && cur ? <nav className="rail-dec" aria-label="Risks and issues"><Tip tip="This plan's risks, assumptions, issues and dependencies" side="right">
+    <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="raid-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showRaid() }}>
+      <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n || ''}</span></button></Tip></nav> : null;
 }
 /** The Scrum poker button, under the Calendar's: behind a sign-in only and while its module is on (#157). */
 function PokerEntry() {
@@ -74,7 +82,7 @@ function Plans() {
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
-  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, decisions: false }) };
+  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, decisions: false, raid: false }) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
   const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && !calOn && !setOn} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.id) } }}
@@ -143,6 +151,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <Plans />
     <Releases />
     <DecisionsEntry />
+    <RaidEntry />
     {/* Rail footer: you and this app, not the open plan (decision 34). Pinned to the bottom of the rail. */}
     <NoTeam />
     {/* The Calendar, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}

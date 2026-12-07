@@ -9,6 +9,7 @@ import { installMap, zAnchorTake } from './mapDrag';
 import { keyW, layoutMap, mapDraw, mapPre, mapRoutes, type Geo } from './mapLayout';
 import { tl } from './Timeline';
 import { compared } from '../state/baseline';
+import { useRaidFlags } from '../state/raid';
 
 export function MapView({ hidden }: { hidden: boolean }) {
   const P = usePlan(), { S, C } = P, sz = useSizes();
@@ -29,8 +30,8 @@ export function MapView({ hidden }: { hidden: boolean }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
   const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
   const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
-  // The baseline comparison (#335) is a layer on top of the stage: it never reruns routing.
-  const lay = useMemo(() => stage && layoutMap(stage, { critOn, msel }, cmp), [stage, critOn, msel, cmp]);
+  // The baseline comparison (#335) and RAID flags are layers on top of the stage: they never rerun routing.
+  const rf = useRaidFlags(), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf }, cmp), [stage, critOn, msel, rf, cmp]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.

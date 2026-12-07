@@ -60,6 +60,19 @@ export interface Plan {
   gridViews?: GridView[];
   /** The Decision log (#330); absent: none. */
   decisions?: Decision[];
+  /** Risks & issues (#328); absent: none. */
+  raid?: Raid[];
+}
+
+export type RaidType = 'risk' | 'assumption' | 'issue' | 'dependency';
+export type RaidStatus = 'open' | 'closed';
+/** A risk's ROAM answer (#328); none yet: still open. */
+export type Roam = 'resolved' | 'owned' | 'accepted' | 'mitigated';
+export type Level = 'low' | 'medium' | 'high';
+/** One entry of the Risks & issues log (#328). likelihood and roam apply to risks; items: the plan items it concerns. */
+export interface Raid {
+  id: string; type: RaidType; title: string; owner: string; due: string; impact: Level | ''; likelihood: Level | '';
+  status: RaidStatus; roam?: Roam; notes: string; items: string[];
 }
 
 export type DecStatus = 'proposed' | 'decided' | 'superseded';

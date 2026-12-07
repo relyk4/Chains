@@ -1971,6 +1971,32 @@ try {
     ok(!$('#decs') && $('#f-decs [data-dec-open]')?.textContent === 'Use the vendor feed', 'a linked item opens in the plan, and its editor lists the decision');
     $('#dr [data-act=close]').click(); await settle()}
 
+  // Risks & issues (#328): add an entry, link it, make it overdue, see the flag on the map and in the item's editor, filter, Quick find, Undo
+  {ok($('#raid-btn'), 'without a sign-in Risks & issues is in the sidebar');
+    $('#raid-btn').click(); await settle();
+    ok($('#raids') && $('#raid-filt'), 'the Risks & issues log opens in the main area with its filters');
+    $('#raid-add').click(); await settle();
+    typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
+    commit($('#raid-due'), '2020-01-02'); await settle();
+    $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
+    const r = (await mplan()).data.raid?.[0];
+    ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-t tbody tr').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
+    ok($('#raid-t tr.on .chip.late.bad'), 'an open entry past its due date shows as overdue in the table');
+    $('#raid-st [data-st=closed]').click(); await settle();
+    ok(!$('#raid-t tr.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');
+    press('z', d.body, {ctrlKey: true}); await settle(); await saved();
+    ok((await mplan()).data.raid?.[0]?.status === 'open' && $('#raid-t tr.on'), 'Undo reopens it');
+    d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
+    const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));
+    ok(hit, 'Quick find finds the entry by a word in its notes');
+    hit.click(); await settle();
+    ok(!$('#qf') && $('#raids') && $('#raid-title')?.value === 'Vendor feed slips', 'picking the hit opens the entry in the log');
+    const linked = r.items[0];
+    $('#raid-links [data-go]').click(); await settle();
+    ok(!$('#raids') && $(`[data-id="${linked}"] [data-raid=late]`), 'a linked item opens in the plan with a red RAID flag');
+    ok($('#f-raid [data-raid-open]')?.textContent === 'Risk: Vendor feed slips', 'the item editor lists the entry');
+    $('#dr [data-act=close]').click(); await settle()}
+
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
   // Behind a sign-in proxy (--trust-user-header) the server's name replaces the typed one, read only. The page reads

@@ -23,6 +23,8 @@ import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
 import { useDecOn } from '../state/decisions';
 import { ItemDecisions } from './decparts';
+import { useRaidOn } from '../state/raid';
+import { ItemRaid } from './raidparts';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -297,6 +299,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const crit = C.crit.has(id) ? [<br />, 'On the critical path.'] : [];
   const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)({ S, C, it, id, owner, key, kk, status, due, date, crit });
   const nt = String(it.notes || '').trim(), decs = useDecOn() ? (S.decisions ?? []).filter(d => d.items.includes(id)) : null;
+  const raid = useRaidOn() ? (S.raid ?? []).filter(r => r.items.includes(id)) : null, raidOpen = raid?.filter(r => r.status === 'open').length ?? 0;
   const up = (a: 'up' | 'down') => act(a, () => (pm ? prioMove : move)(id, a === 'up' ? -1 : 1));
   return <>
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
@@ -305,6 +308,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <div className="edsecs">{side}
       <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><textarea id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers" value={it.notes} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.notes = v }) }} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
+      {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
       <ItemHistory key={id} id={id} /></div>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>

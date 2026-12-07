@@ -46,6 +46,7 @@ export async function loadPeople(): Promise<void> {
   // The Calendar was turned off while open here: back to the plan.
   if (store.get().v.calendar && !moduleOn(next, 'calendar')) { setView({ calendar: false }); toast('The Calendar was turned off.') }
   if (store.get().v.decisions && !moduleOn(next, 'decisions')) { setView({ decisions: false }); toast('The Decision log was turned off.') }
+  if (store.get().v.raid && !moduleOn(next, 'raid')) { setView({ raid: false }); toast('Risks & issues was turned off.') }
 }
 
 /** Make a change, then load the lists again. A 409 means someone saved first: say who, and show theirs. Other errors

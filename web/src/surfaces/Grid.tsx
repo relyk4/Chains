@@ -14,6 +14,8 @@ import { openItem } from './QuickEdit';
 import { mselRange } from './Bulk';
 import { DateField, readDate } from '../ui/DateField';
 import { OwnerOut } from '../ui/controls';
+import { useRaidFlag } from '../state/raid';
+import { RaidFlag } from './raidparts';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Fcs, KindGlyph, Tk } from './rowbits';
@@ -97,10 +99,10 @@ export function StatusCell({ C, it }: { C: Computed; it: Item }) {
   const s = statusLabel(C, it);
   return s ? <span className="gst"><KindGlyph C={C} n={it} />{s}</span> : null;
 }
-/** The date and link flags of a task, milestone or external item, as chips. */
+/** The date and link flags of a task, milestone or external item, as chips; any item's RAID flag (#328) first. */
 export function Flags({ C, it }: { C: Computed; it: Item }) {
-  const oot = useStore(s => s.plan.oo.get(it.id));
-  if (!['task', 'ms', 'ext'].includes(it.type)) return null;
+  const oot = useStore(s => s.plan.oo.get(it.id)), rf = useRaidFlag(it.id);
+  if (!['task', 'ms', 'ext'].includes(it.type)) return rf ? <RaidFlag f={rf} /> : null;
   const f = C.df[it.id] || {}, o: [string, string][] = [];
   if (it.type === 'task' && C.eff[it.id] === 'blocked') o.push(['chip late bad', 'Blocked']);
   else if (held(C, it.id)) o.push(['chip late bad', 'Held by blocker']);
@@ -108,7 +110,7 @@ export function Flags({ C, it }: { C: Computed; it: Item }) {
   if (f.rk && !f.od) o.push(['chip late rk', 'At risk']);
   if (lateHeld(C, it.id) && !f.od) o.push(['chip late rk', 'Held by overdue']);
   if (C.warn[it.id]) o.push(['chip late bad', 'Link conflict']);
-  return <>{o.map(([c, t], i) => <Fragment key={c + t}>{i ? ' ' : null}<i className={c}>{t}</i></Fragment>)}{oot ? <>{o.length ? ' ' : null}<OwnerOut tip={oot} /></> : null}</>;
+  return <>{rf ? <><RaidFlag f={rf} />{o.length || oot ? ' ' : null}</> : null}{o.map(([c, t], i) => <Fragment key={c + t}>{i ? ' ' : null}<i className={c}>{t}</i></Fragment>)}{oot ? <>{o.length ? ' ' : null}<OwnerOut tip={oot} /></> : null}</>;
 }
 
 function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string; wrap: boolean }) {
