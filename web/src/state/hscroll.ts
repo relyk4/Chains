@@ -84,8 +84,11 @@ export function useHScroll(k: HsKey) {
       if (e.pointerType !== 'touch' || !e.isPrimary || tg.closest('.hsb') || (k === 'map' && tg.closest('.tl'))) return;
       hsT = { k, id: e.pointerId, x0: e.clientX, s0: hsGet(k), t: e.timeStamp, lx: e.clientX, v: 0, on: false };
     };
-    b.addEventListener('scroll', onScroll, true); b.addEventListener('wheel', onWheel, { passive: false }); b.addEventListener('pointerdown', onDown);
-    return () => { b.removeEventListener('scroll', onScroll, true); b.removeEventListener('wheel', onWheel); b.removeEventListener('pointerdown', onDown) };
+    // overflow:clip can't scroll, so the browser can't bring a focused cell, editor or header into view sideways
+    // itself (#344): Tab and screen readers reach every column through this.
+    const onFocus = (e: FocusEvent) => { const tg = e.target as Element; if (tg !== b && !tg.closest('.hsb')) hsReveal(k, tg.closest('td,th') ?? tg) };
+    b.addEventListener('scroll', onScroll, true); b.addEventListener('wheel', onWheel, { passive: false }); b.addEventListener('pointerdown', onDown); b.addEventListener('focusin', onFocus);
+    return () => { b.removeEventListener('scroll', onScroll, true); b.removeEventListener('wheel', onWheel); b.removeEventListener('pointerdown', onDown); b.removeEventListener('focusin', onFocus) };
   }, [k]);
 }
 setHsReveal((k, el) => hsReveal(k as HsKey, el));
