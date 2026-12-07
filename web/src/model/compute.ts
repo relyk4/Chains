@@ -106,6 +106,8 @@ function relStats(S: Plan, C: Computed): RelStat[] {
  });
 }
 export const rkTxt = (C: Computed, f: DateFlags) => (f.rkBy || []).map(o => `${C.lbl[o.id]} is ${C.isX(o.id) ? 'expected' : 'due'} ${fd(o.pd)}, ${days(o.d)} after this ${o.kind === 'start' ? 'should start' : 'is due'}`).join('; ');
+/** An item's date flag in words, as the Grid download's Date flag column and the Status report (#332) write it; '' for none. */
+export const flagT = (C: Computed, f: DateFlags) => f.od ? `Overdue ${days(f.od)}` : f.ls ? `Late start ${days(f.ls)}` : f.their ? 'At risk (their call)' : f.rk ? `At risk: ${rkTxt(C, f)}` : '';
 
 /** Dates: late starts, overdue, at risk and held up by overdue work, as of the plan's status date (or today). Fills C. */
 function calc(S: Plan, C: Computed) {

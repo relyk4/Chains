@@ -45,6 +45,9 @@ export const MODULES: Module[] = [
   // Plan data (#328), like the Decision log: off, the page hides the log and the flags and Search leaves entries out; plans keep them.
   { id: "raid", name: "Risks & issues", description: "Each plan's risks, assumptions, issues and dependencies, with owners and due dates, flagged on the items they concern.",
     paths: [], kinds: [], options: [] },
+  // Plan data (#332) with its own table: off, the page hides the report and /api/plans/<id>/reports answers 404; the saved reports stay.
+  { id: "reports", name: "Status report", description: "A one-page report per plan of what finished, slipped and is at risk since an earlier version, to save, print or send.",
+    paths: [], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;
