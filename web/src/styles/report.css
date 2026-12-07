@@ -1,54 +1,81 @@
-/* ======================================================================= Status report (#332)
-   The Decision log's layout: saved reports in a list (.rpt-list) beside the report (.rpt-pane). The report itself
-   (.rpt-doc) is what prints: the print rules at the end apply only while it is on the page, so other print styles
-   (#347) never meet these. */
+/* ======================================================================= Status report (#332, #356)
+   Two columns: the form and the saved reports (.rpt-side) on the left, and the report as a page on a plain desk
+   (.rpt-stage) on the right, so the preview reads as the document; stacked under 900px. The report itself (.rpt-doc)
+   is what prints: the print rules at the end apply only while it is on the page, so other print styles (#347) never
+   meet these. */
 .rpts{height:100vh;height:100dvh;overflow:hidden}
-.rpt-body{flex:1;display:grid;grid-template-columns:var(--dec-list) minmax(0,1fr);min-height:0;overflow:hidden}
-.rpt-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
-.rpt-lh{margin:var(--s3) 0 0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.rpt-pane{display:flex;flex-direction:column;gap:var(--s5);width:100%;max-width:var(--rpt-doc);min-height:0;padding:var(--s4) var(--s6) var(--s7);overflow:auto}
-.rpt-tools{display:flex;flex-direction:column;gap:var(--s3)}
+.rpt-body{flex:1;display:grid;grid-template-columns:var(--rpt-side) minmax(0,1fr);min-height:0;overflow:hidden}
+.rpt-side{display:flex;flex-direction:column;gap:var(--s5);min-height:0;padding:var(--s4);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
+.rpt-tools{display:flex;flex-direction:column;gap:var(--s4)}
+.rpt-tools>.btn{align-self:flex-start}
+.rpt-fh{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
+.rpt-tools .field .hint{font-weight:var(--w-regular)}
 .rpt-tools .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2)}
 .rpt-tools textarea{min-height:var(--dec-text-h)}
-.rpt-ro{flex-direction:row;flex-wrap:wrap;align-items:center}
+.rpt-tools .hint{margin:0}
 .rpt-act{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.rpt-list{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s4);border-top:1px solid var(--line)}
+.rpt-list>.btn{align-self:flex-start}
+.rpt-lh{display:flex;align-items:center;margin:0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.rpt-stage{display:flex;flex-direction:column;align-items:center;gap:var(--s3);min-height:0;padding:var(--s4) var(--s6) var(--s7);background:var(--pane);overflow:auto}
+.rpt-stage-h{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);width:100%;max-width:var(--rpt-doc);color:var(--mute)}
+.rpt-stage-h h3{margin:0;font-size:var(--t-sm);font-weight:var(--w-bold);text-transform:uppercase;letter-spacing:.04em}
+.rpt-stage-h .hint{margin-left:auto}
 .chip.rag{font-style:normal;font-weight:var(--w-medium)}
 .chip.rag.red{color:var(--red);border-color:var(--red);background:var(--red-soft)}
 .chip.rag.amber{color:var(--ink);border-color:var(--yel);background:var(--yel-soft)}
 .chip.rag.green{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
-.rpt-doc{display:flex;flex-direction:column;gap:var(--s5);padding:var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg);color:var(--ink)}
-.rpt-dh{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4)}
+.rpt-doc{display:flex;flex-direction:column;gap:var(--s5);width:100%;max-width:var(--rpt-doc);padding:var(--s6) var(--s7);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);box-shadow:var(--e1)}
 .rpt-dh h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-bold)}
 .rpt-dh p{margin:var(--s2) 0 0;font-size:var(--t-sm)}
-.rpt-dh .rag{font-size:var(--t-md)}
+.rpt-rag{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s4);border-left:var(--rpt-rag-w) solid;border-radius:var(--r-2);print-color-adjust:exact}
+.rpt-rag.red{border-color:var(--red);background:var(--red-soft)}
+.rpt-rag.amber{border-color:var(--yel);background:var(--yel-soft)}
+.rpt-rag.green{border-color:var(--ok);background:var(--ok-soft)}
+.rpt-rl{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
+.rpt-dot{width:var(--s3);height:var(--s3);border-radius:var(--r-full);background:currentColor}
+.rpt-rag.red .rpt-dot{color:var(--red)}
+.rpt-rag.amber .rpt-dot{color:var(--yel)}
+.rpt-rag.green .rpt-dot{color:var(--ok)}
 .rpt-sum{margin:0;white-space:pre-wrap;text-wrap:pretty}
 .rpt-sec h4{display:flex;align-items:center;gap:var(--s3);margin:0 0 var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line);font-size:var(--t-lg);font-weight:var(--w-medium);break-after:avoid}
 .rpt-sec h4 .cnt{margin-left:0}
 .rpt-sec>p{margin:var(--s2) 0;font-size:var(--t-md)}
-.rpt-bar{height:var(--rpt-bar-h);border-radius:var(--r-full);background:var(--line);overflow:hidden}
+.rpt-sec.rpt-quiet{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s3)}
+.rpt-sec.rpt-quiet h4{margin:0;padding:0;border:0;font-size:var(--t-md)}
+.rpt-empty{margin:0;color:var(--mute);font-size:var(--t-sm)}
+.rpt-prog{display:flex;align-items:center;gap:var(--s4)}
+.rpt-pct{font-size:var(--t-xl);font-variant-numeric:tabular-nums}
+.rpt-bar{flex:1;height:var(--rpt-bar-h);border-radius:var(--r-full);background:var(--line);overflow:hidden}
 .rpt-bar>span{display:block;height:100%;background:var(--ok)}
-.rpt-rows{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none;font-size:var(--t-md)}
-.rpt-rows li{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3);break-inside:avoid}
-.rpt-lbl{color:var(--mute);font-variant-numeric:tabular-nums}
+.rpt-tbl{width:100%;border-collapse:collapse;font-size:var(--t-md)}
+.rpt-tbl th{padding:var(--s1) var(--s3) var(--s1) 0;color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);text-align:left;text-transform:uppercase;letter-spacing:.04em}
+.rpt-tbl td{padding:var(--s2) var(--s3) var(--s2) 0;border-top:1px solid var(--line);vertical-align:baseline}
+.rpt-tbl tr{break-inside:avoid}
+.rpt-lbl{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rpt-nm{font-weight:var(--w-medium)}
-.rpt-note{margin-left:auto;color:var(--mute);font-size:var(--t-sm)}
-.rpt-empty{margin:0;font-size:var(--t-sm)}
+.rpt-own,.rpt-note{color:var(--mute);font-size:var(--t-sm)}
+#rpt-slipped .rpt-note{color:var(--late)}
 
 @media (max-width:900px){
  .rpts{height:auto;overflow:visible}
  .rpt-body{grid-template-columns:minmax(0,1fr);overflow:visible}
- .rpt-list{border-right:0;border-bottom:1px solid var(--line)}
- .rpt-pane{padding-inline:var(--s4);overflow:visible}
+ .rpt-side{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+ .rpt-stage{padding:var(--s4) var(--s3);overflow:visible}
+ .rpt-doc{padding:var(--s4)}
  .rpts .appbar .bl,.rpts .dec-pn{display:none}
- .rpt-note{margin-left:0}
+ .rpt-tbl thead{display:none}
+ .rpt-tbl tr{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
+ .rpt-tbl td{padding:0;border:0}
+ .rpt-note{flex-basis:100%}
 }
 
 /* Print: only the report, in the light theme, on plain pages. */
 @media print{
  html:has(#rpt-doc){color-scheme:light}
- body:has(#rpt-doc)>:not(#root),#root:has(#rpt-doc)>:not(#app),#app:has(#rpt-doc)>:not(#rpt),#rpt>.appbar,.rpt-list,.rpt-tools{display:none !important}
- #app:has(#rpt-doc),.rpts,.rpt-body,.rpt-pane{display:block;height:auto;max-width:none;padding:0;border:0;overflow:visible}
- .rpt-doc{padding:0;border:0;background:none}
+ body:has(#rpt-doc)>:not(#root),#root:has(#rpt-doc)>:not(#app),#app:has(#rpt-doc)>:not(#rpt),#rpt>.appbar,.rpt-side,.rpt-stage-h{display:none !important}
+ #app:has(#rpt-doc),.rpts,.rpt-body,.rpt-stage{display:block;height:auto;max-width:none;padding:0;border:0;background:none;overflow:visible}
+ .rpt-doc{max-width:none;padding:0;border:0;background:none;box-shadow:none}
  .rpt-bar{print-color-adjust:exact}
  .rpt-sec{margin-top:var(--s5)}
 }
