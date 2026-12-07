@@ -14,6 +14,7 @@ import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
 import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
 import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
+import { fieldMapOf } from "./fieldmap";
 
 const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
@@ -169,6 +170,18 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
     for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k)) ch[k] = v;
     ch.key = old.key;
     for (const k of ["status", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
+    if (Object.hasOwn(chIn, "custom")) {
+      // Mapped fields (#360), by plan field name: only those an admin lets plans write back.
+      const cu = chIn.custom, writable = new Set(fieldMapOf(cfg).filter(m => m.write).map(m => m.name));
+      if (!isDict(cu)) throw new BadValue("custom must be an object of field names and values");
+      for (const [name, v] of Object.entries(cu)) {
+        if (!writable.has(name)) throw new BadValue(`${name} is not a field an admin lets plans send to ${prov.label}`);
+        if (!(v === null || typeof v === "number" && Number.isFinite(v) || typeof v === "string" && v.length <= 20000)) {
+          throw new BadValue(`${name} must be text, a number or null`);
+        }
+      }
+      if (Object.keys(cu).length) ch.custom = cu;
+    }
     if (Object.hasOwn(ch, "blocks")) {
       const bl = ch.blocks;
       if (!(Array.isArray(bl) && bl.every(x => typeof x === "string"))) throw new BadValue("blocks must be a list of keys");
@@ -192,6 +205,11 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
       results.push({ item_id: get(it, "id"), key: ch.key, field, ok, error: msg });
       if (ok) {
         const f = field.split(" ")[0]!;
+        if (f.startsWith("custom:")) {
+          const name = field.slice(7);
+          log.push([it, `Sent to ${prov.label}: ${name}`, s(get(or(get(old, "custom"), {}), name, "")), s(get(ch.custom, name, ""))]);
+          continue;
+        }
         const nw: JsonVal = f !== "blocks" ? (f === "status" ? lookup(STATUS, ch[f], ch[f]) : get(ch, f)) : "blocks " + field.slice(field.indexOf(" ") + 1);
         log.push([it, `Sent to ${prov.label}: ${capitalize(f)}`, f !== "blocks" ? s(get(old, WAS[f]!, "")) : "", s(nw)]);
       }

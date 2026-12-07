@@ -1,6 +1,7 @@
 // The Status report (#332): the open plan's one-page report in the main area (view state `report`) while its module is
-// on. The saved reports on the left; on the right either a new report (Since picker, RAG, summary, Save, and the
-// report as it stands) or a saved one, read-only as it was sent. Print shows only the report (report.css).
+// on. The left column holds the form (Since, RAG, summary, Save) or a saved report's actions, over the saved reports;
+// the right column shows the report as a page: the live preview of a new one, or a saved one as it was sent (#356).
+// Print shows only the report (report.css).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { norm } from '../model/core';
 import { planCalc } from '../model/compute';
@@ -10,12 +11,13 @@ import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
 import { usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
-import { getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
+import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
 import { Count, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { baseName } from './Baseline';
+import { Arm } from './edparts';
 import { AppBarStart } from './Main';
 
 interface Version { id: number; ts: number; note: string }
@@ -31,7 +33,26 @@ export function Report({ plan }: { plan: string }) {
     listReports(plan).then(r => { if (live) setList(r) }).catch((e: Error) => { if (live) { setList([]); toast('Couldn\'t load the saved reports: ' + e.message) } });
     return () => { live = false };
   }, [plan]);
+  const [showArch, setShowArch] = useState(false);
   const saved = (m: SavedMeta) => { setList(l => [m, ...l ?? []]); setOpen(m.id) };
+  const changed = (m: SavedMeta) => setList(l => l?.map(x => x.id === m.id ? m : x) ?? null);
+  const gone = (id: number) => { setList(l => l?.filter(x => x.id !== id) ?? null); setOpen(null) };
+  const cur = list?.filter(m => !m.archived) ?? [], arch = list?.filter(m => m.archived) ?? [];
+  // The open report's group stays open, so the list always shows what is on the right.
+  const archOpen = showArch || arch.some(m => m.id === open);
+  const row = (m: SavedMeta) => <li key={m.id}>
+    <button className={'dec-row' + (m.id === open ? ' on' : '')} data-rpt={m.id} aria-current={m.id === open ? 'true' : undefined} onClick={() => setOpen(m.id)}>
+      <span className="dec-rt">{dtFmt(m.ts)}</span>
+      <span className="dec-rm"><RagChip rag={m.rag} />{m.user ? <span>{m.user}</span> : null}</span>
+    </button></li>;
+  const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
+    <h3 className="rpt-lh" id="rpt-saved-h">Saved reports<Count n={cur.length} /></h3>
+    {list === null ? <p className="rpt-empty muted">Loading…</p> : cur.length ? <ul className="dec-ul" id="rpt-ul">{cur.map(row)}</ul>
+      : <p className="rpt-empty muted" id="rpt-none">{arch.length ? 'No current reports. Archived ones are below.' : 'None yet. Save one to keep it as it was sent.'}</p>}
+    {arch.length ? <>
+      <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
+      {archOpen ? <ul className="dec-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
+  </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
     <header className="appbar">
       <AppBarStart />
@@ -40,26 +61,25 @@ export function Report({ plan }: { plan: string }) {
       <button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>
     </header>
     <div className="rpt-body">
-      <section className="rpt-list" aria-labelledby="rpt-saved-h">
-        <button className={'btn' + (open === null ? ' pri' : '')} id="rpt-new" aria-current={open === null ? 'true' : undefined} onClick={() => setOpen(null)}><Ico n="plus" />New report</button>
-        <h3 className="rpt-lh" id="rpt-saved-h">Saved reports</h3>
-        {list === null ? <p className="dec-none">Loading…</p> : list.length ? <ul className="dec-ul" id="rpt-ul">{list.map(m => <li key={m.id}>
-          <button className={'dec-row' + (m.id === open ? ' on' : '')} data-rpt={m.id} aria-current={m.id === open ? 'true' : undefined} onClick={() => setOpen(m.id)}>
-            <span className="dec-rt">{dtFmt(m.ts)}</span>
-            <span className="dec-rm"><RagChip rag={m.rag} />{m.user ? <span>{m.user}</span> : null}</span>
-          </button></li>)}</ul>
-          : <p className="dec-none" id="rpt-none">No saved reports yet. Save one to keep it as it was sent.</p>}
-      </section>
-      {open !== null ? <SavedView key={open} plan={plan} id={open} back={() => setOpen(null)} />
-        : list ? <Draft plan={plan} lastAt={list[0]?.at_vid ?? null} onSaved={saved} /> : <section className="rpt-pane" />}
+      {open !== null ? <SavedView key={open} plan={plan} id={open} back={() => setOpen(null)} saves={saves} onChange={changed} onGone={gone} />
+        : list ? <Draft plan={plan} lastAt={cur[0]?.at_vid ?? list[0]?.at_vid ?? null} onSaved={saved} saves={saves} />
+          : <><aside className="rpt-side">{saves}</aside><Stage label="Preview" /></>}
     </div>
   </main>;
 }
 
+/** The right column: the report as a page on a plain desk, under a label saying what it is. */
+function Stage({ label, note, children }: { label: string; note?: ReactNode; children?: ReactNode }) {
+  return <section className="rpt-stage" aria-labelledby="rpt-stage-h">
+    <div className="rpt-stage-h"><Ico n="eye" /><h3 id="rpt-stage-h">{label}</h3>{note}</div>
+    {children ?? <p className="rpt-empty muted">Loading…</p>}
+  </section>;
+}
+
 function RagChip({ rag }: { rag: Rag }) { return <i className={'chip rag ' + rag}>{RAGS[rag]}</i> }
 
-/** A new report: pick the version to compare with, the RAG and the summary; the report below follows the plan. */
-function Draft({ plan, lastAt, onSaved }: { plan: string; lastAt: number | null; onSaved: (m: SavedMeta) => void }) {
+/** A new report: pick the version to compare with, the RAG and the summary on the left; the preview on the right follows the plan. */
+function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number | null; onSaved: (m: SavedMeta) => void; saves: ReactNode }) {
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
   const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [pick, setPick] = useState<number | null>(null), [bad, setBad] = useState<number[]>([]);
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
@@ -98,69 +118,106 @@ function Draft({ plan, lastAt, onSaved }: { plan: string; lastAt: number | null;
       onSaved(m);
     } catch (e) { toast('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
   };
-  return <section className="rpt-pane" aria-label="New report">
-    <div className="rpt-tools">
-      <label className="field" id="rpt-since-l">Since
-        {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => setPick(Number(x))} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
-          : <span className="muted">{vs ? 'No saved versions yet: the report compares the plan with itself.' : 'Loading…'}</span>}</label>
-      <div className="field" id="rpt-rag-l">Status
-        <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
-      <label className="field">Summary
-        <textarea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership" onChange={e => setSummary(e.target.value)} /></label>
-      <div className="rpt-act"><button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button>
-        <span className="hint">A saved report is kept as it is now, even after the plan changes.</span></div>
-    </div>
-    {data ? <ReportDoc d={data} rag={rag} summary={summary} since={sinceMeta} /> : <p className="dec-none">Loading…</p>}
-  </section>;
+  return <>
+    <aside className="rpt-side">
+      <section className="rpt-tools" aria-labelledby="rpt-new-h">
+        <h3 className="rpt-fh" id="rpt-new-h">New report</h3>
+        <label className="field" id="rpt-since-l">Compare with
+          {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => setPick(Number(x))} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
+            : <span className="muted">{vs ? 'No saved versions yet: the report compares the plan with itself.' : 'Loading…'}</span>}
+          <span className="hint">The report lists what changed since this version.</span></label>
+        <div className="field" id="rpt-rag-l">Overall status
+          <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
+        <label className="field">Summary
+          <textarea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership" onChange={e => setSummary(e.target.value)} /></label>
+        <div className="rpt-act"><button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button>
+          <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
+      </section>
+      {saves}
+    </aside>
+    <Stage label="Preview" note={<span className="hint">Updates as you type and as the plan changes.</span>}>
+      {data ? <ReportDoc d={data} rag={rag} summary={summary} since={sinceMeta} /> : null}</Stage>
+  </>;
 }
 
-/** A saved report, read-only, as it was saved. */
-function SavedView({ plan, id, back }: { plan: string; id: number; back: () => void }) {
-  const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState('');
+/** A saved report, read-only, as it was saved, with Archive (or Restore) and Delete. */
+function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; id: number; back: () => void; saves: ReactNode; onChange: (m: SavedMeta) => void; onGone: (id: number) => void }) {
+  const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
     getReport(plan, id).then(x => { if (live) setR(x) }).catch((e: Error) => { if (live) setBad('Couldn\'t open that report: ' + e.message) });
     return () => { live = false };
   }, [plan, id]);
-  return <section className="rpt-pane" aria-label="Saved report">
-    <div className="rpt-tools rpt-ro"><button className="btn sm" id="rpt-back" onClick={back}><Ico n="chev-left" />New report</button>
-      {r ? <span className="hint" id="rpt-saved-by">{`Saved ${dtFmt(r.ts)}${r.user ? ' by ' + r.user : ''}. Read-only.`}</span> : null}</div>
-    {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} /> : <p className="dec-none">{bad || 'Loading…'}</p>}
-  </section>;
+  const archive = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const m = await archiveReport(plan, id, on);
+      setR(x => x && { ...x, archived: m.archived });
+      onChange(m);
+      toast(on ? 'Report archived.' : 'Report restored.');
+    } catch (e) { toast('Couldn\'t change that report: ' + (e as Error).message) } finally { setBusy(false) }
+  };
+  const del = async () => {
+    setBusy(true);
+    try { await deleteReport(plan, id); toast('Report deleted.'); onGone(id) }
+    catch (e) { setBusy(false); toast('Couldn\'t delete that report: ' + (e as Error).message) }
+  };
+  return <>
+    <aside className="rpt-side">
+      <section className="rpt-tools" aria-labelledby="rpt-ro-h">
+        <button className="btn sm" id="rpt-back" onClick={back}><Ico n="chev-left" />New report</button>
+        <h3 className="rpt-fh" id="rpt-ro-h">Saved report</h3>
+        {r ? <p className="hint" id="rpt-saved-by">{`Saved ${dtFmt(r.ts)}${r.user ? ' by ' + r.user : ''}. Read-only.${r.archived ? ' Archived.' : ''}`}</p> : null}
+        {r ? <div className="rpt-act">
+          <button className="btn sm" id="rpt-arch" disabled={busy} onClick={() => void archive(!r.archived)}><Ico n={r.archived ? 'undo' : 'archive'} />{r.archived ? 'Restore' : 'Archive'}</button>
+          <Arm className="btn sm danger" id="rpt-del" icon="trash" tip="Delete this report for good" label="Delete" armed="Click again to delete" disabled={busy} onFire={() => void del()} />
+        </div> : null}
+      </section>
+      {saves}
+    </aside>
+    <Stage label="Saved report" note={<span className="hint">As it was sent.</span>}>
+      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} /> : bad ? <p className="rpt-empty muted">{bad}</p> : null}</Stage>
+  </>;
 }
 
-function Rows({ rows, none }: { rows: ReportRow[]; none: string }) {
-  return rows.length ? <ul className="rpt-rows">{rows.map(x => <li key={x.type + x.id}>
-    <span className="rpt-lbl">{x.label}</span><span className="rpt-nm">{x.name}</span>
-    {x.owner ? <span className="muted">{x.owner}</span> : null}{x.note ? <span className="rpt-note">{x.note}</span> : null}</li>)}</ul>
-    : <p className="muted rpt-empty">{none}</p>;
+function Rows({ rows, note }: { rows: ReportRow[]; note: string }) {
+  return <table className="rpt-tbl"><thead><tr><th scope="col">Id</th><th scope="col">Name</th><th scope="col">Owner</th><th scope="col">{note}</th></tr></thead>
+    <tbody>{rows.map(x => <tr key={x.type + x.id}>
+      <td className="rpt-lbl">{x.label}</td><td className="rpt-nm">{x.name}</td><td className="rpt-own">{x.owner}</td><td className="rpt-note">{x.note}</td></tr>)}</tbody></table>;
 }
 
-function Sec({ id, title, n, children }: { id: string; title: string; n?: number; children: ReactNode }) {
+/** A section: its heading and count over its rows, or one quiet line when it has none. */
+function Sec({ id, title, n, none, children }: { id: string; title: string; n?: number; none?: string; children: ReactNode }) {
+  if (n === 0 && none) return <section className="rpt-sec rpt-quiet" id={'rpt-' + id}><h4>{title}</h4><p className="rpt-empty">{none}</p></section>;
   return <section className="rpt-sec" id={'rpt-' + id}><h4>{title}{n !== undefined ? <Count n={n} /> : null}</h4>{children}</section>;
 }
 
 /** The report itself, the part that prints. */
 function ReportDoc({ d, rag, summary, since }: { d: ReportData; rag: Rag; summary: string; since: Frozen['since'] }) {
-  const p = d.progress;
+  const p = d.progress, sum = summary.trim();
+  const S = (id: string, title: string, rows: ReportRow[], note: string, none: string) =>
+    <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} note={note} /></Sec>;
   return <article className="rpt-doc" id="rpt-doc" aria-label="Report">
     <header className="rpt-dh">
-      <div><h3>{d.title}</h3><p className="muted">{`Status report as of ${longDate(d.asof)} · since ${since ? vName(since) : 'no earlier version'}`}</p></div>
-      <RagChip rag={rag} />
+      <h3>{d.title}</h3><p className="muted">{`Status report as of ${longDate(d.asof)} · since ${since ? vName(since) : 'no earlier version'}`}</p>
     </header>
-    {summary.trim() ? <p className="rpt-sum" id="rpt-summary">{summary.trim()}</p> : null}
+    <div className={'rpt-rag rag ' + rag} id="rpt-ragb">
+      <p className="rpt-rl"><span className="rpt-dot" aria-hidden="true"></span>{`Overall status: ${RAGS[rag]}`}</p>
+      {sum ? <p className="rpt-sum" id="rpt-summary">{sum}</p> : null}
+    </div>
     <Sec id="progress" title="Overall progress">
-      <div className="rpt-bar" role="img" aria-label={`${p.pct}% of tasks done`}><span style={{ width: `${p.pct}%` }} /></div>
+      <div className="rpt-prog"><strong className="rpt-pct">{`${p.pct}%`}</strong>
+        <div className="rpt-bar" role="img" aria-label={`${p.pct}% of tasks done`}><span style={{ width: `${p.pct}%` }} /></div></div>
       <p id="rpt-prog">{`${p.pct}% done: ${p.done} of ${p.tasks} tasks done, ${p.doing} in progress, ${p.blocked} blocked, ${p.todo} not started. ${p.msDone} of ${p.ms} milestones reached, ${p.extDone} of ${p.ext} externals delivered.`}</p>
     </Sec>
-    <Sec id="finished" title="Finished" n={d.finished.length}><Rows rows={d.finished} none="Nothing finished since." /></Sec>
-    <Sec id="slipped" title="Slipped" n={d.slipped.length}><Rows rows={d.slipped} none="Nothing moved later." /></Sec>
-    <Sec id="added" title="Added" n={d.added.length}><Rows rows={d.added} none="Nothing added." /></Sec>
-    <Sec id="removed" title="Removed" n={d.removed.length}><Rows rows={d.removed} none="Nothing removed." /></Sec>
-    <Sec id="ms" title="Late and at-risk milestones" n={d.milestones.length}><Rows rows={d.milestones} none="No milestone is late or at risk." /></Sec>
-    <Sec id="ext" title="Late and at-risk externals" n={d.externals.length}><Rows rows={d.externals} none="No external is late or at risk." /></Sec>
-    {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open}>
-      <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} none="No open entries." /></Sec> : null}
-    {d.decisions ? <Sec id="dec" title="Decisions made" n={d.decisions.length}><Rows rows={d.decisions} none="No decisions made since." /></Sec> : null}
+    {S('finished', 'Finished', d.finished, 'Finished', 'Nothing finished since.')}
+    {S('slipped', 'Slipped', d.slipped, 'What moved', 'Nothing moved later.')}
+    {S('ms', 'Late and at-risk milestones', d.milestones, 'Why', 'No milestone is late or at risk.')}
+    {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
+    {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
+    {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
+    {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open} none="No open entries.">
+      <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} note="Note" /></Sec> : null}
+    {d.decisions ? S('dec', 'Decisions made', d.decisions, 'Decision', 'No decisions made since.') : null}
   </article>;
 }

@@ -3,12 +3,13 @@
 import { days, KIND, LBL, RST, tag, XSL } from './core';
 import { flagT, tasksUnder } from './compute';
 import type { Computed, Item, Plan } from './types';
+import { cfText } from './fields';
 
 type Cell = string | number;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
 export const JMARK = '-- Relyk Chains --';
 /** The plan file: the plan's own fields only, in a fixed order. */
-export const exportText = (S: Plan) => JSON.stringify({ title: S.title, tl: S.tl, msCollapsed: S.msCollapsed, extCollapsed: S.extCollapsed, relCollapsed: S.relCollapsed, itemIds: S.itemIds, ticketUrl: S.ticketUrl, stepW: S.stepW, taskW: S.taskW, taskLabel: S.taskLabel, cal: S.cal, releases: S.releases, prio: S.prio, items: S.items }, null, 1);
+export const exportText = (S: Plan) => JSON.stringify({ title: S.title, tl: S.tl, msCollapsed: S.msCollapsed, extCollapsed: S.extCollapsed, relCollapsed: S.relCollapsed, itemIds: S.itemIds, ticketUrl: S.ticketUrl, stepW: S.stepW, taskW: S.taskW, taskLabel: S.taskLabel, cal: S.cal, releases: S.releases, prio: S.prio, items: S.items, fields: S.fields }, null, 1);
 /** One CSV cell. A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number
  * and a "- note" bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
 export const csvQ = (x: unknown) => { let v = String(x ?? ''); if (/^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
@@ -24,14 +25,16 @@ export function csv(S: Plan, C: Computed) {
   const dl = (n: Item) => C.links(n).map(l => `${C.lbl[l.id]} ${tag(l)}${l.note ? ` (${l.note})` : ''}`).join('; ');
   const ul = (n: Item) => (C.succL[n.id] || []).map(({ n: s, l }) => `${C.lbl[s.id]} ${tag(l)}`).join('; ');
   const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f)] };
-  const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', 'Start by', 'Due', 'Started', 'Done', 'Date flag', 'PI', 'Sprint']];
-  for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', m.notes, ...dcols(m), m.pi || '', m.sprint || '']);
-  for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, x.notes, ...dcols(x), '', '']);
+  // Custom fields (#360) go last, one column each, under their names.
+  const fs = S.fields ?? [], cv = (n: Item) => fs.map(f => cfText(n, f)), blank = fs.map(() => '');
+  const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', 'Start by', 'Due', 'Started', 'Done', 'Date flag', 'PI', 'Sprint', ...fs.map(f => f.name)]];
+  for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', m.notes, ...dcols(m), m.pi || '', m.sprint || '', ...cv(m)]);
+  for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, x.notes, ...dcols(x), '', '', ...cv(x)]);
   for (const it of tree(C)) {
     const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), isT = it.type === 'task';
-    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status]! : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, it.notes, ...(isT ? dcols(it) : ['', '', '', '', '']), it.pi || '', it.sprint || '']);
+    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status]! : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, it.notes, ...(isT ? dcols(it) : ['', '', '', '', '']), it.pi || '', it.sprint || '', ...cv(it)]);
   }
-  for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '', '', '']);
+  for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '', '', '', ...blank]);
   return csvText(out);
 }
 
@@ -55,11 +58,13 @@ export function jiraCsv(S: Plan, C: Computed) {
     ...(n.blocker?.trim() ? ['Blocked by: ' + n.blocker.trim()] : []), ...(extra[n.id] || [])];
   const lab = (n: Item) => n.type === 'ms' ? ['relyk-milestone'] : n.type === 'ext' ? ['relyk-external'] : [];
   const nl = Math.max(1, ...rows.map(n => lab(n).length)), nb = Math.max(1, ...rows.map(n => (blocks[n.id] || []).length)), pad = (a: Cell[], k: number) => [...a, ...Array<Cell>(k - a.length).fill('')];
-  const out: Cell[][] = [['Issue Id', 'Parent', 'Issue Type', 'Summary', 'Status', 'Assignee', 'Start date', 'Due date', 'Fix Version/s', ...Array<Cell>(nl).fill('Labels'), ...Array<Cell>(nb).fill('Outward issue link (Blocks)'), 'Description', 'Issue key', 'Relyk Chains id']];
+  // Custom fields (#360) last, under their names, for Jira's importer to map; import reads them back by name.
+  const fs = S.fields ?? [];
+  const out: Cell[][] = [['Issue Id', 'Parent', 'Issue Type', 'Summary', 'Status', 'Assignee', 'Start date', 'Due date', 'Fix Version/s', ...Array<Cell>(nl).fill('Labels'), ...Array<Cell>(nb).fill('Outward issue link (Blocks)'), 'Description', 'Issue key', 'Relyk Chains id', ...fs.map(f => f.name)]];
   for (const n of rows) {
     const m = more(n);
     out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : n.type === 'feat' ? rn(n.rel) : '',
-      ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [n.notes.trim(), m.length ? JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id]);
+      ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [n.notes.trim(), m.length ? JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id, ...fs.map(f => cfText(n, f))]);
   }
   return csvText(out, '\r\n');
 }

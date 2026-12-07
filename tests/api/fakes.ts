@@ -33,7 +33,9 @@ async function record(reqs: Req[], r: Request): Promise<[Req, URL]> {
 }
 
 interface Issue { summary: string; type: string; status: string; parent?: string; fix?: string; assignee?: string | null;
-  due?: string | null; start?: string; blocks?: string[]; labels?: string[]; resolved?: string; sprints?: Json[] }
+  due?: string | null; start?: string; blocks?: string[]; labels?: string[]; resolved?: string; sprints?: Json[];
+  /** The description (Data Center wiki markup) and Acceptance criteria, customfield_10042 (#360). */
+  desc?: string; ac?: Json }
 
 function jiraIssues(): Record<string, Issue> {
   return {
@@ -41,6 +43,7 @@ function jiraIssues(): Record<string, Issue> {
     "PLAT-10": { summary: "Account portal", type: "Epic", status: "In Progress", parent: "INI-1", fix: "R1" },
     "PLAT-11": { summary: "Login page", type: "Story", status: "Done", parent: "PLAT-10", assignee: "Priya Shah",
       due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], resolved: "2027-01-14T10:00:00.000+0000",
+      desc: "h2. Goal\n* Sign in with [SSO|https://sso.example.mil]", ac: "Given a user\nwhen they sign in",
       sprints: [{ id: 1, name: "Sprint 1", state: "closed" }, { id: 2, name: "Sprint 2", state: "active" }] },
     "PLAT-12": { summary: "Profile page", type: "Story", status: "In Progress", parent: "PLAT-10", assignee: "Sam Lee",
       sprints: ["com.atlassian.greenhopper.service.sprint.Sprint@1a[id=3,rapidViewId=1,state=FUTURE,name=Sprint 3, hardening,startDate=<null>]"] },
@@ -123,6 +126,7 @@ class FakeJira {
       duedate: i.due ?? null, labels: i.labels ?? [],
       fixVersions: i.fix ? [{ name: i.fix }] : [],
       resolutiondate: i.resolved ?? null, customfield_10015: i.start ?? null, customfield_10020: i.sprints ?? null,
+      description: i.desc ?? null, customfield_10042: i.ac ?? null,
       issuelinks: (i.blocks ?? []).map((b) => ({ type: { name: "Blocks", outward: "blocks" }, outwardIssue: { key: b } })),
     };
     if (i.parent) f.parent = { key: i.parent };
@@ -155,6 +159,10 @@ class FakeJira {
     const is = (...want: string[]) => p.length === want.length && want.every((w, n) => p[n] === w);
     const keys = Object.keys(this.issues).sort();
     if (is("myself")) return [200, { displayName: "Fake Admin" }];
+    if (is("field")) {
+      return [200, [{ id: "summary", name: "Summary", schema: { type: "string" } },
+        { id: "customfield_10042", name: "Acceptance criteria", schema: { type: "string", custom: "com.atlassian.jira.plugin.system.customfieldtypes:textarea" } }]];
+    }
     if (is("search") && ver === "2") {
       const at = Number(q.startAt ?? 0);
       return [200, { startAt: at, maxResults: 2, total: keys.length, issues: keys.slice(at, at + 2).map((k) => this.issue(k)) }];
@@ -187,7 +195,8 @@ class FakeJira {
         return [204, undefined];
       }
       if (p.length === 2 && method === "PUT") {
-        i.due = body.fields.duedate;
+        if ("duedate" in body.fields) i.due = body.fields.duedate;
+        if ("customfield_10042" in body.fields) i.ac = body.fields.customfield_10042;
         return [204, undefined];
       }
     }

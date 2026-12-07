@@ -40,7 +40,7 @@ Jira. The [README](../README.md) has the short tour.
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
 - **Status report**: under Risks & issues in the sidebar, a one-page report of
-  the plan to send to leadership. *Since* picks the version to compare with: by
+  the plan to send to leadership. *Compare with* picks the version to compare with: by
   default the version saved with the last report (History lists it as
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
@@ -48,8 +48,11 @@ Jira. The [README](../README.md) has the short tour.
   milestones and externals that are late or at risk (the map's Late and At
   risk flags), and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
-  write a summary and *Save report*: saved reports are listed on the left and
-  open read-only, exactly as they were saved, however the plan changes later.
+  write a summary and *Save report*; the preview on the right follows as you
+  type. Saved reports are listed under the form and open read-only, exactly as
+  they were saved, however the plan changes later. An open saved report can be
+  *Archive*d, which moves it into the folded *Archived* group (*Restore* brings
+  it back), or deleted with *Delete*, clicked twice to confirm.
   *Print or save as PDF* uses the browser's print and prints only the report.
   Saved reports are kept on the server with the plan (they are in the daily
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
@@ -75,6 +78,29 @@ can type in.
   included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
+
+## Custom fields
+
+A plan can add its own fields to every item, such as *Acceptance criteria* or
+*Risk level*. Each has a name and a type: text, number, date, or a choice from
+a list you set.
+
+- Add, rename, retype or remove them under the editor's *Custom fields*
+  section (*Add fields…* or *Edit fields…*), or from the Grid's *Columns* menu
+  (*Custom fields…*). Changing a field's type clears the values that no longer
+  fit; removing a field removes its values. Undo brings either back.
+- Each item's values are in the editor under *Custom fields*. In the Grid each
+  field is a column you can type in, sort by and hide; Default shows them after
+  the built-in columns, and saved Grid views keep the ones you pick. The
+  Grid's text filter also searches them.
+- The CSV and Jira CSV downloads have one column per field, under its name;
+  the plan JSON keeps them. *Import* into this plan fills a field from a column
+  with its name (or Jira's *Custom field (name)*).
+- Live sync with Jira fills the fields an admin maps on the Jira card's
+  *Custom fields* (an *Acceptance criteria* mapping is one click), making them
+  in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
+  description fills the item's notes. Neither ever replaces text you wrote in
+  the plan, and a choice field's choices only grow.
 
 ## Import and export
 
@@ -129,6 +155,7 @@ pick the file. The app recognises a Jira export and fills in the column choices:
 | Sprint | sprint (the last one, if an issue was carried over) |
 | Issue key | ticket key |
 | Description | notes |
+| a column named like one of the plan's custom fields, or *Custom field (name)* | that custom field |
 
 Into a new plan, issues with no epic go in a new feature (*Ungrouped* unless
 you name it) and epics with no parent in a new objective (named after the

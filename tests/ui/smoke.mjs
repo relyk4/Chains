@@ -1214,6 +1214,16 @@ try {
     $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
     $('[data-view=map]').click(); await settle()}
 
+  // Custom fields (#360): one added from the Grid's Columns menu is saved in the plan and becomes a column; Undo takes it out
+  {$('[data-view=grid]').click(); await settle();
+    $('#gvc-btn').click(); await settle(); $('#gvc-fields').click(); await settle();
+    $('#cf-add').click(); await settle(); typeTo($('#cf-dlg [data-cfn]'), 'Acceptance criteria'); $('#cf-save').click(); await settle();
+    const pid = w.localStorage.getItem('planner.last'), fs = (await saved(), (await api('plans/' + pid)).data.fields);
+    ok(!$('#cf-dlg') && fs?.[0]?.name === 'Acceptance criteria' && $('#gridv th[data-col^="cf:"]')?.textContent.includes('Acceptance criteria'), 'adding a custom field saves it in the plan and shows it as a Grid column');
+    $('#undo').click(); await settle();
+    ok(!$('#gridv th[data-col^="cf:"]'), 'Undo takes the new field out again');
+    $('[data-view=map]').click(); await settle()}
+
   // Item IDs: ticket keys in place of outline numbers for features and tasks
   {const bar = c => barOf(c), row = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c);
     row('1.1.2').click(); await settle();
@@ -2031,6 +2041,10 @@ try {
     ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');
     $('#rpt-ul [data-rpt]').click(); await until(() => $('#rpt-saved-by'), 'the saved report again');
     ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes');
+    $('#rpt-arch').click(); await until(() => $('#rpt-arch-t'), 'the archived toggle');
+    ok(!$('#rpt-ul') && $('#rpt-saved-by').textContent.includes('Archived'), 'Archive moves the report out of the current list (#356)');
+    $('#rpt-del').click(); await settle(); $('#rpt-del').click(); await until(() => $('#rpt-save'), 'the new report after Delete');
+    ok(!$('#rpt-arch-t') && !$('[data-rpt]'), 'Delete, clicked twice, removes the report');
     $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
     ok(!$('#rpt') && $('#views'), 'picking the plan in the sidebar leaves the report')}
 

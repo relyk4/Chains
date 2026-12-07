@@ -7,13 +7,14 @@ import { dumps, isDict, loads, now, strip, type Dict } from "../compat";
 import { IntError } from "./http";
 import { INT_KINDS, intCfg, intRow } from "./registry";
 import { syncAllTeams } from "./jirasprints";
+import { fieldMapOf } from "./fieldmap";
 
 const INT_SCOPES = 50;                    // distinct scopes per integration that plans may follow
 const INT_POLLED = new Map<string, number>();   // kind -> time of the last background pull
 const INT_RUNNING = new Set<string>();          // (kind, scope) pulls in progress: one at a time each
 const INT_MANUAL = new Map<string, number>();   // (kind, scope) -> time of the last manual sync
 
-interface PullRow { ts: number | null; records: string | null; error: string | null; error_ts: number | null }
+interface PullRow { ts: number | null; records: string | null; error: string | null; error_ts: number | null; warnings: string | null }
 
 export function intState(con: Database, kind: string, scope: string): Dict {
   const r = intRow(con, kind);
@@ -23,8 +24,12 @@ export function intState(con: Database, kind: string, scope: string): Dict {
     int: kind, label: p.label, scope, enabled: !!(r && r.enabled),
     can_write: !!(r && r.can_write), can_create: !!(r && r.can_create),
     owns: r ? p.owns(intCfg(r)) : [], ts: c ? c.ts : null,
+    // Mapped Jira fields (#360): the page makes each a plan custom field; write says Send changes may write it back.
+    fields: r ? fieldMapOf(loads(r.cfg || "{}") as Dict).map(({ name, type, write }) => ({ name, type, write: write && !!r.can_write })) : [],
     records: c && c.records ? loads(c.records) : null,
     error: c ? c.error : null, error_ts: c ? c.error_ts : null,
+    // What the last good pull skipped (#360), such as a mapped Jira field that no longer exists.
+    warnings: c && c.warnings ? loads(c.warnings) : [],
   };
 }
 
@@ -41,14 +46,14 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
   let err: string | null = null;
   try {
     const r = intRow(db(), kind);
-    let recs: unknown[] | null = null;
+    let recs: unknown[] | null = null, warn: unknown[] = [];
     const p = INT_KINDS.get(kind)!;
     if (!r || !r.enabled) err = `${p.label} is turned off in Settings > Modules & Integrations`;
     else {
       const cfg = intCfg(r);
       cfg._deadline = now() + CFG.pull_timeout;
       try {
-        recs = await p.pull(cfg, scope);
+        ({ records: recs, warnings: warn = [] } = await p.pull(cfg, scope));
       } catch (e) {
         if (e instanceof IntError) err = e.message;
         else { // a malformed reply: cache a plain message, log only its type
@@ -60,8 +65,8 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
     const at = now();
     tx(con => {
       if (recs !== null) {
-        con.query("INSERT OR REPLACE INTO int_pulls(int_id,scope,ts,records,error,error_ts) VALUES(?,?,?,?,NULL,NULL)")
-          .run(kind, scope, at, dumps(recs, { compact: true }));
+        con.query("INSERT OR REPLACE INTO int_pulls(int_id,scope,ts,records,error,error_ts,warnings) VALUES(?,?,?,?,NULL,NULL,?)")
+          .run(kind, scope, at, dumps(recs, { compact: true }), warn.length ? dumps(warn, { compact: true }) : null);
       } else if (!con.query("UPDATE int_pulls SET error=?,error_ts=? WHERE int_id=? AND scope=?").run(err, at, kind, scope).changes) {
         con.query("INSERT INTO int_pulls(int_id,scope,error,error_ts) VALUES(?,?,?,?)").run(kind, scope, err, at);
       }

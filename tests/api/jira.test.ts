@@ -317,5 +317,55 @@ describe("JiraTest", () => {
       expect(j.error).toContain("archived");
       expect(b.fake.reqs).toEqual([]);
     },
+
+    async test_field_mappings_are_validated() {
+      const bad: [Json, string][] = [["customfield_1", "must be a list"], [[{ jira: "customfield_10042" }], "needs a Jira field and a plan field name"],
+        [[{ jira: "x", name: "AC", type: "colour" }], "text, number, date or select"],
+        [[{ jira: "a", name: "Risk" }, { jira: "b", name: "risk" }], "Two mappings fill the plan field risk"]];
+      for (const [field_map, msg] of bad) {
+        const [code, j] = await b.call("PUT", "/api/integrations/jira", { field_map });
+        expect([code, j.error]).toEqual([400, expect.stringContaining(msg)]);
+      }
+      const [code, j] = await b.call("PUT", "/api/integrations/github", { field_map: [] });
+      expect([code, j.error]).toEqual([400, "GitHub has no field mappings"]);
+      const s = await b.setupJira({ field_map: [{ jira: " Acceptance criteria ", name: "Acceptance criteria" }] });
+      expect(s.field_map).toEqual([{ jira: "Acceptance criteria", name: "Acceptance criteria", type: "text", write: false }]);
+      await b.setupJira({ field_map: [] });
+    },
+
+    async test_pull_fills_the_description_and_mapped_fields_and_push_writes_them_back() {
+      await b.setupJira({ field_map: [{ jira: "Acceptance criteria", name: "Acceptance criteria", type: "text" }] });
+      const pid = await b.newPlan();
+      let [code, st] = await b.call("POST", `/api/plans/${pid}/sync`);
+      expect(code).toBe(200);
+      // A mapping by name looks the field up; the search then asks for it and the description.
+      expect(b.fake.reqs.some((r) => r.path === "/rest/api/2/field")).toBe(true);
+      expect(new URL(b.fake.reqs.find((r) => r.path.includes("/search?"))!.path, "http://f").searchParams.get("fields"))
+        .toEqual(expect.stringContaining("description"));
+      const r = st.records.find((x: Json) => x.key === "PLAT-11");
+      expect([r.title, r.notes, r.custom]).toEqual(["Login page", "## Goal\n- Sign in with [SSO](https://sso.example.mil)",
+        { "Acceptance criteria": "Given a user\nwhen they sign in" }]);
+      expect(st.records.find((x: Json) => x.key === "PLAT-13").custom).toEqual({});
+      expect([st.fields, st.warnings]).toEqual([[{ name: "Acceptance criteria", type: "text", write: false }], []]);
+      // A mapping Jira doesn't know is skipped with a warning; the rest of the pull lands.
+      await b.setupJira({ field_map: [{ jira: "Acceptance criteria", name: "Acceptance criteria", type: "text" }, { jira: "No such field", name: "Gone", type: "text" }] });
+      [code, st] = await b.call("POST", `/api/plans/${pid}/sync`);
+      expect([code, st.records.length > 0, st.warnings]).toEqual([200, true, ['No Jira field is named "No such field", so Gone was not synced. Check the field mappings in Settings > Modules & Integrations.']]);
+      // Not writable: refused before any call out.
+      b.fake.reqs.length = 0;
+      await b.setupJira({ can_write: true });
+      let j: Json;
+      [code, j] = await b.call("POST", `/api/plans/${pid}/push`, { changes: [{ item_id: "t1", custom: { "Acceptance criteria": "x" } }] });
+      expect([code, j.error]).toEqual([400, "Acceptance criteria is not a field an admin lets plans send to Jira"]);
+      expect(b.fake.writes()).toEqual([]);
+      await b.setupJira({ can_write: true, field_map: [{ jira: "customfield_10042", name: "Acceptance criteria", write: true }] });
+      [, st] = await b.call("GET", `/api/plans/${pid}/sync`);
+      expect(st.fields).toEqual([{ name: "Acceptance criteria", type: "text", write: true }]);
+      [code, j] = await b.call("POST", `/api/plans/${pid}/push`, { changes: [{ item_id: "t1", custom: { "Acceptance criteria": "Done when tested" } }] });
+      expect([code, j.sent, b.fake.issues["PLAT-11"]!.ac]).toEqual([200, 1, "Done when tested"]);
+      const [, log] = await b.call("GET", `/api/plans/${pid}/changes`);
+      expect([log[0].field, log[0].old, log[0].new]).toEqual(["Sent to Jira: Acceptance criteria", "Given a user\nwhen they sign in", "Done when tested"]);
+      await b.setupJira({ can_write: false, field_map: [] });
+    },
   }, test);
 });
