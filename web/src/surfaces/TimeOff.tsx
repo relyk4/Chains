@@ -10,17 +10,18 @@ import { people, type Person, type Team } from '../state/team';
 import { addLedger, redoYear, savePerson, saveSettings, loadTimeOff, timeOff, toYear, type TimeOff as Data, type TimeOffRow } from '../state/timeoff';
 import { download as saveFile } from '../state/api';
 import { toast } from '../state/store';
-import { IconButton } from '../ui/controls';
+import { Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Info } from '../ui/Info';
 import { monDay } from '../../../shared/dates';
 import { pl } from '../model/core';
 import { timeOffCsv } from '../model/timeOffCsv';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
-import { CalMore, InfoPop } from './Ooo';
+import { CalMore } from './Ooo';
 
 const h1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const d1 = (n: number, hpd: number) => `${(Math.round(n / hpd * 10) / 10).toFixed(1)} d`;
@@ -82,10 +83,10 @@ function Table({ data, meId, picked, onPick }: { data: Data; meId: number; picke
   return <div className="to-scroll">
     <table className="to-t cal-stack" id="to-table" aria-label={`Time off ${data.year}`}>
       <thead>
-        <tr className="to-grp"><th rowSpan={2} scope="col" className="to-who">Person</th><th colSpan={9} scope="colgroup">PTO (hours)<InfoPop id="to-key" label="What the columns mean">
+        <tr className="to-grp"><th rowSpan={2} scope="col" className="to-who">Person</th><th colSpan={9} scope="colgroup">PTO (hours)<Info className="cal-ib" id="to-key" label="What the columns mean">
           <dl className="cal-info-t">{([['Rate', 'Hours added each pay day: the 15th and the last day of the month.'], ['Accrued', 'Pay days so far this year × the person\'s rate.'], ['Taken', `PTO days up to today × ${hpd} h.`], ['Balance', 'Orange: below zero, a warning only.'], ['Booked', 'PTO on the calendar after today.'],
             ['Projected Dec 31', `Balance now + pay days still to come − booked.${data.year < thisYear ? ' A past year reads at Dec 31.' : ''}`], ['Paid out', `Anything over ${data.settings.carry} h on Dec 31.`], [`Carries to ${data.year + 1}`, 'The rest of the Dec 31 balance.']] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        </InfoPop></th><th colSpan={2} scope="colgroup" className="to-hb">Holiday bank (days)</th></tr>
+        </Info></th><th colSpan={2} scope="colgroup" className="to-hb">Holiday bank (days)</th></tr>
         <tr>
           {[['Start', 'Jan 1', ''], ['Rate', 'per pay day', 'Hours added each pay day: the 15th and the last day of the month'], ['Accrued', 'to date', 'Pay days so far this year × the person\'s rate'], ['Taken', '', `PTO days up to today × ${hpd} h`],
             ['Balance', 'now', 'Orange: below zero, a warning only'], ['Booked', '(future)', 'PTO on the calendar after today'], ['Projected', 'Dec 31', `Balance now + pay days still to come − booked${data.year < thisYear ? '. A past year reads at Dec 31' : ''}`],
@@ -114,7 +115,7 @@ function Table({ data, meId, picked, onPick }: { data: Data; meId: number; picke
         <td className={'to-n' + (r.holiday.left <= 0 ? ' neg' : '')} data-l="Hol. left" title="Holidays left in the bank"><b>{r.holiday.left}</b></td>
       </tr>)}</tbody>
       {data.totals ? <tfoot><tr>
-        <th scope="row" className="to-who">{`Team (${data.rows.length})`}</th>
+        <th scope="row" className="to-who">Team<Count n={data.rows.length} /></th>
         <td className="to-n" data-l="Start">{h1(data.totals.start)}</td><td></td><td className="to-n" data-l="Accrued">{signed(data.totals.accrued)}</td><td className="to-n" data-l="Taken">{signed(-data.totals.taken)}</td>
         <td className="to-n" data-l="Balance">{h1(data.totals.balance)}</td><td className="to-n" data-l="Booked">{signed(-data.totals.booked)}</td><td className="to-n" data-l="Dec 31">{h1(data.totals.projected)}</td>
         <td className="to-n pay" data-l="Paid out">{h1(data.totals.payout)}</td><td className="to-n" data-l="Carries over" title={`Carries to ${data.year + 1}`}>{h1(data.totals.carries)}</td><td className="to-hb"></td><td></td>

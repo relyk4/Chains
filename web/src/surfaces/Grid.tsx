@@ -229,7 +229,7 @@ interface Ed extends Sel { initial?: string }
 
 /** The open cell editor: its own value until it commits. */
 function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed; done: (mv: [number, number] | null) => void }) {
-  const k = ed.k, col = gcol(S, k)!, cf = cfOfKey(S, k), names = psNames(calNames.use(), k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names || cf?.type === 'select';
+  const k = ed.k, col = gcol(S, k)!, cf = cfOfKey(S, k), cal = calNames.use(), names = psNames(cal, k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names || cf?.type === 'select';
   const [val, setVal] = useState(() => sel ? (k === 'status' ? it.status || '' : k === 'rel' ? it.rel || '' : cellVal(C, it, k)) : col.d ? cellVal(C, it, k) : ed.initial ?? cellVal(C, it, k));
   const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
   useLayoutEffect(() => { cur.current = val });
@@ -254,7 +254,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   };
   const p = { ref, 'aria-label': `${col.l}, ${C.lbl[it.id]} ${it.name || 'Untitled'}`, onKeyDown: key, onBlur: () => commit(null) };
   if (sel) {
-    const opts: [string, string][] = cf ? [['', 'None'], ...(cf.options ?? []).map(o => [o, o] as [string, string])] : ps ? psOpts(names!, fld(it)[k] || '').map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
+    const opts: [string, string][] = cf ? [['', 'None'], ...(cf.options ?? []).map(o => [o, o] as [string, string])] : ps ? psOpts(names!, fld(it)[k] || '', k === 'sprint' ? cal?.titles : undefined).map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
       : it.type === 'task' ? [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']] : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Mark as reached']] : XS;
     // The list opens with the editor, and focus moving into it isn't leaving the cell. Closing it ends the edit: a pick
     // has already committed (Radix reports the change first), Esc or a click away leave the value as it was. Enter picks

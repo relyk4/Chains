@@ -23,7 +23,7 @@ import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
 import { usePlan, useStore } from '../state/hooks';
 import { archivePlan, beginEdit, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
-import { CheckRow, IconButton, Segmented } from '../ui/controls';
+import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
 import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
@@ -148,7 +148,7 @@ function Filter({ C }: { C: Computed }) {
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
   const rv = view === 'rel' || view === 'grid';
   return <Pop id="flt" className="menu fl" label="Filter"
-    trigger={<button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">{on ? `Filter (${n})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>
+    trigger={<Tip tip="Show or hide tasks by status or owner"><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
     {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
@@ -190,7 +190,7 @@ function Toolbar({ C }: { C: Computed }) {
     <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
     <span className="tsep" id="flt-sep" hidden={rv}></span>
     <Filter C={C} />
-    <Menu id="vwl" label="View options" trigger={<button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button>}>
+    <Menu id="vwl" label="View options" trigger={<Tip tip="View options: lines, tags, rows and what to show"><button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button></Tip>}>
       <p className="fh" aria-hidden="true">Rows</p>
       <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}><Ico n="unfold" />Expand all</Item>
       <Item id="col" disabled={rv || pr} tip={prT} onSelect={collapseFeatures}><Ico n="fold" />Collapse features</Item>
@@ -203,7 +203,7 @@ function Toolbar({ C }: { C: Computed }) {
       <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
     </Menu>
     <span className="tsep"></span>
-    <Menu id="add" label="Add to plan" trigger={<button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button>}>
+    <Menu id="add" label="Add to plan" trigger={<Tip tip="Add an objective, feature, task, milestone or release"><button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button></Tip>}>
       <p className="fh" aria-hidden="true">Work</p>
       <Item data-add="obj" onSelect={() => addItem('obj')}><KindMark k="obj" />Objective</Item>
       <Item data-add="feat" disabled={!home('feat')} onSelect={() => addItem('feat', home('feat')!.id)}><KindMark k="feat" />Feature<span className="msub">{addSub('feat', 'an objective')}</span></Item>

@@ -46,6 +46,7 @@
 .rli.on{background:var(--railon);box-shadow:var(--sel-bar)}
 .rln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rlt{font-size:var(--t-xs);color:var(--railmute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rail .cnt:not(.late){background:var(--brand);color:var(--railstrong)}
 .rli .pa{grid-column:2/-1;justify-self:start;margin:var(--s1) 0 var(--s2)}
 .pdot{width:6px;height:6px;border-radius:var(--r-full);background:var(--railmute);opacity:.6}
 .rli.on .pdot{background:var(--railacc);opacity:1}
@@ -125,8 +126,8 @@
 .conn .ico{color:var(--ok)}
 .conn.off .ico{color:var(--late)}
 /* Settings page (#apd, #250): in place of the plan, one centered column (.setp-col) of sections (.apsec) split by
-   rules, each heading with its scope on the right. .aprow is a short label column and its control; an info toggle in the
-   label shows the longer help (.aphelp) under the control. .ckf is a checkbox field: the box, then its label. */
+   rules, each heading with its scope on the right. .aprow is a short label column and its control; an Info button in the
+   label holds any longer help. .ckf is a checkbox field: the box, then its label. */
 .rail-ft>.btn.icon.on{background:var(--railon);color:var(--railacc)}
 .setp-ttl{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
 .setp-ttl:focus{outline:0}
@@ -142,8 +143,6 @@
  .setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}
  .setp-idx>.rli.on{background:var(--accent-soft);color:var(--accent);box-shadow:var(--sel-bar)}
 }
-.apsec-help{margin:0 0 var(--s3)}
-.apsec-hd .aphelp-b{width:var(--ctl-xs);min-height:var(--ctl-xs);font-size:var(--ico-sm)}
 .apsec-hd h3{flex:0 1 auto}
 .apsec-hd .apsec-sc{margin-left:auto}
 .apmod .aprow{grid-template-columns:minmax(0,1fr) auto}
@@ -157,13 +156,10 @@
 .apsec h4.pt-h:first-child{margin-top:0}
 .aprow{display:grid;grid-template-columns:var(--set-lbl) minmax(0,1fr);align-items:center;column-gap:var(--s5);min-height:var(--ctl);padding:var(--s2) 0}
 .aprow-l{display:flex;align-items:center;gap:var(--s1);font-size:var(--t-md);font-weight:var(--w-medium);color:var(--ink)}
-.aprow-l .aphelp-b{width:var(--ctl-xs);min-height:var(--ctl-xs);font-size:var(--ico-sm)}
-.aprow-l .aphelp-b[aria-expanded=true]{color:var(--accent)}
 .aprow-c{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);min-width:0}
 .aprow-c>input{flex:1;max-width:var(--set-field)}
 .aprow-c .ckf{margin:0;font-weight:var(--w-regular)}
 .aprow-c>.hint{margin:0}
-.aphelp{grid-column:2;margin:var(--s1) 0 var(--s2);max-width:var(--set-help)}
 .apmod.off .aprow-l{color:var(--mute)}
 /* A row that opens a sub-page (People & teams): the whole row is the button, its summary and a chevron on the right. */
 .aprow.aprow-go{grid-template-columns:var(--set-lbl) minmax(0,1fr) auto;width:calc(100% + 2*var(--s3));margin:0 calc(-1*var(--s3));padding:var(--s2) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}

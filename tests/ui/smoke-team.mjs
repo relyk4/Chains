@@ -95,7 +95,7 @@ try {
   $(`#pt-people [data-person="${ids[MO]}"] .pt-mo`)?.click(); await settle();
   ok($(`#pt-people [data-person="${ids[MO]}"] .pt-more input[aria-label="Display name for ${MO}"]`) && !$('#pt-people .pt-more [data-cap]') && !$(`#pt-people [data-person="${ids[SAM]}"] .pt-mo`), 'a member renames themself from their own row\'s details, and has none on others\' rows');
   // search, filters and paging (#212)
-  ok($$('#pt-filter button').map(b => b.textContent).join() === 'This team (4),No team (1),All (5)', 'the filters count This team, No team and All');
+  ok($$('#pt-filter button').map(b => b.textContent).join() === 'This team4,No team1,All5' && $$('#pt-filter .cnt').length === 3, 'the filters count This team, No team and All');
   $('#pt-filter [data-pf=none]').click(); await settle();
   ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[NIA]}"]`), 'No team lists the one person with no team');
   $('#pt-filter [data-pf=all]').click(); await settle();
@@ -113,7 +113,7 @@ try {
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
   ok(cal.getAttribute('aria-label') === `Calendar, ${outN} out today`, 'its label says how many are out today: ' + cal.getAttribute('aria-label'));
-  cal.focus(); await settle();
+  {const cw = cal.ownerDocument.defaultView; cw.dispatchEvent(new cw.KeyboardEvent('keydown', {key: 'Tab'}))} cal.focus(); await settle();
   ok($('.tip')?.textContent.startsWith(`${outN} out today`), `its tooltip says "${outN} out today"`);
   ok($('.tip #cal-tip-out')?.textContent.length > 0, "and lists who's out in the next two weeks: " + $('.tip #cal-tip-out')?.textContent);
   cal.blur(); cal.click(); await settle();
@@ -551,7 +551,7 @@ try {
   // the Time off tab (#210): the PM sees the team's PTO hours and Holiday banks, a ledger, adjustments and settings
   {B.$('#cal-tab-timeoff').click(); await settle();
     const to = () => B.$$('#to-table tbody tr'), cellOf = (pid, i) => B.$(`#to-table tbody tr[data-person="${pid}"]`).children[i];
-    ok(to().length === 4 && /^\d+ of 24 pay days so far/.test(B.$('#to-pays').textContent) && B.$('#to-table tfoot')?.textContent.startsWith('Team (4)'), 'Time off has a row per person and a team total: ' + B.$('#to-pays').textContent);
+    ok(to().length === 4 && /^\d+ of 24 pay days so far/.test(B.$('#to-pays').textContent) && B.$('#to-table tfoot')?.textContent.startsWith('Team4'), 'Time off has a row per person and a team total: ' + B.$('#to-pays').textContent);
     ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
@@ -946,7 +946,7 @@ try {
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
     P.typeTo(P.$('#rt-name'), 'Sprint 15 retro');
     P.$('#rt-new').click(); await until(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
-    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well · 0,To improve · 0,Actions · 0', 'a board has Went well, To improve and Actions');
+    ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
     Q.$('#rt-btn').click(); await until(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     Q.$('#rt-boards [data-join]').click(); await until(() => Q.$('#rt-ttl'), 'Sam on the board');
@@ -959,6 +959,11 @@ try {
     await until(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
     const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
+    Q.$(`[data-comments="${cid}"]`).click(); await settle();
+    Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
+    await until(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
+    P.$(`[data-comments="${cid}"]`).click(); await settle();
+    ok(P.$(`[data-thread="${cid}"] .rt-cma`)?.textContent.startsWith('Sam') && P.$(`[data-thread="${cid}"] [data-rmcomment]`), 'a comment arrives live with its author, and the facilitator can delete it');
     P.$(`[data-card="${cid}"] .rt-cmb`).click(); await settle();
     P.$(`[data-mktask="${cid}"]`).click(); await settle();
     await P.pick(P.$('#rt-tk-plan'), pl.id); await until(() => P.$('#rt-tk-feat') && !P.$('#rt-tk-feat').disabled, 'the plan\'s features');

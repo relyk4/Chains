@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ago, toast } from '../state/store';
 import { addTeam, deleteTeam, editPerson, mapTeam, people, peoplePage, renameTeam, ROLE_LABEL, setListSettings, teamHistory, teamSeq, type Change, type People as P, type PeopleFilter, type PeoplePage, type Person, type Role, type Team } from '../state/team';
-import { CheckRow, IconButton, Segmented } from '../ui/controls';
+import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
@@ -80,7 +80,7 @@ function PersonRow({ p, data }: { p: Person; data: P }) {
   return <li className="pt-row pt-person" data-person={p.id}>
     <span className="pt-who">
       <span className="pt-name">{p.name || p.login}</span>
-      <span className="pt-meta">{`${p.login} · ${ROLE_LABEL[p.role]}${p.id === me.id ? ' (you)' : ''}`}{may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</span>
+      <span className="pt-meta">{`${p.login} · ${ROLE_LABEL[p.role]}${p.id === me.id ? ' (you)' : ''}`}{may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <Tip tip={`Works ${p.capacity_pct}% of a full week, which scales their capacity`}><span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span></Tip> : null}</span>
     </span>
     {add ? <button className="btn sm pt-join" data-add={p.id} aria-label={`Add ${p.name} to ${data.team?.name ?? 'your team'}`} onClick={() => run(editPerson(p, { team_id: me.team_id }))}><Ico n="plus" />Add to team</button>
       : may('team') ? <Select className="pt-sel" aria-label={`Team for ${p.name}`} value={String(p.team_id ?? '')} onChange={v => run(editPerson(p, { team_id: v ? +v : null }))}
@@ -109,8 +109,8 @@ function PeopleList({ data }: { data: P }) {
   }, [filter, q, offset, data]);
   // The list shrank below this page (someone was moved or hidden): back to the last page there is.
   if (page && page.total > 0 && page.offset === offset && offset >= page.total) setOffset(Math.floor((page.total - 1) / PAGE) * PAGE);
-  const n = page?.counts, count = (k: keyof NonNullable<typeof n>) => (n ? ` (${n[k]})` : '');
-  const choices = [...(mine ? [{ v: 'team' as const, label: `This team${count('team')}` }] : []), { v: 'none' as const, label: `No team${count('none')}` }, { v: 'all' as const, label: `All${count('all')}` }];
+  const n = page?.counts, count = (k: keyof NonNullable<typeof n>) => (n ? <Count n={n[k]} /> : null);
+  const choices = [...(mine ? [{ v: 'team' as const, label: <>This team{count('team')}</> }] : []), { v: 'none' as const, label: <>No team{count('none')}</> }, { v: 'all' as const, label: <>All{count('all')}</> }];
   const end = page ? Math.min(page.offset + page.people.length, page.total) : 0;
   return <>
     <div className="pt-tools">

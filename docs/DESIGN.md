@@ -72,11 +72,12 @@ them.
 | Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
 | PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
 | Velocity | `--vel-w` the chart's most width, `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
-| Settings | `--set-col` the column, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-help` the help's measure, `--set-idx` the section index's width | the Settings page (#250) |
+| Settings | `--set-col` the column, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
 | Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the lobby and round column, `--pk-lobby-gap` its gap and padding, `--pk-tile` / `--pk-tile-h` a session tile's least width and height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
+| Retrospectives | `--rt-col-w` a column's least width, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1 | #359 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
@@ -210,8 +211,8 @@ dialog and placed by Radix) and `Icon.tsx` (`Ico`). Row and editor bits shared
 by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
 `Tk`, `rowLbl`, `fcol`, `featDone`/`featLate`/`featRisk`) and `edparts.tsx` (`J`,
 `ItemChip`, `FeatDot`, `DateSay`, `RelSay`, `CommitInput`, `DateIn`, `Arm`,
-`act`, `nameOf`, `lateTxt`, `heldBy`, `heldTxt`); the Calendar's `InfoPop` (an info
-button whose text opens on click or tap) is in `surfaces/Ooo.tsx`.
+`act`, `nameOf`, `lateTxt`, `heldBy`, `heldTxt`). `Count` (`ui/controls.tsx`) and
+`Info` (`ui/Info.tsx`) are below.
 The page has no native select, checkbox, number, colour or date input: use these. Each renders the classes below and passes ids, `data-*`
 and `aria-*` through, so the styles and tests see the same markup. Use them
 rather than writing the markup again.
@@ -340,8 +341,8 @@ other, each heading (`h3`) with its scope on the right (`.apsec-sc`: This
 browser, Everyone on this plan, This server). Inside a section, `.aprow` (from
 `<SetRow>` in `ui/controls.tsx`) is a short label column (`--set-lbl`) and its
 control; a switch or button sits at the right of its label on phones, a field or
-segmented control under it. Longer help sits behind the info toggle in the label
-(`.aphelp-b`, `aria-expanded`), shown under the control (`.aphelp`). A new
+segmented control under it. Longer help sits behind an `Info` button beside the
+label (and beside a section's heading), so opening it never moves the rows. A new
 preference is one `SetRow` in the section it belongs to, with a label of a few
 words; a module's settings show only while the module is on.
 
@@ -505,10 +506,45 @@ the `--accent-line` ring and `aria-current="date"`, the date the `--solid`
 fill, days outside `min`/`max` are off. Day cells are `--ctl-sm`, `--ctl` on
 touch screens.
 
+### Count badge `.cnt`
+`<Count n tone? label? id?>` from `ui/controls.tsx`: a small pill after the words
+it counts, in place of a count in brackets ("Filter (2)", "Removed (3)", "Team (4)").
+Used on toolbar buttons (Filter, Removed), segmented choices (People's This team,
+No team, All), menu items (Remove estimated stories), headings (the Status report's
+sections, Linked items, Team totals) and the sidebar (Decision log, Risks & issues).
+`--accent-soft` with `--accent` text at `--t-xs` bold, `--cnt-h` tall, tabular
+figures; in the sidebar `--brand` with `--railstrong`. `tone="late"` fills it in
+`--late` for a count of problems (the Calendar's capacity flags). It sits
+`--s2` after its words; a flex parent with its own gap can zero that. `label`
+gives screen readers what the number counts when the words beside it don't
+("3 open"). Show it only when the count matters: a toolbar or sidebar count
+only above zero, a heading's count always. Never write a count as `(n)`.
+
+```tsx
+<button className="btn quiet"><Ico n="filter" /><span className="tbl">Filter</span>{n ? <Count n={n} /> : null}</button>
+```
+
+### Info button `.infob` + `.infop`
+`<Info label id? className? side?>{explanation}</Info>` from `ui/Info.tsx`: a
+small quiet (i) button whose explanation opens in a popover anchored to it
+(Radix Popover, `.menu.infop`), never as text that opens into the layout. It
+opens on hover after the tooltips' 400ms and closes when the pointer leaves
+both; a click, tap, Enter or Space opens it and pins it until another click,
+Esc or a click outside. Focus stays on the button. `label` is its accessible name
+and the popover's ("About sizes and zoom"); `id` names the popover (the button
+gets `${id}-btn`). Wrap plain text in `p.infot` (`--t-sm`, `--ink`); a key of
+terms can be a `dl.cal-info-t`. Use it for help a reader wants now and then:
+Settings rows and sections (`SetRow`'s `help`), a table's column key. A short
+hint on a control is a `Tip`; text everyone must see stays on the page.
+
+```tsx
+<Info id="plan-key" label="What the capacity numbers mean"><p className="infot">Planned SP → available…</p></Info>
+```
+
 ### Tooltip `.tip`
 `<Tip tip>` from `ui/Tip.tsx`, on `@radix-ui/react-tooltip`, wraps one element
 and shows its hint on hover (after 400ms; moving to a neighbour shows the next
-at once) and on keyboard focus, above it, in `--ink` on `--bg` at `--t-xs`,
+at once) and when Tab moves focus to it (not when focus returns to a menu's button or a script moves it), above it, in `--ink` on `--bg` at `--t-xs`,
 over dialogs (`--z-tip`). The tip describes; an icon-only control keeps its
 name in `aria-label` (`IconButton`'s `label`, which is also its tip unless
 `tip` says more), and map bars, markers and progress bars carry the same text
@@ -518,7 +554,7 @@ choices take `tip`. The drawn views (map bars, markers and handles, Gantt
 bars, Grid and release rows) have hundreds of hinted elements, so they carry
 `data-tip` instead and share the one tooltip of `<TipLayer>` (mounted once in
 `App`), which follows the pointer or keyboard focus to them with the same
-look and timing. Esc hides an open tip and still reaches the dialog, menu or
+look and timing, and shows nothing while a drag is under way. Esc hides an open tip and still reaches the dialog, menu or
 shortcut it was meant for. Touch screens show no tooltips: anything a tip says must
 be optional or also said elsewhere. The page uses no `title` attribute, with
 two exceptions where a tooltip can't attach: the `<title>` inside the map's SVG
@@ -605,7 +641,7 @@ Every Calendar tab has one toolbar: previous, the period, next and Today, the vi
 main action (`.btn.pri`: Add time off, Add sprint) and the More menu (`#cal-more`, a `Menu` behind a quiet icon
 button). Everything used less often lives in More: Edit sprints, Holidays, Subscribe and Show weekends; PTO settings
 and Download CSV; Edit sprint and Repeat sprints with the cadence as a second line (`.mi-sub`). Explanations are
-in an `InfoPop` (an info button whose `Pop` opens on click or tap: the capacity key, the Time off columns) or dialog
+in an `Info` button (the capacity key, the Time off columns) or dialog
 text; the type legend is one short line; what has to stay on the page (the November
 Holiday reminder, December's payout, a capacity change, empty states) is a `.cal-note`: one muted line with an icon,
 no box (December's payout keeps an accent left edge, `.cal-note.accent`). A member's Time off has only Download CSV, so it is a direct icon button, not a menu of one. Summaries (`.plan-sum`, `.to-cards`) are plain figures with a small label, not cards. Under 600px the main
@@ -632,7 +668,7 @@ is tinted `--late-soft` with a `--late` rule and says "10 SP planned, 7
 available (3 days OOO)" with Accept, Edit and Keep anyway; a kept one
 (`.cap-ack`) is untinted with muted text. The sprint line under the title
 gives planned, available and the flagged count in `--late`. A PM's Calendar
-button carries a `.cal-badge` with the count, and the OOO tab shows the
+button carries a `Count` badge (`tone="late"`) with the count, and the OOO tab shows the
 change to capacity in a `.cal-note` line with a `--late` icon. Velocity
 (`.vel`) sits under the table, at most `--vel-w` wide: a plain SVG bar chart,
 three bars a sprint in `--vel-planned`, `--vel-avail` and `--vel-done` (step 9,

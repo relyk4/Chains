@@ -6,7 +6,7 @@ import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { DECKS, spText, timerText } from '../model/poker';
 import { copyInvite, endSession, leaveSession, moveStories, pickStory, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
 import { toast } from '../state/store';
-import { IconButton, Segmented } from '../ui/controls';
+import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -57,13 +57,13 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <SearchBox />
       <button className="btn pk-inv" id="pk-invite" aria-label="Copy invite link" onClick={() => copyInvite(s.id)}><Ico n="link" /><span>Copy invite link</span></button>
       <OptionsPop o={s.options} />
-      <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<button className="btn pk-sess" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button>}>
+      <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<Tip tip="Session: add stories, end or clear the session"><button className="btn pk-sess" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button></Tip>}>
         <Item id="pk-m-plan" onSelect={() => setAdd('plan')}><Ico n="map" />Add from plan…</Item>
         <Item id="pk-m-keys" onSelect={() => setAdd('keys')}><Ico n="link" />Paste Jira keys…</Item>
         <Item id="pk-m-type" onSelect={() => setAdd('type')}><Ico n="pencil" />Type a story…</Item>
         <Sep />
         <Item id="pk-m-select" disabled={!s.stories.length} onSelect={() => setPicking(true)}><Ico n="list-checks" />Select stories to remove</Item>
-        <Item id="pk-m-clear" disabled={!estimated.length} onSelect={() => setClearing(true)}><Ico n="trash" />{estimated.length ? `Remove estimated stories (${estimated.length})` : 'Remove estimated stories'}</Item>
+        <Item id="pk-m-clear" disabled={!estimated.length} onSelect={() => setClearing(true)}><Ico n="trash" />Remove estimated stories{estimated.length ? <Count n={estimated.length} /> : null}</Item>
         <Sep />
         <Check id="pk-watch" checked={!!me?.watching} onSelect={() => { void setWatching(!me?.watching).then(ok => { if (ok) toast(me?.watching ? 'You\'re voting again.' : 'You\'re watching; no card for you.') }) }}>Watching (no card)</Check>
         <Sep />
@@ -105,8 +105,8 @@ function OptionsPop({ o }: { o: Options }) {
     if (sec >= 10 && sec <= 3600) opt({ timer: sec }, `Vote timer set to ${timerText(sec)}.`);
     else toast('A timer runs from 10 seconds to 60 minutes.');
   };
-  return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<button className="btn pk-optb" id="pk-opts" aria-label={`Session options${o.timer ? `, vote timer ${timerText(o.timer)}` : ''}`}>
-    <Ico n="settings" />{o.timer ? <span id="pk-opts-timer">{timerText(o.timer)}</span> : null}</button>}>
+  return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<Tip tip="Session options: deck, vote timer and who can reveal"><button className="btn pk-optb" id="pk-opts" aria-label={`Session options${o.timer ? `, vote timer ${timerText(o.timer)}` : ''}`}>
+    <Ico n="settings" />{o.timer ? <span id="pk-opts-timer">{timerText(o.timer)}</span> : null}</button></Tip>}>
     <h3 id="pk-opts-h">Session options</h3>
     <label className="field">Vote timer
       <Select id="pk-timer-sel" value={own || custom ? 'custom' : String(o.timer)} options={timerOpts} onChange={v => {

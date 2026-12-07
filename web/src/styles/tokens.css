@@ -95,7 +95,7 @@
  --plan-head:light-dark(var(--slate-12),var(--slate-6));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
  --cap-num:136px;--cap-min:720px;--cap-flag:300px;
  /* The Settings page (#250): its column, its label column, the most a text field there grows, its help's measure, and the section index's width. */
- --set-col:680px;--set-lbl:200px;--set-field:320px;--set-help:60ch;--set-idx:200px;
+ --set-col:680px;--set-lbl:200px;--set-field:320px;--set-idx:200px;
  /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, and the paste box's height. */
  --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
  /* Decision log (#330): the list's width, the details panel's most width and a text box's least height. */
@@ -105,6 +105,10 @@
  /* Risks & issues (#328): the details panel's width beside the table and a filter's least width. */
  --raid-pane:440px;--raid-filt:160px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
+ /* Retrospectives (#359): a column's least width, its accent stripe, the timer's size; each column's accent (tone 1–3
+    the default columns, 4–6 added ones) from the feature palette, which is themed for 3:1 in both. */
+ --rt-col-w:260px;--rt-stripe:3px;--rt-timer-t:28px;
+ --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;
  /* The lobby: its column, a live-session tile's least width, the hero's icon and heading. */
@@ -146,7 +150,7 @@
  /* Repeated widths: --w-pop a popover's or card's least width, --w-pop-max the most a menu or popover grows, --w-grow
     the basis of a toolbar field that grows, --w-field-sm a short fixed field, --grab the hit strip of a resize handle,
     --t-badge the glyph in a 14px status badge. */
- --w-pop:260px;--w-pop-max:340px;--w-grow:220px;--w-field-sm:180px;--grab:12px;--t-badge:11px;
+ --w-pop:260px;--w-pop-max:340px;--w-grow:220px;--w-field-sm:180px;--grab:12px;--t-badge:11px;--cnt-h:18px;
  /* Geometry the scripts also use (the timeline's header height, a side panel's least width, the Grid's default Name
     column) is not set here: state/sizes.ts writes --tla-h, --dr-min and --gn-def onto <html> from its constants. */
  /* Elevation: e1 things lifted while dragged, e2 menus, popovers and toasts, e3 dialogs and side panels. */

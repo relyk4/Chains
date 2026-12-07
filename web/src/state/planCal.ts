@@ -3,15 +3,15 @@
 // moved to another server or team keeps what it says.
 import { api, ApiError } from './api';
 import { cell } from './cell';
-import { sprints } from './sprints';
+import { sprints, sprintTitle } from './sprints';
 import { store, toast } from './store';
 import { moduleOn, people } from './team';
 
-/** The team's PI and sprint names, in date order. */
-export interface CalNames { team: number; pis: string[]; sprints: string[] }
+/** The team's PI and sprint names, in date order; titles: a sprint's name with its label (#359), shown in pickers. */
+export interface CalNames { team: number; pis: string[]; sprints: string[]; titles: Record<string, string> }
 export const calNames = cell<CalNames | null>(null);
 
-interface List { sprints: { name: string; start: string }[]; pis: { name: string; start: string | null }[] }
+interface List { sprints: { name: string; label: string | null; start: string }[]; pis: { name: string; start: string | null }[] }
 const byStart = <T extends { start: string | null }>(a: T, b: T) => (a.start ?? '\uffff').localeCompare(b.start ?? '\uffff');
 
 const teamNow = () => { const s = store.get(); return moduleOn(people.get(), 'calendar') ? s.plans.find(p => p.id === s.cur?.id)?.team ?? null : null };
@@ -24,7 +24,7 @@ async function load(team: number | null) {
   if (team === null) return;
   try {
     const l = await api<List>('GET', '/api/sprints?team=' + team);
-    if (n === asked) calNames.set({ team, pis: [...l.pis].sort(byStart).map(p => p.name), sprints: [...l.sprints].sort(byStart).map(s => s.name) });
+    if (n === asked) calNames.set({ team, pis: [...l.pis].sort(byStart).map(p => p.name), sprints: [...l.sprints].sort(byStart).map(s => s.name), titles: Object.fromEntries(l.sprints.map(s => [s.name, sprintTitle(s)])) });
   } catch (e) {
     if (n !== asked) return;
     // Not allowed to see that team's Calendar: the fields stay free text, as without a team. Anything else says so
@@ -42,8 +42,8 @@ sprints.subscribe(() => { if (typeof last === 'number' && sprints.get()?.team_id
 
 /** A PI or sprint picker's choices: none, the team's, and the item's own value when it isn't one of them (renamed or
  * typed before the plan had a team), so picking never loses it silently. */
-export function psOpts(names: readonly string[], cur: string): { v: string; l: string }[] {
-  return [{ v: '', l: 'None' }, ...names.map(n => ({ v: n, l: n })), ...(cur && !names.includes(cur) ? [{ v: cur, l: `${cur} (not on the Calendar)` }] : [])];
+export function psOpts(names: readonly string[], cur: string, titles: Record<string, string> = {}): { v: string; l: string }[] {
+  return [{ v: '', l: 'None' }, ...names.map(n => ({ v: n, l: titles[n] ?? n })), ...(cur && !names.includes(cur) ? [{ v: cur, l: `${cur} (not on the Calendar)` }] : [])];
 }
 /** The names a field picks from: the team's PIs or sprints; null when it is free text (no team, or none made yet). */
 export const psNames = (c: CalNames | null, f: 'pi' | 'sprint') => { const l = c && (f === 'pi' ? c.pis : c.sprints); return l?.length ? l : null };

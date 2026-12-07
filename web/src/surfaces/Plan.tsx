@@ -10,15 +10,16 @@ import { round1, velocity } from '../model/velocity';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
-import { addPi, deletePi, editPi, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
+import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
 import { commitSp, FlagActs } from './Capacity';
-import { daysOff, InfoPop, Row, type Form } from './Ooo';
+import { daysOff, Row, type Form } from './Ooo';
 import { PiObjectives } from './PiObjectives';
 import { whoColor } from './OooMonth';
 
@@ -42,7 +43,7 @@ export function PlanNav({ list, plan, today }: { list: Sprints; plan: APlan; tod
     : `${span(s.start, s.end)} · ${pl(s.workdays, 'working day')}${plan.pi ? ' · ' + plan.pi.name : ''}`;
   return <>
     <IconButton icon="chev-left" className="quiet" id="cal-prev" label={byPi ? 'Previous PI' : 'Previous sprint'} disabled={i <= 0} onClick={() => go(-1)} />
-    <h3 className="cal-month" id="cal-month" aria-live="polite">{byPi ? plan.pi!.name : s.name}</h3>
+    <h3 className="cal-month" id="cal-month" aria-live="polite">{byPi ? plan.pi!.name : sprintTitle(s)}</h3>
     <IconButton icon="chev-right" className="quiet" id="cal-next" label={byPi ? 'Next PI' : 'Next sprint'} disabled={i < 0 || i >= n - 1} onClick={() => go(1)} />
     <span className="plan-meta" id="plan-meta">{meta}</span>
     <button className="btn sm" id="cal-today" disabled={onToday} onClick={() => showPlan(byPi ? { pi: null } : { sprint: null })}>Today</button>
@@ -99,7 +100,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             <th scope="col" className="ooo-who plan-sub">Sprint</th>
             {bs.map(b => b.sprint
               ? <th key={b.sprint.id} scope="colgroup" colSpan={b.cols} className={'plan-band' + (isIp(plan, b.sprint) ? ' ip' : '')} data-sprint={b.sprint.id}>
-                <span className="plan-bn">{isIp(plan, b.sprint) ? `${b.sprint.name} · IP` : b.sprint.name}</span>
+                <span className="plan-bn">{isIp(plan, b.sprint) ? `${sprintTitle(b.sprint)} · IP` : sprintTitle(b.sprint)}</span>
                 <span className="plan-bd">{`${monDay(b.sprint.start)} – ${monDay(b.sprint.end)} · ${pl(b.sprint.workdays, 'day')}`}</span></th>
               : <th key={'gap' + b.first} colSpan={b.cols} className="plan-band gap" aria-label="Between sprints"></th>)}
             <th className="ooo-off" aria-hidden="true"></th>
@@ -118,8 +119,8 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
           ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
         <tbody className="plan-cap" id="plan-cap">
           <tr className="plan-caph">
-            <th scope="col" className="ooo-who plan-capk">Capacity (SP)<InfoPop id="plan-key" label="What the capacity numbers mean">
-              <p className="cal-info-t">{`Planned SP → available after PTO and Holiday days (1 day = 1 SP; part-day OOO doesn't count). Orange: flagged.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></InfoPop></th>
+            <th scope="col" className="ooo-who plan-capk">Capacity (SP)<Info className="cal-ib" id="plan-key" label="What the capacity numbers mean">
+              <p className="cal-info-t">{`Planned SP → available after PTO and Holiday days (1 day = 1 SP; part-day OOO doesn't count). Orange: flagged.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></Info></th>
             {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? `${b.sprint.name} · planned → available` : ''}</td>)}
             <th scope="col" className="ooo-off">{`${plan.zoom === 'pi' ? 'PI' : 'Sprint'} tally`}</th>
           </tr>
@@ -241,7 +242,7 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
       }) : <p className="hint">No sprints yet. Add them on the Capacity tab.</p>}
     </div>
     <label className="field">IP sprint<Select id="pi-ip" value={String(ip ?? '')} onChange={v => setIp(v ? +v : null)}
-      options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: s.name }))]} /></label>
+      options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label>
     <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={() => { onClose(); showView('cap') }}>Capacity tab</button>.</p>
     {err ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
     <div className="btns">

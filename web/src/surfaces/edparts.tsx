@@ -5,7 +5,7 @@ import { lateHeld, rkTxt, tasksUnder, upOf } from '../model/compute';
 import type { Computed, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
 import { go } from '../state/items';
-import { CheckRow, IconButton } from '../ui/controls';
+import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { Ico } from '../ui/Icon';
 import { featDone, featLate, KindGlyph } from './rowbits';
@@ -99,7 +99,7 @@ export function Arm({ label, armed: alabel, onFire, tip, icon, ...rest }: { labe
  * a search to link more; pre: the id prefix (`${pre}-links`, `-link`, `-iq`). */
 export function LinkedItems({ C, ids, pre, link }: { C: Computed; ids: string[]; pre: string; link: (item: string, on: boolean) => void }) {
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), items = ids.filter(x => C.map[x]);
-  return <div className="field ilinks" id={pre + '-links'}>{`Linked items (${items.length})`}
+  return <div className="field ilinks" id={pre + '-links'}><span>Linked items<Count n={items.length} /></span>
     {items.length ? <div className="ilist">{items.map(x => <ItemChip key={x} C={C} d={x} all meta={<IconButton icon="x" className="sm" data-unlink={x} label={`Unlink ${C.lbl[x]} ${C.map[x]!.name}`} onClick={() => link(x, false)} />} />)}</div> : null}
     <div className="btns"><button className="btn sm" id={pre + '-link'} aria-expanded={open} onClick={() => setOpen(!open)}><Ico n="link" />{open ? 'Done linking' : 'Link items'}</button></div>
     {open ? <div className="pickw"><span className="srch"><Ico n="search" /><input id={pre + '-iq'} type="search" aria-label="Find an item to link" placeholder="Search the plan's items" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
