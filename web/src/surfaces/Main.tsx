@@ -8,6 +8,7 @@ import { Gantt } from './Gantt';
 import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
 import { useGridView } from '../state/gridViews';
+import { FieldsHost } from './CustomFields';
 import { Releases } from './Releases';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
@@ -266,5 +267,6 @@ export function Main() {
         <Releases />
       </div>
     </div>
+    <FieldsHost S={S} />
   </main>;
 }

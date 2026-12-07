@@ -26,6 +26,7 @@ import { useDecOn } from '../state/decisions';
 import { ItemDecisions } from './decparts';
 import { useRaidOn } from '../state/raid';
 import { ItemRaid } from './raidparts';
+import { fieldsSay, ItemFields } from './CustomFields';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -320,6 +321,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     {body}
     <div className="edsecs">{side}
       <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><textarea id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers" value={it.notes} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.notes = v }) }} /></EdBox>
+      <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}

@@ -32,6 +32,12 @@ export interface Item {
   /** The PI and sprint (#336) of a task, feature or milestone: the name as shown, so the plan stays portable (decision
    * 110). Picked from the plan team's Calendar when it has one, else typed; absent when unset. */
   pi?: string; sprint?: string;
+  /** Custom field values (#360) by the plan field's id: text, a number or a YYYY-MM-DD date; absent when none is set. */
+  custom?: Record<string, CValue>;
+  /** Hashes (shared/hash.ts) of what the last live sync pulled (#360): the description and mapped values by field id.
+   * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
+   * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
+  synced?: { notes?: string; custom?: Record<string, string> };
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';
@@ -55,7 +61,8 @@ export interface Plan {
   tl: { open: boolean; zoom: string; only: boolean };
   releases: Release[];
   prio: string[];
-  sync?: { int?: string; scope?: string } | null;
+  /** fields (#360): each Jira mapping's plan field id, by the mapping's field name, so a renamed field stays linked. */
+  sync?: { int?: string; scope?: string; fields?: Record<string, string> } | null;
   items: Item[];
   /** false: don't flag tasks whose owner is out on this plan (#200); absent: flag them. */
   ownerOut?: false;
@@ -65,7 +72,14 @@ export interface Plan {
   decisions?: Decision[];
   /** Risks & issues (#328); absent: none. */
   raid?: Raid[];
+  /** The plan's custom fields (#360), in the order the editor and Grid show them; absent: none. */
+  fields?: CField[];
 }
+
+export type CFieldType = 'text' | 'number' | 'date' | 'select';
+/** A custom field on plan items (#360): its name, kind of value and, for select, the choices. */
+export interface CField { id: string; name: string; type: CFieldType; options?: string[] }
+export type CValue = string | number;
 
 export type RaidType = 'risk' | 'assumption' | 'issue' | 'dependency';
 export type RaidStatus = 'open' | 'closed';

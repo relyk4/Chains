@@ -10,6 +10,7 @@ import { useStore } from '../state/hooks';
 import { CheckRow, Segmented } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { FieldMap, readFieldMap, type FieldMapRow } from './IntFieldMap';
 
 export interface IntItem {
   kind: string; label: string; enabled: boolean; can_write: boolean; can_create: boolean;
@@ -18,6 +19,8 @@ export interface IntItem {
   interval: number; allow?: string; scope_hint?: string; insecure?: boolean; allow_http?: boolean;
   /** Jira only (#201): every team and the board its Calendar sprints come from ("" for none). */
   boards?: { team_id: number; team: string; board_id: string }[];
+  /** Jira only (#360): Jira fields mapped to plan custom fields. */
+  field_map?: FieldMapRow[];
   [k: string]: unknown;
 }
 export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[] }
@@ -82,7 +85,7 @@ function fieldMakers(p: IntItem, locked: boolean, dirty: () => void) {
   const tf = (k: string, l: string, ph: string, ty = 'text', hint = '') => <div><label className="field">{l}<input data-ik={k} type={ty} defaultValue={val(k)} placeholder={ph} autoComplete="off" disabled={locked} /></label>{hint ? <p className="hint">{hint}</p> : null}</div>;
   const token = (l: string, sayT: string) => <div><label className="field">{l}<input data-ik="token" type="password" defaultValue="" placeholder={p.has_token ? 'Saved. Type a new token to replace it' : 'Paste a token'} autoComplete="new-password" disabled={locked} /></label><p className="hint">{p.has_token ? <><Ico n="check" /> A token is saved on the server. </> : null}{sayT}</p></div>;
   const ck = (k: string, l: React.ReactNode, sayT: React.ReactNode, extra?: { disabled?: boolean; checked?: boolean; onChange?: (v: boolean) => void }) => <div className="ifw"><CheckRow cls="ckf" data-ik={k} {...(extra?.checked !== undefined ? { checked: extra.checked } : { defaultChecked: !!p[k] })} onChange={v => { dirty(); extra?.onChange?.(v) }} disabled={extra?.disabled ?? locked} inner={<span>{l}<span className="hint">{sayT}</span></span>} /></div>;
-  return { tf, token, ck };
+  return { tf, token, ck, dirty };
 }
 
 /** One tracker: a head row (name, chip, switch); while on, its settings in deployment panes, permissions and actions. */
@@ -104,6 +107,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     if (!b.token) delete b.token;
     const boards = c.querySelectorAll<HTMLInputElement>('[data-ib]');
     if (boards.length) b.boards = Object.fromEntries([...boards].map(f => [f.dataset.ib!, f.value.trim()]));
+    if (p.fields.includes('field_map')) b.field_map = readFieldMap(c);
     try { await put(b); a.redraw(p.kind, { text: 'Saved.' }) }
     // A refused save keeps what was typed and says why under the buttons; only a lost admin unlock reloads.
     catch (err) { const e = err as ApiError; if (e.body?.admin) await adminLost(e); else a.setSay(x => ({ ...x, [p.kind]: { text: e.message, bad: true } })) }
@@ -128,7 +132,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     <h5>Permissions</h5>
     <div className="icard-f">
       {/* Turning writing off also turns creating off; creating needs writing. */}
-      {ck('can_write', `Allow writing back to ${p.label}`, <><i>Send changes</i>{` updates ${p.kind === 'github' ? 'open or closed and assignee' : 'status, assignee, due date and Blocks links'} of issues with a key, logged in History.`}</>, { checked: canWrite, onChange: v => { setCanWrite(v); if (!v) setCanCreate(false) } })}
+      {ck('can_write', `Allow writing back to ${p.label}`, <><i>Send changes</i>{` updates ${p.kind === 'github' ? 'open or closed and assignee' : p.kind === 'jira' ? 'status, assignee, due date, Blocks links and custom fields set to Write back' : 'status, assignee, due date and Blocks links'} of issues with a key, logged in History.`}</>, { checked: canWrite, onChange: v => { setCanWrite(v); if (!v) setCanCreate(false) } })}
       {ck('can_create', 'Also create issues for new tasks', 'For tasks without a ticket key, in the project above.', { checked: canCreate, onChange: setCanCreate, disabled: locked || !canWrite })}
     </div>
     <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={!p.enabled} onClick={test}><Ico n="server" />Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
@@ -155,13 +159,14 @@ function Connection({ p, dep, locked, f: { tf, token, ck }, markDirty }: { p: In
 }
 
 /** Custom fields and where new issues go, and for Jira the board each team's sprints come from. */
-function Issues({ p, locked, f: { tf } }: { p: IntItem; locked: boolean; f: Fields }) {
+function Issues({ p, locked, f: { tf, dirty } }: { p: IntItem; locked: boolean; f: Fields }) {
   const h = p.hints || {}, jira = p.fields.includes('email');
   return <>
     <details className="more"><summary><Ico n="chev-right" c="cv" />{jira ? 'Fields and new issues' : 'New issues'}</summary>
       <div className="icard-f">{jira ? <>{tf('start_field', 'Start date field', 'customfield_10015')}{tf('epic_field', 'Epic link field (Data Center)', 'customfield_10014')}{tf('sp_field', 'Story points field', 'customfield_10016')}{tf('sprint_field', 'Sprint field', 'customfield_10020')}<p className="hint ifw">Custom fields for start dates, older epic links, story points and sprints. Leave them blank if you don't use them; story points then use customfield_10016.</p>
         {tf('project', 'Project key for new issues', h.project || '')}{tf('issue_type', 'Issue type for new issues', 'Task')}</> : tf('project', 'Where new issues go', h.project || '')}</div>
     </details>
+    {p.fields.includes('field_map') ? <FieldMap map={p.field_map ?? []} locked={locked} dirty={dirty} /> : null}
     {jira ? <><h5>Sprints for the Calendar</h5>
       <p className="hint">The Jira board each team's sprints and completed story points come from, by its number (in the board's address, rapidView=12 or boards/12). The board must be in an allowed project. Planned SP stay manual.</p>
       {p.boards?.length ? <div className="icard-f">{p.boards.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ib={t.team_id} inputMode="numeric" defaultValue={t.board_id} placeholder="No board" autoComplete="off" disabled={locked} /></label></div>)}</div>

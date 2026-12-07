@@ -2,7 +2,8 @@
 // and what can be done to the open one), Save / Save as new / Discard once it's edited, then Columns, Filter and Group.
 // The active filters show as removable chips under the toolbar (GridViewChips). Views only change what the Grid shows.
 import { useState, type ReactNode } from 'react';
-import { DEFAULT_ID, DUES, filtCount, FLAGS, GCOL, GCOLS, GROUPS } from '../model/gridCols';
+import { allCols, DEFAULT_ID, DUES, filtCount, FLAGS, gcol, GROUPS } from '../model/gridCols';
+import { openFields } from './CustomFields';
 import { STATUSES, TYPES_F } from '../model/gridView';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { usePlan, useStore, useView } from '../state/hooks';
@@ -37,19 +38,20 @@ function ViewMenu({ g, ask }: { g: GridViewNow; ask: (a: Ask) => void }) {
 }
 
 function Columns({ V }: { V: GridView }) {
-  const shown = new Set(V.cols.map(c => c.k)), rest = GCOLS.filter(c => !shown.has(c.k));
+  const { S } = usePlan(), shown = new Set(V.cols.map(c => c.k)), rest = allCols(S).filter(c => !shown.has(c.k));
   const toggle = (k: string, on: boolean) => editGridView(v => { if (on) v.cols.push({ k }); else { v.cols = v.cols.filter(c => c.k !== k); v.sort = v.sort.filter(s => s.k !== k) } });
   const move = (i: number, d: number) => editGridView(v => { const j = i + d; if (j < 1 || j >= v.cols.length) return; [v.cols[i], v.cols[j]] = [v.cols[j]!, v.cols[i]!] });
-  const row = (k: string, on: boolean, i: number) => <div className="gvc-r" key={k}>
-    <CheckRow cls="fo" data-gvc={k} checked={on} disabled={k === 'name'} onChange={o => toggle(k, o)} inner={<span className="fl1">{GCOL[k]!.l}</span>} />
-    {on && k !== 'name' ? <><IconButton icon="arrow-up" className="sm" label={`Move ${GCOL[k]!.l} left`} disabled={i <= 1} onClick={() => move(i, -1)} /><IconButton icon="arrow-down" className="sm" label={`Move ${GCOL[k]!.l} right`} disabled={i >= V.cols.length - 1} onClick={() => move(i, 1)} /></> : null}
-  </div>;
+  // A view may still name a custom field since removed: it has no row.
+  const row = (k: string, on: boolean, i: number) => { const l = gcol(S, k)?.l; return l === undefined ? null : <div className="gvc-r" key={k}>
+    <CheckRow cls="fo" data-gvc={k} checked={on} disabled={k === 'name'} onChange={o => toggle(k, o)} inner={<span className="fl1">{l}</span>} />
+    {on && k !== 'name' ? <><IconButton icon="arrow-up" className="sm" label={`Move ${l} left`} disabled={i <= 1} onClick={() => move(i, -1)} /><IconButton icon="arrow-down" className="sm" label={`Move ${l} right`} disabled={i >= V.cols.length - 1} onClick={() => move(i, 1)} /></> : null}
+  </div> };
   return <Pop id="gvc" className="menu fl" label="Columns" trigger={<Tip tip="Columns: choose and order the Grid's columns"><button className="btn quiet" id="gvc-btn" aria-haspopup="true"><Ico n="list-checks" /><span className="tbl">Columns</span><Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Columns shown, in order</p>
     {V.cols.map((c, i) => row(c.k, true, i))}
     {rest.length ? <><p className="fh">Hidden</p>{rest.map(c => row(c.k, false, -1))}</> : null}
     <p className="fn">Name always shows first. Drag a column header to move it, or its right edge to resize it.</p>
-    <div className="fq"><button className="btn sm" id="gvc-reset" disabled={!V.cols.some(c => c.w)} onClick={() => editGridView(v => { v.cols = v.cols.map(c => ({ k: c.k })) })}>Reset widths</button></div>
+    <div className="fq"><button className="btn sm" id="gvc-reset" disabled={!V.cols.some(c => c.w)} onClick={() => editGridView(v => { v.cols = v.cols.map(c => ({ k: c.k })) })}>Reset widths</button><button className="btn sm" id="gvc-fields" onClick={openFields}><Ico n="plus" />Custom fields…</button></div>
   </Pop>;
 }
 

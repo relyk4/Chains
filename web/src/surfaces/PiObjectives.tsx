@@ -1,53 +1,48 @@
-// PI objectives (#331), under the PI on the Team tab: the team's objectives with their business value (BV), the
-// predictability score, and the live fist-of-five confidence vote. Clicking an objective opens its details: the PM and
-// admins edit it there (and enter the actual BV at the PI's end); everyone opens its linked plan items.
+// PI objectives (#331): the team's objectives with their business value (BV), the live fist-of-five confidence vote and
+// the objective's details, used by the PI objectives page (#357, ObjectivesPage.tsx); and the one-line summary under the
+// PI on the Calendar's Team tab, which links there. Clicking an objective opens its details: the PM and admins edit it
+// there (and enter the actual BV at the PI's end); everyone opens its linked plan items.
 import { useEffect, useState } from 'react';
 import { BV_MAX, BV_MIN } from '../../../shared/objectives';
 import { compute } from '../model/compute';
-import { norm } from '../model/core';
+import { norm, pl } from '../model/core';
 import { db } from '../state/api';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
-import { addObjective, castVote, deleteObjective, editObjective, piSection, setVoteOpen, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
+import { addObjective, castVote, deleteObjective, editObjective, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
 import { openPlan, setView, store, toast } from '../state/store';
 import { IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Info } from '../ui/Info';
 import { Arm } from './edparts';
 
 const FIST = [1, 2, 3, 4, 5] as const;
 const FIST_SAY = ['No confidence', 'Low', 'Some', 'High', 'Very high'];
 
-/** Open a linked item in its plan, leaving the Calendar. */
+/** Open a linked item in its plan, leaving the PI objectives page. */
 function openItem(l: ItemLink) {
-  if (store.get().cur?.id === l.plan) { setView({ calendar: false }); go(l.item); return }
+  if (store.get().cur?.id === l.plan) { setView({ calendar: false, pio: false }); go(l.item); return }
   void openPlan(l.plan).then(ok => { if (ok) go(l.item) });
 }
 
-export function PiObjectives({ pi, name }: { pi: number; name: string }) {
-  const sec = piSection.use(), [open, setOpen] = useState<number | 'new' | null>(null);
+/** "80%", or "–" before any actual BV is in. */
+export const predPct = (s: PiSection) => (s.predictability.pct === null ? '–' : s.predictability.pct + '%');
+
+/** Under the PI on the Team tab: one line of how its objectives stand, and the way to the page. */
+export function PiSummary({ pi, team }: { pi: number; team: number }) {
+  const sec = piSection.use();
   useEffect(() => watchObjectives(pi), [pi]);
-  const s = sec?.pi_id === pi ? sec : null;
-  const obj = typeof open === 'number' ? s?.objectives.find(o => o.id === open) : undefined;
-  return <section className="pio" id="pio" aria-labelledby="pio-h">
-    <div className="pio-head">
-      <h3 id="pio-h">{`Objectives · ${name}`}</h3>
-      {s ? <span className="pio-pred" id="pio-pred">{`Predictability${s.objectives.some(o => o.actual_bv === null) ? ' so far' : ''}: ${s.predictability.pct === null ? '–' : s.predictability.pct + '%'}`}
-        <span className="muted">{` · ${s.predictability.actual} of ${s.predictability.planned} BV`}</span></span> : null}
-      <span className="grow"></span>
-      {s?.can_edit ? <button className="btn sm" id="pio-add" onClick={() => setOpen('new')}><Ico n="plus" />Add objective</button> : null}
-    </div>
-    {!s ? <p className="muted">Loading objectives…</p> : <div className="pio-body">
-      <ObjectiveList s={s} onOpen={setOpen} />
-      <VotePanel s={s} />
-    </div>}
-    {s && open !== null && (open === 'new' || obj) ? <ObjectiveDialog key={open} pi={pi} s={s} o={obj ?? null} onClose={() => setOpen(null)} /> : null}
-  </section>;
+  const s = sec?.pi_id === pi ? sec : null, v = s?.vote;
+  const line = !s || !v ? 'Loading objectives…' : s.objectives.length
+    ? `${pl(s.objectives.length, 'objective')} · Predictability ${predPct(s)} · ${v.count ? `Confidence ${v.average} from ${pl(v.count, 'vote')}` : 'No confidence votes yet'}`
+    : 'No objectives for this PI yet';
+  return <p className="pio-sum" id="pio-sum"><Ico n="flag" /><span id="pio-sum-t">{line}</span>
+    <button className="btn sm" id="pio-go" onClick={() => showObjectives({ team, pi })}>Open PI objectives<Ico n="chev-right" /></button></p>;
 }
 
-function ObjectiveList({ s, onOpen }: { s: PiSection; onOpen: (id: number) => void }) {
-  if (!s.objectives.length) return <p className="hint pio-none">{s.can_edit ? 'No objectives yet. Add the team\'s committed and stretch objectives for this PI.' : 'No objectives for this PI yet.'}</p>;
+export function ObjectiveList({ s, onOpen }: { s: PiSection; onOpen: (id: number) => void }) {
   return <div className="pio-scroll"><table className="pio-t" id="pio-list" aria-label="Objectives">
     <thead><tr><th scope="col">Objective</th><th scope="col">Type</th><th scope="col" className="num">Planned BV</th><th scope="col" className="num">Actual BV</th><th scope="col" className="num">Items</th></tr></thead>
     <tbody>{s.objectives.map(o => <tr key={o.id} data-obj={o.id}>
@@ -60,14 +55,17 @@ function ObjectiveList({ s, onOpen }: { s: PiSection; onOpen: (id: number) => vo
   </table></div>;
 }
 
-/** The fist-of-five: your vote (and, at 1 or 2, why), the average and the spread; the PM closes it and reads the whys. */
-function VotePanel({ s }: { s: PiSection }) {
+/** The fist-of-five, in its own card: your vote (and, at 1 or 2, why), the average and the spread; the PM closes it
+ * and reads the whys. */
+export function VotePanel({ s }: { s: PiSection }) {
   const v = s.vote, [reason, setReason] = useState(v.mine?.reason ?? ''), [was, setWas] = useState(v.mine?.reason ?? null);
   if ((v.mine?.reason ?? null) !== was) { setWas(v.mine?.reason ?? null); setReason(v.mine?.reason ?? '') }
   const fail = (e: Error) => toast('Couldn\'t save your vote: ' + e.message);
   const max = Math.max(1, ...v.counts);
-  return <div className="pio-vote" id="pio-vote" role="group" aria-labelledby="pio-vh">
-    <div className="pio-head"><h4 id="pio-vh">Confidence vote</h4><span className={'chip' + (v.open ? ' pio-live' : '')} id="pio-vstate">{v.open ? 'Open' : 'Closed'}</span>
+  return <section className="pio-card pio-vote" id="pio-vote" aria-labelledby="pio-vh">
+    <div className="pio-head"><h3 id="pio-vh">Confidence vote</h3>
+      <Info id="pio-vinfo" label="About the confidence vote"><p className="cal-info-t">At the end of PI planning, everyone on the team shows how confident they are (1 to 5) that the team will meet these PI objectives. A low average, or any 1s and 2s, means the plan needs another look before you commit.</p></Info>
+      <span className={'chip' + (v.open ? ' pio-live' : '')} id="pio-vstate">{v.open ? 'Open' : 'Closed'}</span>
       <span className="grow"></span>
       {s.can_edit ? <button className="btn sm" id="pio-close" onClick={() => setVoteOpen(s.pi_id, !v.open).catch((e: Error) => toast('Couldn\'t change the vote: ' + e.message))}>{v.open ? 'Close vote' : 'Reopen vote'}</button> : null}
     </div>
@@ -88,7 +86,7 @@ function VotePanel({ s }: { s: PiSection }) {
     {s.can_edit && v.reasons.length ? <ul className="pio-reasons" id="pio-reasons" aria-label="Why some voted low">
       {v.reasons.map(r => <li key={r.person_id}><b>{`${r.name} · ${r.value}`}</b>{r.reason}</li>)}
     </ul> : null}
-  </div>;
+  </section>;
 }
 
 interface PlanItem { id: string; label: string }
@@ -101,7 +99,7 @@ function planItems(data: unknown): PlanItem[] {
 }
 
 /** An objective's details: read by everyone, edited by the PM and admins. */
-function ObjectiveDialog({ pi, s, o, onClose }: { pi: number; s: PiSection; o: Objective | null; onClose: () => void }) {
+export function ObjectiveDialog({ pi, s, o, onClose }: { pi: number; s: PiSection; o: Objective | null; onClose: () => void }) {
   const edit = s.can_edit, plans = useStore(st => st.plans);
   const [title, setTitle] = useState(o?.title ?? ''), [stretch, setStretch] = useState(o?.stretch ?? false);
   const [planned, setPlanned] = useState(String(o?.planned_bv ?? '')), [actual, setActual] = useState(o?.actual_bv === null || !o ? '' : String(o.actual_bv));

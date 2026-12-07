@@ -86,6 +86,29 @@ can type in.
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Custom fields
+
+A plan can add its own fields to every item, such as *Acceptance criteria* or
+*Risk level*. Each has a name and a type: text, number, date, or a choice from
+a list you set.
+
+- Add, rename, retype or remove them under the editor's *Custom fields*
+  section (*Add fields…* or *Edit fields…*), or from the Grid's *Columns* menu
+  (*Custom fields…*). Changing a field's type clears the values that no longer
+  fit; removing a field removes its values. Undo brings either back.
+- Each item's values are in the editor under *Custom fields*. In the Grid each
+  field is a column you can type in, sort by and hide; Default shows them after
+  the built-in columns, and saved Grid views keep the ones you pick. The
+  Grid's text filter also searches them.
+- The CSV and Jira CSV downloads have one column per field, under its name;
+  the plan JSON keeps them. *Import* into this plan fills a field from a column
+  with its name (or Jira's *Custom field (name)*).
+- Live sync with Jira fills the fields an admin maps on the Jira card's
+  *Custom fields* (an *Acceptance criteria* mapping is one click), making them
+  in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
+  description fills the item's notes. Neither ever replaces text you wrote in
+  the plan, and a choice field's choices only grow.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps
@@ -139,6 +162,7 @@ pick the file. The app recognises a Jira export and fills in the column choices:
 | Sprint | sprint (the last one, if an issue was carried over) |
 | Issue key | ticket key |
 | Description | notes |
+| a column named like one of the plan's custom fields, or *Custom field (name)* | that custom field |
 
 Into a new plan, issues with no epic go in a new feature (*Ungrouped* unless
 you name it) and epics with no parent in a new objective (named after the
@@ -224,7 +248,11 @@ Jira can't hold some of the plan. Those parts are written as follows:
 ## PI objectives
 
 With the *PI objectives* module on (Settings > Modules; it needs the Calendar),
-the Calendar's Team tab shows the PI's **objectives** under the plan table.
+*PI objectives* in the sidebar opens the team's **objectives** for a PI. Pick
+the PI at the top (it starts at the current one); an admin also picks the
+team. Under each PI, the Calendar's Team tab shows a one-line summary (how
+many objectives, predictability, the vote's average) with *Open PI
+objectives*, which opens the page at that PI.
 The team's PM or an admin adds them with *Add objective*: a title, *Committed*
 or *Stretch*, a planned business value (BV) from 1 to 10, and plan items
 linked from any plan. Click an objective to see its details; click a linked
@@ -233,7 +261,9 @@ objective's actual BV, and **Predictability** shows the actual BV of all
 objectives as a share of the planned BV of the committed ones. Stretch
 objectives add to the actual BV only, so a team can score over 100%.
 
-Beside them is the team's **confidence vote**, a fist of five. Everyone on the
+Beside them, in its own card (under them on a narrow window), is the team's
+**confidence vote**, a fist of five; the (i) beside its title says what it's
+for. At the end of PI planning, everyone on the
 team picks 1 (no confidence) to 5 (very high) and can change it while the vote
 is open; picking your vote again takes it back. The average and how many chose
 each value update live for everyone. If you vote 1 or 2 you're asked what

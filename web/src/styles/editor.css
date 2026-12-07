@@ -54,3 +54,11 @@
 .qe .panel-hd h2{flex:1}
 .qe .field{margin-top:var(--s3)}
 .qe .hint{margin:var(--s3) 0 0}
+/* Custom fields (#360): the dialog's rows, name and type side by side with Remove, a select field's choices under them. */
+.dlg.cf-dlg{width:min(calc(var(--s6) * 26),100%)}
+.cf-dlg form{display:flex;flex-direction:column;gap:var(--s3)}
+.cf-dlg .hint{margin:0}
+.cf-rows{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+.cf-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;align-items:end;gap:var(--s2) var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
+.cf-row .cf-opts{grid-column:1/-1}
+@media (max-width:560px){.cf-row{grid-template-columns:minmax(0,1fr) auto}.cf-row>.field:nth-child(2){grid-column:1/-1;grid-row:2}}

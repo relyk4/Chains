@@ -1,9 +1,10 @@
-// PI objectives (#331): the PI the Team tab shows, its objectives and its confidence vote. Live like Scrum poker
+// PI objectives (#331): the PI the PI objectives page (#357) or the Team tab's summary shows, its objectives and its
+// confidence vote. Live like Scrum poker
 // (decision 92): while a PI is shown the page asks GET /api/objectives?pi=N&rev=R every second and gets the section
 // only when it changed. Nothing polls while the tab is hidden. Who may change what comes from the server.
 import { api, ApiError } from './api';
 import { cell } from './cell';
-import { toast } from './store';
+import { setView, toast } from './store';
 import { people } from './team';
 
 /** A linked plan item; plan_name and name are null when the plan or the item is gone. */
@@ -19,6 +20,15 @@ export interface PiSection {
 export interface ObjectiveFields { title?: string; stretch?: boolean; planned_bv?: number; actual_bv?: number | null; items?: { plan: string; item: string }[] }
 
 export const piSection = cell<PiSection | null>(null);
+
+/** The PI objectives page's team and PI (#357); null: your team (an admin's first), its current PI. */
+export const objPick = cell<{ team: number | null; pi: number | null }>({ team: null, pi: null });
+
+/** The PI objectives page in the main area; at a team and PI when given (the Team tab's link), else where it was. */
+export function showObjectives(at?: { team: number; pi: number }) {
+  if (at) objPick.set(at);
+  setView({ pio: true, calendar: false, poker: false, retro: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+}
 
 const POLL_MS = 1000;
 let watched: number | null = null, timer: ReturnType<typeof setTimeout> | undefined, asked = 0, failing = false;
