@@ -19,11 +19,16 @@ export class PtGrid {
   /** Indices, ascending, of every point within rx across and ry up or down of x, y (and some a little further). */
   near(x: number, y: number, rx: number, ry: number): number[] {
     const i0 = Math.floor((x - rx) / this.cw), i1 = Math.floor((x + rx) / this.cw), j0 = Math.floor((y - ry) / this.ch), j1 = Math.floor((y + ry) / this.ch);
-    let out: number[] = [], parts = 0;
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const c = this.cells.get(this.key(i, j)); if (!c) continue;
-      out = parts++ ? out.concat(c) : c;
+    const ls: number[][] = [];
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = this.cells.get(this.key(i, j)); if (c) ls.push(c) }
+    if (ls.length < 2) return ls[0] ?? [];
+    // Each cell's list is ascending already: merge them, taking the smallest head each time.
+    const at = ls.map(() => 0), out: number[] = [];
+    for (;;) {
+      let b = -1;
+      for (let k = 0; k < ls.length; k++) if (at[k]! < ls[k]!.length && (b < 0 || ls[k]![at[k]!]! < ls[b]![at[b]!]!)) b = k;
+      if (b < 0) return out;
+      out.push(ls[b]![at[b]!++]!);
     }
-    return parts > 1 ? out.sort((a, b) => a - b) : out;
   }
 }

@@ -280,8 +280,9 @@ function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, i
       const ovl = (dx: number, dy: number, hw: number, hh: number) => Math.max(0, hw - Math.abs(dx)) * Math.max(0, hh - Math.abs(dy)) / 100;
       const hit = (x: number, y: number) => {
         let s = 0;
-        for (const k of TG.near(x, y, (tw + w) / 2 + 3, TH)) { const t = tgs[k]!; if (t[3] !== li) s += ovl(t[0]! - x, t[1]! - y, (t[2]! + w) / 2 + 3, TH) }
-        for (const k of TP.near(x, y, w / 2 + 9, TH / 2 + 5)) { const [px, py, a] = tips[k]!; s += (a ? 6 : 1) * ovl(px! - x, py! - y, w / 2 + (a ? 9 : 3), TH / 2 + (a ? 5 : 0)) }
+        // The reach is padded by 1 so rounding at a cell's edge can't drop a point; ovl() gives 0 past the real reach.
+        for (const k of TG.near(x, y, (tw + w) / 2 + 4, TH + 1)) { const t = tgs[k]!; if (t[3] !== li) s += ovl(t[0]! - x, t[1]! - y, (t[2]! + w) / 2 + 3, TH) }
+        for (const k of TP.near(x, y, w / 2 + 10, TH / 2 + 6)) { const [px, py, a] = tips[k]!; s += (a ? 6 : 1) * ovl(px! - x, py! - y, w / 2 + (a ? 9 : 3), TH / 2 + (a ? 5 : 0)) }
         return s;
       };
       tg = p => { const [x0, y] = tagAt(p, w, RH, kinds, free, hit); return [Math.max(w / 2 + 3 - X0, x0), y] };

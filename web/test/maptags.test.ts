@@ -47,25 +47,40 @@ Object.assign(G, Object.fromEntries(Object.entries({
 }).filter(([k]) => stubs.includes(k))));
 afterAll(() => { for (const k of stubs) delete G[k] });
 
-/** The sample plan copied k times over, each copy with its own ids: about k × 43 items in the same steps. */
+/** The sample plan copied k times over: about k × 43 items in the same steps. Every id is fixed (copy and place), so
+ * the plan, and the map drawn from it, is the same on every run. */
 function synth(k: number): Plan {
-  const base = sample(), ids = base.items.map(i => i.id), items = [];
-  for (let c = 0; c < k; c++) {
-    let s = JSON.stringify(base.items);
-    for (const id of ids) s = s.split(`"${id}"`).join(`"${c ? id.slice(0, 50) + 'c' + c : id}"`);
-    items.push(...JSON.parse(s));
-  }
-  return norm({ ...base, items })!;
+  const base = sample(), ids = [...base.items.map(i => i.id), ...base.releases.map(r => r.id)], items = [];
+  const fix = (s: string, c: number) => { ids.forEach((id, n) => { s = s.split(`"${id}"`).join(`"c${c}i${n}"`) }); return s };
+  for (let c = 0; c < k; c++) items.push(...JSON.parse(fix(JSON.stringify(base.items), c)));
+  return norm({ ...base, items, releases: JSON.parse(fix(JSON.stringify(base.releases), 0)) })!;
+}
+const V0 = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, prioRows: false, linesOn: true, tagsOn: true, mapZ: 1 };
+const SZ = { gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null } };
+async function stage(S: Plan) {
+  const { mapStage } = await import('../src/surfaces/mapLayout');
+  const { C } = recalc(S, { ...V0, view: 'map', relHide: null, relPage: null } satisfies ViewCtx);
+  const t = performance.now(), st = mapStage(S, C, V0, SZ, 1400, 0, new Map());
+  return { C, st, ms: performance.now() - t };
 }
 
-test('routing and tag placement on 1000 items stay well under the seconds they took (#319)', async () => {
-  const { mapStage } = await import('../src/surfaces/mapLayout');
-  const S = synth(23), v = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, prioRows: false, linesOn: true, tagsOn: true, mapZ: 1 };
-  const { C } = recalc(S, { ...v, view: 'map', relHide: null, relPage: null } satisfies ViewCtx);
-  const sz = { gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null } };
-  const t = performance.now(), st = mapStage(S, C, v, sz, 1400, 0, new Map()), ms = performance.now() - t;
-  expect(S.items.length).toBeGreaterThan(950);
-  expect(st.dl.lines.length).toBeGreaterThan(800);
-  // Before the grid it took 4.7 s to 10 s here; now about 0.3 s.
-  expect(ms).toBeLessThan(3000);
+// Decision 9 freezes the lines' shapes; this pins them and the tags' places, so no change moves either quietly.
+test('routes and tag places on a 4× sample stay where they are', async () => {
+  const { C, st } = await stage(synth(4)), round = (n: number) => Math.round(n * 100) / 100;
+  const tags = new Map((st.dl.T as { props: { 'data-li': number; style: { left: number; top: number } } }[]).map(e => [e.props['data-li'], e.props.style]));
+  const out = st.dl.lines.map(g => {
+    const t = tags.get(g.i);
+    return `${C.lbl[g.l.id]}>${C.lbl[g.n.id]} ${g.R.p.map(p => p.map(round).join(',')).join(' ')}${t ? ` tag ${round(t.left)},${round(t.top)}` : ''}`;
+  });
+  expect(out.length).toBeGreaterThan(100);
+  expect(out).toMatchSnapshot();
+});
+
+test('routing and tag placement on 1500 items take seconds, not tens of seconds (#319)', async () => {
+  // About 1.3 s now; before the grid about 25 s (10 s at 1000 items, 50 s at 2000). The bound leaves room for a busy
+  // machine and still fails the old code by a wide margin.
+  const S = synth(35), { st, ms } = await stage(S);
+  expect(S.items.length).toBeGreaterThan(1450);
+  expect(st.dl.lines.length).toBeGreaterThan(1200);
+  expect(ms).toBeLessThan(8000);
 });
