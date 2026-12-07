@@ -3,7 +3,8 @@
 // plan, the computed results and the view state it needs. test/golden.test.ts checks them against core.js.
 import { dn, fd, days } from './core';
 import { today } from '../../../shared/dates';
-import type { Computed, DateFlags, Flt, HeadRow, Item, Link, Plan, RelStat, Row, ViewCtx } from './types';
+import { ownerOf } from './ownerout';
+import type { Computed, DateFlags, Flt, HeadRow, Item, Link, Plan, RelStat, Row, ViewCtx, Who } from './types';
 
 type Base = Omit<Computed, 'rel' | 'fs' | 'hr' | 'T' | 'df' | 'endOf' | 'lateUp'>;
 
@@ -150,16 +151,42 @@ export function viewCalc(S: Plan, base: Computed, v: ViewCtx): Recalced {
 }
 
 export const FST: [string, string][] = [['ready', 'Ready to start'], ['waiting', 'To do, waiting on a link'], ['doing', 'In progress'], ['blocked', 'Blocked'], ['done', 'Done']];
-export const fltOn = (flt: Flt, ooOn = false) => flt.hide.length > 0 || !!flt.owner && ooOn;
-/** The ids the status filter shows, or null with it off. The open item and the open release's work always show. */
-function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' | 'oo' | 'ooOn'>): Set<string> | null {
- if (!fltOn(v.flt, v.ooOn)) return null;
- const s = new Set<string>(), h = new Set(v.flt.hide), hd = h.has('done'), sel = v.sel;
+/** How many parts of the filter apply: each hidden state, Owner out, the owners, the teams and My work (#333). Teams
+ * and the signed-in My work need People & teams (who). */
+export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
+ return flt.hide.length + (flt.owner && ooOn ? 1 : 0) + (flt.owners?.length ? 1 : 0) + (flt.teams?.length && who ? 1 : 0) + (mineOn(flt, who) ? 1 : 0);
+}
+export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
+const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
+/** Is this item the viewer's for My work: owned by the signed-in person, or by the owner text picked without one? */
+/** Owner text as the Owner filter and My work compare it: trimmed, in any case. */
+export const ownKey = (o: string) => o.trim().toLowerCase();
+export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
+ return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : ownKey(it.owner) === ownKey(mine);
+}
+/** My work (#333): the viewer's tasks, milestones and externals, and what they wait on: their predecessors, with a
+ * feature or objective as a predecessor standing for its tasks. */
+export function mineSet(C: Computed, mine: true | string, who: Who | null): Set<string> {
+ const s = new Set<string>();
+ for (const n of [...C.order, ...C.mss, ...C.exts]) if (isMine(n, mine, who)) {
+  s.add(n.id);
+  for (const l of C.links(n)) { const p = C.map[l.id]; if (!p) continue; if (p.type === 'feat' || p.type === 'obj') for (const t of tasksUnder(C, p)) s.add(t.id); else s.add(p.id) }
+ }
+ return s;
+}
+/** The ids the filter shows, or null with it off. The open item and the open release's work always show. */
+function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' | 'oo' | 'ooOn' | 'who'>): Set<string> | null {
+ const who = v.who ?? null, f = v.flt;
+ if (!fltOn(f, v.ooOn, who)) return null;
+ const s = new Set<string>(), h = new Set(f.hide), hd = h.has('done'), sel = v.sel;
  const rx = v.selRel ? C.rel.find(x => x.r.id === v.selRel) : undefined;
  // "Owner out" (#200) keeps only the tasks whose owner is out.
- const oo = v.flt.owner && v.ooOn ? v.oo ?? new Map<string, string>() : null;
- for (const t of C.order) if (!h.has(C.eff[t.id]!) && (!oo || oo.has(t.id)) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
- for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) || n.id === sel) s.add(n.id);
+ const oo = f.owner && v.ooOn ? v.oo ?? new Map<string, string>() : null;
+ const ow = f.owners?.length ? new Set(f.owners.map(ownKey)) : null, tm = f.teams?.length && who ? new Set(f.teams) : null;
+ const mn = f.mine !== undefined && mineOn(f, who) ? mineSet(C, f.mine, who) : null;
+ const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id));
+ for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
+ for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) || n.id === sel) s.add(n.id);
  // A group stays visible while any task or placed milestone/external under it is.
  const anyIn = (it: Item) => placedIn(C, it).some(n => s.has(n.id));
  for (const f of S.items) if (f.type === 'feat') { const ts = tasksUnder(C, f); if (!ts.length || f.id === sel || ts.some(t => s.has(t.id)) || anyIn(f)) s.add(f.id) }

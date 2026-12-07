@@ -824,6 +824,10 @@ try {
     G.$('#flt [data-fs=owner]').click(); await settle();
     ok(!G.$('.lr[data-id=t2]:not(.dim)') && G.$('.lr[data-id=t1]:not(.dim)'), 'the filter\'s Owner out leaves only that task');
     G.$('#flt [data-fs=owner]').click(); await settle();
+    G.$('#flt [data-fw=mine]').click(); await settle();
+    ok(!G.$('.lr[data-id=t2]:not(.dim)') && G.$('.lr[data-id=t1]:not(.dim)') && G.$('#fltsum').textContent.includes('\'s work'), 'My work leaves the signed-in person\'s task: ' + G.$('#fltsum').textContent);
+    G.$('#flt [data-fw=mine]').click(); await settle();
+    ok(G.$('#flt [data-ft]') && !G.$('#flt-mine'), 'signed in, the filter lists teams and My work needs no pick');
     G.d.dispatchEvent(new G.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
     G.$('#more-btn').click(); await settle(); G.$('#more [data-m=plan]').click(); await settle();
     G.$('#c-oo').click(); await saved();

@@ -31,7 +31,8 @@ export interface Geo {
   W: number; LW: number; LW0: number; X0: number; CW: number; CW0: number; w0: number[]; ex: number[]; cu: (x: number) => number; cx: (u: number) => number;
   H: number; N: number; HH: number; vs: number[]; RH: number; pt: Record<string, PtGeo>; lines: GeoLine[]; TB: number; TBH: number; tx: number; gw: number;
 }
-interface MapLine { l: Link; n: Item; m: Item; r: number; vis: boolean; t: { a: Port; b: Port; ln: Record<string, number>; R?: Route }; draw?: GeoLine['draw']; R?: Route; pa?: string; pts?: Pt[] }
+/** t: the index of its route in the stage's RT (lines between the same rows, steps and type share one). */
+interface MapLine { l: Link; n: Item; m: Item; r: number; vis: boolean; t: number; draw?: GeoLine['draw']; R?: Route; pa?: string; pts?: Pt[] }
 /** Links left undrawn because an end is inside a collapsed row (#240), by that row's index: link key → the other end's label. */
 type HidLinks = Record<number, { out: Map<string, string>; in: Map<string, string> }>;
 
@@ -220,7 +221,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
 }
 
 /** Which links show and their routes (decision 9: the shapes are frozen). */
-function mapLinks({ C, v, zf, map, rows, RH, P, D, NC, bx, bL, bR, bc, gap, step, cy, F, FV, PM, SC, rx, ri }: Base) {
+function mapLinks({ C, v, zf, map, rows, RH, P, D, bx, bL, bR, bc, gap, step, cy, F, FV, PM, SC, rx, ri }: Base) {
   const anc = (id: string) => { if (id in ri) return ri[id]!; const n = map[id]; if (!n) return -1; if (n.type === 'ms' && (PM || inTop(n))) return ri.__ms ?? -1; if (n.type === 'ext' && (PM || inTop(n))) return ri.__ext ?? -1; let p = map[n.parent!]; while (p && !(p.id in ri)) p = map[p.parent!]; return p ? ri[p.id]! : -1 };
   // A port is where a line attaches.
   const port = (id: string, side: string, row: number, tgt: boolean): Port => {
@@ -231,7 +232,7 @@ function mapLinks({ C, v, zf, map, rows, RH, P, D, NC, bx, bL, bR, bc, gap, step
     const s = step(id), g = gap(bc[s]! - (side === 'S' ? 1 : 0)), m = g[1] - g[0];
     return side === 'S' ? { ...o, x: bL(s), d: tgt ? 1 : -1, m } : { ...o, x: bR(s), d: tgt ? -1 : 1, m };
   };
-  const ls: MapLine[] = [], seen: Record<string, MapLine> = {}, rts: Record<string, MapLine['t']> = {}, hid: HidLinks = {};
+  const ls: MapLine[] = [], seen: Record<string, MapLine> = {}, rti: Record<string, number> = {}, RT: { a: Port; b: Port }[] = [], hid: HidLinks = {};
   const hide = (row: number, d: 'out' | 'in', k: string, other: string) => (hid[row] ??= { out: new Map(), in: new Map() })[d].set(k, C.lbl[other]!);
   const inF = (id: string) => !F || F.has(id) || (map[id]?.type === 'feat' && tasksUnder(C, map[id]).some(t => F.has(t.id)));
   const hasT = (s: Set<string>, id: string) => s.has(id) || (map[id]?.type === 'feat' && tasksUnder(C, map[id]).some(t => s.has(t.id)));
@@ -248,22 +249,32 @@ function mapLinks({ C, v, zf, map, rows, RH, P, D, NC, bx, bL, bR, bc, gap, step
       // #240: a link with an end inside a collapsed row isn't drawn, unless it's on the selected item's chain; the row counts it.
       if (!vis && !r) { const lk = l.id + '>' + m.id; if (!(l.id in ri)) hide(ra, 'out', lk, m.id); if (!(m.id in ri)) hide(rb, 'in', lk, l.id); continue }
       if (k in seen) { const o = seen[k]!; if (r > o.r || (r === o.r && vis && !o.vis)) Object.assign(o, { l, n, m, r, vis }); continue }
-      const t = rts[k0] ??= { a: port(l.id, l.type[0]!, ra, false), b: port(m.id, l.type[1]!, rb, true), ln: {} };
+      const t = rti[k0] ??= RT.push({ a: port(l.id, l.type[0]!, ra, false), b: port(m.id, l.type[1]!, rb, true) }) - 1;
       ls.push(seen[k] = { l, n, m, r, vis, t });
     }
   }
-  {
-    const RT = Object.values(rts) as RouteTask[]; fanOut(RT, zf, D);
-    laneOut(RT, t => { t.R = route(t.a, t.b, t.ln, RH, {}, RH) }, Math.max(3, 5 * zf), x => { let b: number[] = [], bd = Infinity; for (let j = 0; j <= NC; j++) { const [l, h] = gap(j), d = x < l ? l - x : x > h ? x - h : 0; if (d < bd) { bd = d; b = [l + 3, h - 3, h - l - 2 * P] } } return b }, y => { const g = Math.round(y / RH) * RH, m = 7 * zf - 2; return [g - m, g + m] });
-  }
-  for (const o of ls) { const { a, b, ln } = o.t; o.draw = nz => { const z: Record<string, number> = {}; for (const q in nz || {}) z[q] = (nz as Record<string, number>)[q]! * zf; const R = route(a, b, ln, RH, z, RH); return [R, ...poly(R.p)] }; [o.R, o.pa, o.pts] = o.draw(o.l.nudge) }
-  return { ls, lhid, inF, hid };
+  return { ls, lhid, inF, hid, RT };
+}
+type Links = ReturnType<typeof mapLinks>;
+
+/** Everything routing reads, as one string: the same key routes every line the same way. Selecting an item changes
+ * the lines' looks but seldom their routes, so the map keeps the routes it has for the key (#325). */
+const routeKey = ({ zf, D, RH, P, NC, gap }: Base, RT: Links['RT']) => JSON.stringify([zf, D, RH, P, Array.from({ length: NC + 1 }, (_, j) => gap(j)), RT]);
+/** Fans out the lines' ends and lays the routes into lanes, on copies of the route ends: the costliest part. */
+export function mapRoutes({ K: { zf, D, RH, P, NC, gap }, lk: { RT: RT0 } }: MapPre): RouteTask[] {
+  const RT = RT0.map(t => ({ a: { ...t.a }, b: { ...t.b }, ln: {} }) as RouteTask); fanOut(RT, zf, D);
+  laneOut(RT, t => { t.R = route(t.a, t.b, t.ln, RH, {}, RH) }, Math.max(3, 5 * zf), x => { let b: number[] = [], bd = Infinity; for (let j = 0; j <= NC; j++) { const [l, h] = gap(j), d = x < l ? l - x : x > h ? x - h : 0; if (d < bd) { bd = d; b = [l + 3, h - 3, h - l - 2 * P] } } return b }, y => { const g = Math.round(y / RH) * RH, m = 7 * zf - 2; return [g - m, g + m] });
+  return RT;
+}
+/** Each line's path along its route, with its nudge. */
+function bindRoutes({ zf, RH }: Base, { ls }: Links, RT: RouteTask[]) {
+  for (const o of ls) { const { a, b, ln } = RT[o.t]!; o.draw = nz => { const z: Record<string, number> = {}; for (const q in nz || {}) z[q] = (nz as Record<string, number>)[q]! * zf; const R = route(a, b, ln, RH, z, RH); return [R, ...poly(R.p)] }; [o.R, o.pa, o.pts] = o.draw(o.l.nudge) }
 }
 
 /** The link paths, their tags and the nudge handles; uc lists the lines on the critical path, for layoutMap(). Tags
  * are placed in order, each away from those placed before it and from line ends; the grids TG and TP hold both, so
  * hit() looks only at what is near. */
-function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, inF }: ReturnType<typeof mapLinks>) {
+function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, inF }: Links) {
   const E: ReactNode[] = [], T: ReactNode[] = [], uc: { li: number; dim: string; pa: string }[] = [];
   const NH: ReactNode[] = [], lines: GeoLine[] = [], tgs: number[][] = [], TH = 16 * zf + 5, tips = ls.filter(o => !lhid(o.l, o.m, o.r)).flatMap(o => [[...o.pts![0]!, 0], [...o.pts![o.pts!.length - 1]!, 1]]);
   const TG = new PtGrid(64 * zf, TH), TP = new PtGrid(64 * zf, TH); let tw = 0;
@@ -342,12 +353,24 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
   return { CL, cols, stw, gw, RR };
 }
 
-/** Sizes, link routes and tag places: the costly part, which a change to critOn or msel doesn't redo. */
-export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
+/** Sizes, the lines and what their routes read (key): the part a change to critOn or msel doesn't redo. The map reruns
+ * mapRoutes() only when key changes. */
+interface MapPre { K: Base; lk: Links; key: string }
+export function mapPre(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>): MapPre {
   const K = mapBase(S, C, v, sz, W, KW0, oo), lk = mapLinks(K); rowOcc(K);
+  return { K, lk, key: routeKey(K, lk.RT) };
+}
+/** The lines along routes made for the same key, and their tags. */
+export function mapDraw({ K, lk }: MapPre, RT: RouteTask[]) {
+  bindRoutes(K, lk, RT);
   return { K, lk, dl: drawLinks(K, lk) };
 }
-export type MapStage = ReturnType<typeof mapStage>;
+export type MapStage = ReturnType<typeof mapDraw>;
+/** All three at once. */
+export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
+  const p = mapPre(S, C, v, sz, W, KW0, oo);
+  return mapDraw(p, mapRoutes(p));
+}
 
 export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV): Layout {
   const K: Ctx = { ...K0, v: { ...K0.v, ...sv } }, { W, zf, N, X0, LW0, LW, FV, NC, RH, CW0, CW, w0, ex, cu, cx, vs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC } = K;
