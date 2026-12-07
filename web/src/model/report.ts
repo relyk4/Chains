@@ -4,7 +4,7 @@
 // risk focus (C.df's od, ls and rk, and lateHeld()), and an overdue RAID entry is raidLate().
 import { isoDay } from '../../../shared/dates';
 import { dn, fd, KIND, RAIDT, raidLate, DST, XSL } from './core';
-import { lateHeld, planCalc } from './compute';
+import { flagT, lateHeld, planCalc } from './compute';
 import { comparePlans, stepTxt, type ItemDiff } from './compare';
 import type { Computed, Item, ItemType, Plan } from './types';
 
@@ -37,13 +37,10 @@ const leaf = (n: Item) => n.type === 'task' || n.type === 'ms' || n.type === 'ex
 const row = (C: Computed, n: Item, note: string): ReportRow => ({ id: n.id, type: n.type, label: C.lbl[n.id] ?? '', name: n.name || 'Untitled', owner: n.owner, note });
 const day = (v: string) => { const d = dn(v); return d === null ? '' : fd(d) };
 
-/** Late or at risk, in the words the flags use (LateFlag); '' when neither. */
+/** Late or at risk in the Grid download's words (flagT()), or held up by late work; '' when none. */
 function flag(C: Computed, id: string): string {
   const f = C.df[id] ?? {};
-  if (f.od) return `Overdue ${f.od}d`;
-  if (f.ls) return `Late start ${f.ls}d`;
-  if (lateHeld(C, id)) return 'Held up by late work';
-  return f.rk ? (f.their ? 'At risk (their status)' : 'At risk') : '';
+  return !f.od && !f.ls && lateHeld(C, id) ? 'Held up by late work' : flagT(C, f);
 }
 
 /** What slipped on a changed item: its step moved later, or its start-by or due date moved later. '' when neither. */

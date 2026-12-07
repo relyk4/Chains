@@ -387,8 +387,10 @@ those semantics.
   entries; every row is plain text, ready to show. `defaultSince()` picks the
   version. Saving `flush()`es, then posts the rendered `ReportData` with the
   RAG and summary; the server stores it in its own `reports` table (keyed by
-  plan id, deleted with the plan) with `at_vid`, the newest version then, which
-  is the next report's default *Since*. The module owns no top-level path, so
+  plan id, deleted with the plan) with `at_vid`, a named *Status report*
+  version it writes at the plan's rev (no new rev, so no conflicts; named, so
+  autosave never folds later edits into it), the next report's default
+  *Since*. Data over 1 MB is refused; a plan keeps its newest 200 reports. The module owns no top-level path, so
   `routeReports()` checks it itself (404 *Unknown endpoint* while off); the
   page asks `usePlanModOn('reports')`. Print rules in `report.css` apply only
   while `#rpt-doc` is on the page (`:has()`), so they can't meet other print

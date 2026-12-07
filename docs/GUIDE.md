@@ -41,7 +41,8 @@ Jira. The [README](../README.md) has the short tour.
   can turn the module off in *Settings*; the entries stay in the plan.
 - **Status report**: under Risks & issues in the sidebar, a one-page report of
   the plan to send to leadership. *Since* picks the version to compare with: by
-  default the one the last saved report was made at, else the newest version a
+  default the version saved with the last report (History lists it as
+  *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
   slipped (a later step, start-by or due date), what was added or removed,
   milestones and externals that are late or at risk (the map's Late and At

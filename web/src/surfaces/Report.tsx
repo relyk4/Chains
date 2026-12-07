@@ -61,16 +61,18 @@ function RagChip({ rag }: { rag: Rag }) { return <i className={'chip rag ' + rag
 /** A new report: pick the version to compare with, the RAG and the summary; the report below follows the plan. */
 function Draft({ plan, lastAt, onSaved }: { plan: string; lastAt: number | null; onSaved: (m: SavedMeta) => void }) {
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
-  const [got, setGot] = useState<{ vs: Version[]; def: number | null } | null>(null), [pick, setPick] = useState<number | null>(null), vs = got?.vs ?? null;
+  const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [pick, setPick] = useState<number | null>(null), [bad, setBad] = useState<number[]>([]);
+  // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
+  const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
   const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions`).then(r => { if (live) setGot({ vs: r, def: defaultSince(r, lastAt, Date.now() / 1000) }) })
-      .catch((e: Error) => { if (live) { setGot({ vs: [], def: null }); toast('Couldn\'t load the versions: ' + e.message) } });
+    api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions?limit=2000`).then(r => { if (live) setGot({ all: r, now: Date.now() / 1000 }) })
+      .catch((e: Error) => { if (live) { setGot({ all: [], now: 0 }); toast('Couldn\'t load the versions: ' + e.message) } });
     return () => { live = false };
-  }, [plan, lastAt]);
-  const since = got ? pick ?? got.def : null;
+  }, [plan]);
+  const since = got && vs ? (pick !== null && !bad.includes(pick) ? pick : defaultSince(vs, lastAt, got.now)) : null;
   useEffect(() => {
     if (since === null) return;
     let live = true;
@@ -78,12 +80,13 @@ function Draft({ plan, lastAt, onSaved }: { plan: string; lastAt: number | null;
       const B = norm(v.data);
       if (!B) throw new Error('that version could not be read');
       if (live) setBase({ vid: since, S: B, C: planCalc(B) });
-    }).catch((e: Error) => { if (live) toast('Couldn\'t load that version: ' + e.message) });
+    }).catch((e: Error) => { if (live) { setBad(b => [...b, since]); toast('Couldn\'t load that version, so the report compares with another: ' + e.message) } });
     return () => { live = false };
   }, [plan, since]);
   const ready = vs !== null && (since === null || base?.vid === since);
-  const data = useMemo(() => ready ? (since === null || !base ? buildReport(S, S, { raid: raidOn, dec: decOn }, C, C) : buildReport(base.S, S, { raid: raidOn, dec: decOn }, base.C, C)) : null,
-    [ready, since, base, S, C, raidOn, decOn]);
+  const b = ready && since !== null ? base : null;
+  const data = useMemo(() => !ready ? null : b ? buildReport(b.S, S, { raid: raidOn, dec: decOn }, b.C, C) : buildReport(S, S, { raid: raidOn, dec: decOn }, C, C),
+    [ready, b, S, C, raidOn, decOn]);
   const v = vs?.find(x => x.id === since), sinceMeta = v ? { vid: v.id, ts: v.ts, note: v.note } : null;
   const save = async () => {
     if (!data) return;
@@ -154,7 +157,7 @@ function ReportDoc({ d, rag, summary, since }: { d: ReportData; rag: Rag; summar
     <Sec id="slipped" title="Slipped" n={d.slipped.length}><Rows rows={d.slipped} none="Nothing moved later." /></Sec>
     <Sec id="added" title="Added" n={d.added.length}><Rows rows={d.added} none="Nothing added." /></Sec>
     <Sec id="removed" title="Removed" n={d.removed.length}><Rows rows={d.removed} none="Nothing removed." /></Sec>
-    <Sec id="ms" title="Milestones at risk" n={d.milestones.length}><Rows rows={d.milestones} none="No milestone is late or at risk." /></Sec>
+    <Sec id="ms" title="Late and at-risk milestones" n={d.milestones.length}><Rows rows={d.milestones} none="No milestone is late or at risk." /></Sec>
     <Sec id="ext" title="Late and at-risk externals" n={d.externals.length}><Rows rows={d.externals} none="No external is late or at risk." /></Sec>
     {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open}>
       <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} none="No open entries." /></Sec> : null}

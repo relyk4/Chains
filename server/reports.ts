@@ -20,6 +20,8 @@ CREATE INDEX IF NOT EXISTS ix_reports_plan ON reports(plan_id, id);
 
 const RAG = ["red", "amber", "green"];
 const LIST = "SELECT id,ts,user,rag,since_vid,at_vid FROM reports";
+/** A saved report's data at most (its JSON, in bytes), and the reports a plan keeps: past that the oldest go. */
+const MAX_REPORT = 1024 * 1024, KEEP_REPORTS = 200;
 
 /** /api/plans/<pid>/reports[/<id>] once the plan is found; null for any other path. */
 export function routeReports(method: string, rest: string[], pid: string, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
@@ -39,9 +41,16 @@ export function routeReports(method: string, rest: string[], pid: string, b: Dic
   if (b.summary !== undefined && typeof b.summary !== "string") return err(400, "summary must be text");
   if (b.since_vid !== undefined && b.since_vid !== null && !Number.isInteger(b.since_vid)) return err(400, "since_vid must be a whole number");
   if (!b.data || typeof b.data !== "object" || Array.isArray(b.data)) return err(400, "data must be an object");
-  // The newest version is the plan as the report describes it: the next report's default starting point.
-  const at = (con.query("SELECT id FROM versions WHERE plan_id=? ORDER BY id DESC LIMIT 1").get(pid) as { id: number } | null)?.id ?? null;
+  const blob = dumps(b.data, { compact: true });
+  if (Buffer.byteLength(blob) > MAX_REPORT) return err(400, "Report is too large");
+  // A named version of the plan as the report describes it (the next report's default starting point). Written
+  // directly, without a new rev, so nobody editing gets a conflict, and named, so autosave never folds edits into it.
+  const p = con.query("SELECT rev,data FROM plans WHERE id=?").get(pid) as { rev: number; data: string };
+  const ts = now();
+  const at = Number(con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
+    .run(pid, p.rev, ts, user, "Status report", 0, p.data, ts).lastInsertRowid);
   const id = con.query("INSERT INTO reports(plan_id,ts,user,rag,summary,since_vid,at_vid,data) VALUES(?,?,?,?,?,?,?,?)")
-    .run(pid, now(), user, b.rag as string, head(strip(b.summary ?? ""), 5000), (b.since_vid as number | null | undefined) ?? null, at, dumps(b.data, { compact: true })).lastInsertRowid;
+    .run(pid, ts, user, b.rag as string, head(strip(b.summary ?? ""), 5000), (b.since_vid as number | null | undefined) ?? null, at, blob).lastInsertRowid;
+  con.query("DELETE FROM reports WHERE plan_id=? AND id NOT IN (SELECT id FROM reports WHERE plan_id=? ORDER BY id DESC LIMIT ?)").run(pid, pid, KEEP_REPORTS);
   return [con.query(LIST + " WHERE id=?").get(id), 201];
 }

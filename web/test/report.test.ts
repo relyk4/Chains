@@ -58,8 +58,8 @@ describe('buildReport (#332)', () => {
     it(N, 'm').due = '2030-03-05';
     it(N, 'x').status = 'atrisk';
     const r = buildReport(B, N, OFF);
-    expect(r.milestones.map(x => [x.id, x.note])).toEqual([['m', 'Overdue 5d; due Mar 5']]);
-    expect(r.externals.map(x => [x.id, x.note])).toEqual([['x', 'At risk (their status); due Mar 20']]);
+    expect(r.milestones.map(x => [x.id, x.note])).toEqual([['m', 'Overdue 5 days; due Mar 5']]);
+    expect(r.externals.map(x => [x.id, x.note])).toEqual([['x', 'At risk (their call); due Mar 20']]);
   });
 
   test('RAID and decisions only while their modules are on', () => {

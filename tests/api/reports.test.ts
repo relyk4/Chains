@@ -17,18 +17,25 @@ describe("ReportsTest", () => {
       expect(await as(MO, "GET", `/api/plans/${pid}/reports`)).toEqual([]);
       vid = (await as(MO, "GET", `/api/plans/${pid}/versions`))[0].id;
       const m = await as(MO, "POST", `/api/plans/${pid}/reports`, { rag: "amber", summary: "  On track, one slip.  ", data: DATA });
-      expect(m).toEqual({ ...META, at_vid: vid, user: "Mo Member" });
+      expect(m).toEqual({ ...META, user: "Mo Member" });
+      expect(m.at_vid).toBeGreaterThan(vid);
+      // The report's version is a named one at the plan's rev, without a new rev.
+      expect((await as(MO, "GET", `/api/plans/${pid}/versions`))[0]).toMatchObject({ id: m.at_vid, rev: p.rev, note: "Status report" });
+      expect((await as(MO, "GET", `/api/plans/${pid}`)).rev).toBe(p.rev);
       rid = m.id;
       expect(await as(MO, "GET", `/api/plans/${pid}/reports`)).toEqual([m]);
       expect(await as(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).toEqual({ ...m, summary: "On track, one slip.", data: DATA });
     },
 
     async test_2_unchanged_after_the_plan_changes() {
-      const p = await as(MO, "GET", `/api/plans/${pid}`);
+      const p = await as(MO, "GET", `/api/plans/${pid}`), first = (await as(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).at_vid;
       await as(MO, "PUT", `/api/plans/${pid}`, { data: plan("Renamed", "done"), base_rev: p.rev });
       expect((await as(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).data).toEqual(DATA);
+      // Autosave doesn't fold later edits into the report's version.
+      const v = await as(MO, "GET", `/api/plans/${pid}/versions/${first}`);
+      expect([v.rev, v.data.items[0].name]).toEqual([p.rev, "Obj"]);
       const next = await as(MO, "POST", `/api/plans/${pid}/reports`, { rag: "green", since_vid: vid, data: DATA });
-      expect(next.at_vid).toBeGreaterThan(vid);
+      expect(next.at_vid).toBeGreaterThan(first);
       expect((await as(MO, "GET", `/api/plans/${pid}/reports`)).map((r: Json) => r.id)).toEqual([next.id, rid]);
     },
 
@@ -38,8 +45,18 @@ describe("ReportsTest", () => {
       expect(await call(MO, "POST", url, { rag: "red", data: [] })).toEqual([400, { error: "data must be an object" }]);
       expect(await call(MO, "POST", url, { rag: "red", summary: 3, data: DATA })).toEqual([400, { error: "summary must be text" }]);
       expect(await call(MO, "POST", url, { rag: "red", since_vid: "x", data: DATA })).toEqual([400, { error: "since_vid must be a whole number" }]);
+      expect(await call(MO, "POST", url, { rag: "red", data: { pad: "x".repeat(1024 * 1024) } })).toEqual([400, { error: "Report is too large" }]);
       expect(await call(MO, "GET", url + "/99999")).toEqual([404, { error: "Report not found" }]);
       expect(await call(MO, "GET", "/api/plans/nope/reports")).toEqual([404, { error: "Plan not found" }]);
+    },
+
+    async test_3b_a_plan_keeps_its_newest_200() {
+      const q = await as(MO, "POST", "/api/plans", { name: "Busy", data: plan() }), url = `/api/plans/${q.id}/reports`;
+      const ids: number[] = [];
+      for (let i = 0; i < 201; i++) ids.push((await as(MO, "POST", url, { rag: "green", data: DATA })).id);
+      const kept = (await as(MO, "GET", url)).map((r: Json) => r.id);
+      expect([kept.length, kept[0], kept.at(-1)]).toEqual([200, ids[200], ids[1]]);
+      expect(await call(MO, "GET", `${url}/${ids[0]}`)).toEqual([404, { error: "Report not found" }]);
     },
 
     async test_4_off_answers_404_and_keeps_them() {

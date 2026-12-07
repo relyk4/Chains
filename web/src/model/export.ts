@@ -1,8 +1,8 @@
 // Plan downloads from More: the plan file (sizes.js exportText), CSV and the Jira CSV (actions.js csv, jiraCsv).
 // Pure functions of S and C; golden-tested against the classic code.
 import { days, KIND, LBL, RST, tag, XSL } from './core';
-import { rkTxt, tasksUnder } from './compute';
-import type { Computed, DateFlags, Item, Plan } from './types';
+import { flagT, tasksUnder } from './compute';
+import type { Computed, Item, Plan } from './types';
 
 type Cell = string | number;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
@@ -20,8 +20,7 @@ export function csv(S: Plan, C: Computed) {
   const rn = (id: string) => S.releases.find(r => r.id === id)?.name || '';
   const dl = (n: Item) => C.links(n).map(l => `${C.lbl[l.id]} ${tag(l)}${l.note ? ` (${l.note})` : ''}`).join('; ');
   const ul = (n: Item) => (C.succL[n.id] || []).map(({ n: s, l }) => `${C.lbl[s.id]} ${tag(l)}`).join('; ');
-  const flagT = (f: DateFlags) => f.od ? `Overdue ${days(f.od)}` : f.ls ? `Late start ${days(f.ls)}` : f.their ? 'At risk (their call)' : f.rk ? `At risk: ${rkTxt(C, f)}` : '';
-  const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(f)] };
+  const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f)] };
   const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', 'Start by', 'Due', 'Started', 'Done', 'Date flag', 'PI', 'Sprint']];
   for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', m.notes, ...dcols(m), m.pi || '', m.sprint || '']);
   for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, x.notes, ...dcols(x), '', '']);
