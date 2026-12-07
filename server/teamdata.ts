@@ -8,15 +8,15 @@ import { dayNum, today } from "../shared/dates";
 import { DEFAULT_CARRY } from "../shared/pto";
 import { badDays, cleanDays, workingDays, type DaySpec } from "../shared/timeoff";
 import { ROLES, type Person } from "./access";
-import { logTeamChange } from "./changes";
 import { banking, BANKINGS, defaultAllowance, setBanking, setDefaultAllowance } from "./bank";
-import { optionValue, setOption } from "./modules";
+import { logTeamChange } from "./changes";
 import { head, now, strip, type Dict } from "./compat";
-import { dateOrNull as day, err, type Reply } from "./routes";
-import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
-import { sprintById } from "./sprints";
 import { CFG } from "./config";
 import { setting } from "./groups";
+import { optionValue, setOption } from "./modules";
+import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
+import { dateOrNull as day, err, type Reply } from "./routes";
+import { sprintById } from "./sprints";
 import { hoursOk, rateOk } from "./timeoff";
 
 /** The format of `team_data`; a later change adds fields, so a reader takes what it knows. */
@@ -193,9 +193,9 @@ function restorePto(ctx: Restore): void {
   for (const s of list(td.pto_settings)) {
     const team = s.team === "" ? null : teamId(s.team);
     if (team === null && s.team !== "") { ctx.skip(); continue }
-    // The API's bounds (timeoff.ts): a bad rate or carry skips the row rather than storing what the API refuses.
-    const rates = list(s.rates).flatMap(r => (day(r.from) ? [{ from: day(r.from)!, rate: r.rate }] : []));
-    if (!rates.every(r => rateOk(r.rate)) || (s.carry != null && !hoursOk(s.carry, 0))) { ctx.skip(); continue }
+    // The API's bounds (timeoff.ts): a bad rate is dropped, a bad carry skips the row.
+    if (s.carry != null && !hoursOk(s.carry, 0)) { ctx.skip(); continue }
+    const rates = list(s.rates).flatMap(r => (day(r.from) && rateOk(r.rate) ? [{ from: day(r.from)!, rate: r.rate }] : []));
     const value = JSON.stringify({ rates, carry: s.carry ?? DEFAULT_CARRY, start: day(s.start) ?? `${today(CFG.timezone).slice(0, 4)}-01-01` });
     const k = `pto.${team ?? "none"}`, was = setting(con, k);
     if (was === value) continue;
@@ -302,10 +302,9 @@ function restoreCapacity(ctx: Restore): void {
   for (const c of list(td.capacity)) {
     const sid = sprintId(teamId(c.team), day(c.start), day(c.end)), pid = personId(c.login);
     if (sid === null || pid === null) { ctx.skip(); continue }
-    // Half days (#202) make it a multiple of 0.5; one outside 0 to the sprint's length in days is skipped.
+    // Half days (#202) make it a multiple of 0.5, from 0 to the sprint's length in days; anything else counts as none.
     const sr = sprintById(con, sid)!, a = c.ack_ooo_days;
-    const ack = typeof a === "number" && Number.isInteger(a * 2) ? a : null;
-    if (ack !== null && (ack < 0 || ack > dayNum(sr.end)! - dayNum(sr.start)! + 1)) { ctx.skip(); continue }
+    const ack = typeof a === "number" && Number.isInteger(a * 2) && a >= 0 && a <= dayNum(sr.end)! - dayNum(sr.start)! + 1 ? a : null;
     const v = [sp(c.planned_sp), sp(c.base_sp), sp(c.completed_sp), opt(c.ext_id)] as const;
     const was = con.query("SELECT planned_sp, base_sp, completed_sp, ext_id FROM capacity WHERE sprint_id=? AND person_id=?").get(sid, pid) as Dict | null;
     if (!was) {

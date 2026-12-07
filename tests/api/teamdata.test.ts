@@ -205,27 +205,28 @@ describe("TeamDataTest", () => {
       const on = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [row] } }));
       expect([on.summary, on.acks]).toEqual(["1 kept flag", { added: 1, updated: 0 }]);
       expect(await flag()).toBe("ack");
-      // a kept flag outside 0 to the sprint's length is skipped, and the row is left as it was
-      for (const bad of [-1, 999]) {
-        const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [{ ...row, ack_ooo_days: bad, planned_sp: 1 }] } }));
-        expect([r.summary, r.skipped]).toEqual(["Nothing new; 1 skipped", 1]);
-      }
-      expect(await flag()).toBe("ack");
+      // a kept flag outside 0 to the sprint's length counts as none; the row's SP is still restored
+      for (const bad of [999, -1]) await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [{ ...row, ack_ooo_days: bad, planned_sp: 1 }] } }));
+      expect(await flag()).toBe("open");
+      expect((await ok(onFresh(ROOT, "GET", `/api/capacity?sprint=${flagged.s.id}`))).rows.find((x: Json) => x.person_id === flagged.r.person_id).planned_sp).toBe(1);
     },
 
     async test_3c_pto_settings_are_checked_like_the_api() {
-      // the API's bounds: a rate of 0 to 100 and a carry of 0 or more; a row outside them is skipped
-      const pto = async () => (await ok(onFresh(ROOT, "GET", "/api/export"))).team_data.pto_settings;
+      // the API's bounds: a rate of 0 to 100 (2 decimals) and a carry of 0 or more; a bad carry skips the row,
+      // a bad rate is dropped and the rest is kept
+      const pto = async () => (await ok(onFresh(ROOT, "GET", "/api/export"))).team_data.pto_settings.find((s: Json) => s.team === "");
       const before = await pto();
-      for (const s of [{ rates: [{ from: "2030-01-01", rate: 150 }] }, { rates: [{ from: "2030-01-01", rate: 1.234 }] }, { carry: -5 }]) {
-        const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { pto_settings: [{ team: "", ...s }] } }));
-        expect([r.summary, r.skipped]).toEqual(["Nothing new; 1 skipped", 1]);
-      }
+      const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { pto_settings: [{ team: "", carry: -5 }] } }));
+      expect([r.summary, r.skipped]).toEqual(["Nothing new; 1 skipped", 1]);
       expect(await pto()).toEqual(before);
+      const rates = [{ from: "2030-01-01", rate: 150 }, { from: "2030-02-01", rate: 1.234 }, { from: "2030-03-01", rate: 5 }];
+      await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { pto_settings: [{ team: "", rates, carry: 10, start: "2030-01-01" }] } }));
+      expect(await pto()).toEqual({ team: "", rates: [{ from: "2030-03-01", rate: 5 }], carry: 10, start: "2030-01-01" });
     },
 
     async test_3d_the_default_pto_year_is_the_servers_today() {
-      // Kiritimati is UTC+14: on Dec 31 there it's already the new year, as the API's own default has it
+      // Kiritimati is UTC+14: on Dec 31 there it's already the new year, as the API's own default has it. The zones
+      // only give different years from 10:00 UTC on Dec 31, so on other days this passes either way.
       const dir = tempDir(), tz = "Pacific/Kiritimati", s = await startServer(dir, ["--trust-user-header", "Remote-User", "--admins", ROOT, "--timezone", tz]);
       try {
         const call = (method: string, path: string, body?: Json) => ok(request(s.port, method, path, body, { "Remote-User": ROOT }));

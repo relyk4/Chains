@@ -6,9 +6,9 @@
 // adds OOO, and dragging a bar or its ends moves or resizes it (oooDrag.ts). Fed by the same `calendar` data.
 import * as PO from '@radix-ui/react-popover';
 import { Fragment, useEffect, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
+import { dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, offCount, type DayType } from '../../../shared/timeoff';
-import { DOW, MON, pl } from '../model/core';
+import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { monthWeeks, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { K, LS } from '../state/prefs';
@@ -136,7 +136,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
       <div className={cls} data-date={d} style={{ gridColumn: col }} role="button" tabIndex={0} aria-label={lbl}
         onPointerDown={down} onPointerOver={() => { if (drag && drag.person === adder) setDrag({ ...drag, b: d }) }}
         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && adder !== null && e.target === e.currentTarget) { e.preventDefault(); open({ person: adder, start: d, end: d, entry: null }) } }}>
-        <span className="om-dn">{first ? `${MON[+d.slice(5, 7) - 1]} 1` : +d.slice(8)}</span>
+        <span className="om-dn">{first ? monDay(d) : +d.slice(8)}</span>
         {name ? <span className="om-hn">{name}</span> : null}
         {name && fed.has(d) ? <span className="om-hc">{`Holiday for ${seen.length - workedOn(d).length} of ${seen.length}`}</span> : null}
         {name && fed.has(d) ? workedOn(d).map(p => <span key={p.id} className="wk-worked om-wk" data-person={p.id}>{`${p.name.split(' ')[0] || p.name} working`}</span>) : null}

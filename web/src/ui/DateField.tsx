@@ -3,8 +3,8 @@
 // clear button. Weeks start on Monday, as the Gantt's week columns do. Values are YYYY-MM-DD or '' (no date).
 import * as PO from '@radix-ui/react-popover';
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEventHandler, type KeyboardEvent, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
-import { dn, dObj, DOW, MON, MONTHS } from '../model/core';
-import { isoDay, today, weekday as wd, ymdNum } from '../../../shared/dates';
+import { dn, dObj, DOW, MONTHS } from '../model/core';
+import { isoDay, MON, today, weekday as wd, ymdNum } from '../../../shared/dates';
 import { Ico } from './Icon';
 import { inFlow, usePopClass } from './menus';
 
