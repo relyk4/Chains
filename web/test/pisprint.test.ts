@@ -6,6 +6,7 @@ import { csv } from '../src/model/export';
 import { DEFAULT_VIEW } from '../src/model/gridCols';
 import { viewRows, type GHead } from '../src/model/gridView';
 import { buildImport, guessMap, impApply, parseCSV } from '../src/model/import';
+import { syncApply } from '../src/model/sync';
 import type { GridView, Plan, Row, ViewCtx } from '../src/model/types';
 
 const VC: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'grid', relHide: null, relPage: null };
@@ -22,7 +23,7 @@ describe('norm()', () => {
     const S = plan([{ id: 't', type: 'task', name: 'T' }]);
     expect('pi' in S.items[0]! || 'sprint' in S.items[0]!).toBe(false);
   });
-  test('drops blanks, non-text, overlong text and the fields on objectives and externals', () => {
+  test('drops blanks, non-text and the fields on objectives and externals, and cuts overlong text to 120', () => {
     const S = plan([{ id: 'o', type: 'obj', name: 'O', pi: 'PI 1' }, { id: 'x', type: 'ext', name: 'X', sprint: 'S 1' },
       { id: 't', type: 'task', name: 'T', pi: '  ', sprint: 7 }, { id: 'u', type: 'task', name: 'U', sprint: 'x'.repeat(300) }]);
     expect(S.items.map(i => [i.pi, i.sprint])).toEqual([[undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, 'x'.repeat(120)]]);
@@ -50,6 +51,16 @@ describe('import', () => {
   });
 });
 
+describe('live sync', () => {
+  test('with Jira owning the sprint, a blank one clears it (back in the backlog)', () => {
+    const S = plan([{ id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
+      { id: 'a', type: 'task', name: 'A', parent: 'f', key: 'P-1', sprint: 'Sprint 1' }, { id: 'b', type: 'task', name: 'B', parent: 'f', key: 'P-2' }]);
+    const recs = [{ key: 'P-1', title: 'A', type: 'Story', sprint: '' }, { key: 'P-2', title: 'B', type: 'Story', sprint: 'Sprint 4' }];
+    syncApply(S, { label: 'Jira', owns: ['sprint'], records: recs });
+    expect(S.items.filter(i => i.type === 'task').map(i => i.sprint)).toEqual([undefined, 'Sprint 4']);
+  });
+});
+
 describe('Grid views and CSV', () => {
   const S: Plan = plan([{ id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
     { id: 'a', type: 'task', name: 'A', parent: 'f', sprint: 'Sprint 10', pi: 'PI 2' }, { id: 'b', type: 'task', name: 'B', parent: 'f', sprint: 'Sprint 9', pi: 'PI 1' },
@@ -58,6 +69,9 @@ describe('Grid views and CSV', () => {
   const ids = (rows: (Row | GHead)[]) => rows.map(r => 'gh' in r ? `[${r.label} ${r.n}]` : r.id);
   test('Group by Sprint orders sprints naturally, with no sprint last', () => {
     expect(ids(viewRows(S, C, view({ group: 'sprint', filt: { type: ['task'] } }), null, new Set()).rows)).toEqual(['[Sprint 9 1]', 'b', '[Sprint 10 1]', 'a', '[No sprint 1]', 'c']);
+  });
+  test('with the Calendar\'s names, groups follow its order, then names not on it', () => {
+    expect(ids(viewRows(S, C, view({ group: 'sprint', filt: { type: ['task'] } }), null, new Set(), { pis: [], sprints: ['Sprint 10'] }).rows)).toEqual(['[Sprint 10 1]', 'a', '[Sprint 9 1]', 'b', '[No sprint 1]', 'c']);
   });
   test('the PI filter keeps the picked PIs, and "" the items with none', () => {
     expect(ids(viewRows(S, C, view({ group: 'none', filt: { pi: ['PI 2', ''], type: ['task'] } }), null, new Set()).rows)).toEqual(['a', 'c']);

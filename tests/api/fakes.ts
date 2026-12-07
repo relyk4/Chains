@@ -43,7 +43,7 @@ function jiraIssues(): Record<string, Issue> {
       due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], resolved: "2027-01-14T10:00:00.000+0000",
       sprints: [{ id: 1, name: "Sprint 1", state: "closed" }, { id: 2, name: "Sprint 2", state: "active" }] },
     "PLAT-12": { summary: "Profile page", type: "Story", status: "In Progress", parent: "PLAT-10", assignee: "Sam Lee",
-      sprints: ["com.atlassian.greenhopper.service.sprint.Sprint@1a[id=3,rapidViewId=1,state=FUTURE,name=Sprint 3,startDate=<null>]"] },
+      sprints: ["com.atlassian.greenhopper.service.sprint.Sprint@1a[id=3,rapidViewId=1,state=FUTURE,name=Sprint 3, hardening,startDate=<null>]"] },
     "PLAT-13": { summary: "Audit log", type: "Task", status: "To Do" },
     // Outside the allow-list: the fake ignores JQL, so the server's own filter must drop it.
     "SECRET-1": { summary: "Not for this plan", type: "Task", status: "To Do" },

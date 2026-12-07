@@ -1,6 +1,6 @@
 // A plan's live sync (sync.js): a server pull turned into Jira-CSV rows, run through the import's matcher, then the
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
-import { okUrl, tkUrl } from './core';
+import { hasPs, okUrl, tkUrl } from './core';
 import { buildImport, IFIELDS, impApply, type FieldMap, type ImportSrc, type Matched } from './import';
 import type { Item, Plan } from './types';
 
@@ -23,7 +23,9 @@ function syncRows(st: SyncState & { records: SyncRec[] }): ImportSrc {
 export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched {
   const x = impApply(P, buildImport(syncRows(st))), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
-  for (const [e, it] of x.upd) { if (!rec(e)) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || '' }
+  for (const [e, it] of x.upd) { if (!rec(e)) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
+    // Back in the backlog: a blank sprint clears it (#336).
+    if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint } }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
   return x;
 }

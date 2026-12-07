@@ -40,7 +40,7 @@ describe("JiraTest", () => {
         "PLAT-10", ["PLAT-12"], ["web"], b.fake.url + "/browse/PLAT-11"]);
     expect([by["PLAT-10"].release, by["PLAT-10"].parent_key, by["PLAT-12"].status_category]).toEqual(["R1", "INI-1", "doing"]);
     // The active sprint, else the last; old Data Center sends strings (#336).
-    expect([r.sprint, by["PLAT-12"].sprint, by["PLAT-10"].sprint]).toEqual(["Sprint 2", "Sprint 3", ""]);
+    expect([r.sprint, by["PLAT-12"].sprint, by["PLAT-10"].sprint]).toEqual(["Sprint 2", "Sprint 3, hardening", ""]);
   }
 
   inOrder({
@@ -217,7 +217,7 @@ describe("JiraTest", () => {
       checkRecords(st.records);
       expect(b.fake.reqs.length).toBe(3); // five issues, two a page
       expect(b.fake.reqs[0]!.path).toContain("/rest/api/2/search?jql=project");
-      expect(st.owns).toEqual(["name", "status", "owner", "due", "startBy"]);
+      expect(st.owns).toEqual(["name", "status", "owner", "due", "startBy", "sprint"]);
       expect(st.can_write).toBeFalsy();
       // The cached pull is what every browser reads, without another call out.
       b.fake.reqs.length = 0;

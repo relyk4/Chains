@@ -356,7 +356,7 @@ export function Grid() {
   const [wasOn, setWasOn] = useState(on);
   if (on !== wasOn) { setWasOn(on); if (!on) { setGsel(null); setEd(null) } }
   // P, not S: S changes in place, and P is new after every edit (typing included).
-  const vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut) : null, [on, P, V, base, shut]);
+  const cal = calNames.use(), vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut, cal) : null, [on, P, V, base, shut, cal]);
   const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
@@ -366,7 +366,7 @@ export function Grid() {
   const add = (type: ItemType, parent?: string) => {
     const it = addRow(type, parent);
     // A view's filters or grouping may hide the new row: say so, with a way to show it.
-    const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut).rows.some(r => 'id' in r && r.id === it.id);
+    const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut, calNames.get()).rows.some(r => 'id' in r && r.id === it.id);
     if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); editGridView(v => { v.filt = {} }) } }); return }
     const s = { id: it.id, k: 'name' }; setGsel(s); setEd(s);
   };

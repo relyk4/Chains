@@ -59,7 +59,8 @@ export function jql(cfg: Dict, scope: string): [string, Set<string>] {
 
 const nameOf = (v: unknown): JsonVal => (isDict(v) ? get(v, "name", "") : "");
 /** One value of an old Data Center sprint string, "com.atlassian.greenhopper…Sprint@1a[id=1,state=ACTIVE,name=S 1,…]". */
-const sprintPart = (s: string, k: string) => new RegExp(`[[,]${k}=([^,\\]]*)`).exec(s)?.[1] ?? "";
+// name= runs to the next ",key=" or the closing "]", so a name with commas survives.
+const sprintPart = (s: string, k: string) => new RegExp(`[[,]${k}=(.*?)(?=,[a-zA-Z]+=|\\]$)`).exec(s)?.[1] ?? "";
 
 /** The sprint an issue is in now (#336), from the sprint field's list: the active one, else the last. Cloud and newer
  * Data Center send objects, older Data Center strings. */
@@ -134,7 +135,7 @@ export const Jira: Provider = {
 
   /** Plan fields Jira is the source of truth for: a sync overwrites them, even with a blank. */
   owns(cfg) {
-    return ["name", "status", "owner", "due", ...(truthy(cfg.start_field) ? ["startBy"] : [])];
+    return ["name", "status", "owner", "due", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
   },
 
   async test(cfg) {
