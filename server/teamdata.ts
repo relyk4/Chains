@@ -5,7 +5,6 @@
 // export is as before, and older readers ignore the key.
 import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
-import { BV_MAX, BV_MIN } from "../shared/objectives";
 import { DEFAULT_CARRY } from "../shared/pto";
 import { badDays, cleanDays, workingDays, type DaySpec } from "../shared/timeoff";
 import { ROLES, type Person } from "./access";
@@ -15,7 +14,7 @@ import { head, now, strip, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
 import { optionValue, setOption } from "./modules";
-import { bumpPi, itemRefs, objRec, type ObjectiveRow } from "./objectives";
+import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
@@ -28,6 +27,7 @@ const FORMAT = 1;
 /** Everything shared, or null when there is none (a server without a sign-in, or before anyone signed in). */
 export function exportTeamData(con: Database): Dict | null {
   const all = <T>(sql: string) => con.query(sql).all() as T[];
+  const ballots = con.query("SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=? ORDER BY x.id");
   const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id");
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
   const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source FROM teams ORDER BY id");
@@ -56,9 +56,10 @@ export function exportTeamData(con: Database): Dict | null {
     pi_objectives: all<Dict>(`SELECT t.name team, p.name pi, o.title, o.stretch, o.planned_bv, o.actual_bv, o.items FROM pi_objectives o
       JOIN pis p ON p.id=o.pi_id JOIN teams t ON t.id=o.team_id ORDER BY o.team_id, o.pi_id, o.id`)
       .map(o => ({ ...o, stretch: !!o.stretch, items: JSON.parse(o.items as string) as unknown })),
+    // Votes by person: an admin's backup holds who voted what, which the page never shows the team (decision 105).
     pi_votes: all<{ pi_id: number; team: string; pi: string; closed: number }>("SELECT v.pi_id, t.name team, p.name pi, v.closed FROM pi_votes v JOIN pis p ON p.id=v.pi_id JOIN teams t ON t.id=p.team_id ORDER BY p.team_id, p.id")
       .map(v => ({ team: v.team, pi: v.pi, closed: !!v.closed,
-        ballots: all(`SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=${v.pi_id} ORDER BY x.id`) })),
+        ballots: ballots.all(v.pi_id) })),
   };
 }
 
@@ -80,7 +81,7 @@ const hrs = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math
 
 /** One restore in progress: what it reads and writes, the counts so far, and lookups by what stays the same across
  * servers. */
-interface Restore {
+export interface Restore {
   con: Database;
   me: Person;
   td: Dict;
@@ -302,54 +303,6 @@ function restorePis(ctx: Restore): void {
     if (before) con.query("UPDATE pis SET updated=?, rev=rev+1 WHERE id=?").run(ts, pi.id);
     logTeamChange(con, me, "pi", pi.id, team, before, piRec(con, piById(con, pi.id)!), ts);
     bump("pis", !before);
-  }
-}
-
-const piOf = (con: Database, team: number | null, name: unknown) => (team === null || typeof name !== "string" ? null
-  : con.query("SELECT * FROM pis WHERE team_id=? AND name=? ORDER BY id LIMIT 1").get(team, name) as PiRow | null);
-const bv = (v: unknown, lo: number) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= BV_MAX ? v : null);
-
-/** PI objectives (#331), after the PIs, matched by PI and title. Links to plans that aren't here are dropped; an
- * objective with a bad title or business value is skipped. A change bumps its rev and is logged, like the API's. */
-function restoreObjectives(ctx: Restore): void {
-  const { con, me, td, ts, bump, teamId } = ctx;
-  for (const x of list(td.pi_objectives)) {
-    const pi = piOf(con, teamId(x.team), x.pi), title = text(x.title), planned = bv(x.planned_bv, BV_MIN);
-    const actual = x.actual_bv === null || x.actual_bv === undefined ? null : bv(x.actual_bv, 0);
-    if (!pi || !title || planned === null || (actual === null && x.actual_bv != null)) { ctx.skip(); continue }
-    const items = itemRefs(con, list(x.items).filter(r => typeof r.plan === "string" && con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)));
-    if (!Array.isArray(items)) { ctx.skip(); continue }
-    const v = [title, x.stretch === true ? 1 : 0, planned, actual, JSON.stringify(items)] as const;
-    const was = con.query("SELECT * FROM pi_objectives WHERE pi_id=? AND title=? ORDER BY id LIMIT 1").get(pi.id, title) as ObjectiveRow | null;
-    let id = was?.id;
-    if (!was) id = Number(con.query("INSERT INTO pi_objectives(team_id, pi_id, title, stretch, planned_bv, actual_bv, items, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(pi.team_id, pi.id, ...v, ts, ts).lastInsertRowid);
-    else if (!con.query("UPDATE pi_objectives SET title=?, stretch=?, planned_bv=?, actual_bv=?, items=?, updated=?, rev=rev+1 WHERE id=? AND (stretch IS NOT ? OR planned_bv IS NOT ? OR actual_bv IS NOT ? OR items IS NOT ?)")
-      .run(...v, ts, was.id, v[1], v[2], v[3], v[4]).changes) continue;
-    bumpPi(con, pi.id);
-    logTeamChange(con, me, "objective", id!, pi.team_id, was && objRec(was, pi.name), objRec(con.query("SELECT * FROM pi_objectives WHERE id=?").get(id!) as ObjectiveRow, pi.name), ts);
-    bump("objectives", !was);
-  }
-}
-
-/** Confidence votes (#331): each PI's open or closed, and each person's vote (1 to 5, a reason only on a 1 or 2). */
-function restoreVotes(ctx: Restore): void {
-  const { con, td, ts, bump, teamId, personId } = ctx;
-  for (const x of list(td.pi_votes)) {
-    const pi = piOf(con, teamId(x.team), x.pi);
-    if (!pi) { ctx.skip(); continue }
-    let moved = false;
-    for (const b of list(x.ballots)) {
-      const who = personId(b.login), value = typeof b.value === "number" && Number.isInteger(b.value) && b.value >= 1 && b.value <= 5 ? b.value : null;
-      if (who === null || value === null) { ctx.skip(); continue }
-      const reason = value <= 2 ? text(b.reason, 500) : null;
-      const had = con.query("SELECT value, reason FROM pi_ballots WHERE pi_id=? AND person_id=?").get(pi.id, who) as { value: number; reason: string | null } | null;
-      if (had?.value === value && had.reason === reason) continue;
-      con.query("INSERT INTO pi_ballots(pi_id, person_id, value, reason, ts) VALUES (?, ?, ?, ?, ?) ON CONFLICT(pi_id, person_id) DO UPDATE SET value=excluded.value, reason=excluded.reason").run(pi.id, who, value, reason, ts);
-      bump("votes", !had); moved = true;
-    }
-    const closed = x.closed === true ? 1 : 0, was = con.query("SELECT closed FROM pi_votes WHERE pi_id=?").get(pi.id) as { closed: number } | null;
-    if ((was?.closed ?? 0) !== closed) moved = true;
-    if (moved) { bumpPi(con, pi.id); con.query("UPDATE pi_votes SET closed=? WHERE pi_id=?").run(closed, pi.id) }
   }
 }
 

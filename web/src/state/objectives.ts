@@ -4,14 +4,16 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { toast } from './store';
+import { people } from './team';
 
 /** A linked plan item; plan_name and name are null when the plan or the item is gone. */
 export interface ItemLink { plan: string; item: string; plan_name: string | null; name: string | null; type: string | null }
 export interface Objective { id: number; pi_id: number; team_id: number; title: string; stretch: boolean; planned_bv: number; actual_bv: number | null; items: ItemLink[]; rev: number }
 /** counts[0]: how many voted 1. reasons: a low vote's why, for the PM and admins only. */
-export interface Vote { open: boolean; count: number; average: number | null; counts: number[]; mine: { value: number; reason: string | null } | null; reasons: { name: string; value: number; reason: string }[] }
+export interface Vote { open: boolean; count: number; average: number | null; counts: number[]; mine: { value: number; reason: string | null } | null; reasons: { person_id: number; name: string; value: number; reason: string }[] }
 export interface PiSection {
-  pi_id: number; team_id: number; rev: number; can_edit: boolean; can_vote: boolean; objectives: Objective[];
+  /** Who the section was built for (person, role, team); the server reuses a revision only for the same. */
+  pi_id: number; team_id: number; rev: number; viewer: string; can_edit: boolean; can_vote: boolean; objectives: Objective[];
   predictability: { planned: number; actual: number; pct: number | null }; vote: Vote;
 }
 export interface ObjectiveFields { title?: string; stretch?: boolean; planned_bv?: number; actual_bv?: number | null; items?: { plan: string; item: string }[] }
@@ -28,7 +30,7 @@ async function poll(): Promise<void> {
   if (document.visibilityState !== 'hidden') {
     const n = ++asked, cur = piSection.get();
     try {
-      const r = await api<PiSection | { rev: number; unchanged: true }>('GET', `/api/objectives?pi=${pi}${cur?.pi_id === pi ? '&rev=' + cur.rev : ''}`);
+      const r = await api<PiSection | { rev: number; unchanged: true }>('GET', `/api/objectives?pi=${pi}${cur?.pi_id === pi ? `&rev=${cur.rev}&viewer=${encodeURIComponent(cur.viewer)}` : ''}`);
       if (n === asked && watched === pi && !('unchanged' in r)) piSection.set(r);
       failing = false;
     } catch (e) {
@@ -39,6 +41,14 @@ async function poll(): Promise<void> {
   }
   if (watched === pi) timer = setTimeout(() => void poll(), POLL_MS);
 }
+// The section is per viewer (what they may change, their vote, the reasons): a demo switch or a new role drops it.
+let viewer = '';
+people.subscribe(() => {
+  const me = people.get()?.me, k = me ? `${me.id}:${me.role}:${me.team_id ?? ''}` : '';
+  if (k === viewer) return;
+  viewer = k; piSection.set(null);
+  if (watched !== null) void poll();
+});
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watched !== null) void poll() });
 
 /** Show PI `pi`'s section and keep it live; the returned function stops. */
@@ -59,12 +69,14 @@ export async function addObjective(pi: number, f: ObjectiveFields) {
   void poll();
   return o;
 }
-/** Change an objective; a 409 means someone saved first: say who, and show theirs. Other errors reach the form. */
+/** Change an objective. Every error reaches the form, which stays open; a 409 (someone saved first) says who, and the
+ * section loads theirs. */
 export async function editObjective(o: Objective, f: ObjectiveFields) {
   try { await api('PATCH', '/api/objectives/' + o.id, { ...f, rev: o.rev }) } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409) throw e;
+    void poll();
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-    toast(`${by} changed ${o.title} just now, so your change wasn't saved. Showing theirs.`);
+    throw new Error(`${by} changed this objective just now, so your change wasn't saved. Close and open it again to see theirs.`, { cause: e });
   }
   void poll();
 }

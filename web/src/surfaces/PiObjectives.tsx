@@ -14,6 +14,7 @@ import { IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Arm } from './edparts';
 
 const FIST = [1, 2, 3, 4, 5] as const;
 const FIST_SAY = ['No confidence', 'Low', 'Some', 'High', 'Very high'];
@@ -32,7 +33,7 @@ export function PiObjectives({ pi, name }: { pi: number; name: string }) {
   return <section className="pio" id="pio" aria-labelledby="pio-h">
     <div className="pio-head">
       <h3 id="pio-h">{`Objectives · ${name}`}</h3>
-      {s ? <span className="pio-pred" id="pio-pred">{s.predictability.pct === null ? 'Predictability: –' : `Predictability: ${s.predictability.pct}%`}
+      {s ? <span className="pio-pred" id="pio-pred">{`Predictability${s.objectives.some(o => o.actual_bv === null) ? ' so far' : ''}: ${s.predictability.pct === null ? '–' : s.predictability.pct + '%'}`}
         <span className="muted">{` · ${s.predictability.actual} of ${s.predictability.planned} BV`}</span></span> : null}
       <span className="grow"></span>
       {s?.can_edit ? <button className="btn sm" id="pio-add" onClick={() => setOpen('new')}><Ico n="plus" />Add objective</button> : null}
@@ -85,7 +86,7 @@ function VotePanel({ s }: { s: PiSection }) {
       </div>)}
     </div>
     {s.can_edit && v.reasons.length ? <ul className="pio-reasons" id="pio-reasons" aria-label="Why some voted low">
-      {v.reasons.map(r => <li key={r.name}><b>{`${r.name} · ${r.value}`}</b>{r.reason}</li>)}
+      {v.reasons.map(r => <li key={r.person_id}><b>{`${r.name} · ${r.value}`}</b>{r.reason}</li>)}
     </ul> : null}
   </div>;
 }
@@ -134,7 +135,7 @@ function ObjectiveDialog({ pi, s, o, onClose }: { pi: number; s: PiSection; o: O
       {edit ? <>
         <label className="field">Title<input id="pio-title" maxLength={200} value={title} onChange={e => setTitle(e.target.value)} autoFocus /></label>
         <div className="ooo-dates">
-          <div className="field">Type<Segmented id="pio-type" attr="data-type" aria-label="Type" value={stretch ? 'stretch' : 'committed'} onPick={v => setStretch(v === 'stretch')}
+          <div className="field pio-type"><span>Type</span><Segmented id="pio-type" attr="data-type" aria-label="Type" value={stretch ? 'stretch' : 'committed'} onPick={v => setStretch(v === 'stretch')}
             choices={[{ v: 'committed', label: 'Committed', tip: 'Counts toward predictability' }, { v: 'stretch', label: 'Stretch', tip: 'Adds to actual BV only' }]} /></div>
           <label className="field">{`Planned BV (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} onInput={setPlanned} onCommit={setPlanned} /></label>
           <label className="field">Actual BV (at the PI's end)<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} onInput={setActual} onCommit={setActual} /></label>
@@ -142,9 +143,9 @@ function ObjectiveDialog({ pi, s, o, onClose }: { pi: number; s: PiSection; o: O
       </> : o ? <p className="pio-facts">{`${o.stretch ? 'Stretch' : 'Committed'} · planned BV ${o.planned_bv} · actual BV ${o.actual_bv ?? 'not yet'}`}</p> : null}
       <div className="pio-items" id="pio-items" role="group" aria-labelledby="pio-il"><p className="pi-sl" id="pio-il">Linked plan items</p>
         {items.length ? items.map(l => <div key={l.plan + ':' + l.item} className="pio-item" data-item={l.item}>
-          {l.name === null ? <span className="muted">{`${l.item} (no longer in ${l.plan_name ?? 'its plan'})`}</span>
-            : <button type="button" className="lnk" onClick={() => { onClose(); openItem(l) }}>{l.name || 'Untitled'}</button>}
-          <span className="muted">{l.plan_name ?? 'Plan deleted'}</span>
+          {l.plan_name === null ? <span className="muted">{`${l.item} · Plan deleted`}</span>
+            : l.name === null ? <span className="muted">{`${l.item} · no longer in ${l.plan_name}`}</span>
+            : <><button type="button" className="lnk" onClick={() => { onClose(); openItem(l) }}>{l.name || 'Untitled'}</button><span className="muted">{l.plan_name}</span></>}
           {edit ? <IconButton type="button" icon="x" className="quiet" label={`Unlink ${l.name ?? l.item}`} onClick={() => setItems(items.filter(x => x !== l))} /> : null}
         </div>) : <p className="hint">None linked.</p>}
         {edit ? <div className="pio-link">
@@ -154,7 +155,7 @@ function ObjectiveDialog({ pi, s, o, onClose }: { pi: number; s: PiSection; o: O
       </div>
       {err ? <p className="ferr" id="pio-err" role="alert">{err}</p> : null}
       <div className="btns">
-        {edit && o ? <button type="button" className="btn danger" id="pio-del" disabled={busy} onClick={() => void remove()}><Ico n="trash" />Delete</button> : null}
+        {edit && o ? <Arm type="button" className="btn danger" id="pio-del" disabled={busy} icon="trash" label="Delete" armed="Click again to delete" onFire={() => void remove()} /> : null}
         <span className="grow"></span>
         <button type="button" className="btn" id="pio-cancel" onClick={onClose}>{edit ? 'Cancel' : 'Close'}</button>
         {edit ? <button type="submit" className="btn pri" id="pio-save" disabled={busy}>{o ? 'Save' : 'Add objective'}</button> : null}

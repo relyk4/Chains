@@ -621,7 +621,9 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-fist{margin-bottom:var(--s3)}
 .pio-fist button{min-width:var(--ctl)}
 .pio-why{display:flex;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3)}
-.pio-why .field{flex:1}
+.pio-why .field{flex:1;margin-top:0}
+.pio-why input{display:block;width:100%;margin-top:var(--s1)}
+.pio-type{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
 .pio-avg{margin:0 0 var(--s2);font-weight:var(--w-bold)}
 .pio-spread{display:flex;flex-direction:column;gap:var(--s1)}
 .pio-bar{display:grid;grid-template-columns:1em minmax(0,1fr) 2em;align-items:center;gap:var(--s2);font-size:var(--t-xs);font-variant-numeric:tabular-nums}

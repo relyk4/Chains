@@ -148,3 +148,5 @@ is open; picking your vote again takes it back. The average and how many chose
 each value update live for everyone. If you vote 1 or 2 you're asked what
 would raise your confidence; only the PM and admins see the answers. The PM
 closes the vote with *Close vote* (and can reopen it).
+Votes are anonymous, but in a small team the live counts can show who voted
+what as each vote arrives.

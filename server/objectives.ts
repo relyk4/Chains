@@ -3,7 +3,7 @@
 // fist-of-five confidence vote on the PI. Shared team data with the PI's permissions (pis.ts): the PM and admins
 // change objectives and close the vote, the team sees them and votes. Live like Scrum poker (decision 92): each PI's
 // objectives and vote share one revision (pi_votes.rev), and GET /api/objectives?pi=N&rev=R answers
-// {rev, unchanged: true} until something changed. The module needs the Calendar, which holds the PIs.
+// {rev, unchanged: true} until something changed (and while `viewer` is the same person, role and team). The module needs the Calendar, which holds the PIs.
 import type { Database } from "bun:sqlite";
 import { BV_MAX, BV_MIN, predictability, voteSummary } from "../shared/objectives";
 import { can, canSee, type Person } from "./access";
@@ -33,6 +33,8 @@ export interface ItemRef { plan: string; item: string }
 const NOT_ALLOWED = "Only an admin or the team's PM can change PI objectives";
 /** The most plan items one objective links, and the longest reason a low vote gives. */
 const MAX_ITEMS = 50, MAX_REASON = 500;
+/** The most objectives one PI holds. */
+export const MAX_OBJECTIVES = 50;
 const ID = /^[\w-]{1,64}$/;
 
 const objById = (con: Database, id: number) => con.query("SELECT * FROM pi_objectives WHERE id=?").get(id) as ObjectiveRow | null;
@@ -70,6 +72,8 @@ const objJson = (o: ObjectiveRow, items: Dict[]): Dict =>
   ({ id: o.id, pi_id: o.pi_id, team_id: o.team_id, title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items, rev: o.rev });
 
 const canVote = (me: Person, pi: PiRow) => me.team_id === pi.team_id;
+/** Who the section was built for: it differs per person, role and team, so a cached one is only reused by the same. */
+const viewer = (me: Person) => `${me.id}:${me.role}:${me.team_id ?? ""}`;
 
 /** The PI's objectives, predictability and vote as `me` sees them: reasons for a low vote go to the PM and admins
  * only (anyone else sees their own). */
@@ -79,12 +83,12 @@ export function piSection(con: Database, me: Person, pi: PiRow): Dict {
     .all(pi.id) as { person_id: number; value: number; reason: string | null; login: string; name: string | null; proxy_name: string | null }[];
   const mine = ballots.find(b => b.person_id === me.id);
   return {
-    pi_id: pi.id, team_id: pi.team_id, rev: v.rev, can_edit: edit, can_vote: canVote(me, pi),
+    pi_id: pi.id, team_id: pi.team_id, rev: v.rev, viewer: viewer(me), can_edit: edit, can_vote: canVote(me, pi),
     objectives: objs.map(o => objJson(o, items.get(o.id)!)),
     predictability: predictability(objs.map(o => ({ stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv }))),
     vote: {
       open: !v.closed, ...voteSummary(ballots.map(b => b.value)), mine: mine ? { value: mine.value, reason: mine.reason } : null,
-      reasons: edit ? ballots.filter(b => b.reason).map(b => ({ name: display(b), value: b.value, reason: b.reason })) : [],
+      reasons: edit ? ballots.filter(b => b.reason).map(b => ({ person_id: b.person_id, name: display(b), value: b.value, reason: b.reason })) : [],
     },
   };
 }
@@ -113,21 +117,22 @@ function fields(con: Database, b: Dict, was: ObjectiveRow | null): Fields | Repl
     f.actual_bv = b.actual_bv as number | null;
   }
   if (Object.hasOwn(b, "items")) {
-    const r = itemRefs(con, b.items);
+    const r = itemRefs(con, b.items, f.items);
     if (!Array.isArray(r)) return err(400, r);
     f.items = r;
   }
   return f;
 }
 
-/** Linked items from a body or a restore file: each {plan, item} once, in a plan that exists; or why not. */
-export function itemRefs(con: Database, v: unknown): ItemRef[] | string {
+/** Linked items from a body or a restore file: each {plan, item} once, in a plan that exists unless it is one of
+ * `kept` (already stored: a link whose plan was deleted since stays until someone unlinks it); or why not. */
+export function itemRefs(con: Database, v: unknown, kept: ItemRef[] = []): ItemRef[] | string {
   if (!Array.isArray(v) || v.length > MAX_ITEMS) return `items must be a list of at most ${MAX_ITEMS} {plan, item}`;
   const out: ItemRef[] = [], seen = new Set<string>();
   for (const x of v as unknown[]) {
     const r = x && typeof x === "object" ? x as Dict : {};
     if (typeof r.plan !== "string" || typeof r.item !== "string" || !ID.test(r.item)) return "Each item needs a plan id and an item id";
-    if (!con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)) return `Plan ${head(r.plan, 64)} not found`;
+    if (!kept.some(k => k.plan === r.plan && k.item === r.item) && !con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)) return `Plan ${head(r.plan, 64)} not found`;
     const k = r.plan + "\n" + r.item;
     if (!seen.has(k)) { seen.add(k); out.push({ plan: r.plan, item: r.item }) }
   }
@@ -150,13 +155,14 @@ export function routeObjectives(method: string, p: string[], q: Map<string, stri
     const pi = piArg(con, me, q.get("pi"));
     if (Array.isArray(pi)) return pi;
     const rev = voteRow(con, pi.id).rev;
-    if (q.get("rev") === String(rev)) return [{ rev, unchanged: true }, 200];
+    if (q.get("rev") === String(rev) && q.get("viewer") === viewer(me)) return [{ rev, unchanged: true }, 200];
     return [piSection(con, me, pi), 200];
   }
   if (p.length === 1 && method === "POST") {
     const pi = piArg(con, me, b.pi_id);
     if (Array.isArray(pi)) return pi;
     if (!can(me, "team", { team_id: pi.team_id })) return err(403, NOT_ALLOWED);
+    if (piObjectives(con, pi.id).length >= MAX_OBJECTIVES) return err(400, `A PI has at most ${MAX_OBJECTIVES} objectives`);
     const f = fields(con, b, null);
     if (Array.isArray(f)) return f;
     const ts = now(), id = Number(con.query("INSERT INTO pi_objectives(team_id, pi_id, title, stretch, planned_bv, actual_bv, items, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -198,15 +204,18 @@ export function routeObjectives(method: string, p: string[], q: Map<string, stri
 
 /** PUT /api/objectives/vote {pi_id, value, reason}: anyone on the PI's team votes 1 to 5 (null takes it back) while
  * the vote is open; a 1 or 2 may say why. PATCH {pi_id, open}: the PM or an admin closes or reopens it. Both answer
- * the PI's section. Votes aren't logged: the live section is their record. */
+ * the PI's section. Votes aren't logged (the live section is their record); closing and reopening are. */
 function routeVote(method: string, b: Dict, con: Database, me: Person): Reply {
   const pi = piArg(con, me, b.pi_id);
   if (Array.isArray(pi)) return pi;
   if (method === "PATCH") {
     if (!can(me, "team", { team_id: pi.team_id })) return err(403, "Only an admin or the team's PM can close the vote");
     if (typeof b.open !== "boolean") return err(400, "open must be true or false");
-    bumpPi(con, pi.id);
-    con.query("UPDATE pi_votes SET closed=? WHERE pi_id=?").run(b.open ? 0 : 1, pi.id);
+    if (!!voteRow(con, pi.id).closed === b.open) {
+      bumpPi(con, pi.id);
+      con.query("UPDATE pi_votes SET closed=? WHERE pi_id=?").run(b.open ? 0 : 1, pi.id);
+      logTeamChange(con, me, "objective_vote", pi.id, pi.team_id, { pi: pi.name, open: !b.open }, { pi: pi.name, open: b.open }, now());
+    }
     return [piSection(con, me, pi), 200];
   }
   if (method !== "PUT") return err(404, "Unknown endpoint");

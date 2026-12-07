@@ -36,7 +36,7 @@ export const MODULES: Module[] = [
   { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
     paths: ["poker"], kinds: [], options: [] },
   { id: "objectives", name: "PI objectives", description: "Each team's objectives for a PI with business value and predictability, and a live confidence vote.",
-    paths: ["objectives"], kinds: ["objective"], options: [], needs: "calendar" },
+    paths: ["objectives"], kinds: ["objective", "objective_vote"], options: [], needs: "calendar" },
 ];
 
 const key = (id: string) => "module." + id;

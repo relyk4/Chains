@@ -153,6 +153,8 @@ const KINDS: Record<string, Kind> = {
     if (a.actual_bv !== b.actual_bv) parts.push(a.actual_bv === null ? `cleared the actual BV of ${String(a.title)}` : `set the actual BV of ${String(a.title)} to ${Number(a.actual_bv)}`);
     return `${who} ${parts.join(" and ") || `changed the objective ${String(a.title)}`} (${String(a.pi)})`;
   } },
+  // "Pat closed the confidence vote on PI 1"
+  objective_vote: { directory: false, describe: (who, _b, a) => `${who} ${a!.open ? "reopened" : "closed"} the confidence vote on ${String(a!.pi)}` },
   // "Pat set Mo's planned SP in Sprint 14 from 8 to 10"
   capacity: { directory: false, describe: (who, b, a) => {
     const r = (a ?? b)!, sp = (v: unknown) => (typeof v === "number" ? String(v) : "none");

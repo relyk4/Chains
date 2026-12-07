@@ -437,7 +437,9 @@ those semantics.
   section's revision, moved by any objective or vote change, so the page's
   one-second poll (`?rev=`) gets `unchanged` until something moves.
   `predictability()` and `voteSummary()` are pure, in `shared/`. Objective
-  changes log as `KINDS.objective`; votes aren't logged. `PlanView` shows
+  changes log as `KINDS.objective`, closing and reopening the vote as
+  `KINDS.objective_vote`; votes aren't logged. `server/objrestore.ts`
+  restores them add-only. `PlanView` shows
   `PiObjectives` under the plan table whenever a PI is shown.
 - **Team data in export and restore** (#136, decision 70;
   `server/teamdata.ts`): `exportTeamData()` writes `team_data` (`format`
