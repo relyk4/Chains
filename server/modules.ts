@@ -39,6 +39,9 @@ export const MODULES: Module[] = [
     paths: ["retros"], kinds: [], options: [] },
   { id: "objectives", name: "PI objectives", description: "Each team's objectives for a PI with business value and predictability, and a live confidence vote.",
     paths: ["objectives"], kinds: ["objective", "objective_vote"], options: [], needs: "calendar" },
+  // Plan data (#330): no paths of its own. Off, the page hides the log and Search leaves decisions out; plans keep them.
+  { id: "decisions", name: "Decision log", description: "Each plan's decisions: what was decided, by whom and why, linked to the items it concerns.",
+    paths: [], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;

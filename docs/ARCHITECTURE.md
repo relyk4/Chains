@@ -357,6 +357,18 @@ those semantics.
   what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
   session moves it to `archive`, the last 50, also written to the
   `poker_archive` table and read back at start (decision 98).
+- **Decision log** (#330, decision 102; `state/decisions.ts`,
+  `surfaces/Decisions.tsx`, `normDecisions()` in `model/core.ts`): plan data,
+  not a team tool. Decisions are the plan's optional `decisions`, edited with
+  `mutate()` (`soft()` while typing), so Undo, autosave, versions and
+  `diff()` (one change-log line per decision field, `item_type` `decision`)
+  see them; deleting an item unlinks it in `delApply()`. Its `MODULES` entry
+  owns no paths or kinds: on or off only decides whether the page shows it
+  (`useDecOn()`: `moduleOn()` behind a sign-in, else off only when `/api/me`'s `locked` names it) and whether
+  `/api/search` and the page's `planPool()` return decisions (type `dec`).
+  Off, the plan keeps its decisions and saves them unchanged. View state
+  `decisions` shows the log instead of the plan, like `poker`, with
+  `selDec` in its details panel; `go()` leaves it.
 - **Retrospectives** (#329, decision 100; `server/retro.ts`, `retroCards.ts`, `retroBackup.ts`,
   `state/retro.ts`, `surfaces/Retro.tsx`, `RetroBoard.tsx`, `RetroTask.tsx`):
   each board is a row in `retros`, its cards, columns and options a JSON
@@ -587,6 +599,8 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   sync: null | { int, scope },              // live sync: integration kind and scope; optional
   ownerOut: false,                           // optional (#200): don't flag tasks whose owner is out; absent = flag
   gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
+  decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
+                status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy }],  // supersededBy: another decision's id, optional
   items: [{
     id, type: 'obj'|'feat'|'task'|'ms'|'ext', parent,   // ms/ext: null or an obj/feat id ("Show under", display only)
     after,                       // ms/ext only, optional (#175): on its own row, after this row id ('' = first); no parent: between objectives

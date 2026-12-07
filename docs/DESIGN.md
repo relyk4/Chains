@@ -656,7 +656,7 @@ view, zoom-in, zoom-out, info, maximize, minimize, x, check, chev-down, chev-up,
 grip, map, grid, gantt, flag, calendar, link, copy, sun, moon, monitor, server,
 alert, menu, panel, tree, rank, lock, unlock, trash, pencil, rename, folder-open, status, unfold,
 fold, clock, unlink, reset, swap, arrow-up, arrow-down, cards, list-checks, coffee, help, eye,
-skip, external. Add a new one as a
+skip, external, scale. Add a new one as a
 `<symbol>` in the same style. Icons replace text stand-ins (×, ▾, ✓, ←); status
 glyphs below are data marks, not icons.
 

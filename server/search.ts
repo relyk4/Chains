@@ -1,4 +1,4 @@
-// GET /api/search (#242): the page's search box asks here for what it can't see itself: other plans' items (notes
+// GET /api/search (#242): the page's search box asks here for what it can't see itself: other plans' items and decisions (notes
 // included), plans by name and, behind a sign-in, people. Same plans as GET /api/plans (archived ones left out); people
 // only as canSee() allows, which is who the Calendar shows. The open plan is searched in the page, with its computed
 // states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
@@ -10,6 +10,8 @@ import { isDict, loads, toInt, type Dict } from "./compat";
 import { BY_NAME, display } from "./people";
 import { listedFilter } from "./groups";
 import { err, type Reply } from "./routes";
+import { moduleOn } from "./modules";
+import { CFG } from "./config";
 
 const low = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).toLowerCase() : "");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -37,6 +39,12 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
   });
   for (const x of rels) entries.push({ id: str(x.id), type: "rel", name: str(x.name), notes: str(x.notes), extra: { key: "", owner: "", status: str(x.status) }, f: {
     type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn, hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes) } });
+  // The Decision log (#330): what was decided, why and the options are its notes. Left out at search time while the module is off.
+  for (const x of (Array.isArray(d.decisions) ? d.decisions : []).filter(isDict)) {
+    const notes = [x.decision, x.why, x.options].map(str).join("\n");
+    entries.push({ id: str(x.id), type: "dec", name: str(x.title), notes, extra: { key: "", owner: str(x.by), status: str(x.status) }, f: {
+      type: "dec", status: [low(x.status)], owner: low(x.by), release: "", plan: pn, hay: [x.title, "decision", x.status, x.by, x.date].map(low).join("\n"), notes: notes.toLowerCase() } });
+  }
   prepared.set(id, { rev, name, entries });
   if (prepared.size > MAX_CACHED) prepared.delete(prepared.keys().next().value!);
   return entries;
@@ -52,12 +60,14 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
   const live = new Set(rows.map(r => r.id));
   for (const id of prepared.keys()) if (!live.has(id)) prepared.delete(id);
   const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
+  // Without a sign-in only the server's lock (--modules-off) turns the Decision log off.
+  const decOn = me ? moduleOn(con, "decisions") : !CFG.modules_off.has("decisions");
   for (const r of rows) {
     const pn = r.name.toLowerCase();
     if (!itemOnly && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });
     if (r.id === skip || query.late || query.risk || (query.f.plan && !pn.includes(query.f.plan))) continue;
     for (const e of prepare(con, r.id, r.rev, r.name)) {
-      if (!matches(e.f, query)) continue;
+      if ((e.type === "dec" && !decOn) || !matches(e.f, query)) continue;
       if (out.items.length < limit) out.items.push({ plan: r.id, plan_name: r.name, id: e.id, type: e.type, name: e.name, ...e.extra, snippet: snippet(e.notes, e.f.hay, query.words) });
       out.items_total++;
     }

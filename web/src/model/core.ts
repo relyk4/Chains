@@ -1,6 +1,6 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
-import type { Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './types';
+import type { Decision, DecStatus, Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './types';
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
@@ -153,6 +153,27 @@ export const normViews = (vs: unknown, sid: (x: unknown) => string): GridView[] 
   return (Array.isArray(vs) ? vs : []).map(v => normView(v, sid)).filter((v): v is GridView => !!v && v.id !== DEFAULT_ID && !seen.has(v.id) && !!seen.add(v.id)).slice(0, 100);
 };
 
+// ------------------------------------------------------------------ the Decision log (#330), run by norm() on `decisions`
+export const DST: Record<DecStatus, string> = { proposed: 'Proposed', decided: 'Decided', superseded: 'Superseded' };
+const MAX_DEC = 1000, txt = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
+/** The stored decisions made whole: ids kept to [\w-]{1,64} (as sid renames them), links only to items the plan holds,
+ * and a replacement only when it names another decision. */
+export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id: string) => boolean): Decision[] {
+  const seen = new Set<string>(), out: Decision[] = [];
+  for (const d of Array.isArray(ds) ? ds : []) {
+    if (!d || typeof d !== 'object' || !(d as Decision).id) continue;
+    const x = d as Record<string, unknown>, id = sid(x.id);
+    if (seen.has(id)) continue; seen.add(id);
+    const st = String(x.status), o: Decision = { id, title: txt(x.title, 200), date: okd(x.date), by: txt(x.by, 200), decision: txt(x.decision, 10000), why: txt(x.why, 10000), options: txt(x.options, 10000),
+      status: Object.hasOwn(DST, st) ? st as DecStatus : 'proposed', items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
+    if (x.supersededBy) o.supersededBy = sid(x.supersededBy);
+    out.push(o);
+    if (out.length === MAX_DEC) break;
+  }
+  for (const o of out) if (o.supersededBy && (o.status !== 'superseded' || o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
+  return out;
+}
+
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {
  if (!s || !Array.isArray(s.items)) return null;
@@ -171,6 +192,6 @@ export function norm(s: any): Plan | null {
  const tw = Math.round(+s.taskW), taskW = Number.isFinite(tw) && tw > 0 ? Math.min(TWMAX, Math.max(TWMIN, tw)) : null;
  const prio = [...new Set<string>((Array.isArray(s.prio) ? s.prio : []).map(sid))].filter(id => ty[id] === 'task');
  const sy = s.sync && typeof s.sync === 'object' && /^[a-z]{1,32}$/.test(String(s.sync.int || '')) ? { int: String(s.sync.int), scope: String(s.sync.scope ?? '').slice(0, 2000) } : null;
- const gridViews = normViews(s.gridViews, sid);
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}) };
+ const gridViews = normViews(s.gridViews, sid), decisions = normDecisions(s.decisions, sid, id => Object.hasOwn(ty, id));
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync: sy, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}) };
 }

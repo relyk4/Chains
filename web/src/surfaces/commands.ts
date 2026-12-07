@@ -6,6 +6,7 @@ import { addHome, addItem } from '../state/actions';
 import { cell } from '../state/cell';
 import { go } from '../state/items';
 import { inSettings, leaveSettings, openSettings } from '../state/route';
+import { addDecision, showDecisions } from '../state/decisions';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
 import { canUndo, setLines, setTags, setView, store, toast, undo } from '../state/store';
@@ -17,12 +18,12 @@ export const delAsk = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && !inSettings() };
+const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && !s.v.decisions && !inSettings() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
   const v = store.get().v;
-  setView({ view, calendar: false, poker: false, retro: false, relPage: view === 'rel' ? null : v.relPage });
+  setView({ view, calendar: false, poker: false, retro: false, decisions: false, relPage: view === 'rel' ? null : v.relPage });
   if (view === 'grid') requestAnimationFrame(() => document.getElementById('gridv')?.focus({ preventScroll: true }));
 }
 /** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
@@ -100,6 +101,8 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
   { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
+  { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
+  { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },
   { id: 'open', name: 'Open the selection', icon: 'pencil', key: 'Enter', on: () => !!selItem(), run: openSel },

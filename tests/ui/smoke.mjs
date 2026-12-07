@@ -1922,6 +1922,31 @@ try {
     ok(lines() !== l0, 'L toggles dependency lines');
     d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'l', bubbles: true, cancelable: true})); await settle()}
 
+  // Decision log (#330): add a decision, edit and link it, Undo, find it by a word in its reason, and see it in the item's editor
+  {ok($('#dec-btn'), 'without a sign-in the Decision log is in the sidebar');
+    $('#dec-btn').click(); await settle();
+    const n0 = (await mplan()).data.decisions?.length ?? 0;
+    ok($('#decs') && $('#dec-q'), 'the Decision log opens in the main area with a search box');
+    $('#dec-add').click(); await settle();
+    typeTo($('#dec-title'), 'Use the vendor feed'); typeTo($('#dec-why'), 'Cheaper than a bespoke extract'); d.activeElement.blur(); await settle();
+    $('#dec-st [data-st=decided]').click(); await settle();
+    $('#dec-link').click(); await settle(); $('#dec-links button[data-dlink]').click(); await settle(); await saved();
+    const dec = (await mplan()).data.decisions?.[0];
+    ok(dec?.title === 'Use the vendor feed' && dec.why === 'Cheaper than a bespoke extract' && dec.status === 'decided' && dec.items.length === 1 && $$('#dec-ul .dec-row').length === n0 + 1, 'New decision adds one; its title, reason, status and linked item save with the plan');
+    d.activeElement.blur(); press('z', d.body, {ctrlKey: true}); await settle();
+    ok(!$('#dec-links .irow') && $('#dec-title').value === 'Use the vendor feed', 'Undo takes back the link and keeps the decision');
+    $('#dec-links button[data-dlink]').click(); await settle(); await saved();
+    typeTo($('#dec-q'), 'zz-nothing'); await settle();
+    ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
+    typeTo($('#dec-q'), ''); await settle();
+    d.activeElement.blur(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'bespoke'); await settle();
+    const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('Decision') && o.textContent.includes('Use the vendor feed'));
+    ok(hit, 'Quick find finds the decision by a word in its reason');
+    hit.click(); await settle();
+    ok(!$('#qf') && $('#decs') && $('#dec-title')?.value === 'Use the vendor feed', 'picking the hit opens the decision in the log');
+    $('#dec-links [data-go]').click(); await settle();
+    ok(!$('#decs') && $('#f-decs [data-dec-open]')?.textContent === 'Use the vendor feed', 'a linked item opens in the plan, and its editor lists the decision');
+    $('#dr [data-act=close]').click(); await settle()}
 
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 

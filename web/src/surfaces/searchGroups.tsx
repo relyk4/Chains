@@ -13,6 +13,7 @@ import { leaveSettings } from '../state/route';
 import { rememberPick, type Recent, type Remote } from '../state/search';
 import type { Sprints } from '../state/sprints';
 import { openPlan, setView, store } from '../state/store';
+import { showDecisions } from '../state/decisions';
 import { people, type Team } from '../state/team';
 import { Ico } from '../ui/Icon';
 import { COMMANDS, goCalendar } from './commands';
@@ -22,9 +23,13 @@ export interface Opt { key: string; icon: ReactNode; code?: string; name: string
 export interface Group { key: string; title: string; total: number; rows: Opt[]; more?: Opt; note?: string }
 const CAP = 8;
 
-const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
+const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : type === 'dec' ? <Ico n="scale" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
 const ico = (n: string) => <span className="qf-ic"><Ico n={n} /></span>;
-const TYPE_WORD: Record<string, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External', rel: 'Release' };
+const TYPE_WORD: Record<string, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External', rel: 'Release', dec: 'Decision' };
+/** Open a release on its page, a decision in the Decision log (#330) or an item in the editor, in the open plan. */
+function openHere(kind: 'item' | 'rel' | 'dec', id: string) {
+  if (kind === 'rel') { openRel(id); setView({ selRel: id }) } else if (kind === 'dec') showDecisions(id); else go(id);
+}
 
 /** Close, leave Settings if it allows, then go. */
 function leave(close: () => void, f: () => void) { close(); if (leaveSettings()) f() }
@@ -46,8 +51,8 @@ const quote = (v: string) => (/\s/.test(v) ? `"${v}"` : v);
 function suggestions(q: string, S: Plan, planNames: string[], setQ: (s: string) => void): Group | null {
   const t = typingFilter(q); if (!t) return null;
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const vals = t.key === 'type' ? ['task', 'feature', 'objective', 'milestone', 'external', 'release']
-    : t.key === 'status' ? ['todo', 'doing', 'done', 'blocked', 'ready', 'waiting', 'pending', 'committed', 'atrisk', 'delivered', 'planned', 'active', 'released']
+  const vals = t.key === 'type' ? ['task', 'feature', 'objective', 'milestone', 'external', 'release', 'decision']
+    : t.key === 'status' ? ['todo', 'doing', 'done', 'blocked', 'ready', 'waiting', 'pending', 'committed', 'atrisk', 'delivered', 'planned', 'active', 'released', 'proposed', 'decided', 'superseded']
     : t.key === 'owner' ? uniq(S.items.map(i => i.owner)) : t.key === 'release' ? uniq(S.releases.map(r => r.name)) : uniq(planNames);
   const rows = vals.filter(v => v.toLowerCase().includes(t.val) && v.toLowerCase() !== t.val).slice(0, CAP).map((v): Opt => ({
     key: 'sg' + v, icon: ico('filter'), name: `${t.key}:${quote(v)}`, label: `Filter ${t.key} ${v}`, keep: true, run: () => setQ(q.slice(0, t.at) + `${t.key}:${quote(v)} `),
@@ -69,22 +74,22 @@ function planOpts(hs: PlanHit[], ctx: Ctx): Opt[] {
     return { key: h.kind + h.id, icon: kindIcon(h.kind === 'rel' ? 'rel' : h.type, h.eff), code: h.code, name: h.name, sub: h.owner, st: h.st, snip: hitSnippet(h, ctx.query),
       label: `${TYPE_WORD[h.kind === 'rel' ? 'rel' : h.type!]} ${h.code} ${h.name}${h.owner ? ', ' + h.owner : ''}${h.st ? ', ' + h.st : ''}`,
       run: () => { rememberPick(r, ctx.q); leave(ctx.close, () => {
-        if (h.kind === 'rel') { openRel(h.id); setView({ selRel: h.id }); return }
+        if (h.kind !== 'item') { openHere(h.kind, h.id); return }
         go(h.id); setTimeout(() => document.getElementById('f-name')?.focus());
       }) } };
   });
 }
 
 /** Open another plan, then the item in it. */
-function openIn(plan: string, kind: 'item' | 'rel', id: string) {
-  void openPlan(plan).then(ok => { if (!ok) return; if (kind === 'rel') { openRel(id); setView({ selRel: id }) } else go(id) });
+function openIn(plan: string, kind: 'item' | 'rel' | 'dec', id: string) {
+  void openPlan(plan).then(ok => { if (ok) openHere(kind, id) });
 }
 
 function remoteGroups(ctx: Ctx): Group[] {
   const r = ctx.remote; if (!r) return ctx.remoteErr ? [{ key: 'op', title: 'Other plans', total: 0, rows: [], note: ctx.remoteErr }] : [];
   const out: Group[] = [];
   if (r.items.length) out.push(capped('op', 'Other plans', r.items.map(x => {
-    const kind = x.type === 'rel' ? 'rel' : 'item';
+    const kind = x.type === 'rel' || x.type === 'dec' ? x.type : 'item';
     return { key: `op${x.plan}:${x.id}`, icon: kindIcon(x.type), code: x.key, name: x.name || 'Untitled', sub: x.plan_name, st: x.owner, snip: x.snippet, label: `${TYPE_WORD[x.type] ?? 'Item'} ${x.name} in plan ${x.plan_name}`,
       run: () => { rememberPick({ kind, id: x.id, plan: x.plan, name: x.name, sub: x.plan_name }, ctx.q); leave(ctx.close, () => openIn(x.plan, kind, x.id)) } };
   }), ctx, r.items_total));
@@ -121,14 +126,14 @@ function sprintGroup(ctx: Ctx, itemOnly: boolean): Group | null {
 function recentGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): Group[] {
   const out: Group[] = [];
   if (rec.picks.length) out.push({ key: 'rc', title: 'Recent', total: rec.picks.length, rows: rec.picks.map(p => ({
-    key: `rc${p.kind}${p.plan ?? ''}:${p.id}`, icon: p.kind === 'plan' ? ico('gantt') : p.kind === 'person' ? ico('user') : p.kind === 'sprint' || p.kind === 'pi' ? ico('calendar') : kindIcon(p.kind === 'rel' ? 'rel' : 'task'),
+    key: `rc${p.kind}${p.plan ?? ''}:${p.id}`, icon: p.kind === 'plan' ? ico('gantt') : p.kind === 'person' ? ico('user') : p.kind === 'sprint' || p.kind === 'pi' ? ico('calendar') : kindIcon(p.kind === 'item' ? 'task' : p.kind),
     name: p.name || 'Untitled', sub: p.sub, label: `Recent: ${p.name}`,
     run: () => leave(ctx.close, () => {
       if (p.kind === 'plan') void openPlan(p.id);
       else if (p.kind === 'person') openPerson(Number(p.id), p.team ?? null);
       else if (p.kind === 'sprint' || p.kind === 'pi') openSprint(p.kind, Number(p.id));
       else if (p.plan && p.plan !== ctx.cur) openIn(p.plan, p.kind, p.id);
-      else if (p.kind === 'rel') { openRel(p.id); setView({ selRel: p.id }) } else go(p.id);
+      else openHere(p.kind, p.id);
     }),
   })) });
   if (rec.qs.length) out.push({ key: 'rq', title: 'Recent searches', total: rec.qs.length, rows: rec.qs.map(s => ({ key: 'rq' + s, icon: ico('history'), name: s, label: `Search again for ${s}`, keep: true, run: () => ctx.setQ(s) })) });
@@ -154,6 +159,6 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   else if (!empty) groups.push(...remoteGroups(ctx));
   const sp = empty ? null : sprintGroup(ctx, itemOnly);
   if (sp) groups.push(sp);
-  if (f.type && typeOf(f.type) === f.type && !Object.hasOwn(TYPE_WORD, f.type)) groups.unshift({ key: 'bad', title: 'Filter', total: 0, rows: [], note: `No type called "${f.type}". Try task, feature, objective, milestone, external or release.` });
+  if (f.type && typeOf(f.type) === f.type && !Object.hasOwn(TYPE_WORD, f.type)) groups.unshift({ key: 'bad', title: 'Filter', total: 0, rows: [], note: `No type called "${f.type}". Try task, feature, objective, milestone, external, release or decision.` });
   return { groups, planHits: planHits.filter(h => h.kind === 'item') };
 }
