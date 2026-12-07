@@ -1064,6 +1064,13 @@ try {
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 SS', 'typing a key and link type in the grid links to it');
     await typeIn(cell('1.1.3', 'sprint'), ' Sprint 9 '); await saved();
     ok(cell('1.1.3', 'sprint').textContent === 'Sprint 9' && (await mplan()).data.items.some(i => i.sprint === 'Sprint 9'), 'a sprint typed in the Grid saves on the task, trimmed (#336)');
+    {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+      for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
+      const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+      const inp = td.querySelector('input') ?? $('.gnote textarea'), P = inp?.tagName === 'TEXTAREA' ? w.HTMLTextAreaElement : w.HTMLInputElement;
+      if (inp) {Object.getOwnPropertyDescriptor(P.prototype, 'value').set.call(inp, 'Reached #344'); inp.dispatchEvent(new w.Event('input', {bubbles: true})); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true})); await settle()}
+      ok(td.dataset.k === lastK && td.textContent.includes('Reached #344'), `the Grid's last column (${lastK}) is reached with the keyboard and edited`);
+      $('#undo').click(); await settle()}
     const nm = cell('1.1.3', 'name'); nm.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
     const inp = nm.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, 'Changed'); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle();
     inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
