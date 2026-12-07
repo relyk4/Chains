@@ -1781,7 +1781,7 @@ try {
       for (let i = 0; i < nt; i++) {$('#hit-next').click(); await settle(); if ($(`#grid .b[data-id="${hitAt()}"]`)) seen.add(hitAt())}
       ok(off > 0 && seen.size === nt - off, `with done tasks filtered out, the bar counts ${off} matches not on the map and › steps through only the ${nt - off} it draws`)}
     $('#flt-btn').click(); await settle(); $('#flt [data-fs=done]').click(); await settle(); key('Escape'); await settle();
-    back.focus(); await settle(); key('Escape'); await settle();
+    back.focus(); key('Escape'); await settle();
     ok(!$('#hitbar'), 'Esc clears the matches');
     const rows = $$('#grid .lr').length; back.focus(); key('g'); key('n'); await settle();
     ok($$('#grid .lr').length === rows && tab('map'), 'a G followed by a letter that goes nowhere does nothing')}

@@ -153,10 +153,11 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Count badge (ui/controls.tsx Count): a pill after a label in place of "(3)"; .late for a count of problems. */
 .cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
 .cnt.late{background:var(--late);color:var(--onfill)}
+:is([aria-pressed=true],[aria-selected=true]) .cnt:not(.late){background:var(--accent);color:var(--onfill)}
 /* Info button and its popover (ui/Info.tsx): the explanation floats over the page instead of opening into it. */
 .btn.icon.infob{width:var(--ctl-xs);min-height:var(--ctl-xs);font-size:var(--ico-sm);vertical-align:middle}
 .btn.icon.infob[aria-expanded=true]{color:var(--accent)}
-.menu.infop{display:block;min-width:0;max-width:min(var(--w-pop-max),calc(100vw - 16px));padding:var(--s3)}
+.menu.infop{display:block;min-width:0;padding:var(--s3)}
 .infot{margin:0;color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-regular);line-height:1.45;text-align:left;white-space:normal}
 /* Tooltip (ui/Tip.tsx): ink on the page colour, small text, over dialogs (--z-tip); .tipw wraps a disabled button so
    its hint still shows on hover. */
