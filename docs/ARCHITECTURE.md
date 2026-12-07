@@ -395,7 +395,10 @@ those semantics.
   and name). `LinkTextArea` is the field (item notes, `LogText`'s long fields,
   the Status report summary), `LinkText` the read-only view (also the saved
   report's summary). `typeDecision()` and `typeRaid()` add linked items to the
-  entry's `items` through `withTextLinks()`.
+  entry's `items` through `withTextLinks()`. Wherever text is shown without
+  chips (the Grid's notes cell and tooltip, the folded Notes preview, CSV and
+  Jira CSV, report rows, `planPool()`), `linksText()` writes links out as
+  readable text; the JSON download keeps the tokens.
 - **Status report** (#332, decision 106; `model/report.ts`, `state/report.ts`,
   `surfaces/Report.tsx`, `server/reports.ts`, `styles/report.css`): view state
   `report` shows it instead of the plan. `buildReport(base, now, {raid, dec})`

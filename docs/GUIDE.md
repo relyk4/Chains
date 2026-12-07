@@ -55,6 +55,8 @@ Jira. The [README](../README.md) has the short tour.
   chip with the item's key or name that opens it, still right after a rename,
   or as *gone* once the item is deleted. A link typed in a decision or a risk
   also adds the item to its *Linked items*; deleting the text doesn't unlink it.
+  Where a chip can't show (the Grid's Notes column, CSV and Jira CSV exports),
+  a link reads as the item's key and name; a plan download keeps the link itself.
 - **Status report**: under Risks & issues in the sidebar, a one-page report of
   the plan to send to leadership. *Compare with* picks the version to compare with: by
   default the version saved with the last report (History lists it as

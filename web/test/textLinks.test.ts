@@ -1,7 +1,9 @@
 // Links typed into text (#353): the token, the picker's trigger and its ranking (model/textLinks.ts).
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
-import { linkedItems, linkToken, linkTrigger, parseLinks, rankLinks, withTextLinks, type LinkHit } from '../src/model/textLinks';
+import { linkedItems, linksText, linkToken, linkTrigger, parseLinks, rankLinks, withTextLinks, type LinkHit } from '../src/model/textLinks';
+import { csv } from '../src/model/export';
+import { planCalc } from '../src/model/compute';
 
 describe('the token', () => {
   test('round-trips through parse, between text', () => {
@@ -40,6 +42,20 @@ describe('the trigger', () => {
     expect(at('#ab |')).toBeNull();
     expect(at('|#ab')).toBeNull();
     expect(at('plain|')).toBeNull();
+  });
+});
+
+describe('linksText', () => {
+  const S = norm({
+    items: [{ id: 'a', type: 'task', name: 'Login page', key: 'WEB-7' }, { id: 'b', type: 'task', name: 'API' }, { id: 'm', type: 'ms', name: 'Go live', notes: 'See [[item:b]].' }],
+    decisions: [{ id: 'd', title: 'Use the feed', status: 'decided', items: [] }], raid: [{ id: 'r', type: 'issue', title: 'Feed late', status: 'open', items: [] }],
+  })!;
+  test('items read as KEY name or name, decisions and RAID entries with their type, deleted ones as (deleted)', () => {
+    expect(linksText('[[item:a]], [[item:b]], [[dec:d]], [[raid:r]], [[item:x]]', S)).toBe('WEB-7 Login page, API, Decision: Use the feed, Issue: Feed late, (deleted)');
+    expect(linksText('No links [[here]]', S)).toBe('No links [[here]]');
+  });
+  test('the CSV export writes links as text', () => {
+    expect(csv(S, planCalc(S))).toContain('See API.');
   });
 });
 

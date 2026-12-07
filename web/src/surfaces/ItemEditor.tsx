@@ -2,6 +2,7 @@
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
 import { today } from '../../../shared/dates';
 import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
@@ -313,7 +314,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const date = (f: 'startBy' | 'startedOn' | 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} />;
   const crit = C.crit.has(id) ? [<br />, 'On the critical path.'] : [];
   const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)({ S, C, it, id, owner, key, kk, status, due, date, crit });
-  const nt = String(it.notes || '').trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;
+  const nt = linksText(String(it.notes || ''), S).trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;
   const raid = useRaidOn() ? live(S.raid).filter(r => r.items.includes(id)) : null, raidOpen = raid?.filter(r => r.status === 'open').length ?? 0;
   const up = (a: 'up' | 'down') => act(a, () => (pm ? prioMove : move)(id, a === 'up' ? -1 : 1));
   return <>

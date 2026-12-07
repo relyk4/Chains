@@ -87,3 +87,18 @@ export function withTextLinks(items: string[], text: string, S: Plan): string[] 
   const add = linkedItems(text).filter(x => !items.includes(x) && S.items.some(t => t.id === x));
   return add.length ? [...items, ...add] : items;
 }
+
+/** text with each link written out for a person to read where chips can't be drawn (a Grid cell, a tooltip, CSV and
+ * Jira CSV exports, report rows, search): an item as `KEY name` or its name, a decision or RAID entry as `Type: title`,
+ * a deleted one as `(deleted)`. Text without links comes back as it is. */
+export function linksText(text: string, S: Plan): string {
+  if (!hasLinks(text)) return text;
+  const items = new Map(S.items.map(n => [n.id, n]));
+  return parseLinks(text).map(x => {
+    if (x.t === 'text') return x.s;
+    if (x.kind === 'item') { const n = items.get(x.id); if (!n) return '(deleted)'; const k = tkKey(n), nm = n.name || 'Untitled'; return k ? `${k} ${nm}` : nm }
+    if (x.kind === 'dec') { const d = S.decisions?.find(e => e.id === x.id); return d ? `Decision: ${d.title || 'Untitled decision'}` : '(deleted)' }
+    const r = S.raid?.find(e => e.id === x.id);
+    return r ? `${RAIDT[r.type]}: ${r.title || 'Untitled'}` : '(deleted)';
+  }).join('');
+}

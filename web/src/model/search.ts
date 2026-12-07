@@ -2,6 +2,7 @@
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
 import { DST, live, KIND, LBL, RAIDS, RAIDT, ROAM, RST, raidLate, tkKey } from './core';
+import { linksText } from './textLinks';
 import { rowsVisible, tasksUnder, tlDates } from './compute';
 import { DEFAULT_ID } from './gridCols';
 import { viewKeeps, viewTree } from './gridView';
@@ -19,9 +20,9 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
     const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, eff = C.eff[n.id] || '';
     const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : LBL[eff] || '';
     const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {};
-    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel].join('\n').toLowerCase();
-    out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes: n.notes || '',
-      f: { type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase()], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn, hay, notes: (n.notes || '').toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk } });
+    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel].join('\n').toLowerCase(), notes = linksText(n.notes || '', S);
+    out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes,
+      f: { type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase()], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn, hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk } });
   }
   for (const r of S.releases) {
     const x = C.rel.find(s => s.r.id === r.id), hay = [r.name, 'release', r.target, RST[r.status]].join('\n').toLowerCase();
@@ -29,14 +30,14 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
       f: { type: 'rel', status: [r.status, (RST[r.status] || '').toLowerCase()], owner: '', release: (r.name || '').toLowerCase(), plan: pn, hay, notes: (r.notes || '').toLowerCase(), late: !!x?.od, risk: !!x?.rk } });
   }
   for (const d of decOn ? live(S.decisions) : []) {
-    const notes = [d.decision, d.why, d.options].join('\n'), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
+    const notes = linksText([d.decision, d.why, d.options].join('\n'), S), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
     out.push({ kind: 'dec', id: d.id, type: 'dec', code: '', name: d.title || 'Untitled decision', owner: d.by, st: DST[d.status], notes,
       f: { type: 'dec', status: [d.status, DST[d.status].toLowerCase()], owner: d.by.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase() } });
   }
   for (const r of raidOn ? live(S.raid) : []) {
-    const st = r.roam ? ROAM[r.roam] : RAIDS[r.status], hay = [r.title, 'raid', RAIDT[r.type], st, r.owner, r.due].join('\n').toLowerCase();
-    out.push({ kind: 'raid', id: r.id, type: 'raid', code: '', name: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, owner: r.owner, st: `${RAIDT[r.type]}, ${st}`, notes: r.notes,
-      f: { type: 'raid', status: [r.status, r.roam ?? ''], owner: r.owner.toLowerCase(), release: '', plan: pn, hay, notes: r.notes.toLowerCase(), late: !!day && raidLate(r, day) } });
+    const st = r.roam ? ROAM[r.roam] : RAIDS[r.status], hay = [r.title, 'raid', RAIDT[r.type], st, r.owner, r.due].join('\n').toLowerCase(), notes = linksText(r.notes, S);
+    out.push({ kind: 'raid', id: r.id, type: 'raid', code: '', name: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, owner: r.owner, st: `${RAIDT[r.type]}, ${st}`, notes,
+      f: { type: 'raid', status: [r.status, r.roam ?? ''], owner: r.owner.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase(), late: !!day && raidLate(r, day) } });
   }
   return out;
 }
