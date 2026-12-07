@@ -3,6 +3,7 @@
 // off the page hides the log and the plan keeps its decisions as they are.
 import { today } from '../../../shared/dates';
 import { nid } from '../model/core';
+import { withTextLinks } from '../model/textLinks';
 import type { DecStatus, Plan } from '../model/types';
 import { mutate, onThisPlan, setView, soft, store, toast } from './store';
 import { usePlanModOn } from './planModules';
@@ -25,7 +26,7 @@ export function addDecision(items: string[] = []) {
 }
 export type DecText = 'title' | 'date' | 'by' | 'decision' | 'why' | 'options';
 /** A text field typed straight into the decision: one Undo step per visit (beginEdit on focus, then soft). */
-export const typeDecision = (id: string, f: DecText, v: string) => soft(S => { const d = find(S, id); if (d) d[f] = v });
+export const typeDecision = (id: string, f: DecText, v: string) => soft(S => { const d = find(S, id); if (d) { d[f] = v; d.items = withTextLinks(d.items, v, S) } });
 /** A new status; leaving Superseded forgets the replacement. */
 export function setDecStatus(id: string, st: DecStatus) {
   mutate(S => { const d = find(S, id); if (!d) return; d.status = st; if (st !== 'superseded') delete d.supersededBy });

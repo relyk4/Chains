@@ -599,6 +599,19 @@ Colour: Decided `--ok`, Superseded and Closed `--mute`, RAID types
 blue (each with `-ink` for text, step 12 in light where step 11 is under 4.5:1, and
 `-soft`), overdue `.chip.late.bad`. A status chip is `.chip.log-st`.
 
+### Text with links `LinkTextArea` / `.lt` (#353)
+`LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at
+the start of a word opens the picker (`.menu.lt-pop`, a Radix popover) just
+under the caret, found with a hidden mirror of the textarea: a `listbox` of
+`.lt-o` options, the key or outline number (`.lt-cd`), or the type for a
+decision or RAID entry (`.lt-ty`), in `--mute` before the name; the active one
+takes `--accent-soft` and `--sel-bar` like Quick find's. The textarea is the
+`combobox`, with `aria-activedescendant` on the active option. ↑/↓ move, Enter
+or Tab insert `[[item:<id>]]`, Esc, a space or backspacing past the trigger
+close it. Away from the field, text with links shows as `.lt-view`, drawn as
+the textarea is, each link a `.chip.lt-chip` button that opens what it names,
+or a dashed `--mute` *gone* chip; a click on its text goes back to typing.
+
 ### Check row `.fo` / `.pk`
 A checkbox whose whole row is its label, from `<CheckRow cls inner>` in
 `ui/controls.tsx`: the Filter menu (`.fo`), Settings and integration options

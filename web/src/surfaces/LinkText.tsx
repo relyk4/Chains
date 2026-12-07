@@ -1,0 +1,97 @@
+// Links in text (#353, decision 114; model/textLinks.ts). LinkText draws text with its `[[item:…]]` links as chips that
+// open what they point at, or a muted "gone" chip. LinkTextArea is a textarea where `#` or `[[` at the start of a word
+// opens a picker at the caret (a combobox: ↑/↓ move, Enter or Tab insert, Esc closes); away from the field, text holding
+// links shows as LinkText, and a click on its text (not a chip) goes back to typing.
+import * as PO from '@radix-ui/react-popover';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type TextareaHTMLAttributes } from 'react';
+import { hasLinks, linkLabel, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
+import { showDecisions, useDecOn } from '../state/decisions';
+import { useStore } from '../state/hooks';
+import { go } from '../state/items';
+import { showRaid, useRaidOn } from '../state/raid';
+import { inFlow, usePopClass } from '../ui/menus';
+
+function Chip({ kind, id }: { kind: LinkKind; id: string }) {
+  const l = useStore(s => { const x = linkLabel(s.plan.S, s.plan.C, kind, id); return x && (x.type ? `${x.type}: ${x.text}` : x.text) });
+  if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted">gone</span>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={() => (kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
+}
+
+/** text with its links as chips; text without links comes out as it is. */
+export function LinkText({ text }: { text: string }) {
+  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} />)}</>;
+}
+
+type Area = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & Record<`data-${string}`, string | undefined>;
+/** A textarea that links: value and onType as a controlled field's; the rest go to the textarea. id names the picker
+ * (`${id}-lt`) and its options (`${id}-lt-<n>`). */
+export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ...rest }: Area & { value: string; onType: (v: string) => void; id: string }) {
+  const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1), cls = usePopClass('menu lt-pop');
+  const [trig, setTrig] = useState<{ start: number; q: string } | null>(null), [at, setAt] = useState(0), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
+  const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig;
+  const pool = useMemo(() => (on ? linkPool(S, C, decOn, raidOn) : []), [on, S, C, decOn, raidOn]);
+  const hits = useMemo(() => (trig ? rankLinks(pool, trig.q) : []), [pool, trig]), sel = Math.min(at, hits.length - 1), lid = id + '-lt';
+
+  const look = (el: HTMLTextAreaElement) => {
+    const t = el.selectionStart === el.selectionEnd ? linkTrigger(el.value, el.selectionStart) : null;
+    if (!t) shut.current = -1;
+    const next = t && t.start !== shut.current ? t : null;
+    setTrig(p => (p?.start === next?.start && p?.q === next?.q ? p : next));
+    if (next?.q !== trig?.q) setAt(0);
+  };
+  const close = () => { shut.current = trig?.start ?? -1; setTrig(null) };
+  const insert = (h: LinkHit) => {
+    const el = ta.current; if (!el || !trig) return;
+    const end = el.selectionStart, after = value.slice(end), tok = linkToken(h.kind, h.id) + (/^\s/.test(after) ? '' : ' '), p = trig.start + tok.length;
+    caret.current = p;
+    onType(value.slice(0, trig.start) + tok + after);
+    setTrig(null);
+  };
+  // After an insert, the caret goes after the link once the new text is in, before the next key lands.
+  useLayoutEffect(() => {
+    if (caret.current < 0 || !ta.current) return;
+    ta.current.setSelectionRange(caret.current, caret.current); caret.current = -1;
+  }, [value]);
+  const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!trig) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) setAt((sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length) }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && hits[sel] && !e.shiftKey) { e.preventDefault(); insert(hits[sel]) }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
+  };
+
+  // The caret's place: a mirror of the textarea with its text up to the trigger, measured after layout.
+  useLayoutEffect(() => {
+    const el = ta.current; if (!trig || !el) return;
+    const cs = getComputedStyle(el), m = document.createElement('div'), mk = document.createElement('span');
+    for (const p of ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing', 'textTransform', 'wordSpacing', 'tabSize'] as const) m.style[p] = cs[p];
+    Object.assign(m.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', width: el.clientWidth + 'px', top: '0', left: '0' });
+    m.textContent = el.value.slice(0, trig.start); mk.textContent = '\u200b'; m.append(mk); document.body.append(m);
+    const x = el.offsetLeft + mk.offsetLeft - el.scrollLeft, y = el.offsetTop + mk.offsetTop + mk.offsetHeight - el.scrollTop;
+    m.remove();
+    setPos(p => (p.x === x && p.y === y ? p : { x, y }));
+  }, [trig, value]);
+
+  const view = !editing && hasLinks(value);
+  return <PO.Root open={on} onOpenChange={o => { if (!o) close() }}>
+    <span className="lt">
+      <PO.Anchor asChild><span className="lt-at" style={{ left: pos.x, top: pos.y }} /></PO.Anchor>
+      <textarea {...rest} ref={ta} id={id} className={(className ? className + ' ' : '') + (view ? 'vh' : '')} value={value} role="combobox" aria-multiline="true" aria-autocomplete="list"
+        aria-expanded={on} aria-controls={on ? lid : undefined} aria-activedescendant={on && hits.length ? `${lid}-${sel}` : undefined}
+        onChange={e => { onType(e.target.value); look(e.target) }} onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
+        onClick={e => look(e.currentTarget)} onFocus={e => { setEditing(true); onFocus?.(e) }} onBlur={e => { setEditing(false); setTrig(null); onBlur?.(e) }} />
+      {view ? <span className="lt-view" data-ltview={id} onMouseDown={e => { if (!(e.target as Element).closest('button')) { e.preventDefault(); ta.current?.focus() } }}><LinkText text={value} /></span> : null}
+    </span>
+    <PO.Portal>
+      <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={8} style={inFlow('popover')}
+        onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => e.preventDefault()}
+        onInteractOutside={e => { if (e.target === ta.current) e.preventDefault() }}>
+        <div id={lid} role="listbox" aria-label="Link to" onMouseDown={e => e.preventDefault()}>
+          {hits.length ? hits.map((h, i) => <div key={h.kind + h.id} id={`${lid}-${i}`} role="option" aria-selected={i === sel} className={'lt-o' + (i === sel ? ' on' : '')}
+            data-lto={h.id} onMouseEnter={() => setAt(i)} onClick={() => insert(h)}>
+            {h.type ? <span className="lt-ty">{h.type}</span> : <span className="lt-cd">{h.key || h.code}</span>}<span className="lt-nm">{h.name}</span>
+          </div>) : <p className="lt-none">Nothing matches.</p>}
+        </div>
+      </PO.Content>
+    </PO.Portal>
+  </PO.Root>;
+}

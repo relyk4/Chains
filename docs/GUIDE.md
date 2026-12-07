@@ -46,6 +46,15 @@ Jira. The [README](../README.md) has the short tour.
   archived* to see it again), search, the item flags and the Status report,
   and *Unarchive* brings it back. *Delete* asks for a second click, and the
   message after it has *Undo*.
+- **Links in text**: in an item's notes, the logs' longer text (a decision,
+  why, the options, a risk's notes) and the Status report summary, type `#` or
+  `[[` to link an item (or, while those logs are on, a decision or a risk or
+  issue). A list opens at the cursor; keep typing to narrow it by ticket key,
+  outline number or name, use ↑/↓ and Enter or Tab to insert, Esc to close.
+  The text keeps the link as `[[item:…]]`; away from the field it shows as a
+  chip with the item's key or name that opens it, still right after a rename,
+  or as *gone* once the item is deleted. A link typed in a decision or a risk
+  also adds the item to its *Linked items*; deleting the text doesn't unlink it.
 - **Status report**: under Risks & issues in the sidebar, a one-page report of
   the plan to send to leadership. *Compare with* picks the version to compare with: by
   default the version saved with the last report (History lists it as

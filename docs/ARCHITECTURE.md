@@ -381,12 +381,21 @@ those semantics.
 - **The logs' shared layout** (#355, decision 113; `surfaces/logparts.tsx`,
   `styles/logs.css`): both logs are a `LogPage` (header, filters, the list
   beside the panel, or `LogEmpty` while the log is empty), `LogList` rows and a
-  `LogDetails` panel of `LogSection`s, text through `LogText` (the one place a
-  richer editor can replace the plain input and textarea). An entry's optional
+  `LogDetails` panel of `LogSection`s, text through `LogText` (its long fields
+  are `LinkTextArea`s, below). An entry's optional
   `archived: true` hides it from the default list; `live()` in `model/core.ts`
   drops archived entries from `raidFlags()`, `planPool()`, `buildReport()` and
   the item editor's lists, and `/api/search` skips them. Delete's toast Undo
   puts the entry back through `mutate()`.
+- **Links in text** (#353, decision 114; `model/textLinks.ts`,
+  `surfaces/LinkText.tsx`): text holds links as `[[item:<id>]]`,
+  `[[dec:<id>]]` or `[[raid:<id>]]`. `parseLinks()` splits text into runs and
+  links, `linkTrigger()` finds `#` or `[[` before the caret, `linkPool()` and
+  `rankLinks()` give the picker's hits (a fuzzy match on key, outline number
+  and name). `LinkTextArea` is the field (item notes, `LogText`'s long fields,
+  the Status report summary), `LinkText` the read-only view (also the saved
+  report's summary). `typeDecision()` and `typeRaid()` add linked items to the
+  entry's `items` through `withTextLinks()`.
 - **Status report** (#332, decision 106; `model/report.ts`, `state/report.ts`,
   `surfaces/Report.tsx`, `server/reports.ts`, `styles/report.css`): view state
   `report` shows it instead of the plan. `buildReport(base, now, {raid, dec})`

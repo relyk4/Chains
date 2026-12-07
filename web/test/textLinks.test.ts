@@ -1,0 +1,60 @@
+// Links typed into text (#353): the token, the picker's trigger and its ranking (model/textLinks.ts).
+import { describe, expect, test } from 'bun:test';
+import { norm } from '../src/model/core';
+import { linkedItems, linkToken, linkTrigger, parseLinks, rankLinks, withTextLinks, type LinkHit } from '../src/model/textLinks';
+
+describe('the token', () => {
+  test('round-trips through parse, between text', () => {
+    const s = `See ${linkToken('item', 't-1')} and ${linkToken('dec', 'd_2')}.`;
+    expect(s).toBe('See [[item:t-1]] and [[dec:d_2]].');
+    expect(parseLinks(s)).toEqual([{ t: 'text', s: 'See ', at: 0 }, { t: 'link', kind: 'item', id: 't-1', at: 4 }, { t: 'text', s: ' and ', at: 16 }, { t: 'link', kind: 'dec', id: 'd_2', at: 21 }, { t: 'text', s: '.', at: 32 }]);
+  });
+  test('text without links, and look-alikes, stay plain', () => {
+    expect(parseLinks('a [[b]] [[item:]] [[task:x]] [[item:a b]]')).toEqual([{ t: 'text', s: 'a [[b]] [[item:]] [[task:x]] [[item:a b]]', at: 0 }]);
+    expect(parseLinks('')).toEqual([{ t: 'text', s: '', at: 0 }]);
+  });
+  test('linked items: once each, items only', () => {
+    expect(linkedItems('[[item:a]] [[raid:r]] [[item:b]] [[item:a]]')).toEqual(['a', 'b']);
+  });
+  test('typed links join the linked items once, only while they exist; removing the text keeps them', () => {
+    const S = norm({ items: [{ id: 'a', type: 'task', name: 'A' }, { id: 'b', type: 'task', name: 'B' }] })!;
+    expect(withTextLinks(['a'], '[[item:a]] [[item:b]] [[item:gone]]', S)).toEqual(['a', 'b']);
+    const same = ['a', 'b'];
+    expect(withTextLinks(same, '', S)).toBe(same);
+  });
+});
+
+describe('the trigger', () => {
+  const at = (s: string) => linkTrigger(s.replace('|', ''), s.indexOf('|'));
+  test('# or [[ at a word start, with what follows up to the caret', () => {
+    expect(at('#|')).toEqual({ start: 0, q: '' });
+    expect(at('see #log|')).toEqual({ start: 4, q: 'log' });
+    expect(at('see [[lo|')).toEqual({ start: 4, q: 'lo' });
+    expect(at('(#1.2|')).toEqual({ start: 1, q: '1.2' });
+    expect(at('a\n#x|')).toEqual({ start: 2, q: 'x' });
+  });
+  test('none mid-word, after a space, or with the caret before the trigger', () => {
+    expect(at('a#b|')).toBeNull();
+    expect(at('x[[b|')).toBeNull();
+    expect(at('#ab c|')).toBeNull();
+    expect(at('#ab |')).toBeNull();
+    expect(at('|#ab')).toBeNull();
+    expect(at('plain|')).toBeNull();
+  });
+});
+
+describe('rankLinks', () => {
+  const h = (name: string, code: string, key = ''): LinkHit => ({ kind: 'item', id: name, key, code, name, type: '' });
+  const pool = [h('Login page', '1.1'), h('Billing login', '1.2'), h('Load generator', '2.1'), h('Docs', '3', 'LGN-7')];
+  const names = (q: string) => rankLinks(pool, q).map(x => x.name);
+  test('a prefix, then a word inside, then letters in order; a key or outline number counts as a field', () => {
+    expect(names('log')).toEqual(['Login page', 'Billing login', 'Load generator']);
+    expect(names('lg')).toEqual(['Docs', 'Login page', 'Billing login', 'Load generator']);
+    expect(names('2.1')).toEqual(['Load generator']);
+  });
+  test('an empty query keeps the order; max caps it; no match is empty', () => {
+    expect(names('')).toEqual(pool.map(x => x.name));
+    expect(rankLinks(pool, '', 2)).toHaveLength(2);
+    expect(names('zzz')).toEqual([]);
+  });
+});
