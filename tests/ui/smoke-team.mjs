@@ -113,7 +113,7 @@ try {
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
   ok(cal.getAttribute('aria-label') === `Calendar, ${outN} out today`, 'its label says how many are out today: ' + cal.getAttribute('aria-label'));
-  cal.focus(); await settle();
+  {const cw = cal.ownerDocument.defaultView; cw.dispatchEvent(new cw.KeyboardEvent('keydown', {key: 'Tab'}))} cal.focus(); await settle();
   ok($('.tip')?.textContent.startsWith(`${outN} out today`), `its tooltip says "${outN} out today"`);
   ok($('.tip #cal-tip-out')?.textContent.length > 0, "and lists who's out in the next two weeks: " + $('.tip #cal-tip-out')?.textContent);
   cal.blur(); cal.click(); await settle();

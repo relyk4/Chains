@@ -60,7 +60,7 @@ try {
   const isOn = el => el.getAttribute('aria-checked') === 'true';
   await loaded; await saved();
   ok($('#conn') === null && $('#acct-btn'), 'the account menu is closed at start');
-  {const hb = $('#hist-btn'); hb.focus(); await settle();
+  {const hb = $('#hist-btn'); key('Tab'); hb.focus(); await settle();
     ok($('.tip')?.textContent.startsWith('Change log and saved versions') && hb.getAttribute('aria-label') === 'History' && !hb.hasAttribute('title'), 'focusing a toolbar button shows its tooltip; its name stays its aria-label');
     hb.blur(); await settle(); ok(!$('.tip'), 'the tooltip goes when focus leaves');
     ok(!$$('[title]').length, 'no element uses the browser\'s title tooltip');
@@ -68,7 +68,7 @@ try {
     ok(!$('.tip'), 'a map bar\'s tooltip waits a moment');
     await until(() => $('.tip'), 'the map bar\'s tooltip'); ok($('.tip')?.textContent.startsWith(bar.getAttribute('data-tip')) && bar.getAttribute('aria-label') === bar.getAttribute('data-tip'), 'hovering a map bar shows its hint, the same text as its accessible name');
     press('Escape'); await settle(); ok(!$('.tip'), 'Esc hides it');
-    const lra = $('#grid .lra'); lra.focus(); await settle();
+    const lra = $('#grid .lra'); key('Tab'); lra.focus(); await settle();
     ok($('.tip')?.textContent.startsWith(lra.getAttribute('aria-label')), 'keyboard focus on a row\'s + shows its hint at once'); lra.blur(); await settle()}
   // No globals: the bundle is one closure. Element ids are on window by spec; anything else is a leak.
   {const own = new Set([...Object.getOwnPropertyNames(new JSDOM('', {runScripts: 'dangerously', pretendToBeVisual: true}).window), 'ResizeObserver', 'PointerEvent', 'fetch', 'revealed', 'scrolls', 'ticks', '__busy']);

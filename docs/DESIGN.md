@@ -543,7 +543,7 @@ hint on a control is a `Tip`; text everyone must see stays on the page.
 ### Tooltip `.tip`
 `<Tip tip>` from `ui/Tip.tsx`, on `@radix-ui/react-tooltip`, wraps one element
 and shows its hint on hover (after 400ms; moving to a neighbour shows the next
-at once) and on keyboard focus, above it, in `--ink` on `--bg` at `--t-xs`,
+at once) and when Tab moves focus to it (not when focus returns to a menu's button or a script moves it), above it, in `--ink` on `--bg` at `--t-xs`,
 over dialogs (`--z-tip`). The tip describes; an icon-only control keeps its
 name in `aria-label` (`IconButton`'s `label`, which is also its tip unless
 `tip` says more), and map bars, markers and progress bars carry the same text
@@ -553,7 +553,7 @@ choices take `tip`. The drawn views (map bars, markers and handles, Gantt
 bars, Grid and release rows) have hundreds of hinted elements, so they carry
 `data-tip` instead and share the one tooltip of `<TipLayer>` (mounted once in
 `App`), which follows the pointer or keyboard focus to them with the same
-look and timing. Esc hides an open tip and still reaches the dialog, menu or
+look and timing, and shows nothing while a drag is under way. Esc hides an open tip and still reaches the dialog, menu or
 shortcut it was meant for. Touch screens show no tooltips: anything a tip says must
 be optional or also said elsewhere. The page uses no `title` attribute, with
 two exceptions where a tooltip can't attach: the `<title>` inside the map's SVG
