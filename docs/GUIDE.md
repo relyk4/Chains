@@ -129,3 +129,22 @@ Jira can't hold some of the plan. Those parts are written as follows:
   description. Importing the file back turns them into milestones and
   externals again.
 - Feature and objective status: worked out from their tasks.
+
+## PI objectives
+
+With the *PI objectives* module on (Settings > Modules; it needs the Calendar),
+the Calendar's Team tab shows the PI's **objectives** under the plan table.
+The team's PM or an admin adds them with *Add objective*: a title, *Committed*
+or *Stretch*, a planned business value (BV) from 1 to 10, and plan items
+linked from any plan. Click an objective to see its details; click a linked
+item to open it in its plan. At the end of the PI the PM enters each
+objective's actual BV, and **Predictability** shows the actual BV of all
+objectives as a share of the planned BV of the committed ones. Stretch
+objectives add to the actual BV only, so a team can score over 100%.
+
+Beside them is the team's **confidence vote**, a fist of five. Everyone on the
+team picks 1 (no confidence) to 5 (very high) and can change it while the vote
+is open; picking your vote again takes it back. The average and how many chose
+each value update live for everyone. If you vote 1 or 2 you're asked what
+would raise your confidence; only the PM and admins see the answers. The PM
+closes the vote with *Close vote* (and can reopen it).

@@ -11,7 +11,7 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import { showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
 import { addPi, deletePi, editPi, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
-import { people } from '../state/team';
+import { moduleOn, people } from '../state/team';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
@@ -19,6 +19,7 @@ import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { commitSp, FlagActs } from './Capacity';
 import { daysOff, InfoPop, Row, type Form } from './Ooo';
+import { PiObjectives } from './PiObjectives';
 import { whoColor } from './OooMonth';
 
 type Drag = { person: number; a: string; b: string } | null;
@@ -149,6 +150,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
         </tbody>
       </table>
     </div>
+    {plan.pi && moduleOn(ps, 'objectives') ? <PiObjectives pi={plan.pi.id} name={plan.pi.name} /> : null}
   </>;
 }
 

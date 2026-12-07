@@ -21,6 +21,8 @@ interface Module {
   /** Settings an admin switches within the module. on: its value until an admin sets one; legacy: the team_settings
    * key an older version stored it under, read while it has no value of its own. */
   options: { id: string; name: string; on: boolean; legacy?: string }[];
+  /** The module it builds on: off while that one is. */
+  needs?: string;
 }
 
 export const MODULES: Module[] = [
@@ -33,6 +35,8 @@ export const MODULES: Module[] = [
     ] },
   { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
     paths: ["poker"], kinds: [], options: [] },
+  { id: "objectives", name: "PI objectives", description: "Each team's objectives for a PI with business value and predictability, and a live confidence vote.",
+    paths: ["objectives"], kinds: ["objective"], options: [], needs: "calendar" },
 ];
 
 const key = (id: string) => "module." + id;
@@ -61,7 +65,10 @@ export function setOption(con: Database, me: Person, id: string, opt: string, on
   return true;
 }
 
-export const moduleOn = (con: Database, id: string) => !CFG.modules_off.has(id) && !switchedOff(con, id);
+export function moduleOn(con: Database, id: string): boolean {
+  const needs = MODULES.find(m => m.id === id)?.needs;
+  return !CFG.modules_off.has(id) && !switchedOff(con, id) && (!needs || moduleOn(con, needs));
+}
 
 /** The module that owns /api/<first>, when it is off; null when it's on or no module owns the path. */
 export const offPath = (con: Database, first: string | undefined) =>
@@ -74,10 +81,11 @@ export const offKinds = (con: Database) => new Set(MODULES.filter(m => !moduleOn
 export const halfDays = (con: Database) => optionOn(con, "calendar", "half_day_pto");
 
 /** Every module as the page shows it. on: in use now; locked: --modules-off, so Settings can't turn it on; options:
- * its settings, each as set. */
+ * its settings, each as set; needs (#331): the module it builds on, only on one that has one. */
 export const modulesJson = (con: Database) => MODULES.map(m => ({
   id: m.id, name: m.name, description: m.description, on: moduleOn(con, m.id), locked: CFG.modules_off.has(m.id),
   options: m.options.map(o => ({ id: o.id, name: o.name, on: optionValue(con, m.id, o.id) })),
+  ...(m.needs ? { needs: m.needs } : {}),
 }));
 
 /** PATCH /api/modules/<id> {"on": bool}: an admin turns a module on or off; PATCH /api/modules/calendar
