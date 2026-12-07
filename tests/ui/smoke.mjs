@@ -1653,7 +1653,20 @@ try {
     $('#hp [data-hp=close]').click(); await settle();
     ok(!$('#hp').classList.contains('open') && !$('#hp .panel-hd') && d.activeElement === $('#hist-btn'), 'closing History empties it and puts focus back on its button');
     $('#hist-btn').click(); await settle(); key('Escape'); await settle();
-    ok(!$('#hp').classList.contains('open'), 'Esc closes History')}
+    ok(!$('#hp').classList.contains('open'), 'Esc closes History');
+    // Baseline compare (#335): a milestone added after "Smoke baseline", then Compare on that version.
+    $('[data-view=grid]').click(); await settle(); $('[data-gadd=ms]').click(); await settle(); key('Escape'); await settle(); await saved();
+    $('#hist-btn').click(); await settle(); $('#hp [data-ht=versions]').click(); await until(() => $$('#hpl [data-cmp]').length, 'a Compare button');
+    $$('#hpl [data-cmp]')[0].click(); await until(() => $('#cmpbar'), 'the comparison bar');
+    ok(/0 moved later, 0 earlier, 1 added, 0 removed/.test($('#cmpbar').textContent) && /Smoke baseline/.test($('#cmpbar').textContent), 'Compare in Versions shows what changed since that version in a bar');
+    ok($('#gridv th.gchg') && $$('#gridv td[data-k=chg] .chip').some(c => c.textContent === 'New'), 'the Grid gets a Change column marking the new milestone');
+    $('[data-view=gantt]').click(); await settle();
+    ok($$('#ganttv .tbase').length > 0, 'the Gantt draws baseline bars');
+    $('[data-view=map]').click(); await settle();
+    ok($$('#grid .cmpb.new').length === 1, 'the map marks the new milestone New');
+    $('#cmp-off').click(); await settle();
+    ok(!$('#cmpbar') && !$('#grid .cmpb') && $('#hpl [data-cmp]')?.getAttribute('aria-pressed') === 'false', 'Stop comparing turns it off everywhere');
+    $('#hp [data-hp=close]').click(); await settle(); $('#undo').click(); await settle(); await saved()}
 
   {const key = (k, o = {}, t = d.activeElement || d.body) => t.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
     const S = (await api('plans/' + $('#plans .rli.on').dataset.plan)).data, ts = S.items.filter(i => i.type === 'task'), name = ts[ts.length - 1].name;

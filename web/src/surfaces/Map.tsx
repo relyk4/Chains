@@ -8,11 +8,12 @@ import { setView, store } from '../state/store';
 import { installMap, zAnchorTake } from './mapDrag';
 import { keyW, layoutMap, mapDraw, mapPre, mapRoutes, type Geo } from './mapLayout';
 import { tl } from './Timeline';
+import { compared } from '../state/baseline';
 
 export function MapView({ hidden }: { hidden: boolean }) {
   const P = usePlan(), { S, C } = P, sz = useSizes();
   const sel = useStore(s => s.v.sel), selRel = useStore(s => s.v.selRel), focus = useStore(s => s.v.focus), flt = useStore(s => s.v.flt), prioRows = useStore(s => s.v.prioRows);
-  const critOn = useStore(s => s.v.critOn), linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), msel = useStore(s => s.v.msel);
+  const critOn = useStore(s => s.v.critOn), linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), msel = useStore(s => s.v.msel), cmp = compared.use();
   const board = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), geo = useRef<Geo | null>(null);
   const [W, setW] = useState(0), [nonce, redraw] = useReducer((n: number) => n + 1, 0);
   const posts = useRef<(() => void)[]>([]);
@@ -28,7 +29,8 @@ export function MapView({ hidden }: { hidden: boolean }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
   const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
   const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
-  const lay = useMemo(() => stage && layoutMap(stage, { critOn, msel }), [stage, critOn, msel]);
+  // The baseline comparison (#335) is a layer on top of the stage: it never reruns routing.
+  const lay = useMemo(() => stage && layoutMap(stage, { critOn, msel }, cmp), [stage, critOn, msel, cmp]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.

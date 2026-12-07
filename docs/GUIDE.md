@@ -9,6 +9,14 @@ Jira. The [README](../README.md) has the short tour.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
+- **Baseline compare**: in History > *Versions*, *Compare* on an earlier
+  version makes it the baseline. The map shows a dashed ghost where each moved
+  item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
+  the Gantt draws a thin bar under each row at its baseline dates; the Grid
+  gets a *Change* column (step, dates, owner, status, links). A bar under the
+  toolbar counts what moved later or earlier, what was added and removed (the
+  *Removed* button lists them), and *Stop comparing* turns it off. The choice
+  is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
 - **Names**: set *Your name* in the account menu (the round button at the foot
