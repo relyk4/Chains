@@ -3,7 +3,7 @@
 // (ImportPick.tsx, #186), a summary, and Import into a new plan or this one. A plan file or full backup opens as new
 // plans, never into the open one. The model is in model/import.ts and model/importPick.ts.
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { Computed } from '../model/types';
+import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
 import { buildImport, guessMap, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, readXlsx, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
@@ -91,7 +91,7 @@ function initSpots(C: Computed, sel: string | null, base: string): Spots {
 
 /** The import's source: the mapping, the Spots and the parents picked per row, less any plan item that's gone (or
  * every one, into a new plan). */
-function useSrc(f: File_, m: FieldMap, sp: Spots, under: ReadonlyMap<number, string>, cur: boolean, C: Computed) {
+function useSrc(f: File_, m: FieldMap, sp: Spots, under: ReadonlyMap<number, string>, cur: boolean, C: Computed, fields: readonly CField[] | undefined) {
   const isA = (v: string, t: 'feat' | 'obj') => cur && v[0] === t[0] && C.map[v.slice(2)]?.type === t;
   const fOk = isA(sp.fid, 'feat'), oOk = isA(sp.oid, 'obj');
   return useMemo<ImportSrc>(() => {
@@ -101,10 +101,10 @@ function useSrc(f: File_, m: FieldMap, sp: Spots, under: ReadonlyMap<number, str
       if (v[0] === 'r') und.set(ri, { row: +v.slice(2) }); else if (cur && C.map[v.slice(2)]?.type === t) und.set(ri, { id: v.slice(2), type: t });
     }
     return {
-      head: f.head, rows: f.rows, m, under: und,
+      head: f.head, rows: f.rows, m, under: und, ...(cur && fields ? { fields } : {}),
       place: { feat: fOk ? { id: sp.fid.slice(2) } : { name: sp.fname.trim() || 'Ungrouped' }, obj: oOk ? { id: sp.oid.slice(2) } : { name: sp.oname.trim() || 'Imported work' } },
     };
-  }, [f, m, under, cur, C, fOk, oOk, sp]);
+  }, [f, m, under, cur, C, fOk, oOk, sp, fields]);
 }
 
 /** Per node: where it goes (the Goes under cell) and the rows that can't be placed until a parent is picked for them:
@@ -137,7 +137,7 @@ function Loaded({ f }: { f: File_ }) {
   const { S, C } = usePlan(), sel = useView().sel, base = f.name.replace(/\.[^.]+$/, ''), [m, setM] = useState<FieldMap>(() => guessMap(f.head));
   const [sp, setSp] = useState<Spots>(() => initSpots(C, sel, base)), [under, setUnder] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [dest, setDest] = useState('new'), [T, setT] = useState<Ticks>(() => ({ on: new Set(f.rows.map((_, i) => i)), own: new Set() })), cur = dest === 'cur';
-  const src = useSrc(f, m, sp, under, cur, C);
+  const src = useSrc(f, m, sp, under, cur, C, S.fields);
   const full = useMemo(() => buildImport(src), [src]);
   const nodes = useMemo(() => impTree(full, src), [full, src]);
   const res = useMemo<Res[] | null>(() => {

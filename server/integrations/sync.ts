@@ -7,6 +7,7 @@ import { dumps, isDict, loads, now, strip, type Dict } from "../compat";
 import { IntError } from "./http";
 import { INT_KINDS, intCfg, intRow } from "./registry";
 import { syncAllTeams } from "./jirasprints";
+import { fieldMapOf } from "./fieldmap";
 
 const INT_SCOPES = 50;                    // distinct scopes per integration that plans may follow
 const INT_POLLED = new Map<string, number>();   // kind -> time of the last background pull
@@ -23,6 +24,8 @@ export function intState(con: Database, kind: string, scope: string): Dict {
     int: kind, label: p.label, scope, enabled: !!(r && r.enabled),
     can_write: !!(r && r.can_write), can_create: !!(r && r.can_create),
     owns: r ? p.owns(intCfg(r)) : [], ts: c ? c.ts : null,
+    // Mapped Jira fields (#360): the page makes each a plan custom field; write says Send changes may write it back.
+    fields: r ? fieldMapOf(loads(r.cfg || "{}") as Dict).map(({ name, type, write }) => ({ name, type, write: write && !!r.can_write })) : [],
     records: c && c.records ? loads(c.records) : null,
     error: c ? c.error : null, error_ts: c ? c.error_ts : null,
   };

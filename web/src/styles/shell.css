@@ -188,6 +188,12 @@
 .icard-f[hidden]{display:none}
 .icard-f .ifw{grid-column:1/-1}
 .icard-f .hint{margin:var(--s1) 0 0}
+/* Jira field mappings (#360): Jira field, plan field and type side by side, then Write back and Remove; stacked on phones. */
+.ifm-rows{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0 0;padding:0;list-style:none}
+.ifm-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr) auto auto;align-items:end;gap:var(--s3)}
+.ifm-row .ifm-w{margin:0 0 var(--s2);white-space:nowrap}
+.ifm-add{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+@media(max-width:600px){.ifm-row{grid-template-columns:minmax(0,1fr) auto;padding-bottom:var(--s3);border-bottom:1px solid var(--line)}.ifm-row>.field{grid-column:1/-1}}
 .icard .btns>.hint{margin:0}
 .ilock{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-bottom:var(--s3);padding:var(--s2) var(--s3);background:var(--pane);border-radius:var(--r-2)}
 .ilock-t{flex:1 1 var(--w-grow);font-size:var(--t-sm);color:var(--mute)}

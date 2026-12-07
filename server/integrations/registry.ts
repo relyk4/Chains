@@ -8,6 +8,7 @@ import { text } from "../plans";
 import { hostname, loads, strip, truthy, urlparse, BadValue, type Dict } from "../compat";
 import { isFile } from "../static";
 import { allow, type Provider } from "./common";
+import { fieldMapOf, parseFieldMap } from "./fieldmap";
 import { GitHub } from "./github";
 import { GitLab } from "./gitlab";
 import type { IntCfg } from "./http";
@@ -69,6 +70,7 @@ export function intPublic(kind: string, r: IntRow | null): Dict {
   };
   for (const k of INT_CFG) out[k] = Object.hasOwn(c, k) ? c[k] : k === "insecure" || k === "allow_http" ? false : "";
   out.deployment = intDeployment(kind, c);
+  if (p.fields.includes("field_map")) out.field_map = fieldMapOf(c);
   return out;
 }
 
@@ -85,6 +87,10 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
     }
   }
   cfg.allow = allow(cfg).join(" ");
+  if (Object.hasOwn(b, "field_map")) {
+    if (!p.fields.includes("field_map")) throw new BadValue(`${p.label} has no field mappings`);
+    cfg.field_map = parseFieldMap(b.field_map);
+  }
   if (!Object.hasOwn(b, "deployment")) {
     // Kept if stored; rows saved before deployments existed, and callers that don't say, get it from the base URL.
     cfg.deployment = intDeployment(kind, cfg);

@@ -24,7 +24,8 @@ import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { setSp } from './ItemEditor';
-import { CWMAX, CWMIN, DEFAULT_ID, GCOL } from '../model/gridCols';
+import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
+import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
 import { addRow } from '../state/items';
@@ -78,7 +79,8 @@ function NameEdge({ w, W }: { w: number; W: number }) {
   const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setGnW(gnWidth(gnW()) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10), gnW()) };
   return <div data-tip="Drag to resize the Name column. Double-click to reset it" className="gnw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Name column width" aria-valuemin={GNMIN} aria-valuemax={gnMax(W)} aria-valuenow={w} onPointerDown={down} onKeyDown={key} onClick={e => e.stopPropagation()}></div>;
 }
-const canEdit = (it: Item | undefined, k: string) => !!(it && GEDIT[it.type]?.includes(k));
+// A custom field (#360) is editable on every kind of item.
+const canEdit = (it: Item | undefined, k: string) => !!(it && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
 // Reads and writes an item's text fields by column id.
 const fld = (it: Item) => it as Item & Record<string, string>;
@@ -88,7 +90,7 @@ const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); ret
 const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
 const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
 /** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : fld(it)[k] || '';
+const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item) {
   if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status];
@@ -117,6 +119,8 @@ export function Flags({ C, it }: { C: Computed; it: Item }) {
 function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string; wrap: boolean }) {
   const dv = (v?: string) => v ? <span data-tip={v}>{fd(dn(v)!)}</span> : null;
   const rn = (id?: string) => S.releases.find(r => r.id === id)?.name;
+  const cf = cfOfKey(S, k);
+  if (cf) { const v = cellVal(C, it, k); return cf.type === 'date' ? dv(v) : !wrap && cf.type === 'text' && v.includes('\n') ? <span data-tip={v}>{v.split('\n')[0]}</span> : <>{v}</> }
   switch (k) {
     case 'key': return <Tk S={S} it={it}>{(it.type === 'ext' ? it.ref : it.key) || ''}</Tk>;
     case 'kind': return <>{KIND[it.type] + (it.type === 'ext' && it.team ? ' · ' + it.team : '')}</>;
@@ -196,6 +200,12 @@ function setCell(id: string, k: string, v: string) {
     mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
   }
   if (k === 'sp') return setSp(id, v);
+  if (k.startsWith(CF)) {
+    const f = cfOfKey(store.get().plan.S, k); if (!f) return false;
+    const x = cfParse(f, v);
+    if (x === null) { toast(f.type === 'number' ? `${f.name} takes a number.` : f.type === 'date' ? `${f.name} takes a date.` : `${f.name} is one of: ${(f.options ?? []).join(', ') || 'no choices yet'}.`); return false }
+    mutate(() => setCustom(it, f.id, x)); return true;
+  }
   // Priority (#73): n puts the task nth and shifts the rest down; blank takes it off the list.
   if (k === 'prio') {
     const s = String(v).trim(), n = Math.floor(+s);
@@ -219,8 +229,8 @@ interface Ed extends Sel { initial?: string }
 
 /** The open cell editor: its own value until it commits. */
 function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed; done: (mv: [number, number] | null) => void }) {
-  const k = ed.k, col = GCOL[k]!, names = psNames(calNames.use(), k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names;
-  const [val, setVal] = useState(() => sel ? (k === 'status' ? it.status || '' : k === 'rel' ? it.rel || '' : fld(it)[k] || '') : col.d ? fld(it)[k] || '' : ed.initial ?? cellVal(C, it, k));
+  const k = ed.k, col = gcol(S, k)!, cf = cfOfKey(S, k), names = psNames(calNames.use(), k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names || cf?.type === 'select';
+  const [val, setVal] = useState(() => sel ? (k === 'status' ? it.status || '' : k === 'rel' ? it.rel || '' : cellVal(C, it, k)) : col.d ? cellVal(C, it, k) : ed.initial ?? cellVal(C, it, k));
   const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
@@ -244,7 +254,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   };
   const p = { ref, 'aria-label': `${col.l}, ${C.lbl[it.id]} ${it.name || 'Untitled'}`, onKeyDown: key, onBlur: () => commit(null) };
   if (sel) {
-    const opts: [string, string][] = ps ? psOpts(names!, fld(it)[k] || '').map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
+    const opts: [string, string][] = cf ? [['', 'None'], ...(cf.options ?? []).map(o => [o, o] as [string, string])] : ps ? psOpts(names!, fld(it)[k] || '').map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
       : it.type === 'task' ? [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']] : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Mark as reached']] : XS;
     // The list opens with the editor, and focus moving into it isn't leaving the cell. Closing it ends the edit: a pick
     // has already committed (Radix reports the change first), Esc or a click away leave the value as it was. Enter picks
@@ -259,8 +269,8 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   if (col.d) return <DateField {...p} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
-  if (k === 'notes') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
-  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : {})} />;
+  if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
+  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a
@@ -349,7 +359,8 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
 export function Grid() {
   const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel);
   const [gsel, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
-  const { V } = useGridView(), cmpOn = !!compared.use(), vcols: Col[] = V.cols.map(c => ({ ...GCOL[c.k]!, cw: c.w })), cols = cmpOn ? [vcols[0]!, CHG, ...vcols.slice(1)] : vcols;
+  // A view may still list a custom field the plan has since removed: its column is skipped.
+  const { V } = useGridView(), cmpOn = !!compared.use(), vcols: Col[] = V.cols.flatMap(c => { const g = gcol(S, c.k); return g ? [{ ...g, cw: c.w }] : [] }), cols = cmpOn ? [vcols[0]!, CHG, ...vcols.slice(1)] : vcols;
   // The global status filter applies in Default (edited or not); any other view's own filters replace it (decision 101).
   const base = V.id === DEFAULT_ID ? C.fs : null;
   // Wrap (#184): a saved view that set it keeps its own; otherwise the per-browser setting, which Default always uses.
@@ -413,7 +424,7 @@ export function Grid() {
     else if (k === 'Enter' || k === 'F2') { e.preventDefault(); edit(gsel) }
     else if (k === 'Escape') setGsel(null);
     else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (canEdit(C.map[gsel.id], gsel.k) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
-    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { const col = cols.find(c => c.k === gsel.k); if (col && !col.d && !['status', 'rel'].includes(gsel.k) && canEdit(C.map[gsel.id], gsel.k)) { e.preventDefault(); edit(gsel, k) } }
+    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { const col = cols.find(c => c.k === gsel.k); if (col && !col.d && !['status', 'rel'].includes(gsel.k) && cfOfKey(S, gsel.k)?.type !== 'select' && canEdit(C.map[gsel.id], gsel.k)) { e.preventDefault(); edit(gsel, k) } }
   };
 
   const nw = gnWidth(W);

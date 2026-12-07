@@ -76,6 +76,28 @@ can type in.
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Custom fields
+
+A plan can add its own fields to every item, such as *Acceptance criteria* or
+*Risk level*. Each has a name and a type: text, number, date, or a choice from
+a list you set.
+
+- Add, rename, retype or remove them under the editor's *Custom fields*
+  section (*Add fields…* or *Edit fields…*), or from the Grid's *Columns* menu
+  (*Custom fields…*). Changing a field's type clears the values that no longer
+  fit; removing a field removes its values. Undo brings either back.
+- Each item's values are in the editor under *Custom fields*. In the Grid each
+  field is a column you can type in, sort by and hide; Default shows them after
+  the built-in columns, and saved Grid views keep the ones you pick. The
+  Grid's text filter also searches them.
+- The CSV and Jira CSV downloads have one column per field, under its name;
+  the plan JSON keeps them. *Import* into this plan fills a field from a column
+  with its name (or Jira's *Custom field (name)*).
+- Live sync with Jira fills the fields an admin maps on the Jira card's
+  *Custom fields* (an *Acceptance criteria* mapping is one click), making them
+  in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
+  description also becomes the item's notes.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps
@@ -129,6 +151,7 @@ pick the file. The app recognises a Jira export and fills in the column choices:
 | Sprint | sprint (the last one, if an issue was carried over) |
 | Issue key | ticket key |
 | Description | notes |
+| a column named like one of the plan's custom fields, or *Custom field (name)* | that custom field |
 
 Into a new plan, issues with no epic go in a new feature (*Ungrouped* unless
 you name it) and epics with no parent in a new objective (named after the

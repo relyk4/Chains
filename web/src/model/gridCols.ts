@@ -1,6 +1,7 @@
-// Grid views (#187): the column list and view constants. Imports no other model module, so core.ts (normView) can
+// Grid views (#187): the column list and view constants. Imports only fields.ts of the model, so core.ts (normView) can
 // use it without an import cycle; filtering, sorting and grouping are in gridView.ts.
-import type { GridView, GVFilt, GVGroup, ItemType } from './types';
+import type { CField, GridView, GVFilt, GVGroup, ItemType, Plan } from './types';
+import { CF, cfOfKey } from './fields';
 
 export interface GCol { k: string; l: string; w: number; d?: 1 }
 /** Every Grid column, in Default's order. A column added later shows in Default and unticked in saved views. */
@@ -22,6 +23,20 @@ export const FLAGS: [string, string][] = [['late', 'Late'], ['risk', 'At risk'],
 
 export const DEFAULT_ID = 'default';
 export const DEFAULT_VIEW: GridView = { id: DEFAULT_ID, name: 'Default', cols: GCOLS.map(c => ({ k: c.k })), sort: [], filt: {}, group: 'tree' };
+/** A custom field's column (#360): its name as the header, dates in a date picker. */
+const cfCol = (f: CField): GCol => ({ k: CF + f.id, l: f.name, w: f.type === 'text' ? 200 : 130, ...(f.type === 'date' ? { d: 1 as const } : {}) });
+/** A column by key: a Grid column, or a custom field the plan has; undefined for a field since removed. */
+export function gcol(S: Plan, k: string): GCol | undefined { if (GCOL[k]) return GCOL[k]; const f = cfOfKey(S, k); return f && cfCol(f) }
+/** Every column the plan can show: the Grid's, then its custom fields'. */
+export const allCols = (S: Plan): GCol[] => S.fields?.length ? [...GCOLS, ...S.fields.map(cfCol)] : GCOLS;
+// Keyed by the fields list itself: every change to the fields replaces the list (CustomFields.tsx, sync), never edits it.
+const defs = new WeakMap<CField[], GridView>();
+/** Default for this plan: every column, its custom fields last. The same object while the fields list is. */
+export function defaultView(S: Plan): GridView {
+  const fs = S.fields; if (!fs?.length) return DEFAULT_VIEW;
+  let v = defs.get(fs); if (!v) { v = { ...DEFAULT_VIEW, cols: [...DEFAULT_VIEW.cols, ...fs.map(f => ({ k: CF + f.id }))] }; defs.set(fs, v) }
+  return v;
+}
 
 /** Whether two views show the same thing (their id and name aside). */
 export const sameView = (a: GridView, b: GridView) => JSON.stringify([a.cols, a.sort, a.filt, a.group, a.wrap ?? null, !!a.dense]) === JSON.stringify([b.cols, b.sort, b.filt, b.group, b.wrap ?? null, !!b.dense]);

@@ -4,7 +4,8 @@
 import { hasPs, link, mk, nid, pl, psName } from './core';
 import { isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
-import type { Item, LinkType, Plan, Release } from './types';
+import type { CField, Item, LinkType, Plan, Release } from './types';
+import { cfParse, setCustom } from './fields';
 
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
@@ -119,8 +120,19 @@ export interface Place { feat: { id: string } | { name: string }; obj: { id: str
 /** A parent picked for one row in the preview: an item already in the plan (its id and type) or the item another row of
  * the file makes. Applied only when it fits the row (an objective for a feature, a feature for a task). */
 export type Under = { id: string; type: 'obj' | 'feat' } | { row: number };
-/** pick: the file rows to import (indexes into rows); without it every row is. under: rows' picked parents. */
-export interface ImportSrc { head: string[]; rows: Rows; m: FieldMap; place: Place; pick?: ReadonlySet<number>; under?: ReadonlyMap<number, Under> }
+/** pick: the file rows to import (indexes into rows); without it every row is. under: rows' picked parents. fields: the
+ * plan's custom fields (#360); a column named like one fills it. */
+export interface ImportSrc { head: string[]; rows: Rows; m: FieldMap; place: Place; pick?: ReadonlySet<number>; under?: ReadonlyMap<number, Under>; fields?: readonly CField[] }
+/** The columns that fill custom fields: a header that is a field's name, or Jira's "Custom field (name)", ignoring case;
+ * never a column a built-in field already reads. */
+export function cfColumns(head: string[], fields: readonly CField[], taken: ReadonlySet<number>): [CField, number][] {
+  const lh = head.map(h => String(h).trim().toLowerCase()), out: [CField, number][] = [];
+  for (const f of fields) {
+    const n = f.name.toLowerCase(), i = lh.findIndex((h, i) => !taken.has(i) && (h === n || h === `custom field (${n})`));
+    if (i >= 0) out.push([f, i]);
+  }
+  return out;
+}
 export interface Built {
   items: ImpItem[]; rels: Release[]; nl: number; miss: number; cut: number; sub: number; multiRel: number; skip: string[]; hasSt: boolean;
   counts: Record<'obj' | 'feat' | 'task' | 'ms' | 'ext', number>;
@@ -200,7 +212,7 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
  * picked row sits under it (marked ctx, as are the groups the import makes up: it places them and is never updated),
  * and links to or from it are cut. An item's parent may be an item already in the plan, from place or under.
  */
-export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): Built {
+export function buildImport({ m, rows, head, place, pick, under, fields }: ImportSrc): Built {
   const on = (ri: number) => !pick || pick.has(ri);
   const { cols, vals, val } = reader(m, head);
   // Rows by ticket key or Jira issue id, so Parent and link columns may name either.
@@ -250,12 +262,18 @@ export function buildImport({ m, rows, head, place, pick, under }: ImportSrc): B
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
     const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: pdate(val(r, 'due')), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
+  // Custom field columns: a date in any form Due takes; a value that doesn't fit its field is left out.
+  const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
+  rows.forEach((r, ri) => {
+    const it = rowItem[ri]; if (!it) return;
+    for (const [f, c] of cfc) { const raw = String(r[c] ?? '').trim(), x = cfParse(f, f.type === 'date' ? pdate(raw) || raw : raw); if (x !== '' && x !== null) setCustom(it, f.id, x) }
+  });
   // Every row's item is made, so a picked row lands where it would in a whole import; then only the picked rows' items,
   // the items above them and the releases they use are kept.
   const kept = pick ? keepPicked(items, rowItem, on) : items;
   const rl = pick ? rels.filter(r => kept.some(i => i.rel === r.id)) : rels;
   const { nl, miss, cut, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val);
-  const used = new Set(IFIELDS.flatMap(([f]) => cols(f))), skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
+  const used = new Set([...builtin, ...cfc.map(([, c]) => c)]), skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
   return { items: kept, rels: rl, nl, miss, cut, sub, multiRel, skip, hasSt, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, loose };
@@ -299,6 +317,7 @@ export function impApply(P: Plan, b: Built): Matched {
     // A new owner text no longer means the person picked before (#200).
     if (it.owner && it.owner !== e.owner) delete e.ownerId;
     for (const f of ['owner', 'notes', 'due', 'startBy', 'startedOn', 'doneOn', 'key', 'rel'] as const) if (it[f]) e[f] = it[f];
+    for (const [k, v] of Object.entries(it.custom ?? {})) setCustom(e, k, v);
     if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
     if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) e.status = it.status;

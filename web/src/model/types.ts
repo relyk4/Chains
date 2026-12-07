@@ -32,6 +32,8 @@ export interface Item {
   /** The PI and sprint (#336) of a task, feature or milestone: the name as shown, so the plan stays portable (decision
    * 110). Picked from the plan team's Calendar when it has one, else typed; absent when unset. */
   pi?: string; sprint?: string;
+  /** Custom field values (#360) by the plan field's id: text, a number or a YYYY-MM-DD date; absent when none is set. */
+  custom?: Record<string, CValue>;
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';
@@ -65,7 +67,14 @@ export interface Plan {
   decisions?: Decision[];
   /** Risks & issues (#328); absent: none. */
   raid?: Raid[];
+  /** The plan's custom fields (#360), in the order the editor and Grid show them; absent: none. */
+  fields?: CField[];
 }
+
+export type CFieldType = 'text' | 'number' | 'date' | 'select';
+/** A custom field on plan items (#360): its name, kind of value and, for select, the choices. */
+export interface CField { id: string; name: string; type: CFieldType; options?: string[] }
+export type CValue = string | number;
 
 export type RaidType = 'risk' | 'assumption' | 'issue' | 'dependency';
 export type RaidStatus = 'open' | 'closed';

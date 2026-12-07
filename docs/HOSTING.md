@@ -341,12 +341,21 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
 - **Sending** only reaches issues the plan's own last sync returned, under each
   plan item's own key, and Blocks links only between those issues.
 - **Who wins:** Jira decides names, status, assignee, due date (and start
-  date when a start date field is set), and adds Blocks links. The plan keeps
-  what Jira can't hold: steps, link types and lag, notes, pins and where items
+  date when a start date field is set) and mapped custom fields, and adds
+  Blocks links; an issue's description replaces the item's notes when it has
+  one (Cloud's rich text and Data Center's wiki markup both arrive as plain
+  text with light Markdown: headings, lists, code blocks and links). The plan
+  keeps what Jira can't hold: steps, link types and lag, pins and where items
   sit. A sync never deletes anything: issues missing from the pull are listed
   in *Live sync* for you to deal with. Local edits to Jira's fields are
   replaced at the next pull that changes something, so send them first when
   writing is on.
+- **Custom fields** (Jira card, *Custom fields*): each row maps a Jira field,
+  by id (`customfield_10042`) or by the name Jira shows, to a plan custom field
+  of the type picked (text, number, date or choice). A sync makes the field in
+  each linked plan that lacks one of that name and fills it on every item;
+  *Acceptance criteria* adds that mapping in one click. *Write back* (with
+  writing allowed) lets *Send changes* update the field in Jira too.
 - Issues map the same way as a Jira CSV import: initiatives become objectives,
   epics features, other issues tasks (sub-tasks join their parent's feature),
   Fix Version the release, *Blocks* an FS link.

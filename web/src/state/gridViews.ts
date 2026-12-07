@@ -1,7 +1,7 @@
 // Grid views (#187, decision 101): which view the Grid shows and the unsaved changes to it. Private views and the last
 // view used are per plan in this browser (prefs K.gviews, K.gview); shared views are the plan's `gridViews`, changed
 // through mutate() so Undo, versions and History see them. The "edited" draft is never stored: reloading drops it.
-import { DEFAULT_ID, DEFAULT_VIEW, sameView } from '../model/gridCols';
+import { DEFAULT_ID, defaultView, sameView } from '../model/gridCols';
 import { nid, normViews } from '../model/core';
 import type { GridView } from '../model/types';
 import { cell } from './cell';
@@ -33,12 +33,12 @@ function put(p: Partial<GvState>) {
 export interface GridViewNow { V: GridView; base: GridView; own: 'default' | 'mine' | 'shared'; edited: boolean; mine: GridView[]; shared: GridView[] }
 export function useGridView(): GridViewNow {
   const s = gv.use(), { S } = usePlan();
-  const base = s.active === DEFAULT_ID ? DEFAULT_VIEW : s.mine.find(v => v.id === s.active) || S.gridViews?.find(v => v.id === s.active) || DEFAULT_VIEW;
+  const dv = defaultView(S), base = s.active === DEFAULT_ID ? dv : s.mine.find(v => v.id === s.active) || S.gridViews?.find(v => v.id === s.active) || dv;
   const own: 'default' | 'mine' | 'shared' = base.id === DEFAULT_ID ? 'default' : s.mine.some(v => v.id === base.id) ? 'mine' : 'shared';
   return { V: s.draft ?? base, base, own, edited: !!s.draft, mine: s.mine, shared: S.gridViews || [] };
 }
 /** The view the Grid shows right now, outside React (Grid's add-row toast). */
-const saved = (s: GvState) => s.active === DEFAULT_ID ? DEFAULT_VIEW : find(s, s.active) || DEFAULT_VIEW;
+const saved = (s: GvState) => { const dv = defaultView(store.get().plan.S); return s.active === DEFAULT_ID ? dv : find(s, s.active) || dv };
 export const gridViewNow = () => { const s = gv.get(); return s.draft ?? saved(s) };
 
 /** Changes what the Grid shows: marks the view edited until it's saved or discarded, or changed back. */
@@ -68,7 +68,7 @@ export function renameGridView(id: string, name: string) {
 }
 /** A copy, private, opened. */
 export function duplicateGridView(id: string) {
-  const s = gv.get(), v = find(s, id) ?? (id === DEFAULT_ID ? DEFAULT_VIEW : null); if (!v) return;
+  const s = gv.get(), v = find(s, id) ?? (id === DEFAULT_ID ? defaultView(store.get().plan.S) : null); if (!v) return;
   const c = { ...clone(v), id: nid(), name: `${v.name} copy`.slice(0, 80) };
   put({ mine: [...s.mine, c], active: c.id, draft: null });
 }

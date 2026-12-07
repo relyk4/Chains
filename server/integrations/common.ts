@@ -42,12 +42,16 @@ export interface Rec {
   due: string; start: string; done: string; parent_key: string; blocks: string[]; labels: string[]; release: string;
   /** The sprint's name (#336); Jira only, with a sprint field set. */
   sprint: string;
+  /** The issue's description as plain text with light Markdown (#360); Jira only. */
+  notes: string;
+  /** Mapped Jira fields (#360) by plan field name: text, a number or a YYYY-MM-DD date; empty ones left out. */
+  custom: Record<string, string | number>;
 }
 
 /** A normalized issue: the one shape every provider returns and the page turns into import rows. */
 export function rec(kw: Partial<Record<keyof Rec, JsonVal>>): Rec {
   return { key: "", url: "", title: "", type: "", status: "", status_category: "todo", assignee: "", due: "", start: "",
-    done: "", parent_key: "", blocks: [], labels: [], release: "", sprint: "", ...kw };
+    done: "", parent_key: "", blocks: [], labels: [], release: "", sprint: "", notes: "", custom: {}, ...kw };
 }
 
 export type StepResult = [field: string, ok: boolean, error: string];
