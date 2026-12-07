@@ -17,7 +17,7 @@ const find = (S: Plan, id: string) => S.raid?.find(r => r.id === id);
 
 /** The open plan's Risks & issues log in the main area; sel: the entry to show in its details panel. */
 export function showRaid(sel?: string | null) {
-  setView({ raid: true, decisions: false, report: false, calendar: false, poker: false, retro: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false, ...(sel === undefined ? {} : { selRaid: sel }) });
+  setView({ raid: true, decisions: false, report: false, calendar: false, poker: false, retro: false, pio: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false, ...(sel === undefined ? {} : { selRaid: sel }) });
 }
 /** A new open entry owned by you, first in the log and open in its panel; items: what it concerns. */
 export function addRaid(items: string[] = [], type: RaidType = 'risk') {

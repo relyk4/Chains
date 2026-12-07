@@ -80,7 +80,7 @@ async function act(path: string, body?: unknown, method = 'POST'): Promise<boole
 }
 
 export function showPoker() {
-  setView({ poker: true, calendar: false, retro: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ poker: true, calendar: false, retro: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
   void poll();
 }
 export async function joinSession(id: string) {

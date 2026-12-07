@@ -13,6 +13,7 @@ import { useRaidOn } from './state/raid';
 import { Report } from './surfaces/Report';
 import { useRepOn } from './state/report';
 import { Retro } from './surfaces/Retro';
+import { ObjectivesPage } from './surfaces/ObjectivesPage';
 import { Editor } from './surfaces/Editor';
 import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
@@ -48,14 +49,14 @@ function Toast() {
 
 export function App() {
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn(), report = useStore(s => s.v.report ? s.cur?.id ?? null : null), repOn = useRepOn();
-  const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros');
+  const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros'), pio = useStore(s => s.v.pio), pioOn = calOn && moduleOn(p, 'objectives');
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
     <a className="skip" href="#views">Skip to the plan</a>
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : pio && pioOn ? <ObjectivesPage /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />

@@ -26,5 +26,5 @@ export const deleteReport = (plan: string, id: number) => api<unknown>('DELETE',
 
 /** The open plan's Status report in the main area. */
 export function showReport() {
-  setView({ report: true, decisions: false, raid: false, calendar: false, poker: false, retro: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false });
+  setView({ report: true, decisions: false, raid: false, calendar: false, poker: false, retro: false, pio: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false });
 }
