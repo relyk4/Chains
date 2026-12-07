@@ -90,20 +90,30 @@ every feature. Add `--demo-users` to try the team features as sample people.
 1. `bun run test`: unit tests of `server/` and `shared/`, the page's golden
    tests (the TS model against the frozen classic model in
    `web/test/classic/`; keep it) and style tests.
-2. `bun run typecheck`: tsc over `server/`, `scripts/` and `web/`.
-3. `bun run lint`: ESLint (`eslint.config.mjs`), 0 warnings.
+2. `bun run typecheck`: tsc over `server/`, `scripts/` and `web/`, incremental
+   (its state is under `node_modules/.cache/tsc`), so a repeat run is quick.
+3. `bun run lint`: ESLint (`eslint.config.mjs`), 0 warnings. It is uncached on
+   purpose: typed rules read other files' types, and a cache keyed on each
+   file's own text would miss a change in a file it imports. While working,
+   `bun run lint:quick` caches results and re-lints only changed files; run
+   the full `lint` before a PR.
 4. `bun run test:api`: the API contract suite, black-box HTTP against
    `bun run server/main.ts` (or `PLANNER_SERVER_CMD=dist/relyk-chains-linux-x64`),
    with fake Jira, GitHub and GitLab servers. Needs a built page (`web/dist`).
-5. `bun run test:ui`: the jsdom smoke tests (Node 18+). `smoke.mjs` runs
+5. `bun run test:ui`: the jsdom smoke tests (Node 18+), both at once
+   (`tests/ui/run.mjs` builds the page once and streams both outputs,
+   each line tagged `[smoke]` or `[team]`; `node smoke.mjs` runs one). `smoke.mjs` runs
    without a sign-in, `smoke-team.mjs` with `--demo-users` as several people
    (People & teams, the Calendar). Add an `ok(...)` line or two per new
-   feature, in the file that can see it. `startServer()` in
+   feature, in the file that can see it, unless an API or unit test already
+   pins it. `startServer()` in
    `tests/ui/lib.mjs` builds the page, starts a server on a free port with a
    temporary data folder and waits for its `running at` line, retrying on
    `EADDRINUSE`. Never wait a fixed time: `await settle()` after an action,
    `await saved()` before reading what autosave wrote, `await until(fn,
-   'what')` otherwise.
+   'what')` otherwise. The page's timeouts of up to a second are
+   fast-forwarded, not waited out, so check that something hasn't happened
+   yet before waiting.
 6. Anything visible: `cd web && bun run shoot` (`tests/visual/shoot.ts`; usage in its header and `web/README.md`)
    diffs scripted states old vs new, team states against a `--demo-users` pair; `--only` picks states. Also a real
    browser with the sample plan: four views, light and dark, under 900px, clean console. Attach screenshots with

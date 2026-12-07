@@ -4,7 +4,7 @@
   "description": "Dev-only UI smoke test of the page. Not needed to run Relyk Chains.",
   "type": "module",
   "scripts": {
-    "test": "node smoke.mjs && node smoke-team.mjs"
+    "test": "node run.mjs"
   },
   "devDependencies": {
     "jsdom": "^24.0.0"

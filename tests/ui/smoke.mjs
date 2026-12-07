@@ -995,14 +995,12 @@ try {
     $('#undo').click(); await settle();
     ok($('#grid .lr.task .nm').textContent === name0, 'undo restores it')}
 
-  // CSV export neutralises spreadsheet formulas but leaves "- note" style text alone
-  {const rename = async (row, v) => {row.click(); await settle(); const f = $('#f-name'); typeTo(f, v); f.dispatchEvent(new w.Event('change', {bubbles: true})); $('#dr [data-act=close]').click(); await settle()};
-    await rename($$('#grid .lr.task')[0], '=1+1'); await rename($$('#grid .lr.task')[1], '- note'); await rename($$('#grid .lr.task')[2], '-2+3');
-    const co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
+  // A download confirms itself (csvText's formula guard is pinned by web/test/export.test.ts)
+  {const co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
     const grab = async m => {let blob; w.URL.createObjectURL = b => {blob = b; return 'blob:smoke'}; $('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click(); await settle();
       const text = await new Promise(r => {const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(blob)}); return text.split(/\r?\n/).flatMap(l => l.split(','))};
     w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {};
-    const cells = await grab('csv'), jc = await grab('jira');
+    await grab('csv');
     w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
     ok(/Downloaded relyk-chains-/.test($('#toast')?.textContent ?? '') && $('#toast').textContent.length < 60, 'a download confirms itself with a short toast naming the file');
     // Map export (#334). jsdom has no layout or canvas, so the map gets a size and the canvas a stand-in; this checks
@@ -1023,9 +1021,7 @@ try {
     ok(['exp', 'col', 'unnudge', 'vw-find'].every(id => $(`#vwl #${id} svg`)), 'every action in the View menu has an icon'); $('#vw-btn').click(); await settle();
     $('#add-btn').click(); await settle();
     ok(['obj', 'feat', 'task', 'ms', 'ext', 'rel'].every(k => $(`#add [data-add=${k}] :is(svg, .cm-mk)`)), 'the Add menu marks each kind'); $('#add-btn').click(); await settle();
-    ok(cells.includes("'=1+1") && cells.includes('- note') && !cells.includes('=1+1') && cells.includes("'-2+3"), 'CSV export prefixes =1+1 and -2+3 with a quote and leaves "- note" as is');
-    ok(jc.includes("'=1+1") && !jc.includes('=1+1') && jc.includes("'-2+3") && jc.includes('- note'), 'Jira CSV export guards formulas in its Summary column too');
-    for (let i = 0; i < 3; i++) $('#undo').click(); await settle()}
+  }
 
   // grid and gantt (smoke.mjs 433-442, 458-464, 628-631)
   $('[data-view=grid]').click(); await settle();
@@ -1882,11 +1878,8 @@ try {
     const nt = $('#impnote').textContent;
     ok(/1 sub-task became a task/.test(nt) && /1 dependency entry names no item/.test(nt) && /1 issue with more than one Fix Version/.test(nt) && /Priority, Original estimate, Outward issue link \(Relates\)/.test(nt), 'it says what was skipped and why: ' + nt);
     $('#impgo').click(); await saved();
-    const p = await plan(), by = k => p.items.find(i => i.key === k), nm = id => p.items.find(i => i.id === id)?.name, rel = k => p.releases.find(r => r.id === by(k).rel)?.name;
-    ok(by('INI-1').type === 'obj' && by('PLAT-10').type === 'feat' && by('PLAT-10').parent === by('INI-1').id && by('PLAT-11').parent === by('PLAT-10').id && by('PLAT-13').type === 'task' && by('PLAT-13').parent === by('PLAT-10').id && nm(by('PLAT-20').parent) === 'jira-export' && nm(by('PLAT-30').parent) === 'Ungrouped', 'initiative → objective, epic → feature, story, bug and sub-task → tasks under the epic');
-    ok(by('PLAT-12').deps.some(l => l.id === by('PLAT-11').id && l.type === 'FS') && by('PLAT-21').deps.some(l => l.id === by('PLAT-11').id) && by('PLAT-30').deps.map(l => l.id).join() === by('PLAT-21').id, 'outward and inward Blocks links become FS dependencies');
-    ok(by('PLAT-11').owner === 'Priya Shah' && by('PLAT-11').status === 'done' && by('PLAT-12').status === 'doing' && by('PLAT-21').status === 'blocked' && by('PLAT-13').status === 'todo' && by('PLAT-11').due === '2027-01-15' && by('PLAT-11').startBy === '2027-01-05' && by('PLAT-11').notes === 'Single sign-on, with "remember me".', 'assignee, status category, dates and description carry over');
-    ok(p.releases.map(r => r.name).join() === 'R1,R2' && rel('PLAT-10') === 'R1' && by('PLAT-11').rel === '' && rel('PLAT-21') === 'R2', 'Fix Versions become releases; a task in its epic\'s version inherits it');
+    // How Jira columns map to items, links and releases is pinned against the classic import by web/test/import.test.ts.
+    const p = await plan();
     const jd = await grab('jira'), rows = parseCSV(jd.text), h = rows[0], col = n => h.indexOf(n), row = s => rows.find(r => r[col('Summary')] === s), iid = s => row(s)[col('Issue Id')];
     const blk = s => row(s).filter((v, i) => v && h[i] === 'Outward issue link (Blocks)').sort().join();
     ok(rows.length === 11 && row('Profile page')[col('Parent')] === iid('Account portal') && row('Account portal')[col('Issue Type')] === 'Epic' && row('Customer self-service')[col('Issue Type')] === 'Initiative' && blk('Login page') === [iid('Profile page'), iid('Invoice list')].sort().join() && row('Login page')[col('Assignee')] === 'Priya Shah' && row('Login page')[col('Due date')] === '2027-01-15' && row('Login page')[col('Fix Version/s')] === 'R1' && row('Invoice list')[col('Status')] === 'Blocked', 'the Jira download parses back: Issue Id/Parent hierarchy, Blocks links, assignee, due date, Fix Version');

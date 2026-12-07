@@ -426,7 +426,7 @@ try {
     await api('ada@demo.example', 'PUT', 'floating/banking', {mode: 'off'}); await A.refresh();
     fc().querySelector('button').click(); await settle();
     ok(!$('#hb-act') && $('#hb-why')?.textContent.startsWith("Federal holidays can't be banked here"), 'with banking off, the pop-up explains and has no Worked this day');
-    ok((await api(MO, 'POST', 'ooo/worked', {day: fd})).error?.startsWith("Federal holidays can't be banked on this server"), 'and the server refuses marking it worked');
+    // The server's refusal is pinned by tests/api/bank.test.ts.
     A.w.dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     await api('ada@demo.example', 'PUT', 'floating/banking', {mode: 'any'}); await A.refresh();
     // Half-day PTO (#202): hidden until an admin allows it; then a morning shows as a half block and counts half a day.
@@ -618,7 +618,7 @@ try {
   const feedUrl = $('#feed-url').value, feedRes = await fetch(feedUrl);
   ok(/\/feed\/[\w-]{32}\.ics$/.test(feedUrl) && feedRes.status === 200 && (await feedRes.text()).startsWith('BEGIN:VCALENDAR'), 'Make my address gives a feed that loads without a sign-in: ' + feedUrl);
   $('#feed-new').click(); await until(() => $('#feed-url')?.value !== feedUrl, 'a new feed address');
-  ok((await fetch(feedUrl)).status === 404, 'a new address turns the old one off');
+  // That the old address then 404s is pinned by tests/api/feed.test.ts.
   $('#feed-off').click(); await until(() => $('#feed-none'), 'the feed turned off');
   $('#feed-close').click(); await settle();
   ok(!$('#feed-dlg'), 'Close closes Subscribe');
