@@ -15,7 +15,8 @@ import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { MON, pl } from '../model/core';
+import { monDay } from '../../../shared/dates';
+import { pl } from '../model/core';
 import { timeOffCsv } from '../model/timeOffCsv';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
@@ -23,7 +24,6 @@ import { CalMore, InfoPop } from './Ooo';
 
 const h1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const d1 = (n: number, hpd: number) => `${(Math.round(n / hpd * 10) / 10).toFixed(1)} d`;
-const md = (d: string) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + h1(Math.abs(n));
 const num = (s: string) => { const t = s.trim().replace('−', '-'); return t !== '' && Number.isFinite(+t) ? Math.round(+t * 100) / 100 : null };
 
@@ -64,7 +64,7 @@ function Bar({ data, me, teams, onSettings }: { data: Data; me: Person; teams: T
     <IconButton icon="chev-left" className="quiet" id="to-prev" label="Previous year" onClick={() => toYear.set(data.year - 1)} />
     <h3 className="cal-month" id="to-year" aria-live="polite">{data.year}</h3>
     <IconButton icon="chev-right" className="quiet" id="to-next" label="Next year" onClick={() => toYear.set(data.year + 1)} />
-    <span className="to-pays" id="to-pays">{`${data.paydays.done} of ${data.paydays.total} pay days so far${data.paydays.next ? ' · next ' + md(data.paydays.next) : ''}`}</span>
+    <span className="to-pays" id="to-pays">{`${data.paydays.done} of ${data.paydays.total} pay days so far${data.paydays.next ? ' · next ' + monDay(data.paydays.next) : ''}`}</span>
     {teams.length > 1 ? <Select id="to-team" className="cal-team" aria-label="Team" value={String(data.team_id ?? '')} onChange={v => showCal({ team: v ? +v : null })}
       options={[...(me.team_id === null ? [{ v: '', l: 'Just me' }] : []), ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /> : null}
     <span className="grow"></span>
@@ -97,7 +97,7 @@ function Table({ data, meId, picked, onPick }: { data: Data; meId: number; picke
       <tbody>{data.rows.map(r => <tr key={r.person_id} data-person={r.person_id} className={r.person_id === picked ? 'on' : undefined}>
         <th scope="row" className="to-who"><button className="to-pick" aria-pressed={r.person_id === picked} aria-label={`${r.name}: show the ledger`} onClick={() => onPick(r.person_id)}>
           {r.name}{r.person_id === meId ? <span className="ooo-you"> (you)</span> : null}</button>
-          {r.joined && r.joined.slice(0, 4) === String(data.year) ? <span className="to-sub">started {md(r.joined)}</span> : null}
+          {r.joined && r.joined.slice(0, 4) === String(data.year) ? <span className="to-sub">started {monDay(r.joined)}</span> : null}
           {r.neg_carry ? <span className="to-sub to-flag" data-flag="neg">{`Started ${data.year} below zero`}</span> : null}</th>
         {r.tracked ? <>
         <Hours n={r.start} hpd={hpd} l="Start" />
@@ -170,7 +170,7 @@ function Ledger({ row, data, onAdjust }: { row: TimeOffRow; data: Data; onAdjust
         <span className="muted">{`${hb.federal_used} federal · ${hb.other_used} on other days`}</span></p>
       {(['taken', 'worked'] as const).map(k => { const fs = hb.federal.filter(f => !!f.worked === (k === 'worked')); return <div key={k} className="to-hbrow" data-hb={k}>
         <span className="to-hbk">{k === 'taken' ? 'Federal taken' : 'Federal worked'}</span>
-        {fs.length ? <ul className="to-chips">{fs.map(f => <li key={f.date} className="to-chip">{k === 'worked' ? <Ico n="check" /> : null}{`${md(f.date)} ${f.name}`}</li>)}</ul> : <span className="muted">none</span>}
+        {fs.length ? <ul className="to-chips">{fs.map(f => <li key={f.date} className="to-chip">{k === 'worked' ? <Ico n="check" /> : null}{`${monDay(f.date)} ${f.name}`}</li>)}</ul> : <span className="muted">none</span>}
       </div> })}
     </div>
     {row.can_edit ? <div className="btns">

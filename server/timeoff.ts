@@ -14,6 +14,7 @@ import { bank } from "./bank";
 import { logTeamChange } from "./changes";
 import { now, strip, head, type Dict } from "./compat";
 import { CFG } from "./config";
+import { setting } from "./groups";
 import { daysOf, type OooRow } from "./ooo";
 import { BY_NAME, display, personById } from "./people";
 import { dateArg, err, type Reply } from "./routes";
@@ -32,12 +33,14 @@ CREATE TABLE IF NOT EXISTS pto_people(person_id INTEGER PRIMARY KEY REFERENCES p
 interface PtoSettings { rates: RateFrom[]; carry: number; start: string }
 const key = (team: number | null) => `pto.${team ?? "none"}`;
 const MAX_HOURS = 10_000;
-const hoursOk = (v: unknown, min = -MAX_HOURS): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= MAX_HOURS && Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+export const hoursOk = (v: unknown, min = -MAX_HOURS): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= MAX_HOURS && Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+/** A PTO rate: hours per pay day, 0 to 100, to 2 decimals. */
+export const rateOk = (v: unknown): v is number => hoursOk(v, 0) && v <= 100;
 
 /** A team's PTO settings; the first read records them, so the year tracking starts in stays put. */
 function settingsOf(con: Database, team: number | null): PtoSettings {
-  const r = con.query("SELECT value FROM team_settings WHERE key=?").get(key(team)) as { value: string } | null;
-  if (r) { const s = JSON.parse(r.value) as Partial<PtoSettings>; return { rates: s.rates ?? [], carry: s.carry ?? DEFAULT_CARRY, start: s.start ?? `${today(CFG.timezone).slice(0, 4)}-01-01` } }
+  const v = setting(con, key(team));
+  if (v !== undefined) { const s = JSON.parse(v) as Partial<PtoSettings>; return { rates: s.rates ?? [], carry: s.carry ?? DEFAULT_CARRY, start: s.start ?? `${today(CFG.timezone).slice(0, 4)}-01-01` } }
   const s: PtoSettings = { rates: [], carry: DEFAULT_CARRY, start: `${today(CFG.timezone).slice(0, 4)}-01-01` };
   con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING").run(key(team), JSON.stringify(s));
   return s;
@@ -206,7 +209,7 @@ function settings(con: Database, me: Person, b: Dict, day: string): Reply {
   if (!can(me, "team", { team_id: team }) || (team === null && me.role !== "admin")) return err(403, "Only the team's PM or an admin can change its PTO settings");
   const s = settingsOf(con, team), was = { rate: rateNow(s, day), carry: s.carry, start: s.start };
   if (b.rate !== undefined) {
-    if (!hoursOk(b.rate, 0) || b.rate > 100) return err(400, "rate must be hours per pay day, 0 to 100");
+    if (!rateOk(b.rate)) return err(400, "rate must be hours per pay day, 0 to 100");
     if (b.rate !== rateNow(s, day)) s.rates = [...s.rates.filter(x => x.from <= day), { from: isoDay(dayNum(day)! + 1), rate: b.rate }];
   }
   if (b.carry !== undefined) {
@@ -233,7 +236,7 @@ function personSettings(con: Database, me: Person, id: number, b: Dict, day: str
   if (!mayManage(me, person)) return err(403, "Only the team's PM or an admin can change someone's PTO");
   const ts = now(), from = isoDay(dayNum(day)! + 1), changes: Dict = {};
   if (b.rate !== undefined) {
-    if (b.rate !== null && (!hoursOk(b.rate, 0) || b.rate > 100)) return err(400, "rate must be hours per pay day, 0 to 100, or null for the team's");
+    if (b.rate !== null && !rateOk(b.rate)) return err(400, "rate must be hours per pay day, 0 to 100, or null for the team's");
     con.query("INSERT INTO pto_rates(person_id, from_day, rate, by, ts) VALUES (?, ?, ?, ?, ?) ON CONFLICT(person_id, from_day) DO UPDATE SET rate=excluded.rate, by=excluded.by, ts=excluded.ts").run(person.id, from, b.rate, me.id, ts);
     changes.rate = b.rate; changes.from = from;
   }

@@ -1,8 +1,8 @@
 // CSV and .xlsx import (import.js): parsing, the column guess, building plan items from rows, and re-import matching
 // (impMatch/impApply) so importing the same file again updates instead of duplicating. Live sync reuses buildImport and
 // impApply with a field map of its own. readXlsx needs DOMParser (the page's); everything else is plain data.
-import { link, mk, MON, nid, pl } from './core';
-import { isoDay } from '../../../shared/dates';
+import { link, mk, nid, pl } from './core';
+import { isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
 import type { Item, LinkType, Plan, Release } from './types';
 

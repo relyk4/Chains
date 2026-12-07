@@ -6,7 +6,7 @@
 // them; each row shows what's left this year, and from 1 November a reminder names who still has days to use.
 import { withKey } from '../state/shortcuts';
 import { useEffect, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
-import { dayNum, holidays, isoDay, observed, weekday } from '../../../shared/dates';
+import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { addOoo, calendar, calPick, deleteOoo, editOoo, oooCapNote, showCal, sundayOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
@@ -22,7 +22,7 @@ import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
-import { DOW, MON, MONTHS, pl } from '../model/core';
+import { DOW, MONTHS, pl } from '../model/core';
 import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
 import { OooMonth, whoColor } from './OooMonth';
 import { OooYear } from './OooYear';
@@ -40,9 +40,8 @@ export const dayRange = (a: string, b: string) => (a === b ? short(a) : `${short
 /** YYYY-MM moved by k months. */
 export const addMonth = (m: string, k: number) => { const [y, n] = m.split('-').map(Number); return new Date(Date.UTC(y!, n! - 1 + k, 1)).toISOString().slice(0, 7) };
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
-const md = (d: string) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 /** "Nov 29 – Dec 5, 2026"; "Dec 4, 2026" for one day. */
-const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? `${md(a)}, ${a.slice(0, 4)}` : `${md(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${md(b)}, ${b.slice(0, 4)}` };
+const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? `${monDay(a)}, ${a.slice(0, 4)}` : `${monDay(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${monDay(b)}, ${b.slice(0, 4)}` };
 /** The Team grid's day under the pointer: its header cells span the columns. */
 const teamDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-grid thead th[data-date]')]);
 
@@ -368,7 +367,7 @@ function PtoNote({ person, days, entry }: { person: number; days: readonly DaySp
     // eslint-disable-next-line react-hooks/exhaustive-deps -- k stands for person and the PTO days
   }, [k]);
   if (!pto.length || !res || res.k !== k || !res.c) return null;
-  const c = res.c, first = res.name.split(' ')[0], on = `${MON[+c.on.slice(5, 7) - 1]} ${+c.on.slice(8)}`, h = (n: number) => `${Math.round(n * 10) / 10} h`;
+  const c = res.c, first = res.name.split(' ')[0], on = `${monDay(c.on)}`, h = (n: number) => `${Math.round(n * 10) / 10} h`;
   const keep = c.before > 0 ? Math.max(0, Math.min(1, c.after / c.before)) : 0, pct = Math.round(keep * 100);
   return <div className={'pto-sum' + (c.short ? ' bad' : '')} id="ooo-pto" role="status">
     <span className="pto-bal"><span className="pto-who">{`${first} on ${on}:`}</span>{' '}<b>{h(c.before)}</b>{` − ${h(c.hours)} → `}<b>{h(c.after)}</b></span>{' '}

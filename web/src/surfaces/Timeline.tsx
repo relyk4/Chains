@@ -3,8 +3,8 @@
 // (drag.js tdMove/tdEnd, including drawing a bar for an undated task).
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
-import { days, dn, dObj, fd, fr, LBL, MON, uLabel, ZO } from '../model/core';
-import { isoDay } from '../../../shared/dates';
+import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
+import { isoDay, MON } from '../../../shared/dates';
 import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import type { Computed, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';

@@ -1,0 +1,131 @@
+# Using Relyk Chains
+
+More about versions, importing and exporting, and moving plans to and from
+Jira. The [README](../README.md) has the short tour.
+
+## What it keeps
+
+- **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+- **Versions**: every save. One person's autosaves within two minutes merge into
+  one version; *Save version* at the top of the History panel makes a named
+  one. Any version can be restored (the state before is kept too) or downloaded.
+- **Change log**: one line per changed field, with who and when. Each item's
+  editor has its own *Change history*.
+- **Names**: set *Your name* in the account menu (the round button at the foot
+  of the sidebar) or in *Settings*. It is sent with each save and shown in history.
+
+## Import and export
+
+- *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps
+  columns to fields: name, ticket key, type, epic/feature, owner, status, dates,
+  dependencies and notes. Epics become features; stories and tasks go under
+  their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
+  or row numbers (Smartsheet "Predecessors").
+- It also takes a plan `.json` or a full backup `.json` from this app, including
+  ones saved before it was renamed from Planner.
+- *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,
+  `relyk-chains-backup-YYYY-MM-DD.json`. Plan exports (*Download plan (JSON)*,
+  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
+- *Settings* (Plan settings, shared by everyone) > *Item IDs* switches features and tasks from outline
+  numbers (`1.2.3`) to their ticket keys (`UDM-123`) everywhere, CSV export
+  included. Items without a key keep their number.
+- *Settings* > *Ticket link address* (for example
+  `https://jira.example/browse/`) makes every ticket key a link to that
+  address plus the key, opening in a new tab. An item's *Custom ticket link* takes
+  a full URL instead. Only `http://` and `https://` links are made; leave the
+  address blank and keys stay plain text.
+- *Settings* > *Task box width* fixes the width of the map's
+  task bars (they fill their step by default), and *Task box shows* >
+  *Ticket key only* shows just each task's ticket key on them. Drag a step's
+  right edge on the map to resize just that step (Shift+drag resizes them
+  all); step widths are saved with the plan, so a wide step leaves room for
+  dependency lines after fixed-width bars.
+- The account menu's *Theme* picks System (follow your computer), Light or
+  Dark. It is saved in your browser, not in the plan.
+
+## Moving plans to and from Jira
+
+This route goes through files, so it works on a network with no Jira access.
+For a live link that the server keeps in step, see *Integrations*.
+
+**From Jira.** In Jira (Cloud or Data Center), search for the issues you want and
+choose *Export* > *Export CSV (all fields)*. In Relyk Chains, choose *Import* and
+pick the file. The app recognises a Jira export and fills in the column choices:
+
+| Jira column | Becomes |
+|---|---|
+| Issue Type *Epic* | a feature |
+| an issue that is the parent of an epic (an Initiative, for example) | an objective |
+| Story, Task, Bug and other issues | tasks, under their epic |
+| Sub-task | a task in the same feature as its parent (plans have three levels) |
+| Parent / Parent id / Epic Link / Parent summary | where the item goes |
+| Outward and Inward issue link (Blocks) | finish-to-start dependencies |
+| Assignee | owner |
+| Status Category (To Do, In Progress, Done) | status; a status named like "Blocked" stays Blocked |
+| Start date, Due date | Start by, Due |
+| Fix Version/s | releases (the first one, if an issue has several) |
+| Issue key | ticket key |
+| Description | notes |
+
+Into a new plan, issues with no epic go in a new feature (*Ungrouped* unless
+you name it) and epics with no parent in a new objective (named after the
+file unless you name it). Before you import, the dialog lists what it will
+create and what it will leave out and why, such as Sprint, Priority, estimates
+and other link types, which have no place in a plan.
+
+**Choosing rows.** Under the column choices, the dialog lists every row of the
+file as the item it will become (objective, feature or task), grouped as in the
+plan, with a box to tick. Every row starts ticked; untick the ones to leave
+out. Ticking or unticking a feature does the same to its tasks, and a feature
+with only some tasks ticked shows a dash. Unticking the last task of a feature
+unticks the feature too, unless you ticked the feature yourself. *Find by key or
+name*, the file's types (Epic, Story, Bug…) and *Hide done* narrow the list;
+while they do, *Select shown* and *Unselect shown* act on the rows shown. *Hide
+done* also unticks done rows. A ticked row that depends on an unticked one says so, with
+*Also select it*; links to unticked rows are skipped and the summary counts
+them. Each row's *Goes under* is a list: pick another feature (for a task) or
+objective (for a feature), from the plan or from the file.
+
+**Importing again.** Choose *Import into* > *This plan* to bring a newer export
+into a plan you already have. Items are matched by ticket key (or, for files
+the app wrote, by its own id), so they are updated rather than copied. Matched
+items take the file's names, owners, dates, status and release, and gain any
+new links. They are not moved to another feature or objective, and items that
+are not in the file are left alone.
+Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
+new* unticks and hides the rows already in the plan, so nothing there changes.
+A new row whose feature is already in the plan still goes under it.
+
+**Adding to a plan.** Into this plan, a feature or objective the file names
+goes into the plan's one with the same ticket key, or the same name when only
+one has it, wherever it sits; nothing new is made for it. When the file has tasks with
+no feature, *Tasks with no feature go in* offers the plan's features first
+(the feature selected in the plan, if any, is picked) or a new feature you
+name; *Features with no objective go in* does the same for objectives. They
+show only when the file has such rows. A name that two of the plan's features
+share can't be placed on its own: its rows say *Pick a feature* and stay
+unticked until you pick one. The summary says where things go, for example
+*Will add 12 tasks to 1.2 Source connectors. No objectives or features
+created.* One Undo takes the whole import back.
+
+**To Jira.** *More* > *Download for Jira (CSV)* saves
+`relyk-chains-<plan name>-jira.csv` for Jira's CSV importer. Rows come parents
+first. *Issue Id* numbers each row and *Parent* holds the parent's Issue Id:
+objectives are written as *Initiative*, features as *Epic*, tasks as *Task*.
+Each finish-to-start dependency is an *Outward issue link (Blocks)* on the
+item that must finish first. Owners go in *Assignee*. Dates go in *Start date*
+and *Due date* as `yyyy-MM-dd`, so set that date format in the importer.
+Releases go in *Fix Version/s*. In the importer, map *Parent* to Parent and
+the Blocks columns to the *Blocks* link. Leave *Issue key* and *Relyk Chains id*
+unmapped; they let the app match the file if you import it back.
+
+Jira can't hold some of the plan. Those parts are written as follows:
+
+- Steps, lag, start-to-start, finish-to-finish and start-to-finish links,
+  link notes and blocked links: listed as text at the end of the description,
+  under `-- Relyk Chains --`. They are not Jira links.
+- Milestones and external dependencies: plain *Task* rows labelled
+  `relyk-milestone` or `relyk-external`, with their team and ticket in the
+  description. Importing the file back turns them into milestones and
+  externals again.
+- Feature and objective status: worked out from their tasks.

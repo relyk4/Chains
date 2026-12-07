@@ -1,285 +1,210 @@
 # Relyk Chains: guide for coding agents
 
 Read this first. It applies to every agent and model in this repo (omp, Claude
-Code, anything else). `CLAUDE.md` points here.
+Code, anything else). `CLAUDE.md` points here. Personal, machine-specific
+notes go in `AGENTS.local.md` at the main checkout's root (gitignored); read
+it if it exists.
 
 ## Start and finish every issue
 
-The owner merges from GitHub, so work isn't done until it's a PR there. This
-applies in the main checkout, a `.wt/` worktree and an Orca workspace alike.
+Work isn't done until it's a PR on GitHub; the owner merges from there. This
+holds in the main checkout, a `.wt/` worktree and an Orca workspace alike.
 
 1. **Before changing anything**, run `scripts/start-issue.sh <n>` (or
-   `<n> fix`, `<n> docs`) where you'll work. It makes `feat/<n>-<title>` from
-   the latest `main` and checks it out, links it to the issue and moves the
-   card to *In progress*; if the branch exists it switches to it. Orca starts
-   a workspace on its own `relyk4/<slug>` branch, which isn't linked to the
-   issue: run the script anyway and work on the branch it makes. No issue
-   yet? Create one with `gh issue create` first. Never commit to `main`.
-2. Do the work and run *Check before a PR* below.
-3. **Finish with a PR, not a local commit:** commit, `git push -u origin HEAD`,
-   then `gh pr create --base main` with the filled-in
-   `.github/pull_request_template.md` as the body, saying `Closes #<n>`.
-   Give the owner the PR link. Can't push or open it? Say so and why.
+   `<n> fix`, `<n> docs`) where you'll work. It makes `<type>/<n>-<title>`
+   from the latest `main`, links it to the issue, checks it out and moves the
+   card to *In progress*; an existing branch is switched to. Moving the card
+   needs gh's `project` scope: `gh auth refresh -s project`. In Orca, which
+   starts on its own `relyk4/<slug>` branch, run the script anyway and use its
+   branch. No issue yet? `gh issue create` first. Never commit to `main`.
+2. Do the work and run *Check before a PR*.
+3. **Finish with a PR:** commit, `git push -u origin HEAD`, then
+   `gh pr create --base main` with `.github/pull_request_template.md` filled
+   in, saying `Closes #<n>`. Give the owner the link; if you can't push or
+   open it, say why.
 
 ## What this is
 
-An offline dependency planner for one project manager now and a small team
-later. Objectives → features → tasks are laid out in **steps** (sequence, not
-dates) by typed links (FS, SS, FF, SF, with lag), plus milestones, other
-teams' deliverables ("externals"), releases and dates. The same data has four
-views: **Dependency map** (the main one), **Grid**, **Gantt** and
-**Releases**. Plans, every version and a field-level change log live in one
-SQLite file. *Relyk* is "Kyler" backwards, said like *relic*.
+An offline dependency planner (map, Grid, Gantt, Releases, plus team features behind a sign-in) that
+must run on air-gapped networks; that drives most rules below. Product tour: `README.md`.
 
-It must run on air-gapped and classified networks. That drives most rules
-below.
-
-More detail:
-- `docs/ARCHITECTURE.md`: code layout, data model, how steps, states and
-  dates are computed, saving and conflicts.
-- `docs/DECISIONS.md`: choices already made. Don't undo one without asking.
-- `docs/DESIGN.md`: tokens, components and icons. Read it before changing
-  how anything looks. `docs/design-gallery.html` shows every component.
-- `docs/BACKLOG.md`: planned work, one issue per item.
-
-Personal, machine-specific notes go in `AGENTS.local.md` at the main
-checkout's root (gitignored). Read it if it exists.
+Where to look: `docs/ARCHITECTURE.md` (layout, server, data model, compute, saving), `web/ARCHITECTURE.md` (the
+page's folders, state, Radix, surfaces), `docs/DECISIONS.md` (choices made; don't undo one without asking),
+`docs/DESIGN.md` (read before changing any look; `docs/design-gallery.html`), `docs/HOSTING.md`, `docs/KEYCLOAK.md`, `docs/API.md`,
+`docs/GUIDE.md`, `docs/BACKLOG.md`.
 
 ## Hard rules
 
-1. **One binary, nothing to install.** Relyk Chains ships as one compiled
-   file per platform (`bun run build`): the Bun server in `server/` with the
-   React page from `web/` embedded. The server uses only Bun's built-ins
-   (`Bun.serve`, `bun:sqlite`, `node:*`); the page bundles react, react-dom
-   and the Radix primitives and nothing else. No new runtime package without
-   asking. No CDN, web fonts, outside assets or calls to outside hosts (see
-   *Working style* for the integrations exception). Node and the
-   `devDependencies` are dev tools only (decisions 46 to 50).
+1. **One binary, nothing to install.** One compiled file per platform
+   (`bun run build`): the Bun server in `server/` with the React page from
+   `web/` embedded. The server uses only Bun's built-ins (`Bun.serve`,
+   `bun:sqlite`, `node:*`); the page bundles react, react-dom and the Radix
+   primitives, nothing else. No new runtime package without asking. No CDN,
+   web fonts, outside assets or outside calls (integrations excepted, see
+   *Working style*). Node and `devDependencies` are dev tools only
+   (decisions 46 to 50).
 2. **Never touch real data.** `data/` holds the owner's live `planner.db`.
-   Don't read, change or commit it. Use your own folder:
-   `bun run server/main.ts --port 8090 --data .data-dev`.
-3. **Old plans and old data folders must keep working.** Plan JSON is stored
-   as is, in SQLite and in people's backup files, and a data folder from any
-   earlier version (the first server's included) opens unchanged. New plan
-   fields are optional with a default in `norm()` (`web/src/model/core.ts`);
-   never rename or repurpose one. Schema changes are additive
-   (`CREATE … IF NOT EXISTS`, `ALTER TABLE … ADD`).
+   Don't read, change or commit it. Use your own folder (`--data .data-dev`).
+3. **Old plans and data folders keep working.** Plan JSON is stored as is, in
+   SQLite and in backup files, and a data folder from any earlier version
+   opens unchanged. New plan fields are optional with a default in `norm()`
+   (`web/src/model/core.ts`); never rename or repurpose one. Schema changes
+   are additive (`CREATE … IF NOT EXISTS`, `ALTER TABLE … ADD`).
 4. **The HTTP API is a contract.** Paths, statuses, JSON shapes and error
-   texts stay as the API contract suite in `tests/api/` pins
-   them; existing scripts and the page rely on them. Change one only on
-   purpose, with the test.
-5. **Plan edits go through `mutate()`** (or `soft()` while typing) so Undo,
-   autosave, versions and the change log see them. View fields kept in the
-   plan use `editView()`, view state `setView()`. See `web/ARCHITECTURE.md`.
+   texts stay as `tests/api/` pins them (`docs/API.md` lists them). Change
+   one only on purpose, with the test and the doc.
+5. **Plan edits go through `mutate()`** (or `beginEdit()`/`soft()` while
+   typing) so Undo, autosave, versions and the change log see them. View
+   fields kept in the plan use `editView()`, view state `setView()`
+   (`web/ARCHITECTURE.md`, *Changing state*).
 6. **Plan data reaches the page only through React.** Never
    `dangerouslySetInnerHTML` with plan data. `norm()` limits ids to
    `[\w-]{1,64}`, since imported plans can carry any string; don't loosen it.
-7. **Use the design system** (`docs/DESIGN.md`, Rules). Never hard-code a
+7. **Use the design system** (`docs/DESIGN.md`, *Rules*). Never hard-code a
    colour, size, radius, shadow, layer or duration: use a token from
-   `web/src/styles/tokens.css`, or add one there. Colour literals live only in
+   `web/src/styles/tokens.css`, or add one. Colour literals live only in
    `radix.css` (generated by `web/scripts/radix.ts`, never edited),
-   `tokens.css` and `palette.ts` (the feature palette `PAL`); rules use
-   semantic tokens, never a Radix scale step such as `--slate-3`. Every step
-   is `light-dark()`, so check both themes. Reuse `.btn`, `.seg`, `.menu`,
-   `.panel`, `.dlg`, `.chip`, `.field` and the pieces in `web/src/ui/`
-   (`DialogShell`, `IconButton`, `PanelHeader`, `Segmented`, `CheckRow`,
-   `LateFlag`); icons come from the sprite via `<Ico n="…" />`, never Unicode.
+   `tokens.css` and `palette.ts` (`PAL`); rules use semantic tokens, never a
+   Radix step such as `--slate-3`. Every token is `light-dark()`: check both
+   themes. Reuse `.btn`, `.seg`, `.menu`, `.panel`, `.dlg`, `.chip`, `.field`
+   and `web/src/ui/` (`DialogShell`, `IconButton`, `PanelHeader`,
+   `Segmented`, `CheckRow`, `LateFlag`); icons come from the sprite via
+   `<Ico n="…" />`, never Unicode.
 8. **One issue, one branch, one small PR.** No refactors inside feature PRs.
 
 ## Run it
 
 ```sh
 bun install                                            # once: dev tools and the page's packages
-bun run dev                                            # page rebuilt on change, server on :8090 with .data-dev
+bun run dev                                            # page rebuilt on change (dev mode, StrictMode), server on :8090 with .data-dev
 bun run server/main.ts --port 8090 --data .data-dev    # the server alone (after cd web && bun run build)
 ```
 
 One port and data folder per checkout. Open `http://localhost:8090`, then
-*Settings* (gear at the foot of the sidebar) > *New sample plan*. The sample
-uses every feature and is the fastest way to see a change. `.data-*` folders
-are gitignored.
+*Settings* (gear at the foot of the sidebar) > *Plans and storage* > *New sample plan*: it uses
+every feature. Add `--demo-users` to try the team features as sample people.
+`.data-*` folders are gitignored.
 
 ## Check before a PR
 
-1. `bun run test`: the server's and `shared/`'s unit tests, the page's golden
-   tests (the TS model against the classic model in `web/test/classic/`) and
-   style tests.
+1. `bun run test`: unit tests of `server/` and `shared/`, the page's golden
+   tests (the TS model against the frozen classic model in
+   `web/test/classic/`; keep it) and style tests.
 2. `bun run typecheck`: tsc over `server/`, `scripts/` and `web/`.
-3. `bun run lint`: ESLint over `server/`, `scripts/`, `web/`, `tests/api/` and
-   `tests/visual/` (`eslint.config.mjs`). It must report 0.
-4. `bun run test:api` (`bun test --parallel tests/api`): the API contract
-   suite, black-box HTTP against `bun run server/main.ts` (or
-   `PLANNER_SERVER_CMD=dist/relyk-chains-linux-x64` for a built binary), with
-   fake Jira, GitHub and GitLab servers. It needs a built page (`web/dist`).
-5. `bun run test:ui` (`cd tests/ui && npm ci --ignore-scripts && node
-   smoke.mjs && node smoke-team.mjs`): the jsdom smoke tests (Node 18+); each
-   builds the page and starts its own server. `smoke.mjs` runs without a
-   sign-in; `smoke-team.mjs` with `--demo-users`, as several people at once,
-   for the team features (People & teams, the Calendar). Add one or two
-   `ok(...)` lines for each new feature, in the file that can see it. Never
-   wait a fixed time: `await settle()` after an action, `await saved()` before
-   reading what the autosave wrote, `await until(fn, 'what')` for anything else
-   (`tests/ui/lib.mjs`).
-6. For anything visible: `tests/visual/shoot.ts` against the previous build
-   (`web/README.md`), and in a real browser with the sample plan: all four
-   views, light and dark, a window under 900px wide, a clean console. Attach a
-   screenshot.
-7. For a change to components: `bun run dev` builds the page in development
-   mode under React's `<StrictMode>`. Click through what you changed with the
-   browser console open; it must stay empty (no key warnings, no errors).
+3. `bun run lint`: ESLint (`eslint.config.mjs`), 0 warnings.
+4. `bun run test:api`: the API contract suite, black-box HTTP against
+   `bun run server/main.ts` (or `PLANNER_SERVER_CMD=dist/relyk-chains-linux-x64`),
+   with fake Jira, GitHub and GitLab servers. Needs a built page (`web/dist`).
+5. `bun run test:ui`: the jsdom smoke tests (Node 18+). `smoke.mjs` runs
+   without a sign-in, `smoke-team.mjs` with `--demo-users` as several people
+   (People & teams, the Calendar). Add an `ok(...)` line or two per new
+   feature, in the file that can see it. `startServer()` in
+   `tests/ui/lib.mjs` builds the page, starts a server on a free port with a
+   temporary data folder and waits for its `running at` line, retrying on
+   `EADDRINUSE`. Never wait a fixed time: `await settle()` after an action,
+   `await saved()` before reading what autosave wrote, `await until(fn,
+   'what')` otherwise.
+6. Anything visible: `cd web && bun run shoot` (`tests/visual/shoot.ts`; usage in its header and `web/README.md`)
+   diffs scripted states old vs new, team states against a `--demo-users` pair; `--only` picks states. Also a real
+   browser with the sample plan: four views, light and dark, under 900px, clean console. Attach a screenshot.
+7. Component changes: click through under `bun run dev` with the console
+   open; it must stay empty (no key warnings, no errors).
 
-jsdom notes: the page has no globals; drive it through the DOM and read
-results through the DOM or `/api`. React tracks input values: set a field
-through `HTMLInputElement`'s value setter (`setv`/`typeTo` in the smoke test).
-Closed menus and dialogs are not in the DOM (`!$('#more')`). jsdom lacks
-`CSS.escape` and `URL.revokeObjectURL`; don't rely on them.
+jsdom: the page has no globals; drive it through the DOM, read through the DOM
+or `/api`. Set inputs through `HTMLInputElement`'s value setter
+(`setv`/`typeTo`). Closed menus and dialogs aren't in the DOM. jsdom lacks
+`CSS.escape` and `URL.revokeObjectURL`.
 
 ## Code standards
 
-`bun run lint` enforces most of these; the rest are for review.
+Lint enforces most; the rest are for review.
 
-- `bun run lint` and `bun run typecheck` pass with nothing new. Every
-  `eslint-disable` names one rule and says why on the same or the line above.
-- **Render is pure.** Never write refs, module variables or the DOM while
-  rendering, and never read the DOM there. Do it in an effect
-  (`useLayoutEffect` before paint) or an event handler. The React Compiler
-  rules (react-hooks) are on.
-- **No setState in an effect.** Derive the value, reset it in the event that
-  causes the change, adjust it while rendering when a prop changed (React's
-  "storing information from previous renders"), or key the component. Measuring
-  the DOM and fetching are the exceptions; disable the rule with that reason.
-- **Keys are stable ids**, never the index. Don't rely on `Children.toArray`
-  for keys; `J()` in `edparts.tsx` keys its pieces itself.
-- **Every async call** is awaited, ends in `.catch`, or is written
-  `void x()` because the function handles its own errors. Every failure
-  reaches the user, in a field message or a `toast`; no empty `catch`, and no
-  `catch` that leaves "Loading…" up for good.
-- **Async results check they still apply** (plan id, tab, still mounted)
-  before they land in state; History drops replies a newer request replaced.
+- Lint and typecheck pass with nothing new. Every `eslint-disable` names one
+  rule and says why, on the same line or the one above.
+- **Render is pure.** No writing refs, module variables or the DOM while
+  rendering, and no reading the DOM there: use an effect (`useLayoutEffect`
+  before paint) or a handler. The React Compiler rules are on.
+- **No setState in an effect.** Derive it, reset it in the causing event,
+  adjust while rendering when a prop changed, or key the component. Measuring
+  the DOM and fetching are the exceptions; disable the rule saying so.
+- **Keys are stable ids**, never the index; `J()` in `edparts.tsx` keys its
+  pieces itself.
+- **Every async call** is awaited, ends in `.catch`, or is `void x()` because
+  `x` handles its own errors. Every failure reaches the user (field message or
+  `toast`); no empty `catch`, no "Loading…" left up for good.
+- **Async results check they still apply** (plan id, tab, mounted) before
+  they land in state.
 - **Close a dialog after its async work succeeds**, not before.
-- **Timers are cleared**: a `setTimeout` in an effect is kept and cleared in
-  its cleanup.
-- **Expensive derivations** in new code are memoized on their real inputs,
-  and views that render often select narrowly rather than taking all of
-  `useView()`. (The map memoizes `layoutMap`, which runs `rowsVisible` and
-  `tlLayout`, on the plan and the view fields it reads; the Grid memoizes its
-  rows; the Gantt memoizes `rowsVisible`, and its `Timeline` memoizes
-  `tlLayout`.)
-- **Components and functions stay under about 300 lines** once formatted at
-  120 columns. Split by section into their own functions or files.
+- **Timers are cleared** in the effect's cleanup.
+- **Select narrowly.** `useView()` returns all view state and re-renders on
+  every change; a component that renders often reads only its fields with
+  `useStore(s => s.v.x)`. Expensive derivations are memoized on their real
+  inputs (the map memoizes `layoutMap`, the Grid its rows, the Gantt
+  `rowsVisible`, `Timeline` its `tlLayout`).
+- **Under about 300 lines** per component or function at 120 columns; split
+  by section.
 - **One copy of a helper.** Shared ones live in `src/model/` (pure),
-  `src/state/`, `rowbits.tsx` or `edparts.tsx`, and on the server in the
+  `src/state/`, `rowbits.tsx` or `edparts.tsx`; constants both sides need in
+  `shared/` (`shared/plan.ts`: `VIEW_KEYS`, `MAX_SP`); on the server in the
   module that owns the concern (`static.ts`'s `isFile`, `common.ts`'s
-  `pages()`). Search before writing a new one. Export only what another file
+  `pages()`). Search before writing one. Export only what another file
   imports.
 - **Types:** no `any` outside the `JsonVal`/`norm()` boundaries; no
-  `as unknown as`; `!` only right after a guard or for an index that is in
-  range by construction. Don't add `| string` to a literal union; narrow the
-  value in `norm()` instead.
-- **Boundaries:** `src/model` imports nothing from react, Radix, `state`,
-  `surfaces` or `ui`; `server/` imports only `node:*`, `bun:*` and relative
-  paths (its own files and `../shared/`); `shared/` (used by the server and
-  the page) imports only its own files. Lint enforces all three.
+  `as unknown as`; `!` only after a guard or for an index in range by
+  construction. No `| string` on a literal union; narrow in `norm()`.
+- **Boundaries (lint-enforced):** `src/model` imports nothing from react,
+  Radix, `state`, `surfaces` or `ui`; `server/` only `node:*`, `bun:*` and
+  relative paths (incl. `../shared/`); `shared/` only its own files.
 - **Outbound reads** are capped in bytes and bounded by the deadline, error
   replies included.
-- One TypeScript version (5.9) for the root and `web/`, pinned in both
-  `package.json` files; lockfiles stay frozen (`bun install --frozen-lockfile`).
-
-## How it fits together
-
-- `server/`: the Bun server (`docs/ARCHITECTURE.md` lists its modules). It
-  serves `web/dist` from disk when run from source, or the copies embedded in
-  the binary.
-- `web/`: the React page. `src/model/` is pure TypeScript (no React, no DOM),
-  `src/state/` the store, `src/surfaces/` one file per surface, `src/ui/` the
-  shared Radix patterns, `src/styles/` every style (one file per part, docs/DESIGN.md). Conventions:
-  `web/ARCHITECTURE.md`.
-- `scripts/build.ts`: builds the page, then the five binaries and
-  `dist/SHA256SUMS`.
-- `tests/`: the API contract suite (`tests/api/`, bun test), `tests/ui/smoke.mjs` and `smoke-team.mjs` (jsdom),
-  `tests/visual/shoot.ts` (screenshots).
-
-## State: where things live
-
-There are no page globals. Everything a component reads comes from the store
-(`web/src/state/store.ts`) through the hooks in `state/hooks.ts`:
-
-- `usePlan()`: `{S, C}`, the plan JSON and what `recalc()` computed from it
-  (`C.code`, `C.lbl`, `C.step`, `C.eff`, `C.df`, `C.map`, `C.kids`…).
-- `useView()`: view state (`sel`, `selRel`, `view`, `flt`, `focus`, `mapZ`,
-  open panels…); `useStore(s => s.x)` for the rest (`plans`, `cur`, `save`,
-  `server`, `me`, `theme`). A selector returns what's in the state.
-- `useSizes()` (`state/sizes.ts`): panel, column, step and timeline sizes.
-- Changing state: `mutate()`, `beginEdit()`/`soft()`, `editView()`,
-  `setView()` and the preference setters in `store.ts`; `toast()` for
-  messages. The table is in `web/ARCHITECTURE.md`, *Changing state*.
-- Outside the store: `state/cell.ts` (the History tab, the open Quick find,
-  the integrations list), and the map's drag layer in `mapDrag.ts`, which
-  moves drawn elements directly and writes the store once on drop
-  (`docs/ARCHITECTURE.md`, *Page*).
+- TypeScript 5.9, pinned in both `package.json` files; lockfiles stay frozen
+  (`bun install --frozen-lockfile`).
 
 ## Saving and the server
 
-- Saves send `base_rev`; a stale one gets 409 and the conflict dialog. While
-  `conflicted` is set, autosave stops until the user picks *Load* or *Keep*.
-  `flush()` waits for a save in flight. Test any change to
-  `save`/`flush`/`openPlan` with two tabs open on one plan.
-- A save that changes only view state (`VIEW_KEYS` in `shared/plan.ts`, plus each
-  item's `collapsed`) is kept without a new rev, so browsing never causes
-  conflicts. A new view-only plan field belongs in `VIEW_KEYS`.
-- Writes must be `Content-Type: application/json` from an allowed Host and
-  Origin (IP addresses, `localhost`, the machine's name, `--allowed-hosts`).
-  Bad plan shapes get 400.
-- The CSP allows scripts from the server only, plus `index.html`'s inline
-  theme script by its hash, recomputed whenever the page served changes.
-  Never add `eval`, `new Function` or another inline script.
+- Saves send `base_rev`; a stale one gets 409 and the conflict dialog, and
+  autosave stops until *Load* or *Keep*. `flush()` waits for a save in
+  flight. Test changes to `save`/`flush`/`openPlan` with two tabs on one plan.
+- A save that changes only view state (`VIEW_KEYS` in `shared/plan.ts`, plus
+  each item's `collapsed`) gets no new rev, so browsing never conflicts. A new
+  view-only plan field belongs in `VIEW_KEYS`.
+- View-only changes recompute less than plan edits: see `web/ARCHITECTURE.md`, *Reading state*.
+- Never add `eval`, `new Function` or another inline script (the CSP allows only the server's scripts).
 
 ## Gotchas
 
-- **Right-click menus** live in `web/src/surfaces/ContextMenus.tsx`: a new
-  target is a case in `resolve()`, and its entries call existing actions.
-  Never open them over text fields.
-- **Short global class names collide.** Grep `web/src/styles` and
-  `web/src` before adding one (`.ms` became `.mk`; `.ghost` is the map's drag
-  ghost).
-- **Split text renders off by a fraction of a pixel.** Build a run of text as
-  one string (`` {`${n} of ${m} done`} ``); the visual check catches it.
-- **Store selectors return what's in the state.** A `useStore` selector that
-  builds a new object re-renders forever.
+- **Right-click menus** live in `surfaces/ContextMenus.tsx`: a new target is
+  a case in `resolve()` calling existing actions. Never over text fields.
+- **Short global class names collide.** Grep `web/src` before adding one
+  (`.ms` became `.mk`; `.ghost` is the map's drag ghost).
+- **Split text renders off by a sub-pixel.** Build a run of text as one
+  string (`` {`${n} of ${m} done`} ``).
+- **Store selectors return what's in the state.** One that builds a new
+  object re-renders forever.
 - **Steps are computed, never stored.** Don't give steps dates.
 - **Leave link routing shapes alone** unless an issue asks (decision 9).
-- **The map files (`Map.tsx`, `mapLayout.tsx`, `mapDrag.ts`, `Editor.tsx`) are shared by many features.** Keep PRs small and rebase often.
+- **The map files** (`Map.tsx`, `mapLayout.tsx`, `mapDrag.ts`, `Editor.tsx`)
+  are shared by many features: keep PRs small, rebase often.
 - **Stored names keep "planner" on purpose**: `planner.*` and `depmap.v*`
   storage keys, `planner.db`, `data/`, the `planner-data` volume, `PLANNER_*`
-  variables. Renaming them loses people's data. New keys use `planner.`;
-  everything people see says **Relyk Chains**.
-- **Worktrees:** `.wt/<branch>` inside the main checkout (gitignored), for
-  example `wt switch -c <branch>` with worktrunk's `worktree-path =
-  "{{ repo_path }}/.wt/{{ branch | sanitize }}"`, or
-  `git worktree add .wt/<name> -b <branch>`; Orca workspaces live in Orca's
-  own folder. Either way, start with *Start and finish every issue*. Give each
-  its own server port and `--data` folder.
-- **Parallel agents:** use absolute paths (a tool's cwd may be another
-  checkout), and stop only servers you started, never by pattern.
+  variables. Renaming loses data. New keys use `planner.`; everything people
+  see says **Relyk Chains**.
+- **Worktrees:** `.wt/<branch>` in the main checkout, each with its own port and `--data` folder.
+- **Parallel agents:** use absolute paths, and stop only servers you started,
+  never by pattern.
 
 ## Working style
 
-- The owner is a project manager, not a developer. Write PR descriptions in
-  plain language: what changed, how to try it, what behaves differently.
+- The owner is a project manager, not a developer. PR descriptions are plain
+  language: what changed, how to try it, what behaves differently.
 - Visual choices are iterated with the owner. When one is open, pick what's
-  most consistent with what's there and say so in the PR.
-- No telemetry, analytics or logins. No calls to outside hosts, with one
-  exception: integrations (decision 37), made only by the server, only when
-  it is started with `--integrations`, only to the base URL an admin typed
-  (or GitHub.com's and GitLab.com's fixed API addresses, when an admin picks
-  that tab).
-  The page itself never calls anything but its own server.
+  most consistent and say so in the PR.
+- No telemetry, analytics or logins. No outside calls except integrations
+  (decision 37): made only by the server, only with `--integrations`, only to
+  the base URL an admin typed (or GitHub.com's and GitLab.com's fixed API
+  addresses). The page calls only its own server.
 
 ## Git
 
-- Start and finish every issue as described at the top of this file.
-- One issue per branch; note other findings in the PR instead of fixing them.
-- Commits: short imperative subject. PRs use the template and say
-  `Closes #<n>`.
-- Never commit `data/`, `.data-*/`, `backups/`, `*.db*`, `node_modules/`, `dist/`,
-  `.wt/` or `AGENTS.local.md`.
+- Never commit `data/`, `.data-*/`, `backups/`, `*.db*`, `node_modules/`,
+  `dist/`, `.wt/` or `AGENTS.local.md`.

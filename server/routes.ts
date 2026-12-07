@@ -121,9 +121,10 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
             logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Team", old, t.name]);
           }
         }
-        if (truthy(get(b, "name"))) {
-          const data = loads(r.data) as Dict;
-          data.title = head(str(b.name), 200);
+        const name = truthy(get(b, "name")) ? head(str(b.name), 200) : null;
+        const data = name === null ? null : loads(r.data) as Dict;
+        if (data && data.title !== name) {
+          data.title = name;
           savePlan(con, pid, data, user);
         }
         return [planRow(planById(con, pid)!), 200];

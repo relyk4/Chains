@@ -17,9 +17,10 @@ web/
     model/              pure TypeScript, no React, no DOM (golden-tested)
       types.ts          Plan, Item, Link, Computed, ViewCtx…
       core.ts           constants, dates, mk, sample, blank, norm, tkUrl…
-      compute.ts        compute, relStats, calc, recalc, fltSet, rowsVisible, selChain, focusSet, helpers
+      compute.ts        planCalc (compute, calc, relStats: the plan alone), viewCalc (fltSet, selection fixes: plan + view),
+                        recalc (both), rowsVisible, selChain, focusSet, helpers
       links.ts          poly, route, fanOut, laneOut, xings, tagAt (shapes frozen: decision 9)
-      export.ts         exportText, csv, jiraCsv, csvQ
+      export.ts         exportText, csv, jiraCsv, csvQ, csvText
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)
       importPick.ts     Import's preview: the file's rows as a tree of the items they make, and the tick rules
@@ -27,7 +28,7 @@ web/
       velocity.ts       the velocity section's numbers from sprint totals: last-3 average, the chart's scale
       addAt.ts          right-click Add › Above or Below: where a new item lands next to a row (#219)
       gridCols.ts, gridView.ts  Grid views (#187): the column list; columns, widths, sort, filters, grouping
-      keys.ts           shortcut labels per platform (#277)
+      keys.ts           shortcut labels per platform (#277): keyLabel, macLike; state/platform.ts's kl() applies them
       ownerout.ts       which tasks to flag when their owner is out (#200)
       plan.ts           the Team tab's PI and sprint planning (#227)
       poker.ts          scrum poker's decks and what a reveal shows (#157)
@@ -83,8 +84,10 @@ classic page had:
 | Editor drawer, Plan settings | `aside#dr` (App.tsx) | `v.sel`, `v.selRel` or `v.calOpen` |
 | History | `aside#hp` | `v.histOpen` |
 | Import dialog | new `Dialog` in App.tsx, overlay `#impd` | `v.importOpen` |
-| Quick find, shortcuts | new `Dialog`s | `v.findOpen` (and a new flag for `?`) |
-| Calendar (OOO, Capacity) | in place of `<Main />` (App.tsx) | `v.calendar` and signed in |
+| Quick find, shortcuts sheet | new `Dialog`s | `v.findOpen`; the sheet: `keysOpen` (a cell in `commands.ts`) |
+| Calendar (OOO, Capacity, Time off…) | in place of `<Main />` (App.tsx) | `v.calendar`, signed in, Calendar module on |
+| Scrum poker | in place of `<Main />` (App.tsx) | `v.poker`, signed in, Poker module on |
+| Settings page | in place of `<Main />` (App.tsx) | the `#settings/<tab>` route (`state/route.ts`) |
 
 Replace the empty container with your component (`<div id="gridv" …>` → `<Grid />` rendering that same element), so
 the ids, classes, roles and `hidden` stay exactly as the classic markup had them. Model code (anything that doesn't
@@ -94,15 +97,23 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component.
 
 - `usePlan()` gives `{S, C}`; a new object after every edit or recompute. `C.map` and `C.kids` replace the classic
   globals `map` and `kids`.
-- `useView()` gives the view state (`sel`, `selRel`, `view`, `flt`, `focus`, `prioRows`, `critOn`, `linesOn`,
-  `tagsOn`, `relHide`, `relPage`, `calOpen`, `histOpen`, `mapZ`, `full`, `railOpen`, `findOpen`, `importOpen`, `qe`,
-  `msel`, `calendar`).
+- View state (`sel`, `selRel`, `view`, `flt`, `focus`, `mapZ`, open panels…): select the fields you read,
+  `useStore(s => s.v.sel)`. `useView()` returns all of it and re-renders on any change; keep it for components that
+  render rarely.
 - `useStore(s => s.x)` for anything else (`plans`, `cur`, `save`, `server`, `me`, `theme`…). Return something already in
   the state or a primitive; a selector that builds a new object re-renders forever.
+- `useSizes()` (`state/sizes.ts`): panel, column, step and timeline sizes.
+- Outside the store: `state/cell.ts` cells (the History tab, the open Quick find, the integrations list, the shortcuts
+  sheet), `state/search.ts`'s Find on map hits, and the map's drag layer in `mapDrag.ts`, which moves drawn elements
+  directly and writes the store once on drop (`docs/ARCHITECTURE.md`, *Page*).
 - Never copy store state into `useState`. Local `useState` is for what the classic page kept in the DOM only (an open
   `<details>`, a search box, a card's unsaved fields).
 - Rows for any view come from `rowsVisible(S, C, {prio})`, the highlight from `focusSet(C, v)`, the chain from
   `selChain(C, v.sel)`, the filter from `C.fs` and `stepsShown(C, v.flt)`.
+- `setView()` reruns only `viewCalc()` on the cached `planCalc()` result (`model/compute.ts`, `computeAll` in
+  `store.ts`); a plan edit reruns both. Keep work that depends on the plan alone in `planCalc`.
+- Shortcut labels go through `kl('Mod K')` (`state/platform.ts`, built on `keyLabel()` in `model/keys.ts`): ⌘ ⇧ ⌥ on
+  Apple platforms, Ctrl, Shift, Alt elsewhere. Never hard-code "Ctrl"; the key scheme is `state/shortcuts.ts`.
 
 ## Changing state
 
@@ -117,9 +128,8 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component.
 - `mutate()` edits `S` in place, then recomputes `C`, publishes and schedules a save. Return values pass through.
 - `soft()` publishes `S` at once (the field shows what was typed) with the last `C`, and recomputes 180 ms later. Only
   for value changes, never structure (adding, deleting, moving items).
-- Saving: `PUT /api/plans/:id` with `base_rev`; 409 opens the conflict dialog and holds
-  autosave until Load or Keep; 404 stops saving; 5xx and network errors retry after 5 s. `flush()` waits for a save in
-  flight; call it before anything that reads the saved plan on the server (Save version, Live sync).
+- Saving, conflicts and other people's saves: `docs/ARCHITECTURE.md`, *Saving*. Call `flush()` before anything that
+  reads the saved plan on the server (Save version, Live sync).
 - New preferences: add the key to `K` in `prefs.ts` under `planner.` (AGENTS.md: stored names keep "planner").
 - New view-only plan fields need `VIEW_KEYS` in `shared/plan.ts`, which the server and `state/store.ts` both import.
 - Messages: `toast(text)`.
@@ -170,8 +180,10 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
   - Import and Live sync key lookups by names from the file or tracker (objectives, features, releases, rows) in `Map`s.
     Classic `import.js` uses plain `{}`, so a row named `__proto__` writes onto `Object.prototype`
     (`test/import.test.ts`, "never touch Object.prototype"). Keep any lookup keyed by outside data a `Map`.
-- Behaviour: add the check to `tests/ui/smoke.mjs`. Use `typeTo()`/`commit()` for controlled fields, `press()` for page keys, `!$('#id')` for closed popovers, and
-  `await settle()` after each action (`saved()` before reading what the autosave wrote; never a fixed sleep). No globals: drive the DOM, read results through the DOM or `/api`.
+- Behaviour: add the check to `tests/ui/smoke.mjs`, or `smoke-team.mjs` for team features (it runs with
+  `--demo-users`). Use `typeTo()`/`commit()` for controlled fields, `press()` for page keys, `!$('#id')` for closed
+  popovers, and `await settle()` after each action (`saved()` before reading what the autosave wrote; never a fixed
+  sleep). No globals: drive the DOM, read results through the DOM or `/api`.
 - Visual: add a `State` to `STATES` in `tests/visual/shoot.ts`. Run `bun run shoot -- --old <reference> --new <this build> --only <state>`; a state passes at
   ≤0.1% differing pixels. Look at `<state>-<theme>-<width>-diff.png` (red: different, yellow: sub-pixel shift).
 

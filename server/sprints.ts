@@ -284,10 +284,10 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
   if (!edit) return err(403, NOT_ALLOWED);
   const ts = now();
   if (p[2] === "copy") {
-    const prev = copyPlanned(con, me, s, ts);
-    if (prev) ownSprint(con, s, ts);
-    if (!prev) return err(400, "There is no earlier sprint to copy from");
-    return [{ ...sprintTable(con, sprintById(con, s.id)!), can_edit: edit, copied_from: prev.id }, 200];
+    const r = copyPlanned(con, me, s, ts);
+    if (!r) return err(400, "There is no earlier sprint to copy from");
+    if (r.changed) ownSprint(con, s, ts);
+    return [{ ...sprintTable(con, sprintById(con, s.id)!), can_edit: edit, copied_from: r.prev.id }, 200];
   }
   const person = Number.isInteger(Number(p[2])) ? personById(con, Number(p[2])) : null;
   if (!person || (person.team_id !== s.team_id && !capRow(con, s.id, person.id))) return err(404, "That person is not in the sprint's team");
@@ -320,14 +320,15 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
 }
 
 /** Copy planned SP from the sprint before `s` (the full SP where a flag lowered it) for the team's members now. Returns
- * that sprint, or null when there is none. */
-function copyPlanned(con: Database, me: Person, s: SprintRow, ts: number): SprintRow | null {
+ * that sprint and whether any row changed, or null when there is none. */
+function copyPlanned(con: Database, me: Person, s: SprintRow, ts: number): { prev: SprintRow; changed: boolean } | null {
   const prev = con.query("SELECT * FROM sprints WHERE team_id=? AND start<? ORDER BY start DESC LIMIT 1").get(s.team_id, s.start) as SprintRow | null;
   if (!prev) return null;
   const from = con.query("SELECT c.person_id, COALESCE(c.base_sp, c.planned_sp) planned_sp FROM capacity c JOIN people p ON p.id=c.person_id WHERE c.sprint_id=? AND p.team_id=? AND c.planned_sp IS NOT NULL")
     .all(prev.id, s.team_id) as { person_id: number; planned_sp: number }[];
-  for (const c of from) setCap(con, me, s, personById(con, c.person_id)!, { planned_sp: c.planned_sp, base_sp: null }, ts);
-  return prev;
+  let changed = false;
+  for (const c of from) changed = setCap(con, me, s, personById(con, c.person_id)!, { planned_sp: c.planned_sp, base_sp: null }, ts) || changed;
+  return { prev, changed };
 }
 
 const cadenceRow = (con: Database, team: number) => con.query("SELECT * FROM sprint_cadence WHERE team_id=?").get(team) as CadenceRow | null;
