@@ -16,7 +16,7 @@ import { HolidaysDialog } from './Holidays';
 import { SubscribeDialog } from './Subscribe';
 import { checkPto, type PtoCheck } from '../state/timeoff';
 import { IconButton, Segmented } from '../ui/controls';
-import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
+import { Check, Item, Menu, Sep } from '../ui/menus';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -127,11 +127,6 @@ export function Ooo() {
 /** The Calendar tabs' one overflow menu: the rarely used actions, their dialogs and display options. */
 export function CalMore({ tip, children }: { tip: string; children: ReactNode }) {
   return <Menu id="cal-more" label="More" trigger={<Tip tip={tip}><button className="btn quiet icon" id="cal-more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>{children}</Menu>;
-}
-
-/** An info button whose explanation opens on click or tap: tooltips don't open on touch. */
-export function InfoPop({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return <Pop id={id} label={label} className="menu cal-info" trigger={<button className="btn quiet icon sm cal-ib" id={id + '-btn'} aria-label={label}><Ico n="info" /></button>}>{children}</Pop>;
 }
 
 /** After an OOO change that moved someone's capacity (#106): "This reduces your Sprint 14 capacity from 10 to 7 SP". */

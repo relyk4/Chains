@@ -17,6 +17,7 @@ import { newPlan, setLines, setTags, setTheme, setView, toast } from '../state/s
 import { people, peoplePage } from '../state/team';
 import { CheckRow, IconButton, Segmented, SetRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
+import { Info } from '../ui/Info';
 import { AppBarStart } from './Main';
 import { Integrations, useIntegrations } from './Integrations';
 import { Modules } from './Modules';
@@ -26,12 +27,10 @@ import { Conn, NameInput, ThemeSeg } from './shared';
 import { SearchBox } from './Search';
 
 function Section({ k, title, scope, help, children }: { k: string; title: string; scope: string; help?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
   return <section id={'ap-' + k} data-apsec={k} className="apsec" aria-labelledby={'ap-h-' + k}>
     <div className="apsec-hd"><h3 id={'ap-h-' + k} tabIndex={-1}>{title}</h3>
-      {help ? <IconButton icon="info" className="sm aphelp-b" label={'About ' + title.toLowerCase()} tip="What this is" aria-expanded={open} aria-controls={'ap-hp-' + k} onClick={() => setOpen(o => !o)} /> : null}
+      {help ? <Info id={'ap-hp-' + k} label={'About ' + title.toLowerCase()} className="aphelp-b"><p className="infot">{help}</p></Info> : null}
       <span className="apsec-sc">{scope}</span></div>
-    {help ? <p className="hint aphelp apsec-help" id={'ap-hp-' + k} hidden={!open}>{help}</p> : null}
     {children}
   </section>;
 }
@@ -76,7 +75,7 @@ function PlansPrefs() {
   const server = useStore(s => s.server);
   const backup = async () => { try { download('relyk-chains-backup-' + today() + '.json', JSON.stringify(await db.exportAll())) } catch (e) { toast((e as Error).message) } };
   return <>
-    <SetRow label="Storage" help={<span id="ap-store">{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}, in planner.db. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
+    <SetRow label="Storage" help={<span>{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}, in planner.db. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
     <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
       <button className="btn sm" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button></SetRow>
     <SetRow label="Sample plan" help="A plan that shows every feature, to try things out.">

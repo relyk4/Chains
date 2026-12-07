@@ -7,6 +7,7 @@ import { dn, dObj, DOW, MONTHS } from '../model/core';
 import { isoDay, MON, today, weekday as wd, ymdNum } from '../../../shared/dates';
 import { Ico } from './Icon';
 import { inFlow, usePopClass } from './menus';
+import { Tip } from './Tip';
 
 type Data = Partial<Record<`data-${string}`, string>>;
 const monthStart = (n: number) => { const d = dObj(n); return ymdNum(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) };
@@ -75,8 +76,8 @@ export function DateField({ value, onChange, onCommit, onFocus, min, max, cleara
       <input {...rest} ref={setRef} id={id} type="text" defaultValue={value} disabled={disabled} autoComplete="off" spellCheck={false}
         placeholder={rest.placeholder ?? 'YYYY-MM-DD'} onFocus={onFocus}
         onChange={e => { const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value) onChange?.(v) }} />
-      {clearable && value && !disabled ? <button type="button" className="datef-b" aria-label="Clear date" onClick={() => { onFocus?.(); put(''); inp.current!.focus() }}><Ico n="x" /></button> : null}
-      <PO.Trigger asChild><button type="button" className="datef-b" aria-label={'Choose date' + (value ? ', ' + longDate(dn(value)!) : '')} disabled={disabled}><Ico n="calendar" /></button></PO.Trigger>
+      {clearable && value && !disabled ? <Tip tip="Clear date"><button type="button" className="datef-b" aria-label="Clear date" onClick={() => { onFocus?.(); put(''); inp.current!.focus() }}><Ico n="x" /></button></Tip> : null}
+      <Tip tip="Pick from a calendar"><PO.Trigger asChild><button type="button" className="datef-b" aria-label={'Choose date' + (value ? ', ' + longDate(dn(value)!) : '')} disabled={disabled}><Ico n="calendar" /></button></PO.Trigger></Tip>
     </span></PO.Anchor>
     <PO.Portal>
       <PO.Content className={cls} role="dialog" aria-label="Choose date" side="bottom" align="end" sideOffset={4} collisionPadding={8} style={inFlow('popover')}
@@ -107,9 +108,9 @@ function Calendar({ value, min, max, onPick }: { value: string; min?: string; ma
   const label = `${MONTHS[m]} ${dObj(ms).getUTCFullYear()}`;
   return <>
     <div className="dcal-hd">
-      <button type="button" className="btn icon quiet sm" aria-label="Previous month" onClick={() => setFocus(clamp(addMonths(focus, -1)))}><Ico n="chev-left" /></button>
+      <Tip tip="Previous month"><button type="button" className="btn icon quiet sm" aria-label="Previous month" onClick={() => setFocus(clamp(addMonths(focus, -1)))}><Ico n="chev-left" /></button></Tip>
       <h3 id="dcal-l" aria-live="polite">{label}</h3>
-      <button type="button" className="btn icon quiet sm" aria-label="Next month" onClick={() => setFocus(clamp(addMonths(focus, 1)))}><Ico n="chev-right" /></button>
+      <Tip tip="Next month"><button type="button" className="btn icon quiet sm" aria-label="Next month" onClick={() => setFocus(clamp(addMonths(focus, 1)))}><Ico n="chev-right" /></button></Tip>
     </div>
     <table ref={grid} role="grid" aria-labelledby="dcal-l" onKeyDown={key}>
       <thead><tr>{DOW.map(d => <th key={d} scope="col" abbr={d}>{d.slice(0, 2)}</th>)}</tr></thead>

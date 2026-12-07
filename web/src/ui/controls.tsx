@@ -1,8 +1,9 @@
 // Small shared controls (docs/DESIGN.md, Components). Each renders the classes the styles and tests know, and passes
 // ids, data-* and aria-* through.
-import { useId, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { useId, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Checkbox } from './fields';
 import { Ico } from './Icon';
+import { Info } from './Info';
 import { Tip } from './Tip';
 
 type Data = Partial<Record<`data-${string}`, string>>;
@@ -10,6 +11,14 @@ type Data = Partial<Record<`data-${string}`, string>>;
 /** A square button showing one icon (.btn.icon). The label is its accessible name and, unless tip says more, its tooltip. */
 export function IconButton({ icon, label, tip, className, ref, ...rest }: { icon: string; label: string; tip?: string; ref?: Ref<HTMLButtonElement> } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & Data) {
   return <Tip tip={tip ?? label}><button {...rest} ref={ref} className={'btn icon' + (className ? ' ' + className : '')} aria-label={label}><Ico n={icon} /></button></Tip>;
+}
+
+/** A count badge (.cnt): a small pill after a label ("Filter 2", "Removed 3", a section heading), in place of "(2)".
+ *  tone 'late' fills it in --late, for a count of problems. label says what the number counts to screen readers
+ *  ("3 flagged"); without it the number is read as is, after the words it sits by. */
+export function Count({ n, tone, label, id }: { n: number; tone?: 'late'; label?: string; id?: string }) {
+  const cls = 'cnt' + (tone ? ' ' + tone : '');
+  return label ? <span className={cls} id={id}><span aria-hidden="true">{n}</span><span className="vh">{label}</span></span> : <span className={cls} id={id}>{n}</span>;
 }
 
 /** A side panel's or panel-like dialog's header: its title and a close button. */
@@ -36,15 +45,14 @@ export function CheckRow({ cls, inner, ...box }: { cls: string; inner: ReactNode
   return <label className={cls}><Checkbox {...box} />{inner}</label>;
 }
 
-/** A Settings row (#250): a short label, its control, and any longer help behind an info toggle under them. children
+/** A Settings row (#250): a short label with any longer help behind an Info button beside it, and its control. children
  *  may be a function of the label's id, for a control whose own words need the label to make sense ("Reset"). */
 export function SetRow({ label, htmlFor, labelId, help, children, ...data }: { label: string; htmlFor?: string; labelId?: string; help?: ReactNode; children: ReactNode | ((labelId: string) => ReactNode) } & Data) {
-  const [open, setOpen] = useState(false), hid = useId(), own = useId(), lid = labelId ?? own;
+  const own = useId(), lid = labelId ?? own;
   return <div className="aprow" {...data}>
     <div className="aprow-l">{htmlFor ? <label htmlFor={htmlFor} id={lid}>{label}</label> : <span id={lid}>{label}</span>}
-      {help ? <IconButton icon="info" className="sm aphelp-b" label={'About ' + label.toLowerCase()} tip="What this does" aria-expanded={open} aria-controls={hid} onClick={() => setOpen(o => !o)} /> : null}</div>
+      {help ? <Info label={'About ' + label.toLowerCase()} className="aphelp-b"><p className="infot">{help}</p></Info> : null}</div>
     <div className="aprow-c">{typeof children === 'function' ? children(lid) : children}</div>
-    {help ? <p className="hint aphelp" id={hid} hidden={!open}>{help}</p> : null}
   </div>;
 }
 
