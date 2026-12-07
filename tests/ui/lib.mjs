@@ -75,7 +75,9 @@ export function fields(w) {
 // Tracked timeouts are fast-forwarded, never waited out in real time (#351): once no page has a request or frame
 // pending and the DOM has stopped changing, the timeout due soonest runs at once, then the wait goes on. settle() and
 // until() only fast-forward timeouts shorter than the autosave's, so they never start a save; saved() runs that too.
-// A check that something has not happened yet (a tooltip's delay) looks before it waits.
+// A check that something has not happened yet (a tooltip's delay) looks before it waits. Each page's performance.now()
+// and Date.now() move on by the time skipped. Requests always finish before short timeouts run, so a race between a
+// timeout and a reply is never exercised here.
 // The limit is generous: on a starved CPU (load far above the core count) one request or render can take over 10 s,
 // while a page that never settles still fails, just later.
 
@@ -88,9 +90,11 @@ const live = new Set();
 // call often, matches all of app.css's 2000-odd selectors, so the cache never hit and each call compiled them all
 // again: most of a smoke's time. Each page's engines get caches without a limit.
 const {implForWrapper} = createRequire(createRequire(import.meta.url).resolve('jsdom'))('./jsdom/living/generated/utils.js');
+const hooked = new WeakSet();
 const unbounded = api => {
   for (const k of ['matchLambdas', 'selectLambdas', 'matchResolvers', 'selectResolvers']) {
     const m = new Map();
+    hooked.add(api[k]);
     Object.assign(api[k], {get: x => m.get(x), has: x => m.has(x), set: (x, v) => (m.set(x, v), v), clear: () => m.clear(), size: () => m.size});
   }
   return api;
@@ -102,7 +106,19 @@ export function instrument(w) {
     let api;
     Object.defineProperty(doc, k, {configurable: true, get: () => api, set: v => {api = unbounded(v)}});
   }
-  const busy = w.__busy = {fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
+  // A jsdom upgrade that renames these would quietly make the smokes slow again; the first query says so instead.
+  w.document.querySelector = function (...a) {
+    delete this.querySelector;
+    const r = this.querySelector(...a);
+    if (!hooked.has(doc._nwsapi?.selectResolvers)) throw new Error('tests/ui/lib.mjs: jsdom no longer keeps its selector engine in document._nwsapi; update unbounded() for this jsdom');
+    return r;
+  };
+  // The page's clock: real time plus what fast-forwarding skipped, so its own time checks (a tooltip's skip window, the
+  // G-then-key window, poll intervals) see the time a real wait would have taken.
+  const pn = w.performance.now.bind(w.performance), dn = w.Date.now;
+  w.performance.now = () => pn() + busy.skip;
+  w.Date.now = () => dn() + busy.skip;
+  const busy = w.__busy = {skip: 0, fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
   live.add(w); const close = w.close; w.close = () => {live.delete(w); close.call(w)};
   const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return f().finally(() => busy.fetch--)}} return r};
   const f = w.fetch;
@@ -112,12 +128,13 @@ export function instrument(w) {
     if (typeof fn !== 'function' || +ms > TRACKED_MS) return st.call(w, fn, ms, ...a);
     const run = () => {busy.timers.delete(id); fn(...a)};
     const id = st.call(w, run, ms);
-    busy.timers.set(id, {ms: +ms || 0, due: performance.now() + (+ms || 0), run}); return id;
+    busy.timers.set(id, {ms: +ms || 0, due: w.performance.now() + (+ms || 0), run}); return id;
   };
   w.clearTimeout = id => {busy.timers.delete(id); ct.call(w, id)};
   // Runs a tracked timeout now; an error in it reaches the page's error listeners, as it would from the real timer.
   busy.fire = id => {
     const t = busy.timers.get(id); ct.call(w, id);
+    busy.skip += Math.max(0, t.due - w.performance.now());
     try {t.run()} catch (e) {w.dispatchEvent(new w.ErrorEvent('error', {message: e?.message ?? String(e), error: e}))}
   };
   const ra = w.requestAnimationFrame, ca = w.cancelAnimationFrame;
@@ -139,7 +156,10 @@ const pending = (b, upTo) => {
 /** Runs the tracked timeout of up to upTo ms due soonest on any page; false if there is none. */
 function fastForward(upTo) {
   let best;
-  for (const b of pages()) for (const [id, t] of b.timers) if (t.ms <= upTo && (!best || t.due < best.t.due)) best = {b, id, t};
+  for (const w of live) {
+    const b = w.__busy, now = w.performance.now();
+    for (const [id, t] of b.timers) if (t.ms <= upTo && (!best || t.due - now < best.left)) best = {b, id, left: t.due - now};
+  }
   if (!best) return false;
   best.b.fire(best.id); return true;
 }

@@ -101,8 +101,8 @@ every feature. Add `--demo-users` to try the team features as sample people.
    `bun run server/main.ts` (or `PLANNER_SERVER_CMD=dist/relyk-chains-linux-x64`),
    with fake Jira, GitHub and GitLab servers. Needs a built page (`web/dist`).
 5. `bun run test:ui`: the jsdom smoke tests (Node 18+), both at once
-   (`tests/ui/run.mjs` builds the page once and prints each file's output
-   when both finish; `node smoke.mjs` runs one). `smoke.mjs` runs
+   (`tests/ui/run.mjs` builds the page once and streams both outputs,
+   each line tagged `[smoke]` or `[team]`; `node smoke.mjs` runs one). `smoke.mjs` runs
    without a sign-in, `smoke-team.mjs` with `--demo-users` as several people
    (People & teams, the Calendar). Add an `ok(...)` line or two per new
    feature, in the file that can see it, unless an API or unit test already
