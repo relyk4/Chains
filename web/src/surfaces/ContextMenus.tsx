@@ -15,6 +15,7 @@ import { download, fileSafe } from '../state/api';
 import { addAt, addHome, addItem, collapseFeatures, expandAll, openRel, zoomBy, zoomTo } from '../state/actions';
 import { usePlan, useStore } from '../state/hooks';
 import { del, go, reveal } from '../state/items';
+import { addRaid, useRaidOn } from '../state/raid';
 import { calendar, editOoo } from '../state/ooo';
 import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
@@ -164,7 +165,7 @@ function RelSub({ ids, feat }: { ids: string[]; feat?: boolean }) {
 
 function ItemMenu({ id }: { id: string }) {
   // The menu stays mounted through its close animation, after Delete has removed the item.
-  const { C } = usePlan(), map = useStore(s => s.v.view) === 'map', n = C.map[id]; if (!n) return null;
+  const { C } = usePlan(), map = useStore(s => s.v.view) === 'map', raidOn = useRaidOn(), n = C.map[id]; if (!n) return null;
   const leaf = n.type === 'task' || n.type === 'ms' || n.type === 'ext', grp = n.type === 'obj' || n.type === 'feat';
   const opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : STATUS;
   const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.status, under = grp ? tasksUnder(C, n).length : 0;
@@ -175,6 +176,7 @@ function ItemMenu({ id }: { id: string }) {
     {leaf ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + v} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
     <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency<kbd className="vkb">{KEY.link}</kbd></I>
+    {raidOn ? <I data-cm="raid" onSelect={() => later(() => addRaid([id]))}><Ico n="alert" />New risk or issue</I> : null}
     {map ? <Sub id="ins" label="Add" icon="plus"><AddSub id={id} /></Sub> : null}
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
     {grp ? <I data-cm="add" onSelect={() => addItem(n.type === 'obj' ? 'feat' : 'task', id)}><Ico n="plus" />{n.type === 'obj' ? 'Add a feature' : 'Add a task'}</I> : null}

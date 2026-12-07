@@ -100,6 +100,8 @@
  --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
  /* Decision log (#330): the list's width, the details panel's most width and a text box's least height. */
  --dec-list:320px;--dec-pane:760px;--dec-text-h:96px;
+ /* Risks & issues (#328): the details panel's width beside the table and a filter's least width. */
+ --raid-pane:440px;--raid-filt:160px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;
@@ -154,6 +156,9 @@
     (Releases, Quick find, the rail's plans, the Calendar's tables), an accent bar --bar-w wide at its left edge;
     --sel-bar-late the same in --late, for a row that is over. --bar-w also sizes the Calendar's resize handles. */
  --bar-w:3px;
+ /* Baseline compare (#335): the map's ghost outline (border, tint, a marker ghost's size), its step badge's line
+    height, and the Gantt's baseline bar (height, strength). */
+ --cmp-ghost-bw:1.5px;--cmp-ghost-tint:8%;--cmp-mark:16px;--cmp-badge-lh:14px;--cmp-base-h:3px;--cmp-base-o:.6;
  --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset var(--bar-w) 0 0 var(--accent);--sel-bar-late:inset var(--bar-w) 0 0 var(--late);
  /* A person's or status's colour dot. */
  --dot:8px;

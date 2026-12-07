@@ -358,3 +358,15 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
   #print-map h1{margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
   #print-map img{display:block;max-width:100%;max-height:90vh;object-fit:contain}
 }
+/* Baseline compare (#335): where a moved item was (a dashed ghost under it), its step change and New marks. Not hit
+   targets: the drags and clicks find the item itself. */
+.bghost,.mghost{position:absolute;box-sizing:border-box;border:var(--cmp-ghost-bw) dashed var(--mute);background:color-mix(in srgb,var(--mute) var(--cmp-ghost-tint),transparent);pointer-events:none}
+.bghost{border-radius:var(--r-1)}
+.mghost{width:calc(var(--cmp-mark)*var(--z,1));height:calc(var(--cmp-mark)*var(--z,1))}
+.mghost.ms{transform:rotate(45deg)}
+.mghost.ext{border-radius:var(--r-1)}
+.cmpb{position:absolute;z-index:4;padding:0 calc(var(--s2)*var(--z,1));border:1px solid currentColor;border-radius:var(--r-full);background:var(--bg);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-bold);line-height:calc(var(--cmp-badge-lh)*var(--z,1));font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmpb.later{color:var(--late)}
+.cmpb.earlier,.cmpb.new{color:var(--ok)}
+/* The Gantt's baseline bar: thin, under the row's own bar. */
+.tbase{position:absolute;height:var(--cmp-base-h);border-radius:var(--r-full);background:var(--mute);opacity:var(--cmp-base-o)}

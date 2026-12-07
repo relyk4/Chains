@@ -30,6 +30,7 @@ import { MapView } from './Map';
 import legendHtml from './legend.html' with { type: 'text' };
 import { Tip } from '../ui/Tip';
 import { SearchBox } from './Search';
+import { BaselineBar } from './Baseline';
 
 // ------------------------------------------------------------------ app bar
 /** The app bar's start, shared with the Calendar's: the demo sign-in warning and, on phones, the sidebar button. */
@@ -255,6 +256,7 @@ export function Main() {
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
+      <BaselineBar hidden={rv} />
       {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>

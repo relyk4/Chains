@@ -14,15 +14,20 @@ import type { ViewState } from '../state/store';
 
 import { lbMax, LBMIN, LBNARROW, lbWidth, stClamp, stMin, tlBody, tlMax, TLMIN, type Sizes } from '../state/sizes';
 import { LateFlag, OwnerOut } from '../ui/controls';
+import type { RaidFlagInfo } from '../state/raid';
+import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
 import { relLeft, relLeftShort } from '../state/releases';
 import { Timeline, tlLayout } from './Timeline';
+import type { Comparison } from '../model/compare';
+import { cmpLayer } from './mapCompare';
 
 /** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
 type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
-type StyleV = Pick<ViewState, 'critOn' | 'msel'>;
+/** What only restyles or labels rows, so never reroutes: critOn, msel and the RAID flags (#328). */
+type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo> };
 type MapV = LinkV & StyleV;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
@@ -114,6 +119,7 @@ function mapBase(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: numb
   return { S, C, v, oo, W, zf, sel, selRel, N, X0, LW0, LW, FV, vs, NC, RH, P, D, TW, SM, stOwn, CW0, CW, w0, cws, ex, bc, bx, bL, bR, gap, cu, cx, step, map, RL, rcol, rgs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC, ri, kinds, occ, free, cy };
 }
 type Base = ReturnType<typeof mapBase>;
+export type MapBase = Base;
 /** A stage with the restyling view fields added: what rows and markers read. */
 type Ctx = Base & { v: MapV };
 
@@ -191,7 +197,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       {icon}
       {idk(C, it.id) ? <Tk S={S} it={it} cls="cd idk">{cd}</Tk> : <span className="cd">{cd}</span>}
       {it.key && !(S.itemIds === 'key' && (it.type === 'feat' || it.type === 'task')) ? <Tk S={S} it={it} cls="ky">{it.key}</Tk> : null}
-      <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
+      <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}<RaidFlag f={v.rf.get(it.id)} />{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
     </div>);
     if (it.type === 'task') {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
@@ -372,7 +378,8 @@ export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, K
   return mapDraw(p, mapRoutes(p));
 }
 
-export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV): Layout {
+/** cmp: the baseline comparison (#335), drawn in its own layer over the bars. */
+export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV, cmp: Comparison | null): Layout {
   const K: Ctx = { ...K0, v: { ...K0.v, ...sv } }, { W, zf, N, X0, LW0, LW, FV, NC, RH, CW0, CW, w0, ex, cu, cx, vs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC } = K;
   const { L, B, BG, G, pt } = mapRows(K, lk.hid), { NH, E, T, lines } = dl, { CL, cols, stw, gw, RR } = mapHeader(K, BG);
   const U = sv.critOn ? dl.uc.map(({ li, dim, pa }) => <path key={'u' + li} className={`e u${dim}`} data-li={li} d={pa} />) : [];
@@ -387,7 +394,7 @@ export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV): Layout {
     <div className="labels" style={{ width: LW, minHeight: H }}>{L.length ? L : empty}{lbHtml(LW0, W, false)}</div>
     <div className="chart" style={{ left: LW + X0, width: ex[NC]! + 1, height: H }}>{CL('c')}{BG}
       <svg className="edges" width={ex[NC]} height={H} aria-hidden="true"><Defs />{G}{U}{E}</svg>
-      <svg className="edges lnhs" width={ex[NC]} height={H} aria-hidden="true">{NH}</svg>{B}{T}</div>
+      <svg className="edges lnhs" width={ex[NC]} height={H} aria-hidden="true">{NH}</svg>{cmp ? cmpLayer(K, cmp) : null}{B}{T}</div>
   </>;
   const cls = 'grid' + (LW0 < LBNARROW ? ' lbn' : '') + (SC || (rx && F) ? ' sfo' : '');
   const geo: Geo = { W, LW, LW0, X0, CW, CW0, w0, ex: [...ex, ex[NC]! + CW], cu, cx, H, N, HH: SH + TLg.h + RRH, vs, RH, pt, lines, TB: TLg.tb, TBH: TLg.bh, tx: TLg.tx, gw };

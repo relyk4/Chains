@@ -42,6 +42,9 @@ export const MODULES: Module[] = [
   // Plan data (#330): no paths of its own. Off, the page hides the log and Search leaves decisions out; plans keep them.
   { id: "decisions", name: "Decision log", description: "Each plan's decisions: what was decided, by whom and why, linked to the items it concerns.",
     paths: [], kinds: [], options: [] },
+  // Plan data (#328), like the Decision log: off, the page hides the log and the flags and Search leaves entries out; plans keep them.
+  { id: "raid", name: "Risks & issues", description: "Each plan's risks, assumptions, issues and dependencies, with owners and due dates, flagged on the items they concern.",
+    paths: [], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;

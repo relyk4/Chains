@@ -22,6 +22,8 @@ export const K = {
   syncseen: (id: string) => 'planner.syncseen.' + id,
   /** Per plan (#187): my private Grid views (JSON) and the id of the Grid view I last used. */
   gviews: (id: string) => 'planner.gviews.' + id, gview: (id: string) => 'planner.gview.' + id,
+  /** Per plan (#335): the version compared with, JSON {vid, note, ts}; absent with comparing off. */
+  base: (id: string) => 'planner.base.' + id,
   /** Session only: the integrations admin token. */
   intAdmin: 'planner.intadmin',
   /** Per signed-in person (#191, #209): the Calendar tab, the people the Week and Month views hide (JSON ids) and what
@@ -33,6 +35,7 @@ export const K = {
 export const LS = {
   get(k: string) { try { return localStorage.getItem(k) } catch { return null } },
   set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { /* private mode or full: preferences just don't stick */ } },
+  del(k: string) { try { localStorage.removeItem(k) } catch { /* as set */ } },
 };
 export const SS = {
   get(k: string) { try { return sessionStorage.getItem(k) || '' } catch { return '' } },

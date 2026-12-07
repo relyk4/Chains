@@ -29,6 +29,9 @@ export interface Item {
   ownerId?: number;
   /** Story points (#157), tasks only: 0 to 999 in halves; absent when unset. */
   sp?: number;
+  /** The PI and sprint (#336) of a task, feature or milestone: the name as shown, so the plan stays portable (decision
+   * 110). Picked from the plan team's Calendar when it has one, else typed; absent when unset. */
+  pi?: string; sprint?: string;
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';
@@ -60,6 +63,19 @@ export interface Plan {
   gridViews?: GridView[];
   /** The Decision log (#330); absent: none. */
   decisions?: Decision[];
+  /** Risks & issues (#328); absent: none. */
+  raid?: Raid[];
+}
+
+export type RaidType = 'risk' | 'assumption' | 'issue' | 'dependency';
+export type RaidStatus = 'open' | 'closed';
+/** A risk's ROAM answer (#328); none yet: still open. */
+export type Roam = 'resolved' | 'owned' | 'accepted' | 'mitigated';
+export type Level = 'low' | 'medium' | 'high';
+/** One entry of the Risks & issues log (#328). likelihood and roam apply to risks; items: the plan items it concerns. */
+export interface Raid {
+  id: string; type: RaidType; title: string; owner: string; due: string; impact: Level | ''; likelihood: Level | '';
+  status: RaidStatus; roam?: Roam; notes: string; items: string[];
 }
 
 export type DecStatus = 'proposed' | 'decided' | 'superseded';
@@ -69,10 +85,10 @@ export interface Decision {
   status: DecStatus; items: string[]; supersededBy?: string;
 }
 
-export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step';
+export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'pi' | 'sprint';
 /** A Grid view's filters (#187); each one set narrows the rows, and they combine. */
 export interface GVFilt {
-  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[];
+  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[];
   due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
 }
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */

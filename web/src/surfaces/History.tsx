@@ -11,6 +11,7 @@ import { PanelHeader, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
+import { compared, compareWith, stopCompare } from '../state/baseline';
 import { go } from '../state/items';
 import { Tip } from '../ui/Tip';
 
@@ -35,6 +36,7 @@ function Delta({ c }: { c: Change }) {
 
 function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
   const [armed, setArmed] = useState<number | null>(null), t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const base = compared.use()?.meta.vid;
   useEffect(() => () => clearTimeout(t.current), []);
   const restore = async (id: number) => {
     if (armed !== id) { setArmed(id); clearTimeout(t.current); t.current = setTimeout(() => setArmed(null), 3500); return }
@@ -50,7 +52,9 @@ function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
   return <>{vs.map((v, i) => <div key={v.id} className="hv">
     <div><b>{v.note || 'Autosaved edits'}</b>{i === 0 ? <>{' '}<span className="chip ok">Current</span></> : null}</div>
     <div className="muted">{`${v.user || ''} · ${dtFmt(v.ts)} · ${v.nchanges} ${v.nchanges === 1 ? 'change' : 'changes'}`}</div>
-    <div className="btns">{i === 0 ? null : <button className="btn sm" data-restore={v.id} data-armed={armed === v.id ? '1' : undefined} onClick={() => restore(v.id)}><Ico n="undo" />{armed === v.id ? 'Click again to restore' : 'Restore'}</button>}<button className="btn sm" data-vdl={v.id} onClick={() => dl(v.id)}><Ico n="download" />Download</button></div>
+    <div className="btns">{i === 0 ? null : <button className="btn sm" data-restore={v.id} data-armed={armed === v.id ? '1' : undefined} onClick={() => restore(v.id)}><Ico n="undo" />{armed === v.id ? 'Click again to restore' : 'Restore'}</button>}<button className="btn sm" data-vdl={v.id} onClick={() => dl(v.id)}><Ico n="download" />Download</button>{i === 0 ? null : base === v.id
+      ? <Tip tip="Turn the comparison off"><button className="btn sm" data-cmp={v.id} aria-pressed onClick={stopCompare}><Ico n="swap" />Comparing</button></Tip>
+      : <Tip tip="Show what changed since this version on the map, Grid and Gantt"><button className="btn sm" data-cmp={v.id} aria-pressed={false} onClick={() => void compareWith({ vid: v.id, note: v.note, ts: v.ts })}><Ico n="swap" />Compare</button></Tip>}</div>
   </div>)}</>;
 }
 

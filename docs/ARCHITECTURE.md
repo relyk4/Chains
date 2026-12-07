@@ -369,6 +369,14 @@ those semantics.
   Off, the plan keeps its decisions and saves them unchanged. View state
   `decisions` shows the log instead of the plan, like `poker`, with
   `selDec` in its details panel; `go()` leaves it.
+- **Risks & issues** (#328, decision 104; `state/raid.ts`, `surfaces/Raid.tsx`,
+  `surfaces/raidparts.tsx`, `normRaid()` in `model/core.ts`): plan data like the
+  Decision log, in the plan's optional `raid`, edited with `mutate()` (`soft()`
+  while typing); `diff()` writes one line per field (`item_type` `raid`) and
+  `delApply()` unlinks deleted items. Both plan-data modules ask
+  `usePlanModOn()` (`state/planModules.ts`) whether they are on. View state
+  `raid` shows the log, with `selRaid` in its details panel. `useRaidFlags()`
+  (Map, Gantt) and `useRaidFlag()` (a Grid cell) give each linked item its flag.
 - **Retrospectives** (#329, decision 100; `server/retro.ts`, `retroCards.ts`, `retroBackup.ts`,
   `state/retro.ts`, `surfaces/Retro.tsx`, `RetroBoard.tsx`, `RetroTask.tsx`):
   each board is a row in `retros`, its cards, columns and options a JSON
@@ -605,6 +613,8 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   sync: null | { int, scope },              // live sync: integration kind and scope; optional
   ownerOut: false,                           // optional (#200): don't flag tasks whose owner is out; absent = flag
   gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
+  raid: [{ id, type: 'risk'|'assumption'|'issue'|'dependency', title, owner, due, impact, likelihood,  // optional (#328); levels '' | 'low'|'medium'|'high'
+          status: 'open'|'closed', roam, notes, items: [itemId] }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'
   decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
                 status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy }],  // supersededBy: another decision's id, optional
   items: [{
@@ -612,6 +622,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
     after,                       // ms/ext only, optional (#175): on its own row, after this row id ('' = first); no parent: between objectives
     ownerId,                     // optional (#200): the People & teams person the owner is
     sp,                          // tasks only, optional (#157): story points, 0 to 999 in halves
+    pi, sprint,                  // task/feat/ms only, optional (#336): PI and sprint names, trimmed, ≤120 chars (decision 110)
     auto,                        // import only, optional: a group the import made up
     name, key, owner, status, notes, collapsed,
     deps: [{ id, type: 'FS'|'SS'|'FF'|'SF', lag, st: 'auto'|'blocked', note,
@@ -874,6 +885,12 @@ selectors) and rewrites every reference to it.
   from `state/sizes.ts`; drag `.gnw` in `th.nmc` (`gnEnd`), Left/Right,
   double-click reset;
   `gnWidth()` clamps to 160px … 70% of the Grid's width. Longer names end in "…".
+  PI and Sprint (#336) are columns, filters (`GVFilt.pi`/`sprint`) and
+  groups; their cells and the editor's fields are a `Select` over
+  `calNames` (`state/planCal.ts`: the plan team's PI and sprint names from
+  `GET /api/sprints?team=`, when the Calendar module is on and the plan has a
+  team; reloaded when the plan's team or the Calendar's sprints change), else
+  free text.
 - **Gantt** (`Gantt.tsx` → `Timeline.tsx`): dates only; drag or
   resize bars to change `startBy`/`due`. Opening it centres today.
   Timelines clamp to ±10 years around the status date.
@@ -968,6 +985,28 @@ selectors) and rewrites every reference to it.
   `navigator.userAgentData`, `platform`, then `userAgent`), Ctrl+K, Shift, Alt
   elsewhere. The handlers take Ctrl or ⌘ on every platform.
 
+### Baseline compare (`model/compare.ts`, `state/baseline.ts`, decision 109)
+
+- `comparePlans(base, now)` is pure: it runs `planCalc()` on both plans
+  (steps are computed, never stored) and returns `items` (one `ItemDiff` per
+  added, removed or changed item: `step {from, to, delta}` with `delta > 0`
+  later, changed `dates`, `owner`, `status`, `parent`, `itemType`,
+  `linksAdded`/`linksRemoved`),
+  `byId`, `spans` (the baseline span of each item whose dates moved, for the
+  Gantt) and
+  `totals`. Items match by id. The Status report (#332) reuses it.
+- `state/baseline.ts` keeps the picked version (History > *Versions* >
+  *Compare*) under `planner.base.<plan id>`, fetches it when the plan opens,
+  and recomputes `compared` (a `cell`) after every plan change, so every view
+  reads one comparison. It recomputes only when `planCalc()` ran (`C.step` is
+  new), skips a result equal to the last, and forgets the pick only on a 404.
+- Drawing: the map's `cmpLayer()` (`surfaces/mapCompare.tsx`) adds ghosts,
+  step badges and *New* marks in `layoutMap()`, on top of the stage, so link
+  routing's memo (`pre.key`) is untouched; the Gantt (`Timeline` with `full`)
+  draws `.tbase` bars from `spans`; the Grid inserts a *Change* column (`chg`,
+  outside the Grid views) second; `BaselineBar` (`surfaces/Baseline.tsx`)
+  shows the totals, the removed items and *Stop comparing*.
+
 ### Live sync (`model/sync.ts`, `surfaces/Sync.tsx`)
 
 - The plan's optional `sync: {int, scope}` (in `norm()`, logged as "Live
@@ -977,7 +1016,8 @@ selectors) and rewrites every reference to it.
 - `syncRows()` turns records into Jira-CSV rows with a fixed field map, then
   `buildImport(src)` and `impApply()` (`model/import.ts`) match and add exactly as a
   Jira CSV import does; `syncApply()` then sets the `owns` fields even when
-  blank and fills a missing `url`. `syncRun()` applies on a copy first and
+  blank and fills a missing `url`. Jira records carry `sprint` (the active
+  sprint, else the last) when the admin sets `sprint_field`. `syncRun()` applies on a copy first and
   calls `mutate()` only when something changed; `syncGone()` lists keyed items
   missing from the pull (never deleted).
 - `syncCheck()` (`SyncRunner`) runs on opening a plan and every minute: a cached pull whose

@@ -31,7 +31,8 @@ function canon(v: unknown, ...lists: { id: string }[][]) {
   return JSON.parse(JSON.stringify(v, (_k, x) => typeof x === 'string' && m.has(x) ? m.get(x) : x));
 }
 // objName is the classic import.js's; the port takes place.
-const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: rows[0]!.map(h => String(h).trim()), rows: rows.slice(1), m: m || im.guessMap(rows[0]!.map(h => String(h).trim())), objName, place: { feat: { name: 'Ungrouped' }, obj: { name: objName } } });
+// PI and Sprint (#336) stay unmapped here: import.js doesn't have them (pisprint.test.ts covers them).
+const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: rows[0]!.map(h => String(h).trim()), rows: rows.slice(1), m: m || { ...im.guessMap(rows[0]!.map(h => String(h).trim())), pi: -1, sprint: -1 }, objName, place: { feat: { name: 'Ungrouped' }, obj: { name: objName } } });
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place) is left out.
 const builtOut = (b: any) => canon({ ...b, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined }, b.items, b.rels);
@@ -57,7 +58,9 @@ describe('import matches import.js', () => {
   });
   for (const [name, t] of CSVS) test('buildImport(): ' + name, () => {
     const O = classic().Import, rows = im.parseCSV(t);
-    expect(im.guessMap(rows[0]!)).toEqual(clone(O.guessMap(rows[0])));
+    // PI and Sprint (#336) are fields import.js doesn't have.
+    const m = im.guessMap(rows[0]!);
+    expect(m).toEqual({ ...clone(O.guessMap(rows[0])), pi: m.pi, sprint: m.sprint });
     expect(builtOut(im.buildImport(src(rows, 'Imported work')))).toEqual(builtOut(clone(O.buildImport(src(rows, 'Imported work')))));
   });
   for (const [name, t] of CSVS) test('impApply() into a new plan and again into it: ' + name, () => {

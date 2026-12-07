@@ -9,6 +9,15 @@ Jira. The [README](../README.md) has the short tour.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
+- **Baseline compare**: in History > *Versions*, *Compare* on an earlier
+  version makes it the baseline. The map shows a dashed ghost where each moved
+  item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
+  the Gantt shows date changes only: a thin bar under each row whose dates
+  changed, at its baseline dates; the Grid
+  gets a *Change* column (step, dates, owner, status, links). A bar under the
+  toolbar counts what moved later or earlier, what was added and removed (the
+  *Removed* button lists them), and *Stop comparing* turns it off. The choice
+  is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
 - **Names**: set *Your name* in the account menu (the round button at the foot
@@ -21,6 +30,36 @@ Jira. The [README](../README.md) has the short tour.
   so Undo, versions, the change log, plan downloads and Search include them.
   Behind a sign-in an admin can turn the Decision log off in *Settings*; the
   decisions stay in the plan and come back when it is turned on.
+- **Risks & issues**: under the Decision log in the sidebar, each plan's risks,
+  assumptions, issues and dependencies: title, owner, due date, impact, status
+  (Open or Closed) and notes; risks also have a likelihood and a ROAM answer
+  (Resolved, Owned, Accepted or Mitigated). Filter the table by type, status,
+  owner or *Overdue only*, and pick an entry to edit it. *New risk or issue* is on
+  an item's right-click menu, and *New entry* in its editor's *Risks & issues*.
+  Linked items show a small *RAID* flag on the map, the Grid and the Gantt; it
+  turns red when an open entry is past its due date. Behind a sign-in an admin
+  can turn the module off in *Settings*; the entries stay in the plan.
+
+## PI and sprint
+
+Tasks, features and milestones have optional **PI** and **Sprint** fields, in
+the editor (a task's and a feature's under *Details*) and as Grid columns you
+can type in.
+
+- When the *Calendar* module is on and the plan has a team (*Settings* > *Plan
+  settings*), you pick from that team's PIs and sprints. Otherwise you type
+  them, for example `PI 26.1` or `Sprint 4`.
+- The plan keeps the name, not a link to the Calendar, so it reads the same
+  in a download or on another server. Renaming a sprint on the Calendar
+  doesn't rename it on items; the picker shows such a value as *not on the
+  Calendar* until you pick again.
+- In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
+  *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
+  puts a heading over each one. Both work in saved Grid views.
+- Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
+  included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
+  (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
+- The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
 ## Import and export
 
@@ -72,6 +111,7 @@ pick the file. The app recognises a Jira export and fills in the column choices:
 | Status Category (To Do, In Progress, Done) | status; a status named like "Blocked" stays Blocked |
 | Start date, Due date | Start by, Due |
 | Fix Version/s | releases (the first one, if an issue has several) |
+| Sprint | sprint (the last one, if an issue was carried over) |
 | Issue key | ticket key |
 | Description | notes |
 
