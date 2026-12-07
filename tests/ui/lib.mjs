@@ -1,11 +1,12 @@
 // Shared by smoke.mjs and smoke-team.mjs: the server they run against, field helpers, and waits on a condition,
-// never a fixed time (#159).
+// never a fixed time (#159); the page's short timeouts are fast-forwarded rather than waited out (#351).
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import net from 'node:net';
+import {createRequire} from 'node:module';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const freePort = () => new Promise(r => {const s = net.createServer().listen(0, () => {const p = s.address().port; s.close(() => r(p))})});
@@ -21,7 +22,8 @@ export async function startServer(prefix, args = []) {
   const bun = process.env.BUN || 'bun', env = {...process.env, PLANNER_QUIET: '1', BUN_OFFLOAD: '0'};
   let cmd = shellSplit(process.env.PLANNER_SERVER_CMD || '');
   if (!cmd.length) {
-    if (spawnSync(bun, [join(ROOT, 'web', 'scripts', 'build.ts')], {env, stdio: 'inherit'}).status !== 0) throw new Error('web build failed');
+    // run.mjs builds once for both smokes, so their builds don't race on web/dist.
+    if (!process.env.SMOKE_BUILT && spawnSync(bun, [join(ROOT, 'web', 'scripts', 'build.ts')], {env, stdio: 'inherit'}).status !== 0) throw new Error('web build failed');
     cmd = [bun, 'run', join(ROOT, 'server', 'main.ts')];
   } else if (cmd[0].includes('/')) cmd[0] = resolve(cmd[0]);
   const drop = () => rmSync(data, {recursive: true, force: true});
@@ -69,14 +71,37 @@ export function fields(w) {
 // again" arming; nothing waits on them, since a check never needs the poll. settle() returns once nothing is pending
 // on any open page and the DOM has stopped changing for a few turns of the event loop. It leaves out the 900 ms
 // autosave debounce, so checks of the page don't each wait out a save; saved() waits for it and the save request too.
+//
+// Tracked timeouts are fast-forwarded, never waited out in real time (#351): once no page has a request or frame
+// pending and the DOM has stopped changing, the timeout due soonest runs at once, then the wait goes on. settle() and
+// until() only fast-forward timeouts shorter than the autosave's, so they never start a save; saved() runs that too.
+// A check that something has not happened yet (a tooltip's delay) looks before it waits.
 // The limit is generous: on a starved CPU (load far above the core count) one request or render can take over 10 s,
 // while a page that never settles still fails, just later.
 
 const TRACKED_MS = 1000, AUTOSAVE_MS = 900, TIMEOUT = 60000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const turn = () => new Promise(r => setImmediate(r));
 const live = new Set();
 
+// jsdom's selector engine, nwsapi, keeps 1000 compiled selectors. getComputedStyle, which the page's menus and popovers
+// call often, matches all of app.css's 2000-odd selectors, so the cache never hit and each call compiled them all
+// again: most of a smoke's time. Each page's engines get caches without a limit.
+const {implForWrapper} = createRequire(createRequire(import.meta.url).resolve('jsdom'))('./jsdom/living/generated/utils.js');
+const unbounded = api => {
+  for (const k of ['matchLambdas', 'selectLambdas', 'matchResolvers', 'selectResolvers']) {
+    const m = new Map();
+    Object.assign(api[k], {get: x => m.get(x), has: x => m.has(x), set: (x, v) => (m.set(x, v), v), clear: () => m.clear(), size: () => m.size});
+  }
+  return api;
+};
+
 export function instrument(w) {
+  const doc = implForWrapper(w.document);
+  for (const k of ['_nwsapi', '_nwsapiDontThrow']) {
+    let api;
+    Object.defineProperty(doc, k, {configurable: true, get: () => api, set: v => {api = unbounded(v)}});
+  }
   const busy = w.__busy = {fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
   live.add(w); const close = w.close; w.close = () => {live.delete(w); close.call(w)};
   const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return f().finally(() => busy.fetch--)}} return r};
@@ -85,10 +110,16 @@ export function instrument(w) {
   const st = w.setTimeout, ct = w.clearTimeout;
   w.setTimeout = (fn, ms = 0, ...a) => {
     if (typeof fn !== 'function' || +ms > TRACKED_MS) return st.call(w, fn, ms, ...a);
-    const id = st.call(w, (...x) => {busy.timers.delete(id); fn(...x)}, ms, ...a);
-    busy.timers.set(id, +ms || 0); return id;
+    const run = () => {busy.timers.delete(id); fn(...a)};
+    const id = st.call(w, run, ms);
+    busy.timers.set(id, {ms: +ms || 0, due: performance.now() + (+ms || 0), run}); return id;
   };
   w.clearTimeout = id => {busy.timers.delete(id); ct.call(w, id)};
+  // Runs a tracked timeout now; an error in it reaches the page's error listeners, as it would from the real timer.
+  busy.fire = id => {
+    const t = busy.timers.get(id); ct.call(w, id);
+    try {t.run()} catch (e) {w.dispatchEvent(new w.ErrorEvent('error', {message: e?.message ?? String(e), error: e}))}
+  };
   const ra = w.requestAnimationFrame, ca = w.cancelAnimationFrame;
   if (ra) {
     w.requestAnimationFrame = fn => {const id = ra.call(w, t => {busy.raf.delete(id); fn(t)}); busy.raf.add(id); return id};
@@ -97,16 +128,38 @@ export function instrument(w) {
   w.addEventListener('DOMContentLoaded', () => new w.MutationObserver(l => {busy.muts += l.length}).observe(w.document, {subtree: true, childList: true, attributes: true, characterData: true}));
 }
 
+const pages = () => [...live].map(w => w.__busy);
+const muts = () => pages().reduce((n, b) => n + b.muts, 0);
+const active = () => pages().some(b => b.fetch || b.raf.size);
 const pending = (b, upTo) => {
-  const t = [...b.timers.values()].filter(ms => ms <= upTo);
+  const t = [...b.timers.values()].filter(t => t.ms <= upTo).map(t => t.ms);
   return [b.fetch && `${b.fetch} request(s)`, t.length && `timeouts of ${t.join(', ')} ms`, b.raf.size && `${b.raf.size} animation frame(s)`].filter(Boolean).join(', ');
 };
 
+/** Runs the tracked timeout of up to upTo ms due soonest on any page; false if there is none. */
+function fastForward(upTo) {
+  let best;
+  for (const b of pages()) for (const [id, t] of b.timers) if (t.ms <= upTo && (!best || t.due < best.t.due)) best = {b, id, t};
+  if (!best) return false;
+  best.b.fire(best.id); return true;
+}
+
+/** One step of a wait. Requests and frames run in real time, so it sleeps a little rather than spin; otherwise a turn
+ *  of the event loop, and once the DOM has held still for one, the soonest timeout. True when nothing is pending. */
+let lastMuts = -1;
+async function step(upTo) {
+  if (active()) {await sleep(2); lastMuts = -1; return false}
+  await turn(); await sleep(0);
+  const m = muts(), still = m === lastMuts; lastMuts = m;
+  if (active() || !still) return false;
+  return !fastForward(upTo);
+}
+
 async function quiet(label, upTo, timeout) {
-  const t0 = Date.now(), all = () => [...live].map(w => w.__busy), muts = () => all().reduce((n, b) => n + b.muts, 0), busy = () => all().map(b => pending(b, upTo)).filter(Boolean).join('; ');
-  for (let n = 0, m = -1; n < 3;) {
-    await turn(); await new Promise(r => setTimeout(r, 0));
-    n = !busy() && muts() === m ? n + 1 : 0; m = muts();
+  const t0 = Date.now(), busy = () => pages().map(b => pending(b, upTo)).filter(Boolean).join('; ');
+  lastMuts = -1;
+  for (let n = 0; n < 3;) {
+    n = await step(upTo) ? n + 1 : 0;
     if (Date.now() - t0 > timeout) throw new Error(`waited ${timeout} ms for ${label}; still pending: ${busy() || 'DOM changes'}`);
   }
 }
@@ -116,12 +169,13 @@ export const settle = (label = 'the page to settle', timeout = TIMEOUT) => quiet
 /** As settle, and the autosave has also run and reached the server. */
 export const saved = (label = 'the autosave', timeout = TIMEOUT) => quiet(label, TRACKED_MS, timeout);
 
-/** Resolves with fn()'s value once it is truthy; fails naming what it waited for. */
+/** Resolves with fn()'s value once it is truthy, fast-forwarding timeouts as settle() does; fails naming what it waited for. */
 export async function until(fn, label, timeout = TIMEOUT) {
   const t0 = Date.now();
+  lastMuts = -1;
   for (;;) {
     const v = await fn(); if (v) return v;
     if (Date.now() - t0 > timeout) throw new Error(`waited ${timeout} ms for ${label}`);
-    await new Promise(r => setTimeout(r, 5));
+    if (await step(AUTOSAVE_MS - 1)) await sleep(5);
   }
 }

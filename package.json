@@ -9,9 +9,10 @@
     "dev": "bun web/scripts/build.ts --watch --dev & bun --watch server/main.ts --port 8090 --data .data-dev",
     "test": "bun test server shared && cd web && bun test",
     "test:api": "bun test --parallel tests/api",
-    "test:ui": "cd tests/ui && npm ci --ignore-scripts && node smoke.mjs && node smoke-team.mjs",
-    "typecheck": "tsc -p tsconfig.json && cd web && bun run typecheck",
+    "test:ui": "cd tests/ui && npm ci --ignore-scripts && node run.mjs",
+    "typecheck": "tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/root.tsbuildinfo && cd web && bun run typecheck",
     "lint": "eslint . --max-warnings 0",
+    "lint:quick": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "build": "bun scripts/build.ts"
   },
   "devDependencies": {

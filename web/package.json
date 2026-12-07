@@ -6,7 +6,7 @@
     "build": "bun scripts/build.ts",
     "dev": "bun scripts/build.ts --watch --dev",
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsc/web.tsbuildinfo",
     "shoot": "bun ../tests/visual/shoot.ts"
   },
   "devDependencies": {
