@@ -48,6 +48,7 @@ web/
       timeoff.ts, plan.ts  the Calendar's Time off tab (#210) and Team tab's PI and sprint planning (#227)
       ownerOut.ts       who is out, for the owner-out flags (#200)
       poker.ts          scrum poker's sessions (#157)
+      retro.ts          retrospective boards (#329)
       gridViews.ts      which Grid view shows and its unsaved changes (#187)
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
@@ -61,7 +62,8 @@ web/
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff,
-                        Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd); rowbits and shared
+                        Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
+                        RetroTask); rowbits and shared
                         hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
@@ -88,6 +90,7 @@ classic page had:
 | Quick find, shortcuts sheet | new `Dialog`s | `v.findOpen`; the sheet: `keysOpen` (a cell in `commands.ts`) |
 | Calendar (OOO, Capacity, Time off…) | in place of `<Main />` (App.tsx) | `v.calendar`, signed in, Calendar module on |
 | Scrum poker | in place of `<Main />` (App.tsx) | `v.poker`, signed in, Poker module on |
+| Retrospectives | in place of `<Main />` (App.tsx) | `v.retro`, signed in, Retrospectives module on |
 | Settings page | in place of `<Main />` (App.tsx) | the `#settings/<tab>` route (`state/route.ts`) |
 
 Replace the empty container with your component (`<div id="gridv" …>` → `<Grid />` rendering that same element), so

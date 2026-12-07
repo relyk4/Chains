@@ -116,7 +116,7 @@ those semantics.
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
-| `modules.ts`, `poker.ts`, `search.ts` | modules on or off, scrum poker, `GET /api/search` (#242) |
+| `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
 ### How the server works
 
@@ -146,7 +146,9 @@ those semantics.
     joined)`, `sprints`, `capacity`, `capacity_ack`, `sprint_cadence(team_id,
     weeks, first, pattern, first_n, ahead, updated_by, updated, rev)`,
     `sprint_cadence_skip(team_id, start)`, `sprint_cadence_skip_slot(team_id,
-    start, end)`, `pis`, `poker_archive(id, name, created, ended, stories)`
+    start, end)`, `pis`, `poker_archive(id, name, created, ended, stories)`,
+    `retros(id, name, team_id, sprint_id, created, created_by, finished, rev,
+    data)`
     and, with `--demo-users`, `demo_seed(step, ts)`.
 - **Request checks** (`blocked()`, before anything is read): the `Host` must
   be an IP address, `localhost`, this machine's name or in `--allowed-hosts`
@@ -354,6 +356,20 @@ those semantics.
   what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
   session moves it to `archive`, the last 50, also written to the
   `poker_archive` table and read back at start (decision 98).
+- **Retrospectives** (#329, decision 100; `server/retro.ts`, `retroCards.ts`, `retroBackup.ts`,
+  `state/retro.ts`, `surfaces/Retro.tsx`, `RetroBoard.tsx`, `RetroTask.tsx`):
+  each board is a row in `retros`, its cards, columns and options a JSON
+  `data` column rewritten on every change with `rev` + 1; who is here lives in
+  memory. The revision pollers see is the stored `rev` plus a count of
+  comings and goings, so `GET /api/retros/<id>?rev=N` answers `{unchanged:
+  true}` like poker's. `view()` hides others' card text until the reveal. An
+  action card becomes a task with `savePlan()`; `DELETE …/task` takes it back
+  out (the page's Undo). A new board copies its team's last finished retro's
+  actions into `carried`; those whose task is done drop out. View state
+  `retro`, invite link `#retro=<id>`. A finished board is read-only. Boards
+  are scoped like the Calendar (`canSee()`; no team: anyone), and the pollers'
+  revision adds a per-process start offset so it keeps growing across a
+  restart; the page takes only a newer one.
 - **Owner out** (#200, decision 87; `shared/ownerout.ts`, `GET
   /api/ooo/out` in `server/ooo.ts`, `model/ownerout.ts`,
   `state/ownerOut.ts`): the page loads who is out with the people lists;
