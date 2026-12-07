@@ -12,6 +12,7 @@ import type { DaySpec } from "../shared/timeoff";
 import { can, type Person } from "./access";
 import { logTeamChange } from "./changes";
 import { CFG } from "./config";
+import { setting } from "./groups";
 import { federal } from "./holidays";
 import { daysOf, type OooRow } from "./ooo";
 import { display, personById } from "./people";
@@ -31,8 +32,8 @@ const DEFAULT_FLOATING = 1;
 
 /** Everyone's floating holidays per year, unless their own is set. */
 export function defaultAllowance(con: Database): number {
-  const r = con.query("SELECT value FROM team_settings WHERE key=?").get(DEFAULT_KEY) as { value: string } | null;
-  return r ? Number(r.value) || 0 : DEFAULT_FLOATING;
+  const v = setting(con, DEFAULT_KEY);
+  return v === undefined ? DEFAULT_FLOATING : Number(v) || 0;
 }
 
 /** Set everyone's floating holidays (an admin's change, or a restore). Returns whether it changed. */
@@ -52,8 +53,8 @@ export const BANKINGS: readonly Banking[] = ["off", "any", "after"];
 const BANKING_KEY = "holiday_banking";
 
 export function banking(con: Database): Banking {
-  const r = con.query("SELECT value FROM team_settings WHERE key=?").get(BANKING_KEY) as { value: string } | null;
-  return BANKINGS.find(m => m === r?.value) ?? "any";
+  const v = setting(con, BANKING_KEY);
+  return BANKINGS.find(m => m === v) ?? "any";
 }
 
 /** Set the banking rule (an admin's change, or a restore). Returns whether it changed. */

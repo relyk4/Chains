@@ -192,7 +192,7 @@ async function main(): Promise<void> {
     port: a.port,
     // A stalled client must not hold a connection forever.
     idleTimeout: 30,
-    // The handler refuses bodies over MAX_BODY itself (by Content-Length, before reading), with a 400.
+    // The handler refuses bodies over MAX_BODY itself with a 400: by Content-Length before reading, or while reading a chunked one.
     maxRequestBodySize: Number.MAX_SAFE_INTEGER,
     development: false,
     fetch: handle,

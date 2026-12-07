@@ -213,6 +213,9 @@ describe("ServerTest", () => {
       expect([r.name, r.rev]).toEqual(["After", p.rev + 1]);
       [, r] = await call("PATCH", "/api/plans/" + p.id, { name: "x".repeat(250) });
       expect([r.name, r.rev]).toEqual(["x".repeat(200), p.rev + 2]);
+      // the same name again is no change: no new rev, so other open tabs don't conflict
+      [, r] = await call("PATCH", "/api/plans/" + p.id, { name: "x".repeat(250) });
+      expect([r.name, r.rev]).toEqual(["x".repeat(200), p.rev + 2]);
     },
 
     async test_archived_must_be_a_bool() {
