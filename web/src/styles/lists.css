@@ -176,10 +176,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-kl dd{margin:0;color:var(--mute)}
 
 /* Find on map (#242, Search.tsx): while the bar is up, everything in the Map, Grid and Gantt fades but the matches, which
-   the bar's own rules ring and set --hit-o on. */
-body:has(#hitbar) [data-id]{scroll-margin-bottom:var(--hit-clear)}
-/* The Gantt's pinned label column stays opaque over the bars: its contents dim, not the cell. */
-body:has(#hitbar) :is(#grid :is(.b,.mk,.xk,.xb,.lr),#gridv td[data-id],#ganttv :is(.tll>*,.tk,.tko,.tmk,.tsum)){opacity:var(--hit-o,var(--hit-dim))}
+   the bar's own rules ring and set --hit-o on. The fading rules live in the bar's <style> (HIT_CSS): a body:has(#hitbar)
+   rule here restyled the whole map whenever anything joined or left <body>, a popover or tooltip included (#325). */
 /* One row at any width: the query gives way first. */
 .hitbar{flex-wrap:nowrap}
 .hitbar>*{flex:none}

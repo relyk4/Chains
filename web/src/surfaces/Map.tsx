@@ -6,7 +6,7 @@ import { Hsb, hsFit, hsGet, hsSet, useHScroll } from '../state/hscroll';
 import { tlBody, useSizes } from '../state/sizes';
 import { setView, store } from '../state/store';
 import { installMap, zAnchorTake } from './mapDrag';
-import { keyW, layoutMap, mapStage, type Geo } from './mapLayout';
+import { keyW, layoutMap, mapDraw, mapPre, mapRoutes, type Geo } from './mapLayout';
 import { tl } from './Timeline';
 
 export function MapView({ hidden }: { hidden: boolean }) {
@@ -21,9 +21,13 @@ export function MapView({ hidden }: { hidden: boolean }) {
   const taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
   // Redrawn only when what it reads changed; nonce is a redraw() call (the window's height moved the timeline's limit).
   // Routing and tag placement (the costly part) don't rerun for critOn or msel, which only restyle.
-  const stage = useMemo(() => hidden ? null : mapStage(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ }, sz, W || 960, kw, P.oo),
+  const pre = useMemo(() => hidden ? null : mapPre(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ }, sz, W || 960, kw, P.oo),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce isn't read: redraw() asks for a new layout
     [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, sz, W, kw, nonce]);
+  // Routes are kept while what they read (pre.key) is the same, as it mostly is after a selection (#325).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
+  const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
+  const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
   const lay = useMemo(() => stage && layoutMap(stage, { critOn, msel }), [stage, critOn, msel]);
 
   useHScroll('map');
