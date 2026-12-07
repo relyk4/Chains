@@ -33,15 +33,17 @@ async function record(reqs: Req[], r: Request): Promise<[Req, URL]> {
 }
 
 interface Issue { summary: string; type: string; status: string; parent?: string; fix?: string; assignee?: string | null;
-  due?: string | null; start?: string; blocks?: string[]; labels?: string[]; resolved?: string }
+  due?: string | null; start?: string; blocks?: string[]; labels?: string[]; resolved?: string; sprints?: Json[] }
 
 function jiraIssues(): Record<string, Issue> {
   return {
     "INI-1": { summary: "Customer self-service", type: "Initiative", status: "To Do" },
     "PLAT-10": { summary: "Account portal", type: "Epic", status: "In Progress", parent: "INI-1", fix: "R1" },
     "PLAT-11": { summary: "Login page", type: "Story", status: "Done", parent: "PLAT-10", assignee: "Priya Shah",
-      due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], resolved: "2027-01-14T10:00:00.000+0000" },
-    "PLAT-12": { summary: "Profile page", type: "Story", status: "In Progress", parent: "PLAT-10", assignee: "Sam Lee" },
+      due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], resolved: "2027-01-14T10:00:00.000+0000",
+      sprints: [{ id: 1, name: "Sprint 1", state: "closed" }, { id: 2, name: "Sprint 2", state: "active" }] },
+    "PLAT-12": { summary: "Profile page", type: "Story", status: "In Progress", parent: "PLAT-10", assignee: "Sam Lee",
+      sprints: ["com.atlassian.greenhopper.service.sprint.Sprint@1a[id=3,rapidViewId=1,state=FUTURE,name=Sprint 3,startDate=<null>]"] },
     "PLAT-13": { summary: "Audit log", type: "Task", status: "To Do" },
     // Outside the allow-list: the fake ignores JQL, so the server's own filter must drop it.
     "SECRET-1": { summary: "Not for this plan", type: "Task", status: "To Do" },
@@ -120,7 +122,7 @@ class FakeJira {
       assignee: i.assignee ? { displayName: i.assignee } : null,
       duedate: i.due ?? null, labels: i.labels ?? [],
       fixVersions: i.fix ? [{ name: i.fix }] : [],
-      resolutiondate: i.resolved ?? null, customfield_10015: i.start ?? null,
+      resolutiondate: i.resolved ?? null, customfield_10015: i.start ?? null, customfield_10020: i.sprints ?? null,
       issuelinks: (i.blocks ?? []).map((b) => ({ type: { name: "Blocks", outward: "blocks" }, outwardIssue: { key: b } })),
     };
     if (i.parent) f.parent = { key: i.parent };
@@ -258,7 +260,7 @@ export class Base {
 
   async setupJira(kw: Json = {}): Promise<Json> {
     // Data Center by default: the fake speaks plain http, which only an on-premises deployment may use.
-    const body = { enabled: true, deployment: "server", base_url: this.fake.url, token: TOKEN, start_field: "customfield_10015",
+    const body = { enabled: true, deployment: "server", base_url: this.fake.url, token: TOKEN, start_field: "customfield_10015", sprint_field: "customfield_10020",
       allow: "PLAT, INI", allow_http: true, ...kw };
     const [code, j] = await this.call("PUT", "/api/integrations/jira", body);
     expect([code, j]).toEqual([200, j]);

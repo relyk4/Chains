@@ -1053,6 +1053,8 @@ try {
     ok(cell('1.1.2', 'key').textContent === 'UDM-1031' && $('#gridv td.gsel')?.dataset.k === 'key' && $('#gridv td.gsel') === cell('1.1.3', 'key'), 'a ticket key typed in the grid saves, and Enter moves down a row');
     await typeIn(cell('1.1.3', 'deps'), 'udm-1031 ss');
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 SS', 'typing a key and link type in the grid links to it');
+    await typeIn(cell('1.1.3', 'sprint'), ' Sprint 9 '); await saved();
+    ok(cell('1.1.3', 'sprint').textContent === 'Sprint 9' && (await mplan()).data.items.some(i => i.sprint === 'Sprint 9'), 'a sprint typed in the Grid saves on the task, trimmed (#336)');
     const nm = cell('1.1.3', 'name'); nm.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
     const inp = nm.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, 'Changed'); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle();
     inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
@@ -1154,6 +1156,9 @@ try {
     ok(gh.length > 1 && gh[0].querySelector('.ghn').textContent !== '', 'Group by Owner puts a heading with a count over each owner\'s rows');
     gh[0].querySelector('[data-gh]').click(); await settle();
     ok($$('#gridv td[data-k=name]').length < n1 && $('#gridv tr.gh [data-gh]').getAttribute('aria-expanded') === 'false', 'a group heading collapses its rows');
+    $('#gvg-btn').click(); await settle(); $('#gvg-sprint').click(); await settle();
+    {const hs = $$('#gridv tr.gh').map(h => h.textContent);
+      ok(hs.length > 1 && /^Sprint \d/.test(hs[0]) && hs[hs.length - 1].includes('No sprint'), 'Group by Sprint heads each sprint, then the rows with none (#336): ' + hs.join(' | '))}
     $('#gv-discard').click(); await settle();
     // Save, rename, make private, save as shared and delete a shared view, each landing where it should.
     {const plan = async () => (await saved(), (await api('plans/' + pid)).data.gridViews), mineLS = () => JSON.parse(w.localStorage.getItem('planner.gviews.' + pid) || '[]');
@@ -1831,7 +1836,7 @@ try {
     ok(/Jira export/.test($('#impmap').textContent) && $('#im-blocks').value !== '-1' && $('#im-cat').value !== '-1' && $('#im-parent').value !== '-1', 'a Jira CSV is recognised and its Parent, Blocks and Status Category columns are mapped');
     ok(/2 objectives, 3 features, 5 tasks, 3 links and 2 releases/.test($('#impsum').textContent), 'the import summary counts what it found: ' + $('#impsum').textContent);
     const nt = $('#impnote').textContent;
-    ok(/1 sub-task became a task/.test(nt) && /1 dependency entry names no item/.test(nt) && /1 issue with more than one Fix Version/.test(nt) && /Priority, Sprint, Original estimate, Outward issue link \(Relates\)/.test(nt), 'it says what was skipped and why: ' + nt);
+    ok(/1 sub-task became a task/.test(nt) && /1 dependency entry names no item/.test(nt) && /1 issue with more than one Fix Version/.test(nt) && /Priority, Original estimate, Outward issue link \(Relates\)/.test(nt), 'it says what was skipped and why: ' + nt);
     $('#impgo').click(); await saved();
     const p = await plan(), by = k => p.items.find(i => i.key === k), nm = id => p.items.find(i => i.id === id)?.name, rel = k => p.releases.find(r => r.id === by(k).rel)?.name;
     ok(by('INI-1').type === 'obj' && by('PLAT-10').type === 'feat' && by('PLAT-10').parent === by('INI-1').id && by('PLAT-11').parent === by('PLAT-10').id && by('PLAT-13').type === 'task' && by('PLAT-13').parent === by('PLAT-10').id && nm(by('PLAT-20').parent) === 'jira-export' && nm(by('PLAT-30').parent) === 'Ungrouped', 'initiative → objective, epic → feature, story, bug and sub-task → tasks under the epic');

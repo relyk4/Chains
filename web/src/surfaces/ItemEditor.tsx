@@ -12,6 +12,7 @@ import { useStore } from '../state/hooks';
 import { del, edLk, go, move, moveGate, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
 import { K, LS } from '../state/prefs';
 import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
+import { calNames, psNames, psOpts } from '../state/planCal';
 import { addItem } from '../state/actions';
 import { CheckRow, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
@@ -92,6 +93,16 @@ export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.Inp
     {list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null}
   </>;
 }
+/** The PI or sprint field (#336): a pick from the plan team's Calendar when there is one, else free text. */
+function PsF({ it, f, id }: { it: Item; f: 'pi' | 'sprint'; id: string }) {
+  const names = psNames(calNames.use(), f), v = it[f] || '', l = f === 'pi' ? 'PI' : 'Sprint';
+  const set = (S: Plan, x: string) => { const o = itm(S, it.id); if (!o) return; if (x) o[f] = x.slice(0, 120); else delete o[f] };
+  return <label className="field">{l}{names
+    ? <Select id={id} data-f={f} value={v} onChange={x => mutate(S => set(S, x))} options={psOpts(names, v)} />
+    : <input id={id} data-f={f} value={v} maxLength={120} placeholder={f === 'pi' ? 'e.g. PI 26.1' : 'e.g. Sprint 4'} onFocus={beginEdit} onChange={e => { const x = e.target.value; soft(S => set(S, x)) }} />}</label>;
+}
+const psRow = (it: Item) => <div className="two"><PsF it={it} f="pi" id="f-pi" /><PsF it={it} f="sprint" id="f-sprint" /></div>;
+const psSay = (it: Item) => [it.pi, it.sprint].filter(Boolean).join(' ');
 
 // ------------------------------------------------------------------ links
 function sayLink(C: Computed, n: Item, l: Link) {
@@ -212,7 +223,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
       <div className="two">{date('startBy', 'Start by')}{due('Due')}</div><DateSay C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
@@ -220,6 +231,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
         <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label></div>
       <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>
       <div className="two"><SpField it={it} id="f-sp" /></div>
+      {psRow(it)}
     </EdBox>);
     side.push(<EdBox key="step" k="step" title="Step and dates" say={['step ' + s, it.startedOn && 'started ' + fd(dn(it.startedOn)!), it.doneOn && 'done ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}>
       <MoveRow C={C} it={it} /><div className="two">{date('startedOn', 'Started')}{date('doneOn', 'Done')}</div><p className="hint">Filled in when the status changes.</p></EdBox>);
@@ -232,6 +244,7 @@ function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, Re
       <div className="two">{status('Reached', [['todo', 'When links are met'], ['done', 'Mark as reached']], it.status === 'done' ? 'done' : 'todo')}{owner}</div>
       <div className={'info' + (held(C, id) ? ' blocked' : '')}>{J(<b>{`Gate after step ${C.step[id]}`}</b>, '. ' + (ef === 'reached' ? (it.status === 'done' ? 'Marked as reached' : 'Reached: every link is satisfied') : ls.length ? `Not reached yet: ${dd} of ${ls.length} links satisfied` : 'Not reached yet. Link the work it needs, or mark it reached') + '.', ef === 'reached' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
       <div className="two"><label className="field">Target<F it={it} f="target" id="f-target" placeholder="e.g. sprint 3" /></label>{due('Due date')}</div><DateSay C={C} it={it} />
+      {psRow(it)}
       <DepBlock C={C} it={it} title="Requires" />
     </>;
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
@@ -267,7 +280,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     side.push(<EdBox key="flow" k="flow" title="Waits on and waiting on this" say={`waits on ${waits.length}, ${feeds.length} waiting on this`}>
       <h3>{'Its tasks wait on '}<span>{waits.length}</span></h3><div className="ilist">{waits.length ? waits.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">No outside dependencies.</p>}</div>
       <h3>{'Waiting on this '}<span>{feeds.length}</span></h3><div className="ilist">{feeds.length ? feeds.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">Nothing outside this feature waits on it.</p>}</div></EdBox>);
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, it.color && 'color'].filter(Boolean).join(', ')}>{key}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'color'].filter(Boolean).join(', ')}>{key}{psRow(it)}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
   return [body, side];
 }
 function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {

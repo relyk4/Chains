@@ -39,6 +39,8 @@ describe("JiraTest", () => {
       .toEqual(["Login page", "Story", "done", "Priya Shah", "2027-01-15", "2027-01-05", "2027-01-14",
         "PLAT-10", ["PLAT-12"], ["web"], b.fake.url + "/browse/PLAT-11"]);
     expect([by["PLAT-10"].release, by["PLAT-10"].parent_key, by["PLAT-12"].status_category]).toEqual(["R1", "INI-1", "doing"]);
+    // The active sprint, else the last; old Data Center sends strings (#336).
+    expect([r.sprint, by["PLAT-12"].sprint, by["PLAT-10"].sprint]).toEqual(["Sprint 2", "Sprint 3", ""]);
   }
 
   inOrder({
