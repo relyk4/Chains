@@ -21,6 +21,15 @@ Jira. The [README](../README.md) has the short tour.
   so Undo, versions, the change log, plan downloads and Search include them.
   Behind a sign-in an admin can turn the Decision log off in *Settings*; the
   decisions stay in the plan and come back when it is turned on.
+- **Risks & issues**: under the Decision log in the sidebar, each plan's risks,
+  assumptions, issues and dependencies: title, owner, due date, impact, status
+  (Open or Closed) and notes; risks also have a likelihood and a ROAM answer
+  (Resolved, Owned, Accepted or Mitigated). Filter the table by type, status,
+  owner or *Overdue only*, and pick an entry to edit it. *New risk or issue* is on
+  an item's right-click menu, and *New entry* in its editor's *Risks & issues*.
+  Linked items show a small *RAID* flag on the map, the Grid and the Gantt; it
+  turns red when an open entry is past its due date. Behind a sign-in an admin
+  can turn the module off in *Settings*; the entries stay in the plan.
 
 ## Import and export
 

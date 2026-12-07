@@ -14,6 +14,8 @@ import type { ViewState } from '../state/store';
 
 import { lbMax, LBMIN, LBNARROW, lbWidth, stClamp, stMin, tlBody, tlMax, TLMIN, type Sizes } from '../state/sizes';
 import { LateFlag, OwnerOut } from '../ui/controls';
+import type { RaidFlagInfo } from '../state/raid';
+import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
 import { relLeft, relLeftShort } from '../state/releases';
@@ -22,7 +24,8 @@ import { Timeline, tlLayout } from './Timeline';
 /** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
 type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
-type StyleV = Pick<ViewState, 'critOn' | 'msel'>;
+/** What only restyles or labels rows, so never reroutes: critOn, msel and the RAID flags (#328). */
+type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo> };
 type MapV = LinkV & StyleV;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
@@ -191,7 +194,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       {icon}
       {idk(C, it.id) ? <Tk S={S} it={it} cls="cd idk">{cd}</Tk> : <span className="cd">{cd}</span>}
       {it.key && !(S.itemIds === 'key' && (it.type === 'feat' || it.type === 'task')) ? <Tk S={S} it={it} cls="ky">{it.key}</Tk> : null}
-      <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
+      <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}<RaidFlag f={v.rf.get(it.id)} />{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
     </div>);
     if (it.type === 'task') {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };

@@ -1,17 +1,17 @@
 // The Decision log (#330): the open plan's decisions in the main area instead of the plan (view state `decisions`),
 // while its module is on. A searchable list on the left, the decision picked (v.selDec) in a details panel beside it;
 // under 900px wide the panel replaces the list, with Back. Every change goes through state/decisions.ts.
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { DST } from '../model/core';
-import type { Computed, Decision, DecStatus, Item, Plan } from '../model/types';
+import type { Computed, Decision, DecStatus, Plan } from '../model/types';
 import { addDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision, type DecText } from '../state/decisions';
 import { usePlan, useStore } from '../state/hooks';
 import { beginEdit, setView } from '../state/store';
-import { CheckRow, IconButton, Segmented } from '../ui/controls';
+import { IconButton, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { DecChip, decName } from './decparts';
-import { Arm, DateIn, ItemChip } from './edparts';
+import { Arm, DateIn, LinkedItems } from './edparts';
 import { AppBarStart } from './Main';
 import { SearchBox } from './Search';
 
@@ -77,28 +77,7 @@ function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
     <Text d={d} f="decision" label="Decision" area id="dec-text" placeholder="What was decided" />
     <Text d={d} f="why" label="Why" area id="dec-why" placeholder="The reasons behind it" />
     <Text d={d} f="options" label="Options considered" area id="dec-opts" placeholder="What else was on the table, and why not" />
-    <Linked C={C} d={d} />
+    <LinkedItems C={C} ids={d.items} pre="dec" link={(x, on) => linkDecision(d.id, x, on)} />
   </section>;
 }
 
-/** The items the decision concerns, each opening in the plan, then a search to link more. */
-function Linked({ C, d }: { C: Computed; d: Decision }) {
-  const [open, setOpen] = useState(false), [q, setQ] = useState(''), on = new Set(d.items), items = d.items.filter(x => C.map[x]);
-  return <div className="field dec-links" id="dec-links">{`Linked items (${items.length})`}
-    {items.length ? <div className="ilist">{items.map(x => <ItemChip key={x} C={C} d={x} all meta={<IconButton icon="x" className="sm" data-unlink={x} label={`Unlink ${C.lbl[x]} ${C.map[x]!.name}`} onClick={() => linkDecision(d.id, x, false)} />} />)}</div> : null}
-    <div className="btns"><button className="btn sm" id="dec-link" aria-expanded={open} onClick={() => setOpen(!open)}><Ico n="link" />{open ? 'Done linking' : 'Link items'}</button></div>
-    {open ? <div className="pickw"><span className="srch"><Ico n="search" /><input id="dec-iq" type="search" aria-label="Find an item to link" placeholder="Search the plan's items" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
-      <div className="pick"><Pick C={C} q={q} on={on} id={d.id} /></div></div> : null}
-  </div>;
-}
-function Pick({ C, q, on, id }: { C: Computed; q: string; on: Set<string>; id: string }) {
-  const ql = q.trim().toLowerCase(), order = useOutline(C);
-  const list = order.filter(t => !ql || `${C.lbl[t.id]} ${t.name}`.toLowerCase().includes(ql)).slice(0, 200);
-  if (!list.length) return <p className="empty">Nothing matches.</p>;
-  return <>{list.map(t => <CheckRow key={t.id} cls="pk" data-dlink={t.id} checked={on.has(t.id)} onChange={v => linkDecision(id, t.id, v)}
-    inner={<><span className="cd">{C.lbl[t.id]}</span><span className="nm">{t.name}</span></>} />)}</>;
-}
-/** Every item in outline order: milestones, externals, then the tree. */
-function useOutline(C: Computed): Item[] {
-  return useMemo(() => { const out: Item[] = [...C.mss, ...C.exts], seen = new Set(out.map(i => i.id)); const walk = (p: string) => (C.kids[p] || []).forEach(n => { if (!seen.has(n.id)) { seen.add(n.id); out.push(n) } walk(n.id) }); walk('root'); return out }, [C]);
-}

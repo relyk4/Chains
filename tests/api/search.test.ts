@@ -94,4 +94,37 @@ describe("SearchTest", () => {
     } finally { await as(ADA, "PATCH", "/api/modules/decisions", { on: true }) }
     expect((await q(MO, "still")).items.map((x: Json) => x.id)).toEqual(["d1"]);
   });
+
+  test("RAID entries (#328): found by a word in their notes; off, Search leaves them out and plans keep them", async () => {
+    const r = { id: "r1", type: "risk", title: "Vendor slips", owner: "Jo Smith", due: "2030-01-10", impact: "high", likelihood: "low", status: "open", roam: "owned", notes: "The nightly zebrafeed may slip", items: ["t1"] };
+    const c = await as(PAT, "POST", "/api/plans", { name: "Risky", data: { ...data("Risky"), raid: [r] } });
+    const hits = await q(MO, "zebrafeed");
+    expect(hits.items.map((x: Json) => [x.plan, x.id, x.type, x.name, x.owner, x.status])).toEqual([[c.id, "r1", "raid", "Vendor slips", "Jo Smith", "owned"]]);
+    expect((await q(MO, "type:raid status:owned")).items_total).toBe(1);
+    expect((await call(PAT, "PUT", `/api/plans/${c.id}`, { data: { ...data("Risky"), raid: [{ title: "No id" }] }, base_rev: c.rev }))).toEqual([400, { error: "Each RAID entry must be an object with an id" }]);
+    await as(ADA, "PATCH", "/api/modules/raid", { on: false });
+    try {
+      expect((await q(MO, "zebrafeed")).items_total).toBe(0);
+      const next = { ...data("Risky"), raid: [{ ...r, status: "closed" }] };
+      await as(PAT, "PUT", `/api/plans/${c.id}`, { data: next, base_rev: c.rev });
+      expect((await as(PAT, "GET", `/api/plans/${c.id}`)).data.raid).toEqual(next.raid);
+      const log = await as(PAT, "GET", `/api/plans/${c.id}/changes`);
+      expect(log.map((x: Json) => [x.item_id, x.item_type, x.field, x.old, x.new])).toContainEqual(["r1", "raid", "Status", "Open", "Closed"]);
+    } finally { await as(ADA, "PATCH", "/api/modules/raid", { on: true }) }
+  });
+
+  test("RAID entries (#328): the change log names fields and values in words; checkPlan caps and checks ids", async () => {
+    const r = { id: "r9", type: "risk", title: "Feed slips", owner: "Jo", due: "", impact: "low", likelihood: "low", status: "open", notes: "", items: [] };
+    const c = await as(PAT, "POST", "/api/plans", { name: "Logged", data: { ...data("Logged"), raid: [r] } });
+    const put = (raid: unknown, rev = c.rev) => call(PAT, "PUT", `/api/plans/${c.id}`, { data: { ...data("Logged"), raid }, base_rev: rev });
+    const [, ok] = await put([{ ...r, type: "issue", impact: "high", roam: "mitigated", items: ["t1"] }]);
+    const log = (await as(PAT, "GET", `/api/plans/${c.id}/changes`)).filter((x: Json) => x.item_type === "raid").map((x: Json) => [x.item_id, x.field, x.old, x.new]);
+    expect(log).toEqual(expect.arrayContaining([["r9", "Type", "Risk", "Issue"], ["r9", "Impact", "Low", "High"], ["r9", "ROAM", "", "Mitigated"]]));
+    expect(log).toContainEqual(["r9", "Linked items", "", "Load orders"]);
+    const [, r2] = await put([], ok.rev);
+    expect((await as(PAT, "GET", `/api/plans/${c.id}/changes`)).map((x: Json) => [x.item_id, x.item_type, x.field])).toContainEqual(["r9", "raid", "Deleted"]);
+    expect(await put(Array.from({ length: 1001 }, (_, i) => ({ id: "x" + i })))).toEqual([400, { error: "A plan can hold at most 1000 RAID entries" }]);
+    for (const bad of [{ id: "" }, { id: null }, { id: [1] }, "r1"]) expect(await put([bad])).toEqual([400, { error: "Each RAID entry must be an object with an id" }]);
+    expect((await put(Array.from({ length: 1000 }, (_, i) => ({ id: i })), r2.rev))[0]).toBe(200);
+  });
 });

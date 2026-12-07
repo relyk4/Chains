@@ -9,6 +9,7 @@ const POKER = { id: "poker", name: "Scrum poker", description: expect.any(String
 const RETROS = { id: "retros", name: "Retrospectives", description: expect.any(String), options: [], on: true, locked: false };
 const OBJ = { id: "objectives", name: "PI objectives", description: expect.any(String), options: [], locked: false, needs: "calendar" };
 const DEC = { id: "decisions", name: "Decision log", description: expect.any(String), options: [], on: true, locked: false };
+const RAID = { id: "raid", name: "Risks & issues", description: expect.any(String), options: [], on: true, locked: false };
 
 describe("ModulesTest", () => {
   const { call, as, seq } = demoServer();
@@ -16,8 +17,8 @@ describe("ModulesTest", () => {
 
   inOrder({
     async test_1_on_by_default_for_everyone() {
-      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC]);
-      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC]);
+      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID]);
+      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID]);
       ooo = await as(MO, "POST", "/api/ooo", { start: "2030-02-04", end: "2030-02-08", note: "Trip" });
     },
 
@@ -62,7 +63,7 @@ describe("ModulesTest", () => {
     const srv = await startServer(tmp, ["--demo-users"], { PLANNER_MODULES_OFF: "Calendar" });
     try {
       const h = { "X-Demo-User": ADA };
-      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC]);
+      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: true }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: false }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect((await request(srv.port, "GET", "/api/ooo", undefined, h))[0]).toBe(404);

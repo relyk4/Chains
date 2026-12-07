@@ -12,7 +12,7 @@ export function checkPlan(d: unknown): Dict {
   if (!isDict(d)) throw new BadValue("Plan data must be an object");
   const title = get(d, "title", "");
   if (!(typeof title === "string" || title === null)) throw new BadValue("Plan title must be text");
-  for (const key of ["items", "releases", "decisions"]) {
+  for (const key of ["items", "releases", "decisions", "raid"]) {
     if (Object.hasOwn(d, key) && !Array.isArray(d[key])) throw new BadValue(`Plan ${key} must be a list`);
   }
   for (const i of get(d, "items", []) as unknown[]) {
@@ -36,6 +36,12 @@ export function checkPlan(d: unknown): Dict {
   for (const x of decs) {
     const id = isDict(x) ? get(x, "id") : null;
     if (!((typeof id === "string" && id) || typeof id === "number")) throw new BadValue("Each decision must be an object with an id");
+  }
+  const raid = get(d, "raid", []) as unknown[];
+  if (raid.length > 1000) throw new BadValue("A plan can hold at most 1000 RAID entries");
+  for (const x of raid) {
+    const id = isDict(x) ? get(x, "id") : null;
+    if (!((typeof id === "string" && id) || typeof id === "number")) throw new BadValue("Each RAID entry must be an object with an id");
   }
   return d;
 }
