@@ -17,7 +17,8 @@ export interface Team { id: number; name: string; size: number; rev: number; gro
 export interface ListSettings { inactive_days: number; mapped_only: boolean; groups: boolean }
 /** A module (#181) and whether it is in use; locked: the server turned it off, so Settings can't turn it on; options:
  * settings within it an admin switches (#200, #202). */
-export interface Module { id: string; name: string; description: string; on: boolean; locked: boolean; options: { id: string; name: string; on: boolean }[] }
+/** needs (#331): the module this one builds on; it's off while that one is. */
+export interface Module { id: string; name: string; description: string; on: boolean; locked: boolean; options: { id: string; name: string; on: boolean }[]; needs?: string }
 export interface People { me: Person; team: Team | null; canCreateTeam: boolean; teams: Team[]; modules: Module[]; settings: ListSettings }
 /** One page of GET /api/people?limit= (#212). counts are before the search. */
 export interface PeoplePage { people: Person[]; total: number; offset: number; limit: number; counts: { team: number; none: number; all: number } }

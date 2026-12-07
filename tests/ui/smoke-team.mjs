@@ -509,6 +509,24 @@ try {
     await B.more('plan-edit');
     ok(B.$('#pi-dlg') && B.$('#pi-name').value === (await api(PAT, 'GET', 'pis')).pis[0].name, 'the PM\'s Edit sprints lists the PIs');
     B.$('#pi-cancel').click(); await settle();
+    // PI objectives (#331): the PM adds one under the PI; Mo and Pat vote and both pages show both votes live
+    B.$('#pio-add').click(); await settle();
+    B.typeTo(B.$('#pio-title'), 'Ship search'); B.commit(B.$('#pio-planned'), '8'); await settle();
+    B.$('#pio-save').click();
+    await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
+    const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
+    ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch, 'the PM adds a committed objective with its planned BV');
+    $('#plan-zoom [data-zoom=pi]').click(); await settle();
+    await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
+    ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search', 'Mo sees the objective but can\'t add one');
+    $('#pio-fist [data-fist="4"]').click(); B.$('#pio-fist [data-fist="2"]').click();
+    await until(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
+    ok(true, 'two people vote and each page shows the average of both, live');
+    ok(B.$('#pio-reason') && !$('#pio-reason'), 'a vote of 2 asks why; a 4 doesn\'t');
+    B.$('#pio-close').click();
+    await until(() => !$('#pio-fist') && $('#pio-vstate').textContent === 'Closed', 'the vote closed in Mo\'s page');
+    ok(true, 'the PM closes the vote and Mo can no longer vote');
+    $('#plan-zoom [data-zoom=month]').click(); await settle();
     B.$('#plan-zoom [data-zoom=month]').click(); await settle()}
   B.$('#cal-next').click(); await settle(); B.$('#cal-next').click(); await settle();
   ok(B.block(ids[MO], 'Vacation') && B.$$('#ooo-grid tr.can').length === 4, 'the PM sees Mo\'s OOO and can change anyone\'s in the team');

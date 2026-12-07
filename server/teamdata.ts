@@ -14,6 +14,7 @@ import { head, now, strip, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
 import { optionValue, setOption } from "./modules";
+import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
@@ -27,6 +28,7 @@ const FORMAT = 1;
 /** Everything shared, or null when there is none (a server without a sign-in, or before anyone signed in). */
 export function exportTeamData(con: Database): Dict | null {
   const all = <T>(sql: string) => con.query(sql).all() as T[];
+  const ballots = con.query("SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=? ORDER BY x.id");
   const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id");
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
   const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source FROM teams ORDER BY id");
@@ -51,15 +53,23 @@ export function exportTeamData(con: Database): Dict | null {
     capacity: all(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days
       FROM capacity c JOIN sprints s ON s.id=c.sprint_id JOIN teams t ON t.id=s.team_id JOIN people p ON p.id=c.person_id
       LEFT JOIN capacity_ack a ON a.sprint_id=c.sprint_id AND a.person_id=c.person_id ORDER BY s.team_id, s.start, p.id`),
+    // PI objectives and confidence votes (#331), by team and PI name; an older reader ignores them, an older file has none.
+    pi_objectives: all<Dict>(`SELECT t.name team, p.name pi, o.title, o.stretch, o.planned_bv, o.actual_bv, o.items FROM pi_objectives o
+      JOIN pis p ON p.id=o.pi_id JOIN teams t ON t.id=o.team_id ORDER BY o.team_id, o.pi_id, o.id`)
+      .map(o => ({ ...o, stretch: !!o.stretch, items: JSON.parse(o.items as string) as unknown })),
+    // Votes by person: an admin's backup holds who voted what, which the page never shows the team (decision 105).
+    pi_votes: all<{ pi_id: number; team: string; pi: string; closed: number }>("SELECT v.pi_id, t.name team, p.name pi, v.closed FROM pi_votes v JOIN pis p ON p.id=v.pi_id JOIN teams t ON t.id=p.team_id ORDER BY p.team_id, p.id")
+      .map(v => ({ team: v.team, pi: v.pi, closed: !!v.closed,
+        ballots: ballots.all(v.pi_id) })),
     // Retrospectives (#329); an older reader ignores them, an older file has none.
     retros: exportRetros(con),
   };
 }
 
-type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros", { added: number; updated: number }>;
+type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "objectives" | "votes" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros", { added: number; updated: number }>;
 const LABELS: [keyof Count, string, string][] = [
   ["people", "person", "people"], ["teams", "team", "teams"], ["ooo", "OOO entry", "OOO entries"], ["holidays", "holiday change", "holiday changes"],
-  ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
+  ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["objectives", "PI objective", "PI objectives"], ["votes", "confidence vote", "confidence votes"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
   ["floating", "floating holiday allowance", "floating holiday allowances"], ["worked", "federal holiday worked", "federal holidays worked"],
   ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"],
 ];
@@ -74,7 +84,7 @@ const hrs = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math
 
 /** One restore in progress: what it reads and writes, the counts so far, and lookups by what stays the same across
  * servers. */
-interface Restore {
+export interface Restore {
   con: Database;
   me: Person;
   td: Dict;
@@ -336,7 +346,7 @@ function restoreRetroBoards(ctx: Restore): void {
  * placed (a bad date, OOO or a sprint overlapping a different one already here) are skipped and counted. */
 function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
   const ctx = newRestore(con, me, td);
-  for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreCapacity, restoreRetroBoards]) step(ctx);
+  for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreObjectives, restoreVotes, restoreCapacity, restoreRetroBoards]) step(ctx);
   const { n, skipped, ts } = ctx;
   const parts = LABELS.flatMap(([k, one, many]) => { const t = n[k].added + n[k].updated; return t ? [`${t} ${t === 1 ? one : many}`] : [] });
   const summary = (parts.join(", ") || "Nothing new") + (skipped ? `; ${skipped} skipped` : "");

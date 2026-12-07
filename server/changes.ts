@@ -144,6 +144,17 @@ const KINDS: Record<string, Kind> = {
     if (JSON.stringify(a.sprint_ids) !== JSON.stringify(b.sprint_ids) || a.ip_sprint_id !== b.ip_sprint_id) parts.push(`changed ${String(a.name)}'s sprints`);
     return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
   } },
+  // "Pat added the objective Ship search to PI 1"; "Pat set the actual BV of Ship search (PI 1) to 7"
+  objective: { directory: false, describe: (who, b, a) => {
+    if (!b) return `${who} added the objective ${String(a!.title)} to ${String(a!.pi)}`;
+    if (!a) return `${who} deleted the objective ${String(b.title)} from ${String(b.pi)}`;
+    const parts: string[] = [];
+    if (a.title !== b.title) parts.push(`renamed the objective ${String(b.title)} to ${String(a.title)}`);
+    if (a.actual_bv !== b.actual_bv) parts.push(a.actual_bv === null ? `cleared the actual BV of ${String(a.title)}` : `set the actual BV of ${String(a.title)} to ${Number(a.actual_bv)}`);
+    return `${who} ${parts.join(" and ") || `changed the objective ${String(a.title)}`} (${String(a.pi)})`;
+  } },
+  // "Pat closed the confidence vote on PI 1"
+  objective_vote: { directory: false, describe: (who, _b, a) => `${who} ${a!.open ? "reopened" : "closed"} the confidence vote on ${String(a!.pi)}` },
   // "Pat set Mo's planned SP in Sprint 14 from 8 to 10"
   capacity: { directory: false, describe: (who, b, a) => {
     const r = (a ?? b)!, sp = (v: unknown) => (typeof v === "number" ? String(v) : "none");
