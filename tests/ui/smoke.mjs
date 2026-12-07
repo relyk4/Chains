@@ -1930,12 +1930,12 @@ try {
     $('#dec-add').click(); await settle();
     typeTo($('#dec-title'), 'Use the vendor feed'); typeTo($('#dec-why'), 'Cheaper than a bespoke extract'); d.activeElement.blur(); await settle();
     $('#dec-st [data-st=decided]').click(); await settle();
-    $('#dec-link').click(); await settle(); $('#dec-links [data-dlink] .ck').click(); await settle(); await saved();
+    $('#dec-link').click(); await settle(); $('#dec-links button[data-dlink]').click(); await settle(); await saved();
     const dec = (await mplan()).data.decisions?.[0];
     ok(dec?.title === 'Use the vendor feed' && dec.why === 'Cheaper than a bespoke extract' && dec.status === 'decided' && dec.items.length === 1 && $$('#dec-ul .dec-row').length === n0 + 1, 'New decision adds one; its title, reason, status and linked item save with the plan');
     d.activeElement.blur(); press('z', d.body, {ctrlKey: true}); await settle();
     ok(!$('#dec-links .irow') && $('#dec-title').value === 'Use the vendor feed', 'Undo takes back the link and keeps the decision');
-    $('#dec-links [data-dlink] .ck').click(); await settle(); await saved();
+    $('#dec-links button[data-dlink]').click(); await settle(); await saved();
     typeTo($('#dec-q'), 'zz-nothing'); await settle();
     ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
     typeTo($('#dec-q'), ''); await settle();
