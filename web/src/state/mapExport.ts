@@ -13,6 +13,8 @@ const SIDE = 16384, AREA = 16_777_216, MIN = 0.5;
 const PW = 960, PH = 640;
 /** Less than this share of a page spilling onto the next page across is fitted to the width instead. */
 const SLIVER = 1 / 3;
+/** The smallest scale the PDF prints the map at, so it stays readable. */
+const PMIN = 0.6;
 // Elements the sideways scroll slides with an inline transform (hscroll.ts); the copy shows the map from its start.
 const SLID = '.labels,.corner,.lr.rlh,.tl';
 const NS = 'http://www.w3.org/1999/xhtml';
@@ -123,22 +125,22 @@ let undoPrint: (() => void) | null = null;
 
 /**
  * Prints the map in the light theme on landscape pages under the plan name and status date. The map is fitted to the
- * page's width down to 0.6×; a wider one goes on across pages, each repeating the labels column, unless only a sliver
- * would spill onto a last page, when it is shrunk to fit the pages before it (the page's width, for one page). A tall one runs down as many pages as it needs, broken
- * at row edges.
+ * page's width but never below 0.6×; a wider one goes on across pages, each repeating the labels column. When only a
+ * sliver would spill onto a last page, it is shrunk to fit the pages before it, if that keeps it at 0.6× or more. A tall
+ * one runs down as many pages as it needs, broken at row edges.
  */
 export async function exportPdf() {
   undoPrint?.();
   toast('Preparing the map for print…');
   const r = await mapImage(true);
   if (typeof r === 'string') { toast(r); return }
-  let s = Math.max(0.6, Math.min(1, PW / r.w));
+  let s = Math.max(PMIN, Math.min(1, PW / r.w));
   // The chart width each page after the first shows beside the repeated labels, and what spills past the last full one.
   const more = PW / s - r.lw, over = r.w - PW / s;
   if (over > 0 && more > 0 && over % more > 0 && over % more < SLIVER * more) {
     // Shrink just enough that the full pages hold it all: n pages show PW/s, then n-1 strips beside the labels.
-    const n = 1 + Math.floor(over / more);
-    s = PW * n / (r.w + (n - 1) * r.lw);
+    const n = 1 + Math.floor(over / more), fit = PW * n / (r.w + (n - 1) * r.lw);
+    if (fit >= PMIN) s = fit;
   }
   const sw = PW / s, sh = PH / s, cw = sw - r.lw;
   // Columns: the first page from 0; the rest the labels plus the next chart strip.

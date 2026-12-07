@@ -163,9 +163,9 @@ created.* One Undo takes the whole import back.
   slides and documents.
 - *PDF* opens the browser's print with only the map, in the light theme, on
   landscape pages, each headed with the plan name and status date. The map
-  keeps close to its screen size: a tall map runs down as many pages as it
+  keeps close to its screen size, never under 60%, so it stays readable: a tall map runs down as many pages as it
   needs, breaking between rows, and a very wide one across pages too, each
-  repeating the row names on the left. Pick *Save as PDF* as the
+  repeating the row names on the left, even if the last one is part empty. Pick *Save as PDF* as the
   printer.
 
 Both show the map as you see it: collapsed rows stay collapsed, filters,
