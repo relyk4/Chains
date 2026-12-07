@@ -97,10 +97,10 @@ export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.Inp
 }
 /** The PI or sprint field (#336): a pick from the plan team's Calendar when there is one, else free text. */
 function PsF({ it, f, id }: { it: Item; f: 'pi' | 'sprint'; id: string }) {
-  const names = psNames(calNames.use(), f), v = it[f] || '', l = f === 'pi' ? 'PI' : 'Sprint';
+  const cal = calNames.use(), names = psNames(cal, f), v = it[f] || '', l = f === 'pi' ? 'PI' : 'Sprint';
   const set = (S: Plan, x: string) => { const o = itm(S, it.id); if (!o) return; if (x) o[f] = x.slice(0, 120); else delete o[f] };
   return <label className="field">{l}{names
-    ? <Select id={id} data-f={f} value={v} onChange={x => mutate(S => set(S, x))} options={psOpts(names, v)} />
+    ? <Select id={id} data-f={f} value={v} onChange={x => mutate(S => set(S, x))} options={psOpts(names, v, cal?.titles)} />
     : <input id={id} data-f={f} value={v} maxLength={120} placeholder={f === 'pi' ? 'e.g. PI 26.1' : 'e.g. Sprint 4'} onFocus={beginEdit} onChange={e => { const x = e.target.value; soft(S => set(S, x)) }} />}</label>;
 }
 const psRow = (it: Item) => <div className="two"><PsF it={it} f="pi" id="f-pi" /><PsF it={it} f="sprint" id="f-sprint" /></div>;
