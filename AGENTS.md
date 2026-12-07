@@ -106,7 +106,9 @@ every feature. Add `--demo-users` to try the team features as sample people.
    'what')` otherwise.
 6. Anything visible: `cd web && bun run shoot` (`tests/visual/shoot.ts`; usage in its header and `web/README.md`)
    diffs scripted states old vs new, team states against a `--demo-users` pair; `--only` picks states. Also a real
-   browser with the sample plan: four views, light and dark, under 900px, clean console. Attach a screenshot.
+   browser with the sample plan: four views, light and dark, under 900px, clean console. Attach screenshots with
+   `gh pr create --attach shot.png` or `gh pr edit --attach` (gh 2.99+), which uploads them to GitHub; never push
+   them to a branch, since every clone downloads every branch.
 7. Component changes: click through under `bun run dev` with the console
    open; it must stay empty (no key warnings, no errors).
 
