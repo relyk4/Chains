@@ -217,7 +217,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     const bad = cardAct(con, user, bd, me, method, p.slice(3), b);
     return bad ?? done();
   }
-  if (p[2] === "columns" && p.length <= 4) return columnAct(bd, fac, method, p[3], b) ?? done();
+  if (p[2] === "columns" && p.length <= 4) return columnAct(con, bd, fac, method, p[3], b) ?? done();
   if (method !== "POST") return err(404, "Unknown endpoint");
   if (!["reveal", "options", "finish"].includes(act)) return err(404, "Unknown endpoint");
   if (!fac) return err(403, "Only the facilitator can do that");

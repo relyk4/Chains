@@ -95,8 +95,20 @@ function untask(con: Database, user: string, b: Board, c: Card): Reply | null {
 /** The root of a card's group: the card it was dropped onto, or itself. */
 const rootOf = (b: Board, c: Card) => (c.group ? b.cards.find(x => x.id === c.group) ?? c : c);
 
-function patch(b: Board, c: Card, me: Person, body: Dict, hiddenToMe: boolean): Reply | null {
+/** 409 naming the first of `cards` that is a live plan task, when they would leave Actions (`to`) or go (null): the
+ * task would lose its card, and Undo with it. */
+function taskBlock(con: Database, cards: Card[], to: ColId | null): Reply | null {
+  if (to === "actions") return null;
+  const c = cards.find(k => k.task && taskNow(con, k.task));
+  return c ? err(409, `"${head(c.text, 60)}" is a task in ${c.task!.plan_name}; undo the task first`) : null;
+}
+
+function patch(con: Database, b: Board, c: Card, me: Person, body: Dict, hiddenToMe: boolean): Reply | null {
   if (hiddenToMe && (body.owner !== undefined || body.col !== undefined)) return err(409, HIDDEN);
+  if (body.col !== undefined) {
+    const bad = colArg(b, body.col) ?? taskBlock(con, b.cards.filter(k => k.id === c.id || k.group === c.id), body.col as ColId);
+    if (bad) return bad;
+  }
   if (body.text !== undefined) {
     if (c.by !== me.id) return err(403, "Only who wrote a card can change its words");
     const text = txt(body.text, 500);
@@ -108,8 +120,6 @@ function patch(b: Board, c: Card, me: Person, body: Dict, hiddenToMe: boolean): 
     c.owner = txt(body.owner, 80);
   }
   if (body.col !== undefined) {
-    const bad = colArg(b, body.col);
-    if (bad) return bad;
     c.col = body.col as ColId;
     c.group = null;
     for (const k of b.cards) if (k.group === c.id) k.col = c.col;
@@ -119,7 +129,7 @@ function patch(b: Board, c: Card, me: Person, body: Dict, hiddenToMe: boolean): 
 
 /** /api/retros/<id>/columns[/<col>] (#359): anyone renames (PUT with name); the facilitator adds (POST), moves (PUT
  * with index) and removes (DELETE, with the column's cards) columns. Actions stays: its cards become tasks and carry. */
-export function columnAct(b: Board, fac: boolean, method: string, col: string | undefined, body: Dict): Reply | null {
+export function columnAct(con: Database, b: Board, fac: boolean, method: string, col: string | undefined, body: Dict): Reply | null {
   if (col === undefined) {
     if (method !== "POST") return err(404, "Unknown endpoint");
     if (!fac) return err(403, "Only the facilitator can do that");
@@ -135,6 +145,8 @@ export function columnAct(b: Board, fac: boolean, method: string, col: string | 
     if (!fac) return err(403, "Only the facilitator can do that");
     if (c.id === "actions") return err(409, "The Actions column stays: its cards become tasks");
     const gone = new Set(b.cards.filter(k => k.col === c.id).map(k => k.id));
+    const blocked = taskBlock(con, b.cards.filter(k => gone.has(k.id)), null);
+    if (blocked) return blocked;
     b.cards = b.cards.filter(k => !gone.has(k.id));
     for (const k of b.cards) if (k.group && gone.has(k.group)) k.group = null;
     b.cols = b.cols.filter(x => x !== c);
@@ -159,7 +171,7 @@ export function columnAct(b: Board, fac: boolean, method: string, col: string | 
   return null;
 }
 
-function group(b: Board, c: Card, me: Person, into: unknown, hiddenToMe: boolean): Reply | null {
+function group(con: Database, b: Board, c: Card, me: Person, into: unknown, hiddenToMe: boolean): Reply | null {
   if (hiddenToMe) return err(409, "Reveal the cards before grouping them");
   if (into === null) { c.group = null; return null }
   const to = b.cards.find(x => x.id === into);
@@ -167,6 +179,8 @@ function group(b: Board, c: Card, me: Person, into: unknown, hiddenToMe: boolean
   const root = rootOf(b, to);
   if (root.id === c.id) return err(400, "A card can't go into its own group");
   if (b.hidden && !b.revealed && root.by !== me.id) return err(409, "Reveal the cards before grouping them");
+  const blocked = taskBlock(con, b.cards.filter(k => k.id === c.id || k.group === c.id), root.col);
+  if (blocked) return blocked;
   // The card's own group comes along.
   for (const k of b.cards) if (k.group === c.id) k.group = root.id;
   c.group = root.id;
@@ -180,7 +194,7 @@ export function cardAct(con: Database, user: string, b: Board, me: Person, metho
   if (!c) return err(404, "Card not found");
   const act = rest.slice(1).join("/"), fac = b.by === me.id || me.role === "admin";
   const waiting = b.hidden && !b.revealed, hiddenToMe = waiting && c.by !== me.id;
-  if (act === "" && method === "PATCH") return patch(b, c, me, body, hiddenToMe);
+  if (act === "" && method === "PATCH") return patch(con, b, c, me, body, hiddenToMe);
   if (act === "" && method === "DELETE") {
     if (c.by !== me.id && !fac) return err(403, "Only who wrote a card or the facilitator can remove it");
     b.cards = b.cards.filter(x => x.id !== c.id);
@@ -223,7 +237,7 @@ export function cardAct(con: Database, user: string, b: Board, me: Person, metho
     (c.comments ??= []).push({ id: newId(), by: me.id, by_name: display(me), text, at: now() });
     return null;
   }
-  if (act === "group") return group(b, c, me, body.into, hiddenToMe);
+  if (act === "group") return group(con, b, c, me, body.into, hiddenToMe);
   // No task while any card is hidden: the dialog would show what the reveal hasn't.
   if (act === "task") return waiting ? err(409, HIDDEN) : toTask(con, user, b, c, body);
   return err(404, "Unknown endpoint");

@@ -66,7 +66,7 @@ function Thread({ c, ro }: { c: Card; ro: boolean }) {
   const send = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t) void addComment(c.id, t).then(ok => { if (ok) setText('') }) };
   return <div className="rt-thread" data-thread={c.id}>
     {list.length ? <ul>{list.map(m => <li key={m.id} data-comment={m.id}>
-      <div className="rt-cmh"><span className="rt-cma">{m.by_name}</span><span className="pk-sm">{stamp(m.at)}</span><span className="pk-sp" />
+      <div className="rt-cmh"><span className="rt-cmw"><span className="rt-cma">{m.by_name}</span><span className="pk-sm">{stamp(m.at)}</span></span>
         {!ro && m.can_delete ? <IconButton icon="x" className="sm quiet" data-rmcomment={m.id} label={`Delete ${m.mine ? 'your' : `${m.by_name}'s`} comment`} onClick={() => void removeComment(c.id, m.id)} /> : null}</div>
       <p className="rt-ct">{m.text}</p>
     </li>)}</ul> : <p className="pk-sm">No comments yet.</p>}

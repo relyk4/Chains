@@ -48,8 +48,9 @@ export function restoreRetros(con: Database, items: unknown, ctx: Lookups): numb
     const team = x.team === null ? null : ctx.teamId(x.team), by = ctx.personId(x.created_by), name = txt(x.name, 120), created = num(x.created);
     const sp = isDict(x.sprint) ? ctx.sprintId(team, typeof x.sprint.start === "string" ? x.sprint.start : null, typeof x.sprint.end === "string" ? x.sprint.end : null) : null;
     // Columns since #359 are any the facilitator made, Actions always among them; older files have the three fixed ones.
-    const cols = list(x.cols).filter(c => isCol(c.id)).slice(0, MAX_COLS)
-      .map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)?.[1] || "" })).filter(c => c.name);
+    // A column id twice keeps the first.
+    const cols = list(x.cols).filter((c, i, all) => isCol(c.id) && all.findIndex(k => k.id === c.id) === i)
+      .map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)?.[1] || "" })).filter(c => c.name).slice(0, MAX_COLS);
     if ((x.team !== null && team === null) || (isDict(x.sprint) && sp === null) || by === null || !name || created === null || !cols.some(c => c.id === "actions")) { ctx.skip(); continue }
     // Dots past each person's DOTS (dislikes past DOWNS) are dropped, counted across the board in card order.
     const tally = (max: number) => {

@@ -175,6 +175,11 @@ describe("RetrosTest", () => {
       expect(r.cards.find((x: Json) => x.id === act).task).toBeNull();
       expect((await as(MO, "GET", `/api/plans/${pid}`)).data.items.some((i: Json) => i.id === task.item)).toBe(false);
       r = await as(MO, "POST", url(`/cards/${act}/task`), { plan: pid, feature: "f1" });
+      // A card that is a task stays in Actions, so its task keeps its card (and Undo).
+      const held = [409, { error: "\"Write a runbook\" is a task in P; undo the task first" }];
+      expect(await call(MO, "PATCH", url(`/cards/${act}`), { col: "well" })).toEqual(held);
+      expect(await call(MO, "POST", url(`/cards/${act}/group`), { into: well })).toEqual(held);
+      expect(r.cards.find((x: Json) => x.id === act).col).toBe("actions");
     },
 
     async test_5_finished_is_read_only_and_carries_its_actions() {
@@ -258,6 +263,20 @@ describe("RetrosTest", () => {
       removeDir(a);
       removeDir(b);
     }
+  });
+
+  test("a_column_holding_a_live_task_stays", async () => {
+    // Only a board from before #359 could have a task outside Actions: restore one, open, with its task in Went well.
+    const pid = (await as(ADA, "POST", "/api/plans", { name: "Legacy", data: plan() })).id;
+    const card = { id: "legacyc1", col: "well", text: "Old task", by: MO, by_name: "Mo", votes: [], group: null, owner: "",
+      task: { plan: pid, plan_name: "Legacy", item: "t1", feature: "Feature" } };
+    const board = { id: "legacyb1", name: "Legacy retro", team: null, sprint: null, created: 1, created_by: MO, finished: null, by_name: "Mo",
+      cols: [{ id: "well", name: "Went well" }, { id: "improve", name: "To improve" }, { id: "well", name: "Twice" }, { id: "actions", name: "Actions" }],
+      hidden: false, revealed: true, cards: [card], carried: [] };
+    expect((await as(ADA, "POST", "/api/team/restore", { team_data: { retros: [board] } })).retros).toEqual({ added: 1, updated: 0 });
+    // A column id twice keeps the first.
+    expect((await as(MO, "GET", "/api/retros/legacyb1")).columns.map((c: Json) => c.name)).toEqual(["Went well", "To improve", "Actions"]);
+    expect(await call(MO, "DELETE", "/api/retros/legacyb1/columns/well")).toEqual([409, { error: "\"Old task\" is a task in Legacy; undo the task first" }]);
   });
 
   test("retros_need_a_sign_in_and_404_when_off", async () => {

@@ -367,19 +367,32 @@ export function ownSprint(con: Database, s: SprintRow, ts: number): void {
 
 /** Make the sprints the team's cadence wants today and doesn't have (#203): the running one and the next few, each
  * with the planned SP of the sprint before. A slot is left out when it was deleted or edited, or when another sprint
- * already has one of its days. Logged as whoever set the cadence (else `me`). */
-function fillCadence(con: Database, team: number, me: Person): void {
+ * already has one of its days. Logged as whoever set the cadence (else `me`). `replaced`: the not-yet-started sprints
+ * a cadence change removed, in date order; a new sprint takes the label of the one that started the same day, else
+ * of the next unused one by position (#359). */
+function fillCadence(con: Database, team: number, me: Person, replaced: Pick<SprintRow, "start" | "label">[] = []): void {
   const c = cadenceRow(con, team);
   // A team whose sprints come from a Jira board (#201) gets them from there: the cadence makes none meanwhile.
   if (!c || con.query("SELECT 1 FROM jira_boards WHERE team_id=?").get(team)) return;
-  const by = (c.updated_by === null ? null : personById(con, c.updated_by)) ?? me, ts = now();
-  for (const slot of slotsFor(c, today(CFG.timezone))) {
+  const by = (c.updated_by === null ? null : personById(con, c.updated_by)) ?? me, ts = now(), day = today(CFG.timezone);
+  const slots = slotsFor(c, day), used = new Set(replaced.filter(r => slots.some(s => s.start === r.start)));
+  let k = 0;
+  const labelFor = (start: string) => {
+    if (start <= day) return null;
+    const same = replaced.find(r => r.start === start);
+    if (same) return same.label;
+    while (k < replaced.length && used.has(replaced[k]!)) k++;
+    const r = replaced[k];
+    if (r) used.add(r);
+    return r?.label ?? null;
+  };
+  for (const slot of slots) {
     if (con.query(`SELECT 1 FROM sprints WHERE team_id=? AND cadence_start=?
       UNION ALL SELECT 1 FROM sprint_cadence_skip WHERE team_id=? AND start=?
       UNION ALL SELECT 1 FROM sprint_cadence_skip_slot WHERE team_id=? AND start=? AND "end"=?`).get(team, slot.start, team, slot.start, team, slot.start, slot.end)) continue;
     if (overlap(con, team, slot.start, slot.end, 0)) continue;
-    const id = Number(con.query('INSERT INTO sprints(team_id, name, start, "end", cadence_start, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(team, slot.name, slot.start, slot.end, slot.start, ts, ts).lastInsertRowid);
+    const id = Number(con.query('INSERT INTO sprints(team_id, name, label, start, "end", cadence_start, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(team, slot.name, labelFor(slot.start), slot.start, slot.end, slot.start, ts, ts).lastInsertRowid);
     const s = sprintById(con, id)!;
     logTeamChange(con, by, "sprint", id, team, null, sprintRec(s), ts);
     copyPlanned(con, by, s, ts);
@@ -427,13 +440,13 @@ function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply
   if (typeof ahead !== "number") return ahead;
   const same = was && was.weeks === weeks && was.first === first && was.pattern === pattern && was.first_n === firstN;
   if (was && same && was.ahead === ahead) return [sprintList(con, me, team), 200];
-  // Labels of the repeating sprints a change replaces, in date order: the new ones take them in the same order.
-  const labels: (string | null)[] = [];
+  // The not-yet-started repeating sprints a change replaces: the new ones take their labels (fillCadence).
+  const replaced: SprintRow[] = [];
   if (was && !same) {
     // Only sprints that haven't started change: the future repeating ones the PM never touched go. Deleted slots stay
     // skipped, so a deleted sprint never comes back.
     for (const s of con.query("SELECT * FROM sprints WHERE team_id=? AND cadence_start IS NOT NULL AND start>? ORDER BY start").all(team, day) as SprintRow[]) {
-      labels.push(s.label);
+      replaced.push(s);
       con.query("DELETE FROM sprints WHERE id=?").run(s.id);
       logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), null, ts);
     }
@@ -442,11 +455,7 @@ function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply
     ON CONFLICT(team_id) DO UPDATE SET weeks=excluded.weeks, first=excluded.first, pattern=excluded.pattern, first_n=excluded.first_n, ahead=excluded.ahead,
     updated_by=excluded.updated_by, updated=excluded.updated, rev=rev+1`).run(team, weeks as number, first, pattern, firstN, ahead, me.id, ts);
   logTeamChange(con, me, "cadence", team, team, was && cadenceRec(was), cadenceRec(cadenceRow(con, team)!), ts);
-  fillCadence(con, team, me);
-  if (labels.some(Boolean)) {
-    const made = con.query("SELECT id FROM sprints WHERE team_id=? AND cadence_start IS NOT NULL AND start>? ORDER BY start").all(team, day) as { id: number }[];
-    made.forEach((s, i) => { if (labels[i]) con.query("UPDATE sprints SET label=? WHERE id=?").run(labels[i], s.id) });
-  }
+  fillCadence(con, team, me, replaced);
   return [sprintList(con, me, team), 200];
 }
 

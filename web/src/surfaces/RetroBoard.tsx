@@ -37,7 +37,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${when(b.archived)}` : `Finished ${when(b.finished!)}`}</span>
           : <span className="pk-pill live" id="rt-here" aria-label={`Live, ${b.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${b.here} here`}</span><span className="pk-narrow-only">{String(b.here)}</span></span>}
         {ro ? null : <Tip tip={VOTE_TIP}><span className="pk-pill rt-left" id="rt-dots" tabIndex={0} aria-label={`${pl(b.dots_left, 'vote')} left of ${b.dots}, ${pl(b.downs_left, 'dislike')} left of ${b.downs}. ${VOTE_TIP}`}>
-          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'vote')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="pk-wide-only rt-dl"><Ico n="thumbs-down" />{String(b.downs_left)}</span><Ico n="info" c="pk-wide-only" />
+          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'vote')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="rt-dl"><Ico n="thumbs-down" />{String(b.downs_left)}</span><Ico n="info" c="pk-wide-only" />
         </span></Tip>}
       </div>
       <SearchBox />
