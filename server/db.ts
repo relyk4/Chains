@@ -181,6 +181,10 @@ export function initDb(): boolean {
     addColumn(c, "sprints", "cadence_start", "TEXT");
     // The PI a sprint belongs to (#227); null: none.
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
+    // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.
+    addColumn(c, "sprints", "label", "TEXT");
+    // When a finished retro was archived (#359); null: listed under Finished.
+    addColumn(c, "retros", "archived", "REAL");
     // A person's default capacity in percent (#204); null is 100.
     addColumn(c, "people", "capacity_pct", "INTEGER");
     // Floating holidays (#149): an OOO entry's type, and a person's own allowance (null: everyone's).
