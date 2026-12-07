@@ -871,7 +871,9 @@ selectors) and rewrites every reference to it.
   image (never taints the canvas; CSP `img-src` allows `data:`). The PNG is
   drawn at 2× or less within 16384px a side and 16.7M pixels; under 0.5× a
   toast points to the PDF. *PDF* cuts the light image into landscape-page
-  slices (960×640 CSS px at 1×, fitted to the width down to 0.6×), each drawn
+  slices (960×640 CSS px at 1×, fitted to the width down to 0.6×, or shrunk to fit one page fewer across when under a third of a
+  page would spill over, `SLIVER`), broken at row edges (`.hdr` and `.lr` bottoms), with the labels
+  column repeated on pages after the first across, each drawn
   on its own canvas, so no canvas limit applies to the whole map:
   `#print-map` holds a `.pm-page` per slice (plan name and status date, then
   the slice) on `body`, and `html.pmap` plus a temporary
