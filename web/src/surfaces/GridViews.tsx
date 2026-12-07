@@ -7,7 +7,8 @@ import { STATUSES, TYPES_F } from '../model/gridView';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { setFlt } from '../state/store';
-import { FST, fltOn } from '../model/compute';
+import { FST, fltN } from '../model/compute';
+import { WhoFilter } from './WhoFilter';
 import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
 import { CheckRow, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
@@ -76,13 +77,14 @@ function StatusFilter() {
     <p className="fh">Show tasks that are</p>
     {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<span className="fl1">Owner out</span>} /> : null}
-    <p className="fn">In Default this is the status filter the map, Gantt and Releases use too.</p>
+    <WhoFilter C={C} flt={flt} />
+    <p className="fn">In Default this is the filter the map, Gantt and Releases use too.</p>
   </>;
 }
 
 function Filter({ V }: { V: GridView }) {
-  const { S, C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), def = V.id === DEFAULT_ID;
-  const f = V.filt, n = filtCount(f) + (def && fltOn(flt, ooOn) ? 1 : 0), opts = filterOpts(S, C);
+  const { S, C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), def = V.id === DEFAULT_ID;
+  const f = V.filt, n = filtCount(f) + (def ? fltN(flt, ooOn, who) : 0), opts = filterOpts(S, C);
   const has = (k: ArrK, x: string) => { const on: readonly string[] = f[k] ?? []; return on.includes(x) };
   const list = (k: ArrK) => <><p className="fh">{F_NAMES[k]}</p>{opts[k].map(([x, l]) => <CheckRow key={x || '-'} cls="fo" data-gvf={`${k}:${x}`} checked={has(k, x)} onChange={on => tog(f, k, x, on)} inner={<span className="fl1">{l}</span>} />)}</>;
   return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">{n ? `Filter (${n})` : 'Filter'}</span><Ico n="chev-down" c="cv" /></button>}>

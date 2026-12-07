@@ -113,8 +113,14 @@ export interface Computed {
 }
 
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */
-/** owner: only tasks whose owner is out (#200). */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean }
+/** owner: only tasks whose owner is out (#200). owners: only tasks with these owners ('' is no owner); teams: only
+ * tasks whose owner is in these teams (#333). mine, My work (#333): true, the signed-in person's items; text, the
+ * owner picked without a sign-in. Either way their predecessors show too. */
+export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string }
+/** A person from People & teams, for the owner, team and My work filters (#333). */
+export interface WhoP { id: number; name: string; login: string; team_id: number | null }
+/** Everyone People & teams lists, and the signed-in person; null without a sign-in. */
+export interface Who { people: readonly WhoP[]; me: WhoP }
 
 /** View state the model functions read. */
 export interface ViewCtx {
@@ -124,4 +130,6 @@ export interface ViewCtx {
   oo?: ReadonlyMap<string, string>;
   /** Owner out is on for the plan; a saved Owner out filter is off otherwise. */
   ooOn?: boolean;
+  /** People & teams (#333), for the team and My work filters. */
+  who?: Who | null;
 }

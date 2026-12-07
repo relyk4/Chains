@@ -9,7 +9,7 @@ import { blank, norm, sample } from '../model/core';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
-import type { Computed, Flt, Plan, ViewCtx } from '../model/types';
+import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanMeta } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
@@ -58,6 +58,8 @@ export interface AppState {
   v: ViewState;
   /** GET /api/ooo/out (#200), null without a sign-in or the Calendar; plan.oo is the open plan's tasks it flags. */
   ownerOut: OwnerOutData | null;
+  /** People & teams for the team and My work filters (#333), null without a sign-in. */
+  who: Who | null;
   cur: Cur | null;
   plans: PlanMeta[]; archList: PlanMeta[]; showArch: boolean;
   /** '' until /api/health answers; the server's version after. */
@@ -92,8 +94,8 @@ export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.ma
  * tips are reused. With `same` too, S didn't change at all (setView), so `keep` itself stays while the filter's and
  * "Hide the rest"'s sets come out the same, and views memoized on the plan don't redraw. editView changes S's view
  * fields, which the views draw, so it always gets a new plan object. */
-function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerOut, keep?: AppState['plan'], same = false) {
-  const oo = keep ? keep.oo : ownerOutTips(S, d), R = viewCalc(S, keep ? keep.C : planCalc(S), { ...v, oo, ooOn: !!d?.on && S.ownerOut !== false });
+function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerOut, keep?: AppState['plan'], same = false, w: Who | null = state.who) {
+  const oo = keep ? keep.oo : ownerOutTips(S, d), R = viewCalc(S, keep ? keep.C : planCalc(S), { ...v, oo, ooOn: !!d?.on && S.ownerOut !== false, who: w });
   const reuse = keep && same && setEq(R.C.fs, keep.C.fs) && setEq(R.C.hr, keep.C.hr);
   return { plan: reuse ? keep : { S, C: R.C, oo }, v: { ...v, sel: R.sel, selRel: R.selRel, relPage: R.relPage, relHide: R.relHide } };
 }
@@ -110,7 +112,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null), ownerOut: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, signin: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, signin: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -187,6 +189,10 @@ export function setLines(on: boolean) { LS.set(K.lines, on ? '1' : '0'); setView
 export function setTags(on: boolean) { LS.set(K.tags, on ? '1' : ''); setView({ tagsOn: on }) }
 /** New owner-out data (#200): flags and the filter follow, with nothing saved. */
 export function setOwnerOut(d: OwnerOutData | null) { set({ ownerOut: d, ...computeAll(state.plan.S, state.v, d) }) }
+/** New People & teams lists (#333): the team and My work filters follow, with nothing saved. */
+export function setWho(w: Who | null) { set({ who: w, ...computeAll(state.plan.S, state.v, state.ownerOut, undefined, false, w) }) }
+/** The filter's Show all: every part off, Close up empty steps kept. */
+export function clearFlt() { setFlt({ hide: [], compact: state.v.flt.compact }) }
 export function setFlt(flt: Flt) { if (state.cur) LS.set(K.flt(state.cur.id), JSON.stringify(flt)); setView({ flt }) }
 export function setGCol(gCol: string[]) { if (state.cur) LS.set(K.gcol(state.cur.id), JSON.stringify(gCol)); setView({ gCol }) }
 /** Expands in the Gantt only what hides these items there: their objectives and features, and a top section. */
@@ -201,9 +207,13 @@ function gColLoad(id: string): string[] {
 }
 export function setPrioRows(on: boolean) { if (state.cur) LS.set(K.rows(state.cur.id), on ? 'prio' : 'tree'); setView({ prioRows: on }) }
 export function dismissNote() { if (state.cur) LS.set(K.notex(state.cur.id), '1'); set({ noteX: true }) }
+const strs = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+const nums = (v: unknown) => Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
 function fltLoad(id: string): Flt {
   let v: Partial<Flt> | null = null; try { v = JSON.parse(LS.get(K.flt(id)) || 'null') as Partial<Flt> | null } catch { /* corrupt: defaults */ }
-  return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.owner === true ? { owner: true } : {}) };
+  return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.owner === true ? { owner: true } : {}),
+    ...strs(v?.owners).length ? { owners: strs(v?.owners) } : {}, ...nums(v?.teams).length ? { teams: nums(v?.teams) } : {},
+    ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {} };
 }
 
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
