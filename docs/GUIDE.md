@@ -116,6 +116,20 @@ unticked until you pick one. The summary says where things go, for example
 *Will add 12 tasks to 1.2 Source connectors. No objectives or features
 created.* One Undo takes the whole import back.
 
+**The map as a picture.** On the Dependency map, *More* > *Export map* has:
+- *Image (PNG)* saves `relyk-chains-<plan name>-map.png`: the whole map, not
+  just what's on screen, at twice the screen's sharpness, in the theme you're
+  using. *Image, light theme (PNG)* does the same in the light theme, for
+  slides and documents.
+- *PDF* opens the browser's print with only the map, in the light theme,
+  fitted to a landscape page under the plan name and status date. Pick *Save
+  as PDF* as the printer.
+
+Both show the map as you see it: collapsed rows stay collapsed, filters,
+lines and tags apply. A very large map is saved at a lower sharpness, and one
+too large for the browser to draw asks you to collapse rows, filter or zoom
+out first.
+
 **To Jira.** *More* > *Download for Jira (CSV)* saves
 `relyk-chains-<plan name>-jira.csv` for Jira's CSV importer. Rows come parents
 first. *Issue Id* numbers each row and *Parent* holds the parent's Issue Id:

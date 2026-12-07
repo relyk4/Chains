@@ -80,7 +80,7 @@ try {
 
   // More holds only this plan; app-scoped actions sit in Settings > Plans (decision 36)
   $('#more-btn').click(); await settle();
-  ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,json,csv,jira,arch', 'More holds only this plan: settings, duplicate, downloads, archive');
+  ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, downloads, map export, archive');
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
   $('#app-set').click(); await settle();
@@ -1005,6 +1005,20 @@ try {
     const cells = await grab('csv'), jc = await grab('jira');
     w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
     ok(/Downloaded relyk-chains-/.test($('#toast')?.textContent ?? '') && $('#toast').textContent.length < 60, 'a download confirms itself with a short toast naming the file');
+    // Map export (#334). jsdom has no layout or canvas, so the map gets a size and the canvas a stand-in; this checks
+    // the map becomes an SVG <foreignObject> image holding its rows and the PNG blob is saved. Real drawing is checked in Chromium.
+    {const g = $('#grid'), I = w.Image, gc = w.HTMLCanvasElement.prototype.getContext, tb = w.HTMLCanvasElement.prototype.toBlob, got = {};
+      Object.defineProperty(g, 'offsetWidth', {configurable: true, value: 1200}); Object.defineProperty(g, 'offsetHeight', {configurable: true, value: 800});
+      w.Image = class {set src(s) {got.src = s; setTimeout(() => this.onload())}};
+      w.HTMLCanvasElement.prototype.getContext = function () {return {scale() {}, drawImage() {}}};
+      w.HTMLCanvasElement.prototype.toBlob = function (cb, type) {got.size = [this.width, this.height]; cb(new w.Blob(['png'], {type}))};
+      w.URL.createObjectURL = b => {got.blob = b; return 'blob:smoke'}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
+      $('#more-btn').click(); await settle(); $('#more [data-m=pngl]').click(); await until(() => got.name, 'the map PNG download');
+      w.Image = I; w.HTMLCanvasElement.prototype.getContext = gc; w.HTMLCanvasElement.prototype.toBlob = tb; w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+      delete g.offsetWidth; delete g.offsetHeight;
+      const svg = decodeURIComponent(got.src.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));
+      ok(got.blob?.type === 'image/png' && /^relyk-chains-.+-map\.png$/.test(got.name) && got.size.join() === '2400,1600', 'Export map > Image saves the whole map as a PNG at 2× (' + got.name + ')');
+      ok(svg.includes('<foreignObject') && svg.includes('class="lr task') && /<symbol[^>]*id="i-/.test(svg), 'the map image is its rows, styles and icons in an SVG foreignObject')}
     $('#vw-btn').click(); await settle();
     ok(['exp', 'col', 'unnudge', 'vw-find'].every(id => $(`#vwl #${id} svg`)), 'every action in the View menu has an icon'); $('#vw-btn').click(); await settle();
     $('#add-btn').click(); await settle();
