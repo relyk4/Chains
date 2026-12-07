@@ -44,10 +44,10 @@ export const db = {
   exportAll: () => api('GET', '/api/export'),
 };
 
-/** A browser download of text, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
-export function download(name: string, text: string, type?: string) {
-  const body = /csv/.test(type || '') ? '\ufeff' + text : text;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click();
+/** A browser download of text or a blob, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
+export function download(name: string, text: string | Blob, type?: string) {
+  const body = typeof text === 'string' && /csv/.test(type || '') ? '\ufeff' + text : text;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(body instanceof Blob ? body : new Blob([body], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500);
   toast(`Downloaded ${name.length > 28 ? name.slice(0, 27) + '…' : name}`);
 }

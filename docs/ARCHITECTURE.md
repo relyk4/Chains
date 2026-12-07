@@ -861,6 +861,23 @@ selectors) and rewrites every reference to it.
   *Feature* field. Bar and marker drags (above) reuse the same spots and drop.
 - Objective and feature rows end in a "+" (`.lra`, `data-addto`) that adds a
   child via `addItem()`; hover/focus only with a mouse, always shown on touch.
+- **Export** (`state/mapExport.ts`, #334, decision 108): *More* > *Export map*
+  (on the map only). `mapSvg()` copies `#grid` as drawn (collapsed rows,
+  filters, lines and tags), undoes the sideways scroll (`hscroll.ts`'s inline
+  transforms), drops the link handles, and puts it with the page's CSS, the
+  theme's tokens (read with `data-theme=light` for the light export) and the
+  sprite symbols it uses into an SVG `<foreignObject>`, with the characters
+  XML forbids removed (`xmlSafe`, `model/export.ts`). That loads as a `data:`
+  image (never taints the canvas; CSP `img-src` allows `data:`). The PNG is
+  drawn at 2× or less within 16384px a side and 16.7M pixels; under 0.5× a
+  toast points to the PDF. *PDF* cuts the light image into landscape-page
+  slices (960×640 CSS px at 1×, fitted to the width down to 0.6×), each drawn
+  on its own canvas, so no canvas limit applies to the whole map:
+  `#print-map` holds a `.pm-page` per slice (plan name and status date, then
+  the slice) on `body`, and `html.pmap` plus a temporary
+  `@page{size:landscape}` show only it in print (`map.css`). `afterprint`,
+  `matchMedia('print')` turning off, or the next export removes all three,
+  so the app otherwise prints as before.
 
 #### Grid, Gantt, Releases
 

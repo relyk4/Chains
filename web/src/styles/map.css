@@ -347,6 +347,19 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 /* Multi-select (surfaces/Bulk.tsx): items picked for the bulk bar, in the accent so they read apart from the open item (--mark). */
 .lr.msel,.tll.msel,#gridv tr.msel>td{background:var(--accent-soft)}
 .b.msel,.mk.msel,.xk.msel,.tk.msel{outline:2px solid var(--accent);outline-offset:2px}
+/* Printing the map as a PDF (#334, state/mapExport.ts): while html.pmap is set, the page prints only the map's image
+   under the plan name and date, on paper in the light theme. Without it the app prints as before. */
+#print-map{display:none}
+@media print{
+  html.pmap{color-scheme:light}
+  /* !important: #root carries display:contents inline (index.html). */
+  html.pmap body>:not(#print-map){display:none!important}
+  html.pmap #print-map{display:block;color:var(--ink)}
+  html.pmap .pm-page{break-after:page}
+  html.pmap .pm-page:last-child{break-after:auto}
+  html.pmap .pm-page h1{margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
+  html.pmap .pm-page img{display:block;max-width:100%}
+}
 /* Baseline compare (#335): where a moved item was (a dashed ghost under it), its step change and New marks. Not hit
    targets: the drags and clicks find the item itself. */
 .bghost,.mghost{position:absolute;box-sizing:border-box;border:var(--cmp-ghost-bw) dashed var(--mute);background:color-mix(in srgb,var(--mute) var(--cmp-ghost-tint),transparent);pointer-events:none}
