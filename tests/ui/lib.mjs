@@ -69,8 +69,10 @@ export function fields(w) {
 // again" arming; nothing waits on them, since a check never needs the poll. settle() returns once nothing is pending
 // on any open page and the DOM has stopped changing for a few turns of the event loop. It leaves out the 900 ms
 // autosave debounce, so checks of the page don't each wait out a save; saved() waits for it and the save request too.
+// The limit is generous: on a starved CPU (load far above the core count) one request or render can take over 10 s,
+// while a page that never settles still fails, just later.
 
-const TRACKED_MS = 1000, AUTOSAVE_MS = 900, TIMEOUT = 10000;
+const TRACKED_MS = 1000, AUTOSAVE_MS = 900, TIMEOUT = 60000;
 const turn = () => new Promise(r => setImmediate(r));
 const live = new Set();
 
