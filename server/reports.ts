@@ -19,23 +19,34 @@ CREATE INDEX IF NOT EXISTS ix_reports_plan ON reports(plan_id, id);
 `;
 
 const RAG = ["red", "amber", "green"];
-const LIST = "SELECT id,ts,user,rag,since_vid,at_vid FROM reports";
+const LIST = "SELECT id,ts,user,rag,since_vid,at_vid,archived FROM reports";
+/** SQLite keeps archived as 0 or 1; the API says true or false. */
+const meta = (r: Dict) => ({ ...r, archived: !!r.archived });
 /** A saved report's data at most (its JSON, in bytes), and the reports a plan keeps: past that the oldest go. */
 const MAX_REPORT = 1024 * 1024, KEEP_REPORTS = 200;
 
-/** /api/plans/<pid>/reports[/<id>] once the plan is found; null for any other path. */
+/** /api/plans/<pid>/reports[/<id>]: list and save; read, archive or restore (PATCH {archived}) and delete one. Once the plan is found; null for any other path. */
 export function routeReports(method: string, rest: string[], pid: string, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (rest[0] !== "reports" || rest.length > 2) return null;
   if (!(me ? moduleOn(con, "reports") : !CFG.modules_off.has("reports"))) return err(404, "Unknown endpoint");
   if (rest.length === 2) {
-    if (method !== "GET") return null;
+    if (method !== "GET" && method !== "PATCH" && method !== "DELETE") return null;
     const r = con.query("SELECT * FROM reports WHERE plan_id=? AND id=?").get(pid, rest[1]!) as Dict | null;
     if (!r) return err(404, "Report not found");
-    const d: Dict = { ...r, data: loads(r.data as string) };
+    if (method === "DELETE") {
+      con.query("DELETE FROM reports WHERE id=?").run(r.id as number);
+      return [{ deleted: r.id }, 200];
+    }
+    if (method === "PATCH") {
+      if (typeof b.archived !== "boolean") return err(400, "archived must be true or false");
+      con.query("UPDATE reports SET archived=? WHERE id=?").run(b.archived ? 1 : 0, r.id as number);
+      return [meta(con.query(LIST + " WHERE id=?").get(r.id as number) as Dict), 200];
+    }
+    const d: Dict = { ...meta(r), data: loads(r.data as string) };
     delete d.plan_id;
     return [d, 200];
   }
-  if (method === "GET") return [con.query(LIST + " WHERE plan_id=? ORDER BY id DESC").all(pid), 200];
+  if (method === "GET") return [(con.query(LIST + " WHERE plan_id=? ORDER BY id DESC").all(pid) as Dict[]).map(meta), 200];
   if (method !== "POST") return null;
   if (!RAG.includes(b.rag as string)) return err(400, "rag must be red, amber or green");
   if (b.summary !== undefined && typeof b.summary !== "string") return err(400, "summary must be text");
@@ -52,5 +63,5 @@ export function routeReports(method: string, rest: string[], pid: string, b: Dic
   const id = con.query("INSERT INTO reports(plan_id,ts,user,rag,summary,since_vid,at_vid,data) VALUES(?,?,?,?,?,?,?,?)")
     .run(pid, ts, user, b.rag as string, head(strip(b.summary ?? ""), 5000), (b.since_vid as number | null | undefined) ?? null, at, blob).lastInsertRowid;
   con.query("DELETE FROM reports WHERE plan_id=? AND id NOT IN (SELECT id FROM reports WHERE plan_id=? ORDER BY id DESC LIMIT ?)").run(pid, pid, KEEP_REPORTS);
-  return [con.query(LIST + " WHERE id=?").get(id), 201];
+  return [meta(con.query(LIST + " WHERE id=?").get(id) as Dict), 201];
 }

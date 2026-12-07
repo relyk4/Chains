@@ -1,16 +1,16 @@
 /* ======================================================================= The logs (#355)
    The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the app bar with the title
-   and count (.dec-h); the list (.log-list) of filters and rows (.dec-row.log-row) beside the entry's panel (.log-pane);
+   and count (.log-h); the list (.log-list) of filters and rows (.log-row) beside the entry's panel (.log-pane);
    under 900px the panel replaces the list while one is open. With no entry at all the page shows one centered empty
-   state (.log-empty), Scrum poker's lobby pattern. The Status report's list reuses .dec-h, .dec-ul and .dec-row.
+   state (.log-empty), Scrum poker's lobby pattern. The Status report's list reuses .log-h, .log-ul and .log-row.
    Colour: a row's left edge and its chips say the status (Decided done green, Superseded muted) or the RAID type
    (--raid-*); an overdue date is .chip.late.bad. The sidebar rows reuse the Calendar's (.rail-cal). */
 .rail-dec{display:flex;flex-direction:column;margin-top:var(--s2)}
-.dec-h{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold);white-space:nowrap}
-.dec-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-h{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold);white-space:nowrap}
+.log-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* The page is one screen tall, so the list and the panel each scroll on their own. */
 .log{height:100vh;height:100dvh;overflow:hidden}
-.log-body{flex:1;display:grid;grid-template-columns:var(--dec-list) minmax(0,1fr);min-height:0;overflow:hidden}
+.log-body{flex:1;display:grid;grid-template-columns:var(--log-list) minmax(0,1fr);min-height:0;overflow:hidden}
 .log-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
 .log-filt{display:flex;flex-direction:column;gap:var(--s2)}
 .log-fsel{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
@@ -18,18 +18,18 @@
 .log-filt .ckf{display:flex;align-items:center;gap:var(--s2);margin-top:0;font-weight:var(--w-regular)}
 
 /* The rows: a card with its tone on the left edge. */
-.dec-ul{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
-.dec-row{display:flex;flex-direction:column;gap:var(--s2);width:100%;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.dec-row:hover{border-color:var(--hair)}
-.dec-row.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.log-row{--tone:var(--accent-line);box-shadow:inset var(--bar-w) 0 0 var(--tone);padding-left:calc(var(--s3) + var(--bar-w))}
-.log-row.on{box-shadow:inset var(--bar-w) 0 0 var(--tone),0 0 0 1px var(--accent)}
+.log-ul{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+.log-row{display:flex;flex-direction:column;gap:var(--s2);width:100%;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.log-row:hover{border-color:var(--hair)}
+.log-row.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.log-row[data-tone]{box-shadow:inset var(--bar-w) 0 0 var(--tone,var(--accent-line));padding-left:calc(var(--s3) + var(--bar-w))}
+.log-row[data-tone].on{box-shadow:inset var(--bar-w) 0 0 var(--tone,var(--accent-line)),0 0 0 1px var(--accent)}
 .log-row[data-tone=decided]{--tone:var(--ok)}
 .log-row[data-tone=superseded]{--tone:var(--line)}
 .log-row.arch{background:var(--pane);color:var(--mute)}
-.dec-rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
-.dec-rm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
-.dec-none{margin:var(--s4) var(--s2);color:var(--mute);font-size:var(--t-sm);text-wrap:pretty}
+.log-rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
+.log-rm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
+.log-none{margin:var(--s4) var(--s2);color:var(--mute);font-size:var(--t-sm);text-wrap:pretty}
 
 /* RAID types: the row edge, the chip and the pressed choice in the form. */
 [data-tone=risk]{--tone:var(--raid-risk);--tone-soft:var(--raid-risk-soft)}
@@ -53,14 +53,14 @@
 .log-nosel{display:flex;align-items:center;justify-content:center;max-width:none}
 .log-ph{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .log-archn{flex:1;display:inline-flex;align-items:center;gap:var(--s2);min-width:0;color:var(--mute);font-size:var(--t-sm)}
-.dec-back{display:none}
+.log-back{display:none}
 .log-form{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--s6)}
 .log-col{display:flex;flex-direction:column;min-width:0}
 .log-sec{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line)}
 .log-sh{margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold)}
 .log-sec>.field:first-of-type,.log-sec>.log-fld:first-of-type>.field{margin-top:var(--s3)}
 .log-fld .hint,.log-sec>.hint{margin:var(--s1) 0 0}
-.log-pane textarea{min-height:var(--dec-text-h)}
+.log-pane textarea{min-height:var(--log-text-h)}
 .log-pane .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2);flex-wrap:wrap}
 /* The status and type choices are coloured chips: the pressed one in its state's colour. */
 .log-seg>button[aria-pressed=true]{color:var(--tone,var(--accent));background:var(--tone-soft,var(--pick));box-shadow:inset 0 0 0 1px var(--tone,var(--pick-line))}
@@ -83,7 +83,7 @@
  .log-body{grid-template-columns:minmax(0,1fr)}
  .log-list{border-right:0}
  .log.has-sel .log-list,.log:not(.has-sel) .log-pane{display:none}
- .dec-back{display:inline-flex}
+ .log-back{display:inline-flex}
  .log-pane{padding-inline:var(--s4)}
- .log .appbar .bl,.log .dec-pn{display:none}
+ .log .appbar .bl,.log .log-pn{display:none}
 }

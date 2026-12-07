@@ -23,7 +23,7 @@ export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters,
   return <main className={'main log ' + id + (sel ? ' has-sel' : '')} id={id}>
     <header className="appbar">
       <AppBarStart />
-      <h2 className="dec-h" id={pre + '-h'}>{title}</h2><Count n={n} label={`${n} ${noun}`} /><span className="dec-pn muted">{plan}</span>
+      <h2 className="log-h" id={pre + '-h'}>{title}</h2><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted">{plan}</span>
       <span className="grow"></span>
       <SearchBox />
       <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button>
@@ -56,17 +56,17 @@ export function LogEmpty({ pre, icon, say, add }: { pre: string; icon: string; s
 export interface LogRow { id: string; name: string; tone: string; archived: boolean; meta: ReactNode }
 /** The list's rows, or why there are none. data: the data attribute each row carries its id in. */
 export function LogList({ pre, rows, sel, pick, none, data }: { pre: string; rows: LogRow[]; sel: string | null; pick: (id: string) => void; none: string; data: `data-${string}` }) {
-  if (!rows.length) return <p className="dec-none" id={pre + '-none'}>{none}</p>;
-  return <ul className="dec-ul" id={pre + '-ul'}>{rows.map(x => <li key={x.id}>
-    <button className={'dec-row log-row' + (x.id === sel ? ' on' : '') + (x.archived ? ' arch' : '')} data-tone={x.tone} {...{ [data]: x.id }}
+  if (!rows.length) return <p className="log-none" id={pre + '-none'}>{none}</p>;
+  return <ul className="log-ul" id={pre + '-ul'}>{rows.map(x => <li key={x.id}>
+    <button className={'log-row' + (x.id === sel ? ' on' : '') + (x.archived ? ' arch' : '')} data-tone={x.tone} {...{ [data]: x.id }}
       aria-current={x.id === sel ? 'true' : undefined} onClick={() => pick(x.id)}>
-      <span className="dec-rt">{x.name}</span>
-      <span className="dec-rm">{x.meta}{x.archived ? <i className="chip log-arch">Archived</i> : null}</span>
+      <span className="log-rt">{x.name}</span>
+      <span className="log-rm">{x.meta}{x.archived ? <i className="chip log-arch">Archived</i> : null}</span>
     </button></li>)}</ul>;
 }
 
 /** The panel when no entry is picked. */
-export const LogNoSel = ({ say }: { say: string }) => <section className="log-pane log-nosel"><p className="dec-none">{say}</p></section>;
+export const LogNoSel = ({ say }: { say: string }) => <section className="log-pane log-nosel"><p className="log-none">{say}</p></section>;
 
 /** An entry's panel: Back (narrow screens), Archive and Delete (asks to confirm; the toast has Undo), then its sections
  * in two columns where the panel is wide: main (what it is) and side (where it stands). */
@@ -75,7 +75,7 @@ export function LogDetails({ pre, name, noun, archived, back, archive, del, main
 }) {
   return <section className={'log-pane' + (archived ? ' arch' : '')} id={pre + '-pane'} aria-label={name}>
     <div className="log-ph">
-      <IconButton icon="chev-left" className="sm dec-back" id={pre + '-back'} label="Back to the list" onClick={back} />
+      <IconButton icon="chev-left" className="sm log-back" id={pre + '-back'} label="Back to the list" onClick={back} />
       {archived ? <span className="log-archn"><Ico n="archive" />{`This ${noun} is archived: it's out of search, flags and reports.`}</span> : <span className="grow"></span>}
       <button className="btn sm" id={pre + '-arch'} onClick={() => archive(!archived)}><Ico n="archive" />{archived ? 'Unarchive' : 'Archive'}</button>
       <Arm className="btn sm danger" id={pre + '-del'} icon="trash" tip={`Delete this ${noun}`} label="Delete" armed="Click again to delete" onFire={del} />

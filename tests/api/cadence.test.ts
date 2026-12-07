@@ -39,11 +39,24 @@ describe("CadenceTest", () => {
       expect(ours(await as(PAT, "GET", "/api/sprints"))).toEqual([["Sprint 40", "2031-12-15", "2031-12-26", true], ["Holiday sprint", "2031-12-29", "2032-01-09", false]]);
     },
 
+    async test_2a_a_label_leaves_a_sprint_on_the_cadence() {
+      const s40 = (await as(PAT, "GET", "/api/sprints")).sprints.find((s: Json) => s.name === "Sprint 40");
+      expect(await call(PAT, "PATCH", `/api/sprints/${s40.id}`, { label: 5, rev: s40.rev })).toEqual([400, { error: "label must be text or null" }]);
+      const s = await as(PAT, "PATCH", `/api/sprints/${s40.id}`, { label: "  Payments ", rev: s40.rev });
+      expect([s.name, s.label, s.repeats, s.rev]).toEqual(["Sprint 40", "Payments", true, s40.rev + 1]);
+      // A retro for the sprint is named, and shows its sprint, with the label.
+      const retro = await as(MO, "POST", "/api/retros", { sprint_id: s40.id });
+      expect([retro.name, retro.sprint]).toEqual(["Sprint 40 · Payments", "Sprint 40 · Payments"]);
+      await as(MO, "POST", `/api/retros/${retro.id}/finish`);
+    },
+
     async test_2b_a_change_keeps_deleted_sprints_gone_and_planned_sp() {
       const team = (await as(PAT, "GET", "/api/sprints")).team_id, put = async (b: Json) => { const r = await as(PAT, "PUT", "/api/sprints/cadence", { team_id: team, weeks: 2, first: "2031-12-15", first_n: 40, ahead: 3, rev, ...b }); rev = r.cadence.rev; return r };
       // only the name pattern: Sprint 40 is made again under the new name; the deleted Sprint 42 stays gone
       let r = await put({ pattern: "Sp {n}" });
       expect(ours(r)).toEqual([["Sp 40", "2031-12-15", "2031-12-26", true], ["Holiday sprint", "2031-12-29", "2032-01-09", false]]);
+      // the sprint made again keeps the label it had (#359)
+      expect(r.sprints.find((s: Json) => s.name === "Sp 40").label).toBe("Payments");
       // the PM sets planned SP in Sp 40: it is theirs now, and a change keeps it with its SP
       const s40 = r.sprints.find((s: Json) => s.name === "Sp 40"), row = (await as(PAT, "GET", `/api/capacity?sprint=${s40.id}`)).rows[0];
       // saving the same planned SP changes nothing, so the sprint stays on the cadence (#280)

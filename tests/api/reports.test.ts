@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { ADA, demoServer, inOrder, MO, plan, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
 
 const DATA = { report: { title: "Test plan", asof: "2030-01-10", finished: [{ id: "t1", name: "Task" }] }, since: null };
-const META = { id: expect.any(Number), ts: expect.any(Number), user: expect.any(String), rag: "amber", since_vid: null, at_vid: expect.any(Number) };
+const META = { id: expect.any(Number), ts: expect.any(Number), user: expect.any(String), rag: "amber", since_vid: null, at_vid: expect.any(Number), archived: false };
 
 describe("ReportsTest", () => {
   const { call, as } = demoServer();
@@ -50,6 +50,20 @@ describe("ReportsTest", () => {
       expect(await call(MO, "GET", "/api/plans/nope/reports")).toEqual([404, { error: "Plan not found" }]);
     },
 
+    async test_3a_archive_restore_and_delete() {
+      const url = `/api/plans/${pid}/reports`, m = await as(MO, "POST", url, { rag: "red", data: DATA });
+      expect(await as(MO, "PATCH", `${url}/${m.id}`, { archived: true })).toEqual({ ...m, archived: true });
+      expect((await as(MO, "GET", url)).find((r: Json) => r.id === m.id).archived).toBe(true);
+      expect((await as(MO, "GET", `${url}/${m.id}`)).archived).toBe(true);
+      expect(await as(MO, "PATCH", `${url}/${m.id}`, { archived: false })).toEqual(m);
+      expect(await call(MO, "PATCH", `${url}/${m.id}`, { archived: "yes" })).toEqual([400, { error: "archived must be true or false" }]);
+      expect(await as(MO, "DELETE", `${url}/${m.id}`)).toEqual({ deleted: m.id });
+      expect(await call(MO, "GET", `${url}/${m.id}`)).toEqual([404, { error: "Report not found" }]);
+      expect(await call(MO, "DELETE", `${url}/${m.id}`)).toEqual([404, { error: "Report not found" }]);
+      expect(await call(MO, "PATCH", `${url}/${rid}`.replace(pid, "nope"), { archived: true })).toEqual([404, { error: "Plan not found" }]);
+      expect((await as(MO, "GET", url)).some((r: Json) => r.id === rid)).toBe(true);
+    },
+
     async test_3b_a_plan_keeps_its_newest_200() {
       const q = await as(MO, "POST", "/api/plans", { name: "Busy", data: plan() }), url = `/api/plans/${q.id}/reports`;
       const ids: number[] = [];
@@ -65,6 +79,8 @@ describe("ReportsTest", () => {
         expect(await call(MO, "GET", `/api/plans/${pid}/reports`)).toEqual([404, { error: "Unknown endpoint" }]);
         expect(await call(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).toEqual([404, { error: "Unknown endpoint" }]);
         expect(await call(MO, "POST", `/api/plans/${pid}/reports`, { rag: "red", data: DATA })).toEqual([404, { error: "Unknown endpoint" }]);
+        expect(await call(MO, "DELETE", `/api/plans/${pid}/reports/${rid}`)).toEqual([404, { error: "Unknown endpoint" }]);
+        expect(await call(MO, "PATCH", `/api/plans/${pid}/reports/${rid}`, { archived: true })).toEqual([404, { error: "Unknown endpoint" }]);
       } finally { await as(ADA, "PATCH", "/api/modules/reports", { on: true }) }
       expect((await as(MO, "GET", `/api/plans/${pid}/reports/${rid}`)).data).toEqual(DATA);
     },

@@ -13,8 +13,8 @@ import { now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
-import { cardAct, colArg, COLS, DOTS, MAX_CARDS, fromRow, newId, taskNow, txt, type Board, type Carried, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
-import { sprintById } from "./sprints";
+import { cardAct, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
+import { sprintById, sprintTitle } from "./sprints";
 
 /** Seen in the last 20 seconds is here. */
 const HERE_S = 20;
@@ -45,7 +45,7 @@ const load = (con: Database, id: string) => {
 function store(con: Database, b: Board) {
   const data: Data = { by_name: b.by_name, cols: b.cols, hidden: b.hidden, revealed: b.revealed, ends: b.ends, cards: b.cards, carried: b.carried };
   b.rev++;
-  con.query("UPDATE retros SET name=?, finished=?, rev=?, data=? WHERE id=?").run(b.name, b.finished, b.rev, JSON.stringify(data), b.id);
+  con.query("UPDATE retros SET name=?, finished=?, archived=?, rev=?, data=? WHERE id=?").run(b.name, b.finished, b.archived, b.rev, JSON.stringify(data), b.id);
 }
 
 const seatsOf = (id: string) => {
@@ -71,13 +71,16 @@ const sees = (me: Person, team: number | null) => team === null || canSee(me, { 
 
 const teamName = (con: Database, id: number | null) =>
   id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
-const sprintName = (con: Database, id: number | null) => (id === null ? null : sprintById(con, id)?.name ?? null);
+const sprintName = (con: Database, id: number | null) => { const s = id === null ? null : sprintById(con, id); return s ? sprintTitle(s) : null };
 
 const taskJson = (con: Database, ref: TaskRef | null) => {
   if (!ref) return null;
   const it = taskNow(con, ref);
   return { plan: ref.plan, plan_name: ref.plan_name, item: ref.item, feature: ref.feature, gone: !it, status: it ? txt(it.status, 20) || "todo" : null };
 };
+
+const commentsJson = (c: Card, me: Person, fac: boolean) =>
+  (c.comments ?? []).map(x => ({ id: x.id, by_name: x.by_name, text: x.text, at: x.at, mine: x.by === me.id, can_delete: x.by === me.id || fac }));
 
 /** The board as `me` sees it: a hidden card (someone else's, before the reveal) is only where it is and its dots. */
 function view(con: Database, b: Board, me: Person, t: number): Dict {
@@ -87,13 +90,17 @@ function view(con: Database, b: Board, me: Person, t: number): Dict {
     id: b.id, name: b.name, rev: revOf(b), team_id: b.team_id, team: teamName(con, b.team_id), sprint_id: b.sprint_id, sprint: sprintName(con, b.sprint_id),
     created: b.created, finished: b.finished, facilitator: b.by_name, can_facilitate: fac, columns: b.cols, hidden: b.hidden, revealed: b.revealed,
     ends_in: b.ends === null ? null : Math.max(0, Math.round((b.ends - t) * 10) / 10), dots: DOTS,
-    dots_left: DOTS - b.cards.reduce((n, c) => n + c.votes.filter(v => v === me.id).length, 0),
+    dots_left: DOTS - used(b, me.id, false), downs: DOWNS, downs_left: DOWNS - used(b, me.id, true), archived: b.archived,
     here: present(b.id, t).length,
     people: present(b.id, t).sort((x, y) => x.name.localeCompare(y.name) || x.id - y.id).map(p => ({ id: p.id, name: p.name, me: p.id === me.id })),
     cards: b.cards.map(c => {
       const mine = c.by === me.id, shown = !hide || mine;
+      const downs = c.downs ?? [];
       return { id: c.id, col: c.col, text: shown ? c.text : null, by_name: shown ? c.by_name : null, mine, votes: c.votes.length,
-        voted: c.votes.filter(v => v === me.id).length, group: shown ? c.group : null, owner: shown ? c.owner : "", task: shown ? taskJson(con, c.task) : null };
+        voted: c.votes.filter(v => v === me.id).length, downs: downs.length, downed: downs.filter(v => v === me.id).length,
+        group: shown ? c.group : null, owner: shown ? c.owner : "", task: shown ? taskJson(con, c.task) : null,
+        // A hidden card's thread stays hidden with it: no words, no count.
+        comments: shown ? commentsJson(c, me, fac) : null };
     }),
     // Carried actions done on their plan since are left out; the rest stay until the board is finished.
     carried: b.carried.map(c => ({ ...c, task: taskJson(con, c.task) })).filter(c => c.task?.status !== "done"),
@@ -103,7 +110,7 @@ function view(con: Database, b: Board, me: Person, t: number): Dict {
 const summary = (con: Database, r: Row) => {
   const b = fromRow(r);
   return { id: b.id, name: b.name, team_id: b.team_id, team: teamName(con, b.team_id), sprint_id: b.sprint_id, sprint: sprintName(con, b.sprint_id),
-    created: b.created, finished: b.finished, cards: b.cards.length, actions: b.cards.filter(c => c.col === "actions").length };
+    created: b.created, finished: b.finished, archived: b.archived, cards: b.cards.length, actions: b.cards.filter(c => c.col === "actions").length };
 };
 function listJson(con: Database, me: Person, team: string | undefined, t: number) {
   // Boards of teams `me` can see, and boards with no team; ?team= (an id, or none) narrows it.
@@ -115,7 +122,8 @@ function listJson(con: Database, me: Person, team: string | undefined, t: number
   return {
     live: open.filter(r => present(r.id, t).length).length,
     boards: open.map(r => ({ ...summary(con, r), here: present(r.id, t).length })),
-    finished: rows("finished IS NOT NULL", "finished").map(r => summary(con, r)),
+    finished: rows("finished IS NOT NULL AND archived IS NULL", "finished").map(r => summary(con, r)),
+    archived: rows("archived IS NOT NULL", "archived").map(r => summary(con, r)),
   };
 }
 
@@ -135,7 +143,7 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
     if (!moduleOn(con, "calendar")) return err(400, "Sprints come from the Calendar, which is off; name the retro instead");
     const s = typeof b.sprint_id === "number" ? sprintById(con, b.sprint_id) : null;
     if (!s) return err(404, "Sprint not found");
-    sprint = s.id; team = s.team_id; name ||= s.name;
+    sprint = s.id; team = s.team_id; name ||= sprintTitle(s);
   } else if (b.team_id !== undefined) {
     if (b.team_id !== null && (typeof b.team_id !== "number" || !teamName(con, b.team_id))) return err(404, "Team not found");
     team = b.team_id;
@@ -176,12 +184,28 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     checkHere(bd.id, t);
     return [{ left: bd.id }, 200];
   }
+  const fac = bd.by === me.id || me.role === "admin";
+  // A finished board can be archived (and back) or deleted by its facilitator or an admin (#359).
+  if (act === "" && method === "DELETE") {
+    if (!fac) return err(403, "Only the facilitator or an admin can delete a retro");
+    if (bd.finished === null) return err(409, "Finish the retro before deleting it");
+    con.query("DELETE FROM retros WHERE id=?").run(bd.id);
+    here.delete(bd.id);
+    return [{ deleted: bd.id }, 200];
+  }
+  if (act === "archive" && method === "POST") {
+    if (!fac) return err(403, "Only the facilitator or an admin can archive a retro");
+    if (bd.finished === null) return err(409, "Finish the retro before archiving it");
+    if (typeof b.on !== "boolean") return err(400, "on must be true or false");
+    bd.archived = b.on ? t : null;
+    store(con, bd);
+    return [view(con, bd, me, t), 200];
+  }
   if (bd.finished !== null) return method === "GET" ? err(404, "Unknown endpoint") : err(409, READ_ONLY);
   touch(bd, me, t);
-  const fac = bd.by === me.id || me.role === "admin";
   const done = (): Reply => { store(con, bd); return [view(con, bd, me, t), 200] };
   if (act === "cards" && method === "POST") {
-    const bad = colArg(b.col);
+    const bad = colArg(bd, b.col);
     if (bad) return bad;
     const text = txt(b.text, 500);
     if (!text) return err(400, "A card needs some words");
@@ -193,14 +217,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     const bad = cardAct(con, user, bd, me, method, p.slice(3), b);
     return bad ?? done();
   }
-  if (p[2] === "columns" && p.length === 4 && method === "PUT") {
-    const col = bd.cols.find(x => x.id === p[3]);
-    if (!col) return err(404, "Column not found");
-    const name = txt(b.name, 60);
-    if (!name) return err(400, "Name the column");
-    col.name = name;
-    return done();
-  }
+  if (p[2] === "columns" && p.length <= 4) return columnAct(con, bd, fac, method, p[3], b) ?? done();
   if (method !== "POST") return err(404, "Unknown endpoint");
   if (!["reveal", "options", "finish"].includes(act)) return err(404, "Unknown endpoint");
   if (!fac) return err(403, "Only the facilitator can do that");

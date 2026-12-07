@@ -1975,7 +1975,7 @@ try {
     $('#dec-st [data-st=decided]').click(); await settle();
     $('#dec-link').click(); await settle(); $('#dec-links button[data-dlink]').click(); await settle(); await saved();
     const dec = (await mplan()).data.decisions?.[0];
-    ok(dec?.title === 'Use the vendor feed' && dec.why === 'Cheaper than a bespoke extract' && dec.status === 'decided' && dec.items.length === 1 && $$('#dec-ul .dec-row').length === n0 + 1, 'New decision adds one; its title, reason, status and linked item save with the plan');
+    ok(dec?.title === 'Use the vendor feed' && dec.why === 'Cheaper than a bespoke extract' && dec.status === 'decided' && dec.items.length === 1 && $$('#dec-ul .log-row').length === n0 + 1, 'New decision adds one; its title, reason, status and linked item save with the plan');
     d.activeElement.blur(); press('z', d.body, {ctrlKey: true}); await settle();
     ok(!$('#dec-links .irow') && $('#dec-title').value === 'Use the vendor feed', 'Undo takes back the link and keeps the decision');
     $('#dec-links button[data-dlink]').click(); await settle(); await saved();
@@ -2040,6 +2040,10 @@ try {
     ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');
     $('#rpt-ul [data-rpt]').click(); await until(() => $('#rpt-saved-by'), 'the saved report again');
     ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes');
+    $('#rpt-arch').click(); await until(() => $('#rpt-arch-t'), 'the archived toggle');
+    ok(!$('#rpt-ul') && $('#rpt-saved-by').textContent.includes('Archived'), 'Archive moves the report out of the current list (#356)');
+    $('#rpt-del').click(); await settle(); $('#rpt-del').click(); await until(() => $('#rpt-save'), 'the new report after Delete');
+    ok(!$('#rpt-arch-t') && !$('[data-rpt]'), 'Delete, clicked twice, removes the report');
     $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
     ok(!$('#rpt') && $('#views'), 'picking the plan in the sidebar leaves the report')}
 

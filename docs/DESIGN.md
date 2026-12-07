@@ -77,6 +77,7 @@ them.
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
 | Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the lobby and round column, `--pk-lobby-gap` its gap and padding, `--pk-tile` / `--pk-tile-h` a session tile's least width and height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
+| Retrospectives | `--rt-col-w` a column's least width, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1 | #359 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
@@ -581,11 +582,11 @@ count in `meta`.
 ### Log layout `.log` (`logs.css`, #355)
 The Decision log and Risks & issues share one layout, built from
 `surfaces/logparts.tsx` so they can't drift apart; a new log uses it too.
-`LogPage`: the app bar with the title (`.dec-h`), a `Count`, Quick find and the
-primary *New …*; the list column (`.log-list`, `--dec-list` wide, on
+`LogPage`: the app bar with the title (`.log-h`), a `Count`, Quick find and the
+primary *New …*; the list column (`.log-list`, `--log-list` wide, on
 `--chrome`) with search, the log's own `Select` filters and *Show archived*;
 the panel (`.log-pane`) beside it. Under 900px the panel replaces the list,
-with Back. `LogList` rows are `.dec-row` cards with the tone on the left edge
+with Back. `LogList` rows are `.log-row` cards with the tone on the left edge
 (`data-tone`: a status or RAID type) and chips under the title.
 `LogDetails`: Back, the archived note, *Archive* and an `Arm` Delete (its toast
 has Undo), then `LogSection`s (a bold heading over a hairline) in two columns

@@ -47,7 +47,7 @@ Jira. The [README](../README.md) has the short tour.
   and *Unarchive* brings it back. *Delete* asks for a second click, and the
   message after it has *Undo*.
 - **Status report**: under Risks & issues in the sidebar, a one-page report of
-  the plan to send to leadership. *Since* picks the version to compare with: by
+  the plan to send to leadership. *Compare with* picks the version to compare with: by
   default the version saved with the last report (History lists it as
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
@@ -55,8 +55,11 @@ Jira. The [README](../README.md) has the short tour.
   milestones and externals that are late or at risk (the map's Late and At
   risk flags), and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
-  write a summary and *Save report*: saved reports are listed on the left and
-  open read-only, exactly as they were saved, however the plan changes later.
+  write a summary and *Save report*; the preview on the right follows as you
+  type. Saved reports are listed under the form and open read-only, exactly as
+  they were saved, however the plan changes later. An open saved report can be
+  *Archive*d, which moves it into the folded *Archived* group (*Restore* brings
+  it back), or deleted with *Delete*, clicked twice to confirm.
   *Print or save as PDF* uses the browser's print and prints only the report.
   Saved reports are kept on the server with the plan (they are in the daily
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
