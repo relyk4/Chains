@@ -8,7 +8,7 @@ import type { Plan, Raid, RaidType } from '../model/types';
 import { cell } from './cell';
 import { useStore } from './hooks';
 import { usePlanModOn } from './planModules';
-import { mutate, setView, soft, store, toast } from './store';
+import { mutate, onThisPlan, setView, soft, store, toast } from './store';
 
 /** Is Risks & issues on? */
 export const useRaidOn = () => usePlanModOn('raid');
@@ -45,14 +45,14 @@ export function deleteRaid(id: string) {
   if (!was) return;
   mutate(S => { const rest = (S.raid ?? []).filter(r => r.id !== id); if (rest.length) S.raid = rest; else delete S.raid });
   if (store.get().v.selRaid === id) setView({ selRaid: null });
-  toast(`Deleted ${was.title.trim() || 'the entry'}`, { label: 'Undo', run: () => {
+  toast(`Deleted ${was.title.trim() || 'the entry'}`, { label: 'Undo', run: onThisPlan(() => {
     mutate(S => {
       if (find(S, id)) return;
       const xs = S.raid ??= [], has = new Set(S.items.map(t => t.id));
       xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
     });
     showRaid(id);
-  } });
+  }) });
 }
 
 const NONE: ReadonlyMap<string, RaidFlagInfo> = new Map();

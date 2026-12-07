@@ -32,15 +32,15 @@
 .log-none{margin:var(--s4) var(--s2);color:var(--mute);font-size:var(--t-sm);text-wrap:pretty}
 
 /* RAID types: the row edge, the chip and the pressed choice in the form. */
-[data-tone=risk]{--tone:var(--raid-risk);--tone-soft:var(--raid-risk-soft)}
-[data-tone=issue]{--tone:var(--raid-issue);--tone-soft:var(--raid-issue-soft)}
-[data-tone=assumption]{--tone:var(--raid-asm);--tone-soft:var(--raid-asm-soft)}
-[data-tone=dependency]{--tone:var(--raid-dep);--tone-soft:var(--raid-dep-soft)}
-.chip.raid-ty{border-color:var(--tone);background:var(--tone-soft);color:var(--tone);font-size:var(--t-sm)}
-.chip.dec-st,.chip.raid-st{font-size:var(--t-sm);font-style:normal}
-.chip.dec-st.decided{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
-.chip.dec-st.superseded,.chip.raid-st.closed,.chip.log-arch{color:var(--mute);border-color:var(--line)}
-.chip.dec-st.superseded{text-decoration:line-through}
+[data-tone=risk]{--tone:var(--raid-risk);--tone-ink:var(--raid-risk-ink);--tone-soft:var(--raid-risk-soft)}
+[data-tone=issue]{--tone:var(--raid-issue);--tone-ink:var(--raid-issue-ink);--tone-soft:var(--raid-issue-soft)}
+[data-tone=assumption]{--tone:var(--raid-asm);--tone-ink:var(--raid-asm-ink);--tone-soft:var(--raid-asm-soft)}
+[data-tone=dependency]{--tone:var(--raid-dep);--tone-ink:var(--raid-dep-ink);--tone-soft:var(--raid-dep-soft)}
+.chip.raid-ty{border-color:var(--tone);background:var(--tone-soft);color:var(--tone-ink);font-size:var(--t-sm)}
+.chip.log-st,.chip.raid-st{font-size:var(--t-sm);font-style:normal}
+.chip.log-st.decided{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.chip.log-st.superseded,.chip.raid-st.closed,.chip.log-arch{color:var(--mute);border-color:var(--line)}
+.chip.log-st.superseded{text-decoration:line-through}
 .chip.log-arch{background:var(--pane);font-size:var(--t-sm)}
 
 /* The first-run state, centered in the page both ways. */
@@ -63,14 +63,16 @@
 .log-pane textarea{min-height:var(--log-text-h)}
 .log-pane .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2);flex-wrap:wrap}
 /* The status and type choices are coloured chips: the pressed one in its state's colour. */
-.log-seg>button[aria-pressed=true]{color:var(--tone,var(--accent));background:var(--tone-soft,var(--pick));box-shadow:inset 0 0 0 1px var(--tone,var(--pick-line))}
+.log-seg>button[aria-pressed=true]{color:var(--tone-ink,var(--tone,var(--accent)));background:var(--tone-soft,var(--pick));box-shadow:inset 0 0 0 1px var(--tone,var(--pick-line))}
 .log-seg>button[data-st=decided]{--tone:var(--ok);--tone-soft:var(--ok-soft)}
 .log-seg>button:is([data-st=superseded],[data-st=closed]){--tone:var(--mute);--tone-soft:var(--pane)}
-.log-seg>button[data-rt=risk]{--tone:var(--raid-risk);--tone-soft:var(--raid-risk-soft)}
-.log-seg>button[data-rt=issue]{--tone:var(--raid-issue);--tone-soft:var(--raid-issue-soft)}
-.log-seg>button[data-rt=assumption]{--tone:var(--raid-asm);--tone-soft:var(--raid-asm-soft)}
-.log-seg>button[data-rt=dependency]{--tone:var(--raid-dep);--tone-soft:var(--raid-dep-soft)}
+.log-seg>button[data-rt=risk]{--tone:var(--raid-risk);--tone-ink:var(--raid-risk-ink);--tone-soft:var(--raid-risk-soft)}
+.log-seg>button[data-rt=issue]{--tone:var(--raid-issue);--tone-ink:var(--raid-issue-ink);--tone-soft:var(--raid-issue-soft)}
+.log-seg>button[data-rt=assumption]{--tone:var(--raid-asm);--tone-ink:var(--raid-asm-ink);--tone-soft:var(--raid-asm-soft)}
+.log-seg>button[data-rt=dependency]{--tone:var(--raid-dep);--tone-ink:var(--raid-dep-ink);--tone-soft:var(--raid-dep-soft)}
 @container (min-width:720px){.log-form{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+/* A column too narrow for two fields side by side stacks them (the side column at 720–860px). */
+@container (min-width:720px) and (max-width:860px){.log-form .two{grid-template-columns:minmax(0,1fr)}}
 
 .ilinks .ilist,.ilinks .pickw{margin-top:var(--s2)}
 .log-sec .ilinks{margin-top:var(--s3)}

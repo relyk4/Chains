@@ -3,7 +3,7 @@
 // renderRailRels and wiring.js's rail and account handlers.
 import { withKey } from '../state/shortcuts';
 import { useState, type ReactNode } from 'react';
-import { blank } from '../model/core';
+import { blank, live } from '../model/core';
 import { openRel } from '../state/actions';
 import type { PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -33,7 +33,7 @@ function CalendarEntry() {
 }
 /** The open plan's Decision log (#330), under its releases, while the module is on. */
 function DecisionsEntry() {
-  const on = useDecOn(), cur = useStore(s => s.cur) !== null, n = useStore(s => s.plan.S.decisions?.length ?? 0), open = useStore(s => s.v.decisions), setOn = useSettingsRoute() !== null;
+  const on = useDecOn(), cur = useStore(s => s.cur) !== null, decs = useStore(s => s.plan.S.decisions), n = live(decs).length, open = useStore(s => s.v.decisions), setOn = useSettingsRoute() !== null;
   return on && cur ? <nav className="rail-dec" aria-label="Decision log"><Tip tip="What was decided in this plan, by whom and why" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="dec-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showDecisions() }}>
       <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n ? <Count n={n} label={n === 1 ? '1 decision' : `${n} decisions`} /> : null}</span></button></Tip></nav> : null;
@@ -47,7 +47,7 @@ function ReportEntry() {
 }
 /** The open plan's Risks & issues log (#328), under the Decision log, while the module is on; the count is its open entries. */
 function RaidEntry() {
-  const on = useRaidOn(), cur = useStore(s => s.cur) !== null, n = useStore(s => s.plan.S.raid)?.filter(r => r.status === 'open').length ?? 0, open = useStore(s => s.v.raid), setOn = useSettingsRoute() !== null;
+  const on = useRaidOn(), cur = useStore(s => s.cur) !== null, n = live(useStore(s => s.plan.S.raid)).filter(r => r.status === 'open').length, open = useStore(s => s.v.raid), setOn = useSettingsRoute() !== null;
   return on && cur ? <nav className="rail-dec" aria-label="Risks and issues"><Tip tip="This plan's risks, assumptions, issues and dependencies" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="raid-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showRaid() }}>
       <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n ? <Count n={n} label={`${n} open`} /> : null}</span></button></Tip></nav> : null;

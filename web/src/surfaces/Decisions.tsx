@@ -32,7 +32,7 @@ export function Decisions() {
 }
 
 function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
-  const all = S.decisions ?? [], others = all.filter(x => x.id !== d.id), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
+  const all = S.decisions ?? [], others = all.filter(x => x.id !== d.id && (!x.archived || x.id === d.supersededBy)), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
   const goDec = (id: string) => setView({ selDec: id });
   return <LogDetails pre="dec" name={decName(d)} noun="decision" archived={!!d.archived} back={() => setView({ selDec: null })}
     archive={on => archiveDecision(d.id, on)} del={() => deleteDecision(d.id)}

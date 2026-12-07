@@ -4,7 +4,7 @@
 import { today } from '../../../shared/dates';
 import { nid } from '../model/core';
 import type { DecStatus, Plan } from '../model/types';
-import { mutate, setView, soft, store, toast } from './store';
+import { mutate, onThisPlan, setView, soft, store, toast } from './store';
 import { usePlanModOn } from './planModules';
 
 /** Is the Decision log on? */
@@ -54,7 +54,7 @@ export function deleteDecision(id: string) {
     if (rest.length) S.decisions = rest; else delete S.decisions;
   });
   if (store.get().v.selDec === id) setView({ selDec: null });
-  toast(`Deleted ${was.title.trim() || 'the decision'}`, { label: 'Undo', run: () => {
+  toast(`Deleted ${was.title.trim() || 'the decision'}`, { label: 'Undo', run: onThisPlan(() => {
     mutate(S => {
       if (find(S, id)) return;
       const xs = S.decisions ??= [], has = new Set(S.items.map(t => t.id));
@@ -62,5 +62,5 @@ export function deleteDecision(id: string) {
       for (const d of xs) if (replaced.includes(d.id) && d.status === 'superseded' && !d.supersededBy) d.supersededBy = id;
     });
     showDecisions(id);
-  } });
+  }) });
 }

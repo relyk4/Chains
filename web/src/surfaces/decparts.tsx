@@ -7,7 +7,7 @@ import { Ico } from '../ui/Icon';
 
 export const decName = (d: Decision) => d.title.trim() || 'Untitled decision';
 /** The status as a chip: Decided in the done colour, Superseded quiet. */
-export const DecChip = ({ st }: { st: DecStatus }) => <i className={'chip dec-st ' + st}>{DST[st]}</i>;
+export const DecChip = ({ st }: { st: DecStatus }) => <i className={'chip log-st ' + st}>{DST[st]}</i>;
 
 /** The item editor's Decisions section: the decisions linked to the item, each opening in the log, and New decision. */
 export function ItemDecisions({ ds, id }: { ds: Decision[]; id: string }) {

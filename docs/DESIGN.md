@@ -595,8 +595,9 @@ when the panel is 720px or wider (a container query), else one. Fields carry a
 `LogEmpty`, while the log has no entry: an icon in an accent disc, one sentence
 and the primary *New …*, centered both ways like Scrum poker's empty lobby.
 Colour: Decided `--ok`, Superseded and Closed `--mute`, RAID types
-`--raid-risk` amber, `--raid-issue` ruby, `--raid-asm` cyan, `--raid-dep`
-violet (each with `-soft`), overdue `.chip.late.bad`.
+`--raid-risk` amber, `--raid-issue` plum, `--raid-asm` teal, `--raid-dep`
+blue (each with `-ink` for text, step 12 in light where step 11 is under 4.5:1, and
+`-soft`), overdue `.chip.late.bad`. A status chip is `.chip.log-st`.
 
 ### Check row `.fo` / `.pk`
 A checkbox whose whole row is its label, from `<CheckRow cls inner>` in

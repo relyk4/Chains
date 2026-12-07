@@ -101,11 +101,14 @@
  /* The logs (Decision log #330, Risks & issues #328, one layout #355; the Status report's list too): the list's width, a
     text box's least height, the details panel's most width, a list filter's least width, and the empty state's icon and column. */
  --log-list:320px;--log-text-h:96px;--log-pane:1040px;--log-filt:140px;--log-empty-i:40px;--log-empty-w:440px;
- /* A RAID entry's type (#355): its row edge, chip and pressed choice. Each is a Radix step 11 ink on its step 3 ground,
-    both light-dark() through radix.css. Risk amber, Issue ruby, Assumption cyan, Dependency violet: none is --late's
-    brown-orange or --red, so an overdue or blocked flag still stands apart. */
- --raid-risk:var(--amber-11);--raid-risk-soft:var(--amber-3);--raid-issue:var(--ruby-11);--raid-issue-soft:var(--ruby-3);
- --raid-asm:var(--cyan-11);--raid-asm-soft:var(--cyan-3);--raid-dep:var(--violet-11);--raid-dep-soft:var(--violet-3);
+ /* A RAID entry's type (#355): the row edge and chip border (--raid-*, step 11, 3:1 or more on the page), the chip's and
+    pressed choice's text (-ink, 4.5:1 or more on -soft and the page: step 12 in light where step 11 falls short) and
+    ground (-soft, step 3). Risk amber, Issue plum, Assumption teal, Dependency blue: none is --late's brown-orange or
+    --red, so an overdue or blocked flag still stands apart. Ratios in PR #366. */
+ --raid-risk:var(--amber-11);--raid-risk-ink:light-dark(var(--amber-12),var(--amber-11));--raid-risk-soft:var(--amber-3);
+ --raid-issue:var(--plum-11);--raid-issue-ink:var(--plum-11);--raid-issue-soft:var(--plum-3);
+ --raid-asm:var(--teal-11);--raid-asm-ink:light-dark(var(--teal-12),var(--teal-11));--raid-asm-soft:var(--teal-3);
+ --raid-dep:var(--blue-11);--raid-dep-ink:light-dark(var(--blue-12),var(--blue-11));--raid-dep-soft:var(--blue-3);
  /* The Status report (#332, #356): the page's width, the progress bar's height, the form column's width and the RAG banner's edge. */
  --rpt-doc:820px;--rpt-bar-h:8px;--rpt-side:360px;--rpt-rag-w:4px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
