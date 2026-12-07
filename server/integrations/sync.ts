@@ -53,8 +53,7 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
       const cfg = intCfg(r);
       cfg._deadline = now() + CFG.pull_timeout;
       try {
-        recs = await p.pull(cfg, scope);
-        warn = Array.isArray(cfg._warnings) ? cfg._warnings : [];
+        ({ records: recs, warnings: warn = [] } = await p.pull(cfg, scope));
       } catch (e) {
         if (e instanceof IntError) err = e.message;
         else { // a malformed reply: cache a plain message, log only its type

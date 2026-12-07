@@ -194,10 +194,8 @@ export const Jira: Provider = {
 
   async pull(cfg, scope) {
     const [q0, keys] = jql(cfg, scope);
-    // Warnings reach intPull through the call's own cfg, like _deadline; it stores them with the pull.
-    const maps = fieldMapOf(cfg), warn: string[] = [], ids = await jiraFields(cfg, maps, false, warn);
+    const maps = fieldMapOf(cfg), warnings: string[] = [], ids = await jiraFields(cfg, maps, false, warnings);
     const mapped = maps.flatMap(m => { const f = ids.get(m.name); return f ? [[m, f.id] as [FieldMapRow, string]] : [] });
-    cfg._warnings = warn;
     const fields = [...new Set(["summary", "description", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
       "fixVersions", "resolutiondate", ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
       ...mapped.map(([, id]) => id)])];
@@ -225,9 +223,10 @@ export const Jira: Provider = {
     }
     const b = base(cfg);
     // Only issues from allowed projects, whatever the search returned.
-    return issues.slice(0, INT_MAX)
+    const records = issues.slice(0, INT_MAX)
       .filter(i => isDict(i) && typeof get(i, "key") === "string" && keys.has((i.key as string).split("-")[0]!.toUpperCase()))
       .map(i => norm(cfg, b, i, mapped));
+    return { records, warnings };
   },
 
   /** Apply one item's changes. Returns [(field, ok, error)]. */

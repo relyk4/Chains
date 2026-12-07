@@ -2,6 +2,7 @@
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
 import { hasPs, nid, okUrl, tkUrl } from './core';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
+import { shortHash } from '../../../shared/hash';
 import { buildImport, IFIELDS, impApply, type FieldMap, type ImportSrc, type Matched } from './import';
 import type { CField, CFieldType, CValue, Item, Plan } from './types';
 
@@ -54,7 +55,8 @@ function syncFields(P: Plan, st: SyncState & { records: SyncRec[] }, say: string
   if (P.sync && JSON.stringify(P.sync.fields ?? {}) !== JSON.stringify(ids)) { if (Object.keys(ids).length) P.sync.fields = ids; else delete P.sync.fields }
   return out;
 }
-const same = (a: CValue | undefined, b: CValue | undefined) => String(a ?? '') === String(b ?? '');
+/** A value's hash for it.synced; undefined for blank, which is stored as nothing. */
+const hv = (v: CValue | undefined) => v === undefined || v === '' ? undefined : shortHash(String(v));
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
  * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`. */
@@ -67,13 +69,13 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   const follow = (e: Item, r: SyncRec) => {
     const w = was.get(e.id), base = e.synced ?? {}, next: NonNullable<Item['synced']> = {}, d = r.notes ?? '';
     if (w) { e.notes = w.notes; if (w.custom) e.custom = w.custom; else delete e.custom }
-    if (!e.notes.trim() || e.notes === (base.notes ?? '')) e.notes = d;
-    else if (d !== (base.notes ?? '') && d !== e.notes) desc.push(r.key);
-    if (d) next.notes = d;
+    if (!e.notes.trim() || hv(e.notes) === base.notes) e.notes = d;
+    else if (hv(d) !== base.notes && d !== e.notes) desc.push(r.key);
+    if (d) next.notes = hv(d);
     for (const [m, f] of mapped) {
-      const v = cfParse(f, r.custom?.[m.name]), jv = v === null ? '' : v, loc = e.custom?.[f.id], b = base.custom?.[f.id];
-      if (same(loc, b)) setCustom(e, f.id, jv); else if (!same(jv, b) && !same(jv, loc)) kept.push(`${f.name} on ${r.key}`);
-      if (jv !== '') (next.custom ??= {})[f.id] = jv;
+      const v = cfParse(f, r.custom?.[m.name]), jv = v === null ? '' : v, loc = e.custom?.[f.id], b = base.custom?.[f.id], h = hv(jv);
+      if (hv(loc) === b) setCustom(e, f.id, jv); else if (h !== b && String(jv) !== String(loc ?? '')) kept.push(`${f.name} on ${r.key}`);
+      if (h) (next.custom ??= {})[f.id] = h;
     }
     if (next.notes !== undefined || next.custom) e.synced = next; else delete e.synced;
   };

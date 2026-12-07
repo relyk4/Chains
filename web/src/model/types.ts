@@ -34,9 +34,10 @@ export interface Item {
   pi?: string; sprint?: string;
   /** Custom field values (#360) by the plan field's id: text, a number or a YYYY-MM-DD date; absent when none is set. */
   custom?: Record<string, CValue>;
-  /** What the last live sync pulled (#360): the description and mapped values (by field id). A local value that still
-   * equals it follows the tracker; one that differs is a local edit and is kept. Absent: nothing pulled yet. */
-  synced?: { notes?: string; custom?: Record<string, CValue> };
+  /** Hashes (shared/hash.ts) of what the last live sync pulled (#360): the description and mapped values by field id.
+   * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
+   * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
+  synced?: { notes?: string; custom?: Record<string, string> };
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';

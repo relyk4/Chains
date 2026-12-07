@@ -77,7 +77,7 @@ export const GitHub: Provider = {
         }
       }
     }
-    return [...recs.values()];
+    return { records: [...recs.values()] };
   },
 
   async push(cfg, ch) {

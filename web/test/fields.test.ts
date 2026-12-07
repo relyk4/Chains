@@ -6,6 +6,7 @@ import { csv, jiraCsv } from '../src/model/export';
 import { buildImport, guessMap, impApply, parseCSV } from '../src/model/import';
 import { syncApply, syncPending, type SyncField, type SyncRec } from '../src/model/sync';
 import type { Plan, ViewCtx } from '../src/model/types';
+import { shortHash } from '../../shared/hash';
 
 const VC: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'grid', relHide: null, relPage: null };
 const FIELDS = [{ id: 'ac', name: 'Acceptance criteria', type: 'text' }, { id: 'pts', name: 'Points', type: 'number' },
@@ -68,7 +69,7 @@ describe('live sync', () => {
     const S = norm({ title: 'P', sync: { int: 'jira', scope: 'x' }, items: items() })!;
     syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A1' }, 'D1')] });
     const ac = S.fields!.find(f => f.name === 'Acceptance criteria')!;
-    expect([task(S).notes, task(S).synced]).toEqual(['D1', { notes: 'D1', custom: { [ac.id]: 'A1' } }]);
+    expect([task(S).notes, task(S).synced]).toEqual(['D1', { notes: shortHash('D1'), custom: { [ac.id]: shortHash('A1') } }]);
     // Untouched: both follow Jira.
     let x = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A2' }, 'D2')] });
     expect([task(S).notes, task(S).custom![ac.id], x.say]).toEqual(['D2', 'A2', []]);
@@ -80,7 +81,7 @@ describe('live sync', () => {
     // Emptied notes take the description again.
     task(S).notes = ''; syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
     expect(task(S).notes).toBe('D3');
-    expect(norm(JSON.parse(JSON.stringify(S)))!.items.find(i => i.id === 't')!.synced).toEqual({ notes: 'D3', custom: { [ac.id]: 'A3' } });
+    expect(norm(JSON.parse(JSON.stringify(S)))!.items.find(i => i.id === 't')!.synced).toEqual({ notes: shortHash('D3'), custom: { [ac.id]: shortHash('A3') } });
   });
   test('notes written before the first pull are kept', () => {
     const S = norm({ title: 'P', items: items() })!; task(S).notes = 'Planning notes';
