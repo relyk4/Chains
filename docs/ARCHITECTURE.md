@@ -954,13 +954,16 @@ selectors) and rewrites every reference to it.
 - `comparePlans(base, now)` is pure: it runs `planCalc()` on both plans
   (steps are computed, never stored) and returns `items` (one `ItemDiff` per
   added, removed or changed item: `step {from, to, delta}` with `delta > 0`
-  later, changed `dates`, `owner`, `status`, `linksAdded`/`linksRemoved`),
-  `byId`, `spans` (each baseline item's dated span, for the Gantt) and
+  later, changed `dates`, `owner`, `status`, `parent`, `itemType`,
+  `linksAdded`/`linksRemoved`),
+  `byId`, `spans` (the baseline span of each item whose dates moved, for the
+  Gantt) and
   `totals`. Items match by id. The Status report (#332) reuses it.
 - `state/baseline.ts` keeps the picked version (History > *Versions* >
   *Compare*) under `planner.base.<plan id>`, fetches it when the plan opens,
   and recomputes `compared` (a `cell`) after every plan change, so every view
-  reads one comparison.
+  reads one comparison. It recomputes only when `planCalc()` ran (`C.step` is
+  new), skips a result equal to the last, and forgets the pick only on a 404.
 - Drawing: the map's `cmpLayer()` (`surfaces/mapCompare.tsx`) adds ghosts,
   step badges and *New* marks in `layoutMap()`, on top of the stage, so link
   routing's memo (`pre.key`) is untouched; the Gantt (`Timeline` with `full`)

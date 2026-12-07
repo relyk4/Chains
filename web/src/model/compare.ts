@@ -5,7 +5,8 @@
 // - items: one ItemDiff per item that was added, removed or changed, in the plan's order now, then the removed ones in
 //   the baseline's order. Items that didn't change aren't listed.
 // - byId: the same diffs by item id.
-// - spans: every baseline item's dated span [first, last] (day numbers, as tlDates()), for the Gantt's baseline bars.
+// - spans: the baseline's dated span [first, last] (day numbers, as tlDates()) of each item in both plans whose span
+//   changed, for the Gantt's baseline bars.
 // - totals: counts over items (see Totals).
 // Steps are computed, never stored (AGENTS.md), so each plan is run through planCalc(), the plan half of recalc().
 import { dn } from './core';
@@ -36,6 +37,10 @@ export interface ItemDiff {
   owner?: FieldChange;
   /** The stored status (todo/doing/done/blocked; an external's pending/committed/atrisk/blocked/delivered). */
   status?: FieldChange;
+  /** Moved under another objective or feature: the old and new parent's labels ('' for none). */
+  parent?: FieldChange;
+  /** Its type changed (a task made a milestone, say): the old and new ItemType. */
+  itemType?: { from: ItemType; to: ItemType };
   /** Links it has now and didn't have (a changed type or lag counts as one removed and one added). */
   linksAdded: LinkRef[];
   linksRemoved: LinkRef[];
@@ -45,8 +50,9 @@ export interface Totals {
   /** Items whose step moved later or earlier. */
   later: number; earlier: number;
   added: number; removed: number;
-  /** Items (in both plans) with a changed date, owner or status, and links added or removed over all items. */
-  dates: number; owner: number; status: number; linksAdded: number; linksRemoved: number;
+  /** Items (in both plans) with a changed date, owner, status, parent or type, and links added or removed over all
+   * items. */
+  dates: number; owner: number; status: number; parent: number; itemType: number; linksAdded: number; linksRemoved: number;
   /** Items in both plans with any change. */
   changed: number;
 }
@@ -64,9 +70,8 @@ function span(C: Computed, n: Item): [number, number] | null { const ds = tlDate
 export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Comparison {
   const CB = bc ?? planCalc(B), CN = nc ?? planCalc(N);
   const items: ItemDiff[] = [], byId: Record<string, ItemDiff> = {}, spans: Record<string, [number, number]> = {};
-  const T: Totals = { later: 0, earlier: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, linksAdded: 0, linksRemoved: 0, changed: 0 };
+  const T: Totals = { later: 0, earlier: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, parent: 0, itemType: 0, linksAdded: 0, linksRemoved: 0, changed: 0 };
   const put = (d: ItemDiff) => { items.push(d); byId[d.id] = d };
-  for (const b of B.items) { const s = span(CB, b); if (s) spans[b.id] = s }
   for (const n of N.items) {
     const b = CB.map[n.id], la = links(CN, n);
     const base = { id: n.id, type: n.type, name: n.name, label: CN.lbl[n.id] ?? '' };
@@ -78,10 +83,14 @@ export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Co
     if (d.dates) T.dates++;
     d.owner = fc(b.owner, n.owner); if (d.owner) T.owner++; else delete d.owner;
     d.status = fc(b.status, n.status); if (d.status) T.status++; else delete d.status;
+    if ((b.parent || '') !== (n.parent || '')) { d.parent = { from: b.parent ? CB.lbl[b.parent] ?? '' : '', to: n.parent ? CN.lbl[n.parent] ?? '' : '' }; T.parent++ }
+    if (b.type !== n.type) { d.itemType = { from: b.type, to: n.type }; T.itemType++ }
+    const s0s = span(CB, b), s1s = span(CN, n);
+    if (s0s && (!s1s || s0s[0] !== s1s[0] || s0s[1] !== s1s[1])) spans[n.id] = s0s;
     const lb = links(CB, b), kb = new Set(lb.map(linkKey)), kn = new Set(la.map(linkKey));
     d.linksAdded = la.filter(l => !kb.has(linkKey(l))); d.linksRemoved = lb.filter(l => !kn.has(linkKey(l)));
     T.linksAdded += d.linksAdded.length; T.linksRemoved += d.linksRemoved.length;
-    if (d.step || d.dates || d.owner || d.status || d.linksAdded.length || d.linksRemoved.length) { T.changed++; put(d) }
+    if (d.step || d.dates || d.owner || d.status || d.parent || d.itemType || d.linksAdded.length || d.linksRemoved.length) { T.changed++; put(d) }
   }
   for (const b of B.items) {
     if (CN.map[b.id]) continue;

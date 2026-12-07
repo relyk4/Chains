@@ -20,7 +20,7 @@ describe('comparePlans (#335)', () => {
   test('the same plan has no changes', () => {
     const S = plan(), r = comparePlans(S, clone(S));
     expect(r.items).toEqual([]);
-    expect(r.totals).toEqual({ later: 0, earlier: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, linksAdded: 0, linksRemoved: 0, changed: 0 });
+    expect(r.totals).toEqual({ later: 0, earlier: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, parent: 0, itemType: 0, linksAdded: 0, linksRemoved: 0, changed: 0 });
   });
 
   test('a new link moves its task and what follows later, with the step before and after', () => {
@@ -63,11 +63,45 @@ describe('comparePlans (#335)', () => {
     expect(r.totals.removed).toBe(1);
   });
 
-  test('baseline spans cover every dated item, groups from their tasks', () => {
-    const S = plan(), r = comparePlans(S, clone(S));
-    expect(r.spans.a).toBeDefined();
+  test('baseline spans are kept only for items whose dated span changed, groups from their tasks', () => {
+    const B = plan();
+    expect(comparePlans(B, clone(B)).spans).toEqual({});
+    const N = clone(B); it(N, 'a').due = '2026-03-09';
+    const r = comparePlans(B, N);
+    expect(Object.keys(r.spans).sort()).toEqual(['a', 'f', 'o']);
     expect(r.spans.f).toEqual(r.spans.a!);
-    expect(r.spans.b).toBeUndefined();
+  });
+
+  test('moving an item under another feature reports its old and new parent', () => {
+    const B = plan(); B.items.push(mk('g', 'feat', 'o', 'Other')); const N = clone(B);
+    it(N, 'b').parent = 'g';
+    const r = comparePlans(B, N);
+    expect(r.byId.b!.parent).toEqual({ from: '1.1', to: '1.2' });
+    expect(r.totals.parent).toBe(1);
+  });
+
+  test('a link whose type or lag changed shows as one removed and one added', () => {
+    const B = plan(), N = clone(B); it(N, 'b').deps[0]!.type = 'SS'; it(N, 'm').deps[0]!.lag = 2;
+    const r = comparePlans(B, N);
+    expect(r.byId.b!.linksRemoved).toEqual([{ id: 'a', label: '1.1.1', type: 'FS', lag: 0 }]);
+    expect(r.byId.b!.linksAdded).toEqual([{ id: 'a', label: '1.1.1', type: 'SS', lag: 0 }]);
+    expect(r.byId.m!.linksRemoved.map(l => l.lag)).toEqual([0]);
+    expect(r.byId.m!.linksAdded.map(l => l.lag)).toEqual([2]);
+    expect(r.totals).toMatchObject({ linksAdded: 2, linksRemoved: 2 });
+  });
+
+  test('an item with no step (a feature) reports its other changes and no step', () => {
+    const B = plan(), N = clone(B); it(N, 'f').owner = 'Cy';
+    const d = comparePlans(B, N).byId.f!;
+    expect(d.step).toBeUndefined();
+    expect(d.owner).toEqual({ from: '', to: 'Cy' });
+  });
+
+  test('a type change is reported', () => {
+    const B = plan(), N = clone(B); it(N, 'b').type = 'ms'; it(N, 'b').parent = null;
+    const d = comparePlans(B, N).byId.b!;
+    expect(d.itemType).toEqual({ from: 'task', to: 'ms' });
+    expect(d.parent).toEqual({ from: '1.1', to: '' });
   });
 
   test('the sample plan against itself with only a new title has no changes', () => {

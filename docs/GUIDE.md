@@ -12,7 +12,8 @@ Jira. The [README](../README.md) has the short tour.
 - **Baseline compare**: in History > *Versions*, *Compare* on an earlier
   version makes it the baseline. The map shows a dashed ghost where each moved
   item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
-  the Gantt draws a thin bar under each row at its baseline dates; the Grid
+  the Gantt shows date changes only: a thin bar under each row whose dates
+  changed, at its baseline dates; the Grid
   gets a *Change* column (step, dates, owner, status, links). A bar under the
   toolbar counts what moved later or earlier, what was added and removed (the
   *Removed* button lists them), and *Stop comparing* turns it off. The choice

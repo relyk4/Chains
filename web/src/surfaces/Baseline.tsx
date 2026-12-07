@@ -25,6 +25,8 @@ export function changeParts(d: ItemDiff): { k: string; short: string; long: stri
   if (ds.length) o.push({ k: 'dates', short: ds.length === 1 ? DATE_L[ds[0]!] : 'Dates', long: ds.map(k => `${DATE_L[k]} ${dTxt(d.dates![k]!.from)} to ${dTxt(d.dates![k]!.to)}`).join('; '), cls: '' });
   if (d.owner) o.push({ k: 'owner', short: 'Owner', long: `Owner ${d.owner.from || 'none'} to ${d.owner.to || 'none'}`, cls: '' });
   if (d.status) o.push({ k: 'status', short: 'Status', long: `Status ${stTxt(d, d.status.from)} to ${stTxt(d, d.status.to)}`, cls: '' });
+  if (d.parent) o.push({ k: 'parent', short: 'Moved', long: `Moved from ${d.parent.from || 'the top level'} to ${d.parent.to || 'the top level'}`, cls: '' });
+  if (d.itemType) o.push({ k: 'type', short: 'Type', long: `Type ${KIND[d.itemType.from]} to ${KIND[d.itemType.to]}`, cls: '' });
   const la = d.linksAdded.length, lr = d.linksRemoved.length;
   if (la || lr) o.push({ k: 'links', short: 'Links', long: [la ? `Now waits on ${d.linksAdded.map(l => `${l.label} ${l.type}`).join(', ')}` : '', lr ? `No longer waits on ${d.linksRemoved.map(l => `${l.label} ${l.type}`).join(', ')}` : ''].filter(Boolean).join('; '), cls: '' });
   return o;

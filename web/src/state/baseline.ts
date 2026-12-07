@@ -6,7 +6,7 @@ import { norm } from '../model/core';
 import { planCalc } from '../model/compute';
 import { comparePlans, type Comparison } from '../model/compare';
 import type { Computed, Plan } from '../model/types';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { cell } from './cell';
 import { K, LS } from './prefs';
 import { store, toast } from './store';
@@ -22,17 +22,22 @@ export const compared = cell<(Comparison & { meta: BaseMeta }) | null>(null);
 const planUrl = (id: string, p: string) => `/api/plans/${encodeURIComponent(id)}/${p}`;
 let asked = 0;
 
-/** Compare the open plan with one of its versions. Resolves once it shows; a failure toasts and leaves the last one. */
-export async function compareWith(m: BaseMeta) {
-  const id = store.get().cur?.id; if (!id) return;
+/** Compare the open plan with one of its versions. Resolves once it shows; a failure toasts and leaves the last one.
+ * Resolves true when the server says the version no longer exists (404). */
+export async function compareWith(m: BaseMeta): Promise<boolean> {
+  const id = store.get().cur?.id; if (!id) return false;
   const n = ++asked;
   try {
     const v = await api<{ data: unknown }>('GET', planUrl(id, 'versions/' + m.vid)), S = norm(v.data);
     if (!S) throw new Error('that version could not be read');
-    if (n !== asked || store.get().cur?.id !== id) return;
+    if (n !== asked || store.get().cur?.id !== id) return false;
     LS.set(K.base(id), JSON.stringify(m));
     base.set({ ...m, plan: id, S, C: planCalc(S) });
-  } catch (e) { if (n === asked) toast('Could not compare with that version: ' + (e as Error).message) }
+    return false;
+  } catch (e) {
+    if (n === asked) toast('Could not compare with that version: ' + (e as Error).message);
+    return e instanceof ApiError && e.status === 404;
+  }
 }
 
 /** Turn the comparison off for the open plan. */
@@ -43,19 +48,24 @@ function readMeta(id: string): BaseMeta | null {
   catch { return null }
 }
 
-let plan: unknown = null, shown: Baseline | null = null, open: string | null = null;
+// The comparison follows the computed plan: C.step is new only when planCalc() ran (an edit, not a view change or a
+// soft() keystroke, which keeps C until it recomputes). A result equal to the last one is not published again.
+let step: unknown = null, shown: Baseline | null = null, open: string | null = null, last = '';
 function update() {
   const s = store.get(), id = s.cur?.id ?? null;
-  // Another plan opened: its own baseline, if this browser picked one.
+  // Another plan opened: its own baseline, if this browser picked one. Only a version that's gone forgets the pick.
   if (id !== open) {
     open = id; asked++; base.set(null);
     const m = id && readMeta(id);
-    if (m) void compareWith(m).then(() => { if (!base.get() && store.get().cur?.id === id) LS.del(K.base(id)) });
+    if (m) void compareWith(m).then(gone => { if (gone && store.get().cur?.id === id) LS.del(K.base(id)) });
   }
   const b = base.get();
-  if (b === shown && s.plan === plan) return;
-  shown = b; plan = s.plan;
-  compared.set(b && b.plan === id ? { ...comparePlans(b.S, s.plan.S, b.C, s.plan.C), meta: { vid: b.vid, note: b.note, ts: b.ts } } : null);
+  if (b === shown && s.plan.C.step === step) return;
+  shown = b; step = s.plan.C.step;
+  if (!b || b.plan !== id) { last = ''; compared.set(null); return }
+  const r = comparePlans(b.S, s.plan.S, b.C, s.plan.C), key = JSON.stringify([b.vid, r]);
+  if (key === last && compared.get()) return;
+  last = key; compared.set({ ...r, meta: { vid: b.vid, note: b.note, ts: b.ts } });
 }
 store.subscribe(update);
 base.subscribe(update);

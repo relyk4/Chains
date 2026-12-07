@@ -1661,7 +1661,7 @@ try {
     ok(/0 moved later, 0 earlier, 1 added, 0 removed/.test($('#cmpbar').textContent) && /Smoke baseline/.test($('#cmpbar').textContent), 'Compare in Versions shows what changed since that version in a bar');
     ok($('#gridv th.gchg') && $$('#gridv td[data-k=chg] .chip').some(c => c.textContent === 'New'), 'the Grid gets a Change column marking the new milestone');
     $('[data-view=gantt]').click(); await settle();
-    ok($$('#ganttv .tbase').length > 0, 'the Gantt draws baseline bars');
+    ok($('#ganttv .tlp') && $$('#ganttv .tbase').length === 0, 'the Gantt draws no baseline bars when no dates changed');
     $('[data-view=map]').click(); await settle();
     ok($$('#grid .cmpb.new').length === 1, 'the map marks the new milestone New');
     $('#cmp-off').click(); await settle();
