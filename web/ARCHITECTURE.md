@@ -20,6 +20,7 @@ web/
       compute.ts        planCalc (compute, calc, relStats: the plan alone), viewCalc (fltSet, selection fixes: plan + view),
                         recalc (both), rowsVisible, selChain, focusSet, helpers
       links.ts          poly, route, fanOut, laneOut, xings, tagAt (shapes frozen: decision 9)
+      ptgrid.ts         PtGrid: points in a uniform grid, for tagAt's nearby checks
       export.ts         exportText, csv, jiraCsv, csvQ, csvText
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)

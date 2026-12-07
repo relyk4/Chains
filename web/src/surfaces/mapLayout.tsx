@@ -1,10 +1,12 @@
 // The dependency map's drawing (map.js renderBoard): step headers, the timeline and Releases row in the sticky header,
-// the Work breakdown rows, bars, markers, link lines and tags. layoutMap() returns the #grid content and the geometry
-// (geo) the drags and hovers read. Pure apart from what it's given; the component measures.
+// the Work breakdown rows, bars, markers, link lines and tags. mapStage() routes the links and places their tags;
+// layoutMap() returns the #grid content and the geometry (geo) the drags and hovers read. Pure apart from what it's
+// given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
 import { days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES } from '../model/core';
 import { featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
+import { PtGrid } from '../model/ptgrid';
 import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types';
 import { gateTxt } from '../model/items';
 import { kl } from '../state/platform';
@@ -17,8 +19,11 @@ import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
 import { relLeft, relLeftShort } from '../state/releases';
 import { Timeline, tlLayout } from './Timeline';
 
-/** The view fields the map's layout reads: MapView memoizes layoutMap() on them. */
-type MapV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'critOn' | 'linesOn' | 'tagsOn' | 'mapZ' | 'msel'>;
+/** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
+type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
+/** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
+type StyleV = Pick<ViewState, 'critOn' | 'msel'>;
+type MapV = LinkV & StyleV;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
 export interface GeoLine { l: Link; n: Item; draw: (nz?: Nudge) => [Route, string, Pt[]]; R: Route; tg: ((p: Pt[]) => [number, number]) | null; th: (() => HTMLElement) | null; i: number }
@@ -81,7 +86,7 @@ export function keyW(taskLabel: Plan['taskLabel'], C: Computed) {
 interface Layout { body: ReactNode; style: CSSProperties; cls: string; geo: Geo; tlTx: number }
 
 /** Sizes, columns, rows and the focus/chain sets every later stage reads. */
-function mapBase(S: Plan, C: Computed, v: MapV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
+function mapBase(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
   const zf = v.mapZ, sel = v.sel, selRel = v.selRel;
   const N = C.N, X0 = 18 * zf, LW0 = lbWidth(W), LW = Math.round(LW0 * zf), FV = C.fs, vs = stepsShown(C, v.flt), NC = Math.max(1, vs.length), RH = Math.round(42 * zf), P = 14 * zf, D = 10 * zf;
   const TW = S.taskW ? S.taskW * zf : 0, SM = stMin(S.taskW), KW = TW ? 0 : KW0;
@@ -107,7 +112,21 @@ function mapBase(S: Plan, C: Computed, v: MapV, sz: Sizes, W: number, KW0: numbe
   const cy = (i: number) => i * RH + RH / 2;
   return { S, C, v, oo, W, zf, sel, selRel, N, X0, LW0, LW, FV, vs, NC, RH, P, D, TW, SM, stOwn, CW0, CW, w0, cws, ex, bc, bx, bL, bR, gap, cu, cx, step, map, RL, rcol, rgs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC, ri, kinds, occ, free, cy };
 }
-type Ctx = ReturnType<typeof mapBase>;
+type Base = ReturnType<typeof mapBase>;
+/** A stage with the restyling view fields added: what rows and markers read. */
+type Ctx = Base & { v: MapV };
+
+/** Where each row's bar, span or marker sits (occ), which tag placement keeps tags off. */
+function rowOcc({ C, zf, P, bx, bL, bR, step, rows, occ }: Base) {
+  rows.forEach((row, i) => {
+    if (row.type === 'exth' || row.type === 'nph' || row.type === 'msh') return;
+    const it = row as Item;
+    if (it.type === 'task') { const s = step(it.id); occ[i] = [bL(s), bR(s)] }
+    else if (it.type === 'ext') occ[i] = [0, bx(step(it.id)) + 150 * zf];
+    else if (it.type === 'ms') { const g = step(it.id); occ[i] = [bx(g) - 10 * zf, bx(g) + (it.due ? 110 : 10) * zf] }
+    else { const ss = tasksUnder(C, it).map(t => step(t.id)); if (ss.length) occ[i] = [bx(Math.min(...ss) - 1) + P / 2, bx(Math.max(...ss)) - P / 2] }
+  });
+}
 
 /** The Work breakdown labels, row backgrounds, bars, spans and markers. */
 /** The row helpers: chain/release chips and tips, and the milestone and external markers (they record pt). */
@@ -133,7 +152,7 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
 }
 
 function mapRows(K: Ctx, hid: HidLinks) {
-  const { S, C, v, oo, W, zf, sel, F, FV, PM, RH, P, D, TW, bx, bL, bR, step, map, rows, H, occ, cy } = K;
+  const { S, C, v, oo, W, zf, sel, F, FV, PM, RH, P, D, TW, bx, bL, bR, step, map, rows, H, cy } = K;
   const { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark } = rowBits(K);
   const grpIn = (it: Item) => !F || tasksUnder(C, it).some(t => F.has(t.id));
   const L: ReactNode[] = [], B: ReactNode[] = [], BG: ReactNode[] = [], G: ReactNode[] = [];
@@ -174,7 +193,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       <span className="nm">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
     </div>);
     if (it.type === 'task') {
-      const s = step(it.id), h = Math.round(RH - 14 * zf); occ[i] = [bL(s), bR(s)]; pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
+      const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
       const df = C.df[it.id] || {}, cls = [ef, lateHeld(C, it.id) ? 'lchain' : '', chn, C.warn[it.id] ? 'warn' : '', df.ls ? 'lstart' : '', df.od ? 'over' : df.rk ? 'risk' : '', v.critOn && C.crit.has(it.id) ? 'crit' : '', rxP.has(it.id) ? 'rpre' : '', rdn(it.id), cdir(it.id), on, dim].join(' ');
       const st: CSSProperties = { left: bL(s), top: y + 7 * zf, width: TW || bx(s) - bx(s - 1) - 2 * P, height: h, lineHeight: `${h - 3}px` }; if (fc) (st as Record<string, string | number>)['--fc'] = `inset 0 4px 0 ${fc}`;
       const spT = it.sp === undefined ? '' : `, ${it.sp} story points`;
@@ -183,14 +202,14 @@ function mapRows(K: Ctx, hid: HidLinks) {
         {S.taskLabel === 'key' ? <span className="cd">{tkKey(it) || cd}</span> : <><span className="cd">{cd}</span>{it.name}</>}
       </div>);
     } else if (it.type === 'ext') {
-      B.push(xMark(it, i, true, it.id), dueTag(it, i, bx(step(it.id)) + 16 * zf)); occ[i] = [0, bx(step(it.id)) + 150 * zf];
+      B.push(xMark(it, i, true, it.id), dueTag(it, i, bx(step(it.id)) + 16 * zf));
     } else if (it.type === 'ms') {
       B.push(msMark(it, i, it.id), dueTag(it, i, bx(step(it.id)) + 16 * zf));
-      const g = step(it.id); occ[i] = [bx(g) - 10 * zf, bx(g) + (it.due ? 110 : 10) * zf]; G.push(<line key={it.id} className={`g ${ef}${chn}${dim}`} x1={bx(g)} y1={cy(i) + D} x2={bx(g)} y2={H} />);
+      const g = step(it.id); G.push(<line key={it.id} className={`g ${ef}${chn}${dim}`} x1={bx(g)} y1={cy(i) + D} x2={bx(g)} y2={H} />);
     } else {
       if (it.collapsed) placedIn(C, it).filter(n => !FV || FV.has(n.id)).forEach(n => B.push(n.type === 'ms' ? msMark(n, i, 'p' + n.id) : xMark(n, i, false, 'p' + n.id)));
       const ts = tasksUnder(C, it); if (!ts.length) return;
-      const ss = ts.map(t => step(t.id)), a = Math.min(...ss), z = Math.max(...ss), d = ts.filter(t => t.status === 'done').length, h = Math.round(RH - 20 * zf), l = bx(a - 1) + P / 2, w = Math.max(24 * zf, bx(z) - bx(a - 1) - P); occ[i] = [l, bx(z) - P / 2];
+      const ss = ts.map(t => step(t.id)), a = Math.min(...ss), z = Math.max(...ss), d = ts.filter(t => t.status === 'done').length, h = Math.round(RH - 20 * zf), l = bx(a - 1) + P / 2, w = Math.max(24 * zf, bx(z) - bx(a - 1) - P);
       if (it.type === 'obj') {
         const oc = objCount(C, it), ct = `${oc.d} of ${oc.n} ${oc.n === 1 ? 'feature' : 'features'} done`;
         B.push(<div key={it.id} data-tip={`${cd} spans steps ${a} to ${z}. ${ct}`} aria-label={`${cd} spans steps ${a} to ${z}. ${ct}`} className={`sp obj${on}${dim}`} data-id={it.id} style={{ '--p': `${oc.n ? Math.round(oc.d / oc.n * 100) : 0}%`, left: l, top: y + 4 * zf, width: w, height: RH - 8 * zf } as CSSProperties}><span>{ct}</span></div>);
@@ -201,7 +220,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
 }
 
 /** Which links show and their routes (decision 9: the shapes are frozen). */
-function mapLinks({ C, v, zf, map, rows, RH, P, D, NC, bx, bL, bR, bc, gap, step, cy, F, FV, PM, SC, rx, ri }: Ctx) {
+function mapLinks({ C, v, zf, map, rows, RH, P, D, NC, bx, bL, bR, bc, gap, step, cy, F, FV, PM, SC, rx, ri }: Base) {
   const anc = (id: string) => { if (id in ri) return ri[id]!; const n = map[id]; if (!n) return -1; if (n.type === 'ms' && (PM || inTop(n))) return ri.__ms ?? -1; if (n.type === 'ext' && (PM || inTop(n))) return ri.__ext ?? -1; let p = map[n.parent!]; while (p && !(p.id in ri)) p = map[p.parent!]; return p ? ri[p.id]! : -1 };
   // A port is where a line attaches.
   const port = (id: string, side: string, row: number, tgt: boolean): Port => {
@@ -241,24 +260,34 @@ function mapLinks({ C, v, zf, map, rows, RH, P, D, NC, bx, bL, bR, bc, gap, step
   return { ls, lhid, inF, hid };
 }
 
-/** The link paths, their tags and the nudge handles. */
-function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Ctx, { ls, lhid, inF }: ReturnType<typeof mapLinks>) {
-  const E: ReactNode[] = [], T: ReactNode[] = [];
-  const U: ReactNode[] = [], NH: ReactNode[] = [], lines: GeoLine[] = [], tgs: number[][] = [], TH = 16 * zf + 5, tips = ls.filter(o => !lhid(o.l, o.m, o.r)).flatMap(o => [[...o.pts![0]!, 0], [...o.pts![o.pts!.length - 1]!, 1]]);
+/** The link paths, their tags and the nudge handles; uc lists the lines on the critical path, for layoutMap(). Tags
+ * are placed in order, each away from those placed before it and from line ends; the grids TG and TP hold both, so
+ * hit() looks only at what is near. */
+function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, inF }: ReturnType<typeof mapLinks>) {
+  const E: ReactNode[] = [], T: ReactNode[] = [], uc: { li: number; dim: string; pa: string }[] = [];
+  const NH: ReactNode[] = [], lines: GeoLine[] = [], tgs: number[][] = [], TH = 16 * zf + 5, tips = ls.filter(o => !lhid(o.l, o.m, o.r)).flatMap(o => [[...o.pts![0]!, 0], [...o.pts![o.pts!.length - 1]!, 1]]);
+  const TG = new PtGrid(64 * zf, TH), TP = new PtGrid(64 * zf, TH); let tw = 0;
+  for (const [x, y] of tips) TP.add(x!, y!);
   for (const { l, n, m, r, vis, draw, R, pa, pts } of SC ? ls.sort((x, y) => x.r - y.r) : ls) {
     const bk = l.st === 'blocked' || (!C.sat(l) && C.eff[l.id] === 'blocked'), sat = !bk && C.sat(l), ov = !bk && !sat && !!C.df[l.id]?.od, hd = lhid(l, m, r);
     const dim = hd ? ' hid' : !SC && F && !(inF(l.id) && inF(m.id)) ? ' dim' : '', cls = `${l.type}${bk ? ' bk' : ''}${sat ? ' sat' : ''}${ov ? ' ovd' : ''}${dim}${r > 0 ? ' cl' : ''}${r > 1 ? ' cl1' : ''}`;
     const tip = `${C.lbl[l.id]} → ${C.lbl[n.id]}: ${TYPES[l.type]}${l.lag ? `, lag ${lagTxt(l)}` : ''}, ${linkState(C, l)}${ov ? `, ${C.lbl[l.id]} is overdue` : ''}`, li = lines.length;
-    if (v.critOn && (m.type === 'feat' ? tasksUnder(C, m).some(t => C.critE.has(l.id + '>' + t.id)) : C.critE.has(l.id + '>' + m.id))) U.push(<path key={'u' + li} className={`e u${dim}`} data-li={li} d={pa} />);
+    if (m.type === 'feat' ? tasksUnder(C, m).some(t => C.critE.has(l.id + '>' + t.id)) : C.critE.has(l.id + '>' + m.id)) uc.push({ li, dim, pa: pa! });
     E.push(<path key={li} className={`e ${cls}`} data-li={li} d={pa} markerEnd={`url(#m${bk ? 'bk' : sat ? 'ok' : ov ? 'ovd' : l.type}${r > 0 ? 'c' : ''})`}><title>{tip}</title></path>);
     let tg: GeoLine['tg'] = null, th: GeoLine['th'] = null;
     if (vis) {
       const tx = l.st === 'blocked' ? tag(l) : l.type + lagTxt(l), w = (tx.length * 8 + 10) * zf;
       const ovl = (dx: number, dy: number, hw: number, hh: number) => Math.max(0, hw - Math.abs(dx)) * Math.max(0, hh - Math.abs(dy)) / 100;
-      const hit = (x: number, y: number) => { let s = 0; for (const t of tgs) if (t[3] !== li) s += ovl(t[0]! - x, t[1]! - y, (t[2]! + w) / 2 + 3, TH); for (const [px, py, a] of tips) s += (a ? 6 : 1) * ovl(px! - x, py! - y, w / 2 + (a ? 9 : 3), TH / 2 + (a ? 5 : 0)); return s };
+      const hit = (x: number, y: number) => {
+        let s = 0;
+        // The reach is padded by 1 so rounding at a cell's edge can't drop a point; ovl() gives 0 past the real reach.
+        for (const k of TG.near(x, y, (tw + w) / 2 + 4, TH + 1)) { const t = tgs[k]!; if (t[3] !== li) s += ovl(t[0]! - x, t[1]! - y, (t[2]! + w) / 2 + 3, TH) }
+        for (const k of TP.near(x, y, w / 2 + 10, TH / 2 + 6)) { const [px, py, a] = tips[k]!; s += (a ? 6 : 1) * ovl(px! - x, py! - y, w / 2 + (a ? 9 : 3), TH / 2 + (a ? 5 : 0)) }
+        return s;
+      };
       tg = p => { const [x0, y] = tagAt(p, w, RH, kinds, free, hit); return [Math.max(w / 2 + 3 - X0, x0), y] };
       if (v.tagsOn && v.linesOn || r > 0) {
-        const p = tg(pts!); if (!dim.includes('hid')) tgs.push([...p, w, li]);
+        const p = tg(pts!); if (!dim.includes('hid')) { tgs.push([...p, w, li]); TG.add(p[0], p[1]); tw = Math.max(tw, w) }
         T.push(<span key={li} data-tip={tip} className={`tp lk ${cls}`} data-li={li} data-lk={n.id} data-from={l.id} role="button" tabIndex={0} aria-label={`Edit link: ${tip}`} style={{ left: p[0], top: p[1] }}>{tx}</span>);
       } else th = () => { const p = tg!(pts!), s = document.createElement('span'); s.className = `tp lk ${cls} tgh`; s.dataset.li = String(li); s.dataset.lk = n.id; s.dataset.from = l.id; s.title = tip; s.style.left = p[0] + 'px'; s.style.top = p[1] + 'px'; s.textContent = tx; return s };
     }
@@ -269,7 +298,7 @@ function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Ctx, { ls, lhid, in
       NH.push(<line key={li + k} className={`lnh ${vv ? 'v' : 'h'}`} data-li={li} data-k={k} x1={x1} y1={y1} x2={x2} y2={y2}><title>{`${tip}. Drag ${vv ? 'left or right' : 'up or down'} to nudge this line${adj ? '; double-click to put it back' : ''}`}</title></line>);
     });
   }
-  return { U, NH, E, T, lines };
+  return { uc, NH, E, T, lines };
 }
 
 /** Step headers and their resize edges, the gap lines and the Releases row; BG gets the gap and release lines. */
@@ -313,9 +342,17 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
   return { CL, cols, stw, gw, RR };
 }
 
-export function layoutMap(S: Plan, C: Computed, v: MapV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>): Layout {
-  const K = mapBase(S, C, v, sz, W, KW0, oo), { zf, N, X0, LW0, LW, FV, NC, RH, CW0, CW, w0, ex, cu, cx, vs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC } = K;
-  const lk = mapLinks(K), { L, B, BG, G, pt } = mapRows(K, lk.hid), { U, NH, E, T, lines } = drawLinks(K, lk), { CL, cols, stw, gw, RR } = mapHeader(K, BG);
+/** Sizes, link routes and tag places: the costly part, which a change to critOn or msel doesn't redo. */
+export function mapStage(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>) {
+  const K = mapBase(S, C, v, sz, W, KW0, oo), lk = mapLinks(K); rowOcc(K);
+  return { K, lk, dl: drawLinks(K, lk) };
+}
+export type MapStage = ReturnType<typeof mapStage>;
+
+export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV): Layout {
+  const K: Ctx = { ...K0, v: { ...K0.v, ...sv } }, { W, zf, N, X0, LW0, LW, FV, NC, RH, CW0, CW, w0, ex, cu, cx, vs, SH, RRH, PM, rows, body, TLg, H, F, rx, SC } = K;
+  const { L, B, BG, G, pt } = mapRows(K, lk.hid), { NH, E, T, lines } = dl, { CL, cols, stw, gw, RR } = mapHeader(K, BG);
+  const U = sv.critOn ? dl.uc.map(({ li, dim, pa }) => <path key={'u' + li} className={`e u${dim}`} data-li={li} d={pa} />) : [];
   const rz = TLg.open && TLg.list.length ? <Sep cls="tlrz" o="h" tip="Drag to resize the timeline. Double-click to reset it" a={{ label: 'Timeline height', min: Math.min(TLMIN, TLg.bh), max: tlMax(), now: TLg.bh }} /> : null;
   const empty = FV ? <p className="empty">Nothing matches the filter. <button className="lnk2" data-fp="all">Show all</button></p> : <p className="empty">Add an objective to start.</p>;
   const bodyEl = <>

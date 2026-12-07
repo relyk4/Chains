@@ -520,8 +520,10 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   `Map.tsx`, `Grid.tsx`, `Gantt.tsx` (with `Timeline.tsx`, also the map's
   timeline) and `Releases.tsx`. Each renders the ids and classes the styles
   and tests select on.
-- **The map's imperative layer**: `Map.tsx` calls `layoutMap()`
-  (`mapLayout.tsx`) on every render; it returns the `#grid` content and the
+- **The map's imperative layer**: `Map.tsx` calls `mapStage()` and
+  `layoutMap()` (`mapLayout.tsx`), each memoized: `mapStage()` routes the
+  links and places their tags, so turning on the critical path or changing a
+  multi-select doesn't redo it; `layoutMap()` returns the `#grid` content and the
   geometry `geo` (step edges, bar positions `pt`, every drawn link's `draw`
   function). `installMap()` (`mapDrag.ts`) wires every pointer interaction to
   `#board` once and reads `geo` through a ref. While a drag runs, previews
@@ -756,7 +758,8 @@ selectors) and rewrites every reference to it.
   `ln`: longest first, fewest neighbours, then fewest crossings (`xings()`),
   then nearest default, within `gap()` and `route()`'s limits; wide free space
   spreads lanes further. Pass 2 routes with `route(a, b, ln, …)`; `tagAt()`
-  steps tags aside.
+  steps tags aside, checking only the tags and line ends near a place
+  (`PtGrid`, `model/ptgrid.ts`).
 - **Nudging** (decision 20): `route()` returns corner points `p`, segment kinds
   `ks` (`s`/`e` stubs, `x` channel, `a`/`b` detour channels, `y` detour, `''`
   fixed) and `[auto, lo, hi]` limits `lim`. A link's `nudge` offsets pieces
