@@ -3,8 +3,8 @@
 // keep their drag, click and forms), and each person's capacity per sprint with a PI tally. Every SP is the server's
 // (the Capacity tab's tables, #106), only summed here; PMs and admins edit planned SP in place and handle flags.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { holidays, isoDay, observed, weekday } from '../../../shared/dates';
-import { DOW, MON, pl } from '../model/core';
+import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
+import { DOW, pl } from '../model/core';
 import { bands, diff, piTotal, planDays, tally, type Plan } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
 import { holidayYears, overridesOf } from '../state/holidays';
@@ -24,9 +24,8 @@ import { whoColor } from './OooMonth';
 type Drag = { person: number; a: string; b: string } | null;
 type APlan = Plan<Sprint, Pi>;
 
-const md = (d: string) => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 /** "Jan 4 – Mar 26, 2027". */
-const span = (a: string, b: string) => `${md(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${md(b)}, ${b.slice(0, 4)}`;
+const span = (a: string, b: string) => `${monDay(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${monDay(b)}, ${b.slice(0, 4)}`;
 const isIp = (plan: APlan, s: Sprint) => plan.pi?.ip_sprint_id === s.id;
 /** "5 sprints + IP" */
 const sprintCount = (plan: APlan) => { const ip = plan.sprints.some(s => isIp(plan, s)), n = plan.sprints.length - (ip ? 1 : 0); return pl(n, 'sprint') + (ip ? ' + IP' : '') };
@@ -77,7 +76,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   for (const t of tables) for (const r of t.rows) if (!data.people.some(p => p.id === r.person_id) && (r.planned_sp !== null || r.in_team)) extra.set(r.person_id, r.name);
   const who = [...data.people.map(p => ({ id: p.id, name: p.name })), ...[...extra].map(([id, name]) => ({ id, name }))];
   const tot = piTotal(tables), team = ps?.teams.find(t => t.id === data.team_id)?.name;
-  const title = plan.pi ? `${plan.pi.name}${team ? ' · ' + team : ''} · ${md(plan.from)} – ${md(plan.to)}` : `${plan.sprints[0]!.name}${team ? ' · ' + team : ''}`;
+  const title = plan.pi ? `${plan.pi.name}${team ? ' · ' + team : ''} · ${monDay(plan.from)} – ${monDay(plan.to)}` : `${plan.sprints[0]!.name}${team ? ' · ' + team : ''}`;
   const totLabel = plan.zoom === 'pi' ? 'PI' : 'sprint';
   return <>
     <div className="plan-sum" id="plan-sum" role="group" aria-label="Summary">
@@ -100,14 +99,14 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             {bs.map(b => b.sprint
               ? <th key={b.sprint.id} scope="colgroup" colSpan={b.cols} className={'plan-band' + (isIp(plan, b.sprint) ? ' ip' : '')} data-sprint={b.sprint.id}>
                 <span className="plan-bn">{isIp(plan, b.sprint) ? `${b.sprint.name} · IP` : b.sprint.name}</span>
-                <span className="plan-bd">{`${md(b.sprint.start)} – ${md(b.sprint.end)} · ${pl(b.sprint.workdays, 'day')}`}</span></th>
+                <span className="plan-bd">{`${monDay(b.sprint.start)} – ${monDay(b.sprint.end)} · ${pl(b.sprint.workdays, 'day')}`}</span></th>
               : <th key={'gap' + b.first} colSpan={b.cols} className="plan-band gap" aria-label="Between sprints"></th>)}
             <th className="ooo-off" aria-hidden="true"></th>
           </tr>
           <tr>
             <th scope="col" className="ooo-who plan-sub">Person · Holiday bank</th>
             {days.map(n => {
-              const d = isoDay(n), name = hol.get(d), lbl = `${DOW[weekday(n)]} ${md(d)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}`;
+              const d = isoDay(n), name = hol.get(d), lbl = `${DOW[weekday(n)]} ${monDay(d)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}`;
               const th = <th key={n} scope="col" className={cls(n)} data-date={d} aria-label={lbl}><span className="ooo-dw">{DOW[weekday(n)]![0]}</span><span className="ooo-dn">{+d.slice(8)}</span></th>;
               return name ? <Tip key={n} tip={name}>{th}</Tip> : th;
             })}

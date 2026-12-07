@@ -6,7 +6,7 @@
 //   from HR or a carryover sets the balance outright, after anything else that day.
 // The balance starts the year at 0 until one of those sets it. At year end anything over the carryover limit is paid
 // out and the rest, negative too, is next year's starting balance (the server records both once). Pure functions.
-import { dayNum, isoDay, payDays } from "./dates";
+import { dayNum, isoDay, monDay, payDays } from "./dates";
 
 const PTO_DAY_HOURS = 8;
 export const DEFAULT_RATE = 6.67;
@@ -52,7 +52,6 @@ export interface PtoRow {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 /** "6.67 h", "−8 h". */
 export const fmtH = (n: number) => `${r2(n)} h`;
-const md = (d: string) => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
 
 /** The rate on day `d`: the person's own from then, else the team's default from then. */
 function rateOn(inp: Pick<PtoInput, "rates" | "own">, d: string): { rate: number; custom: boolean } {
@@ -173,4 +172,4 @@ export function ptoCheck(inp: PtoInput, days: readonly string[], skip = 0, half:
 }
 
 /** "Dec 21", "Jan 15 – Nov 30". */
-export const lineDays = (l: Pick<LedgerLine, "day" | "to">) => (l.to ? `${md(l.day)} – ${md(l.to)}` : md(l.day));
+export const lineDays = (l: Pick<LedgerLine, "day" | "to">) => (l.to ? `${monDay(l.day)} – ${monDay(l.to)}` : monDay(l.day));

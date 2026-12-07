@@ -281,6 +281,7 @@ function accept(con: Database, team: number, me: Person, b: Dict): Reply | null 
   if (next.end < next.start) return err(400, "end can't be before start");
   const clash = overlap(con, team, next.start, next.end, s.id);
   if (clash) return clash;
+  if (next[f] === s[f]) return null;
   con.query('UPDATE sprints SET name=?, start=?, "end"=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, ts, s.id);
   logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
   return null;

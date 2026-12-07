@@ -4,7 +4,7 @@ import type { Item, ItemType, Link, LinkType, Nudge, Plan, Release } from './typ
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
-import { isoDay, today, ymdNum } from '../../../shared/dates';
+import { isoDay, MON, today, ymdNum } from '../../../shared/dates';
 import { MAX_SP } from '../../../shared/plan';
 
 let uid = Date.now() % 1e6;
@@ -25,7 +25,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 export const okd = (v: unknown) => ISO.test(String(v ?? '')) ? String(v) : '';
 /** A YYYY-MM-DD date as a day number (days since 1970-01-01, UTC); null when it isn't one. Feb 31 rolls over (golden-tested). */
 export const dn = (v: unknown): number | null => { if (!ISO.test(String(v ?? ''))) return null; const [y, m, d] = String(v).split('-').map(Number) as [number, number, number]; return ymdNum(y, m, d) };
-export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export { MON };
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Weekday names, Monday first (shared/dates weekday() numbering). */
 export const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

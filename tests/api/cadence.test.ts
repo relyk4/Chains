@@ -23,6 +23,11 @@ describe("CadenceTest", () => {
       expect(s40.rows.map((x: Json) => x.planned_sp)).toEqual(prev.rows.map((x: Json) => x.planned_sp));
       // looking again makes nothing new
       expect(ours(await as(MO, "GET", "/api/sprints"))).toEqual(ours(r));
+      // Copy planned SP that changes nothing leaves the sprint on the cadence, at the same rev
+      const s40row = r.sprints.find((s: Json) => s.name === "Sprint 40");
+      await as(PAT, "POST", `/api/capacity/${s40row.id}/copy`, {});
+      const after = (await as(PAT, "GET", "/api/sprints")).sprints.find((s: Json) => s.id === s40row.id);
+      expect([after.repeats, after.rev]).toEqual([true, s40row.rev]);
       const h = await as(PAT, "GET", `/api/team/history?team=${r.team_id}&limit=20`);
       expect(h.map((x: Json) => x.summary)).toContain("Pat Manager set 2-week sprints from Dec 15, 2031, named Sprint {n}, 3 ahead");
     },

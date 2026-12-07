@@ -6,7 +6,7 @@
 // adds OOO, and dragging a bar or its ends moves or resizes it (oooDrag.ts). Fed by the same `calendar` data.
 import * as PO from '@radix-ui/react-popover';
 import { Fragment, useEffect, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { dayNum, holidays, isoDay, observed, weekday } from '../../../shared/dates';
+import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, offCount, type DayType } from '../../../shared/timeoff';
 import { DOW, MON, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
@@ -129,7 +129,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
     const d = isoDay(n), name = show.hol ? hol.get(d) : undefined, inMonth = d.startsWith(month), first = d.endsWith('-01');
     const cls = ['om-day', !inMonth && 'out', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', d >= da && d <= db && 'drag'].filter(Boolean).join(' ');
     const out = outOn(d);
-    const lbl = `${DOW[weekday(n)]}, ${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}${out.length ? `, ${out.length} out` : ''}${adder !== null ? '. Enter adds time off' : ''}`;
+    const lbl = `${DOW[weekday(n)]}, ${monDay(d)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}${out.length ? `, ${out.length} out` : ''}${adder !== null ? '. Enter adds time off' : ''}`;
     // Mouse only, as in the Team view: on touch the page scrolls, and Add time off is the way in.
     const down = (e: RPointerEvent) => { if (adder !== null && e.button === 0 && e.pointerType === 'mouse') { e.preventDefault(); setDrag({ person: adder, a: d, b: d }) } };
     return <Fragment key={d}>

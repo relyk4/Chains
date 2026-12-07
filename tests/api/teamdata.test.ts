@@ -2,7 +2,7 @@
 // server's export (as an admin) restores into a fresh server behind a sign-in proxy, then again into one that already
 // has it, where records match and update instead of doubling; only admins export or restore team data.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { inOrder, removeDir, request, startServer, stopServer, tempDir, type Json, type Server } from "./helpers";
+import { inOrder, removeDir, request, startServer, stopServer, tempDir, today, type Json, type Server } from "./helpers";
 
 const ADA = "ada@demo.example", MO = "mo@demo.example", PAT = "pat@demo.example", ROOT = "root@corp.example";
 
@@ -205,6 +205,37 @@ describe("TeamDataTest", () => {
       const on = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [row] } }));
       expect([on.summary, on.acks]).toEqual(["1 kept flag", { added: 1, updated: 0 }]);
       expect(await flag()).toBe("ack");
+      // a kept flag outside 0 to the sprint's length is skipped, and the row is left as it was
+      for (const bad of [-1, 999]) {
+        const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [{ ...row, ack_ooo_days: bad, planned_sp: 1 }] } }));
+        expect([r.summary, r.skipped]).toEqual(["Nothing new; 1 skipped", 1]);
+      }
+      expect(await flag()).toBe("ack");
+    },
+
+    async test_3c_pto_settings_are_checked_like_the_api() {
+      // the API's bounds: a rate of 0 to 100 and a carry of 0 or more; a row outside them is skipped
+      const pto = async () => (await ok(onFresh(ROOT, "GET", "/api/export"))).team_data.pto_settings;
+      const before = await pto();
+      for (const s of [{ rates: [{ from: "2030-01-01", rate: 150 }] }, { rates: [{ from: "2030-01-01", rate: 1.234 }] }, { carry: -5 }]) {
+        const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { pto_settings: [{ team: "", ...s }] } }));
+        expect([r.summary, r.skipped]).toEqual(["Nothing new; 1 skipped", 1]);
+      }
+      expect(await pto()).toEqual(before);
+    },
+
+    async test_3d_the_default_pto_year_is_the_servers_today() {
+      // Kiritimati is UTC+14: on Dec 31 there it's already the new year, as the API's own default has it
+      const dir = tempDir(), tz = "Pacific/Kiritimati", s = await startServer(dir, ["--trust-user-header", "Remote-User", "--admins", ROOT, "--timezone", tz]);
+      try {
+        const call = (method: string, path: string, body?: Json) => ok(request(s.port, method, path, body, { "Remote-User": ROOT }));
+        await call("POST", "/api/team/restore", { team_data: { pto_settings: [{ team: "", rates: [], carry: 40 }] } });
+        const row = (await call("GET", "/api/export")).team_data.pto_settings[0];
+        expect(row).toEqual({ team: "", rates: [], carry: 40, start: `${today(tz).slice(0, 4)}-01-01` });
+      } finally {
+        await stopServer(s);
+        removeDir(dir);
+      }
     },
 
     async test_4_the_admin_restoring_keeps_their_role() {

@@ -1,6 +1,8 @@
 // Semantics the API and storage contract fix: replies, stored JSON and change-log text must stay byte-identical across releases, so
 // these helpers pin the JSON formatting, value printing, truthiness, whitespace stripping, URL parsing and integer parsing.
 
+import { MON } from "../shared/dates";
+
 /** A rejected input value: the request handler turns it into a 400 with this message. */
 export class BadValue extends Error {}
 
@@ -380,7 +382,6 @@ export const urlencode = (q: [string, unknown][]) => q.map(([k, v]) => quotePlus
 
 // ------------------------------------------------------------------- time
 
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const p2 = (n: number) => String(n).padStart(2, "0");
 
 /** time.strftime with the C locale, local time, for the few formats replies and logs use. */
