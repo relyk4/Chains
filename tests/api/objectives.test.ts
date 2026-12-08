@@ -48,7 +48,7 @@ describe("ObjectivesTest", () => {
       await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { stretch: "yes" }, 400, "stretch must be true or false");
       await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { items: [{ plan: "nope", item: "t1" }] }, 400, "Plan nope not found");
       await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { items: [{ plan, item: "bad id" }] }, 400, "Each item needs a plan id and an item id");
-      const msg = "Only an admin or the team's PM can change PI objectives";
+      const msg = "Only an admin or the team's PM can change objectives";
       await refused(MO, "POST", "/api/objectives", { pi_id: pi, title: "Mine", planned_bv: 5 }, 403, msg);
       await refused(MO, "PATCH", `/api/objectives/${a.id}`, { actual_bv: 5 }, 403, msg);
       await refused(MO, "DELETE", `/api/objectives/${a.id}`, {}, 403, msg);
@@ -147,9 +147,72 @@ describe("ObjectivesTest", () => {
       await as(PAT, "DELETE", `/api/objectives/${o.id}`, {});
     },
 
+    async test_8c_other_time_levels_by_team_and_period() {
+      // the level: a PI until the PM changes it
+      expect(await as(MO, "GET", `/api/objectives/level?team=${team}`)).toEqual({ team_id: team, level: "pi", can_edit: false });
+      await refused(MO, "PUT", "/api/objectives/level", { team_id: team, level: "quarter" }, 403, "Only an admin or the team's PM can change objectives");
+      await refused(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "month" }, 400, "level must be one of pi, sprint, quarter, year");
+      await refused(NIA, "GET", `/api/objectives/level?team=${team}`, undefined, 404, "Team not found");
+      expect(await as(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "quarter" })).toEqual({ team_id: team, level: "quarter", can_edit: true });
+      expect((await as(PAT, "GET", `/api/team/history?team=${team}&limit=1`))[0].summary).toBe("Pat Manager set the team's objectives level to Quarter");
+      // a PI's set by period key is the ?pi= one, naming its period
+      const old = await as(MO, "GET", `/api/objectives?pi=${pi}`), byKey = await as(MO, "GET", `/api/objectives?team=${team}&period=pi:${pi}`);
+      expect(byKey).toEqual({ ...old, period: `pi:${pi}`, level: "pi", name: "PI 1" });
+      // period keys are checked
+      const sprints = (await as(PAT, "GET", `/api/sprints?team=${team}`)).sprints, sp = sprints[0].id;
+      const other = (await as(ADA, "GET", "/api/pis?team=" + (await as(ADA, "GET", "/api/teams")).find((x: Json) => x.name === "Elsewhere").id)).pis[0].id;
+      const bad = "period must be pi:<id>, sprint:<id>, quarter:YYYY-Q1 to Q4 or year:YYYY";
+      for (const k of ["quarter:2026-Q5", "year:1999", "year:2101", "month:2026-01", "sprint:x", ""]) await refused(MO, "GET", `/api/objectives?team=${team}&period=${k}`, undefined, 400, bad);
+      await refused(MO, "GET", `/api/objectives?team=${team}&period=sprint:999999`, undefined, 400, "That sprint isn't this team's");
+      await refused(ADA, "GET", `/api/objectives?team=${team}&period=pi:${other}`, undefined, 400, "That PI isn't this team's");
+      await refused(MO, "GET", "/api/objectives?team=x&period=year:2026", undefined, 400, "team must be a team id");
+      await refused(NIA, "GET", `/api/objectives?team=${team}&period=year:2026`, undefined, 404, "Team not found");
+      // a quarter's objectives and vote are their own set
+      const q = "quarter:2026-Q3", empty = await as(MO, "GET", `/api/objectives?team=${team}&period=${q}`);
+      expect(empty).toMatchObject({ period: q, level: "quarter", name: "Q3 2026", team_id: team, rev: 0, objectives: [], vote: { open: true, count: 0 } });
+      expect(empty.pi_id).toBeUndefined();
+      await refused(MO, "POST", "/api/objectives", { team_id: team, period: q, title: "Mine", planned_bv: 5 }, 403, "Only an admin or the team's PM can change objectives");
+      const o = await as(PAT, "POST", "/api/objectives", { team_id: team, period: q, title: "Cut costs", planned_bv: 5 });
+      expect(o).toEqual({ id: o.id, period: q, team_id: team, title: "Cut costs", stretch: false, planned_bv: 5, actual_bv: null, items: [], rev: 1 });
+      expect(old.objectives.some((x: Json) => x.id === o.id)).toBe(false);
+      expect((await as(PAT, "PATCH", `/api/objectives/${o.id}`, { rev: 1, actual_bv: 4 })).actual_bv).toBe(4);
+      expect((await as(MO, "GET", `/api/objectives/${o.id}`)).actual_bv).toBe(4);
+      expect((await as(PAT, "GET", `/api/team/history?team=${team}&limit=1`))[0].summary).toBe("Pat Manager set the actual BV of Cut costs to 4 (Q3 2026)");
+      const voted = await as(MO, "PUT", "/api/objectives/vote", { team_id: team, period: q, value: 4 });
+      expect([voted.period, voted.vote.count, voted.vote.mine]).toEqual([q, 1, { value: 4, reason: null }]);
+      expect((await as(PAT, "PATCH", "/api/objectives/vote", { team_id: team, period: q, open: false })).vote.open).toBe(false);
+      await refused(SAM, "PUT", "/api/objectives/vote", { team_id: team, period: q, value: 3 }, 409, "The vote is closed");
+      const now = await as(MO, "GET", `/api/objectives?team=${team}&period=${q}`);
+      expect(await as(MO, "GET", `/api/objectives?team=${team}&period=${q}&rev=${now.rev}&viewer=${now.viewer}`)).toEqual({ rev: now.rev, unchanged: true });
+      // the PI's set is untouched
+      expect(await as(MO, "GET", `/api/objectives?pi=${pi}`)).toEqual(old);
+      // a sprint's and a year's
+      const s1 = await as(PAT, "POST", "/api/objectives", { team_id: team, period: `sprint:${sp}`, title: "Sprint goal", planned_bv: 3, stretch: true });
+      expect(s1.period).toBe(`sprint:${sp}`);
+      expect((await as(PAT, "GET", `/api/objectives?team=${team}&period=year:2026`)).objectives).toEqual([]);
+      // switching the level back moves nothing
+      await as(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "pi" });
+      expect((await as(MO, "GET", `/api/objectives?team=${team}&period=${q}`)).objectives.map((x: Json) => x.title)).toEqual(["Cut costs"]);
+      expect(await as(MO, "GET", `/api/objectives?pi=${pi}`)).toEqual(old);
+      // export and restore carry them, a sprint's by its start date
+      const td = (await as(ADA, "GET", "/api/export")).team_data;
+      expect(td.period_objectives).toEqual([
+        { team: "Data platform", period: q, sprint_start: null, title: "Cut costs", stretch: false, planned_bv: 5, actual_bv: 4, items: [] },
+        { team: "Data platform", period: `sprint:${sp}`, sprint_start: sprints[0].start, title: "Sprint goal", stretch: true, planned_bv: 3, actual_bv: null, items: [] }]);
+      expect(td.period_votes).toEqual([{ team: "Data platform", period: q, sprint_start: null, closed: true, ballots: [{ login: MO, value: 4, reason: null }] },
+        { team: "Data platform", period: `sprint:${sp}`, sprint_start: sprints[0].start, closed: false, ballots: [] }]);
+      await as(PAT, "DELETE", `/api/objectives/${s1.id}`, {});
+      await as(PAT, "PATCH", "/api/objectives/vote", { team_id: team, period: q, open: true });
+      await as(MO, "PUT", "/api/objectives/vote", { team_id: team, period: q, value: null });
+      const r = await as(ADA, "POST", "/api/team/restore", { team_data: { period_objectives: td.period_objectives, period_votes: td.period_votes } });
+      expect([r.objectives, r.votes]).toEqual([{ added: 1, updated: 0 }, { added: 1, updated: 0 }]);
+      expect((await as(MO, "GET", `/api/objectives?team=${team}&period=sprint:${sp}`)).objectives.map((x: Json) => x.title)).toEqual(["Sprint goal"]);
+      expect((await as(MO, "GET", `/api/objectives?team=${team}&period=${q}`)).vote.mine).toEqual({ value: 4, reason: null });
+    },
+
     async test_9_off_with_the_calendar_and_on_its_own_switch() {
       expect((await as(MO, "GET", "/api/modules")).find((m: Json) => m.id === "objectives")).toEqual({
-        id: "objectives", name: "PI objectives", description: expect.any(String), on: true, locked: false, options: [], needs: "calendar" });
+        id: "objectives", name: "Objectives", description: expect.any(String), on: true, locked: false, options: [], needs: "calendar" });
       await as(ADA, "PATCH", "/api/modules/calendar", { on: false });
       expect((await as(MO, "GET", "/api/modules")).find((m: Json) => m.id === "objectives").on).toBe(false);
       expect(await call(MO, "GET", `/api/objectives?pi=${pi}`)).toEqual([404, { error: "Unknown endpoint" }]);

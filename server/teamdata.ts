@@ -14,6 +14,7 @@ import { head, now, strip, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
 import { optionValue, setOption } from "./modules";
+import { LEVELS, type Level } from "../shared/objectives";
 import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
@@ -29,9 +30,10 @@ const FORMAT = 1;
 export function exportTeamData(con: Database): Dict | null {
   const all = <T>(sql: string) => con.query(sql).all() as T[];
   const ballots = con.query("SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=? ORDER BY x.id");
+  const periodBallots = con.query("SELECT x.login, b.value, b.reason FROM period_ballots b JOIN people x ON x.id=b.person_id WHERE b.team_id=? AND b.period=? ORDER BY x.id");
   const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id");
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
-  const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source FROM teams ORDER BY id");
+  const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source, obj_level AS objectives_level FROM teams ORDER BY id");
   if (!people.length && !teams.length) return null;
   return {
     format: FORMAT, teams, people, floating_default: defaultAllowance(con), holiday_banking: banking(con), half_day_pto: optionValue(con, "calendar", "half_day_pto"),
@@ -53,7 +55,7 @@ export function exportTeamData(con: Database): Dict | null {
     capacity: all(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days
       FROM capacity c JOIN sprints s ON s.id=c.sprint_id JOIN teams t ON t.id=s.team_id JOIN people p ON p.id=c.person_id
       LEFT JOIN capacity_ack a ON a.sprint_id=c.sprint_id AND a.person_id=c.person_id ORDER BY s.team_id, s.start, p.id`),
-    // PI objectives and confidence votes (#331), by team and PI name; an older reader ignores them, an older file has none.
+    // PI-level objectives and confidence votes (#331), by team and PI name; an older reader ignores them, an older file has none.
     pi_objectives: all<Dict>(`SELECT t.name team, p.name pi, o.title, o.stretch, o.planned_bv, o.actual_bv, o.items FROM pi_objectives o
       JOIN pis p ON p.id=o.pi_id JOIN teams t ON t.id=o.team_id ORDER BY o.team_id, o.pi_id, o.id`)
       .map(o => ({ ...o, stretch: !!o.stretch, items: JSON.parse(o.items as string) as unknown })),
@@ -61,6 +63,14 @@ export function exportTeamData(con: Database): Dict | null {
     pi_votes: all<{ pi_id: number; team: string; pi: string; closed: number }>("SELECT v.pi_id, t.name team, p.name pi, v.closed FROM pi_votes v JOIN pis p ON p.id=v.pi_id JOIN teams t ON t.id=p.team_id ORDER BY p.team_id, p.id")
       .map(v => ({ team: v.team, pi: v.pi, closed: !!v.closed,
         ballots: ballots.all(v.pi_id) })),
+    // Objectives at another level than a PI (#370), by team and period key; a sprint's is matched by its start date
+    // (sprint_start), since ids differ between servers. An older reader ignores them, an older file has none.
+    period_objectives: all<Dict>(`SELECT t.name team, o.period, s.start sprint_start, o.title, o.stretch, o.planned_bv, o.actual_bv, o.items FROM period_objectives o
+      JOIN teams t ON t.id=o.team_id LEFT JOIN sprints s ON o.period='sprint:' || s.id ORDER BY o.team_id, o.period, o.id`)
+      .map(o => ({ ...o, stretch: !!o.stretch, items: JSON.parse(o.items as string) as unknown })),
+    period_votes: all<{ team_id: number; team: string; period: string; sprint_start: string | null; closed: number }>(`SELECT v.team_id, t.name team, v.period, s.start sprint_start, v.closed
+      FROM period_votes v JOIN teams t ON t.id=v.team_id LEFT JOIN sprints s ON v.period='sprint:' || s.id ORDER BY v.team_id, v.period`)
+      .map(v => ({ team: v.team, period: v.period, sprint_start: v.sprint_start, closed: !!v.closed, ballots: periodBallots.all(v.team_id, v.period) })),
     // Retrospectives (#329); an older reader ignores them, an older file has none.
     retros: exportRetros(con),
   };
@@ -69,7 +79,7 @@ export function exportTeamData(con: Database): Dict | null {
 type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "objectives" | "votes" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros", { added: number; updated: number }>;
 const LABELS: [keyof Count, string, string][] = [
   ["people", "person", "people"], ["teams", "team", "teams"], ["ooo", "OOO entry", "OOO entries"], ["holidays", "holiday change", "holiday changes"],
-  ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["objectives", "PI objective", "PI objectives"], ["votes", "confidence vote", "confidence votes"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
+  ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["objectives", "objective", "objectives"], ["votes", "confidence vote", "confidence votes"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
   ["floating", "floating holiday allowance", "floating holiday allowances"], ["worked", "federal holiday worked", "federal holidays worked"],
   ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"],
 ];
@@ -141,6 +151,9 @@ function restoreTeams(ctx: Restore): void {
       if (con.query("UPDATE teams SET grp=?, pm_grp=?, source=?, rev=rev+1 WHERE name=? AND (grp IS NOT ? OR pm_grp IS NOT ? OR source IS NOT ?)")
         .run(g, pg, src, name, g, pg, src).changes && id !== null) bump("teams", false);
     }
+    // A file from before #370 has no level: the team keeps the one it has here.
+    if (LEVELS.includes(t.objectives_level as Level)
+      && con.query("UPDATE teams SET obj_level=?, rev=rev+1 WHERE name=? AND obj_level IS NOT ?").run(t.objectives_level as string, name, t.objectives_level as string).changes && id !== null) bump("teams", false);
   }
 }
 

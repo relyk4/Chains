@@ -1,4 +1,8 @@
-// PI objectives (#331): the sums the server and the page both show.
+// Objectives (#331, #370): the time levels and the sums the server and the page both show.
+
+/** The time levels a team sets its objectives at (decision 117); a team that never chose one is at "pi". */
+export const LEVELS = ["pi", "sprint", "quarter", "year"] as const;
+export type Level = (typeof LEVELS)[number];
 
 /** The fewest and most business value an objective is planned or scored at. */
 export const BV_MIN = 1, BV_MAX = 10;

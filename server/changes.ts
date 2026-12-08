@@ -144,6 +144,8 @@ const KINDS: Record<string, Kind> = {
     if (JSON.stringify(a.sprint_ids) !== JSON.stringify(b.sprint_ids) || a.ip_sprint_id !== b.ip_sprint_id) parts.push(`changed ${String(a.name)}'s sprints`);
     return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
   } },
+  // "Pat set the team's objectives level to Quarter"
+  objective_level: { directory: false, describe: (who, _b, a) => `${who} set the team's objectives level to ${LEVEL_NAME[String(a?.level)] ?? String(a?.level)}` },
   // "Pat added the objective Ship search to PI 1"; "Pat set the actual BV of Ship search (PI 1) to 7"
   objective: { directory: false, describe: (who, b, a) => {
     if (!b) return `${who} added the objective ${String(a!.title)} to ${String(a!.pi)}`;
@@ -187,6 +189,7 @@ const KINDS: Record<string, Kind> = {
   } },
 };
 
+const LEVEL_NAME: Record<string, string> = { pi: "PI", sprint: "Sprint", quarter: "Quarter", year: "Year" };
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 /** An OOO record's days and note as History words them: "Dec 1 to Dec 5, 2026 (Vacation)". */
 function span(r: Dict): string {

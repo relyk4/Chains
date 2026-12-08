@@ -1,54 +1,70 @@
-// PI objectives and confidence votes in a team-data restore (#331, decision 105): add only what is missing. An
-// objective already on the PI (same title) and a person's vote already cast stay as they are, and so does whether the
-// vote is open: a restore must never overwrite what the team did on this server since the backup.
+// Objectives and confidence votes in a team-data restore (#331, decision 105; other levels #370, decision 117): add
+// only what is missing. An objective already in its set (same title) and a person's vote already cast stay as they
+// are, and so does whether the vote is open: a restore must never overwrite what the team did on this server since the
+// backup. Both the PI sets (pi_objectives, pi_votes) and the others (period_objectives, period_votes) go through the
+// same set code as the API.
 import type { Database } from "bun:sqlite";
 import { BV_MAX, BV_MIN } from "../shared/objectives";
-import { logTeamChange } from "./changes";
 import { head, strip, type Dict } from "./compat";
-import { bumpPi, itemRefs, MAX_OBJECTIVES, objRec, type ObjectiveRow } from "./objectives";
-import type { PiRow } from "./pis";
+import { bumpSet, insertObjective, itemRefs, MAX_OBJECTIVES, putBallot, setObjectives, setOf, type ObjSet } from "./objectives";
 import type { Restore } from "./teamdata";
 
 const list = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter((x): x is Dict => !!x && typeof x === "object" && !Array.isArray(x)) : []);
 const text = (v: unknown, max: number): string | null => (typeof v === "string" && strip(v) ? head(strip(v), max) : null);
-const piOf = (con: Database, team: number | null, name: unknown) => (team === null || typeof name !== "string" ? null
-  : con.query("SELECT * FROM pis WHERE team_id=? AND name=? ORDER BY id LIMIT 1").get(team, name) as PiRow | null);
 const whole = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 
-/** Objectives missing from their PI, after the PIs. Links to plans that aren't here are dropped; one with a bad title
- * or business value, or past the PI's limit, is skipped. Each added one is logged, like the API's. */
+/** The set a file's row names here: a PI by its name (pi_objectives, pi_votes), a sprint by its start date, a quarter
+ * or year by its key. */
+function setFor(con: Database, team: number | null, x: Dict, byPi: boolean): ObjSet | null {
+  if (team === null) return null;
+  let key: unknown = x.period;
+  if (byPi) {
+    const pi = typeof x.pi === "string" ? con.query("SELECT id FROM pis WHERE team_id=? AND name=? ORDER BY id LIMIT 1").get(team, x.pi) as { id: number } | null : null;
+    if (!pi) return null;
+    key = `pi:${pi.id}`;
+  } else if (typeof key === "string" && key.startsWith("sprint:")) {
+    const sp = typeof x.sprint_start === "string" ? con.query("SELECT id FROM sprints WHERE team_id=? AND start=? ORDER BY id LIMIT 1").get(team, x.sprint_start) as { id: number } | null : null;
+    if (!sp) return null;
+    key = `sprint:${sp.id}`;
+  }
+  const s = setOf(con, team, key);
+  return Array.isArray(s) ? null : s;
+}
+
+/** Objectives missing from their set, after the PIs and sprints. Links to plans that aren't here are dropped; one with
+ * a bad title or business value, or past the set's limit, is skipped. Each added one is logged, like the API's. */
 export function restoreObjectives(ctx: Restore): void {
   const { con, me, td, ts, bump, teamId } = ctx;
-  for (const x of list(td.pi_objectives)) {
-    const pi = piOf(con, teamId(x.team), x.pi), title = text(x.title, 200), planned = whole(x.planned_bv, BV_MIN, BV_MAX);
-    const actual = x.actual_bv == null ? null : whole(x.actual_bv, 0, BV_MAX);
-    if (!pi || !title || planned === null || (actual === null && x.actual_bv != null)) { ctx.skip(); continue }
-    if (con.query("SELECT 1 FROM pi_objectives WHERE pi_id=? AND title=?").get(pi.id, title)) continue;
-    if ((con.query("SELECT COUNT(*) n FROM pi_objectives WHERE pi_id=?").get(pi.id) as { n: number }).n >= MAX_OBJECTIVES) { ctx.skip(); continue }
-    const items = itemRefs(con, list(x.items).filter(r => typeof r.plan === "string" && con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)));
-    if (!Array.isArray(items)) { ctx.skip(); continue }
-    const id = Number(con.query("INSERT INTO pi_objectives(team_id, pi_id, title, stretch, planned_bv, actual_bv, items, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(pi.team_id, pi.id, title, x.stretch === true ? 1 : 0, planned, actual, JSON.stringify(items), ts, ts).lastInsertRowid);
-    bumpPi(con, pi.id);
-    logTeamChange(con, me, "objective", id, pi.team_id, null, objRec(con.query("SELECT * FROM pi_objectives WHERE id=?").get(id) as ObjectiveRow, pi.name), ts);
-    bump("objectives", true);
+  for (const [rows, byPi] of [[td.pi_objectives, true], [td.period_objectives, false]] as const) {
+    for (const x of list(rows)) {
+      const s = setFor(con, teamId(x.team), x, byPi), title = text(x.title, 200), planned = whole(x.planned_bv, BV_MIN, BV_MAX);
+      const actual = x.actual_bv == null ? null : whole(x.actual_bv, 0, BV_MAX);
+      if (!s || !title || planned === null || (actual === null && x.actual_bv != null)) { ctx.skip(); continue }
+      const have = setObjectives(con, s);
+      if (have.some(o => o.title === title)) continue;
+      if (have.length >= MAX_OBJECTIVES) { ctx.skip(); continue }
+      const items = itemRefs(con, list(x.items).filter(r => typeof r.plan === "string" && con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)));
+      if (!Array.isArray(items)) { ctx.skip(); continue }
+      insertObjective(con, me, s, { title, stretch: x.stretch === true, planned_bv: planned, actual_bv: actual, items }, ts);
+      bump("objectives", true);
+    }
   }
 }
 
-/** Votes of people who haven't voted on that PI here (1 to 5, a reason only on a 1 or 2). */
+/** Votes of people who haven't voted on that set here (1 to 5, a reason only on a 1 or 2). */
 export function restoreVotes(ctx: Restore): void {
   const { con, td, ts, bump, teamId, personId } = ctx;
-  for (const x of list(td.pi_votes)) {
-    const pi = piOf(con, teamId(x.team), x.pi);
-    if (!pi) { ctx.skip(); continue }
-    let added = false;
-    for (const b of list(x.ballots)) {
-      const who = personId(b.login), value = whole(b.value, 1, 5);
-      if (who === null || value === null) { ctx.skip(); continue }
-      const r = con.query("INSERT INTO pi_ballots(pi_id, person_id, value, reason, ts) VALUES (?, ?, ?, ?, ?) ON CONFLICT(pi_id, person_id) DO NOTHING")
-        .run(pi.id, who, value, value <= 2 ? text(b.reason, 500) : null, ts);
-      if (r.changes) { bump("votes", true); added = true }
+  for (const [rows, byPi] of [[td.pi_votes, true], [td.period_votes, false]] as const) {
+    for (const x of list(rows)) {
+      const s = setFor(con, teamId(x.team), x, byPi);
+      if (!s) { ctx.skip(); continue }
+      let added = false;
+      for (const b of list(x.ballots)) {
+        const who = personId(b.login), value = whole(b.value, 1, 5);
+        if (who === null || value === null) { ctx.skip(); continue }
+        if (putBallot(con, s, who, value, value <= 2 ? text(b.reason, 500) : null, ts, true)) { bump("votes", true); added = true }
+      }
+      if (added) bumpSet(con, s);
     }
-    if (added) bumpPi(con, pi.id);
   }
 }

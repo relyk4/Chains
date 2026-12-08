@@ -37,8 +37,8 @@ export const MODULES: Module[] = [
     paths: ["poker"], kinds: [], options: [] },
   { id: "retros", name: "Retrospectives", description: "Live retro boards per team and sprint; actions become plan tasks and finished retros are kept.",
     paths: ["retros"], kinds: [], options: [] },
-  { id: "objectives", name: "PI objectives", description: "Each team's objectives for a PI with business value and predictability, and a live confidence vote.",
-    paths: ["objectives"], kinds: ["objective", "objective_vote"], options: [], needs: "calendar" },
+  { id: "objectives", name: "Objectives", description: "Each team's objectives for a PI, sprint, quarter or year, with business value and predictability, and a live confidence vote.",
+    paths: ["objectives"], kinds: ["objective", "objective_vote", "objective_level"], options: [], needs: "calendar" },
   // Plan data (#330): no paths of its own. Off, the page hides the log and Search leaves decisions out; plans keep them.
   { id: "decisions", name: "Decision log", description: "Each plan's decisions: what was decided, by whom and why, linked to the items it concerns.",
     paths: [], kinds: [], options: [] },
