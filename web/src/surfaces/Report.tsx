@@ -19,6 +19,7 @@ import { Ico } from '../ui/Icon';
 import { baseName } from './Baseline';
 import { Arm } from './edparts';
 import { LinkText, LinkTextArea } from './LinkText';
+import { freezeLinks } from '../model/textLinks';
 import { AppBarStart } from './Main';
 
 interface Version { id: number; ts: number; note: string }
@@ -114,7 +115,8 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
     setBusy(true);
     try {
       await flush();
-      const m = await saveReport(plan, { rag, summary: summary.trim(), since_vid: since, data: { report: data, since: sinceMeta } });
+      const sum = summary.trim();
+      const m = await saveReport(plan, { rag, summary: sum, since_vid: since, data: { report: data, since: sinceMeta, links: freezeLinks(sum, S, C) } });
       toast('Report saved.');
       onSaved(m);
     } catch (e) { toast('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
@@ -177,7 +179,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
       {saves}
     </aside>
     <Stage label="Saved report" note={<span className="hint">As it was sent.</span>}>
-      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} /> : bad ? <p className="rpt-empty muted">{bad}</p> : null}</Stage>
+      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : bad ? <p className="rpt-empty muted">{bad}</p> : null}</Stage>
   </>;
 }
 
@@ -194,7 +196,7 @@ function Sec({ id, title, n, none, children }: { id: string; title: string; n?: 
 }
 
 /** The report itself, the part that prints. */
-function ReportDoc({ d, rag, summary, since }: { d: ReportData; rag: Rag; summary: string; since: Frozen['since'] }) {
+function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag; summary: string; since: Frozen['since']; links?: Frozen['links'] }) {
   const p = d.progress, sum = summary.trim();
   const S = (id: string, title: string, rows: ReportRow[], note: string, none: string) =>
     <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} note={note} /></Sec>;
@@ -204,7 +206,7 @@ function ReportDoc({ d, rag, summary, since }: { d: ReportData; rag: Rag; summar
     </header>
     <div className={'rpt-rag rag ' + rag} id="rpt-ragb">
       <p className="rpt-rl"><span className="rpt-dot" aria-hidden="true"></span>{`Overall status: ${RAGS[rag]}`}</p>
-      {sum ? <p className="rpt-sum" id="rpt-summary"><LinkText text={sum} /></p> : null}
+      {sum ? <p className="rpt-sum" id="rpt-summary"><LinkText text={sum} frozen={links} /></p> : null}
     </div>
     <Sec id="progress" title="Overall progress">
       <div className="rpt-prog"><strong className="rpt-pct">{`${p.pct}%`}</strong>

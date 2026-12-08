@@ -4,22 +4,26 @@
 // links shows as LinkText, and a click on its text (not a chip) goes back to typing.
 import * as PO from '@radix-ui/react-popover';
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type TextareaHTMLAttributes } from 'react';
-import { hasLinks, linkLabel, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
+import { chipText, GONE, hasLinks, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { showRaid, useRaidOn } from '../state/raid';
 import { inFlow, usePopClass } from '../ui/menus';
 
-function Chip({ kind, id }: { kind: LinkKind; id: string }) {
-  const l = useStore(s => { const x = linkLabel(s.plan.S, s.plan.C, kind, id); return x && (x.type ? `${x.type}: ${x.text}` : x.text) });
-  if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted">gone</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={() => (kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
+/** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and not opening anything, since
+ * the record keeps what was true then; tab: -1 inside text that screen readers skip (the textarea under it reads it). */
+function Chip({ kind, id, fixed, tab }: { kind: LinkKind; id: string; fixed?: string; tab?: number }) {
+  const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
+  if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted">{GONE[kind]}</span>;
+  if (fixed !== undefined) return <span className="chip lt-chip" data-link={id} data-kind={kind}>{l}</span>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
 }
 
-/** text with its links as chips; text without links comes out as it is. */
-export function LinkText({ text }: { text: string }) {
-  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} />)}</>;
+/** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report
+ * (freezeLinks()), so a later rename or delete doesn't change it. */
+export function LinkText({ text, frozen, tab }: { text: string; frozen?: Record<string, string>; tab?: number }) {
+  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
 }
 
 type Area = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & Record<`data-${string}`, string | undefined>;
@@ -27,7 +31,7 @@ type Area = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChang
  * (`${id}-lt`) and its options (`${id}-lt-<n>`). */
 export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ...rest }: Area & { value: string; onType: (v: string) => void; id: string }) {
   const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1), cls = usePopClass('menu lt-pop');
-  const [trig, setTrig] = useState<{ start: number; q: string } | null>(null), [at, setAt] = useState(0), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
+  const [trig, setTrig] = useState<{ start: number; q: string } | null>(null), [at, setAt] = useState(0), [moved, setMoved] = useState(false), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig;
   const pool = useMemo(() => (on ? linkPool(S, C, decOn, raidOn) : []), [on, S, C, decOn, raidOn]);
   const hits = useMemo(() => (trig ? rankLinks(pool, trig.q) : []), [pool, trig]), sel = Math.min(at, hits.length - 1), lid = id + '-lt';
@@ -37,15 +41,18 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ..
     if (!t) shut.current = -1;
     const next = t && t.start !== shut.current ? t : null;
     setTrig(p => (p?.start === next?.start && p?.q === next?.q ? p : next));
-    if (next?.q !== trig?.q) setAt(0);
+    if (next?.q !== trig?.q) { setAt(0); setMoved(false) }
   };
   const close = () => { shut.current = trig?.start ?? -1; setTrig(null) };
   const insert = (h: LinkHit) => {
     const el = ta.current; if (!el || !trig) return;
-    const end = el.selectionStart, after = value.slice(end), tok = linkToken(h.kind, h.id) + (/^\s/.test(after) ? '' : ' '), p = trig.start + tok.length;
-    caret.current = p;
-    onType(value.slice(0, trig.start) + tok + after);
+    const end = el.selectionStart, after = value.slice(end), tok = linkToken(h.kind, h.id) + (/^\s/.test(after) ? '' : ' ');
     setTrig(null);
+    el.setSelectionRange(trig.start, end);
+    // insertText edits through the browser, so its own Undo (Ctrl+Z) takes the link back; its input event reaches onChange.
+    if (document.execCommand('insertText', false, tok)) return;
+    caret.current = trig.start + tok.length;
+    onType(value.slice(0, trig.start) + tok + after);
   };
   // After an insert, the caret goes after the link once the new text is in, before the next key lands.
   useLayoutEffect(() => {
@@ -53,9 +60,11 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ..
     ta.current.setSelectionRange(caret.current, caret.current); caret.current = -1;
   }, [value]);
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!trig) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) setAt((sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length) }
-    else if ((e.key === 'Enter' || e.key === 'Tab') && hits[sel] && !e.shiftKey) { e.preventDefault(); insert(hits[sel]) }
+    // An IME's keys (229) belong to the composition, not the picker.
+    if (!trig || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { setMoved(true); setAt((sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length) } }
+    // Enter right after a bare # is still a new line, unless the list was moved through.
+    else if ((e.key === 'Tab' || (e.key === 'Enter' && (trig.q || moved))) && hits[sel] && !e.shiftKey) { e.preventDefault(); insert(hits[sel]) }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
   };
 
@@ -77,9 +86,10 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ..
       <PO.Anchor asChild><span className="lt-at" style={{ left: pos.x, top: pos.y }} /></PO.Anchor>
       <textarea {...rest} ref={ta} id={id} className={(className ? className + ' ' : '') + (view ? 'vh' : '')} value={value} role="combobox" aria-multiline="true" aria-autocomplete="list"
         aria-expanded={on} aria-controls={on ? lid : undefined} aria-activedescendant={on && hits.length ? `${lid}-${sel}` : undefined}
-        onChange={e => { onType(e.target.value); look(e.target) }} onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
+        onChange={e => { onType(e.target.value); if (!(e.nativeEvent as InputEvent).isComposing) look(e.target) }} onCompositionEnd={e => look(e.currentTarget)}
+        onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
         onClick={e => look(e.currentTarget)} onFocus={e => { setEditing(true); onFocus?.(e) }} onBlur={e => { setEditing(false); setTrig(null); onBlur?.(e) }} />
-      {view ? <span className="lt-view" data-ltview={id} onMouseDown={e => { if (!(e.target as Element).closest('button')) { e.preventDefault(); ta.current?.focus() } }}><LinkText text={value} /></span> : null}
+      {view ? <span className="lt-view" data-ltview={id} aria-hidden="true" onMouseDown={e => { if (!(e.target as Element).closest('button')) { e.preventDefault(); ta.current?.focus() } }}><LinkText text={value} tab={-1} /></span> : null}
     </span>
     <PO.Portal>
       <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={8} style={inFlow('popover')}

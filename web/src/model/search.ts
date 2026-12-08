@@ -20,7 +20,7 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
     const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, eff = C.eff[n.id] || '';
     const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : LBL[eff] || '';
     const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {};
-    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel].join('\n').toLowerCase(), notes = linksText(n.notes || '', S);
+    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel].join('\n').toLowerCase(), notes = linksText(n.notes || '', S, C);
     out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes,
       f: { type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase()], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn, hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk } });
   }
@@ -30,12 +30,12 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
       f: { type: 'rel', status: [r.status, (RST[r.status] || '').toLowerCase()], owner: '', release: (r.name || '').toLowerCase(), plan: pn, hay, notes: (r.notes || '').toLowerCase(), late: !!x?.od, risk: !!x?.rk } });
   }
   for (const d of decOn ? live(S.decisions) : []) {
-    const notes = linksText([d.decision, d.why, d.options].join('\n'), S), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
+    const notes = linksText([d.decision, d.why, d.options].join('\n'), S, C), hay = [d.title, 'decision', DST[d.status], d.by, d.date].join('\n').toLowerCase();
     out.push({ kind: 'dec', id: d.id, type: 'dec', code: '', name: d.title || 'Untitled decision', owner: d.by, st: DST[d.status], notes,
       f: { type: 'dec', status: [d.status, DST[d.status].toLowerCase()], owner: d.by.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase() } });
   }
   for (const r of raidOn ? live(S.raid) : []) {
-    const st = r.roam ? ROAM[r.roam] : RAIDS[r.status], hay = [r.title, 'raid', RAIDT[r.type], st, r.owner, r.due].join('\n').toLowerCase(), notes = linksText(r.notes, S);
+    const st = r.roam ? ROAM[r.roam] : RAIDS[r.status], hay = [r.title, 'raid', RAIDT[r.type], st, r.owner, r.due].join('\n').toLowerCase(), notes = linksText(r.notes, S, C);
     out.push({ kind: 'raid', id: r.id, type: 'raid', code: '', name: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, owner: r.owner, st: `${RAIDT[r.type]}, ${st}`, notes,
       f: { type: 'raid', status: [r.status, r.roam ?? ''], owner: r.owner.toLowerCase(), release: '', plan: pn, hay, notes: notes.toLowerCase(), late: !!day && raidLate(r, day) } });
   }
@@ -58,7 +58,7 @@ const isItem = (r: Row): r is Item => r.type !== 'msh' && r.type !== 'exth' && r
  * the Gantt only dated ones while Dated items only is on. */
 export function drawable(S: Plan, C: Computed, view: string, prioRows: boolean, gv: GridView): Set<string> {
   if (view === 'grid') {
-    const ok = viewKeeps(C, gv, gv.id === DEFAULT_ID ? C.fs : null), tree = viewTree(gv);
+    const ok = viewKeeps(S, C, gv, gv.id === DEFAULT_ID ? C.fs : null), tree = viewTree(gv);
     return new Set(S.items.filter(it => ok(it) && (!tree || !C.hr || C.hr.has(it.id))).map(it => it.id));
   }
   const only = view === 'gantt' && S.tl.only;

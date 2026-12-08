@@ -81,6 +81,23 @@ export function linkLabel(S: Plan, C: Computed, kind: LinkKind, id: string): { t
   return r ? { text: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, type: RAIDT[r.type] } : null;
 }
 
+/** What a link to something deleted reads as, by kind. */
+export const GONE: Record<LinkKind, string> = { item: 'item gone', dec: 'decision gone', raid: 'risk or issue gone' };
+
+/** A link's chip text: its label with the type in front for a decision or RAID entry, or '' when it's gone. */
+export function chipText(S: Plan, C: Computed, kind: LinkKind, id: string): string {
+  const x = linkLabel(S, C, kind, id);
+  return x ? (x.type ? `${x.type}: ${x.text}` : x.text) : '';
+}
+
+/** The chip text of every link in text, keyed `kind:id`, to keep with something that must not change after (a saved
+ * Status report): a later rename or delete then leaves it as it was. */
+export function freezeLinks(text: string, S: Plan, C: Computed): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const x of parseLinks(text)) if (x.t === 'link') out[`${x.kind}:${x.id}`] = chipText(S, C, x.kind, x.id);
+  return out;
+}
+
 /** An entry's linked items with those its text links to added, once each and only while they exist; the same array when
  * nothing is new. Removing a link from the text doesn't unlink (#353). */
 export function withTextLinks(items: string[], text: string, S: Plan): string[] {
@@ -90,15 +107,15 @@ export function withTextLinks(items: string[], text: string, S: Plan): string[] 
 
 /** text with each link written out for a person to read where chips can't be drawn (a Grid cell, a tooltip, CSV and
  * Jira CSV exports, report rows, search): an item as `KEY name` or its name, a decision or RAID entry as `Type: title`,
- * a deleted one as `(deleted)`. Text without links comes back as it is. */
-export function linksText(text: string, S: Plan): string {
+ * a deleted one as `(item gone)` and so on. Text without links comes back as it is. Items come from C.map, so a Grid
+ * of thousands of linked notes stays linear. */
+export function linksText(text: string, S: Plan, C: Computed): string {
   if (!hasLinks(text)) return text;
-  const items = new Map(S.items.map(n => [n.id, n]));
   return parseLinks(text).map(x => {
     if (x.t === 'text') return x.s;
-    if (x.kind === 'item') { const n = items.get(x.id); if (!n) return '(deleted)'; const k = tkKey(n), nm = n.name || 'Untitled'; return k ? `${k} ${nm}` : nm }
-    if (x.kind === 'dec') { const d = S.decisions?.find(e => e.id === x.id); return d ? `Decision: ${d.title || 'Untitled decision'}` : '(deleted)' }
+    if (x.kind === 'item') { const n = C.map[x.id]; if (!n) return `(${GONE.item})`; const k = tkKey(n), nm = n.name || 'Untitled'; return k ? `${k} ${nm}` : nm }
+    if (x.kind === 'dec') { const d = S.decisions?.find(e => e.id === x.id); return d ? `Decision: ${d.title || 'Untitled decision'}` : `(${GONE.dec})` }
     const r = S.raid?.find(e => e.id === x.id);
-    return r ? `${RAIDT[r.type]}: ${r.title || 'Untitled'}` : '(deleted)';
+    return r ? `${RAIDT[r.type]}: ${r.title || 'Untitled'}` : `(${GONE.raid})`;
   }).join('');
 }

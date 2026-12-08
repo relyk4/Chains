@@ -12,7 +12,8 @@ export const useRepOn = () => usePlanModOn('reports');
 /** A saved report as listed: at_vid is the newest version when it was saved, the next report's default starting point. */
 export interface SavedMeta { id: number; ts: number; user: string; rag: Rag; since_vid: number | null; at_vid: number | null; archived: boolean }
 /** What a saved report froze: the rows as rendered and the version it was compared with. */
-export interface Frozen { report: ReportData; since: { vid: number; ts: number; note: string } | null }
+/** links: the summary's link chip texts at save time (freezeLinks()), absent in reports saved before #353. */
+export interface Frozen { report: ReportData; since: { vid: number; ts: number; note: string } | null; links?: Record<string, string> }
 export interface Saved extends SavedMeta { summary: string; data: Frozen }
 
 const url = (plan: string, rest = '') => `/api/plans/${encodeURIComponent(plan)}/reports${rest}`;

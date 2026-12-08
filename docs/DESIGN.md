@@ -608,9 +608,9 @@ decision or RAID entry (`.lt-ty`), in `--mute` before the name; the active one
 takes `--accent-soft` and `--sel-bar` like Quick find's. The textarea is the
 `combobox`, with `aria-activedescendant` on the active option. ↑/↓ move, Enter
 or Tab insert `[[item:<id>]]`, Esc, a space or backspacing past the trigger
-close it. Away from the field, text with links shows as `.lt-view`, drawn as
+close it; Enter after a bare `#` stays a new line unless the list was moved through, and keys inside an IME composition are left alone. Away from the field, text with links (`aria-hidden`: the textarea under it is what a screen reader reads) shows as `.lt-view`, drawn as
 the textarea is, each link a `.chip.lt-chip` button that opens what it names,
-or a dashed `--mute` *gone* chip; a click on its text goes back to typing.
+or a dashed `--mute` chip naming what is gone (*item gone*); a click on its text goes back to typing.
 
 ### Check row `.fo` / `.pk`
 A checkbox whose whole row is its label, from `<CheckRow cls inner>` in

@@ -29,11 +29,11 @@ export function csv(S: Plan, C: Computed) {
   // Custom fields (#360) go last, one column each, under their names.
   const fs = S.fields ?? [], cv = (n: Item) => fs.map(f => cfText(n, f)), blank = fs.map(() => '');
   const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', 'Start by', 'Due', 'Started', 'Done', 'Date flag', 'PI', 'Sprint', ...fs.map(f => f.name)]];
-  for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', linksText(m.notes, S), ...dcols(m), m.pi || '', m.sprint || '', ...cv(m)]);
-  for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S), ...dcols(x), '', '', ...cv(x)]);
+  for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', linksText(m.notes, S, C), ...dcols(m), m.pi || '', m.sprint || '', ...cv(m)]);
+  for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S, C), ...dcols(x), '', '', ...cv(x)]);
   for (const it of tree(C)) {
     const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), isT = it.type === 'task';
-    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status]! : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S), ...(isT ? dcols(it) : ['', '', '', '', '']), it.pi || '', it.sprint || '', ...cv(it)]);
+    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status]! : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : ['', '', '', '', '']), it.pi || '', it.sprint || '', ...cv(it)]);
   }
   for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '', '', '', ...blank]);
   return csvText(out);
@@ -65,7 +65,7 @@ export function jiraCsv(S: Plan, C: Computed) {
   for (const n of rows) {
     const m = more(n);
     out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : n.type === 'feat' ? rn(n.rel) : '',
-      ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [linksText(n.notes, S).trim(), m.length ? JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id, ...fs.map(f => cfText(n, f))]);
+      ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [linksText(n.notes, S, C).trim(), m.length ? JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id, ...fs.map(f => cfText(n, f))]);
   }
   return csvText(out, '\r\n');
 }

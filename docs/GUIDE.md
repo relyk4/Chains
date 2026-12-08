@@ -53,7 +53,7 @@ Jira. The [README](../README.md) has the short tour.
   outline number or name, use ↑/↓ and Enter or Tab to insert, Esc to close.
   The text keeps the link as `[[item:…]]`; away from the field it shows as a
   chip with the item's key or name that opens it, still right after a rename,
-  or as *gone* once the item is deleted. A link typed in a decision or a risk
+  or as *item gone* once the item is deleted. A saved report keeps its links as they read when it was saved. A link typed in a decision or a risk
   also adds the item to its *Linked items*; deleting the text doesn't unlink it.
   Where a chip can't show (the Grid's Notes column, CSV and Jira CSV exports),
   a link reads as the item's key and name; a plan download keeps the link itself.

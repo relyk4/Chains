@@ -87,7 +87,7 @@ export function buildReport(B: Plan, N: Plan, on: { raid: boolean; dec: boolean 
   if (on.dec) {
     const was = new Map((B.decisions ?? []).map(x => [x.id, x.status]));
     r.decisions = live(N.decisions).filter(x => x.status === 'decided' && was.get(x.id) !== 'decided')
-      .map(x => ({ id: x.id, type: 'dec', label: DST[x.status], name: x.title || 'Untitled', owner: x.by, note: [x.date ? day(x.date) : '', linksText(x.decision, N)].filter(Boolean).join(': ') }));
+      .map(x => ({ id: x.id, type: 'dec', label: DST[x.status], name: x.title || 'Untitled', owner: x.by, note: [x.date ? day(x.date) : '', linksText(x.decision, N, CN)].filter(Boolean).join(': ') }));
   }
   return r;
 }
