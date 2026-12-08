@@ -113,8 +113,9 @@
  --rpt-doc:820px;--rpt-bar-h:8px;--rpt-side:360px;--rpt-rag-w:4px;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
  /* Retrospectives (#359): a column's least width, its accent stripe, the timer's size; each column's accent (tone 1–3
-    the default columns, 4–6 added ones) from the feature palette, which is themed for 3:1 in both. */
- --rt-col-w:260px;--rt-stripe:3px;--rt-timer-t:28px;
+    the default columns, 4–6 added ones, any of them picked in the column's menu since #368) from the feature palette,
+    which is themed for 3:1 in both; a column's most width; a hole (a vote against, #368): a ring, its line and colour. */
+ --rt-col-w:260px;--rt-col-max:440px;--rt-hole-w:2px;--rt-hole:var(--red);--rt-stripe:3px;--rt-timer-t:28px;
  --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;

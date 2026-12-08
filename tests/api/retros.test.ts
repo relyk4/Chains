@@ -83,23 +83,38 @@ describe("RetrosTest", () => {
       expect(r.ends_in).toBeNull();
     },
 
-    async test_3a_dislikes_and_taking_votes_back() {
+    async test_3a_holes_and_taking_votes_back() {
       const [a, b] = r.cards.map((c: Json) => c.id);
       expect(r).toMatchObject({ downs: 3, downs_left: 3 });
       expect(await call(PAT, "POST", url(`/cards/${b}/vote`), { on: true, down: "yes" })).toEqual([400, { error: "down must be true or false" }]);
-      expect(await call(PAT, "POST", url(`/cards/${b}/vote`), { on: false, down: true })).toEqual([409, { error: "You have no dislike on that card" }]);
+      expect(await call(PAT, "POST", url(`/cards/${b}/vote`), { on: false, down: true })).toEqual([409, { error: "You have no hole on that card" }]);
       for (let i = 0; i < 3; i++) r = await as(PAT, "POST", url(`/cards/${b}/vote`), { on: true, down: true });
-      // Dislikes are their own allowance: Pat's last dot is still there.
+      // Holes are their own allowance: Pat's last dot is still there.
       expect([r.cards[1].downs, r.cards[1].downed, r.downs_left, r.dots_left]).toEqual([3, 3, 0, 1]);
-      expect(await call(PAT, "POST", url(`/cards/${a}/vote`), { on: true, down: true })).toEqual([409, { error: "You've used all 3 dislikes" }]);
+      expect(await call(PAT, "POST", url(`/cards/${a}/vote`), { on: true, down: true })).toEqual([409, { error: "You've used all 3 holes" }]);
       r = await as(PAT, "POST", url(`/cards/${b}/vote`), { on: false, down: true });
       expect([r.cards[1].downs, r.downs_left, r.cards[0].votes]).toEqual([2, 1, 4]);
       // Someone else sees the count, not as theirs.
       expect((await as(MO, "GET", url())).cards[1]).toMatchObject({ downs: 2, downed: 0 });
     },
 
+    async test_3aa_clear_my_votes_leaves_everyone_elses() {
+      const [a, b] = r.cards.map((c: Json) => c.id);
+      await as(MO, "POST", url(`/cards/${a}/vote`), { on: true });
+      await as(MO, "POST", url(`/cards/${b}/vote`), { on: true, down: true });
+      r = await as(PAT, "DELETE", url("/votes"));
+      expect([r.dots_left, r.downs_left, r.cards[0].votes, r.cards[0].voted, r.cards[1].downs, r.cards[1].downed]).toEqual([5, 3, 1, 0, 1, 0]);
+      const mo = await as(MO, "GET", url());
+      expect([mo.dots_left, mo.downs_left, mo.cards[0].voted, mo.cards[1].downed]).toEqual([4, 2, 1, 1]);
+      // Put Pat's back as the tests after this one expect them, and Mo's away.
+      await as(MO, "DELETE", url("/votes"));
+      for (let i = 0; i < 4; i++) await as(PAT, "POST", url(`/cards/${a}/vote`), { on: true });
+      for (let i = 0; i < 2; i++) r = await as(PAT, "POST", url(`/cards/${b}/vote`), { on: true, down: true });
+      expect([r.cards[0].votes, r.cards[1].downs, r.dots_left]).toEqual([4, 2, 1]);
+    },
+
     async test_3b_the_facilitator_shapes_the_columns() {
-      for (const [m, path, body] of [["POST", "/columns", { name: "Kudos" }], ["PUT", "/columns/well", { index: 1 }], ["DELETE", "/columns/well", {}]] as const) {
+      for (const [m, path, body] of [["POST", "/columns", { name: "Kudos" }], ["PUT", "/columns/well", { index: 1 }], ["PUT", "/columns/well", { tone: 2 }], ["DELETE", "/columns/well", {}]] as const) {
         expect(await call(SAM, m, url(path), body)).toEqual([403, { error: "Only the facilitator can do that" }]);
       }
       expect(await call(MO, "POST", url("/columns"), { name: "" })).toEqual([400, { error: "Name the column" }]);
@@ -109,6 +124,18 @@ describe("RetrosTest", () => {
       expect(await call(MO, "PUT", url(`/columns/${k}`), { index: 9 })).toEqual([400, { error: "index must be a whole number from 0 to 3" }]);
       r = await as(MO, "PUT", url(`/columns/${k}`), { index: 0, name: "Thanks" });
       expect(r.columns.map((c: Json) => c.name)).toEqual(["Thanks", "Keep", "To improve", "Actions"]);
+      // before: in front of a column by id, or null for the end (#368); the index form above stays.
+      expect(await call(SAM, "PUT", url(`/columns/${k}`), { before: null })).toEqual([403, { error: "Only the facilitator can do that" }]);
+      expect(await call(MO, "PUT", url(`/columns/${k}`), { before: "nope" })).toEqual([400, { error: "before must be a column id or null" }]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { before: null });
+      expect(r.columns.map((c: Json) => c.id)).toEqual(["well", "improve", "actions", k]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { before: "improve" });
+      expect(r.columns.map((c: Json) => c.id)).toEqual(["well", k, "improve", "actions"]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { before: "well" });
+      expect(r.columns.map((c: Json) => c.id)).toEqual([k, "well", "improve", "actions"]);
+      expect(await call(MO, "PUT", url(`/columns/${k}`), { tone: 7 })).toEqual([400, { error: "tone must be a whole number from 1 to 6" }]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { tone: 5 });
+      expect(r.columns[0]).toEqual({ id: k, name: "Thanks", tone: 5 });
       // A card goes in the new column, then goes with it.
       r = await as(SAM, "POST", url("/cards"), { col: k, text: "Thanks Pat" });
       const n = r.cards.length;

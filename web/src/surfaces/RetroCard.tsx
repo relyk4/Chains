@@ -1,5 +1,5 @@
-// A retro card (#329): its words, who wrote it, its votes (dots and, since #359, dislikes, each with a take-back), its
-// task, and its comment thread, which opens under it. Someone else's card before the reveal shows none of that but its
+// A retro card (#329): its words, who wrote it, its votes (dots and, since #359, holes; the board's menu clears yours,
+// #368), its task, and its comment thread, which opens under it. Someone else's card before the reveal shows none of that but its
 // place and votes.
 import { useState, type DragEvent, type FormEvent } from 'react';
 import { addComment, dot, editCard, groupCard, removeCard, removeComment, type Board, type Card, type TaskRef } from '../state/retro';
@@ -48,17 +48,14 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
   </div>;
 }
 
-/** A card's dots (or dislikes): the count gives one, the minus beside it takes yours back. */
+/** A card's dots (or holes, a ring): the count gives one. */
 function Votes({ c, down, on }: { c: Card; down: boolean; on: boolean }) {
-  const all = down ? c.downs : c.votes, mine = down ? c.downed : c.voted, what = down ? 'dislike' : 'dot';
+  const all = down ? c.downs : c.votes, mine = down ? c.downed : c.voted, what = down ? 'hole' : 'dot';
   const words = `${all} ${all === 1 ? what : what + 's'}${mine ? `, ${mine} yours` : ''}`;
-  return <span className="rt-vg">
-    <Tip tip={on ? `${words}. Give a ${what}` : words}><button className={'rt-vote' + (down ? ' down' : ' up') + (mine ? ' on' : '')} disabled={!on} aria-pressed={mine > 0}
-      data-dot={down ? undefined : c.id} data-down={down ? c.id : undefined} aria-label={`${words}. Give a ${what}`} onClick={() => void dot(c.id, true, down)}>
-      {down ? <Ico n="thumbs-down" /> : <span className="pk-dot" />}{String(all)}
-    </button></Tip>
-    {on && mine ? <IconButton icon="minus" className="sm quiet rt-undo" data-undot={down ? undefined : c.id} data-undown={down ? c.id : undefined} label={`Take back a ${what}`} onClick={() => void dot(c.id, false, down)} /> : null}
-  </span>;
+  return <Tip tip={on ? `${words}. Give a ${what}` : words}><button className={'rt-vote' + (down ? ' down' : ' up') + (mine ? ' on' : '')} disabled={!on} aria-pressed={mine > 0}
+    data-dot={down ? undefined : c.id} data-down={down ? c.id : undefined} aria-label={`${words}. Give a ${what}`} onClick={() => void dot(c.id, down)}>
+    <span className={down ? 'rt-hole' : 'pk-dot'} />{String(all)}
+  </button></Tip>;
 }
 
 function Thread({ c, ro }: { c: Card; ro: boolean }) {

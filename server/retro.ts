@@ -13,7 +13,7 @@ import { now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
-import { cardAct, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
+import { cardAct, clearVotes, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
 import { sprintById, sprintTitle } from "./sprints";
 
 /** Seen in the last 20 seconds is here. */
@@ -217,6 +217,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     const bad = cardAct(con, user, bd, me, method, p.slice(3), b);
     return bad ?? done();
   }
+  if (act === "votes" && method === "DELETE") { clearVotes(bd, me.id); return done() }
   if (p[2] === "columns" && p.length <= 4) return columnAct(con, bd, fac, method, p[3], b) ?? done();
   if (method !== "POST") return err(404, "Unknown endpoint");
   if (!["reveal", "options", "finish"].includes(act)) return err(404, "Unknown endpoint");
