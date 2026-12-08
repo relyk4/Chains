@@ -208,6 +208,12 @@ describe("ObjectivesTest", () => {
       expect([r.objectives, r.votes]).toEqual([{ added: 1, updated: 0 }, { added: 1, updated: 0 }]);
       expect((await as(MO, "GET", `/api/objectives?team=${team}&period=sprint:${sp}`)).objectives.map((x: Json) => x.title)).toEqual(["Sprint goal"]);
       expect((await as(MO, "GET", `/api/objectives?team=${team}&period=${q}`)).vote.mine).toEqual({ value: 4, reason: null });
+      // a sprint's objectives and vote go with the sprint
+      await as(MO, "PUT", "/api/objectives/vote", { team_id: team, period: `sprint:${sp}`, value: 3 });
+      expect((await call(PAT, "DELETE", `/api/sprints/${sp}`, {}))[0]).toBe(200);
+      await refused(MO, "GET", `/api/objectives?team=${team}&period=sprint:${sp}`, undefined, 400, "That sprint isn't this team's");
+      const left = (await as(ADA, "GET", "/api/export")).team_data;
+      expect([left.period_objectives.map((x: Json) => x.period), left.period_votes.map((x: Json) => x.period)]).toEqual([[q], [q]]);
     },
 
     async test_9_off_with_the_calendar_and_on_its_own_switch() {

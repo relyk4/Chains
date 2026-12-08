@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS period_ballots(
   team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, period TEXT NOT NULL,
   person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE, value INTEGER NOT NULL, reason TEXT, ts REAL NOT NULL,
   PRIMARY KEY(team_id, period, person_id));
+CREATE TRIGGER IF NOT EXISTS tr_sprint_objectives AFTER DELETE ON sprints BEGIN
+  DELETE FROM period_objectives WHERE team_id=old.team_id AND period='sprint:' || old.id;
+  DELETE FROM period_votes WHERE team_id=old.team_id AND period='sprint:' || old.id;
+  DELETE FROM period_ballots WHERE team_id=old.team_id AND period='sprint:' || old.id;
+END;
 `;
 
 export interface ObjectiveRow { id: number; team_id: number; pi_id?: number; period?: string; title: string; stretch: number; planned_bv: number; actual_bv: number | null; items: string; created: number; updated: number; rev: number }
@@ -267,7 +272,7 @@ function routeLevel(method: string, q: Map<string, string>, b: Dict, con: Databa
     if (!LEVELS.includes(b.level as Level)) return err(400, `level must be one of ${LEVELS.join(", ")}`);
     const was = teamLevel(con, team);
     if (was !== b.level) {
-      con.query("UPDATE teams SET obj_level=? WHERE id=?").run(b.level as string, team);
+      con.query("UPDATE teams SET obj_level=?, rev=rev+1 WHERE id=?").run(b.level as string, team);
       logTeamChange(con, me, "objective_level", team, team, { level: was }, { level: b.level }, now());
     }
   } else if (method !== "GET") return err(404, "Unknown endpoint");
@@ -277,7 +282,7 @@ function routeLevel(method: string, q: Map<string, string>, b: Dict, con: Databa
 /** /api/objectives, /api/objectives/N, /api/objectives/vote and /api/objectives/level. null for any other path. */
 export function routeObjectives(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
   if (p[0] !== "objectives") return null;
-  if (!me) return err(404, "Objectives need a sign-in proxy (--trust-user-header)");
+  if (!me) return err(404, "PI objectives need a sign-in proxy (--trust-user-header)");
   if (p.length === 1 && method === "GET") {
     const a = setArg(con, me, q.get("pi"), q.get("team"), q.get("period"));
     if (Array.isArray(a)) return a;

@@ -8,10 +8,11 @@ import { BV_MAX, BV_MIN } from '../../../shared/objectives';
 import { compute } from '../model/compute';
 import { norm, pl } from '../model/core';
 import { bvState, type BvState } from '../model/periods';
+import type { Level } from '../../../shared/objectives';
 import { db } from '../state/api';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
-import { addObjective, castVote, deleteObjective, editObjective, getLevel, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
+import { addObjective, castVote, deleteObjective, editObjective, getLevel, levelSeq, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -33,16 +34,19 @@ function openItem(l: ItemLink) {
 /** "80%", or "–" before any actual BV is in. */
 export const predPct = (s: PiSection) => (s.predictability.pct === null ? '–' : s.predictability.pct + '%');
 
-/** Under the PI on the Team tab, while the team sets objectives per PI: one line of how they stand, and the way to
- * the page. */
+/** Under the PI on the Team tab: while the team sets objectives per PI, one line of how they stand; at another level,
+ * which one, with the way to the page. The level is asked again each time the tab shows and after a change. */
 export function PiSummary({ pi, team }: { pi: number; team: number }) {
-  const [level, setLevel] = useState<{ team: number; level: string } | null>(null);
+  const [level, setLevel] = useState<{ team: number; level: Level } | null>(null), seq = levelSeq.use();
   useEffect(() => {
     let live = true;
     getLevel(team).then(r => { if (live) setLevel({ team, level: r.level }) }, (e: Error) => toast('Couldn\'t load the team\'s objectives level: ' + e.message));
     return () => { live = false };
-  }, [team]);
-  return level?.team === team && level.level === 'pi' ? <PiLine pi={pi} team={team} /> : null;
+  }, [team, seq]);
+  if (level?.team !== team) return null;
+  if (level.level === 'pi') return <PiLine pi={pi} team={team} />;
+  return <p className="pio-sum" id="pio-sum"><Ico n="flag" /><span id="pio-sum-t">{`Objectives per ${level.level}`}</span>
+    <button className="btn sm" id="pio-go" onClick={() => showObjectives()}>Open<Ico n="chev-right" /></button></p>;
 }
 
 function PiLine({ pi, team }: { pi: number; team: number }) {
@@ -59,7 +63,7 @@ function PiLine({ pi, team }: { pi: number; team: number }) {
 const STATE: Record<BvState, { l: string; cls: string; tip: string }> = {
   open: { l: 'Open', cls: '', tip: 'No actual BV yet' },
   met: { l: 'Met', cls: ' ok', tip: 'Actual BV at or above planned' },
-  part: { l: 'Partly met', cls: ' late rk', tip: 'Some of the planned BV delivered' },
+  part: { l: 'Partly met', cls: ' pio-part', tip: 'Some of the planned BV delivered' },
   missed: { l: 'Missed', cls: ' late bad', tip: 'No BV delivered' },
 };
 

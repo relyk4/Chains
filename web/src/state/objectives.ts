@@ -111,4 +111,10 @@ export const setVoteOpen = async (s: PiSection, open: boolean) => landed(await a
 /** A team's objectives level and whether you may change it. */
 export interface TeamLevel { team_id: number; level: Level; can_edit: boolean }
 export const getLevel = (team: number) => api<TeamLevel>('GET', '/api/objectives/level?team=' + team);
-export const putLevel = (team: number, level: Level) => api<TeamLevel>('PUT', '/api/objectives/level', { team_id: team, level });
+/** Moves whenever this page changes a team's level, so the Team tab's line asks again. */
+export const levelSeq = cell(0);
+export async function putLevel(team: number, level: Level) {
+  const r = await api<TeamLevel>('PUT', '/api/objectives/level', { team_id: team, level });
+  levelSeq.set(levelSeq.get() + 1);
+  return r;
+}
