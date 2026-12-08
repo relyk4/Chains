@@ -14,13 +14,13 @@ export type ColId = string;
 export interface TaskRef { plan: string; plan_name: string; item: string; feature: string; gone: boolean; status: string | null }
 export interface Comment { id: string; by_name: string; text: string; at: number; mine: boolean; can_delete: boolean }
 /** A card. text, by_name and comments are null for someone else's card before the reveal. votes: every dot on it;
- * voted: yours; downs and downed: the same for dislikes. */
+ * voted: yours; downs and downed: the same for holes (#368: what were dislikes). */
 export interface Card { id: string; col: ColId; text: string | null; by_name: string | null; mine: boolean; votes: number; voted: number; downs: number; downed: number; group: string | null; owner: string; task: TaskRef | null; comments: Comment[] | null }
 /** An action from the team's last finished retro that isn't done yet. */
 export interface Carried { id: string; text: string; from: string; owner: string; task: TaskRef | null }
 export interface Board {
   id: string; name: string; rev: number; team_id: number | null; team: string | null; sprint_id: number | null; sprint: string | null;
-  created: number; finished: number | null; facilitator: string; can_facilitate: boolean; columns: { id: ColId; name: string }[];
+  created: number; finished: number | null; facilitator: string; can_facilitate: boolean; columns: { id: ColId; name: string; tone?: number }[];
   hidden: boolean; revealed: boolean; ends_in: number | null; dots: number; dots_left: number; downs: number; downs_left: number; archived: number | null; here: number;
   people: { id: number; name: string; me: boolean }[]; cards: Card[]; carried: Carried[];
 }
@@ -117,14 +117,17 @@ const card = (id: string) => '/cards/' + encodeURIComponent(id);
 export const addCard = (col: ColId, text: string) => act('/cards', { col, text });
 export const editCard = (id: string, f: { text?: string; owner?: string; col?: ColId }) => act(card(id), f, 'PATCH');
 export const removeCard = (id: string) => act(card(id), {}, 'DELETE');
-/** Put or take back a dot, or with down a dislike. */
-export const dot = (id: string, onOff: boolean, down = false) => act(card(id) + '/vote', down ? { on: onOff, down } : { on: onOff });
+/** Put a dot, or with down a hole. */
+export const dot = (id: string, down = false) => act(card(id) + '/vote', down ? { on: true, down } : { on: true });
+/** Take back every dot and hole you put on the board, no one else's. */
+export const clearMyVotes = () => act('/votes', {}, 'DELETE');
 export const addComment = (id: string, text: string) => act(card(id) + '/comments', { text });
 export const removeComment = (id: string, cid: string) => act(card(id) + '/comments/' + encodeURIComponent(cid), {}, 'DELETE');
 export const groupCard = (id: string, into: string | null) => act(card(id) + '/group', { into });
 const column = (col: ColId) => '/columns/' + encodeURIComponent(col);
 export const renameColumn = (col: ColId, name: string) => act(column(col), { name }, 'PUT');
 export const addColumn = (name: string) => act('/columns', { name });
+export const colourColumn = (col: ColId, tone: number) => act(column(col), { tone }, 'PUT');
 export const moveColumn = (col: ColId, index: number) => act(column(col), { index }, 'PUT');
 export const removeColumn = (col: ColId) => act(column(col), {}, 'DELETE');
 export const reveal = () => act('/reveal');

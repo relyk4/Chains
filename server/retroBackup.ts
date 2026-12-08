@@ -1,9 +1,9 @@
 // Retrospectives in the admin's team-data backup (#329): each board by its id, its team by name, its sprint by team and
-// dates, and people (who started it, who wrote each card and comment, who put each dot and dislike) by sign-in id, so a restore on another
+// dates, and people (who started it, who wrote each card and comment, who put each dot and hole) by sign-in id, so a restore on another
 // server finds them. A restore only adds boards whose id isn't there; it never changes one.
 import type { Database } from "bun:sqlite";
 import { isDict, loads, type Dict } from "./compat";
-import { COLS, COMMENT_LEN, DOTS, DOWNS, MAX_CARDS, MAX_COLS, MAX_COMMENTS, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
+import { COLS, COMMENT_LEN, DOTS, DOWNS, MAX_CARDS, MAX_COLS, MAX_COMMENTS, TONES, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
 
 /** Every board for the export. */
 export function exportRetros(con: Database): Dict[] {
@@ -50,9 +50,9 @@ export function restoreRetros(con: Database, items: unknown, ctx: Lookups): numb
     // Columns since #359 are any the facilitator made, Actions always among them; older files have the three fixed ones.
     // A column id twice keeps the first.
     const cols = list(x.cols).filter((c, i, all) => isCol(c.id) && all.findIndex(k => k.id === c.id) === i)
-      .map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)?.[1] || "" })).filter(c => c.name).slice(0, MAX_COLS);
+      .map(c => ({ id: c.id as ColId, name: txt(c.name, 60) || COLS.find(k => k[0] === c.id)?.[1] || "", ...(Number.isInteger(c.tone) && (c.tone as number) >= 1 && (c.tone as number) <= TONES ? { tone: c.tone as number } : {}) })).filter(c => c.name).slice(0, MAX_COLS);
     if ((x.team !== null && team === null) || (isDict(x.sprint) && sp === null) || by === null || !name || created === null || !cols.some(c => c.id === "actions")) { ctx.skip(); continue }
-    // Dots past each person's DOTS (dislikes past DOWNS) are dropped, counted across the board in card order.
+    // Dots past each person's DOTS (holes past DOWNS) are dropped, counted across the board in card order.
     const tally = (max: number) => {
       const used = new Map<number, number>();
       return (v: unknown) => (Array.isArray(v) ? v : []).map(l => ctx.personId(l)).filter((p): p is number => {

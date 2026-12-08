@@ -1,11 +1,12 @@
-// A retro board (#329): the bar (name, who's here, votes left, Copy invite link, Reveal and the Retro menu), the timer,
-// last sprint's open actions, then the columns, each with its own colour (#359). Cards are dragged onto a card to group
-// them, or onto a column to move them; each card's menu does the same without a mouse. The facilitator adds, renames,
-// moves and removes columns from their headers. A finished board shows the same, read-only, and can be archived or
+// A retro board (#329): the bar (name, who's here, votes left, Copy invite link, Reveal and the Retro menu, which
+// clears your votes), the timer, last sprint's open actions, then the columns, each with its own colour (#359, picked in
+// its menu since #368). Cards are dragged onto a card to group them, or onto a column to move them; each card's menu
+// does the same without a mouse. The facilitator adds, renames, colours, moves (dragging the header, or Move left and
+// right in its menu) and removes columns from their headers. A finished board shows the same, read-only, and can be archived or
 // deleted.
-import { useEffect, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { timerText } from '../model/poker';
-import { addCard, addColumn, archiveRetro, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, setRetroOptions, type Board, type Card } from '../state/retro';
+import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, setRetroOptions, type Board, type Card } from '../state/retro';
 import { toast } from '../state/store';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -23,12 +24,19 @@ const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).
 const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 /** A column's accent: the three it starts with keep theirs; added ones take 4–6 by their id, so moving keeps it. */
 const DEFAULT_TONE: Record<string, number> = { well: 1, improve: 2, actions: 3 };
-const toneOf = (id: string) => DEFAULT_TONE[id] ?? 4 + [...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3;
-const VOTE_TIP = 'Vote for the cards that matter most: everyone gets a few dots and a few dislikes. Give one with a card\'s dot or thumb; the minus next to it takes it back.';
+const toneOf = (c: Board['columns'][number]) => c.tone ?? DEFAULT_TONE[c.id] ?? 4 + [...c.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3;
+const TONES = [1, 2, 3, 4, 5, 6];
+const VOTE_TIP = 'Vote on the cards that matter most: everyone gets a few dots, for, and a few holes, against. Give one with a card\'s dot or ring; Clear my votes in the Retro menu takes all of yours back.';
+/** A column being dragged by its header (#368): which, and the gap it would go to (0 is before the first). */
+interface ColDrag { id: string; to: number }
 
 export function BoardView({ b, at }: { b: Board; at: number }) {
   const ro = b.finished !== null, [menu, setMenu] = useState(false), [ending, setEnding] = useState(false), [del, setDel] = useState(false), [task, setTask] = useState<Card | null>(null);
-  const waiting = b.hidden && !b.revealed && !ro;
+  const [clearing, setClearing] = useState(false), [cd, setCd] = useState<ColDrag | null>(null), colsRef = useRef<HTMLDivElement>(null);
+  const waiting = b.hidden && !b.revealed && !ro, voted = b.dots_left < b.dots || b.downs_left < b.downs;
+  // No mark where the column already is: dropping there changes nothing.
+  const from = cd ? b.columns.findIndex(c => c.id === cd.id) : -1, shows = cd !== null && cd.to !== from && cd.to !== from + 1;
+  const grip = (e: RPointerEvent, id: string) => { if (colsRef.current) dragColumn(e, id, colsRef.current, b.columns.map(c => c.id), setCd) };
   return <>
     <header className="appbar pk-bar">
       <AppBarStart />
@@ -36,8 +44,8 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         <h2 className="pk-ttl" id="rt-ttl">{b.name}</h2>
         {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${when(b.archived)}` : `Finished ${when(b.finished!)}`}</span>
           : <span className="pk-pill live" id="rt-here" aria-label={`Live, ${b.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${b.here} here`}</span><span className="pk-narrow-only">{String(b.here)}</span></span>}
-        {ro ? null : <span className="pk-pill rt-left" id="rt-dots" aria-label={`${pl(b.dots_left, 'vote')} left of ${b.dots}, ${pl(b.downs_left, 'dislike')} left of ${b.downs}`}>
-          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'vote')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="rt-dl"><Ico n="thumbs-down" />{String(b.downs_left)}</span>
+        {ro ? null : <span className="pk-pill rt-left" id="rt-dots" aria-label={`${pl(b.dots_left, 'dot')} left of ${b.dots}, ${pl(b.downs_left, 'hole')} left of ${b.downs}`}>
+          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'dot')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="rt-dl"><span className="rt-hole" />{String(b.downs_left)}</span>
         </span>}
         {ro ? null : <Info id="rt-votes-info" label="About votes">{VOTE_TIP}</Info>}
       </div>
@@ -52,6 +60,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
           {b.ends_in !== null ? <Item id="rt-timer-off" onSelect={() => { void setRetroOptions({ timer: 0 }) }}><Ico n="x" />Stop the timer</Item> : null}
           <Sep />
         </> : null}
+        {ro ? null : <><Item id="rt-clear" disabled={!voted} tip={voted ? undefined : 'You have no votes on this board'} onSelect={() => setClearing(true)}><Ico n="x" />Clear my votes…</Item><Sep /></>}
         <Item id="rt-leave" onSelect={() => { void leaveRetro() }}><Ico n="log-out" />{ro ? 'Back to retros' : 'Leave retro'}</Item>
         {!ro && b.can_facilitate ? <Item id="rt-finish" className="danger" onSelect={() => setEnding(true)}><Ico n="check" />Finish retro</Item> : null}
         {ro && b.can_facilitate ? <>
@@ -70,12 +79,18 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         <ul>{b.carried.map(c => <li key={c.id}><Ico n="list-checks" /><span className="rt-ct">{c.text}</span>
           {c.owner ? <span className="pk-sm">{c.owner}</span> : null}{c.task ? <span className="pk-sm">{taskSay(c.task)}</span> : null}<span className="pk-sm">{c.from}</span></li>)}</ul>
       </section> : null}
-      <div className="rt-cols">
-        {b.columns.map((c, i) => <Column key={c.id} b={b} col={c} i={i} ro={ro} onTask={setTask} />)}
+      <div className="rt-cols" ref={colsRef}>
+        {b.columns.map((c, i) => <Column key={c.id} b={b} col={c} i={i} ro={ro} onTask={setTask} onGrip={grip}
+          mark={!shows ? null : cd.to === i ? 'l' : cd.to === i + 1 && i === b.columns.length - 1 ? 'r' : null} lifted={cd?.id === c.id} />)}
         {!ro && b.can_facilitate && b.columns.length < 8 ? <NewColumn /> : null}
       </div>
     </div>
     <TaskDialog card={task} onClose={() => setTask(null)} />
+    <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="rt-clr-h" className="sm">
+      <h2 id="rt-clr-h">Clear your votes?</h2>
+      <p>{`Your ${pl(b.dots - b.dots_left, 'dot')} and ${pl(b.downs - b.downs_left, 'hole')} on this board come off the cards, so you can give them again. Everyone else's stay.`}</p>
+      <div className="btns"><button className="btn pri" id="rt-clr-ok" onClick={() => { void clearMyVotes().then(ok => { if (ok) { setClearing(false); toast('Your votes are cleared.') } }) }}><Ico n="x" />Clear my votes</button><button className="btn" onClick={() => setClearing(false)}>Cancel</button></div>
+    </DialogShell>
     <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="rt-end-h" className="sm">
       <h2 id="rt-end-h">Finish {b.name}?</h2>
       <p>The board is kept, read-only, under Finished. Its actions show at the top of the team's next retro.</p>
@@ -111,7 +126,33 @@ function NewColumn() {
     </form>;
 }
 
-function Column({ b, col, i, ro, onTask }: { b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void }) {
+/** Drag a column by its header: from a few pixels' move, the gap nearest the pointer is the drop (shown by setCd); let
+ * go moves the column there, Escape or a cancelled pointer leaves it. Across when the columns sit side by side, down
+ * when they stack on a narrow screen. */
+function dragColumn(e: RPointerEvent, id: string, cols: HTMLElement, ids: string[], setCd: (d: ColDrag | null) => void) {
+  if (e.button !== 0 || (e.target as Element).closest('button, input, a')) return;
+  const el = e.currentTarget as HTMLElement, from = ids.indexOf(id), x0 = e.clientX, y0 = e.clientY, down = getComputedStyle(cols).flexDirection === 'column';
+  let to: number | null = null;
+  el.setPointerCapture(e.pointerId);
+  const move = (m: PointerEvent) => {
+    if (to === null && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
+    const at = down ? m.clientY : m.clientX;
+    const mids = [...cols.querySelectorAll<HTMLElement>(':scope > .rt-col[data-col]')].map(c => { const r = c.getBoundingClientRect(); return down ? r.top + r.height / 2 : r.left + r.width / 2 });
+    to = mids.filter(v => v < at).length;
+    setCd({ id, to });
+  };
+  const end = (go: boolean) => {
+    el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true);
+    setCd(null);
+    if (go && to !== null) { const i = to > from ? to - 1 : to; if (i !== from) void moveColumn(id, i) }
+  };
+  const up = () => end(true), cancel = () => end(false);
+  const key = (k: globalThis.KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end(false) } };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); addEventListener('keydown', key, true);
+}
+
+function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void;
+  onGrip: (e: RPointerEvent, id: string) => void; mark: 'l' | 'r' | null; lifted: boolean }) {
   const [text, setText] = useState(''), [naming, setNaming] = useState<string | null>(null), [over, setOver] = useState(false), [menu, setMenu] = useState(false), [rm, setRm] = useState(false);
   const roots = b.cards.filter(c => c.col === col.id && (!c.group || !b.cards.some(x => x.id === c.group)));
   const n = b.cards.filter(c => c.col === col.id).length, last = b.columns.length - 1;
@@ -123,18 +164,22 @@ function Column({ b, col, i, ro, onTask }: { b: Board; col: Board['columns'][num
     const c = b.cards.find(x => x.id === drag.take());
     if (c && (c.col !== col.id || c.group)) void editCard(c.id, { col: col.id });
   };
-  return <section className={'rt-col' + (over ? ' over' : '')} data-col={col.id} data-tone={toneOf(col.id)} aria-labelledby={`rt-ch-${col.id}`}
+  const tone = toneOf(col), grab = !ro && b.can_facilitate && naming === null;
+  return <section className={'rt-col' + (over ? ' over' : '') + (mark ? ' drop-' + mark : '') + (lifted ? ' lift' : '')} data-col={col.id} data-tone={tone} aria-labelledby={`rt-ch-${col.id}`}
     onDragOver={ro ? undefined : e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={ro ? undefined : drop}>
-    <div className="rt-ch">
+    <div className={'rt-ch' + (grab ? ' grab' : '')} onPointerDown={grab ? e => onGrip(e, col.id) : undefined}>
       {naming !== null ? <input className="rt-cn" aria-label="Column name" maxLength={60} autoFocus value={naming} onChange={e => setNaming(e.target.value)} onBlur={name}
         onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter') name(); else if (e.key === 'Escape') setNaming(null) }} />
         : <h3 className="pk-h" id={`rt-ch-${col.id}`}>{col.name}</h3>}
-      {naming === null ? <Count n={n} label={pl(n, 'card')} /> : null}
+      {naming === null ? <Count n={n} tone="inv" label={pl(n, 'card')} /> : null}
       {ro || naming !== null ? null : b.can_facilitate
         ? <Menu id={`rt-colm-${col.id}`} label="Column" open={menu} onOpenChange={setMenu} trigger={<button className="btn sm quiet rt-cmb" data-colmenu={col.id} aria-label={`${col.name} column actions`}><Ico n="more" /></button>}>
           <Item data-rename={col.id} onSelect={() => setNaming(col.name)}><Ico n="pencil" />Rename</Item>
           {i > 0 ? <Item data-colleft={col.id} onSelect={() => void moveColumn(col.id, i - 1)}><Ico n="chev-left" />Move left</Item> : null}
           {i < last ? <Item data-colright={col.id} onSelect={() => void moveColumn(col.id, i + 1)}><Ico n="chev-right" />Move right</Item> : null}
+          <Sep />
+          <div className="sws rt-sws" role="group" aria-label="Colour">{TONES.map(t => <Item key={t} className={'sw2' + (t === tone ? ' on' : '')} data-tone={String(t)} data-coltone={col.id}
+            aria-label={`Colour ${t}${t === tone ? ', current' : ''}`} onSelect={() => { if (t !== tone) void colourColumn(col.id, t) }}>{null}</Item>)}</div>
           {col.id !== 'actions' ? <><Sep /><Item className="danger" data-rmcol={col.id} onSelect={remove}><Ico n="trash" />Remove column…</Item></> : null}
         </Menu>
         : <IconButton icon="pencil" className="sm" data-rename={col.id} label={`Rename ${col.name}`} onClick={() => setNaming(col.name)} />}

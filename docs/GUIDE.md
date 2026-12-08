@@ -292,11 +292,15 @@ Settings) opens the retro boards.
   under any name. Copy the invite link to bring people in; anyone signed in
   can join, and cards show up for everyone within a second or two.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
-  pencil.
+  pencil. The facilitator adds columns, picks each one's colour in its menu,
+  and reorders them by dragging a column's header (or *Move left* and *Move
+  right* in its menu).
 - **Hidden cards**: until the facilitator (who started the board) presses
   *Reveal*, you see only your own cards' words. Switch this off in the *Retro*
   menu, where the facilitator also starts a timer.
-- **Dots**: everyone has 5 to put on the cards that matter most.
+- **Votes**: everyone has 5 dots to put on the cards that matter most and 3
+  holes (a ring, a vote against). *Clear my votes* in the *Retro* menu takes
+  all of yours back, so you can give them again; no one else's change.
 - **Groups**: drag a card onto another to group them, or onto a column to move
   it. A card's menu does the same without a mouse.
 - **Actions become tasks**: an action's menu has *Make a plan task…*. Pick the

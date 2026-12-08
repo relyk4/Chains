@@ -10,9 +10,11 @@ import { err, type Reply } from "./routes";
 export const COLS = [["well", "Went well"], ["improve", "To improve"], ["actions", "Actions"]] as const;
 /** A column's id: one of COLS's, or one the facilitator added (#359). "actions" is the one whose cards become tasks. */
 export type ColId = string;
-/** Dots (up-votes) and dislikes (down-votes) each person has per board: two allowances, so disliking never costs a
- * dot (decision 111). */
+/** Dots (up-votes) and holes (down-votes, stored as `downs`) each person has per board: two allowances, so a hole
+ * never costs a dot (decisions 111, 116). */
 export const DOTS = 5, DOWNS = 3;
+/** Column colours to pick from (#368): 1 to TONES, the page's --rt-tone-N. A column without one takes its default. */
+export const TONES = 6;
 /** Most cards on a board; columns on a board; comments on a card and their length. */
 export const MAX_CARDS = 300, MAX_COLS = 8, MAX_COMMENTS = 50, COMMENT_LEN = 500;
 const HIDDEN = "Reveal the cards first";
@@ -26,9 +28,11 @@ export interface Card { id: string; col: ColId; text: string; by: number; by_nam
 export interface Carried { id: string; text: string; from: string; owner: string; task: TaskRef | null }
 export interface Board {
   id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; by: number; by_name: string;
-  finished: number | null; archived: number | null; cols: { id: ColId; name: string }[]; hidden: boolean; revealed: boolean; ends: number | null;
+  finished: number | null; archived: number | null; cols: Col[]; hidden: boolean; revealed: boolean; ends: number | null;
   cards: Card[]; carried: Carried[]; rev: number;
 }
+/** tone is absent until someone picks a colour (#368). */
+export interface Col { id: ColId; name: string; tone?: number }
 export interface Row { id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; created_by: number; finished: number | null; archived: number | null; rev: number; data: string }
 /** What the data column holds: the board's parts that change. */
 export type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "ends" | "cards" | "carried">;
@@ -36,8 +40,16 @@ export type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "end
 export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 export const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
 export const colArg = (b: Pick<Board, "cols">, v: unknown) => b.cols.some(c => c.id === v) ? null : err(400, `col must be one of ${b.cols.map(x => x.id).join(", ")}`);
-/** How many dots (or dislikes) `me` has put on the board's cards. */
+/** How many dots (or holes) `me` has put on the board's cards. */
 export const used = (b: Board, me: number, down: boolean) => b.cards.reduce((n, c) => n + (down ? c.downs ?? [] : c.votes).filter(v => v === me).length, 0);
+
+/** Take back every dot and hole `me` put on the board (#368): no one else's. */
+export function clearVotes(b: Board, me: number) {
+  for (const c of b.cards) {
+    c.votes = c.votes.filter(v => v !== me);
+    if (c.downs) c.downs = c.downs.filter(v => v !== me);
+  }
+}
 
 export function fromRow(r: Row): Board {
   const d = loads(r.data) as Data;
@@ -128,7 +140,7 @@ function patch(con: Database, b: Board, c: Card, me: Person, body: Dict, hiddenT
 }
 
 /** /api/retros/<id>/columns[/<col>] (#359): anyone renames (PUT with name); the facilitator adds (POST), moves (PUT
- * with index) and removes (DELETE, with the column's cards) columns. Actions stays: its cards become tasks and carry. */
+ * with index), colours (PUT with tone, #368) and removes (DELETE, with the column's cards) columns. Actions stays: its cards become tasks and carry. */
 export function columnAct(con: Database, b: Board, fac: boolean, method: string, col: string | undefined, body: Dict): Reply | null {
   if (col === undefined) {
     if (method !== "POST") return err(404, "Unknown endpoint");
@@ -153,9 +165,13 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
     return null;
   }
   if (method !== "PUT") return err(404, "Unknown endpoint");
-  if (body.name === undefined && body.index === undefined) return err(400, "Name the column");
+  if (body.name === undefined && body.index === undefined && body.tone === undefined) return err(400, "Name the column");
+  if ((body.index !== undefined || body.tone !== undefined) && !fac) return err(403, "Only the facilitator can do that");
+  if (body.tone !== undefined) {
+    const n = body.tone;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > TONES) return err(400, `tone must be a whole number from 1 to ${TONES}`);
+  }
   if (body.index !== undefined) {
-    if (!fac) return err(403, "Only the facilitator can do that");
     const i = body.index;
     if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i >= b.cols.length) return err(400, `index must be a whole number from 0 to ${b.cols.length - 1}`);
   }
@@ -164,6 +180,7 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
     if (!name) return err(400, "Name the column");
     c.name = name;
   }
+  if (body.tone !== undefined) c.tone = body.tone as number;
   if (body.index !== undefined) {
     b.cols = b.cols.filter(x => x !== c);
     b.cols.splice(body.index as number, 0, c);
@@ -219,11 +236,11 @@ export function cardAct(con: Database, user: string, b: Board, me: Person, metho
     if (hiddenToMe) return err(409, HIDDEN);
     const down = body.down === true, list = down ? (c.downs ??= []) : c.votes;
     if (body.on) {
-      if (used(b, me.id, down) >= (down ? DOWNS : DOTS)) return err(409, down ? `You've used all ${DOWNS} dislikes` : `You've used all ${DOTS} dots`);
+      if (used(b, me.id, down) >= (down ? DOWNS : DOTS)) return err(409, down ? `You've used all ${DOWNS} holes` : `You've used all ${DOTS} dots`);
       list.push(me.id);
     } else {
       const i = list.indexOf(me.id);
-      if (i < 0) return err(409, down ? "You have no dislike on that card" : "You have no dot on that card");
+      if (i < 0) return err(409, down ? "You have no hole on that card" : "You have no dot on that card");
       list.splice(i, 1);
     }
     return null;
