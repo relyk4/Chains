@@ -67,9 +67,6 @@ export function LogList({ pre, rows, sel, pick, none, data }: { pre: string; row
     </button></li>)}</ul>;
 }
 
-/** The panel when no entry is picked. */
-export const LogNoSel = ({ say }: { say: string }) => <section className="log-pane log-nosel"><p className="log-none">{say}</p></section>;
-
 /** An entry's panel: Back (narrow screens), Archive and Delete (asks to confirm; the toast has Undo), then its sections
  * in two columns where the panel is wide: main (what it is) and side (where it stands). tone: tints the bar (logs.css). */
 export function LogDetails({ pre, name, noun, tone, archived, back, archive, del, main, side }: {
