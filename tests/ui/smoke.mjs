@@ -2030,6 +2030,14 @@ try {
     ok(hit, 'Quick find finds the entry by a word in its notes');
     hit.click(); await settle();
     ok(!$('#qf') && $('#raids') && $('#raid-title')?.value === 'Vendor feed slips', 'picking the hit opens the entry in the log');
+    // Links in text (#353): # opens the picker, Enter inserts the second hit, which joins Linked items and shows as a chip.
+    {const t = $('#raid-notes'); typeTo(t, t.value + ' #'); await settle();
+      const opts = $$('#raid-notes-lt [role=option]');
+      ok(opts.length > 1 && t.getAttribute('aria-expanded') === 'true' && t.getAttribute('aria-activedescendant') === 'raid-notes-lt-0', 'typing # in the notes opens the link picker');
+      press('ArrowDown', t); await settle(); press('Enter', t); await settle(); t.blur(); await settle(); await saved();
+      const x = (await mplan()).data.raid?.[0], to = opts[1].dataset.lto;
+      ok(x.notes.endsWith(`[[item:${to}]] `) && x.items.length === 2 && x.items[1] === to && $(`[data-ltview=raid-notes] .lt-chip[data-link="${to}"]`),
+        'Enter inserts the link, adds the item to Linked items and shows it as a chip')}
     const linked = r.items[0];
     $('#raid-links [data-go]').click(); await settle();
     ok(!$('#raids') && $(`[data-id="${linked}"] [data-raid=late]`), 'a linked item opens in the plan with a red RAID flag');

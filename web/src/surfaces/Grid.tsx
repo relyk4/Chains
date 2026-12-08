@@ -3,6 +3,7 @@
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
+import { linksText } from '../model/textLinks';
 import { today } from '../../../shared/dates';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
@@ -143,7 +144,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'flags': return <Flags C={C} it={it} />;
     case 'notes': {
       // Wrapped, the whole note shows; otherwise its first line, and a marker counts the lines it hides.
-      const t = it.notes || '', ls = t.split('\n'), more = ls.length - 1;
+      const t = linksText(it.notes || '', S, C), ls = t.split('\n'), more = ls.length - 1;
       return wrap || !more ? <>{t}</> : <span className="gnl"><span>{ls[0]}</span><span className="gnm">{`+${more} line${more > 1 ? 's' : ''}`}</span></span>;
     }
   }
@@ -351,7 +352,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? it.notes : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
+      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
     })}</tr>;
   });
 }

@@ -181,7 +181,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
    a problem. .two puts two fields side by side. */
 :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea){--fh:var(--ctl);display:block;width:100%;min-height:var(--fh);padding:0 var(--s3);border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);line-height:1.3;transition:border-color var(--dur)}
 :where(.panel,.gt) :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range]),.sel,.numf){--fh:var(--ctl-sm)}
-:where(textarea){min-height:84px;padding:var(--s2) var(--s3);line-height:1.45;resize:vertical}
+:where(textarea),.lt-view{min-height:var(--ta-h);padding:var(--s2) var(--s3);line-height:1.45;resize:vertical}
 :where(input,textarea)::placeholder{color:var(--mute);opacity:1}
 :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):hover{border-color:var(--mute)}
 :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
@@ -191,6 +191,22 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 :where(input,textarea)[readonly]:hover{border-color:transparent}
 :where(input,.sel,textarea):is(:user-invalid,[aria-invalid=true]){border-color:var(--red)}
 :where(input,.sel,textarea):is(:user-invalid,[aria-invalid=true]):focus{outline-color:var(--red)}
+/* Links in text (#353, LinkTextArea): the field's wrapper, the caret anchor, the view of text with links (drawn as the
+   textarea is), its chips and the picker's options. */
+.lt{position:relative;display:block}
+:is(.field,.drow label)>.lt{margin-top:var(--s2)}
+.lt-at{position:absolute;width:0;height:0;pointer-events:none}
+.lt-view{display:block;border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);resize:none;white-space:pre-wrap;overflow-wrap:break-word;cursor:text}
+.lt-view:hover{border-color:var(--mute)}
+.lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
+button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
+.lt-chip.gone{border-style:dashed;color:var(--mute);cursor:default}
+.lt-pop{min-width:var(--lt-pop-min);max-width:min(var(--lt-pop-w),calc(100vw - var(--s4)*2));padding:var(--s1) 0}
+.lt-o{display:flex;align-items:baseline;gap:var(--s3);padding:var(--s2) var(--s3);cursor:pointer;font-size:var(--t-sm)}
+.lt-o.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
+.lt-cd,.lt-ty{flex:none;color:var(--mute);font-size:var(--t-xs)}
+.lt-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-none{margin:0;padding:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
 :where(.sel){display:flex;align-items:center;padding-right:calc(var(--s3) + var(--ico-md) + var(--s2));background:var(--chev) no-repeat right var(--s3) center/var(--ico-md) var(--bg);text-align:left;white-space:nowrap;cursor:pointer}
 :where(.sel)>span{overflow:hidden;text-overflow:ellipsis}
 :where(.sel):disabled{background-color:var(--pane)}

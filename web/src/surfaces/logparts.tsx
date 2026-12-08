@@ -8,6 +8,7 @@ import { beginEdit } from '../state/store';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Arm } from './edparts';
+import { LinkTextArea } from './LinkText';
 import { AppBarStart } from './Main';
 import { SearchBox } from './Search';
 
@@ -96,14 +97,14 @@ export function LogSection({ title, children, id }: { title: string; children: R
 export const LogHint = ({ id, children }: { id: string; children: ReactNode }) => <p className="hint" id={id}>{children}</p>;
 
 /** One text field of an entry, typed straight in (one Undo step per visit: beginEdit on focus, then the log's soft()).
- * The single place the logs' text fields are drawn, so a richer editor can replace the plain input and textarea here. */
+ * The single place the logs' text fields are drawn: a long one (area) links with `#` (LinkTextArea, #353). */
 export function LogText({ label, hint, area, value, onType, id, data, placeholder }: {
   label: string; hint?: string; area?: boolean; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder?: string;
 }) {
   const p = { id, value, placeholder, onFocus: beginEdit, 'aria-describedby': hint ? id + '-hint' : undefined, ...data };
   return <div className="log-fld">
     <label className="field">{label}{area
-      ? <textarea {...p} onChange={e => onType(e.target.value)} />
+      ? <LinkTextArea {...p} onType={onType} />
       : <input {...p} autoComplete="off" onChange={e => onType(e.target.value)} />}</label>
     {hint ? <LogHint id={id + '-hint'}>{hint}</LogHint> : null}
   </div>;

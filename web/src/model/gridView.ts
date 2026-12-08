@@ -5,6 +5,7 @@
 import type { Computed, GridView, GVFilt, Item, ItemType, Plan, Row } from './types';
 import { filtCount, ST_KEYS, TYPE_KEYS } from './gridCols';
 import { dn, KIND, LBL, uStart, XSL } from './core';
+import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 
@@ -30,7 +31,7 @@ function flagKeys(C: Computed, it: Item): string[] {
 }
 const dueOf = (C: Computed, it: Item) => isDated(it) ? C.df[it.id]?.due ?? dn(it.due) : null;
 
-function passes(C: Computed, f: GVFilt, it: Item): boolean {
+function passes(S: Plan, C: Computed, f: GVFilt, it: Item): boolean {
   if (f.type && !f.type.includes(it.type)) return false;
   if (f.status && !f.status.includes(stKey(C, it))) return false;
   if (f.owner && !f.owner.includes(it.owner.trim())) return false;
@@ -49,7 +50,7 @@ function passes(C: Computed, f: GVFilt, it: Item): boolean {
     else if (f.due === '2w' && (d < T || d > T + 14)) return false;
     else if (f.due === 'range' && (f.from && d < dn(f.from)! || f.to && d > dn(f.to)!)) return false;
   }
-  if (f.text) { const q = f.text.toLowerCase(), k = it.type === 'ext' ? it.ref : it.key; if (![it.name, k, it.notes, C.lbl[it.id], ...Object.values(it.custom ?? {})].join('\n').toLowerCase().includes(q)) return false }
+  if (f.text) { const q = f.text.toLowerCase(), k = it.type === 'ext' ? it.ref : it.key; if (![it.name, k, linksText(it.notes, S, C), C.lbl[it.id], ...Object.values(it.custom ?? {})].join('\n').toLowerCase().includes(q)) return false }
   return true;
 }
 
@@ -78,7 +79,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
     case 'sp': return it.type === 'task' ? it.sp : null;
     case 'flags': return flagKeys(C, it).length || null;
-    case 'notes': return it.notes.trim().toLowerCase();
+    case 'notes': return linksText(it.notes, S, C).trim().toLowerCase();
   }
   return null;
 }
@@ -102,16 +103,16 @@ function outline(C: Computed): Item[] {
  * Priority rows. Any other sort, or another grouping, is a flat list.
  */
 /** Whether a Grid view's filters, and base (the Filter, on Default), keep an item. */
-export function viewKeeps(C: Computed, V: GridView, base: Set<string> | null) {
+export function viewKeeps(S: Plan, C: Computed, V: GridView, base: Set<string> | null) {
   const f = V.filt, on = filtCount(f) > 0;
-  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(C, f, it));
+  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(S, C, f, it));
 }
 /** Whether a Grid view lists the outline with its collapsed rows (tree), rather than sorted or grouped. */
 export const viewTree = (V: GridView) => V.group === 'tree' && (!V.sort.length || V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc');
 /** `cal`: the plan team's PI and sprint names in Calendar order (state/planCal.ts); their groups come in that order, then
  * names not on the Calendar in natural order. */
 export function viewRows(S: Plan, C: Computed, V: GridView, base: Set<string> | null, shut: ReadonlySet<string>, cal?: { pis: readonly string[]; sprints: readonly string[] } | null): ViewRows {
-  const on = filtCount(V.filt) > 0, ok = viewKeeps(C, V, base);
+  const on = filtCount(V.filt) > 0, ok = viewKeeps(S, C, V, base);
   const prio = V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc';
   if (viewTree(V)) {
     let keep: Set<string> | null = base;
