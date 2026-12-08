@@ -212,7 +212,8 @@
 .rt-carried li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
 .rt-carried li>.ico{color:var(--mute)}
 .rt-carried .rt-ct{flex:1 1 12em}
-.rt-cols{display:flex;gap:var(--s5);align-items:flex-start;overflow-x:auto}
+/* relative: the counts' screen-reader text (.vh) is placed inside the scrolling row, not the page. */
+.rt-cols{position:relative;display:flex;gap:var(--s5);align-items:flex-start;overflow-x:auto}
 /* A column grows to share the board's width between its least and most; past what fits, the row scrolls. Its count
    pill is the column inverted: --rt-ink (the accent pulled toward the theme's ink, for contrast) on the column's ground. */
 .rt-col{--rt-tone:var(--rt-tone-1);--rt-ground:color-mix(in srgb,var(--rt-tone) 6%,var(--chrome));--cnt-ink:color-mix(in oklab,var(--rt-tone) 70%,var(--ink));--cnt-ground:var(--rt-ground);
@@ -224,7 +225,7 @@
 .rt-col[data-tone="6"]{--rt-tone:var(--rt-tone-6)}
 .rt-col.over{border-color:var(--accent-line);background:var(--accent-soft)}
 /* Dragging a column by its header (#368): it fades, and a bar on the edge it would land against marks the drop. */
-.rt-ch.grab{cursor:grab;touch-action:none;user-select:none}
+.rt-ch.grab{cursor:grab;user-select:none;-webkit-touch-callout:none}
 .rt-col.lift{opacity:.5}
 .rt-col.drop-l{box-shadow:inset var(--rt-stripe) 0 0 var(--accent)}
 .rt-col.drop-r{box-shadow:inset calc(-1*var(--rt-stripe)) 0 0 var(--accent)}

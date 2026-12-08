@@ -124,6 +124,15 @@ describe("RetrosTest", () => {
       expect(await call(MO, "PUT", url(`/columns/${k}`), { index: 9 })).toEqual([400, { error: "index must be a whole number from 0 to 3" }]);
       r = await as(MO, "PUT", url(`/columns/${k}`), { index: 0, name: "Thanks" });
       expect(r.columns.map((c: Json) => c.name)).toEqual(["Thanks", "Keep", "To improve", "Actions"]);
+      // before: in front of a column by id, or null for the end (#368); the index form above stays.
+      expect(await call(SAM, "PUT", url(`/columns/${k}`), { before: null })).toEqual([403, { error: "Only the facilitator can do that" }]);
+      expect(await call(MO, "PUT", url(`/columns/${k}`), { before: "nope" })).toEqual([400, { error: "before must be a column id or null" }]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { before: null });
+      expect(r.columns.map((c: Json) => c.id)).toEqual(["well", "improve", "actions", k]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { before: "improve" });
+      expect(r.columns.map((c: Json) => c.id)).toEqual(["well", k, "improve", "actions"]);
+      r = await as(MO, "PUT", url(`/columns/${k}`), { before: "well" });
+      expect(r.columns.map((c: Json) => c.id)).toEqual([k, "well", "improve", "actions"]);
       expect(await call(MO, "PUT", url(`/columns/${k}`), { tone: 7 })).toEqual([400, { error: "tone must be a whole number from 1 to 6" }]);
       r = await as(MO, "PUT", url(`/columns/${k}`), { tone: 5 });
       expect(r.columns[0]).toEqual({ id: k, name: "Thanks", tone: 5 });

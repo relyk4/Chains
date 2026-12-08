@@ -165,8 +165,8 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
     return null;
   }
   if (method !== "PUT") return err(404, "Unknown endpoint");
-  if (body.name === undefined && body.index === undefined && body.tone === undefined) return err(400, "Name the column");
-  if ((body.index !== undefined || body.tone !== undefined) && !fac) return err(403, "Only the facilitator can do that");
+  if (body.name === undefined && body.index === undefined && body.before === undefined && body.tone === undefined) return err(400, "Name the column");
+  if ((body.index !== undefined || body.before !== undefined || body.tone !== undefined) && !fac) return err(403, "Only the facilitator can do that");
   if (body.tone !== undefined) {
     const n = body.tone;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > TONES) return err(400, `tone must be a whole number from 1 to ${TONES}`);
@@ -175,6 +175,8 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
     const i = body.index;
     if (typeof i !== "number" || !Number.isInteger(i) || i < 0 || i >= b.cols.length) return err(400, `index must be a whole number from 0 to ${b.cols.length - 1}`);
   }
+  // before (#368): the column this one goes in front of, or null for the end; it holds when others moved columns since.
+  if (body.before !== undefined && body.before !== null && !b.cols.some(x => x.id === body.before)) return err(400, "before must be a column id or null");
   if (body.name !== undefined) {
     const name = txt(body.name, 60);
     if (!name) return err(400, "Name the column");
@@ -184,6 +186,10 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
   if (body.index !== undefined) {
     b.cols = b.cols.filter(x => x !== c);
     b.cols.splice(body.index as number, 0, c);
+  } else if (body.before !== undefined && body.before !== c.id) {
+    b.cols = b.cols.filter(x => x !== c);
+    const at = body.before === null ? -1 : b.cols.findIndex(x => x.id === body.before);
+    b.cols.splice(at < 0 ? b.cols.length : at, 0, c);
   }
   return null;
 }

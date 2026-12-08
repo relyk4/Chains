@@ -128,7 +128,8 @@ const column = (col: ColId) => '/columns/' + encodeURIComponent(col);
 export const renameColumn = (col: ColId, name: string) => act(column(col), { name }, 'PUT');
 export const addColumn = (name: string) => act('/columns', { name });
 export const colourColumn = (col: ColId, tone: number) => act(column(col), { tone }, 'PUT');
-export const moveColumn = (col: ColId, index: number) => act(column(col), { index }, 'PUT');
+/** Move a column in front of `before`, or to the end with null: by id, so it lands right when someone else moved one. */
+export const moveColumn = (col: ColId, before: ColId | null) => act(column(col), { before }, 'PUT');
 export const removeColumn = (col: ColId) => act(column(col), {}, 'DELETE');
 export const reveal = () => act('/reveal');
 export const setRetroOptions = (o: { hidden?: boolean; timer?: number }) => act('/options', o);

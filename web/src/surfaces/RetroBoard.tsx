@@ -26,6 +26,8 @@ const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one :
 const DEFAULT_TONE: Record<string, number> = { well: 1, improve: 2, actions: 3 };
 const toneOf = (c: Board['columns'][number]) => c.tone ?? DEFAULT_TONE[c.id] ?? 4 + [...c.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3;
 const TONES = [1, 2, 3, 4, 5, 6];
+/** A touch holds this long on a column's header before it drags the column. */
+const HOLD_MS = 300;
 const VOTE_TIP = 'Vote on the cards that matter most: everyone gets a few dots, for, and a few holes, against. Give one with a card\'s dot or ring; Clear my votes in the Retro menu takes all of yours back.';
 /** A column being dragged by its header (#368): which, and the gap it would go to (0 is before the first). */
 interface ColDrag { id: string; to: number }
@@ -126,29 +128,38 @@ function NewColumn() {
     </form>;
 }
 
-/** Drag a column by its header: from a few pixels' move, the gap nearest the pointer is the drop (shown by setCd); let
- * go moves the column there, Escape or a cancelled pointer leaves it. Across when the columns sit side by side, down
- * when they stack on a narrow screen. */
+/** Drag a column by its header: from a few pixels' move (on touch, after a press and hold, so a swipe still scrolls),
+ * the gap nearest the pointer is the drop (shown by setCd); let go moves the column there, by the id of the column it
+ * lands in front of, Escape or a cancelled pointer leaves it. Across when the columns sit side by side, down when they
+ * stack on a narrow screen. */
 function dragColumn(e: RPointerEvent, id: string, cols: HTMLElement, ids: string[], setCd: (d: ColDrag | null) => void) {
   if (e.button !== 0 || (e.target as Element).closest('button, input, a')) return;
   const el = e.currentTarget as HTMLElement, from = ids.indexOf(id), x0 = e.clientX, y0 = e.clientY, down = getComputedStyle(cols).flexDirection === 'column';
-  let to: number | null = null;
+  const touch = e.pointerType === 'touch';
+  let to: number | null = null, held = !touch;
+  const hold = touch ? setTimeout(() => { held = true; setCd({ id, to: from }) }, HOLD_MS) : undefined;
   el.setPointerCapture(e.pointerId);
+  // Once held, the touch drags the column instead of scrolling the page.
+  const noScroll = (t: TouchEvent) => { if (held) t.preventDefault() }, noMenu = (c: Event) => c.preventDefault();
   const move = (m: PointerEvent) => {
+    if (!held) { if (Math.hypot(m.clientX - x0, m.clientY - y0) >= 6) end(false); return }
     if (to === null && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
     const at = down ? m.clientY : m.clientX;
     const mids = [...cols.querySelectorAll<HTMLElement>(':scope > .rt-col[data-col]')].map(c => { const r = c.getBoundingClientRect(); return down ? r.top + r.height / 2 : r.left + r.width / 2 });
     to = mids.filter(v => v < at).length;
     setCd({ id, to });
   };
-  const end = (go: boolean) => {
+  function end(go: boolean) {
+    clearTimeout(hold);
     el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true);
+    el.removeEventListener('touchmove', noScroll); el.removeEventListener('contextmenu', noMenu);
     setCd(null);
-    if (go && to !== null) { const i = to > from ? to - 1 : to; if (i !== from) void moveColumn(id, i) }
-  };
+    if (go && to !== null && to !== from && to !== from + 1) void moveColumn(id, ids[to] ?? null);
+  }
   const up = () => end(true), cancel = () => end(false);
   const key = (k: globalThis.KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end(false) } };
   el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); addEventListener('keydown', key, true);
+  if (touch) { el.addEventListener('touchmove', noScroll, { passive: false }); el.addEventListener('contextmenu', noMenu) }
 }
 
 function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void;
@@ -175,8 +186,8 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
       {ro || naming !== null ? null : b.can_facilitate
         ? <Menu id={`rt-colm-${col.id}`} label="Column" open={menu} onOpenChange={setMenu} trigger={<button className="btn sm quiet rt-cmb" data-colmenu={col.id} aria-label={`${col.name} column actions`}><Ico n="more" /></button>}>
           <Item data-rename={col.id} onSelect={() => setNaming(col.name)}><Ico n="pencil" />Rename</Item>
-          {i > 0 ? <Item data-colleft={col.id} onSelect={() => void moveColumn(col.id, i - 1)}><Ico n="chev-left" />Move left</Item> : null}
-          {i < last ? <Item data-colright={col.id} onSelect={() => void moveColumn(col.id, i + 1)}><Ico n="chev-right" />Move right</Item> : null}
+          {i > 0 ? <Item data-colleft={col.id} onSelect={() => void moveColumn(col.id, b.columns[i - 1]!.id)}><Ico n="chev-left" />Move left</Item> : null}
+          {i < last ? <Item data-colright={col.id} onSelect={() => void moveColumn(col.id, b.columns[i + 2]?.id ?? null)}><Ico n="chev-right" />Move right</Item> : null}
           <Sep />
           <div className="sws rt-sws" role="group" aria-label="Colour">{TONES.map(t => <Item key={t} className={'sw2' + (t === tone ? ' on' : '')} data-tone={String(t)} data-coltone={col.id}
             aria-label={`Colour ${t}${t === tone ? ', current' : ''}`} onSelect={() => { if (t !== tone) void colourColumn(col.id, t) }}>{null}</Item>)}</div>
