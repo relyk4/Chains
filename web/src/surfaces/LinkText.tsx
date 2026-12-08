@@ -50,7 +50,8 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ..
     setTrig(null);
     el.setSelectionRange(trig.start, end);
     // insertText edits through the browser, so its own Undo (Ctrl+Z) takes the link back; its input event reaches onChange.
-    if (document.execCommand('insertText', false, tok)) return;
+    // Where there's no execCommand (jsdom), the text is set directly.
+    if (document.execCommand && document.execCommand('insertText', false, tok)) return;
     caret.current = trig.start + tok.length;
     onType(value.slice(0, trig.start) + tok + after);
   };
