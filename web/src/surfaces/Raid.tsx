@@ -10,7 +10,7 @@ import { setView } from '../state/store';
 import { CheckRow, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { DateIn, LinkedItems } from './edparts';
-import { LogDetails, LogEmpty, LogHint, LogList, LogNoSel, LogOwner, LogPage, LogSection, LogText } from './logparts';
+import { LogDetails, LogEmpty, LogHint, LogList, LogOwner, LogPage, LogSection, LogText } from './logparts';
 import { RaidChip, RaidTypeChip, raidName } from './raidparts';
 
 const TYPES = Object.keys(RAIDT) as RaidType[], STS = Object.keys(RAIDS) as RaidStatus[], LVS = Object.keys(LEVEL) as Level[];
@@ -44,7 +44,7 @@ export function Raid() {
           {x.owner ? <span>{x.owner}</span> : null}{x.impact ? <span>{`${LEVEL[x.impact]} impact`}</span> : null}
         </> };
       })} />}
-    pane={r ? <Details key={r.id} C={C} r={r} /> : <LogNoSel say="Pick an entry to see it here." />} />;
+    pane={r ? <Details key={r.id} C={C} r={r} /> : <LogEmpty pre="raid" id="raid-nosel" icon="alert" say="Select an entry, or add a new one." add={ADD} />} />;
 }
 
 function Details({ C, r }: { C: Computed; r: Entry }) {

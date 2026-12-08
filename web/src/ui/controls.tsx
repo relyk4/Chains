@@ -14,9 +14,10 @@ export function IconButton({ icon, label, tip, className, ref, ...rest }: { icon
 }
 
 /** A count badge (.cnt): a small pill after a label ("Filter 2", "Removed 3", a section heading), in place of "(2)".
- *  tone 'late' fills it in --late, for a count of problems. label says what the number counts to screen readers
+ *  tone 'late' fills it in --late, for a count of problems; 'inv' inverts the colours of what holds it, which sets
+ *  --cnt-ink (the ground) and --cnt-ground (the text), as a retro column does. label says what the number counts to screen readers
  *  ("3 flagged"); without it the number is read as is, after the words it sits by. */
-export function Count({ n, tone, label, id }: { n: number; tone?: 'late'; label?: string; id?: string }) {
+export function Count({ n, tone, label, id }: { n: number; tone?: 'late' | 'inv'; label?: string; id?: string }) {
   const cls = 'cnt' + (tone ? ' ' + tone : '');
   return label ? <span className={cls} id={id}><span aria-hidden="true">{n}</span><span className="vh">{label}</span></span> : <span className={cls} id={id}>{n}</span>;
 }

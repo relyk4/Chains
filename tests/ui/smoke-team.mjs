@@ -976,6 +976,12 @@ try {
     await until(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
     const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
+    Q.$(`[data-dot="${cid}"]`).click(); await until(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s dot');
+    Q.$(`[data-down="${cid}"]`).click(); await until(() => Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s hole');
+    ok(Q.$(`[data-down="${cid}"] .rt-hole`) && !Q.$('.rt-card [data-undot], .rt-card [data-undown]'), 'a hole is a ring, and a card has no take-back button');
+    Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
+    await until(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false', 'Sam\'s votes cleared');
+    ok(Q.$('#rt-dots').getAttribute('aria-label') === '5 dots left of 5, 3 holes left of 3', 'Clear my votes, from the Retro menu, gives back your dots and holes');
     Q.$(`[data-comments="${cid}"]`).click(); await settle();
     Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
     await until(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
