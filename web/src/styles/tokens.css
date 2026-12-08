@@ -100,7 +100,7 @@
  --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
  /* The logs (Decision log #330, Risks & issues #328, one layout #355; the Status report's list too): the list's width, a
     text box's least height, the details panel's most width, a list filter's least width, and the empty state's icon and column. */
- --log-list:320px;--log-text-h:96px;--log-pane:1040px;--log-filt:140px;--log-empty-i:40px;--log-empty-w:440px;
+ --log-list:320px;--log-text-h:96px;--log-pane:1040px;--log-filt:140px;--log-empty-i:40px;--log-empty-w:440px;--log-wash:96px;
  /* A RAID entry's type (#355): the row edge and chip border (--raid-*, step 11, 3:1 or more on the page), the chip's and
     pressed choice's text (-ink, 4.5:1 or more on -soft and the page: step 12 in light where step 11 falls short) and
     ground (-soft, step 3). Risk amber, Issue plum, Assumption teal, Dependency blue: none is --late's brown-orange or

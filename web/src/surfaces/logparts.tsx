@@ -44,12 +44,13 @@ export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters,
   </main>;
 }
 
-/** The first-run state, centered in the page both ways: an icon, what the log is for, and New. */
-export function LogEmpty({ pre, icon, say, add }: { pre: string; icon: string; say: string; add: Add }) {
-  return <section className="log-empty" id={pre + '-empty'}>
+/** The first-run state, centered in the page both ways: an icon, what the log is for, and New. Also the panel while
+ * nothing is picked, under its own id. */
+export function LogEmpty({ pre, icon, say, add, id = pre + '-empty' }: { pre: string; icon: string; say: string; add: Add; id?: string }) {
+  return <section className="log-empty" id={id}>
     <span className="log-empty-i"><Ico n={icon} /></span>
     <p>{say}</p>
-    <button className="btn pri" id={pre + '-add1'} onClick={add.run}><Ico n="plus" />{add.label}</button>
+    <button className="btn pri" id={id === pre + '-empty' ? pre + '-add1' : id + '-add'} onClick={add.run}><Ico n="plus" />{add.label}</button>
   </section>;
 }
 
@@ -70,12 +71,12 @@ export function LogList({ pre, rows, sel, pick, none, data }: { pre: string; row
 export const LogNoSel = ({ say }: { say: string }) => <section className="log-pane log-nosel"><p className="log-none">{say}</p></section>;
 
 /** An entry's panel: Back (narrow screens), Archive and Delete (asks to confirm; the toast has Undo), then its sections
- * in two columns where the panel is wide: main (what it is) and side (where it stands). */
-export function LogDetails({ pre, name, noun, archived, back, archive, del, main, side }: {
-  pre: string; name: string; noun: string; archived: boolean; back: () => void; archive: (on: boolean) => void; del: () => void; main: ReactNode; side: ReactNode;
+ * in two columns where the panel is wide: main (what it is) and side (where it stands). tone: tints the bar (logs.css). */
+export function LogDetails({ pre, name, noun, tone, archived, back, archive, del, main, side }: {
+  pre: string; name: string; noun: string; tone?: string; archived: boolean; back: () => void; archive: (on: boolean) => void; del: () => void; main: ReactNode; side: ReactNode;
 }) {
   return <section className={'log-pane' + (archived ? ' arch' : '')} id={pre + '-pane'} aria-label={name}>
-    <div className="log-ph">
+    <div className="log-ph" data-tone={tone}>
       <IconButton icon="chev-left" className="sm log-back" id={pre + '-back'} label="Back to the list" onClick={back} />
       {archived ? <span className="log-archn"><Ico n="archive" />{`This ${noun} is archived: it's out of search, flags and reports.`}</span> : <span className="grow"></span>}
       <button className="btn sm" id={pre + '-arch'} onClick={() => archive(!archived)}><Ico n="archive" />{archived ? 'Unarchive' : 'Archive'}</button>

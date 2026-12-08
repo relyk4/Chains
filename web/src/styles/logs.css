@@ -24,8 +24,12 @@
 .log-row.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .log-row[data-tone]{box-shadow:inset var(--bar-w) 0 0 var(--tone,var(--accent-line));padding-left:calc(var(--s3) + var(--bar-w))}
 .log-row[data-tone].on{box-shadow:inset var(--bar-w) 0 0 var(--tone,var(--accent-line)),0 0 0 1px var(--accent)}
-.log-row[data-tone=decided]{--tone:var(--ok)}
-.log-row[data-tone=superseded]{--tone:var(--line)}
+/* Decision statuses: the row edge with a faint wash of its colour from that edge, the panel's bar, the chips. */
+[data-tone=proposed]{--tone:var(--accent-line);--tone-soft:var(--accent-soft)}
+[data-tone=decided]{--tone:var(--ok);--tone-soft:var(--ok-soft)}
+[data-tone=superseded]{--tone:var(--line);--tone-soft:var(--pane)}
+.log-row:is([data-tone=proposed],[data-tone=decided],[data-tone=superseded]):not(.arch){background:linear-gradient(90deg,var(--tone-soft),var(--bg) var(--log-wash))}
+.log-ph[data-tone]{margin:calc(-1 * var(--s4)) calc(-1 * var(--s6)) 0;padding:var(--s3) var(--s6);background:var(--tone-soft);box-shadow:inset 0 var(--bar-w) 0 var(--tone)}
 .log-row.arch{background:var(--pane);color:var(--mute)}
 .log-rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
 .log-rm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
@@ -38,7 +42,9 @@
 [data-tone=dependency]{--tone:var(--raid-dep);--tone-ink:var(--raid-dep-ink);--tone-soft:var(--raid-dep-soft)}
 .chip.raid-ty{border-color:var(--tone);background:var(--tone-soft);color:var(--tone-ink);font-size:var(--t-sm)}
 .chip.log-st,.chip.raid-st{font-size:var(--t-sm);font-style:normal}
+.chip.log-st.proposed{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
 .chip.log-st.decided{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.chip.log-st.superseded{background:var(--pane)}
 .chip.log-st.superseded,.chip.raid-st.closed,.chip.log-arch{color:var(--mute);border-color:var(--line)}
 .chip.log-st.superseded{text-decoration:line-through}
 .chip.log-arch{background:var(--pane);font-size:var(--t-sm)}
@@ -64,6 +70,7 @@
 .log-pane .seg{display:flex;width:max-content;max-width:100%;margin-top:var(--s2);flex-wrap:wrap}
 /* The status and type choices are coloured chips: the pressed one in its state's colour. */
 .log-seg>button[aria-pressed=true]{color:var(--tone-ink,var(--tone,var(--accent)));background:var(--tone-soft,var(--pick));box-shadow:inset 0 0 0 1px var(--tone,var(--pick-line))}
+.log-seg>button[data-st=proposed]{--tone:var(--accent-line);--tone-ink:var(--accent);--tone-soft:var(--accent-soft)}
 .log-seg>button[data-st=decided]{--tone:var(--ok);--tone-soft:var(--ok-soft)}
 .log-seg>button:is([data-st=superseded],[data-st=closed]){--tone:var(--mute);--tone-soft:var(--pane)}
 .log-seg>button[data-rt=risk]{--tone:var(--raid-risk);--tone-ink:var(--raid-risk-ink);--tone-soft:var(--raid-risk-soft)}
@@ -84,8 +91,9 @@
  .lr .raid-w,.tll .raid-w{display:none}
  .log-body{grid-template-columns:minmax(0,1fr)}
  .log-list{border-right:0}
- .log.has-sel .log-list,.log:not(.has-sel) .log-pane{display:none}
+ .log.has-sel .log-list,.log:not(.has-sel) :is(.log-pane,.log-body>.log-empty){display:none}
  .log-back{display:inline-flex}
  .log-pane{padding-inline:var(--s4)}
+ .log-ph[data-tone]{margin-inline:calc(-1 * var(--s4));padding-inline:var(--s4)}
  .log .appbar .bl,.log .log-pn{display:none}
 }
