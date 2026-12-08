@@ -1992,6 +1992,12 @@ try {
     typeTo($('#dec-q'), 'zz-nothing'); await settle();
     ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
     typeTo($('#dec-q'), ''); await settle();
+    $('#dec-fs [data-st=superseded]').click(); await settle();
+    ok(!$(`#dec-ul [data-dec="${dec.id}"]`) && $('#dec-fs [data-st=superseded]').getAttribute('aria-pressed') === 'true', 'the list\'s status choices filter it');
+    $('#dec-fs [data-st=all]').click(); await settle();
+    $('#dec-back').click(); await settle();
+    ok($('#dec-nosel #dec-nosel-add') && $(`#dec-ul [data-dec="${dec.id}"]`), 'with nothing picked the panel is a centered page with New decision');
+    $(`#dec-ul [data-dec="${dec.id}"]`).click(); await settle();
     d.activeElement.blur(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'bespoke'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('Decision') && o.textContent.includes('Use the vendor feed'));
     ok(hit, 'Quick find finds the decision by a word in its reason');

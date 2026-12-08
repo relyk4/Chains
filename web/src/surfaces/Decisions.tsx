@@ -10,7 +10,7 @@ import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { DecChip, decName } from './decparts';
 import { DateIn, LinkedItems } from './edparts';
-import { LogDetails, LogEmpty, LogHint, LogList, LogNoSel, LogOwner, LogPage, LogSection, LogText } from './logparts';
+import { LogDetails, LogEmpty, LogHint, LogList, LogOwner, LogPage, LogSection, LogText } from './logparts';
 
 const STS = Object.keys(DST) as DecStatus[];
 const longDate = (iso: string) => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -23,18 +23,19 @@ export function Decisions() {
     && (!ql || [x.title, x.by, x.decision, x.why, x.options, DST[x.status]].join('\n').toLowerCase().includes(ql)));
   return <LogPage pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={ADD} sel={!!d} q={q} setQ={setQ}
     empty={all.length ? null : <LogEmpty pre="dec" icon="scale" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={ADD} />}
-    filters={<Select id="dec-fs" aria-label="Status" value={only} onChange={v => setOnly(v as DecStatus | '')} options={[{ v: '', l: 'Any status' }, ...STS.map(s => ({ v: s, l: DST[s] }))]} />}
+    filters={<Segmented className="log-seg" id="dec-fs" aria-label="Status" attr="data-st" value={only || 'all'} onPick={v => setOnly(v === 'all' ? '' : v)}
+      choices={[{ v: 'all' as const, label: 'All' }, ...STS.map(s => ({ v: s, label: DST[s] }))]} />}
     archived={{ n: nArch, on: arch, set: setArch }}
     list={<LogList pre="dec" data="data-dec" sel={selDec} pick={id => setView({ selDec: id })} none={nArch === all.length ? 'Every decision is archived.' : 'No decisions match.'}
       rows={list.map(x => ({ id: x.id, name: decName(x), tone: x.status, archived: !!x.archived,
         meta: <><DecChip st={x.status} />{x.date ? <span>{longDate(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</> }))} />}
-    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogNoSel say="Pick a decision to see it here." />} />;
+    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogEmpty pre="dec" id="dec-nosel" icon="scale" say="Select a decision, or add a new one." add={ADD} />} />;
 }
 
 function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
   const all = S.decisions ?? [], others = all.filter(x => x.id !== d.id && (!x.archived || x.id === d.supersededBy)), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
   const goDec = (id: string) => setView({ selDec: id });
-  return <LogDetails pre="dec" name={decName(d)} noun="decision" archived={!!d.archived} back={() => setView({ selDec: null })}
+  return <LogDetails pre="dec" name={decName(d)} noun="decision" tone={d.status} archived={!!d.archived} back={() => setView({ selDec: null })}
     archive={on => archiveDecision(d.id, on)} del={() => deleteDecision(d.id)}
     main={<LogSection title="The decision">
       <LogText label="Title" id="dec-title" data={{ 'data-df': 'title' }} value={d.title} onType={v => typeDecision(d.id, 'title', v)} placeholder="Use the vendor's data feed" hint="What was decided, in a few words." />
