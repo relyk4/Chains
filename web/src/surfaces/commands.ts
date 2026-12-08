@@ -104,7 +104,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
   { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
-  { id: 'go-objectives', name: 'Go to PI objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
+  { id: 'go-objectives', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
   { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
   { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
   { id: 'go-raid', name: 'Go to Risks & issues', icon: 'alert', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) showRaid() } },

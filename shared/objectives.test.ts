@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { predictability, voteSummary } from "./objectives";
 
-describe("PI objectives (#331)", () => {
+describe("Objectives (#331)", () => {
   test("predictability is actual BV over the committed objectives' planned BV", () => {
     expect(predictability([{ stretch: false, planned_bv: 8, actual_bv: 6 }, { stretch: false, planned_bv: 2, actual_bv: 2 }])).toEqual({ planned: 10, actual: 8, pct: 80 });
     // an objective not scored yet counts as 0 actual

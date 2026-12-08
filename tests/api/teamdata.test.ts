@@ -59,7 +59,7 @@ describe("TeamDataTest", () => {
       file = await ok(onDemo(ADA, "GET", "/api/export"));
       const td = file.team_data;
       expect(td.format).toBe(1);
-      expect(td.teams).toEqual([{ name: "Data platform", ext_id: null, group: "/teams/data-platform", pm_group: "/teams/data-platform/pms", source: "chains" }]);
+      expect(td.teams).toEqual([{ name: "Data platform", ext_id: null, group: "/teams/data-platform", pm_group: "/teams/data-platform/pms", source: "chains", objectives_level: null }]);
       expect(td.people.map((p: Json) => p.login).sort()).toEqual(["ada@demo.example", "mo@demo.example", "new@demo.example", "pat@demo.example", "sam@demo.example"]);
       expect(td.people.find((p: Json) => p.login === MO)).toEqual({ login: MO, name: "Mo Member", team: "Data platform", role: "member", ext_id: null, floating_allowance: 3 });
       expect(td.floating_default).toBe(2);

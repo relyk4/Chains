@@ -49,7 +49,7 @@ web/
       ownerOut.ts       who is out, for the owner-out flags (#200)
       poker.ts          scrum poker's sessions (#157)
       retro.ts          retrospective boards (#329)
-      objectives.ts     PI objectives and the confidence vote, live; the page's team and PI (#331, #357)
+      objectives.ts     Objectives and the confidence vote, live; the page's team and period (#331, #357, #370)
       gridViews.ts      which Grid view shows and its unsaved changes (#187)
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
@@ -92,7 +92,7 @@ classic page had:
 | Calendar (OOO, Capacity, Time off…) | in place of `<Main />` (App.tsx) | `v.calendar`, signed in, Calendar module on |
 | Scrum poker | in place of `<Main />` (App.tsx) | `v.poker`, signed in, Poker module on |
 | Retrospectives | in place of `<Main />` (App.tsx) | `v.retro`, signed in, Retrospectives module on |
-| PI objectives | in place of `<Main />` (App.tsx) | `v.pio`, signed in, PI objectives and Calendar modules on |
+| Objectives | in place of `<Main />` (App.tsx) | `v.pio`, signed in, Objectives and Calendar modules on |
 | Settings page | in place of `<Main />` (App.tsx) | the `#settings/<tab>` route (`state/route.ts`) |
 
 Replace the empty container with your component (`<div id="gridv" …>` → `<Grid />` rendering that same element), so

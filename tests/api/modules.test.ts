@@ -7,7 +7,7 @@ const CAL = { id: "calendar", name: "Calendar", description: expect.any(String),
   { id: "half_day_pto", name: "Allow half-day PTO", on: false }, { id: "owner_out", name: "Flag tasks whose owner is out", on: true }] };
 const POKER = { id: "poker", name: "Scrum poker", description: expect.any(String), options: [], on: true, locked: false };
 const RETROS = { id: "retros", name: "Retrospectives", description: expect.any(String), options: [], on: true, locked: false };
-const OBJ = { id: "objectives", name: "PI objectives", description: expect.any(String), options: [], locked: false, needs: "calendar" };
+const OBJ = { id: "objectives", name: "Objectives", description: expect.any(String), options: [], locked: false, needs: "calendar" };
 const DEC = { id: "decisions", name: "Decision log", description: expect.any(String), options: [], on: true, locked: false };
 const RAID = { id: "raid", name: "Risks & issues", description: expect.any(String), options: [], on: true, locked: false };
 const REP = { id: "reports", name: "Status report", description: expect.any(String), options: [], on: true, locked: false };

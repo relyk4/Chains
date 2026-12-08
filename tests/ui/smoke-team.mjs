@@ -109,7 +109,7 @@ try {
   // the Calendar button (#103)
   const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
   ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.findIndex(k => k.contains($('#acct-btn'))),
-    'the Calendar button sits above PI objectives (#357), Scrum poker (#157), then Retrospectives (#329), directly above your name');
+    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329), directly above your name');
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -510,13 +510,14 @@ try {
     await B.more('plan-edit');
     ok(B.$('#pi-dlg') && B.$('#pi-name').value === (await api(PAT, 'GET', 'pis')).pis[0].name, 'the PM\'s Edit sprints lists the PIs');
     B.$('#pi-cancel').click(); await settle();
-    // PI objectives (#331, #357): the Team tab shows a one-line summary that opens the PI objectives page at that PI; the
-    // PM adds one from its empty state; Mo opens the page from the sidebar, and Mo and Pat vote; both pages show both votes live
+    // Objectives (#331, #357, #370): the Team tab shows a one-line summary that opens the Objectives page at that PI; the
+    // PM adds one from its empty state and types its actual BV in the row; Mo opens the page from the sidebar, and Mo and
+    // Pat vote; both pages show both votes live
     await until(() => B.$('#pio-go'), 'the objectives summary under the PI');
     ok(B.$('#pio-sum-t').textContent === 'No objectives for this PI yet' && !B.$('#pio-list'), 'the Team tab keeps a one-line summary, not the table');
     B.$('#pio-go').click(); await settle();
     await until(() => B.$('#pio-empty #pio-add'), 'the PM\'s empty objectives page');
-    ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open PI objectives opens its own page, marked in the sidebar');
+    ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open objectives opens its own page, marked in the sidebar');
     B.$('#pio-add').click(); await settle();
     B.typeTo(B.$('#pio-title'), 'Ship search'); B.commit(B.$('#pio-planned'), '8'); await settle();
     B.$('#pio-save').click();
@@ -525,9 +526,12 @@ try {
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch, 'the PM adds a committed objective with its planned BV');
     ok(B.$('#pio-pi').textContent.includes((await api(PAT, 'GET', 'pis')).pis[0].name) && B.$('#pio-pred b').textContent === '–' && B.$('#pio-vote #pio-vinfo-btn'),
       'the page names its PI, shows predictability as a stat card, and the vote has its own card with an info button');
+    const inl = B.$('#pio-list [data-group=committed] .pio-in'); inl.focus(); B.typeTo(inl, '6'); inl.blur();
+    await until(async () => (await api(PAT, 'GET', 'objectives?pi=' + piId)).objectives[0].actual_bv === 6, 'the actual BV typed in the row');
+    ok(B.$('#pio-level') && B.$('#pio-list [data-state=part]'), 'the PM types the actual BV in the row, its status says partly met, and the PM can change the level');
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
-    ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team'), 'Mo sees the objective at the current PI but can\'t add one, and picks no team');
+    ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
     $('#pio-fist [data-fist="4"]').click(); B.$('#pio-fist [data-fist="2"]').click();
     await until(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
@@ -537,7 +541,7 @@ try {
     ok(true, 'the PM closes the vote and Mo can no longer vote');
     $('#cal-btn').click(); await settle(); B.$('#cal-btn').click(); await settle();
     $('#plan-zoom [data-zoom=pi]').click(); await settle();
-    await until(() => $('#pio-sum-t')?.textContent === '1 objective · Predictability – · Confidence 3 from 2 votes', 'Mo\'s summary: ' + $('#pio-sum-t')?.textContent);
+    await until(() => $('#pio-sum-t')?.textContent === '1 objective · Predictability 75% · Confidence 3 from 2 votes', 'Mo\'s summary: ' + $('#pio-sum-t')?.textContent);
     ok(true, 'back on the Team tab, the summary counts the objectives and the votes');
     $('#plan-zoom [data-zoom=month]').click(); await settle();
     B.$('#plan-zoom [data-zoom=month]').click(); await settle()}

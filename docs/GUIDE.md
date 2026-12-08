@@ -256,30 +256,44 @@ Jira can't hold some of the plan. Those parts are written as follows:
   externals again.
 - Feature and objective status: worked out from their tasks.
 
-## PI objectives
+## Objectives
 
-With the *PI objectives* module on (Settings > Modules; it needs the Calendar),
-*PI objectives* in the sidebar opens the team's **objectives** for a PI. Pick
-the PI at the top (it starts at the current one); an admin also picks the
-team. Under each PI, the Calendar's Team tab shows a one-line summary (how
-many objectives, predictability, the vote's average) with *Open PI
-objectives*, which opens the page at that PI.
-The team's PM or an admin adds them with *Add objective*: a title, *Committed*
-or *Stretch*, a planned business value (BV) from 1 to 10, and plan items
-linked from any plan. Click an objective to see its details; click a linked
-item to open it in its plan. At the end of the PI the PM enters each
-objective's actual BV, and **Predictability** shows the actual BV of all
-objectives as a share of the planned BV of the committed ones. Stretch
-objectives add to the actual BV only, so a team can score over 100%.
+With the *Objectives* module on (Settings > Modules; it needs the Calendar),
+*Objectives* in the sidebar opens the team's **objectives** for one period.
+Pick the period at the top (it starts at the current one); an admin also picks
+the team.
+
+**Time level.** Not every team plans in PIs. The team's PM or an admin picks
+the level the team sets objectives at, with the *Per PI* list at the top:
+*Per PI* (the default), *Per sprint* (the team's sprints on the Calendar),
+*Per quarter* or *Per year* (calendar quarters and years). Changing it only
+changes which objectives you see: objectives set at another level are kept and
+show again when you switch back.
+
+While the team sets objectives per PI, the Calendar's Team tab shows a
+one-line summary under each PI (how many objectives, predictability, the
+vote's average) with *Open objectives*, which opens the page at that PI.
+
+The team's PM or an admin adds objectives with *Add objective*: a title,
+*Committed* or *Stretch*, a planned business value (BV) from 1 to 10, and plan
+items linked from any plan. The table lists committed objectives first and
+stretch ones under them, each group with its count and planned BV; a bar shows
+each objective's planned BV. At the end of the period the PM types each
+objective's actual BV straight into its row (Enter saves, Esc puts it back),
+and its status shows *Met*, *Partly met* or *Missed*. Click an objective's
+title to see or edit its details; click a linked item to open it in its plan.
+**Predictability** shows the actual BV of all objectives as a share of the
+planned BV of the committed ones. Stretch objectives add to the actual BV
+only, so a team can score over 100%.
 
 Beside them, in its own card (under them on a narrow window), is the team's
-**confidence vote**, a fist of five; the (i) beside its title says what it's
-for. At the end of PI planning, everyone on the
-team picks 1 (no confidence) to 5 (very high) and can change it while the vote
-is open; picking your vote again takes it back. The average and how many chose
-each value update live for everyone. If you vote 1 or 2 you're asked what
-would raise your confidence; only the PM and admins see the answers. The PM
-closes the vote with *Close vote* (and can reopen it).
+**confidence vote**: SAFe's fist of five, one per set of objectives, whatever
+the level; the (i) beside its title says what it's for. Once the objectives
+are set, everyone on the team picks 1 (no confidence) to 5 (very high) and can
+change it while the vote is open; picking your vote again takes it back. The
+average and how many chose each value update live for everyone. If you vote 1
+or 2 you're asked what would raise your confidence; only the PM and admins see
+the answers. The PM closes the vote with *Close vote* (and can reopen it).
 Votes are anonymous, but in a small team the live counts can show who voted
 what as each vote arrives.
 

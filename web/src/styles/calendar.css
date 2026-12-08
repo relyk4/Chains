@@ -599,7 +599,7 @@ button.plan-cb:hover{background:var(--hover)}
 .pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
 .pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
 
-/* PI objectives (#331): the summary under a PI on the Team tab, and their own page (#357). */
+/* Objectives (#331, #370): the summary under a PI on the Team tab, and their own page (#357). */
 .pio-sum{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin:var(--s5) 0 0;padding-top:var(--s4);border-top:1px solid var(--hair);font-variant-numeric:tabular-nums}
 .pio-sum .ico{color:var(--mute)}
 .pio-content{flex:1;gap:var(--s5)}
@@ -610,13 +610,28 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s5);align-items:start}
 @media(max-width:900px){.pio-body{grid-template-columns:minmax(0,1fr)}}
 .pio-card{padding:var(--s4) var(--s5);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane)}
-.pio-t{width:100%;border-collapse:collapse}
-.pio-t th,.pio-t td{padding:var(--s1) var(--s2);border-bottom:1px solid var(--hair);text-align:left}
-.pio-t thead th{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
-.pio-t .num{text-align:right;font-variant-numeric:tabular-nums}
+.pio-t{width:100%;min-width:var(--obj-min);border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.pio-t .pio-cbv{width:var(--obj-bv)}.pio-t .pio-cst{width:var(--obj-st)}.pio-t .pio-cit{width:var(--obj-it)}
+.pio-t th,.pio-t td{height:var(--ctl);padding:var(--s2) var(--s3);border-bottom:1px solid var(--hair);text-align:left;vertical-align:middle}
+.pio-t thead th{height:auto;padding-block:var(--s2);background:var(--chrome);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.pio-t .num{text-align:right}
 .pio-t tbody th{font-weight:var(--w-regular)}
-.pio-open{text-align:left}
-.chip.pio-st{border-style:dashed;color:var(--mute)}
+.pio-t .pio-grp th{height:auto;padding:var(--s4) var(--s3) var(--s2);border-bottom:1px solid var(--line);font-size:var(--t-sm)}
+.pio-t tbody:first-of-type .pio-grp th{padding-top:var(--s3)}
+.pio-gl{font-weight:var(--w-bold)}
+.pio-grp .muted{margin-left:var(--s3);font-size:var(--t-xs)}
+.pio-open{display:block;width:100%;padding:0;font-size:var(--t-md);white-space:normal;overflow-wrap:anywhere}
+.pio-bv{display:inline-flex;align-items:center;justify-content:flex-end;gap:var(--s3);width:100%}
+.pio-bvt{flex:1;max-width:var(--obj-in);height:var(--s2);border-radius:var(--r-full);background:var(--hair);overflow:hidden}
+.pio-bvt i{display:block;height:100%;background:var(--accent)}
+.pio-bv b{min-width:2ch;font-weight:var(--w-medium)}
+.pio-in{display:inline-block;width:var(--obj-in);min-height:0;height:var(--ctl-sm);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--bg);color:inherit;font:inherit;text-align:right}
+.pio-t tr:hover .pio-in{border-color:var(--mute)}
+.pio-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
+.pio-state:not(.ok,.late,.pio-part){color:var(--mute)}
+/* Partly met: a solid warning tone, not the dashed at-risk chip. */
+.chip.pio-part{border-color:var(--late);background:var(--late-soft);color:var(--late)}
+.pio-t .cnt{margin-left:0}
 .chip.pio-live{border-color:var(--ok);color:var(--ok)}
 .pio-fist{margin-bottom:var(--s3)}
 .pio-fist button{min-width:var(--ctl)}
@@ -639,3 +654,19 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-link{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
 .pio-facts{color:var(--mute)}
 .pio-scroll{overflow-x:auto}
+/* Under 600px each objective is a block: its title on a line of its own, then its BVs, status and items, labelled. */
+@media(max-width:600px){
+  .pio-card{padding-inline:var(--s4)}
+  .pio-t{min-width:0}
+  .pio-t,.pio-t tbody,.pio-t tr,.pio-t th,.pio-t td{display:block}
+  .pio-t thead,.pio-t colgroup,.pio-bvt,.pio-grp .muted{display:none}
+  .pio-t .pio-grp th{padding-inline:0}
+  .pio-t tr[data-obj]{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);padding:var(--s3) 0;border-bottom:1px solid var(--hair)}
+  .pio-t tr[data-obj]>*{height:auto;padding:0;border:0;text-align:left}
+  .pio-t tr[data-obj]>th{flex-basis:100%}
+  .pio-t td[data-l]::before{content:attr(data-l);margin-right:var(--s2);color:var(--mute);font-size:var(--t-xs)}
+  .pio-bv{width:auto}
+  .pio-t td.pio-it{margin-left:auto}
+  .pio-t td.pio-none{display:none}
+  .pio-in{width:calc(var(--obj-in) - var(--s5));text-align:left}
+}

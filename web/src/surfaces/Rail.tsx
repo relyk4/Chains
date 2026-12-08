@@ -164,7 +164,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <ReportEntry />
     {/* Rail footer: you and this app, not the open plan (decision 34). Pinned to the bottom of the rail. */}
     <NoTeam />
-    {/* The Calendar, PI objectives, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}
+    {/* The Calendar, Objectives, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}
     <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
       <CalendarEntry />

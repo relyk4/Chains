@@ -116,7 +116,7 @@ those semantics.
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
-| `objectives.ts` | PI objectives and the confidence vote (#331) |
+| `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
@@ -508,7 +508,7 @@ those semantics.
   bands and the Team grid's `Row`s (columns may skip weekends, so a block
   spans the columns its days cover), then a `tbody` of capacity cells whose
   `colSpan` is the sprint's column count.
-- **PI objectives** (#331, decision 105; `server/objectives.ts`,
+- **Objectives** (#331, decision 105; time levels #370, decision 117; `server/objectives.ts`,
   `shared/objectives.ts`, `state/objectives.ts`, `surfaces/PiObjectives.tsx`):
   a module that `needs` the Calendar (`moduleOn()` is off while the one it
   needs is). `pi_objectives(id, team_id, pi_id, title, stretch, planned_bv,
@@ -524,7 +524,16 @@ those semantics.
   `surfaces/ObjectivesPage.tsx`) is `v.pio`, its team and PI the `objPick`
   cell, opened by `showObjectives()`; it reuses `PiObjectives`' table, vote
   card and dialog. `PlanView` shows `PiSummary`, one line with a link to the
-  page, under the plan table whenever a PI is shown.
+  page, under the plan table whenever a PI is shown and the team is at the PI
+  level. Time levels (#370): `teams.obj_level` (NULL is `pi`) picks which sets
+  the page shows; sets at sprint, quarter and year level live in the parallel
+  `period_objectives`, `period_votes` and `period_ballots`, keyed by team and
+  period key (`sprint:<id>`, `quarter:YYYY-Qn`, `year:YYYY`). `ObjSet` and its
+  store adapter in `server/objectives.ts` hide which tables a set uses, so the
+  routes and `objrestore.ts` have one path; `?team=&period=` serves every level
+  (the page asks only that way, `pi:<id>` for a PI) and `?pi=` keeps its
+  original reply. Objective ids are unique across both tables. The page's
+  period lists come from `model/periods.ts`.
 - **Team data in export and restore** (#136, decision 70;
   `server/teamdata.ts`): `exportTeamData()` writes `team_data` (`format`
   1) into an admin's `/api/export`, every record naming the others by what

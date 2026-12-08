@@ -49,7 +49,7 @@ export async function loadPeople(): Promise<void> {
   if (store.get().v.raid && !moduleOn(next, 'raid')) { setView({ raid: false }); toast('Risks & issues was turned off.') }
   if (store.get().v.report && !moduleOn(next, 'reports')) { setView({ report: false }); toast('The Status report was turned off.') }
   if (store.get().v.pio && !(moduleOn(next, 'objectives') && moduleOn(next, 'calendar'))) {
-    setView({ pio: false }); toast(moduleOn(next, 'calendar') ? 'PI objectives were turned off.' : 'PI objectives need the Calendar, which was turned off.');
+    setView({ pio: false }); toast(moduleOn(next, 'calendar') ? 'Objectives were turned off.' : 'Objectives need the Calendar, which was turned off.');
   }
 }
 

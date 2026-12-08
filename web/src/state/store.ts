@@ -53,7 +53,7 @@ export interface ViewState extends ViewCtx {
   raid: boolean; selRaid: string | null;
   /** The open plan's Status report (#332), the same way. */
   report: boolean;
-  /** The PI objectives page (#357), the same way; its team and PI are objPick (state/objectives.ts). Behind a sign-in only. */
+  /** The Objectives page (#357), the same way; its team and period are objPick (state/objectives.ts). Behind a sign-in only. */
   pio: boolean;
 }
 interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number }
