@@ -1314,6 +1314,11 @@ try {
     ok(card().closest('.kn-cell').dataset.col === 'blocked', 'Shift+Right moves a card to the next column, changing its status');
     $('#undo').click(); await settle();
     ok(card().closest('.kn-cell').dataset.col === 'doing', 'one undo puts the card back')}
+  // the Backlog (#377): the ranked list; Shift+Down on the top task moves it one place down the ranking
+  $('[data-view=backlog]').click(); await settle();
+  {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
+    top().focus(); top().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
+    ok($$('#bkv .bk-sec').length >= 1 && $$('#bkv .bk-row')[1]?.dataset.id === was, 'the Backlog lists the tasks ranked; Shift+Down moves one down')}
   $('[data-view=map]').click(); await settle();
   ok($$('#grid .hdr .rmk').length === 3 && $$('#grid .chart .rgl').length === 3 && $('#grid .rlh .ow')?.textContent === '1 of 3 released' && !$$('#grid .ch').some(c => c.textContent.includes('R0 Foundations')), 'the map header shows a triangle per release, each with its line down the map, and no release text in the step headers');
   $('#grid .rmk.planned').click(); await settle();
