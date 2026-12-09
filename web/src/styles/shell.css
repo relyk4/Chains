@@ -358,3 +358,8 @@
 .cmpgone{min-width:var(--w-pop);max-width:var(--w-pop-max);padding:var(--s2) var(--s3)}
 .cmpgone ul{max-height:50vh;overflow:auto;margin:0;padding:0;list-style:none;font-size:var(--t-sm)}
 .cmpgone li{padding:var(--s1) 0}
+/* Presence (#418): others with the plan open, as overlapping initials in the app bar. */
+.pres{display:inline-flex;align-items:center}
+.pres-a{margin-left:calc(-1*var(--s2));border:2px solid var(--bg)}
+.pres-a:first-child{margin-left:0}
+.pres-n{background:var(--pane);color:var(--mute)}
