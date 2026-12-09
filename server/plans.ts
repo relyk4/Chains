@@ -1,6 +1,8 @@
 // Plans and their versions: validation, storage, autosave coalescing and view-only saves.
 import type { Database } from "bun:sqlite";
 import { CFG } from "./config";
+import type { Person } from "./access";
+import { canChangeAccess, planLevel } from "./planaccess";
 import { VIEW_KEYS } from "../shared/plan";
 import { clip, diff } from "./diff";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
@@ -56,13 +58,19 @@ export function rev(v: unknown): number {
   return v;
 }
 
-export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null }
+export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null }
 
-export function planRow(r: PlanRow, withData = false): Dict {
+export function planRow(r: PlanRow, withData = false, me: Person | null = null): Dict {
   const p: Dict = { id: r.id, name: r.name, created: r.created, updated: r.updated, updated_by: r.updated_by, rev: r.rev,
     archived: !!r.archived };
   // A plan's optional team (#102, decision 63) only exists behind a sign-in.
-  if (CFG.user_header) p.team = r.team_id;
+  if (CFG.user_header) {
+    p.team = r.team_id;
+    // Per-plan access (#375): the page turns to read-only below edit and offers Access… on manage_access.
+    p.access = r.access === null ? "open" : "restricted";
+    p.my_access = planLevel(me, r);
+    p.manage_access = canChangeAccess(me, r);
+  }
   if (withData) p.data = loads(r.data);
   return p;
 }
@@ -75,14 +83,14 @@ export function logChange(con: Database, row: unknown[]): void {
   con.query(CHANGE_SQL).run(...(row as never[]));
 }
 
-export function createPlan(con: Database, name: string | null, dataIn: unknown, user: string): string {
+export function createPlan(con: Database, name: string | null, dataIn: unknown, user: string, creator: number | null = null): string {
   const pid = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
   const ts = now();
   const data: Dict = isDict(dataIn) ? dataIn : {};
   data.title = head(or(name, or(get(data, "title"), "Untitled plan")), 200);
   const blob = dumps(data, { compact: true });
-  con.query("INSERT INTO plans(id,name,created,updated,updated_by,rev,archived,data) VALUES(?,?,?,?,?,1,0,?)")
-    .run(pid, data.title as string, ts, ts, user, blob);
+  con.query("INSERT INTO plans(id,name,created,updated,updated_by,rev,archived,data,creator_id) VALUES(?,?,?,?,?,1,0,?,?)")
+    .run(pid, data.title as string, ts, ts, user, blob, creator);
   con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
     .run(pid, 1, ts, user, "Created", 0, blob, ts);
   logChange(con, [pid, 1, ts, user, "plan", "plan", data.title, "Plan created", "", data.title]);

@@ -4,6 +4,7 @@ import { days, fd, TYPES, tag } from '../model/core';
 import { lateHeld, rkTxt, tasksUnder, upOf } from '../model/compute';
 import type { Computed, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
+import { useCanEdit } from '../state/hooks';
 import { go } from '../state/items';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
@@ -116,4 +117,9 @@ function Pick({ C, q, on, link }: { C: Computed; q: string; on: Set<string>; lin
 /** Every item in outline order: milestones, externals, then the tree. */
 function useOutline(C: Computed): Item[] {
   return useMemo(() => { const out: Item[] = [...C.mss, ...C.exts], seen = new Set(out.map(i => i.id)); const walk = (p: string) => (C.kids[p] || []).forEach(n => { if (!seen.has(n.id)) { seen.add(n.id); out.push(n) } walk(n.id) }); walk('root'); return out }, [C]);
+}
+
+/** An editor's fields, turned off as one while the plan is view only for you (#375); the header's Close stays outside. */
+export function EditOnly({ children }: { children: ReactNode }) {
+  return <fieldset className="edfs" disabled={!useCanEdit()}>{children}</fieldset>;
 }

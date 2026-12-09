@@ -19,6 +19,7 @@ import { routeSearch } from "./search";
 import { routeReports } from "./reports";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
+import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
@@ -55,27 +56,26 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
-    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
-    return [rows.map(r => planRow(r)), 200];
+    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
+    return [rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, false, me)), 200];
   }
   if (is("plans") && method === "POST") {
     let data = get(b, "data");
     if (data !== null) checkPlan(data);
     let name = text(get(b, "name"), "Plan name") as string | null;
     if (truthy(get(b, "copy_from"))) {
-      const src = con.query("SELECT data,name FROM plans WHERE id=?").get(text(b.copy_from, "copy_from") as string) as
-        { data: string; name: string } | null;
-      if (!src) return err(404, "Plan to copy not found");
+      const src = planById(con, text(b.copy_from, "copy_from") as string);
+      if (!src || planLevel(me, src) === "none") return err(404, "Plan to copy not found");
       data = loads(src.data);
       delete data.sample;
       if (!name) name = "Copy of " + src.name;
     }
-    const pid = createPlan(con, name, data, user);
-    return [planRow(planById(con, pid)!, true), 201];
+    const pid = createPlan(con, name, data, user, me?.id ?? null);
+    return [planRow(planById(con, pid)!, true, me), 201];
   }
   if (is("export")) {
     const rows = con.query("SELECT * FROM plans ORDER BY name").all() as PlanRow[];
-    const out: Dict = { exported: now(), version: VERSION, plans: rows.map(r => planRow(r, true)) };
+    const out: Dict = { exported: now(), version: VERSION, plans: rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, true, me)) };
     // People, teams and the Calendar's data (#136), for admins only; older readers ignore the key.
     const td = me?.role === "admin" ? exportTeamData(con) : null;
     if (td) out.team_data = td;
@@ -84,12 +84,16 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (p.length >= 2 && p[0] === "plans") {
     const pid = p[1]!;
     const r = planById(con, pid);
-    if (!r) return err(404, "Plan not found");
+    // A plan they can't view answers as if it weren't there (#375).
+    if (!r || planLevel(me, r) === "none") return err(404, "Plan not found");
     const rest = p.slice(2);
+    const need = (l: "view" | "edit" | "manage") => needLevel(me, r, l);
     const restIs = (...want: string[]) => rest.length === want.length && want.every((w, i) => rest[i] === w);
     if (!rest.length) {
-      if (method === "GET") return [planRow(r, true), 200];
+      if (method === "GET") return [planRow(r, true, me), 200];
       if (method === "PUT") {
+        const no = need("edit");
+        if (no) return no;
         const raw = get(b, "data");
         if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return err(400, "Missing plan data");
         const data = checkPlan(raw);
@@ -109,6 +113,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
       if (method === "PATCH") {
+        // Rename, archive and team are a manager's (on an open plan, everyone's, as before).
+        const no = need("manage");
+        if (no) return no;
         // Check everything before the first write: a refused field must not leave the others half applied.
         const t = Object.hasOwn(b, "team") ? planTeamArg(con, b.team, me, r.team_id) : null;
         if (Array.isArray(t)) return t;
@@ -130,13 +137,31 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           data.title = name;
           savePlan(con, pid, data, user);
         }
-        return [planRow(planById(con, pid)!), 200];
+        return [planRow(planById(con, pid)!, false, me), 200];
       }
       if (method === "DELETE") {
+        const no = need("manage");
+        if (no) return no;
         if (!r.archived) return err(400, "Archive a plan before deleting it");
         con.query("DELETE FROM plans WHERE id=?").run(pid);
         return [{ deleted: pid }, 200];
       }
+    }
+    if (restIs("access")) {
+      if (method === "GET") return [accessJson(con, me, r), 200];
+      if (method === "PUT") {
+        const a = accessArg(con, me, r, b);
+        if (Array.isArray(a)) return a;
+        con.query("UPDATE plans SET access=? WHERE id=?").run(a.access, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
+        return [accessJson(con, me, planById(con, pid)!), 200];
+      }
+    }
+    // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
+    // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.
+    if (method !== "GET" && rest[0] !== "comments") {
+      const no = need("edit");
+      if (no) return no;
     }
     const rep = routeReports(method, rest, pid, b, con, me, user);
     if (rep) return rep;

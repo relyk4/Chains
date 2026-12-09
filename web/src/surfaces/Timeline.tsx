@@ -8,7 +8,7 @@ import { isoDay, MON } from '../../../shared/dates';
 import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import type { Computed, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
-import { editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
+import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
 import { isHead, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
 import { openItem } from './QuickEdit';
@@ -76,7 +76,7 @@ function tdWire() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && td) { e.preventDefault(); e.stopImmediatePropagation(); tdEnd(true) } }, { capture: true });
 }
 function tdStart(e: RPointerEvent) {
-  if (e.button !== 0 || !drawn.geo) return;
+  if (e.button !== 0 || !drawn.geo || !canEdit(store.get())) return;
   const tg = e.target as HTMLElement, C = store.get().plan.C, h = tg.closest<HTMLElement>('[data-tdrag]');
   const at = (el: HTMLElement, o: Omit<Td, 'el' | 'x0' | 'dx' | 'on' | 'pid' | 'l0' | 'w0'>) => { tdWire(); td = { ...o, el, x0: e.clientX, dx: 0, on: false, pid: e.pointerId, l0: el.style.left, w0: el.style.width } };
   if (h) {

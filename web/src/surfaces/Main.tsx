@@ -21,8 +21,9 @@ import { people, type Team } from '../state/team';
 import { addHome, addItem, addRel, collapseFeatures, expandAll, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
 import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
-import { usePlan, useStore } from '../state/hooks';
-import { archivePlan, beginEdit, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
+import { AccessDialog, ViewOnlyBadge } from './Access';
+import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
@@ -45,12 +46,14 @@ export function AppBarStart() {
 }
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
+  const manage = useStore(canManage), [acc, setAcc] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
     <AppBarStart />
-    <input id="ttl" className="ttl" aria-label="Plan name" value={S.title} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { S.title = v }) }}
+    <input id="ttl" className="ttl" aria-label="Plan name" value={S.title} readOnly={!manage} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { S.title = v }) }}
       onBlur={e => { if (!e.target.value.trim()) soft(S => { S.title = 'Untitled plan' }) }} />
+    <ViewOnlyBadge />
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
     <SearchBox />
@@ -58,6 +61,7 @@ function AppBar() {
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
     <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
       <Item data-m="plan" onSelect={() => { openPlanSettings(); requestAnimationFrame(() => setTimeout(() => document.getElementById('c-ids')?.focus())) }}><Ico n="settings" />Plan settings</Item>
+      {cur?.manage ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
       <Item data-m="dup" onSelect={duplicatePlan}><Ico n="copy" />Duplicate plan</Item>
       <p className="fh" aria-hidden="true">Download</p>
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
@@ -69,9 +73,9 @@ function AppBar() {
         <Item data-m="pngl" aria-label="Export map as image in the light theme (PNG)" onSelect={() => void exportPng(true)}><Ico n="sun" />Image, light theme (PNG)</Item>
         <Item data-m="pdf" aria-label="Export map as PDF (print)" onSelect={() => void exportPdf()}><Ico n="download" />PDF</Item>
       </> : null}
-      <Sep />
-      <Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item>
+      {manage ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
     </Menu>
+    {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
   </header>;
 }
 /** Plan settings open in the editor drawer (the drawer surface renders them). */
@@ -181,6 +185,7 @@ function Toolbar({ C }: { C: Computed }) {
   const view = useStore(s => s.v.view), prioRows = useStore(s => s.v.prioRows), sel = useStore(s => s.v.sel), critOn = useStore(s => s.v.critOn);
   const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
   const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
+  const edit = useCanEdit();
   const rv = v.view === 'rel', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
@@ -202,7 +207,7 @@ function Toolbar({ C }: { C: Computed }) {
       <Sep />
       <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
     </Menu>
-    <span className="tsep"></span>
+    {edit ? <><span className="tsep"></span>
     <Menu id="add" label="Add to plan" trigger={<Tip tip="Add an objective, feature, task, milestone or release"><button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button></Tip>}>
       <p className="fh" aria-hidden="true">Work</p>
       <Item data-add="obj" onSelect={() => addItem('obj')}><KindMark k="obj" />Objective</Item>
@@ -213,7 +218,7 @@ function Toolbar({ C }: { C: Computed }) {
       <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External dependency</Item>
       <Item data-add="rel" onSelect={addRel}><KindMark k="rel" />Release</Item>
     </Menu>
-    <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} />
+    <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} /> </> : null}
     <div className="zm">
       <div className="seg" role="group" aria-label="Map zoom" hidden={!map}>
         <Tip tip={`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-out" aria-label="Zoom out" disabled={v.mapZ <= ZMIN + 1e-3} onClick={() => zoomBy(-1)}><Ico n="zoom-out" /></button></Tip>

@@ -13,13 +13,13 @@ import { KIND, TYPES, XS } from '../model/core';
 import type { Item, ItemType, LinkType } from '../model/types';
 import { download, fileSafe } from '../state/api';
 import { addAt, addHome, addItem, collapseFeatures, expandAll, openRel, zoomBy, zoomTo } from '../state/actions';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { del, go, reveal } from '../state/items';
 import { addRaid, useRaidOn } from '../state/raid';
 import { calendar, editOoo } from '../state/ooo';
 import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
-import { archivePlan, duplicatePlan, editView, mutate, openPlan, setView, store, toast } from '../state/store';
+import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow } from '../ui/menus';
 import { bulkStatus, chainAll, deleteAll, mselClear, setRelAll, STATUS } from './Bulk';
@@ -38,15 +38,18 @@ function resolve(t: Element): Tgt | null {
   let x;
   if ((x = d('#ooo-grid button[data-ooo], #ooo-month button[data-ooo]'))) return { k: 'ooo', id: +x.ooo! };
   if ((x = d('#plans [data-plan]'))) return { k: 'plan', id: x.plan! };
+  // A viewer's plan (#375): no menu that only changes it.
+  const ro = !canEdit(store.get());
   if ((x = d('[data-rp]')) && x.rp) return { k: 'rel', id: x.rp };
   if ((x = d('#grid [data-rmk]'))) return { k: 'rel', id: x.rmk! };
   if ((x = d('#relv .rr[data-rel]'))) return { k: 'rel', id: x.rel! };
+  if (ro && t.closest('#grid .lk[data-lk],#grid .lnh[data-li],#grid .ch[data-step]')) return null;
   if ((x = d('#grid .lk[data-lk]'))) return { k: 'line', id: x.lk!, from: x.from! };
   if ((x = d('#grid .lnh[data-li]'))) { const l = lineLink(+x.li!); return l ? { k: 'line', ...l } : null }
   if ((x = d('#grid .ch[data-step]'))) return { k: 'step', s: +x.step! };
   if ((x = d('#grid [data-id],#ganttv [data-id],#gridv [data-open],#gridv td[data-id]'))) {
     const id = x.id ?? x.open!; if (!C.map[id]) return null;
-    return v.msel.length > 1 && v.msel.includes(id) ? { k: 'multi' } : { k: 'item', id };
+    return v.msel.length > 1 && v.msel.includes(id) && !ro ? { k: 'multi' } : { k: 'item', id };
   }
   if (t.closest('#grid .chart,#grid .labels')) return { k: 'map' };
   return null;
@@ -165,10 +168,16 @@ function RelSub({ ids, feat }: { ids: string[]; feat?: boolean }) {
 
 function ItemMenu({ id }: { id: string }) {
   // The menu stays mounted through its close animation, after Delete has removed the item.
-  const { C } = usePlan(), map = useStore(s => s.v.view) === 'map', raidOn = useRaidOn(), n = C.map[id]; if (!n) return null;
+  const { C } = usePlan(), map = useStore(s => s.v.view) === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
   const leaf = n.type === 'task' || n.type === 'ms' || n.type === 'ext', grp = n.type === 'obj' || n.type === 'feat';
   const opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : STATUS;
   const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.status, under = grp ? tasksUnder(C, n).length : 0;
+  const fold = grp ? <I data-cm="fold" onSelect={() => editView((_, C) => { C.map[id]!.collapsed = !C.map[id]!.collapsed })}><Ico n={n.collapsed ? 'unfold' : 'fold'} />{n.collapsed ? 'Expand' : 'Collapse'}</I> : null;
+  if (!edit) return <>
+    <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
+    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
+    {fold}
+  </>;
   return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
     {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit<kbd className="vkb">Enter</kbd></I> : null}
@@ -180,7 +189,7 @@ function ItemMenu({ id }: { id: string }) {
     {map ? <Sub id="ins" label="Add" icon="plus"><AddSub id={id} /></Sub> : null}
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
     {grp ? <I data-cm="add" onSelect={() => addItem(n.type === 'obj' ? 'feat' : 'task', id)}><Ico n="plus" />{n.type === 'obj' ? 'Add a feature' : 'Add a task'}</I> : null}
-    {grp ? <I data-cm="fold" onSelect={() => editView((_, C) => { C.map[id]!.collapsed = !C.map[id]!.collapsed })}><Ico n={n.collapsed ? 'unfold' : 'fold'} />{n.collapsed ? 'Expand' : 'Collapse'}</I> : null}
+    {fold}
     {n.type === 'task' || n.type === 'feat' ? <RelSub ids={[id]} feat={n.type === 'feat'} /> : null}
     <Sep />
     <Confirm label="Delete" sure={grp ? `Delete ${C.lbl[id]} with ${under} ${under === 1 ? 'task' : 'tasks'}` : `Delete ${C.lbl[id]}`} onFire={() => del(id)} />
@@ -258,41 +267,39 @@ function StepMenu({ s }: { s: number }) {
 /** Plan actions act on the open plan, so a plan that isn't open is opened first. */
 const onPlan = (id: string, f: () => void | Promise<void>) => async () => { if (store.get().cur?.id !== id && !await openPlan(id)) return; await f() };
 function PlanMenu({ id }: { id: string }) {
-  const name = store.get().plans.find(p => p.id === id)?.name || 'Untitled plan';
+  const p = store.get().plans.find(p => p.id === id), name = p?.name || 'Untitled plan', manage = !p?.my_access || p.my_access === 'manage';
   const rename = () => { later(() => { const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }) };
   const json = () => { const S = store.get().plan.S; download('relyk-chains-' + fileSafe(S.title) + '.json', exportText(S)) };
   return <>
     <p className="cm-hd">{name}</p>
     <I data-cm="p-open" onSelect={() => void onPlan(id, () => {})()}><Ico n="folder-open" />Open</I>
-    <I data-cm="p-rename" onSelect={() => void onPlan(id, rename)()}><Ico n="rename" />Rename</I>
+    {manage ? <I data-cm="p-rename" onSelect={() => void onPlan(id, rename)()}><Ico n="rename" />Rename</I> : null}
     <I data-cm="p-dup" onSelect={() => void onPlan(id, duplicatePlan)()}><Ico n="copy" />Duplicate</I>
     <I data-cm="p-json" onSelect={() => void onPlan(id, json)()}><Ico n="download" />Export plan file (JSON)</I>
-    <Sep />
-    <I data-cm="p-arch" onSelect={() => void onPlan(id, archivePlan)()}><Ico n="archive" />Archive</I>
+    {manage ? <><Sep /><I data-cm="p-arch" onSelect={() => void onPlan(id, archivePlan)()}><Ico n="archive" />Archive</I></> : null}
   </>;
 }
 
 function RelMenu({ id }: { id: string }) {
-  const { C } = usePlan(), x = C.rel.find(r => r.r.id === id); if (!x) return null;
+  const { C } = usePlan(), edit = useCanEdit(), x = C.rel.find(r => r.r.id === id); if (!x) return null;
   return <>
     <p className="cm-hd">{x.r.name || 'Untitled release'}</p>
     <I data-cm="r-page" onSelect={() => openRel(id)}><Ico n="flag" />Open release page</I>
-    <I data-cm="r-edit" onSelect={() => later(() => { setView({ selRel: id, sel: null }); later(() => document.getElementById('f-name')?.focus()) })}><Ico n="pencil" />Edit</I>
+    {edit ? <I data-cm="r-edit" onSelect={() => later(() => { setView({ selRel: id, sel: null }); later(() => document.getElementById('f-name')?.focus()) })}><Ico n="pencil" />Edit</I> : null}
     <I data-cm="r-map" onSelect={() => { relShow(id); setView({ view: 'map', selRel: id, sel: null }) }}><Ico n="map" />Show on the map</I>
-    <Sep />
-    <Confirm label="Delete" sure={`Delete ${x.r.name || 'the release'}. Its tasks stay where they are`} onFire={() => delRel(id)} />
+    {edit ? <><Sep /><Confirm label="Delete" sure={`Delete ${x.r.name || 'the release'}. Its tasks stay where they are`} onFire={() => delRel(id)} /></> : null}
   </>;
 }
 
 function MapMenu() {
-  const { C } = usePlan(), sel = store.get().v.sel, home = (k: 'feat' | 'task') => addHome(C, sel, k);
+  const { C } = usePlan(), edit = useCanEdit(), sel = store.get().v.sel, home = (k: 'feat' | 'task') => addHome(C, sel, k);
   const add: [string, ReactNode, (() => void) | null][] = [
     ['obj', 'Objective', () => addItem('obj')], ['feat', 'Feature', home('feat') && (() => addItem('feat', home('feat')!.id))],
     ['task', 'Task', home('task') && (() => addItem('task', home('task')!.id))], ['ms', 'Milestone', () => addItem('ms')], ['ext', 'External dependency', () => addItem('ext')],
   ];
   return <>
-    <Sub id="add" label="Add" icon="plus">{add.map(([k, l, f]) => <I key={k} data-add={k} disabled={!f} onSelect={f ?? undefined}><KindMark k={k} />{l}</I>)}</Sub>
-    <Sep />
+    {edit ? <><Sub id="add" label="Add" icon="plus">{add.map(([k, l, f]) => <I key={k} data-add={k} disabled={!f} onSelect={f ?? undefined}><KindMark k={k} />{l}</I>)}</Sub>
+    <Sep /></> : null}
     <I data-cm="zin" onSelect={() => zoomBy(1)}><Ico n="zoom-in" />Zoom in</I>
     <I data-cm="zout" onSelect={() => zoomBy(-1)}><Ico n="zoom-out" />Zoom out</I>
     <I data-cm="zfit" onSelect={() => zoomTo(1)}><Ico n="reset" />Reset zoom to 100%</I>

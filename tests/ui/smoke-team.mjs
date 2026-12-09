@@ -1005,6 +1005,15 @@ try {
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
     P.close(); Q.close()}
 
+  // per-plan access (#375): a viewer gets the plan read-only; someone not granted it doesn't see it
+  {const pl = await api(MO, 'POST', 'plans', {name: 'Locked plan'});
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'view'}]});
+    const V = await page(SAM, html), N = await page(NIA, html);
+    V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge'), 'the View only badge');
+    ok(V.$('#ro-badge') && !V.$('#add-btn') && !V.$('#undo') && V.$('#ttl').readOnly, 'a viewer sees View only, with no Add or Undo and a read-only plan name');
+    ok(!N.$(`#plans [data-plan="${pl.id}"]`), 'a restricted plan is left out of the sidebar of someone not granted it');
+    V.close(); N.close()}
+
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');

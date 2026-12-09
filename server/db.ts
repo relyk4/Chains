@@ -189,6 +189,9 @@ export function initDb(): boolean {
     addColumn(c, "int_pulls", "warnings", "TEXT"); // what a pull skipped (#360)
     // A plan's optional team (#102): a column, not a plan field, so restoring an old version keeps the plan's team.
     addColumn(c, "plans", "team_id", "INTEGER REFERENCES teams(id) ON DELETE SET NULL");
+    // Per-plan access (#375): NULL is open, as every plan was before; else the grant list. Who made the plan, when known.
+    addColumn(c, "plans", "access", "TEXT");
+    addColumn(c, "plans", "creator_id", "INTEGER REFERENCES people(id) ON DELETE SET NULL");
     // Each shared record's revision (#135): a stale update gets 409.
     addColumn(c, "people", "rev", "INTEGER NOT NULL DEFAULT 1");
     addColumn(c, "teams", "rev", "INTEGER NOT NULL DEFAULT 1");

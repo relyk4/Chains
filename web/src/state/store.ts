@@ -10,7 +10,7 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
-import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanMeta } from './api';
+import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 
@@ -56,7 +56,7 @@ export interface ViewState extends ViewCtx {
   /** The Objectives page (#357), the same way; its team and period are objPick (state/objectives.ts). Behind a sign-in only. */
   pio: boolean;
 }
-interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number }
+interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean }
 export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
 export interface AppState {
   /** S and C together, replaced on every commit so hooks see a new object. S itself is edited in place by mutate(). */
@@ -138,8 +138,13 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePla
 // ------------------------------------------------------------------ edits
 let hist: string[] = [];
 function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist.shift() }
-/** Every plan edit. fn edits S in place; its return value is passed back. */
-export function mutate<T>(fn: (S: Plan, C: Computed) => T): T {
+/** Whether this page may change the open plan: everything but a viewer (#375). Every edit control reads it through
+ * useCanEdit(); mutate() and soft() refuse without it, so a control missed still can't change the plan. */
+export const canEdit = (s: AppState) => s.cur?.my !== 'view';
+export const VIEW_ONLY = 'You can only view this plan. Ask one of its managers for edit access.';
+/** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only. */
+export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
+  if (!canEdit(state)) { toast(VIEW_ONLY); return undefined }
   const S = state.plan.S;
   histPush(JSON.stringify(S));
   const r = fn(S, state.plan.C);
@@ -156,6 +161,7 @@ export const canUndo = () => hist.length > 0;
 let pend: string | null = null, softT: Timer;
 export function beginEdit() { pend = JSON.stringify(state.plan.S) }
 export function soft(fn: (S: Plan) => void) {
+  if (!canEdit(state)) { toast(VIEW_ONLY); return }
   if (pend) { histPush(pend); pend = null }
   const S = state.plan.S; fn(S); S.sample = false;
   set({ plan: { ...state.plan, S } });
@@ -235,7 +241,8 @@ let lastSaved = '', saveT: Timer, savingP: Promise<void> | null = null, conflict
 /** Schedules a save when S changed since the last one. view: only view fields changed, so the compare, a whole-plan
  * stringify, waits for flush(), which runs once for a burst of changes. */
 function save(view = false) {
-  const cur = state.cur; if (!cur || conflicted || goneId === cur.id) return;
+  // A viewer's page never saves, not even view state: the server would refuse it (#375).
+  const cur = state.cur; if (!cur || conflicted || goneId === cur.id || !canEdit(state)) return;
   const S = state.plan.S;
   if (!view && JSON.stringify(S) === lastSaved) return;
   setSave('Unsaved changes', 'pend'); clearTimeout(saveT); saveT = setTimeout(flush, 900);
@@ -247,7 +254,7 @@ export async function flush(force?: boolean) {
   clearTimeout(saveT);
   while (savingP) await savingP;
   const cur = state.cur;
-  if (!cur || goneId === cur.id || (conflicted && force !== true)) return;
+  if (!cur || goneId === cur.id || (conflicted && force !== true) || !canEdit(state)) return;
   const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend') set({ save: savedSay({ ...cur, updated: cur.updated ?? 0, updated_by: state.plans.find(p => p.id === cur.id)?.updated_by }) }); return }
   conflicted = false; set({ conflict: null });
   savingP = saveNow(s, force === true);
@@ -299,6 +306,15 @@ export function restored(data: unknown, rev: number) {
   if (state.cur) set({ cur: { ...state.cur, rev } });
   commit(S);
 }
+/** A manager may rename, archive and delete the plan and change who has access (#375); without a sign-in, anyone. */
+export const canManage = (s: AppState) => !s.cur?.my || s.cur.my === 'manage';
+/** After the Access dialog saved: the plan list and this page follow at once. */
+export async function accessChanged() {
+  const id = state.cur?.id; if (!id) return;
+  const list = await db.list(false), r = list.find(p => p.id === id);
+  if (state.cur?.id !== id) return;
+  set({ plans: list, ...(r ? { cur: { ...state.cur, my: r.my_access, manage: r.manage_access } } : {}) });
+}
 /** Save version: take the new rev only if nothing else saved in between, or the next autosave would conflict. */
 export function versionSaved(rev: number) { if (state.cur && rev === state.cur.rev + 1) set({ cur: { ...state.cur, rev } }) }
 /** A 409 waits on the conflict dialog: autosave and live sync hold. */
@@ -313,7 +329,7 @@ export async function openPlan(id: string) {
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
@@ -362,6 +378,8 @@ async function pollRun() {
   // An open plan missing from the list was archived, here or by someone else; it can still be edited.
   const id = cur.id, r = list.find(p => p.id === id) || (arch || await db.list(true)).find(p => p.id === id);
   const still = () => state.cur?.id === id;
+  // Access changed since (#375): the page follows at once, without waiting for a new rev.
+  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access } });
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;
   if (busy()) { behind = true; return }
   const p = await db.get(id);

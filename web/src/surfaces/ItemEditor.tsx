@@ -18,7 +18,7 @@ import { addItem } from '../state/actions';
 import { CheckRow, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { act, Arm, DateIn, DateSay, FeatDot, heldBy, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldBy, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { closeEditor, openCal } from './Editor';
@@ -319,6 +319,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const up = (a: 'up' | 'down') => act(a, () => (pm ? prioMove : move)(id, a === 'up' ? -1 : 1));
   return <>
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
+    <EditOnly>
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
     {body}
     <div className="edsecs">{side}
@@ -331,6 +332,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
       <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>
+    </EditOnly>
   </>;
 }
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }

@@ -8,7 +8,7 @@ import { isoDay } from '../../../shared/dates';
 import { downOf } from '../model/compute';
 import { delApply, delPlan } from '../model/items';
 import type { Item } from '../model/types';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, setView, store, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { NumberField } from '../ui/fields';
@@ -75,8 +75,8 @@ export function deleteAll(ids: string[]) {
 
 export function BulkBar() {
   const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7');
-  const ids = msel.filter(id => C.map[id]), n = ids.length;
-  if (!n) return null;
+  const ids = msel.filter(id => C.map[id]), n = ids.length, edit = useCanEdit();
+  if (!n || !edit) return null;
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
   const sh = (sign: number) => { const d = Math.floor(+days); if (d > 0) shiftAll(ids, sign * d) };
   return <div id="bulk" className="bulk" role="toolbar" aria-label="Bulk actions">

@@ -9,7 +9,7 @@ import { buildImport, guessMap, IFIELDS, impApply, impNotes, impResults, impSumm
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { api, db } from '../state/api';
 import { loadPeople } from '../state/team';
-import { usePlan, useStore, useView } from '../state/hooks';
+import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { mutate, newPlan, reloadPlans, setView, toast } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
@@ -51,7 +51,7 @@ async function restoreTeam(td: unknown): Promise<string> {
 }
 
 function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (m: FieldMap) => void; dest: string; setDest: (s: string) => void }) {
-  const title = usePlan().S.title, cur = useStore(s => s.cur);
+  const title = usePlan().S.title, cur = useStore(s => s.cur), edit = useCanEdit();
   return <>
     <p className="hint">{`${f.rows.length} rows in ${f.name}.${isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
     <div className="imt">{IFIELDS.map(([k, l, req]) => <Fragment key={k}>
@@ -62,7 +62,7 @@ function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (
       <span className="muted imex" id={'ix-' + k}>{sample(f.rows, m[k]!)}</span>
     </Fragment>)}</div>
     <div className="two" style={{ marginTop: 'var(--s4)' }}>
-      <label className="field">Import into<Select id="im-dest" value={dest} onChange={setDest} options={[{ v: 'new', l: 'A new plan' }, ...(cur ? [{ v: 'cur', l: `This plan (${title})` }] : [])]} /></label>
+      <label className="field">Import into<Select id="im-dest" value={dest} onChange={setDest} options={[{ v: 'new', l: 'A new plan' }, ...(cur && edit ? [{ v: 'cur', l: `This plan (${title})` }] : [])]} /></label>
     </div>
   </>;
 }
@@ -166,7 +166,7 @@ function Loaded({ f }: { f: File_ }) {
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
     const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on } : src);
-    if (cur) { const x = mutate(S => impApply(S, b)); close(); toast(`Imported into this plan: ${x.add.length} added, ${x.upd.length} updated.`) }
+    if (cur) { const x = mutate(S => impApply(S, b)); if (!x) return; close(); toast(`Imported into this plan: ${x.add.length} added, ${x.upd.length} updated.`) }
     else { const d = blank(); d.items = []; impApply(d, b); d.title = base || 'Imported plan'; if (await newPlan(d, d.title)) { close(); toast(`Imported ${b.counts.task} tasks into a new plan.`) } }
   };
   const c = prev.b.counts, set = (p: Partial<Spots>) => setSp(s => ({ ...s, ...p }));

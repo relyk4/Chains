@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 import { dn, fd, RST } from '../model/core';
 import type { Computed, RelStat } from '../model/types';
 import { addRel, openRel } from '../state/actions';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { relShow } from '../state/releases';
 import { setView, store } from '../state/store';
@@ -18,9 +18,9 @@ const when = (x: RelStat) => `${x.r.target || 'No target set'}${x.due != null ? 
 const pctOf = (x: RelStat) => x.ts.length ? Math.round(x.done / x.ts.length * 100) : 0;
 
 function List({ C }: { C: Computed }) {
-  const un = C.order.filter(t => !C.relOf[t.id]).length;
+  const un = C.order.filter(t => !C.relOf[t.id]).length, edit = useCanEdit();
   return <>
-    <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2><button className="btn" data-act="add-rel"><Ico n="plus" />Add release</button></div>
+    <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2>{edit ? <button className="btn" data-act="add-rel"><Ico n="plus" />Add release</button> : null}</div>
     {C.rel.length ? <>
       <div className="rl">{C.rel.map(x => {
         const pct = pctOf(x);

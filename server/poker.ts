@@ -14,6 +14,7 @@ import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
 import { planById, savePlan } from "./plans";
+import { needLevel } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
 
@@ -208,12 +209,15 @@ const listJson = (t: number) => {
 };
 
 /** A story from the body: typed (title, description), a Jira key, or a task from a plan the server looks up. */
-function storyArg(con: Database, b: unknown): Story | Reply {
+function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
   if (!isDict(b)) return err(400, "Each story must be an object");
   const base = { id: newId(), sp: null, skipped: false };
   if (b.plan !== undefined) {
     const r = typeof b.plan === "string" ? planById(con, b.plan) : null;
     if (!r) return err(404, "Plan not found");
+    // Its points are saved back to the plan, so adding one needs edit access (#375).
+    const no = needLevel(me, r, "edit");
+    if (no) return no;
     const items = (get(loads(r.data), "items", []) as Dict[]).filter(isDict);
     const it = items.find(x => x.id === b.item && x.type === "task");
     if (!it) return err(404, "Task not found in that plan");
@@ -242,9 +246,12 @@ function taskSp(con: Database, st: Story): number | null | undefined {
 
 /** Write points (or null, to clear them) to the plan task, through the normal save: a new revision, a version and the
  * change log, under the saver's name and the session's. */
-function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: number | null, how = ""): Reply | null {
+function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: number | null, how = "", me: Person | null = null): Reply | null {
   const r = st.plan ? planById(con, st.plan.id) : null;
   if (!r || !st.plan) return err(409, "That story's plan is gone");
+  // Saving by hand checks who saves (#375); auto-point saves for whoever added the story, who could edit it then.
+  const no = me && needLevel(me, r, "edit");
+  if (no) return no;
   const data = loads(r.data) as Dict;
   const it = (get(data, "items", []) as Dict[]).find(x => isDict(x) && x.id === st.plan!.item && x.type === "task");
   if (!it) return err(409, "That task is no longer in its plan");
@@ -352,7 +359,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (s.stories.length + b.stories.length > MAX_STORIES) return err(400, `A session holds up to ${MAX_STORIES} stories`);
     const add: Story[] = [];
     for (const x of b.stories) {
-      const st = storyArg(con, x);
+      const st = storyArg(con, x, me);
       if (Array.isArray(st)) return st;
       add.push(st);
     }
@@ -440,7 +447,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     const sp = spArg(b.sp, "sp", false);
     if (Array.isArray(sp)) return sp;
     if (cur.plan) {
-      const bad = saveToPlan(con, user, s, cur, sp);
+      const bad = saveToPlan(con, user, s, cur, sp, "", me);
       if (bad) return bad;
     }
     cur.sp = sp;

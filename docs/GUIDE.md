@@ -6,6 +6,11 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+- **Access** (behind a sign-in): *More > Access…* restricts a plan to the
+  people and teams you list, each able to view, edit or manage it. Someone who
+  can only view it sees a *View only* badge: nothing can be added, edited or
+  dragged, and nothing they do is saved. Plans you can't open don't show in
+  your list or in search. Without a sign-in, every plan is open to everyone.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.

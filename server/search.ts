@@ -1,5 +1,5 @@
 // GET /api/search (#242): the page's search box asks here for what it can't see itself: other plans' items, decisions and RAID entries (notes
-// included), plans by name and, behind a sign-in, people. Same plans as GET /api/plans (archived ones left out); people
+// included), plans by name and, behind a sign-in, people. Same plans as GET /api/plans (archived ones and those you can't view left out); people
 // only as canSee() allows, which is who the Calendar shows. The open plan is searched in the page, with its computed
 // states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
 // matches.
@@ -12,6 +12,7 @@ import { listedFilter } from "./groups";
 import { err, type Reply } from "./routes";
 import { moduleOn } from "./modules";
 import { CFG } from "./config";
+import { planLevel, type AccessRow } from "./planaccess";
 
 const low = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).toLowerCase() : "");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -63,8 +64,10 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
   if (tooLong(raw, query)) return err(400, TOO_LONG);
   const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
   if (isEmpty(query)) return [out, 200];
-  const rows = con.query("SELECT id,name,rev FROM plans WHERE archived=0 ORDER BY updated DESC").all() as { id: string; name: string; rev: number }[];
-  const live = new Set(rows.map(r => r.id));
+  const all = con.query("SELECT id,name,rev,access,creator_id,team_id FROM plans WHERE archived=0 ORDER BY updated DESC").all() as ({ id: string; name: string; rev: number } & AccessRow)[];
+  const live = new Set(all.map(r => r.id));
+  // Plans they can't view (#375) are left out, names included; the cache still keeps them for those who can.
+  const rows = all.filter(r => planLevel(me, r) !== "none");
   for (const id of prepared.keys()) if (!live.has(id)) prepared.delete(id);
   const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
   // Without a sign-in only the server's lock (--modules-off) turns the Decision log or Risks & issues off.
