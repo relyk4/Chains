@@ -36,6 +36,8 @@ web/
       search.ts         the open plan's side of search and its ranking (#242)
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
       backlog.ts        the Backlog's ranked list: which tasks, its sprint sections, where a move puts a task (#377)
+      labels.ts         labels on items (#382): stored shape, colour by name, matching
+      statuses.ts       a plan's own task statuses (#389), each in a fixed category; a task's status within its category
       score.ts          prioritisation scores: the plan's model (RICE, WSJF, weighted), a task's score, Rank by score (#388)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
