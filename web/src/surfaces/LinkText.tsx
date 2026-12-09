@@ -3,7 +3,8 @@
 // opens a picker at the caret (a combobox: ↑/↓ move, Enter or Tab insert, Esc closes); away from the field, text holding
 // links shows as LinkText, and a click on its text (not a chip) goes back to typing.
 import * as PO from '@radix-ui/react-popover';
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type TextareaHTMLAttributes } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { hasMd, parseMd, type Inline } from '../model/markdown';
 import { chipText, GONE, hasLinks, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
@@ -26,10 +27,21 @@ export function LinkText({ text, frozen, tab }: { text: string; frozen?: Record<
   return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
 }
 
+/** Notes with markdown (#416): parseMd()'s tree as elements; links open in a new tab, `[[…]]` links as chips. */
+export function MdText({ text, tab }: { text: string; tab?: number }) {
+  const bs = useMemo(() => parseMd(text), [text]);
+  const inl = (xs: Inline[]): ReactNode[] => xs.map(x => x.t === 'text' ? <Fragment key={x.at}>{x.s}</Fragment> : x.t === 'ref' ? <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} />
+    : x.t === 'code' ? <code key={x.at}>{x.s}</code> : x.t === 'a' ? <a key={x.at} href={x.href} target="_blank" rel="noopener noreferrer" tabIndex={tab}>{inl(x.c)}</a>
+      : x.t === 'b' ? <strong key={x.at}>{inl(x.c)}</strong> : <em key={x.at}>{inl(x.c)}</em>);
+  return <span className="md">{bs.map(b => b.t === 'p' ? <span key={b.at} className="md-p">{inl(b.c)}</span> : b.t === 'pre' ? <code key={b.at} className="md-pre">{b.s}</code>
+    : b.t === 'ul' ? <ul key={b.at}>{b.items.map(li => <li key={li.at}>{inl(li.c)}</li>)}</ul> : <ol key={b.at} start={b.start}>{b.items.map(li => <li key={li.at}>{inl(li.c)}</li>)}</ol>)}</span>;
+}
+
 type Area = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & Record<`data-${string}`, string | undefined>;
 /** A textarea that links: value and onType as a controlled field's; the rest go to the textarea. id names the picker
  * (`${id}-lt`) and its options (`${id}-lt-<n>`). */
-export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ...rest }: Area & { value: string; onType: (v: string) => void; id: string }) {
+/** md: draws markdown (#416) away from the field, as notes do. */
+export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md, ...rest }: Area & { value: string; onType: (v: string) => void; id: string; md?: boolean }) {
   const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1), cls = usePopClass('menu lt-pop');
   const [trig, setTrig] = useState<{ start: number; q: string } | null>(null), [at, setAt] = useState(0), [moved, setMoved] = useState(false), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig;
@@ -81,7 +93,7 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ..
     setPos(p => (p.x === x && p.y === y ? p : { x, y }));
   }, [trig, value]);
 
-  const view = !editing && hasLinks(value);
+  const view = !editing && (hasLinks(value) || (!!md && hasMd(value)));
   return <PO.Root open={on} onOpenChange={o => { if (!o) close() }}>
     <span className="lt">
       <PO.Anchor asChild><span className="lt-at" style={{ left: pos.x, top: pos.y }} /></PO.Anchor>
@@ -90,7 +102,7 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, ..
         onChange={e => { onType(e.target.value); if (!(e.nativeEvent as InputEvent).isComposing) look(e.target) }} onCompositionEnd={e => look(e.currentTarget)}
         onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
         onClick={e => look(e.currentTarget)} onFocus={e => { setEditing(true); onFocus?.(e) }} onBlur={e => { setEditing(false); setTrig(null); onBlur?.(e) }} />
-      {view ? <span className="lt-view" data-ltview={id} aria-hidden="true" onMouseDown={e => { if (!(e.target as Element).closest('button')) { e.preventDefault(); ta.current?.focus() } }}><LinkText text={value} tab={-1} /></span> : null}
+      {view ? <span className="lt-view" data-ltview={id} aria-hidden="true" onMouseDown={e => { if (!(e.target as Element).closest('button,a')) { e.preventDefault(); ta.current?.focus() } }}>{md ? <MdText text={value} tab={-1} /> : <LinkText text={value} tab={-1} />}</span> : null}
     </span>
     <PO.Portal>
       <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={8} style={inFlow('popover')}
