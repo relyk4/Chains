@@ -1,6 +1,7 @@
 // The timeline (map.js renderTimeline): the Gantt view, and the map's pinned timeline. It owns everything inside its
 // .tl root: the header buttons ([data-tl]), selecting a row or bar (click, Enter, Space) and dragging bar dates
 // (drag.js tdMove/tdEnd, including drawing a bar for an undated task).
+import { FOLLOWED_HINT } from '../../../shared/xref';
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
@@ -83,7 +84,7 @@ function tdStart(e: RPointerEvent) {
   if (h) {
     const n = C.map[h.dataset.tdrag!]; if (!n) return;
     if (n.type === 'task') { let s0 = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), e0 = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn); if (s0 === null || e0 === null) return; if (s0 > e0) [s0, e0] = [e0, s0]; at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0, e0 }) }
-    else { const d0 = dn(n.due); if (d0 === null) return; at(h, { id: n.id, mode: 'd', s0: d0, e0: d0 }) }
+    else { const d0 = dn(n.due); if (d0 === null || n.xref) return; at(h, { id: n.id, mode: 'd', s0: d0, e0: d0 }) }
     return;
   }
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko')) return;
@@ -144,7 +145,7 @@ function Marks({ C, n, y, X, ppd }: { C: Computed; n: Item; y: number; X: (d: nu
   const tip = `${C.lbl[n.id]} ${n.name}. ${LBL[C.eff[n.id]!]}. ${[tipD(n.type === 'ms' ? 'Due' : 'Expected', n.due), tipD('delivered', dd !== null ? n.doneOn : '')].filter(Boolean).join(', ')}${f.od ? `. ${days(f.od)} past due` : ''}`;
   return <>
     {d !== null && dd !== null && d !== dd ? <i className="tln" style={{ left: px(X(Math.min(d, dd)) + ppd / 2), width: px(Math.abs(dd - d) * ppd), top: px(y + 14) }}></i> : null}
-    {d !== null ? <span data-tip={`${tip}. Drag to change the date`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(d) + ppd / 2 - 8), top: px(y + 7) }}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
+    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. Drag to change the date`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(d) + ppd / 2 - 8), top: px(y + 7) }}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
     {dd !== null ? <span data-tip={tip} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(dd) + ppd / 2 - 8), top: px(y + 7) }}><span className={`${cls} delivered`}></span></span> : null}
   </>;
 }

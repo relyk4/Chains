@@ -5,6 +5,10 @@ import { DEF_ST, MAX_ST, stOf, type PStatus } from './statuses';
 
 /** A column: one of the plan's statuses (#389) by id, in their order; a task's own status, never its computed one. */
 export type BCol = string;
+/** The four status categories in Board order, and their names (a plan's own statuses, #389, refine them). */
+export const BCOLS = ['todo', 'doing', 'blocked', 'done'] as const;
+export type BCat = (typeof BCOLS)[number];
+export const BCOL_NAME: Record<BCat, string> = { todo: 'Not started', doing: 'In progress', blocked: 'Blocked', done: 'Done' };
 export type BLanes = 'none' | 'owner' | 'feat' | 'obj' | 'label';
 /** The highest WIP limit a column takes. */
 export const MAX_WIP = 999;

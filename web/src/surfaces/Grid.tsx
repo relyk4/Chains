@@ -4,6 +4,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
+import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -86,7 +87,7 @@ function NameEdge({ w, W }: { w: number; W: number }) {
 }
 // A custom field (#360) is editable on every kind of item.
 /** ro: the plan is view only for you (#375), so no cell is. */
-const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!(it && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
+const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!(it && !(it.xref && FOLLOWED_KEYS.includes(k)) && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
 // Reads and writes an item's text fields by column id.
 const fld = (it: Item) => it as Item & Record<string, string>;
@@ -127,6 +128,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   const rn = (id?: string) => S.releases.find(r => r.id === id)?.name;
   const cf = cfOfKey(S, k);
   if (cf) { const v = cellVal(C, statuses(S), it, k); return cf.type === 'date' ? dv(v) : !wrap && cf.type === 'text' && v.includes('\n') ? <span data-tip={v}>{v.split('\n')[0]}</span> : <>{v}</> }
+  if (it.xref && FOLLOWED_KEYS.includes(k)) return <span className="gxref" data-tip={FOLLOWED_HINT}><Ico n="link" />{k === 'status' ? <StatusCell C={C} it={it} /> : dv(fld(it)[k])}</span>;
   switch (k) {
     case 'key': return <Tk S={S} it={it}>{(it.type === 'ext' ? it.ref : it.key) || ''}</Tk>;
     case 'kind': return <>{KIND[it.type] + (it.type === 'ext' && it.team ? ' · ' + it.team : '')}</>;
