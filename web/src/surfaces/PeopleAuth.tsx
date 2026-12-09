@@ -10,7 +10,7 @@ import { Ico } from '../ui/Icon';
 
 const TEMP_HINT = 'They choose their own at their first sign-in.';
 
-/** Add person: sign-in name, display name, temporary password and, for an admin, a team (a PM's join theirs). */
+/** Add person: username, display name, temporary password and, for an admin, a team (a PM's join theirs). */
 export function AddPerson({ data }: { data: P }) {
   const { me, team } = data, admin = me.role === 'admin';
   const [open, setOpen] = useState(false), [teamId, setTeamId] = useState(admin ? '' : String(me.team_id ?? ''));
@@ -25,7 +25,7 @@ export function AddPerson({ data }: { data: P }) {
   };
   const teams = data.teams.filter(t => !t.follows);
   return <Form.Root className="pt-addp" id="pt-addp" onSubmit={submit} onChange={clear}>
-    <Field name="login" label="Sign-in name" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
+    <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
     <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" /></Field>
     <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
     {admin ? <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={setTeamId} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>

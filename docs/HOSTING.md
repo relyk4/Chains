@@ -210,7 +210,7 @@ Relyk Chains' own sign-in page with a name and a password.
 1. **First admin.** On a new server nobody has a password yet. The server
    prints a setup code such as `K7QM-3XPA` when it starts and keeps it in
    `setup-code.txt` in its data folder. Open the page, enter the code, your
-   sign-in name, your name and a password: you are the first admin. The code
+   username, your name and a password: you are the first admin. The code
    then stops working and the file is deleted.
 2. **Everyone else.** In *Settings > People & teams*, an admin (or a team's PM,
    for their own team) uses *Add person* with a temporary password and tells
@@ -231,7 +231,7 @@ cookie Secure), since a password crosses the network at each sign-in.
 `127.0.0.1` when it runs on the same machine). Requests through the proxy are
 signed in by its header as before; anyone who reaches the server directly, for
 example while Keycloak is down, gets the sign-in page instead. A person is the
-same in both ways when their sign-in name matches. The server refuses to start
+same in both ways when their username matches their Keycloak sign-in id. The server refuses to start
 with both and no `--trusted-proxies`, since anyone reaching it directly could
 otherwise send the header.
 

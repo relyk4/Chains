@@ -13,7 +13,7 @@ export type Errs = Partial<Record<string, string>>;
 function fieldOf(msg: string): string | undefined {
   if (msg === 'Wrong setup code') return 'code';
   if (msg === 'Your current password is wrong') return 'current';
-  if (/^Sign-in name|that sign-in name/.test(msg)) return 'login';
+  if (/^Username|that username/.test(msg)) return 'login';
   if (/^Password (must|can)|^Pick a password/.test(msg)) return 'password';
   return undefined;
 }

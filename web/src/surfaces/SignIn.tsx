@@ -19,7 +19,7 @@ function SignInForm() {
   };
   return <Form.Root id="au-signin" onSubmit={submit} onChange={clear}>
     <h2>Sign in</h2>
-    <Field name="login" label="Sign-in name" err={errs.login}><Text autoFocus autoComplete="username" /></Field>
+    <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="username" /></Field>
     <Field name="password" label="Password" err={errs.password}><Password current /></Field>
     <FormError err={errs.form} />
     <Form.Submit className="btn pri au-go" id="au-go" disabled={busy}>Sign in</Form.Submit>
@@ -45,7 +45,7 @@ function SetupForm() {
       {errs.code ? <Form.Message forceMatch className="fmsg ferr">{errs.code}</Form.Message> : null}
     </Form.Field>
     <Field name="name" label="Your name" err={errs.name} hint="Shown next to your changes"><Text autoComplete="name" /></Field>
-    <Field name="login" label="Sign-in name" err={errs.login}><Text autoComplete="username" /></Field>
+    <Field name="login" label="Username" err={errs.login}><Text autoComplete="username" /></Field>
     <Field name="password" label="Password" err={errs.password} hint={`At least ${NEW_MIN} characters`}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
     <Field name="confirm" label="Confirm password"><Password /><SameMessage /></Field>
     <FormError err={errs.form} />

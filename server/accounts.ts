@@ -110,15 +110,15 @@ function passwordArg(v: unknown): string | Reply {
   return v as string;
 }
 
-/** A sign-in name: trimmed, 1 to 80 characters, no comma (the server refuses one in a proxy's header too) or control
+/** A username: trimmed, 1 to 80 characters, no comma (the server refuses one in a proxy's header too) or control
  * characters. */
 function loginArg(v: unknown): string | Reply {
-  if (typeof v !== "string") return err(400, "Sign-in name must be text");
+  if (typeof v !== "string") return err(400, "Username must be text");
   const s = strip(v);
-  if (!s) return err(400, "Sign-in name can't be blank");
-  if (Array.from(s).length > 80) return err(400, "Sign-in name can be at most 80 characters");
-  if (s.includes(",")) return err(400, "Sign-in name can't have a comma");
-  if (/\p{Cc}/u.test(s)) return err(400, "Sign-in name can't have control characters");
+  if (!s) return err(400, "Username can't be blank");
+  if (Array.from(s).length > 80) return err(400, "Username can be at most 80 characters");
+  if (s.includes(",")) return err(400, "Username can't have a comma");
+  if (/\p{Cc}/u.test(s)) return err(400, "Username can't have control characters");
   return s;
 }
 
@@ -174,7 +174,7 @@ export async function routeAuth(method: string, p: string[], b: Dict, c: AuthCtx
 
 async function login(b: Dict, c: AuthCtx, ipKey: [string, number]): Promise<AuthOut> {
   const name = typeof b.login === "string" ? strip(b.login) : "", pw = typeof b.password === "string" ? b.password : "";
-  if (!name || !pw) return { reply: err(400, "Enter your sign-in name and password") };
+  if (!name || !pw) return { reply: err(400, "Enter your username and password") };
   const keys: [string, number][] = [ipKey, [`login:${lower(name)}`, PER_LOGIN]];
   if (limited(keys)) return { reply: err(429, TOO_MANY) };
   const p = tx(con => con.query("SELECT * FROM people WHERE login=?").get(name) as Person | null);
@@ -183,7 +183,7 @@ async function login(b: Dict, c: AuthCtx, ipKey: [string, number]): Promise<Auth
   if (!p?.pw_hash || !ok) {
     noteFail(keys);
     log(`wrong password for ${JSON.stringify(head(name, 80))} from ${c.ip}`);
-    return { reply: err(401, "Wrong sign-in name or password") };
+    return { reply: err(401, "Wrong username or password") };
   }
   clearFails(keys[1]![0]);
   const token = tx(con => newSession(con, p));

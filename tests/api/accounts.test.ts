@@ -61,7 +61,7 @@ describe("AccountsTest", () => {
     const [code, p] = await call(srv.port, "POST", "/api/people", { login: "ana@agency.mil", name: "Ana", password: "temporary1" }, admin);
     expect([code, p.login, p.has_password, p.role]).toEqual([201, "ana@agency.mil", true, "member"]);
     expect((await call(srv.port, "POST", "/api/people", { login: "ANA@agency.mil", password: "temporary1" }, admin))[1])
-      .toEqual({ error: "Someone with that sign-in name already exists" });
+      .toEqual({ error: "Someone with that username already exists" });
     const [lc, l, ana] = await call(srv.port, "POST", "/api/auth/login", { login: "ana@agency.mil", password: "temporary1" });
     expect([lc, l]).toEqual([200, { user: "Ana", must_change: true }]);
     expect(await call(srv.port, "GET", "/api/plans", undefined, ana)).toEqual([403, { error: "Change your temporary password first", must_change: true }, ""]);
@@ -96,7 +96,7 @@ describe("AccountsTest", () => {
   test("guessing an account's password is stopped after 10 wrong tries, even with the right one", async () => {
     await call(srv.port, "POST", "/api/people", { login: "bo@agency.mil", password: "bos password" }, admin);
     for (let i = 0; i < 10; i++) {
-      expect((await call(srv.port, "POST", "/api/auth/login", { login: "bo@agency.mil", password: `guess ${i}` }))[1]).toEqual({ error: "Wrong sign-in name or password" });
+      expect((await call(srv.port, "POST", "/api/auth/login", { login: "bo@agency.mil", password: `guess ${i}` }))[1]).toEqual({ error: "Wrong username or password" });
     }
     expect(await call(srv.port, "POST", "/api/auth/login", { login: "bo@agency.mil", password: "bos password" }))
       .toEqual([429, { error: "Too many tries: wait 15 minutes and try again" }, ""]);

@@ -62,12 +62,12 @@ try {
   // Signed out: the sign-in form, and a wrong password says so on the form.
   const B = await page(html);
   ok(B.$('#au-signin') && !B.$('#au-setup'), 'after setup, the sign-in form shows');
-  ok(B.d.activeElement === B.$('#au-signin [name=login]'), 'the sign-in name has focus');
+  ok(B.d.activeElement === B.$('#au-signin [name=login]'), 'the username has focus');
   B.typeTo(B.$('#au-signin [name=login]'), 'ada');
   B.typeTo(B.$('#au-signin [name=password]'), 'wrong password');
   B.$('#au-go').click();
   await until(() => B.$('#au-signin .au-err'), 'the wrong-password message');
-  ok(B.$('#au-signin .au-err').textContent === 'Wrong sign-in name or password', 'a wrong password is refused with the server\'s words');
+  ok(B.$('#au-signin .au-err').textContent === 'Wrong username or password', 'a wrong password is refused with the server\'s words');
   B.$('#au-signin .pwf-t').click(); await settle();
   ok(B.$('#au-signin [name=password]').type === 'text', 'the eye shows the password typed');
   B.close();

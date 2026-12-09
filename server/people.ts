@@ -319,7 +319,7 @@ export function addPerson(con: Database, me: Person, b: Dict, login: string, has
     role = b.role as Role;
   }
   if (isListedAdmin(login)) role = "admin";
-  if (con.query("SELECT 1 FROM people WHERE login=?").get(login)) return err(400, "Someone with that sign-in name already exists");
+  if (con.query("SELECT 1 FROM people WHERE login=?").get(login)) return err(400, "Someone with that username already exists");
   const follow = followingTeams(con);
   if (team !== null && follow.has(team)) return err(403, `${teamById(con, team)!.name} follows its sign-in group: change the group instead`);
   const ts = now();
