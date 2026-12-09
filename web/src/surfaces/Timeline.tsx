@@ -19,6 +19,7 @@ import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
 import { Fcs, fcol, featDone, featLate, featRisk, KindGlyph, rowLbl } from './rowbits';
 import { compared } from '../state/baseline';
+import { SuggestDates } from './Schedule';
 
 /** Set when the next draw should put today in the middle (a view opened, the scale changed). Whoever draws clears it. */
 export const tl = { reset: true };
@@ -118,7 +119,7 @@ function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string;
   return <div className="tlh">
     {full ? null : <button className="car" data-tl="toggle" aria-expanded={t.open} aria-label={`${t.open ? 'Collapse' : 'Expand'} timeline`} data-tip={t.open ? 'Collapse the timeline' : 'Expand the timeline'}><Ico n={t.open ? 'chev-down' : 'chev-right'} /></button>}
     <b>{full ? 'Gantt' : 'Timeline'}</b><span className="muted">{range}</span>
-    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated items only</button></> : null}
+    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated items only</button>{full ? <SuggestDates /> : null}</> : null}
   </div>;
 }
 
