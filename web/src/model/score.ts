@@ -86,6 +86,9 @@ export function rankByScore(S: Plan, rank: Readonly<Record<string, number>>): st
   return [...scored.map(x => x.id), ...S.prio.filter(id => !ids.has(id))];
 }
 
+/** How many unfinished tasks have a score: what Rank by score would put at the top. */
+export const scoredCount = (S: Plan) => S.score ? S.items.filter(it => it.status !== 'done' && scoreOf(S, it) !== null).length : 0;
+
 /** The number fields the plan has, which a factor or weight can use. */
 export const numFields = (S: Plan) => (S.fields ?? []).filter(isNum);
 

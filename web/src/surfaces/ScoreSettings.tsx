@@ -3,12 +3,13 @@
 import { Fragment } from 'react';
 import { nid } from '../model/core';
 import { MAX_FIELDS } from '../model/fields';
-import { FACTORS, MAX_WEIGHT, MODELS, numFields, rankByScore, scoreOf, scoreStart, SP_SRC, type ScoreCfg, type ScoreModel } from '../model/score';
+import { FACTORS, MAX_WEIGHT, MODELS, numFields, rankByScore, scoredCount, scoreStart, SP_SRC, type ScoreCfg, type ScoreModel } from '../model/score';
 import type { Plan } from '../model/types';
 import { mutate, toast } from '../state/store';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { openFields } from './CustomFields';
+import { EditOnly } from './edparts';
 
 const HINT: Record<ScoreModel, string> = {
   rice: 'Score = Reach × Impact × Confidence % ÷ Effort. Higher first.',
@@ -33,14 +34,14 @@ function addFields(model: Exclude<ScoreModel, 'custom'>) {
 }
 
 function rank() {
-  const n = mutate((S, C) => { const before = S.prio.join(); S.prio = rankByScore(S, C.rank); return before === S.prio.join() ? 0 : S.items.filter(it => it.status !== 'done' && scoreOf(S, it) !== null).length });
+  const n = mutate((S, C) => { const before = S.prio.join(); S.prio = rankByScore(S, C.rank); return before === S.prio.join() ? 0 : scoredCount(S) });
   if (n !== undefined) toast(n ? `${n} ${n === 1 ? 'task' : 'tasks'} ranked by score. Undo puts the old order back.` : 'The priority list already follows the scores.');
 }
 
 export function ScoreSettings({ S }: { S: Plan }) {
-  const c = S.score, nums = numFields(S), scored = c ? S.items.filter(it => it.status !== 'done' && scoreOf(S, it) !== null).length : 0;
+  const c = S.score, nums = numFields(S), scored = scoredCount(S);
   const fieldOpts = nums.map(f => ({ v: f.id, l: f.name }));
-  return <>
+  return <EditOnly>
     <h3>Prioritisation score</h3>
     <label className="field">Scoring model<Select id="c-score" data-pf="score" value={c?.model ?? ''} options={[{ v: '', l: 'None' }, ...MODELS.map(([v, l]) => ({ v, l }))]}
       onChange={v => mutate(S => { if (v) S.score = scoreStart(S, v as ScoreModel); else delete S.score })} /></label>
@@ -59,5 +60,5 @@ export function ScoreSettings({ S }: { S: Plan }) {
       <div className="btns"><button className="btn" data-act="score-rank" disabled={!scored} onClick={rank}><Ico n="rank" />Rank by score</button></div>
       <p className="hint">{scored ? `Puts the ${scored} unfinished ${scored === 1 ? 'task' : 'tasks'} with a score at the top of the priority list, highest first. The rest keep their order below. You can still reorder by hand.` : 'No unfinished task has a score yet: fill in its fields in the editor or the Grid.'}</p>
     </> : null}
-  </>;
+  </EditOnly>;
 }
