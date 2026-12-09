@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { predictability, voteSummary } from "./objectives";
+import { krPct, krProgress, predictability, voteSummary } from "./objectives";
 
 describe("Objectives (#331)", () => {
   test("predictability is actual BV over the committed objectives' planned BV", () => {
@@ -23,4 +23,9 @@ describe("Objectives (#331)", () => {
     expect(voteSummary([3, 4, 4])).toEqual({ count: 3, average: 3.7, counts: [0, 0, 1, 2, 0] });
     expect(voteSummary([])).toEqual({ count: 0, average: null, counts: [0, 0, 0, 0, 0] });
   });
+});
+
+test("key results' progress caps at 100 and averages (#407)", () => {
+  expect([krPct({ name: "a", target: 4, current: 1 }), krPct({ name: "b", target: 10, current: 25 }), krPct({ name: "c", target: 0, current: 3 })]).toEqual([25, 100, 0]);
+  expect([krProgress([]), krProgress([{ name: "a", target: 4, current: 1 }, { name: "b", target: 2, current: 2 }])]).toEqual([null, 63]);
 });

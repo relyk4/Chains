@@ -1,13 +1,16 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
-import type { Decision, DecStatus, Item, ItemType, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
+import type { CheckItem, Decision, DecStatus, Item, ItemType, Repeat, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
-import type { GridView, GVFilt } from './types';
+import type { GridView, GVFilt, TlLanes } from './types';
 import { PAL } from '../styles/palette';
 import { isoDay, MON, today, ymdNum } from '../../../shared/dates';
+import { xrefOf } from '../../../shared/xref';
 import { CF, normCustom, normFields } from './fields';
 import { MAX_SP } from '../../../shared/plan';
 import { normBoard } from './board';
+import { normScore } from './score';
+import { okHrs, roundHrs, TIME_KEYS } from './time';
 const isObj = (v: unknown): v is object => !!v && typeof v === 'object';
 
 let uid = Date.now() % 1e6;
@@ -126,8 +129,26 @@ export const GLYPH: Partial<Record<string, string>> = { task: 'dot', ms: 'dia', 
 export const hasPs = (t: ItemType) => t === 'task' || t === 'feat' || t === 'ms';
 /** A PI or sprint name as stored: trimmed, at most 120 characters, '' for none. */
 export const psName = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 120) : '';
+/** How often a task can repeat (#413); model/repeat.ts names them. */
+export const REPEAT_KEYS: readonly Repeat[] = ['week', '2weeks', 'month', 'sprint'];
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
+/** Checklist caps (#400): entries per item and characters per entry. */
+export const CHECK_MAX = 100, CHECK_LEN = 500;
+/** A stored checklist (#400): entries with text, ids kept to [\w-] (fresh when not), at most CHECK_MAX; undefined when none. */
+export function normCheck(v: unknown): CheckItem[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const seen = new Set<string>(), out: CheckItem[] = [];
+  for (const x of v.slice(0, CHECK_MAX)) {
+    if (!isObj(x)) continue;
+    const o = x as Record<string, unknown>; let id = String(o.id ?? '');
+    if (!/^[\w-]{1,64}$/.test(id) || seen.has(id)) id = nid(); seen.add(id);
+    out.push({ id, t: String(o.t ?? '').slice(0, CHECK_LEN), ...(o.done === true ? { done: true as const } : {}) });
+  }
+  return out.length ? out : undefined;
+}
+/** A checklist's progress, such as '2/5'; '' with none. */
+export const checkTxt = (it: Item) => it.check?.length ? `${it.check.filter(c => c.done).length}/${it.check.length}` : '';
 // ------------------------------------------------------------------ Grid views (#187), run by norm() on `gridViews`
 const STR = (v: unknown, n: number) => String(v ?? '').slice(0, n);
 const strs = (v: unknown, n = 200) => Array.isArray(v) ? [...new Set(v.map(x => STR(x, 200)))].slice(0, n) : [];
@@ -233,7 +254,7 @@ export function raidFlags(raid: readonly Raid[], d: string, only?: string): Map<
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {
  if (!s || !Array.isArray(s.items)) return null;
- const items: Item[] = s.items.filter((i: any) => i && i.id && ['obj', 'feat', 'task', 'ms', 'ext'].includes(i.type)).map((i: any) => ({ id: String(i.id), type: i.type, parent: i.parent ? String(i.parent) : null, name: String(i.name ?? ''), owner: String(i.owner ?? ''), status: (i.type === 'ext' ? XSV : ['todo', 'doing', 'done', 'blocked']).includes(i.status) ? i.status : i.type === 'ext' ? 'pending' : 'todo', deps: normLinks(i.deps), blocker: String(i.blocker ?? ''), earliest: +i.earliest > 0 ? Math.floor(+i.earliest) : null, gate: (i.type === 'ms' || i.type === 'ext') && +i.gate > 0 ? Math.floor(+i.gate) : null, collapsed: !!i.collapsed, notes: String(i.notes ?? ''), rel: String(i.rel ?? ''), target: String(i.target ?? ''), due: okd(i.due), startBy: okd(i.startBy), startedOn: okd(i.startedOn), doneOn: okd(i.doneOn), team: String(i.team ?? ''), ref: String(i.ref ?? ''), color: /^#[0-9a-fA-F]{6}$/.test(String(i.color ?? '')) ? String(i.color) : '', key: String(i.key ?? ''), url: String(i.url ?? ''), ...((i.type === 'ms' || i.type === 'ext') && typeof i.after === 'string' ? { after: i.after } : {}), ...(Number.isInteger(i.ownerId) && i.ownerId > 0 ? { ownerId: i.ownerId as number } : {}), ...(i.type === 'task' && okSp(i.sp) ? { sp: i.sp as number } : {}), ...(hasPs(i.type) && psName(i.pi) ? { pi: psName(i.pi) } : {}), ...(hasPs(i.type) && psName(i.sprint) ? { sprint: psName(i.sprint) } : {}), ...(i.custom && typeof i.custom === 'object' ? { custom: i.custom } : {}), ...(i.synced && typeof i.synced === 'object' ? { synced: i.synced } : {}) }));
+ const items: Item[] = s.items.filter((i: any) => i && i.id && ['obj', 'feat', 'task', 'ms', 'ext'].includes(i.type)).map((i: any) => ({ id: String(i.id), type: i.type, parent: i.parent ? String(i.parent) : null, name: String(i.name ?? ''), owner: String(i.owner ?? ''), status: (i.type === 'ext' ? XSV : ['todo', 'doing', 'done', 'blocked']).includes(i.status) ? i.status : i.type === 'ext' ? 'pending' : 'todo', deps: normLinks(i.deps), blocker: String(i.blocker ?? ''), earliest: +i.earliest > 0 ? Math.floor(+i.earliest) : null, gate: (i.type === 'ms' || i.type === 'ext') && +i.gate > 0 ? Math.floor(+i.gate) : null, collapsed: !!i.collapsed, notes: String(i.notes ?? ''), rel: String(i.rel ?? ''), target: String(i.target ?? ''), due: okd(i.due), startBy: okd(i.startBy), startedOn: okd(i.startedOn), doneOn: okd(i.doneOn), team: String(i.team ?? ''), ref: String(i.ref ?? ''), color: /^#[0-9a-fA-F]{6}$/.test(String(i.color ?? '')) ? String(i.color) : '', key: String(i.key ?? ''), url: String(i.url ?? ''), ...((i.type === 'ms' || i.type === 'ext') && typeof i.after === 'string' ? { after: i.after } : {}), ...(Number.isInteger(i.ownerId) && i.ownerId > 0 ? { ownerId: i.ownerId as number } : {}), ...(i.type === 'task' && okSp(i.sp) ? { sp: i.sp as number } : {}), ...(hasPs(i.type) && psName(i.pi) ? { pi: psName(i.pi) } : {}), ...(hasPs(i.type) && psName(i.sprint) ? { sprint: psName(i.sprint) } : {}), ...(i.custom && typeof i.custom === 'object' ? { custom: i.custom } : {}), ...(i.synced && typeof i.synced === 'object' ? { synced: i.synced } : {}), ...(xrefOf(i) ? { xref: xrefOf(i)! } : {}), ...(i.type === 'task' && REPEAT_KEYS.includes(i.repeat) ? { repeat: i.repeat, ...(i.repeat === 'month' && Number.isInteger(i.repeatDay) && i.repeatDay >= 1 && i.repeatDay <= 31 ? { repeatDay: i.repeatDay } : {}) } : {}), ...(c => c ? { check: c } : {})(normCheck(i.check)), ...(i.type === 'task' ? Object.fromEntries(TIME_KEYS.filter(k => okHrs(i[k])).map(k => [k, roundHrs(i[k])])) : {}) }));
  // Ids reach HTML attributes and selectors, so any id outside [\w-]{1,64} gets a fresh one; every reference to it follows.
  const ren = new Map<string, string>(), sid = (v: unknown) => { const s = String(v); if (/^[\w-]{1,64}$/.test(s)) return s; if (!ren.has(s)) ren.set(s, nid()); return ren.get(s)! };
  for (const i of items) { i.id = sid(i.id); if (i.parent) i.parent = sid(i.parent); for (const l of i.deps) l.id = sid(l.id); if (i.rel) i.rel = sid(i.rel); if (i.after) i.after = sid(i.after) }
@@ -243,7 +264,7 @@ export function norm(s: any): Plan | null {
  for (const i of items) if ((i.type === 'ms' || i.type === 'ext') && i.parent && ty[i.parent] !== 'obj' && ty[i.parent] !== 'feat') { i.parent = null; delete i.after }
  const releases: Release[] = Array.isArray(s.releases) ? s.releases.filter((r: any) => r && r.id).map((r: any) => ({ id: String(r.id), name: String(r.name ?? ''), target: String(r.target ?? ''), status: RST[r.status] ? r.status : 'planned', notes: String(r.notes ?? ''), due: okd(r.due), gate: +r.gate > 0 ? Math.floor(+r.gate) : null })) : [];
  for (const r of releases) r.id = sid(r.id);
- const cal = { asof: okd((s.cal || {}).asof) }, t = s.tl || {}, tl = { open: !!t.open, zoom: ZO[t.zoom] ? t.zoom : 'weeks', only: t.only !== false };
+ const cal = { asof: okd((s.cal || {}).asof) }, t = s.tl || {}, tl = { open: !!t.open, zoom: ZO[t.zoom] ? t.zoom : 'weeks', only: t.only !== false, ...(t.lanes === 'owner' || t.lanes === 'team' ? { lanes: t.lanes as TlLanes } : {}) };
  const stepW: Record<string, number> = {}; if (s.stepW && typeof s.stepW === 'object') for (const [k, v] of Object.entries(s.stepW)) { const n = Math.round(+(v as number)); if (/^[1-9]\d*$/.test(k) && Number.isFinite(n) && n > 0) stepW[k] = n }
  const tw = Math.round(+s.taskW), taskW = Number.isFinite(tw) && tw > 0 ? Math.min(TWMAX, Math.max(TWMIN, tw)) : null;
  const prio = [...new Set<string>((Array.isArray(s.prio) ? s.prio : []).map(sid))].filter(id => ty[id] === 'task');
@@ -251,7 +272,7 @@ export function norm(s: any): Plan | null {
  const gridViews = normViews(s.gridViews, sid), has = (id: string) => Object.hasOwn(ty, id), decisions = normDecisions(s.decisions, sid, has), raid = normRaid(s.raid, sid, has);
  // Custom values (#360) are keyed by field id, renamed as the field's own id is; values for fields gone are dropped.
  const board = normBoard(s.board);
- const fields = normFields(s.fields, sid), fid = (v: unknown) => v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [sid(k), x])) : undefined;
+ const fields = normFields(s.fields, sid), score = normScore(s.score, fields, sid), fid = (v: unknown) => v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [sid(k), x])) : undefined;
  for (const i of items) {
    const c = i.custom && normCustom(fid(i.custom), fields); if (c) i.custom = c; else delete i.custom;
    // Hashes of the last pull's values (#360), for fields the plan still has.
@@ -261,5 +282,5 @@ export function norm(s: any): Plan | null {
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];
  const sync: Plan['sync'] = sy && sf.length ? { ...sy, fields: Object.fromEntries(sf) } : sy;
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}) };
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(score ? { score } : {}) };
 }

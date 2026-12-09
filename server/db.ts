@@ -21,6 +21,7 @@ import { PULSE_SCHEMA } from "./pulse";
 import { IDEAS_SCHEMA } from "./ideas";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
+import { FILES_SCHEMA } from "./attachments";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -191,6 +192,7 @@ export function initDb(): boolean {
     c.run(IDEAS_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
+    c.run(FILES_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");
@@ -210,10 +212,14 @@ export function initDb(): boolean {
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
     addColumn(c, "teams", "obj_level", "TEXT"); // the team's objectives level (#370); NULL is a PI
+    // An objective's key results (#407), JSON [{name, target, current}].
+    for (const t of ["pi_objectives", "period_objectives"]) addColumn(c, t, "key_results", "TEXT NOT NULL DEFAULT '[]'");
     // The PI a sprint belongs to (#227); null: none.
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.
     addColumn(c, "sprints", "label", "TEXT");
+    // A sprint's optional goal (#381), one sentence shown with it; kept like the label.
+    addColumn(c, "sprints", "goal", "TEXT");
     // When a finished retro was archived (#359); null: listed under Finished.
     addColumn(c, "retros", "archived", "REAL");
     // A person's default capacity in percent (#204); null is 100.

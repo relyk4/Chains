@@ -11,6 +11,10 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Owner** (behind a sign-in): whoever made a plan owns it and can always
+  manage it. The same dialog shows the owner; the owner or an admin can
+  *Transfer…* it to someone else. The old owner keeps only what their role or a
+  grant gives them, so on a restricted plan they may lose access.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -25,6 +29,42 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access. Files on an item that was
+  deleted still count toward the plan's 50 MB: *Plan settings* lists them under
+  *Files on removed items*, to download or delete.
+- **Checklists**: each item's editor has a *Checklist* section of small steps
+  with a done box each. Its progress (such as 2/5) shows on the Board card,
+  in the Grid's *Checklist* column and in the map's tip. Steps are not plan
+  rows: they never change steps or dates.
+- **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
+  every 2 weeks, every month or every sprint. When the task is marked done
+  (anywhere: editor, Grid, Board, right-click or several at once), a copy is
+  added right after it, not started, with its start-by and due dates moved on
+  one period and, for *every sprint*, the next sprint on the team's Calendar
+  (or the same name with its number one up). Dates move on from the task's own
+  dates, not from the day it was done, so a task finished late can give a copy
+  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
+  February and back to the 31st in March). The copy depends on the same items
+  as the original; items that depended on the original still do. Only marking
+  it done in this page makes a copy: one already done in a loaded, imported or
+  restored plan, or done by another tab or a sync, doesn't. The copy carries
+  the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Time tracking**: a task's editor has a *Time* section for its original
+  estimate, the hours logged and the hours remaining. Left blank, remaining is
+  the estimate less what's logged; a done task has none left. The Grid has
+  *Estimate*, *Logged* and *Remaining* columns (typed into for tasks; features
+  and objectives show their tasks' totals), and a feature's and a release's
+  editor sum their tasks' time.
+- **Formatting in notes**: an item's notes and a release's notes show
+  `**bold**`, `*italic*`, `` `code` ``, lists (lines starting with `- ` or
+  `1. `), code blocks between ` ``` ` lines and links (`[text](https://…)` or a
+  bare `https://` address) once you leave the field. Links must start with
+  http:// or https://; anything else stays text. The Grid and downloads keep the
+  text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
@@ -90,6 +130,17 @@ Jira. The [README](../README.md) has the short tour.
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
   off in *Settings*; saved reports stay and come back when it is turned on.
 
+## Following another plan
+
+An external item can stand for an item in another plan. In its editor,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
+read each time the plan opens, and you can't change them here; *Stop
+following* makes it an ordinary external again. If the item is deleted, or
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
@@ -135,6 +186,51 @@ Objectives, features, milestones and external items aren't cards.
   with the plan for everyone, like the open view, without a new version.
 - Under 900px the columns scroll sideways, and each one names its column.
 
+## Backlog
+
+*Backlog*, the sixth view tab (or G then K), lists the plan's unfinished tasks
+in priority order, for grooming. Ranked tasks come first, in the order of the
+plan's priority list (the one *Priority* rows show on the map), then the rest.
+
+- **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
+  then any other sprint a task names, then *Unplanned* for tasks without one.
+  A section's header shows its story points against what the team has
+  available in that sprint on the Calendar's *Capacity* tab; it turns orange
+  when the sprint is over capacity.
+- **Rank and plan**: drag a row up or down to rank it, or into another section
+  to put it in that sprint (*Unplanned* clears the sprint). With the task's
+  name focused, Shift+Up and Shift+Down move it one place, into the section
+  before or after at either end. Each move is one Undo step.
+- **Add** a task at the top with the field above the list: it goes into the
+  feature of the item you have selected (else the plan's last feature),
+  ranked first, unplanned.
+- **Edit in the row**: story points, owner and sprint. Click the name to open
+  the task.
+- **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
+  release, dates, delete).
+- The *Filter* (status, owner, team, My work) applies here too.
+
+## Metrics
+
+*Metrics*, the seventh view tab (or G then I), shows how work has flowed through
+the plan's tasks. It's worked out from the plan's History, so it covers what
+happened since History began.
+
+- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team** narrows it to the tasks of
+  one team, using each task's *Team* field. The plan's *Filter* (status,
+  owner, My work) doesn't apply here: Metrics always counts every task.
+- **Cumulative flow** shows how many tasks were in each status at the end of
+  each day.
+- **Cycle time** shows a dot for each task finished in the range, with how
+  many days it took from first *In progress* to *Done*. **Lead time** counts
+  from when the task was created instead. Dashed lines mark the 50th, 85th
+  and 95th percentiles. A task that skipped *In progress*, or that existed
+  before History began, has no dot. Tasks the plan was created or imported
+  with have no creation time, so they have no lead time.
+- **Throughput** shows how many tasks were finished each whole week, from
+  the first Monday in the range.
+
 ## Custom fields
 
 A plan can add its own fields to every item, such as *Acceptance criteria* or
@@ -157,6 +253,30 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+
+## Prioritisation score
+
+*Plan settings* > *Prioritisation score* gives every task a score to rank by.
+Pick a model:
+
+- **RICE**: Reach × Impact × Confidence (in %) ÷ Effort.
+- **WSJF**: (Business value + Time criticality + Risk reduction) ÷ Job size,
+  the cost of delay over the size of the job.
+- **Weighted fields**: each number custom field times the weight you give it,
+  added up. A negative weight counts against.
+
+Each factor reads a *number* custom field (or, for Effort and Job size, the
+task's story points). Fields named like the factor are picked for you, and
+*Add number fields for the rest* makes the missing ones. Fill them in the
+task editor or the Grid.
+
+The score is worked out as you go, never typed in: it shows in the Grid's
+*Score* column (only while a model is on), and you can sort by it. A task
+missing a factor, or with an effort of 0, has no score.
+
+**Rank by score** puts the unfinished tasks that have a score at the top of
+the priority list, highest first; the rest keep their order below. It's one
+step, so Undo takes it back, and you can still reorder by hand afterwards.
 
 ## Import and export
 
@@ -294,6 +414,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   externals again.
 - Feature and objective status: worked out from their tasks.
 
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
+
 ## Objectives
 
 With the *Objectives* module on (Settings > Modules; it needs the Calendar),
@@ -320,6 +450,10 @@ each objective's planned BV. At the end of the period the PM types each
 objective's actual BV straight into its row (Enter saves, Esc puts it back),
 and its status shows *Met*, *Partly met* or *Missed*. Click an objective's
 title to see or edit its details; click a linked item to open it in its plan.
+**Key results** are optional measures under an objective: in its details,
+*Add key result* takes a name, the current value and the target. The table
+shows, under the objective's title, how many it has and their average
+progress; hover it for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -389,7 +523,8 @@ an admin turns it on in *Settings* > *Modules*.
 - **Answer**: score each statement from 1 (not at all) to 5 (completely). You
   can change your answer until the round is closed. Answers are anonymous:
   while a round is open the team sees only how many answered, and once it is
-  closed only the averages.
+  closed only the averages (and only when at least 3 people answered). An
+  admin's backup of the team data does contain each person's answers.
 - **Close** the round when everyone has answered (whoever started it, the
   team's PM or an admin can).
 - **Trend**: closed rounds show as a chart, for all questions or one, or as a
@@ -409,7 +544,7 @@ Settings) collects the team's ideas.
 - **Status**: who added it, the team's PM or an admin sets it to *New*,
   *Considering*, *Planned* or *Declined*. The buttons above the list filter by
   status.
-- **Promote to plan** adds it to a plan you can edit, as a task under a
+- **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
 - **Views**: *List*, *Now · next · later* (a board with a column for ideas

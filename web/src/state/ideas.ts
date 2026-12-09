@@ -53,6 +53,8 @@ export const deleteIdea = (id: string) => act('DELETE', one(id), {}, 'delete the
 export async function promoteIdea(id: string, b: { plan: string; type: 'task' | 'feat'; parent: string }, planName: string): Promise<boolean> {
   // Your unsaved edits to that plan go first, so the server's save doesn't conflict with them.
   const open = store.get().cur?.id === b.plan;
+  // A tab in conflict over that plan settles it first (Load or Keep); the server's save would only deepen it.
+  if (open && store.get().conflict) { toast('That plan has a save conflict here; choose Load or Keep first.'); return false }
   if (open) await flush();
   const ok = await act('POST', one(id) + '/promote', b, 'promote the idea');
   if (!ok) return false;

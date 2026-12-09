@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cardKey, keyCard, results, timerText } from '../src/model/poker';
+import { cardKey, deckText, keyCard, parseDeck, results, timerText } from '../src/model/poker';
 
 const FIB = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21'];
 
@@ -23,6 +23,13 @@ describe('poker results', () => {
     const r = results(['4', '16'], ['0', '1', '2', '4', '8', '16', '32'])!;
     expect([r.wide, r.bars.map(b => b.card)]).toEqual([false, ['4', '8', '16']]);
   });
+  test('T-shirt sizes (#402): spread and bars by deck order; average and median of their points, none without', () => {
+    const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'], SP: Record<string, number> = { XS: 1, S: 2, M: 3, L: 5, XL: 8, XXL: 13 };
+    const r = results(['L', 'M', 'L', 'XXL'], SIZES, c => SP[c] ?? null)!;
+    expect([r.lo, r.hi, r.most, r.avg, r.median, r.wide]).toEqual(['M', 'XXL', 'L', 6.5, 5, true]);
+    const n = results(['S', 'XL'], SIZES, () => null)!;
+    expect([n.avg, n.median, n.tie, n.most]).toEqual([null, null, true, 'XL']);
+  });
   test('timer lengths', () => expect([30, 60, 90, 300].map(timerText)).toEqual(['30 s', '1 min', '1 min 30 s', '5 min']));
 });
 
@@ -39,5 +46,17 @@ describe('poker card keys (#261)', () => {
   test('? in the middle of a deck does not shift the number keys', () => {
     const d = ['1', '?', '2', 'coffee', '3'];
     expect(d.map(c => cardKey(c, d))).toEqual(['1', '?', '2', 'C', '3']);
+  });
+});
+
+describe('team deck values (#403)', () => {
+  test('numbers stand for themselves; other cards take points after =, or none', () => {
+    const d = parseDeck(' 1, 2.5 ,Day = 8, Week ');
+    expect(d).toEqual({ cards: ['1', '2.5', 'Day', 'Week'], sp: [1, 2.5, 8, null] });
+    if (typeof d !== 'string') expect(deckText(d.cards, d.sp)).toBe('1, 2.5, Day=8, Week');
+  });
+  test('one card, or points not in halves, say what is wrong', () => {
+    expect(typeof parseDeck('5')).toBe('string');
+    expect(parseDeck('1, X=0.3')).toBe('X: points are a number in halves');
   });
 });

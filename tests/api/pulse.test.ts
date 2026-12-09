@@ -39,8 +39,9 @@ describe("PulseTest", () => {
       expect([s.open.answers, s.open.mine, s.open.scores, s.open.can_close]).toEqual([2, [4, 5, 4], null, false]);
       expect(await call(NIA, "PUT", `/api/pulse/${rid}/answer`, { scores: [1, 1, 1] })).toEqual([404, { error: "Round not found" }]);
       expect(await call(SAM, "POST", `/api/pulse/${rid}/close`)).toEqual([403, { error: "Only who started the round, the team's PM or an admin can close it" }]);
+      await as(PAT, "PUT", `/api/pulse/${rid}/answer`, { scores: [3, 3, 3] });
       const c = await as(PAT, "POST", `/api/pulse/${rid}/close`);
-      expect([c.open, c.rounds.map((r: Json) => [r.name, r.answers, r.scores])]).toEqual([null, [["Sprint 1", 2, [3.5, 4.5, 4.5]]]]);
+      expect([c.open, c.rounds.map((r: Json) => [r.name, r.answers, r.scores])]).toEqual([null, [["Sprint 1", 3, [3.3, 4, 4]]]]);
       expect(await call(MO, "PUT", `/api/pulse/${rid}/answer`, { scores: [1, 1, 1] })).toEqual([409, { error: "This round is closed" }]);
     },
 
@@ -49,11 +50,15 @@ describe("PulseTest", () => {
       expect(await as(SAM, "GET", `/api/pulse?rev=${r}`)).toEqual({ rev: r, unchanged: true });
       await as(SAM, "POST", "/api/pulse", { name: "Sprint 2" });
       expect((await as(SAM, "GET", `/api/pulse?rev=${r}`)).open.name).toBe("Sprint 2");
+      // Fewer than 3 answers: the count, never the averages.
+      const two = (await as(SAM, "GET", "/api/pulse")).open.id;
+      await as(SAM, "PUT", `/api/pulse/${two}/answer`, { scores: [5, 5, 5] });
+      expect((await as(PAT, "POST", `/api/pulse/${two}/close`)).rounds[0]).toMatchObject({ answers: 1, scores: null });
     },
 
     async test_5_only_a_manager_deletes_a_round() {
       expect(await call(MO, "DELETE", `/api/pulse/${rid}`)).toEqual([403, { error: "Only the team's PM or an admin can delete a round" }]);
-      expect((await as(ADA, "DELETE", `/api/pulse/${rid}`)).rounds).toEqual([]);
+      expect((await as(ADA, "DELETE", `/api/pulse/${rid}`)).rounds.map((r: Json) => r.id)).not.toContain(rid);
     },
   }, test);
 });

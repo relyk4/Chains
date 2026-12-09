@@ -53,7 +53,9 @@ describe("IdeasTest", () => {
       expect((await call(MO, "POST", url, { plan: pid, type: "epic", parent: "f1" }))[0]).toBe(400);
       expect(await call(MO, "POST", url, { plan: pid, type: "task", parent: "o1" })).toEqual([404, { error: "Feature not found in that plan" }]);
       await as(MO, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [{ person: (await as(SAM, "GET", "/api/me")).person.id, level: "view" }] });
-      expect(await call(SAM, "POST", url, { plan: pid, type: "task", parent: "f1" })).toEqual([403, { error: "You can only view this plan; ask one of its managers for edit access" }]);
+      expect(await call(SAM, "POST", url, { plan: pid, type: "task", parent: "f1" })).toEqual([403, { error: "Only who added the idea, the team's PM or an admin can promote it" }]);
+      // Pat (the PM) may promote it, but not into a plan Pat can only view.
+      expect(await call(PAT, "POST", url, { plan: pid, type: "task", parent: "f1" })).toEqual([404, { error: "Plan not found" }]);
       const i = await as(MO, "POST", url, { plan: pid, type: "feat", parent: "o1" });
       expect([i.status, i.promoted]).toEqual(["planned", { plan: pid, plan_name: "Ideas plan", item: expect.stringMatching(/^idea-/), type: "feat", gone: false }]);
       const it = (await as(MO, "GET", `/api/plans/${pid}`)).data.items.find((x: Json) => x.id === i.promoted.item);
@@ -72,6 +74,19 @@ describe("IdeasTest", () => {
       await as(ADA, "PATCH", "/api/modules/ideas", { on: false });
       expect(await call(MO, "GET", "/api/ideas")).toEqual([404, { error: "Unknown endpoint" }]);
       await as(ADA, "PATCH", "/api/modules/ideas", { on: true });
+    },
+    async test_6_a_deleted_plan_frees_the_idea_and_archived_plans_are_refused() {
+      const i = await as(MO, "POST", "/api/ideas", { title: "Retry me" }), url = `/api/ideas/${i.id}/promote`;
+      const a = (await as(MO, "POST", "/api/plans", { name: "Gone soon", data: plan() })).id;
+      await as(MO, "POST", url, { plan: a, type: "task", parent: "f1" });
+      await as(MO, "PATCH", `/api/plans/${a}`, { archived: true });
+      const b = (await as(MO, "POST", "/api/plans", { name: "Archived", data: plan() })).id;
+      await as(MO, "PATCH", `/api/plans/${b}`, { archived: true });
+      await as(MO, "DELETE", `/api/plans/${a}`);
+      expect((await as(MO, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === i.id).promoted.gone).toBe(true);
+      expect(await call(MO, "POST", url, { plan: b, type: "task", parent: "f1" })).toEqual([409, { error: "That plan is archived" }]);
+      const c = (await as(MO, "POST", "/api/plans", { name: "Again", data: plan() })).id;
+      expect((await as(MO, "POST", url, { plan: c, type: "task", parent: "f1" })).promoted.plan).toBe(c);
     },
   }, test);
 });

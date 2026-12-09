@@ -49,22 +49,22 @@ const sees = (me: Person, team: number | null) => team === null || canSee(me, { 
 /** Who may change or delete an idea: who added it, the PM of its team, or an admin. */
 const mayEdit = (me: Person, r: Row) => r.created_by === me.id || (r.team_id === null ? me.role === "admin" : can(me, "team", { team_id: r.team_id }));
 
-/** Each plan one request reads, once: null when `me` can't view it (#375), else its name and item ids. */
-type PlanCache = Map<string, { name: string; items: Set<unknown> } | null | undefined>;
+/** Each plan one request reads, once: null when it was deleted; seen false when `me` can't view it (#375). */
+type PlanCache = Map<string, { seen: boolean; name: string; items: Set<unknown> } | null>;
 function planOf(con: Database, me: Person, pid: string, cache: PlanCache) {
   if (!cache.has(pid)) {
-    const r = needPlan(con, me, pid, "view") ? null : planById(con, pid);
-    cache.set(pid, r ? { name: r.name, items: new Set((get(loads(r.data), "items", []) as Dict[]).filter(isDict).map(x => x.id)) } : null);
+    const r = planById(con, pid);
+    cache.set(pid, r ? { seen: !needPlan(con, me, pid, "view"), name: r.name, items: new Set((get(loads(r.data), "items", []) as Dict[]).filter(isDict).map(x => x.id)) } : null);
   }
-  return cache.get(pid);
+  return cache.get(pid) ?? null;
 }
 
 function promotedJson(con: Database, ref: Promoted | null, me: Person, cache: PlanCache): Dict | null {
   if (!ref) return null;
-  const p = planOf(con, me, ref.plan, cache);
-  // A plan `me` can't view: only that the idea went into a plan, nothing of which.
-  if (!p) return { plan: null, plan_name: null, item: ref.item, type: ref.type, gone: false };
-  return { plan: ref.plan, plan_name: p.name, item: ref.item, type: ref.type, gone: !p.items.has(ref.item) };
+  const p = planOf(con, me, ref.plan, cache), gone = !p || !p.items.has(ref.item);
+  // A plan `me` can't view: only whether the item is still there, nothing of the plan.
+  if (!p?.seen) return { plan: null, plan_name: null, item: ref.item, type: ref.type, gone };
+  return { plan: ref.plan, plan_name: p.name, item: ref.item, type: ref.type, gone };
 }
 
 function json(con: Database, r: Row, me: Person, cache: PlanCache = new Map()): Dict {
@@ -79,9 +79,9 @@ function listJson(con: Database, me: Person, team: string | undefined): Dict {
   const where = ["(team_id IS NULL" + (me.role === "admin" ? " OR 1)" : me.team_id === null ? ")" : " OR team_id=?)")], args: (number | null)[] = me.role !== "admin" && me.team_id !== null ? [me.team_id] : [];
   if (team === "none") where.push("team_id IS NULL");
   else if (team) { where.push("team_id=?"); args.push(Number(team)) }
-  const rows = con.query(`SELECT * FROM ideas WHERE ${where.join(" AND ")} ORDER BY created DESC LIMIT ?`).all(...args, IDEAS_MAX) as Row[];
-  // Most votes first, then newest.
-  const cache: PlanCache = new Map(), ideas = rows.map(r => json(con, r, me, cache)).sort((a, b) => (b.votes as number) - (a.votes as number));
+  const rows = con.query(`SELECT * FROM ideas WHERE ${where.join(" AND ")} ORDER BY json_array_length(data, '$.votes') DESC, created DESC LIMIT ?`).all(...args, IDEAS_MAX) as Row[];
+  // Most votes first, then newest (sorted in SQL, so the limit keeps the most voted).
+  const cache: PlanCache = new Map(), ideas = rows.map(r => json(con, r, me, cache));
   return { rev: rev(), statuses: STATUSES, ideas };
 }
 
@@ -127,13 +127,16 @@ function edit(con: Database, me: Person, r: Row, d: Data, b: Dict, t: number): R
 /** POST /api/ideas/<id>/promote {plan, type, parent}: a task under the feature `parent`, or a feature under the
  * objective `parent`, named after the idea. */
 function promote(con: Database, me: Person, user: string, r: Row, d: Data, b: Dict, t: number): Reply {
+  if (!mayEdit(me, r)) return err(403, "Only who added the idea, the team's PM or an admin can promote it");
   if (d.promoted && promotedJson(con, d.promoted, me, new Map())?.gone === false) return err(409, "That idea is already in a plan");
   const type = b.type === "feat" ? "feat" : b.type === "task" ? "task" : null;
   if (!type) return err(400, "type must be task or feat");
   const pid = typeof b.plan === "string" ? b.plan : "";
   const no = needPlan(con, me, pid, "edit");
   if (no) return no;
-  const p = planById(con, pid)!, data = loads(p.data) as Dict, items = get(data, "items", []) as Dict[];
+  const p = planById(con, pid)!;
+  if (p.archived) return err(409, "That plan is archived");
+  const data = loads(p.data) as Dict, items = get(data, "items", []) as Dict[];
   const want = type === "task" ? "feat" : "obj";
   const parent = items.find(x => isDict(x) && x.id === b.parent && x.type === want);
   if (!parent) return err(404, type === "task" ? "Feature not found in that plan" : "Objective not found in that plan");

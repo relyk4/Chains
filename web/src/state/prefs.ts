@@ -12,6 +12,8 @@ export const K = {
   keys: 'planner.keys',
   /** The Ideas page's view (#422): 'board' (now/next/later) or 'matrix' (value/effort); absent: the list. */
   ideasView: 'planner.ideasview',
+  /** The Portfolio page's saved set of plan ids (#379), JSON; absent: every plan. */
+  portfolio: 'planner.portfolio',
   /** Quick find's recent picks and searches (JSON {picks, qs}). */
   recent: 'planner.recent',
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */

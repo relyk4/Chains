@@ -1,9 +1,11 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { ScoreCfg } from './score';
+import type { Xref } from '../../../shared/xref';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
-export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board';
+export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board' | 'backlog' | 'metrics';
 
 /** A link's hand-moved route, per piece, in pixels at 100% zoom (normNudge). */
 export interface Nudge { x?: number; a?: number; b?: number; y?: number; s?: number; e?: number }
@@ -39,7 +41,21 @@ export interface Item {
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
   synced?: { notes?: string; custom?: Record<string, string> };
+  /** Externals only (#380): the item in another plan this one follows; its date and status come from there. */
+  xref?: Xref;
+  /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */
+  repeat?: Repeat;
+  /** Monthly repeats (#413): the day of the month the series started on, kept so a 31st that fell on the 28th goes
+   * back to the 31st; absent until a month was shorter. */
+  repeatDay?: number;
+  /** A checklist (#400): steps inside the item, never plan rows; they don't affect scheduling. Absent when empty. */
+  check?: CheckItem[];
+  /** Time tracking (#401), tasks only, in hours: original estimate, logged so far, and remaining when set by hand
+   * (absent: the estimate less what's logged). Each absent when unset. */
+  est?: number; logged?: number; left?: number;
 }
+export interface CheckItem { id: string; t: string; done?: true }
+export type Repeat = 'week' | '2weeks' | 'month' | 'sprint';
 
 export type RelStatus = 'planned' | 'active' | 'released';
 export interface Release { id: string; name: string; target: string; status: RelStatus; notes: string;
@@ -48,8 +64,9 @@ export interface Release { id: string; name: string; target: string; status: Rel
 }
 
 /** A section header row from rowsVisible(): milestones, externals, or the "Not prioritized" divider. */
-export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph'; /** A collapsed section's items, for rowsVisible() with col. */ hid?: Item[] }
+export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph' | 'lane'; /** A collapsed section's items, for rowsVisible() with col. */ hid?: Item[]; /** A swimlane's heading (#399). */ name?: string }
 export type Row = Item | HeadRow;
+export type TlLanes = 'owner' | 'team';
 
 /** The plan (S), as norm() returns it. sample() and blank() leave some optional fields out. */
 export interface Plan {
@@ -59,7 +76,9 @@ export interface Plan {
   stepW?: Record<string, number>;
   taskW?: number | null; taskLabel?: 'full' | 'key';
   cal: { asof: string };
-  tl: { open: boolean; zoom: string; only: boolean };
+  tl: { open: boolean; zoom: string; only: boolean;
+    /** Gantt swimlanes (#399): tasks grouped by owner or by their Team field; absent: the plan's breakdown. */
+    lanes?: TlLanes };
   releases: Release[];
   prio: string[];
   /** fields (#360): each Jira mapping's plan field id, by the mapping's field name, so a renamed field stays linked. */
@@ -77,6 +96,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** The prioritisation scoring model (#388): RICE, WSJF or weighted fields, and its sources; absent: no score. */
+  score?: ScoreCfg;
 }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';

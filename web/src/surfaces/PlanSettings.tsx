@@ -8,11 +8,14 @@ import { people } from '../state/team';
 import { useStore } from '../state/hooks';
 import { Ico } from '../ui/Icon';
 import { LiveSync } from './Sync';
+import { ScoreSettings } from './ScoreSettings';
 import { CheckRow, PanelHeader } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { NumberField, Select } from '../ui/fields';
 import { EditOnly, CommitInput, J } from './edparts';
 import { closeEditor } from './Editor';
+import { RemovedFiles } from './ItemFiles';
+import { useMemo } from 'react';
 
 /** The plan's optional team (#102), behind a sign-in only. Saved at once on the server, not in the plan JSON. */
 function PlanTeam() {
@@ -38,6 +41,12 @@ function OwnerOutSwitch({ S }: { S: Plan }) {
       inner={<span>Flag tasks whose owner is out<span className="hint">A task due or in progress while its owner has PTO or a Holiday shows Owner out on the map, the grid and the Gantt. Owners match a person in People &amp; teams by name or sign-in id.</span></span>} />;
 }
 
+/** Files on items no longer in the plan (#417). */
+function PlanFiles({ S }: { S: Plan }) {
+  const pid = useStore(s => s.cur?.id), ids = useMemo(() => new Set(S.items.map(i => i.id)), [S.items]);
+  return pid ? <RemovedFiles key={pid} pid={pid} ids={ids} /> : null;
+}
+
 // ------------------------------------------------------------------ Plan settings
 export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () => void }) {
   const k = S.itemIds === 'key', tu = S.ticketUrl || '', a = okUrl(tu), ex = S.items.map(tkKey).find(x => x && !okUrl(x)) || 'UDM-123';
@@ -56,6 +65,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <p className="hint">{J(a ? `Ticket keys open in a new tab. For example, ${ex} opens ${a + encodeURIComponent(ex)}` : tu ? [<span className="ferr">Only http:// and https:// addresses work.</span>, ' Ticket keys stay plain text until this is fixed'] : 'With an address, each ticket key becomes a link to the address plus the key. Leave it blank to keep keys as plain text', '. An item\'s custom ticket link always takes priority.')}</p>
     <PlanTeam />
     <OwnerOutSwitch S={S} />
+    <ScoreSettings S={S} />
     <h3>Map layout</h3>
     <label className="field" style={{ marginTop: 0 }}>Task box width<Select id="c-tw" data-pf="taskW" value={tw ? 'fixed' : 'fill'} onChange={v => set(S => { S.taskW = v === 'fixed' ? S.taskW || 140 : null })} options={[{ v: 'fill', l: 'Fill the step' }, { v: 'fixed', l: 'Fixed' }]} /></label>
     {tw ? <label className="field">Width in pixels<NumberField id="c-twpx" data-pf="taskWpx" min={TWMIN} max={TWMAX} step={10} value={String(tw)} onCommit={v => { const x = Math.round(+v); if (v !== '' && Number.isFinite(x)) set(S => { S.taskW = Math.min(TWMAX, Math.max(TWMIN, x)) }) }} /></label> : null}
@@ -65,6 +75,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <div className="field">Step widths</div><p className="hint">{`${n ? `${n} ${n === 1 ? 'step has its' : 'steps have their'} own width. ` : 'Every step uses the default width. '}Drag a step's right edge on the map to resize just that step, or ${keyKl('Shift drag')} to resize all of them.`}</p>
     <div className="btns"><button className="btn" data-act="st-reset" disabled={!n} onClick={() => set(S => { S.stepW = {} })}><Ico n="reset" />Reset step widths</button></div>
     <LiveSync />
+    <PlanFiles S={S} />
     </EditOnly>
   </>;
 }

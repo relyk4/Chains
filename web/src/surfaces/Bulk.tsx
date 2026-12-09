@@ -38,7 +38,7 @@ export function mselRange(order: string[], id: string) {
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
 /** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. */
 export function mselAll() {
-  const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv [data-open]', gantt: '#ganttv .tll[data-id]' } as Record<string, string>)[v.view];
+  const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv [data-open]', gantt: '#ganttv .tll[data-id]', backlog: '#bkv .bk-row[data-id]' } as Record<string, string>)[v.view];
   if (!sel) return false;
   const ids = [...new Set([...document.querySelectorAll<HTMLElement>(sel)].map(e => e.dataset.id ?? e.dataset.open!))].filter(pickable);
   setView({ msel: ids }); return true;
@@ -52,7 +52,7 @@ const each = (ids: string[], f: (it: Item) => void) => mutate((_, C) => { for (c
 export const bulkStatus = (ids: string[], v: string) => each(ids, it => stampStatus(it, asKind(it, v)));
 export const setRelAll = (ids: string[], r: string) => each(ids, it => { if (it.type === 'task') it.rel = r });
 function shiftAll(ids: string[], n: number) {
-  each(ids, it => { for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
+  each(ids, it => { if (it.xref) return; for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
 }
 /** Links each picked item to the one before it (finish to start), in the order picked; a link that would close a loop is skipped. */
 export function chainAll(ids: string[]) {
