@@ -135,9 +135,33 @@ Objectives, features, milestones and external items aren't cards.
   with the plan for everyone, like the open view, without a new version.
 - Under 900px the columns scroll sideways, and each one names its column.
 
+## Backlog
+
+*Backlog*, the sixth view tab (or G then K), lists the plan's unfinished tasks
+in priority order, for grooming. Ranked tasks come first, in the order of the
+plan's priority list (the one *Priority* rows show on the map), then the rest.
+
+- **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
+  then any other sprint a task names, then *Unplanned* for tasks without one.
+  A section's header shows its story points against what the team has
+  available in that sprint on the Calendar's *Capacity* tab; it turns orange
+  when the sprint is over capacity.
+- **Rank and plan**: drag a row up or down to rank it, or into another section
+  to put it in that sprint (*Unplanned* clears the sprint). With the task's
+  name focused, Shift+Up and Shift+Down move it one place, into the section
+  before or after at either end. Each move is one Undo step.
+- **Add** a task at the top with the field above the list: it goes into the
+  feature of the item you have selected (else the plan's last feature),
+  ranked first, unplanned.
+- **Edit in the row**: story points, owner and sprint. Click the name to open
+  the task.
+- **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
+  release, dates, delete).
+- The *Filter* (status, owner, team, My work) applies here too.
+
 ## Metrics
 
-*Metrics*, the sixth view tab (or G then I), shows how work has flowed through
+*Metrics*, the seventh view tab (or G then I), shows how work has flowed through
 the plan's tasks. It's worked out from the plan's History, so it covers what
 happened since History began.
 

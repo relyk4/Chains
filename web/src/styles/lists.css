@@ -249,3 +249,31 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .icm-acts{display:flex;justify-content:flex-end;gap:var(--s2)}
 .icm-n{display:inline-flex;align-items:center;margin-right:var(--s2);color:var(--mute);vertical-align:middle}
 .icm-n .cnt{margin-left:var(--s1)}
+
+/* The Backlog (#377): a section per upcoming sprint and Unplanned, a row per unfinished task, ranked. */
+.bkv{display:flex;flex-direction:column;gap:var(--s4)}
+.bk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5)}
+.bk-add{display:flex;align-items:center;gap:var(--s2);flex:1 1 20em;max-width:36em}
+.bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
+.bk-n{margin-left:auto;font-size:var(--t-sm)}
+.bk-sec{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--kn-cell)}
+.bk-sec.over{border-color:var(--accent-line);background:var(--accent-soft)}
+.bk-sh{display:flex;align-items:center;gap:var(--s2);margin:0;padding:0 var(--s2);font-size:var(--t-md)}
+.bk-sh .cnt{margin-left:0}
+.bk-st{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-cap{margin-left:auto;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium);font-variant-numeric:tabular-nums}
+.bk-cap.over{color:var(--late);font-weight:var(--w-bold)}
+.bk-list{display:flex;flex-direction:column;gap:var(--s1);margin:0;padding:0;list-style:none}
+.bk-row{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl);padding:var(--s1) var(--s2);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--raised);content-visibility:auto;contain-intrinsic-size:auto var(--ctl)}
+.bk-row[draggable=true]{cursor:grab}
+.bk-row.lift{opacity:.5}
+.bk-grip{display:inline-flex;color:var(--mute)}
+.bk-rk{flex:none;min-width:3em;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.bk-name{flex:1;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.bk-key{margin-right:var(--s2);color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.bk-row :where(input,.sel,.numf){--fh:var(--ctl-sm)}
+.bk-row .bk-sp{flex:none;width:7.5em}
+.bk-row .bk-ow,.bk-row .bk-spr{flex:none;width:10em}
+.bk-mark{height:var(--s1);border-radius:var(--r-1);background:var(--accent)}
+.bk-empty{padding:var(--s2);font-size:var(--t-sm)}
+@media(max-width:900px){.bk-row{flex-wrap:wrap}.bk-name{flex-basis:100%;order:-1}}
