@@ -18,15 +18,22 @@ import { needLevel, needPlan } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
 
-/** The decks: their number cards in order; every deck adds not sure and need a break. */
+/** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
 export const DECKS = {
   fib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "21"],
   modfib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100"],
   pow2: ["0", "1", "2", "4", "8", "16", "32"],
+  tshirt: ["XS", "S", "M", "L", "XL", "XXL"],
 } as const;
 type DeckId = keyof typeof DECKS;
+/** The story points a T-shirt size stands for (#402), while the session's size_points option is on. */
+export const SIZE_SP: Record<string, number> = { XS: 1, S: 2, M: 3, L: 5, XL: 8, XXL: 13 };
 const EXTRA = ["?", "coffee"];
 const deckCards = (d: DeckId): string[] => [...DECKS[d], ...EXTRA];
+/** Each card's story points, in deck order: a number card its number; a size its mapped points, or null with
+ * size_points off; ? and coffee null. */
+export const deckSp = (o: Pick<Options, "deck" | "size_points">): (number | null)[] =>
+  deckCards(o.deck).map(c => /^\d/.test(c) ? Number(c) : o.size_points && Object.hasOwn(SIZE_SP, c) ? SIZE_SP[c]! : null);
 /** off; same: every number card alike; near: every number card on one card or two side by side in the deck. */
 const AUTO_POINT = ["off", "same", "near"] as const;
 type AutoPoint = typeof AUTO_POINT[number];
@@ -41,7 +48,8 @@ const TIMER_MIN = 10, TIMER_MAX = 3600;
 interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
 interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
 interface Seat { id: number; name: string; seen: number; watching: boolean }
-interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint }
+/** size_points (#402): T-shirt sizes count as story points (SIZE_SP). */
+interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint; size_points: boolean }
 /** The estimate auto-point saved this round, and what the story (and its plan task) had before, for Undo. */
 interface Auto { story: string; sp: number; prev: number | null; taskPrev: number | null | undefined }
 interface Session {
@@ -131,7 +139,7 @@ function view(con: Database, s: Session, me: Person, t: number): Dict {
     started_ago: Math.max(0, Math.round(t - s.started)),
     // Seconds left on the vote timer by the server's clock, so every page counts down to the same reveal.
     ends_in: s.ends === null ? null : Math.max(0, Math.round((s.ends - t) * 10) / 10),
-    options: s.opts, deck: deckCards(s.opts.deck),
+    options: s.opts, deck: deckCards(s.opts.deck), deck_sp: deckSp(s.opts),
     auto: s.auto && s.auto.story === s.current ? { sp: s.auto.sp } : null,
     stories: storiesFor(con, me, s.stories),
     people: seats.map(p => {
@@ -164,18 +172,19 @@ function setCurrent(s: Session, id: string | null, t: number) {
   newRound(s, t);
 }
 
-/** The value a reveal agrees on under the auto-point rule, or null: no rule, fewer than two number cards, a "not sure",
- * or votes too far apart. Under near, two cards side by side take the more picked, a tie the higher (as the page's
- * preselected final estimate). */
-export function consensus(cards: string[], deck: readonly string[], rule: AutoPoint): number | null {
+/** The value a reveal agrees on under the auto-point rule, or null: no rule, fewer than two value cards, a "not sure",
+ * votes too far apart, or an agreed card worth no points (a size with size_points off). Under near, two cards side by
+ * side take the more picked, a tie the higher (as the page's preselected final estimate). sp: each card's points, as
+ * deckSp; numbers by default. */
+export function consensus(cards: string[], deck: readonly string[], rule: AutoPoint, sp: readonly (number | null)[] = deck.map(Number)): number | null {
   if (rule === "off" || cards.includes("?")) return null;
   const nums = cards.filter(c => deck.includes(c));
   if (nums.length < 2) return null;
   const at = nums.map(c => deck.indexOf(c)), lo = Math.min(...at), hi = Math.max(...at);
-  if (lo === hi) return Number(deck[lo]);
+  if (lo === hi) return sp[lo] ?? null;
   if (rule !== "near" || hi - lo > 1) return null;
   const nLo = at.filter(i => i === lo).length;
-  return Number(deck[nLo > nums.length - nLo ? lo : hi]);
+  return sp[nLo > nums.length - nLo ? lo : hi] ?? null;
 }
 
 /** Turn the cards over; with auto-point on and consensus, save the agreed value (a story whose plan is gone falls back
@@ -184,7 +193,7 @@ function doReveal(con: Database, user: string, s: Session) {
   s.revealed = true;
   s.ends = null;
   const cur = s.stories.find(x => x.id === s.current);
-  const sp = cur ? consensus([...s.votes.values()], DECKS[s.opts.deck], s.opts.auto_point) : null;
+  const sp = cur ? consensus([...s.votes.values()], DECKS[s.opts.deck], s.opts.auto_point, deckSp(s.opts)) : null;
   if (!cur || sp === null) return;
   const task = cur.plan ? taskSp(con, cur) : undefined;
   if (cur.plan && (task === undefined || saveToPlan(con, user, s, cur, sp, "auto-point"))) return;
@@ -296,6 +305,10 @@ function optionsArg(b: Dict, o: Options): Options | Reply {
     if (!AUTO_POINT.includes(b.auto_point as AutoPoint)) return err(400, `auto_point must be one of ${AUTO_POINT.join(", ")}`);
     n.auto_point = b.auto_point as AutoPoint;
   }
+  if (b.size_points !== undefined) {
+    if (typeof b.size_points !== "boolean") return err(400, "size_points must be true or false");
+    n.size_points = b.size_points;
+  }
   return n;
 }
 
@@ -311,7 +324,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
     const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
-      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" }, ends: null, auto: null };
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true }, ends: null, auto: null };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(con, s, me, t), 201];
