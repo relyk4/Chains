@@ -11,9 +11,10 @@ import { cell } from './cell';
 import { K, LS } from './prefs';
 import { store, toast } from './store';
 
-/** What the baseline is: the version's id, its name ('' for autosaved edits) and when it was saved (seconds). */
-export interface BaseMeta { vid: number; note: string; ts: number }
-interface Baseline extends BaseMeta { plan: string; S: Plan; C: Computed }
+/** What the baseline is: the version's id, its name ('' for autosaved edits) and when it was saved (seconds). For a
+ * scenario (#409), plan is the live plan compared with instead (vid 0) and rev its rev then. */
+export interface BaseMeta { vid: number; note: string; ts: number; plan?: string; rev?: number }
+interface Baseline extends Omit<BaseMeta, 'plan'> { live?: string; plan: string; S: Plan; C: Computed }
 
 const base = cell<Baseline | null>(null);
 /** The comparison with the baseline, or null when comparing is off. */
@@ -28,11 +29,13 @@ export async function compareWith(m: BaseMeta): Promise<boolean> {
   const id = store.get().cur?.id; if (!id) return false;
   const n = ++asked;
   try {
-    const v = await api<{ data: unknown }>('GET', planUrl(id, 'versions/' + m.vid)), S = norm(v.data);
+    const v = await api<{ data: unknown; rev?: number; updated?: number }>('GET', m.plan ? `/api/plans/${encodeURIComponent(m.plan)}` : planUrl(id, 'versions/' + m.vid));
+    const S = norm(v.data);
     if (!S) throw new Error('that version could not be read');
     if (n !== asked || store.get().cur?.id !== id) return false;
-    LS.set(K.base(id), JSON.stringify(m));
-    base.set({ ...m, plan: id, S, C: planCalc(S) });
+    const meta: BaseMeta = m.plan ? { ...m, ts: v.updated ?? m.ts, rev: v.rev } : m;
+    LS.set(K.base(id), JSON.stringify(meta));
+    base.set({ ...meta, live: m.plan, plan: id, S, C: planCalc(S) });
     return false;
   } catch (e) {
     if (n === asked) toast('Could not compare with that version: ' + (e as Error).message);
@@ -44,7 +47,7 @@ export async function compareWith(m: BaseMeta): Promise<boolean> {
 export function stopCompare() { asked++; const id = store.get().cur?.id; if (id) LS.del(K.base(id)); base.set(null) }
 
 function readMeta(id: string): BaseMeta | null {
-  try { const m = JSON.parse(LS.get(K.base(id)) || 'null') as BaseMeta | null; return m && Number.isInteger(m.vid) ? { vid: m.vid, note: String(m.note || ''), ts: +m.ts || 0 } : null }
+  try { const m = JSON.parse(LS.get(K.base(id)) || 'null') as BaseMeta | null; return m && Number.isInteger(m.vid) ? { vid: m.vid, note: String(m.note || ''), ts: +m.ts || 0, ...(typeof m.plan === 'string' ? { plan: m.plan } : {}) } : null }
   catch { return null }
 }
 
@@ -65,7 +68,7 @@ function update() {
   if (!b || b.plan !== id) { last = ''; compared.set(null); return }
   const r = comparePlans(b.S, s.plan.S, b.C, s.plan.C), key = JSON.stringify([b.vid, r]);
   if (key === last && compared.get()) return;
-  last = key; compared.set({ ...r, meta: { vid: b.vid, note: b.note, ts: b.ts } });
+  last = key; compared.set({ ...r, meta: { vid: b.vid, note: b.note, ts: b.ts, plan: b.live, rev: b.rev } });
 }
 store.subscribe(update);
 base.subscribe(update);

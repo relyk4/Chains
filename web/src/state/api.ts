@@ -33,6 +33,8 @@ export interface PlanMeta { id: string; name: string; created?: number; updated:
   access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean;
   /** Field locks (#421): the item field groups only the plan's managers may change. */
   locks?: string[];
+  /** A scenario (#409): the live plan it was forked from, and that plan's rev then. */
+  scenario_of?: string; scenario_rev?: number;
   /** Presence (#418): the others who have it open now, behind a sign-in only; absent when nobody else does. */
   viewers?: { id: number; name: string }[] }
 export type PlanLevel = 'view' | 'edit' | 'manage';

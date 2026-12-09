@@ -83,7 +83,7 @@ function toTask(con: Database, user: string, b: Board, c: Card, body: Dict, me: 
   data.items = items;
   const lk = needFields(me, r, loads(r.data), data);
   if (lk) return lk;
-  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`);
+  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`, false, me);
   c.task = { plan: r.id, plan_name: r.name, item, feature: txt(feat.name, 200), made };
   c.owner = owner;
   return null;
@@ -107,7 +107,7 @@ function untask(con: Database, user: string, b: Board, c: Card, me: Person): Rep
       data.items = items.filter(x => x !== it);
       const lk = needFields(me, r, loads(r.data), data);
       if (lk) return lk;
-      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`);
+      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`, false, me);
     }
   }
   c.task = null;

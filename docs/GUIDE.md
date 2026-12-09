@@ -36,6 +36,17 @@ Jira. The [README](../README.md) has the short tour.
   toolbar counts what moved later or earlier, what was added and removed (the
   *Removed* button lists them), and *Stop comparing* turns it off. The choice
   is kept for that plan in this browser only.
+- **Scenarios**: *More* (⋯) > *Scenarios…* makes a draft copy of the plan
+  under a name to try a what-if (move dates, change owners, add work) without
+  touching the live plan. A scenario saves and keeps versions like any plan;
+  who may see and edit it is always the live plan's access. It stays out of
+  the plan list and never syncs with a tracker; open it
+  again from the same dialog. A bar at the top says whose draft it is.
+  *Compare with live plan* shows the differences as a baseline compare;
+  *Apply to live plan* then puts the scenario's items, links and releases on
+  the live plan as one version (restorable from its History) and deletes the
+  scenario. If someone edited the live plan since you compared, you are asked
+  to look at the comparison again first. *Discard*, open to anyone who can edit the plan, deletes the scenario.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
 - **Files**: each item's editor has a *Files* section. *Attach files* uploads
@@ -149,6 +160,24 @@ following* makes it an ordinary external again. If the item is deleted, or
 you can't view its plan, the external shows a broken link instead of its
 name or dates. Its status and dates can't be changed in the Grid, quick
 edit or the timeline while it follows.
+
+## Inbox and watching
+
+Behind a sign-in, the **Inbox** in the sidebar (the bell) shows what happened
+to work you follow, with a count of what you haven't read:
+
+- **Watch** a whole plan with *More > Watch this plan*, or one item with
+  *Watch* above its comments. When someone saves a change to it, you get an
+  entry; a run of saves by one person is one entry until you read it.
+- **Comments** on what you watch, and any comment that **@mentions** you by
+  name or sign-in id, wherever it is.
+- **Assignments**: a task whose owner is set to you (picked from the people
+  list).
+
+Click an entry to open its plan and item; it's marked read. *Mark all read*
+clears the count. Nothing is sent by email or anywhere else: the page checks
+for new entries every half minute. You only ever see entries for plans you can
+open, and the server keeps your newest 200 for 90 days.
 
 ## PI and sprint
 
