@@ -72,7 +72,7 @@ export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
 export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
 /** Built-in sign-in (#395): an admin or PM adds someone with a temporary password; a PM's join the PM's team. */
-export const addPerson = (b: { login: string; name: string; password: string; team_id: number | null }) => change('POST', '/api/people', b, 'the people');
+export const addPerson = (b: { login: string; name: string; password: string; team_id: number | null; role?: Role }) => change('POST', '/api/people', b, 'the people');
 /** A temporary password they must change at their next sign-in; their sessions end. */
 export const setTempPassword = (p: Person, password: string) => change('PUT', `/api/people/${p.id}/password`, { password }, p.name);
 /** Password sign-in off for them; their sessions end. */

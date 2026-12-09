@@ -3,7 +3,7 @@
 import * as Form from '@radix-ui/react-form';
 import { useState, type FormEvent } from 'react';
 import { toast } from '../state/store';
-import { addPerson, dropPassword, setTempPassword, type People as P, type Person } from '../state/team';
+import { addPerson, dropPassword, ROLE_LABEL, setTempPassword, type People as P, type Person, type Role } from '../state/team';
 import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, Text, useSend, val } from '../ui/authForm';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -12,16 +12,16 @@ import { Ico } from '../ui/Icon';
 const TEMP_HINT = 'They choose their own at their first sign-in.';
 
 /** Add person: the toolbar's button and its dialog with username, display name, temporary password and, for an admin,
- * a team (a PM's join theirs). */
+ * a team and a role (a PM's join theirs as members). */
 export function AddPerson({ data }: { data: P }) {
-  const { me, team } = data, admin = me.role === 'admin';
-  const [open, setOpen] = useState(false), [dirty, setDirty] = useState(false), [teamId, setTeamId] = useState(admin ? '' : String(me.team_id ?? ''));
+  const { me, team } = data, admin = me.role === 'admin', myTeam = admin ? '' : String(me.team_id ?? '');
+  const [open, setOpen] = useState(false), [dirty, setDirty] = useState(false), [teamId, setTeamId] = useState(myTeam), [role, setRole] = useState<Role>('member');
   const { busy, errs, setErrs, send, clear } = useSend();
-  const close = () => { setErrs({}); setDirty(false); setOpen(false) };
+  const close = () => { setErrs({}); setDirty(false); setTeamId(myTeam); setRole('member'); setOpen(false) };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget), login = val(fd, 'login').trim();
-    send(() => addPerson({ login, name: val(fd, 'name').trim(), password: val(fd, 'password'), team_id: teamId ? +teamId : null }),
+    send(() => addPerson({ login, name: val(fd, 'name').trim(), password: val(fd, 'password'), team_id: teamId ? +teamId : null, ...admin ? { role } : {} }),
       () => { close(); toast(`Added ${login}. Give them their temporary password.`) });
   };
   const teams = data.teams.filter(t => !t.follows);
@@ -33,8 +33,10 @@ export function AddPerson({ data }: { data: P }) {
         <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
         <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" /></Field>
         <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
-        {admin ? <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={v => { setTeamId(v); setDirty(true) }} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>
-          : <p className="hint">{`They join ${team?.name ?? 'your team'} as a member.`}</p>}
+        {admin ? <div className="two">
+          <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={v => { setTeamId(v); setDirty(true) }} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>
+          <div className="field">Role<Select id="pt-addp-role" aria-label="Role" value={role} onChange={v => { setRole(v as Role); setDirty(true) }} options={(['member', 'pm', 'admin'] as Role[]).map(r => ({ v: r, l: ROLE_LABEL[r] }))} /></div>
+        </div> : <p className="hint">{`They join ${team?.name ?? 'your team'} as a member.`}</p>}
         <FormError err={errs.form} />
         <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button><Form.Submit className="btn pri" id="pt-addp-go" disabled={busy}><Ico n="plus" />Add person</Form.Submit></div>
       </Form.Root>

@@ -217,8 +217,10 @@
 .pt-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-2)}
 .pt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:var(--s2) var(--s3)}
 .pt-row+.pt-row{border-top:1px solid var(--line)}
-.pt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+.pt-tools{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--s2);margin-bottom:var(--s3)}
 .pt-tools :where(input,.sel){--fh:var(--ctl-sm)}
+.pt-find{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:var(--w-pop)}
+.pt-act{display:flex;flex:none;align-items:center;gap:var(--s2);margin-left:auto}
 .pt-q{flex:0 1 var(--w-pop);min-width:var(--w-field-sm)}
 .pt-q input{width:100%}
 .pt-grp-by{display:inline-flex;white-space:nowrap;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-sm)}

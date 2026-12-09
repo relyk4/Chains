@@ -112,18 +112,22 @@ export function PeopleList({ data }: { data: P }) {
   const filtered = !!(f.team !== '' || f.role || f.pwd || f.seen);
   return <>
     <div className="pt-tools">
-      <label className="srch pt-q"><Ico n="search" /><input id="pt-q" type="search" placeholder="Search by name or username" aria-label="Search people" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); setOffset(0) }} /></label>
-      <div className="pt-chips" role="group" aria-label="Filters">
-        <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
-          choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
-        <Chip id="role" label="Role" value={f.role} onPick={v => set({ role: v })} choices={ROLES.map(r => ({ v: r, l: ROLE_LABEL[r] }))} />
-        {pwd ? <Chip id="pwd" label="Password sign-in" value={f.pwd} onPick={v => set({ pwd: v })} choices={[{ v: 'on', l: 'On' }, { v: 'off', l: 'Off' }]} /> : null}
-        <Chip id="seen" label="Last seen" value={f.seen} onPick={v => set({ seen: v })} choices={(Object.keys(SEEN) as Seen[]).map(s => ({ v: s, l: SEEN[s] }))} />
-        {filtered ? <button className="btn sm quiet" id="pt-clear" onClick={() => set(NONE)}>Clear filters</button> : null}
+      {/* Finding on the left wraps within itself, so Group by and Add person keep their place on the right. */}
+      <div className="pt-find">
+        <label className="srch pt-q"><Ico n="search" /><input id="pt-q" type="search" placeholder="Search by name or username" aria-label="Search people" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); setOffset(0) }} /></label>
+        <div className="pt-chips" role="group" aria-label="Filters">
+          <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
+            choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
+          <Chip id="role" label="Role" value={f.role} onPick={v => set({ role: v })} choices={ROLES.map(r => ({ v: r, l: ROLE_LABEL[r] }))} />
+          {pwd ? <Chip id="pwd" label="Password sign-in" value={f.pwd} onPick={v => set({ pwd: v })} choices={[{ v: 'on', l: 'On' }, { v: 'off', l: 'Off' }]} /> : null}
+          <Chip id="seen" label="Last seen" value={f.seen} onPick={v => set({ seen: v })} choices={(Object.keys(SEEN) as Seen[]).map(s => ({ v: s, l: SEEN[s] }))} />
+          {filtered ? <button className="btn sm quiet" id="pt-clear" onClick={() => set(NONE)}>Clear filters</button> : null}
+        </div>
       </div>
-      <span className="grow"></span>
-      <label className="pt-grp-by">Group by<Select id="pt-group" aria-label="Group by" value={group} onChange={v => { setGroup(v as Group); setOffset(0) }} options={[{ v: 'none', l: 'None' }, { v: 'team', l: 'Team' }, { v: 'role', l: 'Role' }]} /></label>
-      {data.canAddPerson ? <AddPerson data={data} /> : null}
+      <div className="pt-act">
+        <label className="pt-grp-by">Group by<Select id="pt-group" aria-label="Group by" value={group} onChange={v => { setGroup(v as Group); setOffset(0) }} options={[{ v: 'none', l: 'None' }, { v: 'team', l: 'Team' }, { v: 'role', l: 'Role' }]} /></label>
+        {data.canAddPerson ? <AddPerson data={data} /> : null}
+      </div>
     </div>
     {!got ? <p className="hint">Loading…</p> : shown.length ? <table className="pt-tbl" id="pt-people">
       <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
