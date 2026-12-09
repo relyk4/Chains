@@ -4,6 +4,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
+import { scoreOf } from '../model/score';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
@@ -149,6 +150,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
+    case 'score': return <>{String(scoreOf(S, it) ?? '')}</>;
     case 'check': return <>{checkTxt(it)}</>;
     case 'est': case 'logged': case 'left': {
       // Features and objectives show their tasks' totals (#401), muted as a worked-out value.
@@ -182,7 +184,7 @@ function gridRows(C: Computed, vr: ViewRows): GRow[] {
   res.push({ add: 'obj', lvl: 0 });
   return res;
 }
-const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph';
+const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph' && r.type !== 'lane';
 
 function parseDeps(C: Computed, it: Item, text: string) {
   const out: Link[] = [], errs: string[] = [], base = it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id], bad = new Set([...base, ...downOf(C, base)]);
