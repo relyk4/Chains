@@ -13,6 +13,7 @@ const RAID = { id: "raid", name: "Risks & issues", description: expect.any(Strin
 const REP = { id: "reports", name: "Status report", description: expect.any(String), options: [], on: true, locked: false };
 const STAND = { id: "standup", name: "Standup", description: expect.any(String), options: [], on: true, locked: false };
 const HEALTH = { id: "health", name: "Health check", description: expect.any(String), options: [], on: false, locked: false };
+const IDEAS = { id: "ideas", name: "Ideas", description: expect.any(String), options: [], on: true, locked: false };
 
 describe("ModulesTest", () => {
   const { call, as, seq } = demoServer();
@@ -20,8 +21,8 @@ describe("ModulesTest", () => {
 
   inOrder({
     async test_1_on_by_default_for_everyone() {
-      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH]);
-      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH]);
+      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
+      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
       ooo = await as(MO, "POST", "/api/ooo", { start: "2030-02-04", end: "2030-02-08", note: "Trip" });
     },
 
@@ -66,7 +67,7 @@ describe("ModulesTest", () => {
     const srv = await startServer(tmp, ["--demo-users"], { PLANNER_MODULES_OFF: "Calendar" });
     try {
       const h = { "X-Demo-User": ADA };
-      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID, REP, STAND, HEALTH]);
+      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: true }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: false }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect((await request(srv.port, "GET", "/api/ooo", undefined, h))[0]).toBe(404);
