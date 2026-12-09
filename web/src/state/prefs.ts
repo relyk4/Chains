@@ -10,6 +10,8 @@ export const K = {
   clickOpens: 'planner.clickopens',
   /** '0': single-key shortcuts off (#256, WCAG 2.1.4); Ctrl/Cmd keys, Esc, Enter, Delete and the arrows stay. */
   keys: 'planner.keys',
+  /** The Ideas page's view (#422): 'board' (now/next/later) or 'matrix' (value/effort); absent: the list. */
+  ideasView: 'planner.ideasview',
   /** Quick find's recent picks and searches (JSON {picks, qs}). */
   recent: 'planner.recent',
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */

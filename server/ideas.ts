@@ -21,12 +21,19 @@ CREATE INDEX IF NOT EXISTS ix_ideas_team ON ideas(team_id, status);
 export const STATUSES = ["new", "considering", "planned", "declined"] as const;
 type Status = (typeof STATUSES)[number];
 export const TITLE_LEN = 200, DESC_LEN = 5000, IDEAS_MAX = 1000;
+/** Product discovery (#422): when an idea is meant for (now, next, later, or not sorted yet: null), and its value and
+ * effort, each 1 (low) to 5 (high) or null, for the value/effort matrix. */
+export const HORIZONS = ["now", "next", "later"] as const;
+type Horizon = (typeof HORIZONS)[number];
+const score = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : undefined);
 const ID = /^[\w-]{1,64}$/;
 
 /** What the plan item it became was, when made: a task under a feature or a feature under an objective. */
 export interface Promoted { plan: string; plan_name: string; item: string; type: "task" | "feat" }
 /** The data column: the parts that change besides title and status. by_name: who added it, as shown then. */
-export interface Data { description: string; asked_by: string; by_name: string; votes: number[]; promoted: Promoted | null }
+export interface Data { description: string; asked_by: string; by_name: string; votes: number[]; promoted: Promoted | null;
+  /** #422; absent on ideas added before. */
+  horizon?: Horizon | null; value?: number | null; effort?: number | null }
 interface Row { id: string; team_id: number | null; title: string; created: number; created_by: number; updated: number; status: Status; data: string }
 
 const START = Math.floor(now() * 1000);
@@ -64,7 +71,7 @@ function json(con: Database, r: Row, me: Person, cache: PlanCache = new Map()): 
   const d = loads(r.data) as Data;
   return { id: r.id, team_id: r.team_id, team: teamName(con, r.team_id), title: r.title, description: d.description, asked_by: d.asked_by, by_name: d.by_name,
     created: r.created, updated: r.updated, status: r.status, votes: d.votes.length, voted: d.votes.includes(me.id), can_edit: mayEdit(me, r),
-    promoted: promotedJson(con, d.promoted, me, cache) };
+    promoted: promotedJson(con, d.promoted, me, cache), horizon: d.horizon ?? null, value: d.value ?? null, effort: d.effort ?? null };
 }
 
 function listJson(con: Database, me: Person, team: string | undefined): Dict {
@@ -106,6 +113,13 @@ function edit(con: Database, me: Person, r: Row, d: Data, b: Dict, t: number): R
   if (b.status !== undefined) { if (!isStatus(b.status)) return err(400, `status must be one of ${STATUSES.join(", ")}`); r.status = b.status }
   if (b.description !== undefined) d.description = txt(b.description, DESC_LEN);
   if (b.asked_by !== undefined) d.asked_by = txt(b.asked_by, 200);
+  if (b.horizon !== undefined) { if (b.horizon !== null && !HORIZONS.includes(b.horizon as Horizon)) return err(400, "horizon must be now, next, later or null"); d.horizon = b.horizon as Horizon | null }
+  for (const k of ["value", "effort"] as const) {
+    if (b[k] === undefined) continue;
+    const v = score(b[k]);
+    if (v === undefined) return err(400, `${k} must be a whole number from 1 to 5, or null`);
+    d[k] = v;
+  }
   store(con, r, d, t);
   return [json(con, r, me), 200];
 }
@@ -166,7 +180,8 @@ export function exportIdeas(con: Database): Dict[] {
   return (con.query("SELECT i.*, t.name team FROM ideas i LEFT JOIN teams t ON t.id=i.team_id ORDER BY i.created").all() as (Row & { team: string | null })[]).map(r => {
     const d = loads(r.data) as Data;
     return { id: r.id, team: r.team, title: r.title, created: r.created, created_by: login.get(r.created_by) ?? null, updated: r.updated, status: r.status,
-      description: d.description, asked_by: d.asked_by, by_name: d.by_name, votes: d.votes.map(v => login.get(v)).filter(v => v !== undefined), promoted: d.promoted };
+      description: d.description, asked_by: d.asked_by, by_name: d.by_name, votes: d.votes.map(v => login.get(v)).filter(v => v !== undefined), promoted: d.promoted,
+      horizon: d.horizon ?? null, value: d.value ?? null, effort: d.effort ?? null };
   });
 }
 
@@ -182,7 +197,8 @@ export function restoreIdeas(con: Database, items: unknown, ctx: { teamId(name: 
     const promoted: Promoted | null = isDict(pr) && typeof pr.plan === "string" && ID.test(pr.plan) && typeof pr.item === "string" && ID.test(pr.item)
       ? { plan: pr.plan, plan_name: txt(pr.plan_name, 200), item: pr.item, type: pr.type === "feat" ? "feat" : "task" } : null;
     const votes = [...new Set((Array.isArray(x.votes) ? x.votes : []).map(v => ctx.personId(v)).filter((v): v is number => v !== null))];
-    const data: Data = { description: txt(x.description, DESC_LEN), asked_by: txt(x.asked_by, 200), by_name: txt(x.by_name, 200), votes, promoted };
+    const data: Data = { description: txt(x.description, DESC_LEN), asked_by: txt(x.asked_by, 200), by_name: txt(x.by_name, 200), votes, promoted,
+      horizon: HORIZONS.includes(x.horizon as Horizon) ? x.horizon as Horizon : null, value: score(x.value) ?? null, effort: score(x.effort) ?? null };
     con.query("INSERT INTO ideas(id, team_id, title, created, created_by, updated, status, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .run(x.id, team, title, created, by, num(x.updated) ?? created, isStatus(x.status) ? x.status : "new", JSON.stringify(data));
     added++;

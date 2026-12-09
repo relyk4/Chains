@@ -412,3 +412,9 @@ Settings) collects the team's ideas.
 - **Promote to plan** adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
+- **Views**: *List*, *Now · next · later* (a board with a column for ideas
+  not sorted yet) and *Value · effort* (a matrix of quick wins, big bets,
+  fill-ins and time sinks, with the ideas not scored yet under it). Who may
+  change an idea moves it with the pickers on its card: when it's for, or its
+  value and effort from 1 to 5 (3 and up counts as high). The page remembers
+  the view in this browser.

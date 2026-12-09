@@ -15,10 +15,13 @@ import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
+import { Board, Matrix } from './Discovery';
+import { K, LS } from '../state/prefs';
 import { SearchBox } from './Search';
 import { when } from './Retro';
 
 const STATUSES = Object.keys(STATUS_LABEL) as IdeaStatus[];
+type IdeasView = 'list' | 'board' | 'matrix';
 
 /** The sidebar's Ideas button, under Health check's. */
 export function IdeasButton({ on }: { on: boolean }) {
@@ -29,16 +32,23 @@ export function IdeasButton({ on }: { on: boolean }) {
 
 export function Ideas() {
   const l = ideas.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null);
+  const [view, setV] = useState<IdeasView>(() => { const v = LS.get(K.ideasView); return v === 'board' || v === 'matrix' ? v : 'list' });
+  const pickView = (v: IdeasView) => { setV(v); if (v === 'list') LS.del(K.ideasView); else LS.set(K.ideasView, v) };
   const list = l?.ideas.filter(i => f === 'all' || i.status === f) ?? [];
   const n = (s: IdeaStatus) => l?.ideas.filter(i => i.status === s).length ?? 0;
   return <main className="main ideas" id="ideas">
     <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="help" />Ideas</h2><span className="grow"></span><SearchBox /></header>
     <div className="content pk-lobby su-page">
       <NewIdea />
-      <Segmented id="id-filter" aria-label="Show" attr="data-f" value={f} onPick={setF}
-        choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
-      {!l ? <div className="pk-wait" aria-busy="true" /> : list.length ? <ul className="su-list" id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} /></li>)}</ul>
-        : <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one.'}</p>}
+      <div className="id-bar">
+        <Segmented id="id-view" aria-label="View" attr="data-v" value={view} onPick={pickView}
+          choices={[{ v: 'list', label: 'List' }, { v: 'board', label: 'Now · next · later', tip: 'When each idea is meant for' }, { v: 'matrix', label: 'Value · effort', tip: 'Quick wins, big bets, fill-ins and time sinks' }]} />
+        <Segmented id="id-filter" aria-label="Show" attr="data-f" value={f} onPick={setF}
+          choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
+      </div>
+      {!l ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one.'}</p>
+        : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
+        : <ul className="su-list" id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} /></li>)}</ul>}
     </div>
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />
   </main>;
