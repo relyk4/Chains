@@ -107,7 +107,8 @@ export function pdate(v: unknown): string {
   const t = Date.parse(s); if (!isNaN(t)) { const d = new Date(t); return isoDay(Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)) }
   return '';
 }
-export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/done|closed|resolved|complete|released|finished|accepted/.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
+// Not started, Unstarted (Shortcut) and Stuck, Working on it (Monday, #391) before the words they contain.
+export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (/done|closed|resolved|complete|released|finished|accepted/.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
 
 export function guessMap(head: string[]): FieldMap {
   const lh = head.map(h => String(h).trim().toLowerCase()), m: FieldMap = {};

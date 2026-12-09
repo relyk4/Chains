@@ -234,6 +234,17 @@ a list you set.
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors").
+- CSV exports from Azure DevOps, Trello, Asana, Monday and Shortcut are
+  recognised by their columns and mapped for you (the preview says which):
+  - Azure DevOps: Epics become objectives and Features features, placed by
+    *Parent*; *Tags* are labels and the last part of *Iteration Path* the sprint.
+  - Trello: each card is a task, its list its status; label colours are dropped
+    and archived cards are done.
+  - Asana: *Section/Column* is the status, a completed task is done, *Blocked By*
+    links, and a subtask joins its parent's feature.
+  - Monday: *Status*, *Person*, *Tags*, and *Timeline* as start and due.
+  - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
+  A status whose name matches one of the plan's own statuses keeps it.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
   ones saved before it was renamed from Planner.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,

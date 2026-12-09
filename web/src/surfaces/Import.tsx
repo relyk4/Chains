@@ -5,7 +5,8 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
-import { buildImport, guessMap, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, readXlsx, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { fromTool } from '../model/importTools';
+import { buildImport, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, readXlsx, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { api, db } from '../state/api';
 import { loadPeople } from '../state/team';
@@ -17,7 +18,7 @@ import { Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { ImportPick, type Res } from './ImportPick';
 
-interface File_ { head: string[]; rows: Rows; name: string }
+interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: { name: string; say: string } | null }
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
 
@@ -53,7 +54,7 @@ async function restoreTeam(td: unknown): Promise<string> {
 function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (m: FieldMap) => void; dest: string; setDest: (s: string) => void }) {
   const title = usePlan().S.title, cur = useStore(s => s.cur), edit = useCanEdit();
   return <>
-    <p className="hint">{`${f.rows.length} rows in ${f.name}.${isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
+    <p className="hint">{`${f.rows.length} rows in ${f.name}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
     <div className="imt">{IFIELDS.map(([k, l, req]) => <Fragment key={k}>
       <label htmlFor={'im-' + k}>{l + (req ? ' *' : '')}</label>
       {/* Columns are positional: their headings may repeat or be blank, so a choice's value is its index. */}
@@ -134,7 +135,7 @@ function useGoes(nodes: readonly PNode[], res: readonly Res[] | null, C: Compute
 /** A file read: its mapping, the preview with its ticks, the summary and Import. Keyed by the file, so each file starts
  * with the guessed mapping and every row ticked. */
 function Loaded({ f }: { f: File_ }) {
-  const { S, C } = usePlan(), sel = useView().sel, base = f.name.replace(/\.[^.]+$/, ''), [m, setM] = useState<FieldMap>(() => guessMap(f.head));
+  const { S, C } = usePlan(), sel = useView().sel, base = f.name.replace(/\.[^.]+$/, ''), [m, setM] = useState<FieldMap>(() => f.m);
   const [sp, setSp] = useState<Spots>(() => initSpots(C, sel, base)), [under, setUnder] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [dest, setDest] = useState('new'), [T, setT] = useState<Ticks>(() => ({ on: new Set(f.rows.map((_, i) => i)), own: new Set() })), cur = dest === 'cur';
   const src = useSrc(f, m, sp, under, cur, C, S.fields);
@@ -191,7 +192,7 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   useEffect(() => { setDirty(!!f || typed) }, [f, typed, setDirty]);
   const show = (rows: Rows, name: string) => {
     if (rows.length < 2) { setMsg('That file has no data rows.'); return }
-    setF({ head: rows[0]!.map(h => String(h).trim()), rows: rows.slice(1), name }); setFn(n => n + 1);
+    setF({ ...fromTool(rows[0]!.map(h => String(h).trim()), rows.slice(1)), name }); setFn(n => n + 1);
   };
   const file = async (fl: File) => {
     setMsg('Reading ' + fl.name + '…');
@@ -207,7 +208,7 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   };
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>
-    <p>Works with Jira and Smartsheet exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
+    <p>Works with Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday and Shortcut exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
     <div className="btns"><input type="file" id="impf" accept=".csv,.tsv,.txt,.xlsx,.json" aria-label="Choose a CSV, Excel or plan file" onChange={e => { const fl = e.target.files?.[0]; if (fl) void file(fl) }} /><span id="impmsg" className="muted" role="status">{msg}</span></div>
     <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
     {f ? <Loaded key={fn} f={f} /> : <><div id="impmap"></div><Foot off /></>}
