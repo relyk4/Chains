@@ -6,6 +6,9 @@ import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
 import { offPath, routeModules } from "./modules";
+import { audit, routeAudit } from "./audit";
+import { forget, present, viewers } from "./presence";
+import { routeInbox, routeWatch } from "./inbox";
 import { routeFeed } from "./feed";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
@@ -16,6 +19,7 @@ import { routePulse } from "./pulse";
 import { routeIdeas } from "./ideas";
 import { routeTimeoff } from "./timeoff";
 import { routeSprints } from "./sprints";
+import { routeWorkload } from "./workload";
 import { routeObjectives } from "./objectives";
 import { routePis } from "./pis";
 import { routeSearch } from "./search";
@@ -24,7 +28,7 @@ import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
-import { planTeamArg, routePeople } from "./people";
+import { personById, planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
@@ -58,13 +62,18 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   // A module that is off answers as if it weren't there (#181).
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
-    ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me);
+    ?? routeSprints(method, p, q, b, con, me) ?? routeWorkload(method, p, q, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
     const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
-    return [rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, false, me)), 200];
+    const vis = rows.filter(r => planLevel(me, r) !== "none"), at = now(), shown = q.get("open");
+    // The poll names the plan its page shows (#418); presence only behind a sign-in and only on plans you can view.
+    if (me && CFG.user_header && shown && vis.some(r => r.id === shown)) present(shown, me, at);
+    // Viewers who lost access since they opened it drop out; people are looked up once per request.
+    const who = new Map<number, Person | null>(), person = (id: number) => { if (!who.has(id)) who.set(id, personById(con, id)); return who.get(id)! };
+    return [vis.map(r => { const v = me && CFG.user_header ? viewers(r.id, me, at, id => { const x = person(id); return !!x && planLevel(x, r) !== "none" }) : []; return { ...planRow(r, false, me), ...(v.length ? { viewers: v } : {}) } }), 200];
   }
   if (is("plans") && method === "POST") {
     let data = get(b, "data");
@@ -123,7 +132,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           return [{ rev: base, updated: r.updated, unchanged: true }, 200];
         }
         if (base !== r.rev && !truthy(get(b, "force"))) return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
-        const [nrev, ts, n] = savePlan(con, pid, data, user, note);
+        const [nrev, ts, n] = savePlan(con, pid, data, user, note, false, me);
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
       if (method === "PATCH") {
@@ -136,12 +145,14 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (Object.hasOwn(b, "archived")) {
           if (typeof b.archived !== "boolean") return err(400, "archived must be true or false");
           con.query("UPDATE plans SET archived=? WHERE id=?").run(b.archived ? 1 : 0, pid);
+          if (b.archived) forget(pid);
           logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, b.archived ? "Archived" : "Restored from archive", "", ""]);
         }
         if (t) {
           if (t.team !== r.team_id) {
             const old = r.team_id === null ? "" : (con.query("SELECT name FROM teams WHERE id=?").get(r.team_id) as { name: string } | null)?.name ?? "";
             con.query("UPDATE plans SET team_id=? WHERE id=?").run(t.team, pid);
+            audit(con, me ?? user, "plan_team", r.name, old, t.name, pid);
             logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Team", old, t.name]);
           }
         }
@@ -149,7 +160,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const data = name === null ? null : loads(r.data) as Dict;
         if (data && data.title !== name) {
           data.title = name;
-          savePlan(con, pid, data, user);
+          savePlan(con, pid, data, user, null, false, me);
         }
         return [planRow(planById(con, pid)!, false, me), 200];
       }
@@ -158,6 +169,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (no) return no;
         if (!r.archived) return err(400, "Archive a plan before deleting it");
         con.query("DELETE FROM plans WHERE id=?").run(pid);
+        audit(con, me ?? user, "plan_delete", r.name, "Archived", "Deleted", pid);
+        forget(pid);
         return [{ deleted: pid }, 200];
       }
     }
@@ -167,6 +180,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const a = accessArg(con, me, r, b);
         if (Array.isArray(a)) return a;
         con.query("UPDATE plans SET access=? WHERE id=?").run(a.access, pid);
+        audit(con, me, "plan_access", r.name, r.access === null ? "Open to everyone" : "Restricted", a.summary, pid);
         logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
@@ -177,6 +191,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (o.id !== r.creator_id) {
         con.query("UPDATE plans SET creator_id=? WHERE id=?").run(o.id, pid);
         logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Owner", o.old, o.name]);
+        audit(con, me ?? user, "plan_owner", r.name, o.old, o.name, pid);
       }
       const nr = planById(con, pid)!;
       // Handed away with nothing left: say only that, not the grants they can no longer see.
@@ -185,13 +200,16 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     }
     // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
     // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.
-    const comment = rest[0] === "comments" || (rest[0] === "items" && rest[2] === "comments");
+    // Watching (#384) is a viewer's too: it changes only your own inbox.
+    const comment = rest[0] === "comments" || (rest[0] === "items" && rest[2] === "comments") || rest[0] === "watch";
     if (method !== "GET" && !comment) {
       const no = need("edit");
       if (no) return no;
     }
     const rep = routeReports(method, rest, pid, b, con, me, user);
     if (rep) return rep;
+    const wt = routeWatch(method, rest, r, b, con, me);
+    if (wt) return wt;
     const cm = routeComments(method, rest, r, q, b, con, me);
     if (cm) return cm;
     const fl = routeFiles(method, rest, r, b, con, user);
@@ -210,7 +228,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
       }
       const note = head(strip((text(get(b, "note"), "Note") as string | null) || "Saved version"), 200) || "Saved version";
-      const [nrev, ts] = savePlan(con, pid, loads(r.data) as Dict, user, note, true);
+      const [nrev, ts] = savePlan(con, pid, loads(r.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts }, 200];
     }
     if (rest.length === 2 && rest[0] === "versions" && method === "GET") {
@@ -227,7 +245,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       const v = con.query("SELECT * FROM versions WHERE plan_id=? AND id=?").get(pid, vid) as { ts: number; data: string } | null;
       if (!v) return err(404, "Version not found");
       const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
-      const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true);
+      const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];
     }
     if (restIs("changes") && method === "GET") {

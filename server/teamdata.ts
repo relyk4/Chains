@@ -22,6 +22,7 @@ import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
 import { exportStandups, restoreStandups } from "./standup";
+import { audit } from "./audit";
 import { exportPulse, restorePulse } from "./pulse";
 import { exportIdeas, restoreIdeas } from "./ideas";
 import { hoursOk, rateOk } from "./timeoff";
@@ -375,7 +376,7 @@ function restoreRetroBoards(ctx: Restore): void {
 
 /** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be
  * placed (a bad date, OOO or a sprint overlapping a different one already here) are skipped and counted. */
-function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
+function restoreTeamData(con: Database, me: Person, td: Dict): Dict & { summary: string } {
   const ctx = newRestore(con, me, td);
   for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreObjectives, restoreVotes, restoreCapacity, restoreRetroBoards]) step(ctx);
   const { n, skipped, ts } = ctx;
@@ -394,7 +395,9 @@ export function routeTeamRestore(method: string, p: string[], b: Dict, con: Data
   if (me.role !== "admin") return err(403, "Only an admin can restore people, teams and calendar data");
   const td = b.team_data;
   if (!td || typeof td !== "object" || Array.isArray(td)) return err(400, "team_data must be the team_data from an export");
-  return [restoreTeamData(con, me, td as Dict), 200];
+  const out = restoreTeamData(con, me, td as Dict);
+  audit(con, me, "team_restore", "People, teams and calendar", "", out.summary);
+  return [out, 200];
 }
 
 /** An entry's days from a file (#207), as stored; undefined when they aren't valid for `start` to `end` (checked

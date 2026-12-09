@@ -1,20 +1,13 @@
 // Tasks whose owner is out (#200): which tasks of a plan to flag, from the server's GET /api/ooo/out. Pure, no DOM.
-import { outIn, taskSpan, type OutRun } from '../../../shared/ownerout';
+import { outIn, ownerOf, taskSpan, type OutRun } from '../../../shared/ownerout';
 import { dn, fr } from './core';
-import type { Item, Plan } from './types';
+import type { Plan } from './types';
 
 export interface OutPerson { id: number; name: string; login: string }
 /** GET /api/ooo/out: on, the admin's switch; the people the user may see; their runs of days out from today. */
 export interface OwnerOutData { on: boolean; today: string; sprint: { name: string; start: string; end: string } | null; people: OutPerson[]; out: OutRun[] }
 
 const NONE: ReadonlyMap<string, string> = new Map();
-
-/** The person a task's owner is: the one picked (ownerId), else one whose name or sign-in id is the owner text exactly. */
-export function ownerOf<P extends OutPerson>(it: Pick<Item, 'owner' | 'ownerId'>, people: readonly P[]): P | null {
-  const o = it.owner.trim();
-  return (it.ownerId !== undefined ? people.find(p => p.id === it.ownerId) : undefined)
-    ?? (o ? people.find(p => p.name === o || p.login.toLowerCase() === o.toLowerCase()) : undefined) ?? null;
-}
 
 /** Each flagged task's id with its tip ("Alex is out Dec 8–12"). Empty with no data, the admin's switch off, or the
  * plan's switch off. */

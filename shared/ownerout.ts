@@ -35,3 +35,10 @@ export function taskSpan(t: { status: string; startBy: string; startedOn: string
 
 /** The first of the runs that shares a day with from–to. */
 export const outIn = (runs: readonly OutRun[], from: string, to: string) => runs.find(r => r.start <= to && r.end >= from) ?? null;
+
+/** The person a task's owner is: the one picked (ownerId), else one whose name or sign-in id is the owner text exactly. */
+export function ownerOf<P extends { id: number; name: string; login: string }>(it: { owner: string; ownerId?: number }, people: readonly P[]): P | null {
+  const o = it.owner.trim();
+  return (it.ownerId !== undefined ? people.find(p => p.id === it.ownerId) : undefined)
+    ?? (o ? people.find(p => p.name === o || p.login.toLowerCase() === o.toLowerCase()) : undefined) ?? null;
+}

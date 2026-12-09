@@ -1,6 +1,7 @@
 // The main column: app bar, plan summary, sample note, toolbar (view tabs, Rows, Filter, View, Add, Undo, zoom,
 // Legend, full screen), filter summary and the four view panels. Ported from index.html's <main>, map.js renderStats,
 // views.js renderView, wiring.js renderFlt and the toolbar handlers in handlers.js.
+import { setWatch, watching } from '../state/inbox';
 import { kl } from '../state/platform';
 import { KEY, withKey } from '../state/shortcuts';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -47,6 +48,23 @@ export function AppBarStart() {
     <IconButton icon="menu" id="rail-tg" label="Show plans" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;
 }
+/** Who else has the plan open (#418): their initials, the first few, then how many more; names in the tip. */
+const EMPTY: { id: number; name: string }[] = [];
+const SHOW = 4;
+function Presence() {
+  const vs = useStore(s => s.plans.find(p => p.id === s.cur?.id)?.viewers ?? EMPTY);
+  if (!vs.length) return null;
+  const names = vs.map(v => v.name).join(', '), tip = `Also here now: ${names}`;
+  return <Tip tip={tip}><span className="pres" id="pres" role="img" aria-label={tip}>
+    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{v.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>)}
+    {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
+  </span></Tip>;
+}
+/** Watch the whole plan (#384), behind a sign-in. */
+function WatchPlan() {
+  const w = watching.use();
+  return w ? <Check id="watch-plan" checked={w.whole} onSelect={() => void setWatch(!w.whole)}>Watch this plan</Check> : null;
+}
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
   const manage = useStore(canManage), [acc, setAcc] = useState(false);
@@ -59,12 +77,14 @@ function AppBar() {
     <ViewOnlyBadge />
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
+    <Presence />
     <SearchBox />
     <SaveDot />
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
     <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
       <Item data-m="plan" onSelect={() => { openPlanSettings(); requestAnimationFrame(() => setTimeout(() => document.getElementById('c-ids')?.focus())) }}><Ico n="settings" />Plan settings</Item>
       {cur?.manage ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
+      <WatchPlan />
       <Item data-m="dup" onSelect={duplicatePlan}><Ico n="copy" />Duplicate plan</Item>
       <p className="fh" aria-hidden="true">Download</p>
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>

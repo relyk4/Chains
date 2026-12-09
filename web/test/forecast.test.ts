@@ -1,7 +1,7 @@
 // Release forecast (#412): remaining work per week from the change log, the pace over the last whole weeks, and the
 // projected finish.
 import { describe, expect, test } from 'bun:test';
-import { forecast, fcUnit } from '../src/model/forecast';
+import { forecast, burnUnit } from '../src/model/forecast';
 import type { LogRow } from '../src/model/history';
 import type { Item } from '../src/model/types';
 
@@ -29,6 +29,6 @@ describe('forecast', () => {
     expect(forecast(ids, items, rows, '2027-03-17', 'sp', utc).points.at(-1)).toEqual({ week: '2027-03-15', at: '2027-03-17', remaining: 5, done: 5 });
     expect(forecast(new Set(['a']), items, rows, '2027-03-17', 'count', utc).finish).toBe('2027-03-17');
     expect(forecast(new Set(['e']), items, rows, '2027-03-17', 'count', utc).finish).toBeNull();
-    expect([fcUnit([items[3]!]), fcUnit([items[4]!])]).toEqual(['sp', 'count']);
+    expect([burnUnit([items[3]!]), burnUnit([items[4]!])]).toEqual(['sp', 'count']);
   });
 });

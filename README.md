@@ -41,15 +41,15 @@ IT can also run it in Docker: see [Run it in Docker](docs/HOSTING.md#run-it-in-d
 
 ## A quick tour
 
-A plan has six views of the same data. Switch between them at the top.
+A plan has seven views of the same data. Switch between them at the top.
 
 - **Dependency map**: the main view. Work is laid out in *steps* (what can
   happen first, second, third) with arrows for what waits on what.
 - **Grid**: every item as a row, like a spreadsheet, to edit many at once.
 - **Gantt**: items as bars on a calendar, for the dates. *By owner* or *By team*
   puts the tasks in a swimlane per owner or team.
-- **Releases**: what ships in each release, and whether it is on track.
-- **Gantt**: items as bars on a calendar, for the dates.
+  *Suggest dates* proposes dates for open tasks from their estimates, owners
+  and dependencies.
 - **Releases**: what ships in each release, and whether it is on track. A
   release's page forecasts when it finishes at its recent pace.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole
@@ -72,6 +72,8 @@ these appear too:
 - **Capacity**: how many story points each person can take on in a sprint,
   once their time off is counted. *Story points* are the team's estimate of
   how big a task is.
+- **Workload**: each person's story points assigned in the team's plans, sprint by
+  sprint, against what they have available.
 - **Scrum poker**: the team estimates stories together, live; agreed points go
   straight onto the plan's tasks.
 - **Retrospectives**: a live board per team and sprint; actions become plan

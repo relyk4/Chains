@@ -330,7 +330,7 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   else it.sp = sp;
   const note = `Scrum poker: ${s.name}`;
   // "Mo via Scrum poker": the name the plan's other pages show in their update toast and History.
-  savePlan(con, r.id, data, head(`${user} via Scrum poker${how ? " " + how : ""}`, 200), how ? `${note} (${how})` : note);
+  savePlan(con, r.id, data, head(`${user} via Scrum poker${how ? " " + how : ""}`, 200), how ? `${note} (${how})` : note, false, me);
   return null;
 }
 
