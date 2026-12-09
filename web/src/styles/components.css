@@ -137,7 +137,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Chip: a small rounded label. Modifiers: .rel (a release or team on a map row), .dir (Upstream/Downstream/Needed on the
    selected chain; .fdn filled, .rpre dashed), .late (overdue, late start; .rk dashed for at risk, .bad red), .st (a
    release's status; .active, .released), .ok. Map chips scale with --z. .alert (summary problems) is styled with the summary. */
-.chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-full);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
+.chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-1);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
 .chip.rel{max-width:7em}
 .chip.dir{font-weight:var(--w-bold)}
 .chip.dir.fdn{background:var(--mark);color:var(--bg)}
@@ -151,7 +151,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .chip.ok{color:var(--ok);border-color:var(--ok)}
 
 /* Count badge (ui/controls.tsx Count): a pill after a label in place of "(3)"; .late for a count of problems. */
-.cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
+.cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-1);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
 .cnt.late{background:var(--late);color:var(--onfill)}
 /* inv: a coloured container's ink as the ground and its ground as the text; it sets --cnt-ink and --cnt-ground. */
 .cnt.inv{background:var(--cnt-ink,var(--accent));color:var(--cnt-ground,var(--bg))}
