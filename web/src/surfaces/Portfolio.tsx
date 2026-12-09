@@ -1,0 +1,127 @@
+// The Portfolio page (#379): the objectives, features and releases of the plans you pick, on one timeline, each with
+// its rollup progress and late flags. Read only: a row opens its item (or release) in its plan. The pick is a
+// per-browser saved set; the server leaves out any plan you can't view (#375).
+import { useEffect, useMemo, useState } from 'react';
+import { MON, today } from '../../../shared/dates';
+import { dn, fd, norm, pl } from '../model/core';
+import { portfolio, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
+import { openRel } from '../state/actions';
+import { api } from '../state/api';
+import { useStore } from '../state/hooks';
+import { go } from '../state/items';
+import { K, LS } from '../state/prefs';
+import { leaveSettings, useSettingsRoute } from '../state/route';
+import { openPlan, setView, store, toast } from '../state/store';
+import { CheckRow, LateFlag } from '../ui/controls';
+import { Ico } from '../ui/Icon';
+import { Pop } from '../ui/menus';
+import { Tip } from '../ui/Tip';
+import { AppBarStart } from './Main';
+
+function showPortfolio() {
+  setView({ portfolio: true, calendar: false, poker: false, retro: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+}
+
+/** The sidebar's Portfolio button. */
+export function PortfolioButton() {
+  const setOn = useSettingsRoute() !== null, on = useStore(s => s.v.portfolio && !(s.v.calendar || s.v.poker || s.v.retro || s.v.pio)) && !setOn;
+  return <Tip tip="Several plans on one timeline" side="right">
+    <button className={'rli rail-cal' + (on ? ' on' : '')} id="pf-btn" aria-current={on ? 'page' : undefined} onClick={() => { if (leaveSettings()) showPortfolio() }}>
+      <Ico n="gantt" /><span className="rln">Portfolio</span></button></Tip>;
+}
+
+function loadPick(): string[] | null {
+  try { const v: unknown = JSON.parse(LS.get(K.portfolio) ?? 'null'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null } catch { return null }
+}
+
+/** Open a row in its plan, leaving the Portfolio. */
+function openRow(plan: string, r: PfRow) {
+  const show = () => { if (r.kind === 'rel') openRel(r.id); else go(r.id) };
+  if (store.get().cur?.id === plan) { setView({ portfolio: false }); show(); return }
+  void openPlan(plan).then(ok => { if (ok) show() });
+}
+
+interface Got { key: string; P: PfData | null; err: string }
+
+export function Portfolio() {
+  const plans = useStore(s => s.plans), [pick, setPick] = useState(loadPick);
+  const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), key = ids.join(',');
+  const [got, setGot] = useState<Got>({ key: '', P: null, err: '' }), [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key)).then(r => {
+      if (live) setGot({ key, P: portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] })), err: '' });
+    }, (e: Error) => { if (live) { setGot({ key, P: null, err: e.message }); toast('Couldn\'t load the portfolio: ' + e.message) } });
+    return () => { live = false };
+  }, [key, tries]);
+  const mine = got.key === key ? got : null, P = mine?.P ?? null;
+  const toggle = (id: string, on: boolean) => {
+    const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
+    setPick(next); LS.set(K.portfolio, JSON.stringify(next));
+  };
+  const all = () => { setPick(null); LS.del(K.portfolio) };
+  return <main className="main pf-page" id="pf">
+    <header className="appbar">
+      <AppBarStart />
+      <h2 className="cal-ttl" id="pf-h"><Ico n="gantt" />Portfolio</h2>
+      <Pop id="pf-pick" label="Plans in the portfolio" trigger={<button className="btn sm" id="pf-pick-btn"><Ico n="filter" />{`Plans: ${pick === null ? 'all' : ids.length}`}<Ico n="chev-down" c="cv" /></button>}>
+        <div className="pf-picks">
+          <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={all}>Show every plan</button>
+          {plans.map(p => <CheckRow key={p.id} cls="fo" data-pf={p.id} checked={ids.includes(p.id)} onChange={(v: boolean) => toggle(p.id, v)} inner={<span>{p.name || 'Untitled plan'}</span>} />)}
+        </div>
+      </Pop>
+      <span className="grow"></span>
+    </header>
+    <div className="content pf-content">
+      {mine?.err ? <section className="pk-hero pio-empty"><h1>Couldn't load the portfolio</h1><p>{mine.err}</p><button className="btn pri" id="pf-retry" onClick={() => setTries(tries + 1)}><Ico n="reset" />Retry</button></section>
+        : !P ? <div className="pk-wait" aria-busy="true" />
+        : !P.plans.length ? <section className="pk-hero pio-empty" id="pf-empty"><h1>No plans picked</h1><p>Pick the plans to show with the Plans button above.</p></section>
+        : <Chart plans={P.plans} lo={P.lo} hi={P.hi} />}
+    </div>
+  </main>;
+}
+
+/** The month starts between lo and hi, as day numbers. */
+function months(lo: number, hi: number): number[] {
+  const d = new Date(lo * 864e5), out: number[] = [];
+  for (let y = d.getUTCFullYear(), m = d.getUTCMonth(); ; m++) { const n = Date.UTC(y, m, 1) / 864e5; if (n > hi) break; if (n >= lo) out.push(n) }
+  return out;
+}
+
+function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null; hi: number | null }) {
+  const t = dn(today())!, lo = Math.min(lo0 ?? t, t) - 7, hi = Math.max(hi0 ?? t, t) + 7, w = hi - lo + 1;
+  const x = (n: number) => `${((n - lo) / w) * 100}%`;
+  return <div className="pf-chart" id="pf-chart" role="table" aria-label="Portfolio timeline">
+    <div className="pf-row pf-axis" role="row"><span className="pf-name" role="columnheader">Plan and item</span>
+      <span className="pf-track" role="columnheader" aria-label="Timeline">
+        {months(lo, hi).map(m => <span key={m} className="pf-mo" style={{ left: x(m) }}>{MON[new Date(m * 864e5).getUTCMonth()]}</span>)}
+      </span></div>
+    {plans.map(p => <div key={p.id} className="pf-plan" role="rowgroup" data-pf-plan={p.id}>
+      <div className="pf-row pf-ph" role="row">
+        <span className="pf-name" role="rowheader"><b>{p.name}</b><Tip tip={`${p.done} of ${pl(p.total, 'task')} done`}><span className="pf-pct">{`${p.pct}%`}</span></Tip><LateFlag od={p.od} ls={p.ls} rk={p.rk} /></span>
+        <span className="pf-track" role="cell"><span className="pf-now" style={{ left: x(t) }} /></span>
+      </div>
+      {p.rows.length ? p.rows.map(r => <PfLine key={r.id} plan={p.id} r={r} x={x} now={x(t)} />)
+        : <div className="pf-row" role="row"><span className="pf-name muted" role="cell">No objectives or releases yet</span><span className="pf-track" role="cell" /></div>}
+    </div>)}
+  </div>;
+}
+
+function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) => string; now: string }) {
+  const what = r.kind === 'rel' ? 'Release' : r.kind === 'obj' ? 'Objective' : 'Feature';
+  const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : `${fd(r.a)} – ${fd(r.b)}`;
+  return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
+    <span className="pf-name" role="rowheader">
+      <button className="lnk pf-open" onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
+      <span className="pf-prog">{`${r.done}/${r.total}`}</span><LateFlag od={r.od} ls={r.ls} rk={r.rk} />
+    </span>
+    <span className="pf-track" role="cell">
+      <span className="pf-now" style={{ left: now }} />
+      {r.a !== null && r.b !== null ? <Tip tip={`${what} ${r.name}: ${when}, ${r.done} of ${pl(r.total, 'task')} done`}>
+        {r.kind === 'rel' ? <span className={'pf-mark' + (r.od || r.rk ? ' bad' : '')} style={{ left: x(r.a) }} />
+          : <span className={'pf-bar' + (r.od || r.ls ? ' bad' : r.rk ? ' rk' : '')} style={{ left: x(r.a), width: `calc(${x(r.b + 1)} - ${x(r.a)})` }}>
+            <i style={{ width: `${r.total ? (r.done / r.total) * 100 : 0}%` }} /></span>}
+      </Tip> : null}
+    </span>
+  </div>;
+}

@@ -74,6 +74,10 @@ describe("PlanAccessTest", () => {
       expect(JSON.stringify(seen).includes("Hush") || JSON.stringify(seen).includes("2031-01-15")).toBe(false);
       const sam = await as(SAM, "GET", `/api/plans/${mine.id}`);
       expect([sam.xrefs, sam.data.items[3].status, sam.data.items[3].due]).toEqual([{ x1: { state: "ok", plan_name: "Hush", name: "Task" } }, "committed", "2031-01-15"]);
+      // the Portfolio neither lists nor counts it, asked for by id or not (#379)
+      expect(await as(NIA, "GET", `/api/portfolio?plans=${pid}`)).toEqual({ plans: [] });
+      expect((await as(NIA, "GET", "/api/portfolio")).plans.some((x: Json) => x.id === pid)).toBe(false);
+      expect((await as(SAM, "GET", `/api/portfolio?plans=${pid}`)).plans.map((x: Json) => x.name)).toEqual(["Hush"]);
       expect((await as(NIA, "GET", "/api/export")).plans.some((x: Json) => x.id === pid)).toBe(false);
       expect((await as(ADA, "GET", "/api/export")).plans.some((x: Json) => x.id === pid)).toBe(true);
     },

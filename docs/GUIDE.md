@@ -305,6 +305,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   externals again.
 - Feature and objective status: worked out from their tasks.
 
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
+
 ## Objectives
 
 With the *Objectives* module on (Settings > Modules; it needs the Calendar),
