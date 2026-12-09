@@ -6,6 +6,7 @@ import { canChangeAccess, planLevel } from "./planaccess";
 import { xrefStrip } from "./xref";
 import { VIEW_KEYS } from "../shared/plan";
 import { clip, diff } from "./diff";
+import { notifySave } from "./inbox";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
 
 const scalar = (v: unknown) => v === null || v === undefined || typeof v === "string" || typeof v === "number";
@@ -102,7 +103,7 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
 interface VersionRow { id: number; user: string; note: string | null; created: number | null; ts: number }
 
 export function savePlan(con: Database, pid: string, data: Dict, user: string, note: string | null = null,
-  forceVersion = false): [number, number, number] {
+  forceVersion = false, by: Person | null = null): [number, number, number] {
   const r = planById(con, pid)!;
   const old = loads(r.data) as Dict;
   const nrev = r.rev + 1;
@@ -125,6 +126,10 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
     con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
       .run(pid, nrev, ts, user, note, changes.length, blob, ts);
   }
+  // Watchers and new owners hear of it (#384), in the same transaction.
+  const items = new Set([old, data].flatMap(d => (Array.isArray(d.items) ? d.items : []).filter(isDict).map(i => String(i.id))));
+  const ids = changes.map(c => String(c[0])).filter(id => items.has(id));
+  notifySave(con, { ...r, name }, ids, changes.some(c => !items.has(String(c[0]))), old, data, user, by?.id ?? null);
   return [nrev, ts, changes.length];
 }
 
