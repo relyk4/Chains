@@ -24,6 +24,7 @@ web/
       export.ts         exportText, csv, jiraCsv, csvQ, csvText
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)
+      importTools.ts    other tools' CSV exports (Azure DevOps, Trello, Asana, Monday, Shortcut) as column presets (#391)
       importPick.ts     Import's preview: the file's rows as a tree of the items they make, and the tick rules
       sync.ts           Live sync's pull apply and gone list (sync.js syncApply)
       velocity.ts       the velocity section's numbers from sprint totals: last-3 average, the chart's scale
