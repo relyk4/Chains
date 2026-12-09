@@ -42,20 +42,29 @@ const sees = (me: Person, team: number | null) => team === null || canSee(me, { 
 /** Who may change or delete an idea: who added it, the PM of its team, or an admin. */
 const mayEdit = (me: Person, r: Row) => r.created_by === me.id || (r.team_id === null ? me.role === "admin" : can(me, "team", { team_id: r.team_id }));
 
-function promotedJson(con: Database, ref: Promoted | null, me: Person): Dict | null {
-  if (!ref) return null;
-  // A plan `me` can't view (#375): only that the idea went into a plan.
-  if (needPlan(con, me, ref.plan, "view")) return { plan: ref.plan, plan_name: null, item: ref.item, type: ref.type, gone: false };
-  const r = planById(con, ref.plan);
-  const it = r ? (get(loads(r.data), "items", []) as Dict[]).find(x => isDict(x) && x.id === ref.item) : undefined;
-  return { plan: ref.plan, plan_name: r?.name ?? ref.plan_name, item: ref.item, type: ref.type, gone: !it };
+/** Each plan one request reads, once: null when `me` can't view it (#375), else its name and item ids. */
+type PlanCache = Map<string, { name: string; items: Set<unknown> } | null | undefined>;
+function planOf(con: Database, me: Person, pid: string, cache: PlanCache) {
+  if (!cache.has(pid)) {
+    const r = needPlan(con, me, pid, "view") ? null : planById(con, pid);
+    cache.set(pid, r ? { name: r.name, items: new Set((get(loads(r.data), "items", []) as Dict[]).filter(isDict).map(x => x.id)) } : null);
+  }
+  return cache.get(pid);
 }
 
-function json(con: Database, r: Row, me: Person): Dict {
+function promotedJson(con: Database, ref: Promoted | null, me: Person, cache: PlanCache): Dict | null {
+  if (!ref) return null;
+  const p = planOf(con, me, ref.plan, cache);
+  // A plan `me` can't view: only that the idea went into a plan, nothing of which.
+  if (!p) return { plan: null, plan_name: null, item: ref.item, type: ref.type, gone: false };
+  return { plan: ref.plan, plan_name: p.name, item: ref.item, type: ref.type, gone: !p.items.has(ref.item) };
+}
+
+function json(con: Database, r: Row, me: Person, cache: PlanCache = new Map()): Dict {
   const d = loads(r.data) as Data;
   return { id: r.id, team_id: r.team_id, team: teamName(con, r.team_id), title: r.title, description: d.description, asked_by: d.asked_by, by_name: d.by_name,
     created: r.created, updated: r.updated, status: r.status, votes: d.votes.length, voted: d.votes.includes(me.id), can_edit: mayEdit(me, r),
-    promoted: promotedJson(con, d.promoted, me) };
+    promoted: promotedJson(con, d.promoted, me, cache) };
 }
 
 function listJson(con: Database, me: Person, team: string | undefined): Dict {
@@ -65,7 +74,7 @@ function listJson(con: Database, me: Person, team: string | undefined): Dict {
   else if (team) { where.push("team_id=?"); args.push(Number(team)) }
   const rows = con.query(`SELECT * FROM ideas WHERE ${where.join(" AND ")} ORDER BY created DESC LIMIT ?`).all(...args, IDEAS_MAX) as Row[];
   // Most votes first, then newest.
-  const ideas = rows.map(r => json(con, r, me)).sort((a, b) => (b.votes as number) - (a.votes as number));
+  const cache: PlanCache = new Map(), ideas = rows.map(r => json(con, r, me, cache)).sort((a, b) => (b.votes as number) - (a.votes as number));
   return { rev: rev(), statuses: STATUSES, ideas };
 }
 
@@ -104,7 +113,7 @@ function edit(con: Database, me: Person, r: Row, d: Data, b: Dict, t: number): R
 /** POST /api/ideas/<id>/promote {plan, type, parent}: a task under the feature `parent`, or a feature under the
  * objective `parent`, named after the idea. */
 function promote(con: Database, me: Person, user: string, r: Row, d: Data, b: Dict, t: number): Reply {
-  if (d.promoted && promotedJson(con, d.promoted, me)?.gone === false) return err(409, "That idea is already in a plan");
+  if (d.promoted && promotedJson(con, d.promoted, me, new Map())?.gone === false) return err(409, "That idea is already in a plan");
   const type = b.type === "feat" ? "feat" : b.type === "task" ? "task" : null;
   if (!type) return err(400, "type must be task or feat");
   const pid = typeof b.plan === "string" ? b.plan : "";

@@ -82,7 +82,7 @@ function IdeaCard({ i, onPromote }: { i: Idea; onPromote: () => void }) {
     {i.description ? <p className="su-p">{i.description}</p> : null}
     <p className="pk-sm">{`Asked by ${i.asked_by || i.by_name} · added by ${i.by_name}, ${when(i.created)} · ${i.team ?? 'Anyone signed in'}`}</p>
     <div className="btns">
-      {pr ? (pr.plan_name ? <button className="btn sm" data-promoted={i.id} onClick={() => void openPlan(pr.plan).then(ok => { if (ok) go(pr.item) })}>
+      {pr ? (pr.plan && pr.plan_name ? <button className="btn sm" data-promoted={i.id} onClick={() => { if (pr.plan) void openPlan(pr.plan).then(ok => { if (ok) go(pr.item) }) }}>
         <Ico n="link" />{`${pr.type === 'task' ? 'Task' : 'Feature'} in ${pr.plan_name}`}</button> : <span className="chip" data-promoted={i.id}>In a plan</span>)
         : <button className="btn sm" data-promote={i.id} onClick={onPromote}><Ico n="upload" />Promote to plan</button>}
       {i.can_edit ? <button className="btn sm" data-del={i.id} onClick={() => void deleteIdea(i.id)}><Ico n="trash" />Delete</button> : null}

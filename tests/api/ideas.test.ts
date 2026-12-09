@@ -54,7 +54,7 @@ describe("IdeasTest", () => {
       // Sam can view the plan, so sees where it went; after Sam loses access only that it went somewhere.
       expect((await as(SAM, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === iid).promoted.plan_name).toBe("Ideas plan");
       await as(MO, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [] });
-      expect((await as(SAM, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === iid).promoted).toEqual({ plan: pid, plan_name: null, item: i.promoted.item, type: "feat", gone: false });
+      expect((await as(SAM, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === iid).promoted).toEqual({ plan: null, plan_name: null, item: i.promoted.item, type: "feat", gone: false });
     },
 
     async test_5_delete_and_module_off() {

@@ -2,13 +2,13 @@
 // Ideas is shown the page asks GET /api/ideas?rev=N every few seconds and gets the list only when an idea changed.
 import { api } from './api';
 import { cell } from './cell';
-import { flush, setView, store, toast } from './store';
+import { flush, openPlan, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
 export type IdeaStatus = 'new' | 'considering' | 'planned' | 'declined';
 export const STATUS_LABEL: Record<IdeaStatus, string> = { new: 'New', considering: 'Considering', planned: 'Planned', declined: 'Declined' };
-/** Where a promoted idea went: plan_name null for a plan you can't view; gone when its item was deleted since. */
-export interface Promoted { plan: string; plan_name: string | null; item: string; type: 'task' | 'feat'; gone: boolean }
+/** Where a promoted idea went: plan and plan_name null for a plan you can't view; gone when its item was deleted since. */
+export interface Promoted { plan: string | null; plan_name: string | null; item: string; type: 'task' | 'feat'; gone: boolean }
 export interface Idea { id: string; team_id: number | null; team: string | null; title: string; description: string; asked_by: string; by_name: string; created: number; updated: number;
   status: IdeaStatus; votes: number; voted: boolean; can_edit: boolean; promoted: Promoted | null }
 interface List { rev: number; ideas: Idea[] }
@@ -49,9 +49,13 @@ export const deleteIdea = (id: string) => act('DELETE', one(id), {}, 'delete the
 /** Make the idea a task (under a feature) or a feature (under an objective) in the plan. */
 export async function promoteIdea(id: string, b: { plan: string; type: 'task' | 'feat'; parent: string }, planName: string): Promise<boolean> {
   // Your unsaved edits to that plan go first, so the server's save doesn't conflict with them.
-  if (store.get().cur?.id === b.plan) await flush();
+  const open = store.get().cur?.id === b.plan;
+  if (open) await flush();
   const ok = await act('POST', one(id) + '/promote', b, 'promote the idea');
-  if (ok) toast(`${b.type === 'task' ? 'Task' : 'Feature'} added to ${planName}.`);
+  if (!ok) return false;
+  // The server saved the plan: the copy open here reloads at once (its Undo starts over) and Ideas stays shown.
+  if (open && await openPlan(b.plan)) showIdeas();
+  toast(`${b.type === 'task' ? 'Task' : 'Feature'} added to ${planName}.${open ? ' The plan was reloaded, so Undo starts over.' : ''}`);
   return ok;
 }
 
