@@ -222,16 +222,16 @@
 .pt-q{flex:0 1 var(--w-pop);min-width:var(--w-field-sm)}
 .pt-q input{width:100%}
 .pt-grp-by{display:inline-flex;white-space:nowrap;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-sm)}
-/* Filter chips: quiet pills the height of the toolbar's fields; a picked one takes the soft accent and an ×. */
+/* Filter chips: quiet rounded squares the height of the toolbar's fields; a picked one takes the soft accent and an ×. */
 .pt-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.pt-chip{display:inline-flex;align-items:center;min-height:var(--ctl-sm);border:1px solid var(--hair);border-radius:var(--r-full);background:var(--bg);color:var(--ink);font-size:var(--t-sm);transition:background var(--dur),border-color var(--dur)}
+.pt-chip{display:inline-flex;align-items:center;min-height:var(--ctl-sm);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-sm);transition:background var(--dur),border-color var(--dur)}
 .pt-chip:hover{border-color:var(--edge)}
 .pt-chip .ico{color:var(--mute)}
 .pt-chip.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .pt-chip.on .ico{color:inherit}
-.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);border:0;border-radius:var(--r-full);background:none;color:inherit;font:inherit;font-weight:var(--w-medium);cursor:pointer}
+.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);border:0;border-radius:var(--r-2);background:none;color:inherit;font:inherit;font-weight:var(--w-medium);cursor:pointer}
 .pt-chip.on .pt-chip-b{padding-right:var(--s1)}
-.pt-chip .pt-chip-x{width:var(--ctl-xs);min-height:var(--ctl-xs);height:var(--ctl-xs);margin-right:var(--s1);border-radius:var(--r-full);color:inherit}
+.pt-chip .pt-chip-x{width:var(--ctl-xs);min-height:var(--ctl-xs);height:var(--ctl-xs);margin-right:var(--s1);border-radius:var(--r-1);color:inherit}
 .pt-tbl{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:var(--r-2);font-size:var(--t-sm)}
 .pt-tbl th{padding:var(--s2) var(--s3);background:var(--chrome);color:var(--mute);font-weight:var(--w-medium);text-align:left;white-space:nowrap}
 .pt-tbl thead th:first-child{border-top-left-radius:var(--r-2)}
