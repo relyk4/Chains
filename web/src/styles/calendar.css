@@ -158,9 +158,9 @@
 .cap-t thead th{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .cap-t tfoot th,.cap-t tfoot td{border-bottom:0;font-weight:var(--w-bold)}
 .cap-t .cap-who{position:sticky;left:0;z-index:1;width:var(--cal-who);background:var(--bg);text-align:left;font-weight:var(--w-medium);border-right:1px solid var(--hair)}
-.wl-t td{min-width:7em}
+.wl-t td{min-width:var(--wl-cell)}
 .wl-n{display:block}
-.wl-bar{display:block;height:4px;margin-top:2px;border-radius:var(--r-full);background:var(--line);overflow:hidden}
+.wl-bar{display:block;height:var(--wl-bar-h);margin-top:var(--s1);border-radius:var(--r-full);background:var(--line);overflow:hidden}
 .wl-bar i{display:block;height:100%;background:var(--vel-done)}
 .wl-over{color:var(--late)}
 .wl-over .wl-bar i{background:var(--late)}

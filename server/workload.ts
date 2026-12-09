@@ -1,11 +1,12 @@
 // Workload per person (#411): for a team's sprints from the running one on, each person's available SP (the capacity
 // table's rule, OOO included, #105/#106) next to the story points and tasks assigned to them in the team's plans. A
 // task counts for a person in a sprint when its sprint field names the sprint and its owner is them (the person picked
-// in the editor, #200, else the same name). Only plans the asker may view count (per-plan access, #375); archived
+// in the editor, #200, else their exact name or sign-in id: shared/ownerout.ts ownerOf). Only plans the asker may view count (per-plan access, #375); archived
 // plans don't. Read only: it changes nothing.
 import type { Database } from "bun:sqlite";
 import { today } from "../shared/dates";
 import { canSee, type Person } from "./access";
+import { ownerOf } from "../shared/ownerout";
 import { loads, type Dict } from "./compat";
 import { CFG } from "./config";
 import { planLevel } from "./planaccess";
@@ -18,7 +19,6 @@ export const WORKLOAD_SPRINTS = 6;
 
 interface Cell { available_sp: number | null; planned_sp: number | null; assigned_sp: number; tasks: number; done: number }
 const blank = (): Cell => ({ available_sp: null, planned_sp: null, assigned_sp: 0, tasks: 0, done: 0 });
-const key = (s: string) => s.trim().toLowerCase();
 
 /** The team's tasks in the sprints named, from every plan of the team `me` may view: [owner id or null, owner name,
  * sprint, SP, done]. */
@@ -64,11 +64,12 @@ export function routeWorkload(method: string, p: string[], q: Map<string, string
       cell.available_sp = c.available_sp;
     }
   });
-  const byName = new Map([...people.values()].map(r => [key(r.name), r]));
+  const login = new Map((con.query("SELECT id, login FROM people").all() as { id: number; login: string }[]).map(x => [x.id, x.login]));
+  const who = [...people.values()].map(r => ({ id: r.person_id, name: r.name, login: login.get(r.person_id) ?? "" }));
   const { plans, tasks } = teamTasks(con, me, team, new Set(col.keys()));
   const unassigned = sprints.map(blank);
   for (const [oid, owner, sprint, sp, done] of tasks) {
-    const i = col.get(sprint)!, r = (oid !== null ? people.get(oid) : undefined) ?? (owner ? byName.get(key(owner)) : undefined);
+    const p = ownerOf(oid === null ? { owner } : { owner, ownerId: oid }, who), i = col.get(sprint)!, r = p && people.get(p.id);
     const cell = r ? r.sprints[i]! : unassigned[i]!;
     cell.assigned_sp += sp;
     cell.tasks++;

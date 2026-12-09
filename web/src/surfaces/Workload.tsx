@@ -7,7 +7,6 @@ import { round1 } from '../model/velocity';
 import { api } from '../state/api';
 import { calPick } from '../state/ooo';
 import { sprints } from '../state/sprints';
-import { toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { dayRange } from './Ooo';
 
@@ -20,15 +19,15 @@ interface Load {
 }
 
 /** The team's workload, asked again whenever the sprints change (their SP or OOO moved; the change counter, #135). */
-function useLoad(): Load | null {
+function useLoad(): Load | string | null {
   const team = calPick.use().team, list = sprints.use();
-  const [got, setGot] = useState<{ key: string; load: Load } | null>(null), key = `${team ?? ''}:${list?.team_id ?? ''}`;
+  const [got, setGot] = useState<{ key: string; load: Load | string } | null>(null), key = `${team ?? ''}:${list?.team_id ?? ''}`;
   useEffect(() => {
     if (!list) return;
     let live = true;
     api<Load>('GET', '/api/workload' + (team === undefined || team === null ? '' : '?team=' + team))
       .then(load => { if (live) setGot({ key, load }) })
-      .catch((e: Error) => { if (live) toast('Couldn\'t load the workload: ' + e.message) });
+      .catch((e: Error) => { if (live) setGot({ key, load: 'Couldn\'t load the workload: ' + e.message }) });
     return () => { live = false };
   }, [key, team, list]);
   return got?.key === key ? got.load : null;
@@ -37,6 +36,7 @@ function useLoad(): Load | null {
 export function Workload() {
   const w = useLoad();
   if (!w) return <p className="muted">Loading the workload…</p>;
+  if (typeof w === 'string') return <p className="ferr" id="wl-err" role="alert">{w}</p>;
   if (w.team_id === null) return <p className="hint">You are not on a team yet, so there is no workload to show.</p>;
   if (!w.sprints.length) return <p className="hint" id="wl-none">The team has no sprints from today on. Add them on the Capacity tab.</p>;
   return <section className="wl" aria-label="Workload">
@@ -48,7 +48,7 @@ export function Workload() {
           <th scope="row" className="cap-who">{p.name}</th>
           {p.sprints.map((c, i) => <WlCell key={w.sprints[i]!.id} c={c} sprint={w.sprints[i]!.title} />)}
         </tr>)}
-        <tr className="wl-un"><th scope="row" className="cap-who">No owner</th>
+        <tr className="wl-un"><th scope="row" className="cap-who">No matching owner</th>
           {w.unassigned.map((c, i) => <td key={w.sprints[i]!.id} data-l={w.sprints[i]!.title}>{c.tasks ? `${round1(c.assigned_sp)} SP · ${pl(c.tasks, 'task')}` : '–'}</td>)}</tr>
       </tbody>
     </table></div>

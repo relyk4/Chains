@@ -17,7 +17,7 @@ describe("WorkloadTest", () => {
       const mo = (await as(MO, "GET", "/api/me")).person.id;
       const items = [
         { id: "a", type: "task", name: "A", sprint, sp: 3, owner: "Someone else", ownerId: mo },
-        { id: "b", type: "task", name: "B", sprint, sp: 2, owner: "mo member", status: "done" },
+        { id: "b", type: "task", name: "B", sprint, sp: 2, owner: "MO@DEMO.EXAMPLE", status: "done" },
         { id: "c", type: "task", name: "C", sprint, sp: 5 },
         { id: "d", type: "task", name: "D", sprint: "Not a sprint", sp: 8, ownerId: mo },
       ];
@@ -27,7 +27,7 @@ describe("WorkloadTest", () => {
       expect(w.sprints.map((s: Json) => s.name)).toEqual(running.slice(0, 6).map((s: Json) => s.name));
       expect(w.plans).toBeGreaterThanOrEqual(1);
       const row = w.people.find((p: Json) => p.person_id === mo), cap = (await as(PAT, "GET", `/api/capacity?sprint=${running[0].id}`)).rows.find((r: Json) => r.person_id === mo);
-      // by person id, then by name (any case); a task without an owner is unassigned
+      // by person id, then by sign-in id (any case); a task without an owner is unassigned
       expect(row.sprints[0]).toEqual({ available_sp: cap.available_sp, planned_sp: cap.planned_sp, assigned_sp: 5, tasks: 2, done: 1 });
       expect(w.unassigned[0]).toEqual({ assigned_sp: 5, tasks: 1, done: 0 });
     },
@@ -40,7 +40,6 @@ describe("WorkloadTest", () => {
       const other = (await as(ADA, "POST", "/api/teams", { name: "Workload elsewhere" })).id;
       const [c, r] = await call(MO, "GET", `/api/workload?team=${other}`);
       expect([c, r.error]).toEqual([403, "You can only see your own team's workload"]);
-      expect(sprint).not.toBe("");
     },
   }, test);
 });
