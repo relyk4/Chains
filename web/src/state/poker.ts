@@ -2,7 +2,6 @@
 // Live (decision 92): in a session the page asks GET /api/poker/<id>?rev=N every second and gets the session only
 // when it changed; the sessions list (and the sidebar's "N live" badge) is asked every few seconds while poker is
 // shown and on the plans' timer otherwise. Nothing polls while the tab is hidden.
-import type { DeckId } from '../model/poker';
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { POLL_MS, setView, store, toast } from './store';
@@ -14,13 +13,13 @@ export interface Story { id: string; title: string; key: string; desc: string; s
 export interface Seat { id: number; name: string; watching: boolean; voted: boolean; me: boolean; card?: string }
 /** Session options (decision 96): timer in seconds (0 off), auto_point off, same (unanimous) or near (one card apart). */
 /** size_points (#402): T-shirt sizes count as story points. */
-export interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: 'off' | 'same' | 'near'; size_points: boolean }
+export interface Options { timer: number; auto_reveal: boolean; deck: string; auto_point: 'off' | 'same' | 'near'; size_points: boolean }
 /** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
  * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored; deck_sp: each
  * card's story points, null for one that carries none. */
 export interface Session {
   id: string; name: string; rev: number; here: number; revealed: boolean; current: string | null; started_ago: number; ends_in: number | null;
-  options: Options; deck: string[]; deck_sp: (number | null)[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
+  options: Options; deck: string[]; deck_name: string; deck_sp: (number | null)[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
 }
 /** An ended session in the archive (decision 98): created and ended are Unix seconds; points sums the agreed ones. */
 export interface ArchivedSummary { id: string; name: string; created: number; ended: number; stories: number; done: number; points: number }
@@ -164,3 +163,24 @@ addEventListener('hashchange', () => queueMicrotask(() => {
   if (!on()) { invite = id; opened = false; return }
   void (pokerSession.get() ? leaveSession() : Promise.resolve()).then(() => joinSession(id));
 }));
+
+/** A team's own deck (#403): its cards in order and the points each stands for (null: none). */
+export interface TeamDeck { id: string; name: string; cards: string[]; sp: (number | null)[]; team_id: number | null; team: string | null }
+/** The team decks you can see, loaded when the session options or the decks dialog open. */
+export const pokerDecks = cell<TeamDeck[] | null>(null);
+export async function loadDecks() {
+  try { pokerDecks.set((await api<{ decks: TeamDeck[] }>('GET', '/api/poker/decks')).decks) } catch (e) { toast('Couldn\'t load the team decks: ' + (e as Error).message) }
+}
+/** Add a deck (id null) or change one; true when it saved. */
+export async function saveDeck(id: string | null, d: { name: string; cards: string[]; sp: (number | null)[] }) {
+  try {
+    await api(id ? 'PUT' : 'POST', '/api/poker/decks' + (id ? '/' + encodeURIComponent(id) : ''), d);
+    toast(id ? `Deck "${d.name}" saved.` : `Deck "${d.name}" added. Pick it under Deck.`);
+    await loadDecks();
+    return true;
+  } catch (e) { toast('Couldn\'t save the deck: ' + (e as Error).message); return false }
+}
+export async function deleteDeck(d: TeamDeck) {
+  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}); toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`); await loadDecks() }
+  catch (e) { toast('Couldn\'t delete the deck: ' + (e as Error).message) }
+}

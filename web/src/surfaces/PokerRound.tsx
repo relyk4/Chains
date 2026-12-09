@@ -167,7 +167,7 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
     </> : <p className="hint">No number cards played. Pick an estimate or vote again.</p>}
     <div className="pk-final">
       <span id="pk-final-l">Final estimate</span>
-      <Segmented className="solid" choices={opts.map(c => ({ v: c, label: own && !/^\d/.test(c) ? `${c} · ${spText(pts(c)!)}` : cardText(c) }))} value={pick} onPick={setPick} attr="data-final" aria-labelledby="pk-final-l" />
+      <Segmented className="solid" choices={opts.map(c => ({ v: c, label: own && pts(c) !== Number(c) ? `${c} · ${spText(pts(c)!)}` : cardText(c) }))} value={pick} onPick={setPick} attr="data-final" aria-labelledby="pk-final-l" />
       <Tip tip="Save and go to the next story (Enter)"><button className="btn pri" id="pk-save" aria-describedby="pk-where" aria-keyshortcuts="Enter" onClick={save}><Ico n="check" />{`Save ${spText(sp)} SP and next story`}</button></Tip>
       <Tip tip="Vote again (V)"><button className="btn" id="pk-revote" aria-keyshortcuts="V" onClick={() => void revote()}><Ico n="reset" />Vote again</button></Tip>
     </div>
