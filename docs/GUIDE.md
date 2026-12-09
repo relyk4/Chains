@@ -15,6 +15,10 @@ Jira. The [README](../README.md) has the short tour.
   manage it. The same dialog shows the owner; the owner or an admin can
   *Transfer…* it to someone else. The old owner keeps only what their role or a
   grant gives them, so on a restricted plan they may lose access.
+- **Who else is here** (behind a sign-in): the initials of anyone else who
+  has the plan open show at the top, next to Search; hover for their names.
+  They update with the page's regular check, every 10 seconds or so, and someone
+  drops off about half a minute after closing it.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
