@@ -19,6 +19,7 @@ import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
 import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
 import { fieldMapOf } from "./fieldmap";
 import { calAdminPublic, putCalAdmin, routeCalendar } from "./calendar";
+import { hookPublic, putHook, testHook } from "./webhook";
 
 const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
@@ -39,7 +40,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
     const st = adminState();
     // admin_from says where whoever runs the server set the token, so a wrong one can be checked there.
     return [{ enabled: CFG.integrations, admin: !!CFG.admin_token, admin_ok: st === "ok", admin_locked: st === "locked",
-      admin_from: CFG.admin_from, items, ...(CFG.integrations ? { calendar: tx(calAdminPublic) } : {}) }, 200];
+      admin_from: CFG.admin_from, items, ...(CFG.integrations ? { calendar: tx(calAdminPublic), webhook: tx(hookPublic) } : {}) }, 200];
   }
   if (!CFG.integrations) return err(403, "Integrations are off on this server. Start it with --integrations to turn them on.");
   if (p[0] === "integrations") {
@@ -53,6 +54,15 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
       }
       if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
       return [tx(con => { const out = putCalAdmin(con, b); audit(con, me ?? user, "integration", "Calendar sync", "", "Settings saved"); return out }), 200];
+    }
+    // Chat and webhook posts (#415): the admin's address and switch, and a test message.
+    if (p[1] === "webhook" && (p.length === 2 && method === "PUT" || p.length === 3 && p[2] === "test" && method === "POST")) {
+      const st = adminState();
+      if (st === "locked") {
+        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
+      }
+      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      return p.length === 2 ? [tx(con => putHook(con, b)), 200] : [await testHook(), 200];
     }
     const prov = p.length > 1 ? INT_KINDS.get(p[1]!) : undefined;
     if (!prov || p.length > 3) return err(404, "Unknown integration");

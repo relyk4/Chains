@@ -407,6 +407,16 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   entries, or an owner or group on its own to allow everything under it
   (`acme` allows `acme/shop` and `acme/tools/cli`, not `acme-labs/x`). Paths
   with `.` or `..` segments or `?`, `#` or `%` are refused.
+- **Chat and webhooks** (#415): paste a Slack or Microsoft Teams incoming
+  webhook address, or any address that takes a JSON POST, and turn the card on.
+  After each save of a plan open to everyone, the server posts who changed it
+  and up to 10 of the changes, at most once a minute per plan (later changes
+  wait and go in the next post). Restricted plans are never posted. The body is
+  `{text, event: "plan_changed", plan: {id, name}, by, changes, more}`; Slack
+  and Teams show `text`. *Send a test message* checks the address. The address
+  is a secret kept in `secrets.json`; the page only shows its host, and errors
+  name only the host. A post waits at most 15 seconds and reads at most 8 KB of
+  reply; a failed post never fails the save.
 
 **Who can change it.** There are no logins, so integrations require an admin
 token of at least 16 characters: `--integrations` without one (from
