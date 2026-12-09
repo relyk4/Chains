@@ -103,6 +103,16 @@ describe("AccountsTest", () => {
     // An unknown name answers like a wrong password.
     expect((await call(srv.port, "POST", "/api/auth/login", { login: "nobody", password: "whatever1" }))[0]).toBe(401);
   });
+
+  test("per-plan access works for password sign-ins: a restricted plan is hidden from others", async () => {
+    await call(srv.port, "POST", "/api/people", { login: "cy@agency.mil", password: "temporary3" }, admin);
+    const [, , cy] = await call(srv.port, "POST", "/api/auth/login", { login: "cy@agency.mil", password: "temporary3" });
+    await call(srv.port, "POST", "/api/auth/password", { current: "", password: "cys own pass" }, cy);
+    const [, pl] = await call(srv.port, "POST", "/api/plans", { name: "Secret", data: {} }, admin);
+    expect((await call(srv.port, "GET", `/api/plans/${pl.id}`, undefined, cy))[0]).toBe(200);
+    expect((await call(srv.port, "PUT", `/api/plans/${pl.id}/access`, { restricted: true, grants: [] }, admin))[0]).toBe(200);
+    expect((await call(srv.port, "GET", `/api/plans/${pl.id}`, undefined, cy))[0]).toBe(404);
+  });
 });
 
 describe("AccountsProxyTest", () => {
