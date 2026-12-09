@@ -247,6 +247,8 @@
 .burn-scope{stroke:var(--vel-planned)}
 .burn-done{stroke:var(--vel-done)}
 .burn-add{fill:var(--late);stroke:var(--bg)}
+.relfc-due{stroke:var(--late);stroke-dasharray:2 3}
+.relfc-fin{fill:var(--vel-avail);stroke:var(--bg)}
 
 /* Floating holidays (#149): the balance under the name. */
 .ooo-g tbody .ooo-who{line-height:1.25}

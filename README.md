@@ -49,6 +49,9 @@ A plan has six views of the same data. Switch between them at the top.
 - **Gantt**: items as bars on a calendar, for the dates. *By owner* or *By team*
   puts the tasks in a swimlane per owner or team.
 - **Releases**: what ships in each release, and whether it is on track.
+- **Gantt**: items as bars on a calendar, for the dates.
+- **Releases**: what ships in each release, and whether it is on track. A
+  release's page forecasts when it finishes at its recent pace.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole
   plan; drag a card to change its status.
 - **Backlog**: the unfinished tasks as one ranked list, a section per upcoming
