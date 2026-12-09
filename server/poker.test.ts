@@ -1,8 +1,8 @@
-import type { Database } from "bun:sqlite";
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import type { Person } from "./access";
 import type { Dict } from "./compat";
-import { clock, consensus, DECKS, deckSp, routePoker, sessions } from "./poker";
+import { clock, consensus, DECKS, deckSp, loadPokerArchive, POKER_SCHEMA, routePoker, sessions } from "./poker";
 
 const person = (id: number, name: string): Person => ({ id, login: name.toLowerCase(), name, proxy_name: "", team_id: null, role: "member", ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, last_seen: null, groups: null });
 // Typed and pasted stories never touch the database.
@@ -82,4 +82,60 @@ test("near on a team deck means next to each other in points, not in the deck's 
   expect(consensus(["3", "Day"], deck, "near", sp)).toBe(5);
   expect(consensus(["3", "8"], deck, "near", sp)).toBeNull();
   expect(consensus(["Day", "Day"], deck, "same", [8, 1, 3, null])).toBeNull();
+});
+
+test("a round left open reveals at its time, not when everyone here has voted, and is kept until then (#404)", () => {
+  const db = new Database(":memory:");
+  db.run(POKER_SCHEMA);
+  const mo = person(21, "Mo"), nia = person(22, "Nia");
+  let t = 2_000_000;
+  const real = clock.now;
+  clock.now = () => t;
+  const go = (me: Person, method: string, path: string, b: Dict = {}) => routePoker(method, ["poker", ...path.split("/").filter(Boolean)], new Map(), b, db, me, me.name)!;
+  try {
+    const id = (go(mo, "POST", "", { name: "Async" })[0] as Dict).id as string;
+    const cur = (go(mo, "POST", `${id}/stories`, { stories: [{ title: "T" }] })[0] as Dict).current;
+    expect(go(mo, "POST", `${id}/options`, { reveal_at: t + 15 * 86400 })[1]).toBe(400);
+    go(mo, "POST", `${id}/options`, { reveal_at: t + 2 * 86400, auto_reveal: true });
+    expect((go(mo, "POST", `${id}/vote`, { card: "5", story: cur })[0] as Dict).revealed).toBe(false);
+    // A day later, after a restart: the session and Mo's vote are back; Nia votes; still waiting past the idle sweep.
+    t += 86400;
+    sessions.delete(id);
+    loadPokerArchive(db);
+    go(nia, "POST", `${id}/vote`, { card: "8", story: cur });
+    t += 86400 + 1;
+    const s = go(nia, "GET", id)[0] as Dict;
+    expect([s.revealed, (s.options as Dict).reveal_at]).toEqual([true, null]);
+    expect((s.people as Dict[]).map(p => p.card)).toEqual(["5", "8"]);
+    expect(db.query("SELECT COUNT(*) n FROM poker_open").get()).toEqual({ n: 0 });
+  } finally {
+    clock.now = real;
+  }
+});
+
+test("a due open round reveals and auto-points on the sweep, with nobody opening it; a revealed round can't be left open (#404)", () => {
+  const db = new Database(":memory:");
+  db.run(POKER_SCHEMA);
+  const mo = person(31, "Mo"), nia = person(32, "Nia");
+  let t = 3_000_000;
+  const real = clock.now;
+  clock.now = () => t;
+  const go = (me: Person, method: string, path: string, b: Dict = {}) => routePoker(method, ["poker", ...path.split("/").filter(Boolean)], new Map(), b, db, me, me.name)!;
+  try {
+    const id = (go(mo, "POST", "", { name: "Sweep" })[0] as Dict).id as string;
+    const cur = (go(mo, "POST", `${id}/stories`, { stories: [{ title: "T" }] })[0] as Dict).current;
+    go(mo, "POST", `${id}/options`, { reveal_at: t + 86400, auto_point: "same", timer: 60 });
+    expect((go(mo, "GET", id)[0] as Dict).ends_in).toBeNull();
+    go(mo, "POST", `${id}/vote`, { card: "5", story: cur });
+    go(nia, "POST", `${id}/vote`, { card: "5", story: cur });
+    t += 86400 + 13 * 3600;
+    // Only the list is asked: the sweep reveals the round, saves the agreed 5 and keeps the session.
+    const list = go(nia, "GET", "")[0] as { sessions: Dict[] };
+    expect(list.sessions.find(x => x.id === id)?.reveal_at).toBeNull();
+    const s = sessions.get(id)!;
+    expect([s.revealed, s.stories[0]!.sp]).toEqual([true, 5]);
+    expect(go(mo, "POST", `${id}/options`, { reveal_at: t + 3600 })).toEqual([{ error: "Leave a round open while it's being voted on" }, 409]);
+  } finally {
+    clock.now = real;
+  }
 });

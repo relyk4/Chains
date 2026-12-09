@@ -25,7 +25,10 @@ import { showReport, useRepOn } from '../state/report';
 import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
 import { StandupButton } from './Standup';
+import { HealthButton } from './Health';
+import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
+import { PortfolioButton } from './Portfolio';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
 function CalendarEntry() {
@@ -68,6 +71,16 @@ function StandupEntry() {
   const on = moduleOn(people.use(), 'standup'), shown = useStore(s => s.v.tool === 'standup'), setOn = useSettingsRoute() !== null;
   return on ? <StandupButton on={shown && !setOn} /> : null;
 }
+/** The Health check button, under Standup's: behind a sign-in only and while its module is on (#405). */
+function HealthEntry() {
+  const on = moduleOn(people.use(), 'health'), shown = useStore(s => s.v.tool === 'health'), setOn = useSettingsRoute() !== null;
+  return on ? <HealthButton on={shown && !setOn} /> : null;
+}
+/** The Ideas button, under Health check's: behind a sign-in only and while its module is on (#390). */
+function IdeasEntry() {
+  const on = moduleOn(people.use(), 'ideas'), shown = useStore(s => s.v.tool === 'ideas'), setOn = useSettingsRoute() !== null;
+  return on ? <IdeasButton on={shown && !setOn} /> : null;
+}
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
 function RailRow({ on, dot, name, trail, extra, tip, ...rest }: { on?: boolean; dot?: string; name: string; trail?: string; extra?: ReactNode; tip?: string } & Record<string, unknown>) {
@@ -91,13 +104,13 @@ function NoTeam() {
 }
 
 function Plans() {
-  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker || s.v.retro || s.v.pio || s.v.tool !== null);
+  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker || s.v.retro || s.v.pio || s.v.tool !== null || s.v.portfolio);
   const myTeam = people.use()?.me.team_id ?? null, setOn = useSettingsRoute() !== null;
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
-  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false }) };
+  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, portfolio: false }) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
   const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && !calOn && !setOn} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.id) } }}
@@ -128,7 +141,7 @@ function Releases() {
 /** The account button: initials and name, or a person icon and "Add your name" (with a nudge dot) while none is set. */
 function Account({ openSettings }: { openSettings: () => void }) {
   const me = useStore(s => s.me), si = useStore(s => s.signin) !== null, theme = useStore(s => s.theme), out = useStore(s => s.signOut), [open, setOpen] = useState(false);
-  const n = me.trim(), ini = n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
+  const n = me.trim(), ini = n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
   return <Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
     trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true" aria-label={tip}><span className="avi" id="avi">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
     <label className="field">Your name<NameInput id="me" placeholder="Shown next to your changes in History" /></label>
@@ -171,13 +184,16 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     {/* Rail footer: you and this app, not the open plan (decision 34). Pinned to the bottom of the rail. */}
     <NoTeam />
     {/* The Calendar, Objectives, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}
-    <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
+    <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pf-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
+      <PortfolioButton />
       <CalendarEntry />
       <ObjectivesButton />
       <PokerEntry />
       <RetroEntry />
       <StandupEntry />
+      <HealthEntry />
+      <IdeasEntry />
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>

@@ -35,6 +35,8 @@ export const goCalendar = () => press('cal-btn');
 export const goPoker = () => press('pk-btn');
 export const goRetros = () => press('rt-btn');
 export const goStandup = () => press('su-btn');
+export const goHealth = () => press('hc-btn');
+export const goIdeas = () => press('id-btn');
 export const goSettings = () => openSettings();
 
 export function newTask() {
@@ -104,10 +106,13 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-rel', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
   { id: 'go-board', name: 'Go to Board', icon: 'board', key: KEY.board, on: hasPlan, run: () => goView('board') },
   { id: 'go-backlog', name: 'Go to Backlog', icon: 'rank', key: KEY.backlog, on: hasPlan, run: () => goView('backlog') },
+  { id: 'go-metrics', name: 'Go to Metrics', icon: 'chart', key: KEY.metrics, on: hasPlan, run: () => goView('metrics') },
   { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
   { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
   { id: 'go-standup', name: 'Go to Standup', icon: 'coffee', on: () => !!document.getElementById('su-btn'), run: goStandup },
+  { id: 'go-health', name: 'Go to Health check', icon: 'status', on: () => !!document.getElementById('hc-btn'), run: goHealth },
+  { id: 'go-ideas', name: 'Go to Ideas', icon: 'help', on: () => !!document.getElementById('id-btn'), run: goIdeas },
   { id: 'go-objectives', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
   { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
   { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },

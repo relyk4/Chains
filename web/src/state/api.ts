@@ -32,16 +32,21 @@ export interface PlanMeta { id: string; name: string; created?: number; updated:
   /** Per-plan access (#375), behind a sign-in only: open or restricted, what you may do, and whether you may change it. */
   access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean;
   /** Field locks (#421): the item field groups only the plan's managers may change. */
-  locks?: string[] }
+  locks?: string[];
+  /** Presence (#418): the others who have it open now, behind a sign-in only; absent when nobody else does. */
+  viewers?: { id: number; name: string }[] }
 export type PlanLevel = 'view' | 'edit' | 'manage';
 /** A sample person of demo sign-in (GET /api/health with --demo-users). */
 export interface DemoPerson { id: string; name: string; role: string; team: string | null }
-export interface PlanDoc extends PlanMeta { data: unknown }
+/** What the page shows of an external's link into another plan (#380): the followed item, or why it can't. */
+export type XrefInfo = { state: 'ok'; plan_name: string; name: string } | { state: 'unavailable' };
+export interface PlanDoc extends PlanMeta { data: unknown; xrefs?: Record<string, XrefInfo> }
 interface Saved { rev: number; updated?: number; unchanged?: boolean }
 
 export const db = {
   async health() { return api<{ ok: boolean; version?: string; signin?: boolean; user?: string | null; sign_out?: string; demo?: { team: string; people: DemoPerson[] } }>('GET', '/api/health') },
-  list: (arch?: boolean) => api<PlanMeta[]>('GET', '/api/plans' + (arch ? '?archived=1' : '')),
+  /** open: the plan this page shows, which counts it as there for presence (#418). */
+  list: (arch?: boolean, open?: string) => api<PlanMeta[]>('GET', '/api/plans' + (arch ? '?archived=1' : open ? '?open=' + encodeURIComponent(open) : '')),
   get: (id: string) => api<PlanDoc>('GET', '/api/plans/' + encodeURIComponent(id)),
   create: (name: string | null, data: Plan | null, copyFrom?: string) => api<PlanDoc>('POST', '/api/plans', { name, data, copy_from: copyFrom }),
   save: (id: string, data: Plan, rev: number, force: boolean) => api<Saved>('PUT', '/api/plans/' + encodeURIComponent(id), { data, base_rev: rev, force }),

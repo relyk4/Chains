@@ -10,15 +10,15 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
-import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta } from './api';
+import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { lockedChange, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
-/** A team page that fills the main area instead of the plan (#386). */
-export type TeamTool = 'standup';
+/** A team page that fills the main area instead of the plan (#386 Standup, #405 Health check, #390 Ideas). */
+export type TeamTool = 'standup' | 'health' | 'ideas';
 export interface ViewState extends ViewCtx {
   /** The map's Rows switch: Priority instead of Breakdown (#73). Per viewer and plan. */
   prioRows: boolean;
@@ -60,10 +60,14 @@ export interface ViewState extends ViewCtx {
   report: boolean;
   /** The Objectives page (#357), the same way; its team and period are objPick (state/objectives.ts). Behind a sign-in only. */
   pio: boolean;
+  /** The Portfolio page (#379): several plans on one timeline, read only. Every way back to the plan clears it. */
+  portfolio: boolean;
   /** The Board's sprint pick (#374): a sprint's name, ALL or NO_SPRINT (model/board.ts); null: the current sprint. */
   bdSprint: string | null;
 }
-interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean; locks?: string[] }
+interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean; locks?: string[];
+  /** The open plan's links into other plans (#380), by external item id, as the server read them. */
+  xrefs?: Record<string, XrefInfo> }
 export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
 export interface AppState {
   /** S and C together, replaced on every commit so hooks see a new object. S itself is edited in place by mutate(). */
@@ -98,7 +102,7 @@ export interface AppState {
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
   prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
-  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null,
+  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
@@ -355,6 +359,12 @@ function setAccess(r: PlanMeta) {
   toast('This plan is now view only for you, so your unsaved changes can\'t be saved. Export it from the menu to keep them, or ask one of its managers for edit access.');
 }
 /** Save version: take the new rev only if nothing else saved in between, or the next autosave would conflict. */
+/** What the page shows of one external's link (#380) once it is linked here; null once unlinked. */
+export function setXref(id: string, x: XrefInfo | null) {
+  if (!state.cur) return;
+  const xs = { ...state.cur.xrefs }; if (x) xs[id] = x; else delete xs[id];
+  set({ cur: { ...state.cur, xrefs: xs } });
+}
 export function versionSaved(rev: number) { if (state.cur && rev === state.cur.rev + 1) set({ cur: { ...state.cur, rev } }) }
 /** A 409 waits on the conflict dialog: autosave and live sync hold. */
 export const isConflicted = () => conflicted;
@@ -366,9 +376,9 @@ export async function openPlan(id: string) {
   conflicted = false; hist = []; behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
@@ -410,7 +420,7 @@ export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
 const busy = () => !!savingP || conflicted || goneId === state.cur?.id || edited() || typing() || dragging.some(f => f());
 async function pollRun() {
   if (!state.server.up) return;
-  const [list, arch] = await Promise.all([db.list(false), state.showArch ? db.list(true) : null]);
+  const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);
   const cur = state.cur, S = state.plan.S;
   set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
   if (!cur) return;
@@ -439,7 +449,7 @@ function pullIn(p: PlanDoc) {
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
   lastSaved = theirs; hist = []; behind = false;
-  set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
+  set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
   const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));

@@ -2,10 +2,13 @@
 // a moment. Both come from the server's History; nothing new is stored. The log is kept per plan for the page's life:
 // a later call fetches only the rows newer than the newest held, and older ones only when asked further back. Every
 // view of the plan (Capacity, the Status report draft) shares it.
+import { useEffect, useState } from 'react';
 import { norm } from '../model/core';
 import type { LogRow } from '../model/history';
 import type { Plan } from '../model/types';
 import { api } from './api';
+import { useStore } from './hooks';
+import { toast } from './store';
 
 const PAGE = 5000;
 const url = (plan: string) => `/api/plans/${encodeURIComponent(plan)}`;
@@ -60,4 +63,19 @@ export async function historySince(plan: string, from: number): Promise<{ rows: 
   queue.set(plan, run);
   const [rows, base] = await Promise.all([run, from ? versionBefore(plan, from) : null]);
   return { rows, base: base?.items ?? [] };
+}
+
+/** The open plan's change log back to epoch second `from` (0: all of it), loaded again whenever the plan is saved;
+ * null while it loads. what: the view asking, for the error. */
+export function usePlanHistory(from: number, what: string): { rows: LogRow[]; base: Plan['items'] } | null {
+  const plan = useStore(s => s.cur?.id), rev = useStore(s => s.cur?.rev);
+  const [got, setGot] = useState<{ key: string; rows: LogRow[]; base: Plan['items'] } | null>(null), at = `${plan ?? ''}:${from}:`, key = at + String(rev ?? 0);
+  useEffect(() => {
+    if (!plan) return;
+    let live = true;
+    historySince(plan, from).then(r => { if (live) setGot({ key, ...r }) })
+      .catch((e: Error) => { if (live) toast(`Couldn't load the plan's history for ${what}: ${e.message}`) });
+    return () => { live = false };
+  }, [plan, key, from, what]);
+  return got?.key.startsWith(at) ? got : null;
 }

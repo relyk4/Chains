@@ -1,4 +1,4 @@
-// The width an SVG chart draws at (#378): its figure's width in pixels, kept up to date as the box resizes, so
+// The width an SVG chart draws at (#378, #383): its figure's width in pixels, kept up to date as the box resizes, so
 // the chart's text stays the small-text size on a phone.
 import { useLayoutEffect, useRef, useState } from 'react';
 
