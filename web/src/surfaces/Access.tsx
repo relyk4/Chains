@@ -6,7 +6,8 @@ import { useStore } from '../state/hooks';
 import { accessChanged, toast } from '../state/store';
 import { people, peoplePage, type Person } from '../state/team';
 import { DialogShell } from '../ui/Dialog';
-import { IconButton, Segmented } from '../ui/controls';
+import { CheckRow, IconButton, Segmented } from '../ui/controls';
+import { LOCKS } from '../../../shared/locks';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 
@@ -14,17 +15,19 @@ interface Grant { person?: number; team?: number; name: string | null; level: Pl
 interface Access { restricted: boolean; creator: { id: number; name: string | null } | null; grants: Grant[]; can_change: boolean }
 
 const LEVELS = [{ v: 'view', l: 'Can view' }, { v: 'edit', l: 'Can edit' }, { v: 'manage', l: 'Can manage' }] as const;
-const url = (id: string) => `/api/plans/${encodeURIComponent(id)}/access`;
+const url = (id: string) => `/api/plans/${encodeURIComponent(id)}/access`, lockUrl = (id: string) => `/api/plans/${encodeURIComponent(id)}/locks`;
 const key = (g: Grant) => (g.person !== undefined ? 'p' + g.person : 't' + g.team);
 
 export function AccessDialog({ onClose }: { onClose: () => void }) {
   const id = useStore(s => s.cur?.id), teams = people.use()?.teams ?? [];
   const [a, setA] = useState<Access | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
   const [q, setQ] = useState(''), [found, setFound] = useState<Person[]>([]);
+  const [locks, setLocks] = useState<string[]>([]), [locks0, setLocks0] = useState<string[]>([]);
   useEffect(() => {
     if (!id) return;
     let live = true;
     api<Access>('GET', url(id)).then(x => { if (live) setA(x) }).catch((e: Error) => { if (live) setErr(e.message) });
+    api<{ locks: string[] }>('GET', lockUrl(id)).then(x => { if (live) { setLocks(x.locks); setLocks0(x.locks) } }).catch((e: Error) => { if (live) setErr(e.message) });
     return () => { live = false };
   }, [id]);
   useEffect(() => {
@@ -39,6 +42,7 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
     if (!id || !a) return;
     setBusy(true); setErr('');
     try {
+      if (locks.join() !== locks0.join()) await api('PUT', lockUrl(id), { locks });
       await api('PUT', url(id), { restricted: a.restricted, grants: a.grants.map(g => (g.person !== undefined ? { person: g.person, level: g.level } : { team: g.team, level: g.level })) });
       await accessChanged();
       onClose(); toast(a.restricted ? 'Access saved. Only the people and teams listed can open this plan.' : 'This plan is open to everyone again.');
@@ -67,6 +71,9 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
         </li>)}</ul> : null}
         {left.length ? <label className="field">Add a team<Select id="acc-team" value="" options={[{ v: '', l: 'Pick a team' }, ...left.map(t => ({ v: String(t.id), l: t.name }))]}
           onChange={v => { const t = left.find(x => String(x.id) === v); if (t) add({ team: t.id, name: t.name, level: 'view' }) }} /></label> : null}
+        <p className="fh">Only managers can change</p>
+        {LOCKS.map(([k, l]) => <CheckRow key={k} cls="fo" data-lock={k} checked={locks.includes(k)} onChange={on => { setLocks(x => LOCKS.map(m => m[0]).filter(m => m === k ? on : x.includes(m))); setDirty(true) }} inner={<span className="fl1">{l}</span>} />)}
+        <p className="hint">People who can edit still change everything else; a change to a locked field is refused.</p>
       </> : <p className="hint">Every signed-in person can open, edit, rename and delete this plan.</p>}
     </> : null}
     {err ? <p className="ferr" id="acc-err" role="alert">{err}</p> : null}

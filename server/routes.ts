@@ -20,7 +20,8 @@ import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
+import { accessArg, accessJson, canChangeAccess, needFields, needLevel, planLevel } from "./planaccess";
+import { LOCK_KEYS, normLocks } from "../shared/locks";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
@@ -105,6 +106,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const stored = loads(r.data) as Dict;
         // The title is the plan's name: an editor who isn't a manager can't change it through a save either (#375).
         if ((get(data, "title") ?? null) !== (get(stored, "title") ?? null) && planLevel(me, r) !== "manage") return err(403, "Only a manager can rename this plan");
+        // Field locks (#421): an editor who isn't a manager can't change a locked field group.
+        const lk = needFields(me, r, stored, data);
+        if (lk) return lk;
         if (!note && eq(viewStrip(stored), viewStrip(data))) {
           const blob = dumps(viewMerge(stored, data), { compact: true });
           con.query("UPDATE plans SET data=? WHERE id=?").run(blob, pid);
@@ -148,6 +152,18 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (!r.archived) return err(400, "Archive a plan before deleting it");
         con.query("DELETE FROM plans WHERE id=?").run(pid);
         return [{ deleted: pid }, 200];
+      }
+    }
+    if (restIs("locks")) {
+      if (method === "GET") return [{ locks: normLocks(loads(r.locks ?? "[]")) }, 200];
+      if (method === "PUT") {
+        if (!canChangeAccess(me, r)) return err(403, "Only the plan's managers can lock fields");
+        const v = get(b, "locks");
+        if (!Array.isArray(v) || v.some(k => !LOCK_KEYS.includes(k as string))) return err(400, `locks must be a list of: ${LOCK_KEYS.join(", ")}`);
+        const next = normLocks(v), was = normLocks(loads(r.locks ?? "[]"));
+        con.query("UPDATE plans SET locks=? WHERE id=?").run(next.length ? JSON.stringify(next) : null, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Field locks", was.join(", "), next.join(", ")]);
+        return [{ locks: next }, 200];
       }
     }
     if (restIs("access")) {
@@ -197,6 +213,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (typeof vid !== "number" || !Number.isInteger(vid)) return err(400, "version_id must be a whole number");
       const v = con.query("SELECT * FROM versions WHERE plan_id=? AND id=?").get(pid, vid) as { ts: number; data: string } | null;
       if (!v) return err(404, "Version not found");
+      const lk = needFields(me, r, loads(r.data), loads(v.data));
+      if (lk) return lk;
       const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
       const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];

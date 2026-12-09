@@ -30,7 +30,9 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
 /** A plan in the list (GET /api/plans). team: its team's id, only behind a sign-in (#102). */
 export interface PlanMeta { id: string; name: string; created?: number; updated: number; updated_by?: string; rev: number; archived?: boolean; team?: number | null;
   /** Per-plan access (#375), behind a sign-in only: open or restricted, what you may do, and whether you may change it. */
-  access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean }
+  access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean;
+  /** Field locks (#421): the item field groups only the plan's managers may change. */
+  locks?: string[] }
 export type PlanLevel = 'view' | 'edit' | 'manage';
 /** A sample person of demo sign-in (GET /api/health with --demo-users). */
 export interface DemoPerson { id: string; name: string; role: string; team: string | null }

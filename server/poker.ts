@@ -14,7 +14,7 @@ import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
 import { planById, savePlan } from "./plans";
-import { needLevel, needPlan } from "./planaccess";
+import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
 
@@ -269,6 +269,8 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   if ((it.sp ?? null) === sp) return null;
   if (sp === null) delete it.sp;
   else it.sp = sp;
+  const lk = me && needFields(me, r, loads(r.data), data);
+  if (lk) return lk;
   const note = `Scrum poker: ${s.name}`;
   // "Mo via Scrum poker": the name the plan's other pages show in their update toast and History.
   savePlan(con, r.id, data, head(`${user} via Scrum poker${how ? " " + how : ""}`, 200), how ? `${note} (${how})` : note);

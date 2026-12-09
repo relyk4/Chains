@@ -7,6 +7,7 @@ import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
 import { CFG } from "./config";
+import { lockedChange, lockedSay, normLocks } from "../shared/locks";
 import { err, type Reply } from "./routes";
 
 export type Level = "none" | "view" | "edit" | "manage";
@@ -17,6 +18,8 @@ const MAX_GRANTS = 200;
 export interface Grant { person?: number; team?: number; level: Exclude<Level, "none"> }
 /** The columns planLevel() reads; a full PlanRow has them. */
 export interface AccessRow { access: string | null; creator_id: number | null; team_id: number | null }
+/** A plan row with its field locks (#421). */
+export type LockRow = AccessRow & { locks: string | null };
 
 export const VIEW_ONLY = "You can only view this plan; ask one of its managers for edit access";
 export const NOT_FOUND = "Plan not found";
@@ -60,6 +63,14 @@ export function needLevel(me: Person | null, r: AccessRow, need: Exclude<Level, 
   if (l === "none") return err(404, NOT_FOUND);
   if (rank(l) >= rank(need)) return null;
   return err(403, need === "manage" ? "Only the plan's managers can do that" : VIEW_ONLY);
+}
+
+/** Field locks (#421): the 403 for a save from `old` to `nw` that changes a locked field group, unless `me` manages the
+ * plan; null when it may. Every route that saves plan data for an editor asks it. */
+export function needFields(me: Person | null, r: LockRow, old: unknown, nw: unknown): Reply | null {
+  if (planLevel(me, r) === "manage") return null;
+  const n = lockedChange(old, nw, normLocks(loads(r.locks ?? "[]")));
+  return n ? err(403, lockedSay(n)) : null;
 }
 
 /** needLevel() for a plan named by id (cross-plan features); a missing plan is 404 too. */

@@ -129,6 +129,21 @@ describe("PlanAccessTest", () => {
       const [c] = await call(MO, "GET", `/api/plans/${q.id}`);
       expect(c).toBe(404);
     },
+
+    async test_8_field_locks_bind_editors_not_managers() {
+      const p = await as(MO, "POST", "/api/plans", { name: "Locked", data: data("Locked") });
+      await as(MO, "PUT", `/api/plans/${p.id}/access`, { restricted: true, grants: [{ person: id[NIA], level: "edit" }] });
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}/locks`, { locks: ["dates"] })).toEqual([403, { error: "Only the plan's managers can lock fields" }]);
+      expect((await call(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["nope"] }))[0]).toBe(400);
+      expect(await as(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["status", "dates"] })).toEqual({ locks: ["dates", "status"] });
+      const cur = await as(NIA, "GET", `/api/plans/${p.id}`);
+      expect(cur.locks).toEqual(["dates", "status"]);
+      const edit = (f: Json) => ({ ...cur.data, items: cur.data.items.map((i: Json) => i.id === "t1" ? { ...i, ...f } : i) });
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev }))
+        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+      const ok = await as(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ name: "Renamed task" }), base_rev: cur.rev });
+      expect((await as(MO, "PUT", `/api/plans/${p.id}`, { data: edit({ status: "done" }), base_rev: ok.rev })).rev).toBe(ok.rev + 1);
+    },
   }, test);
 });
 

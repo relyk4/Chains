@@ -11,6 +11,11 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Field locks** (a restricted plan): under *Only managers can change* in
+  *Access…*, a manager ticks field groups (planned dates, status, owner,
+  release, story points, PI and sprint, dependencies, or adding, removing and
+  moving items). People who can edit still change everything else; an edit to
+  a locked field is refused with a message, in the page and by the server.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.

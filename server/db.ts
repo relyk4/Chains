@@ -193,6 +193,8 @@ export function initDb(): boolean {
     addColumn(c, "plans", "team_id", "INTEGER REFERENCES teams(id) ON DELETE SET NULL");
     // Per-plan access (#375): NULL is open, as every plan was before; else the grant list. Who made the plan, when known.
     addColumn(c, "plans", "access", "TEXT");
+    // Field locks (#421): the item field groups only a plan's managers may change; NULL is none.
+    addColumn(c, "plans", "locks", "TEXT");
     addColumn(c, "plans", "creator_id", "INTEGER REFERENCES people(id) ON DELETE SET NULL");
     // Each shared record's revision (#135): a stale update gets 409.
     addColumn(c, "people", "rev", "INTEGER NOT NULL DEFAULT 1");
