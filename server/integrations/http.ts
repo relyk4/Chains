@@ -158,6 +158,12 @@ export async function httpText(cfg: IntCfg, url: string, cap: number, accept: st
   }
 }
 
+/** A JSON POST whose reply is read only up to 1 MB (a chat webhook answers "ok", #415). Errors name only the
+ * host: the address itself is the secret. */
+export async function httpPost(cfg: IntCfg, url: string, body: unknown): Promise<void> {
+  await call(cfg, "POST", url, {}, body, 1024 * 1024, true);
+}
+
 /** The request itself: the raw reply body, at most `cap` bytes. */
 async function call(cfg: IntCfg, method: string, url: string, headers: Record<string, string>, body: unknown, cap: number, quiet = false): Promise<Uint8Array> {
   if (!CFG.integrations) throw new IntError("Integrations are off on this server");
