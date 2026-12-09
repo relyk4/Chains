@@ -11,6 +11,7 @@ import { LateFlag } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Flags, StatusCell } from './Grid';
 import { FeatDot, ItemChip, RelSay } from './edparts';
+import { MdText } from './LinkText';
 import { tl } from './Timeline';
 
 const RelFlag = ({ x }: { x: RelStat }) => <LateFlag od={x.od} rk={x.rk} tips={{ rk: 'Work due after the release date' }} />;
@@ -54,7 +55,7 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
     </tbody></table></div> : <p className="muted">No tasks yet. Assign a feature or task to this release from its editor.</p>}
     <div className="relp-g"><section><h3>Features <span>{x.feats.length}</span></h3><div className="ilist">{x.feats.length ? x.feats.map(d => <ItemChip key={d} C={C} d={d} pre={<FeatDot C={C} f={C.map[d]!} />} />) : <p className="muted">Assign a feature from its editor.</p>}</div></section>
       <section><h3>Needed from outside <span>{x.up.length}</span></h3>{chips(x.up, 'This release depends only on its own work.')}{x.xt.length ? <><h3>Waiting on external teams <span>{x.xt.length}</span></h3>{chips(x.xt, '')}</> : null}</section>
-      <section><h3>Notes</h3>{r.notes.trim() ? <p className="relp-nt">{r.notes}</p> : <p className="muted">No notes. Add scope or release criteria with Edit release.</p>}</section></div>
+      <section><h3>Notes</h3>{r.notes.trim() ? <div className="relp-nt"><MdText text={r.notes} /></div> : <p className="muted">No notes. Add scope or release criteria with Edit release.</p>}</section></div>
   </div>;
 }
 
