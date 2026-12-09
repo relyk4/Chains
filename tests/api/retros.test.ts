@@ -292,6 +292,30 @@ describe("RetrosTest", () => {
     }
   });
 
+  test("a_retro_starts_from_a_template_and_a_team_saves_its_own", async () => {
+    const list = (await as(SAM, "GET", "/api/retros/templates")).templates;
+    expect(list.map((x: Json) => x.id)).toEqual(["default", "start-stop-continue", "4ls", "mad-sad-glad", "sailboat"]);
+    expect(await call(SAM, "POST", "/api/retros", { name: "X", template: "nope" })).toEqual([404, { error: "Template not found" }]);
+    const ssc = await as(SAM, "POST", "/api/retros", { name: "SSC", template: "start-stop-continue" });
+    expect(ssc.columns.map((c: Json) => c.id)).toEqual(["start", "stop", "continue", "actions"]);
+    expect(ssc.columns[0]).toEqual({ id: "start", name: "Start", tone: 1, prompt: "What should we begin doing?" });
+    await as(SAM, "POST", `/api/retros/${ssc.id}/columns`, { name: "Kudos" });
+    expect(await call(MO, "POST", `/api/retros/${ssc.id}/template`, { name: "Ours" })).toEqual([403, { error: "Only the facilitator can do that" }]);
+    expect(await call(SAM, "POST", `/api/retros/${ssc.id}/template`, { name: " " })).toEqual([400, { error: "Name the template" }]);
+    const [code, tpl] = await call(SAM, "POST", `/api/retros/${ssc.id}/template`, { name: "Ours" });
+    expect([code, tpl.builtin, tpl.team, tpl.columns.length, tpl.columns[4].name]).toEqual([201, false, "Data platform", 5, "Kudos"]);
+    // The same name again replaces it; a teammate sees it and starts from it; someone on no team doesn't.
+    expect((await call(SAM, "POST", `/api/retros/${ssc.id}/template`, { name: "Ours" }))[0]).toBe(200);
+    expect((await as(MO, "GET", "/api/retros/templates")).templates.filter((x: Json) => !x.builtin).map((x: Json) => [x.name, x.can_delete])).toEqual([["Ours", false]]);
+    expect((await as(NIA, "GET", "/api/retros/templates")).templates.filter((x: Json) => !x.builtin)).toEqual([]);
+    expect(await call(NIA, "POST", "/api/retros", { name: "X", template: tpl.id })).toEqual([404, { error: "Template not found" }]);
+    const from = await as(MO, "POST", "/api/retros", { name: "From ours", template: tpl.id });
+    expect(from.columns).toEqual(tpl.columns);
+    expect(await call(MO, "DELETE", `/api/retros/templates/${tpl.id}`)).toEqual([403, { error: "Only who saved a template or an admin can delete it" }]);
+    expect(await as(SAM, "DELETE", `/api/retros/templates/${tpl.id}`)).toEqual({ deleted: tpl.id });
+    for (const id of [ssc.id, from.id]) await as(id === ssc.id ? SAM : MO, "POST", `/api/retros/${id}/finish`);
+  });
+
   test("a_column_holding_a_live_task_stays", async () => {
     // Only a board from before #359 could have a task outside Actions: restore one, open, with its task in Went well.
     const pid = (await as(ADA, "POST", "/api/plans", { name: "Legacy", data: plan() })).id;

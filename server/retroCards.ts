@@ -33,7 +33,8 @@ export interface Board {
   cards: Card[]; carried: Carried[]; rev: number;
 }
 /** tone is absent until someone picks a colour (#368). */
-export interface Col { id: ColId; name: string; tone?: number }
+/** prompt: a line under the name, from a template (#385). */
+export interface Col { id: ColId; name: string; tone?: number; prompt?: string }
 export interface Row { id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; created_by: number; finished: number | null; archived: number | null; rev: number; data: string }
 /** What the data column holds: the board's parts that change. */
 export type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "ends" | "cards" | "carried">;
