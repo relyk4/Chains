@@ -141,7 +141,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     }
     const rep = routeReports(method, rest, pid, b, con, me, user);
     if (rep) return rep;
-    const cm = routeComments(method, rest, pid, q, b, con, me);
+    const cm = routeComments(method, rest, r, q, b, con, me);
     if (cm) return cm;
     if (restIs("versions") && method === "GET") {
       const lim = listArgs(q, "limit", 200, 2000);

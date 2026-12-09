@@ -36,21 +36,24 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
   const n = list?.length ?? 0;
   useLayoutEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight }, [n]);
 
-  const after = (r: ItemComment[]) => { rev.current = ''; setList(r); void refreshCounts() };
+  // A poll can land while a request is out: each change applies to the list as it is then, and only while mounted.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false }, []);
+  const after = (f: (l: ItemComment[]) => ItemComment[]) => { rev.current = ''; setList(l => f(l ?? [])); void refreshCounts() };
   const send = async (e: FormEvent) => {
     e.preventDefault(); const t = text.trim(); if (!t || busy) return;
     setBusy(true);
-    try { const c = await postComment(pid, id, t); if (live()) { after([...(list ?? []), c]); setText('') } }
+    try { const c = await postComment(pid, id, t); if (mounted.current && live()) { after(l => [...l, c]); setText('') } }
     catch (err) { toast('Couldn\'t post the comment: ' + (err as Error).message) }
-    finally { setBusy(false) }
+    finally { if (mounted.current) setBusy(false) }
   };
   const save = async () => {
     if (!ed) return; const t = ed.text.trim(); if (!t) return;
-    try { const c = await editComment(pid, ed.id, t); if (live()) { after((list ?? []).map(x => x.id === c.id ? c : x)); setEd(null) } }
+    try { const c = await editComment(pid, ed.id, t); if (mounted.current && live()) { after(l => l.map(x => x.id === c.id ? c : x)); setEd(null) } }
     catch (err) { toast('Couldn\'t save the comment: ' + (err as Error).message) }
   };
   const remove = async (c: ItemComment) => {
-    try { await deleteComment(pid, c.id); if (live()) after((list ?? []).filter(x => x.id !== c.id)) }
+    try { await deleteComment(pid, c.id); if (mounted.current && live()) after(l => l.filter(x => x.id !== c.id)) }
     catch (err) { toast('Couldn\'t delete the comment: ' + (err as Error).message) }
   };
 

@@ -3,8 +3,9 @@
 // item deleted from the plan keeps its comments (hidden, since the page only asks for items it has), so Undo brings
 // them back. Deleting a comment only marks it, which the poll revision sees. They need a sign-in, like retros.
 import type { Database } from "bun:sqlite";
-import type { Person } from "./access";
-import { now, type Dict } from "./compat";
+import { can, type Person } from "./access";
+import { loads, now, type Dict } from "./compat";
+import type { PlanRow } from "./plans";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
 
@@ -30,11 +31,11 @@ function revOf(con: Database, pid: string, item: string | null): string {
   return `${r.a ?? 0}-${r.e ?? 0}-${r.d ?? 0}`;
 }
 
-/** Admins and PMs may delete anyone's comment; everyone their own. Nobody edits someone else's words. */
-const canDelete = (me: Person, c: Pick<Row, "by">) => c.by === me.id || me.role === "admin" || me.role === "pm";
+/** Everyone deletes their own comments; the PM of the plan's team, or an admin, anyone's. Nobody edits someone else's words. */
+const canDelete = (me: Person, c: Pick<Row, "by">, team: number | null) => c.by === me.id || can(me, "team", { team_id: team });
 
-const view = (c: Row, me: Person) => ({ id: c.id, item: c.item_id, by_name: c.by_name, body: c.body, created: c.created, edited: c.edited,
-  mine: c.by === me.id, can_delete: canDelete(me, c) });
+const view = (c: Row, me: Person, team: number | null) => ({ id: c.id, item: c.item_id, by_name: c.by_name, body: c.body, created: c.created, edited: c.edited,
+  mine: c.by === me.id, can_delete: canDelete(me, c, team) });
 
 function bodyArg(v: unknown): string | Reply {
   if (typeof v !== "string" || !v.trim()) return err(400, "A comment needs some words");
@@ -44,10 +45,11 @@ function bodyArg(v: unknown): string | Reply {
 }
 
 /** /api/plans/<pid>/comments… and /api/plans/<pid>/items/<item>/comments: null for other paths. */
-export function routeComments(method: string, rest: string[], pid: string, q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
+export function routeComments(method: string, rest: string[], plan: PlanRow, q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
   const own = rest[0] === "comments", thread = rest[0] === "items" && rest[2] === "comments" && rest.length === 3;
   if (!own && !thread) return null;
   if (!me) return err(404, "Comments need a sign-in proxy (--trust-user-header)");
+  const pid = plan.id, team = plan.team_id;
   if (own && rest.length === 1 && method === "GET") {
     const rev = revOf(con, pid, null);
     if (q.get("rev") === rev) return [{ rev, unchanged: true }, 200];
@@ -61,20 +63,22 @@ export function routeComments(method: string, rest: string[], pid: string, q: Ma
       const rev = revOf(con, pid, item);
       if (q.get("rev") === rev) return [{ rev, unchanged: true }, 200];
       const rows = con.query("SELECT * FROM item_comments WHERE plan_id=? AND item_id=? AND deleted IS NULL ORDER BY id").all(pid, item) as Row[];
-      return [{ rev, comments: rows.map(c => view(c, me)) }, 200];
+      return [{ rev, comments: rows.map(c => view(c, me, team)) }, 200];
     }
     if (method === "POST") {
+      const items: unknown = (loads(plan.data) as Dict).items;
+      if (!Array.isArray(items) || !items.some(x => (x as Dict | null)?.id === item)) return err(404, "Item not found");
       const body = bodyArg(b.body);
       if (typeof body !== "string") return body;
       const n = (con.query("SELECT COUNT(*) AS n FROM item_comments WHERE plan_id=? AND item_id=? AND deleted IS NULL").get(pid, item) as { n: number }).n;
       if (n >= COMMENTS_PER_ITEM) return err(409, `An item holds up to ${COMMENTS_PER_ITEM} comments`);
       const id = con.query("INSERT INTO item_comments(plan_id, item_id, by, by_name, body, created) VALUES (?,?,?,?,?,?)")
         .run(pid, item, me.id, display(me), body, now()).lastInsertRowid;
-      return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(id) as Row, me), 201];
+      return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(id) as Row, me, team), 201];
     }
     return err(404, "Unknown endpoint");
   }
-  if (rest.length !== 2) return err(404, "Unknown endpoint");
+  if (rest.length !== 2 || (method !== "PATCH" && method !== "DELETE")) return err(404, "Unknown endpoint");
   const c = con.query("SELECT * FROM item_comments WHERE plan_id=? AND id=? AND deleted IS NULL").get(pid, Number(rest[1]) || 0) as Row | null;
   if (!c) return err(404, "Comment not found");
   if (method === "PATCH") {
@@ -82,12 +86,9 @@ export function routeComments(method: string, rest: string[], pid: string, q: Ma
     const body = bodyArg(b.body);
     if (typeof body !== "string") return body;
     if (body !== c.body) con.query("UPDATE item_comments SET body=?, edited=? WHERE id=?").run(body, now(), c.id);
-    return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(c.id) as Row, me), 200];
+    return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(c.id) as Row, me, team), 200];
   }
-  if (method === "DELETE") {
-    if (!canDelete(me, c)) return err(403, "Only who wrote a comment, a PM or an admin can delete it");
-    con.query("UPDATE item_comments SET deleted=? WHERE id=?").run(now(), c.id);
-    return [{ deleted: c.id }, 200];
-  }
-  return err(404, "Unknown endpoint");
+  if (!canDelete(me, c, team)) return err(403, "Only who wrote a comment, the plan team's PM or an admin can delete it");
+  con.query("UPDATE item_comments SET deleted=? WHERE id=?").run(now(), c.id);
+  return [{ deleted: c.id }, 200];
 }

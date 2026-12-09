@@ -33,11 +33,11 @@ describe("CommentsTest", () => {
       const url = `/api/plans/${pid}/comments/${first.id}`;
       expect(await call(SAM, "PATCH", url, { body: "Hijack" })).toEqual([403, { error: "You can only edit your own comments" }]);
       expect(await call(ADA, "PATCH", url, { body: "Hijack" })).toEqual([403, { error: "You can only edit your own comments" }]);
-      expect(await call(SAM, "DELETE", url)).toEqual([403, { error: "Only who wrote a comment, a PM or an admin can delete it" }]);
+      expect(await call(SAM, "DELETE", url)).toEqual([403, { error: "Only who wrote a comment, the plan team's PM or an admin can delete it" }]);
       const ed = await as(MO, "PATCH", url, { body: "Edited" });
       expect([ed.body, typeof ed.edited]).toEqual(["Edited", "number"]);
-      expect((await as(PAT, "GET", thread())).comments.map((x: Json) => x.can_delete)).toEqual([true, true]);
-      expect(await as(PAT, "DELETE", url)).toEqual({ deleted: first.id });
+      expect((await as(ADA, "GET", thread())).comments.map((x: Json) => x.can_delete)).toEqual([true, true]);
+      expect(await as(ADA, "DELETE", url)).toEqual({ deleted: first.id });
       expect(await call(MO, "PATCH", url, { body: "Back" })).toEqual([404, { error: "Comment not found" }]);
       const t = await as(ADA, "GET", thread());
       expect(t.comments.map((x: Json) => x.body)).toEqual(["Second"]);
@@ -52,11 +52,27 @@ describe("CommentsTest", () => {
       expect((await call(MO, "POST", thread(), { body: "x".repeat(2000) }))[0]).toBe(201);
       expect(await call(MO, "POST", thread("bad id!"), { body: "x" })).toEqual([400, { error: "Item id must be 1 to 64 letters, digits, - or _" }]);
       expect(await call(MO, "POST", "/api/plans/nope/items/t1/comments", { body: "x" })).toEqual([404, { error: "Plan not found" }]);
+      // Only items the plan has: no storage for made-up ids.
+      expect(await call(MO, "POST", thread("ghost"), { body: "x" })).toEqual([404, { error: "Item not found" }]);
+      expect(await call(MO, "PUT", `/api/plans/${pid}/comments/1`, { body: "x" })).toEqual([404, { error: "Unknown endpoint" }]);
       for (let i = 1; i < 500; i++) await as(MO, "POST", thread("f1"), { body: `c${i}` });
       expect((await call(MO, "POST", thread("f1"), { body: "c500" }))[0]).toBe(201);
       expect(await call(MO, "POST", thread("f1"), { body: "one more" })).toEqual([409, { error: "An item holds up to 500 comments" }]);
     },
   }, test);
+
+  test("a_pm_deletes_only_on_their_teams_plans", async () => {
+    // pid has no team: Pat (a PM) can't delete Sam's comment there; in Pat's team's plan Pat can; Ada (admin) anywhere.
+    const c = await as(SAM, "POST", thread(), { body: "Sam's" });
+    expect((await call(PAT, "DELETE", `/api/plans/${pid}/comments/${c.id}`))[0]).toBe(403);
+    expect((await as(PAT, "GET", thread())).comments.find((x: Json) => x.id === c.id).can_delete).toBe(false);
+    const team = (await as(PAT, "GET", "/api/people")).find((p: Json) => p.login === PAT).team_id;
+    const tp = await as(PAT, "POST", "/api/plans", { name: "Team plan", data: plan() });
+    await as(PAT, "PATCH", `/api/plans/${tp.id}`, { team });
+    const c2 = await as(SAM, "POST", `/api/plans/${tp.id}/items/t1/comments`, { body: "In the team" });
+    expect(await as(PAT, "DELETE", `/api/plans/${tp.id}/comments/${c2.id}`)).toEqual({ deleted: c2.id });
+    expect(await as(ADA, "DELETE", `/api/plans/${pid}/comments/${c.id}`)).toEqual({ deleted: c.id });
+  });
 
   test("comments_need_a_sign_in", async () => {
     const plain = tempDir();

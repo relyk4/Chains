@@ -22,7 +22,8 @@ Jira. The [README](../README.md) has the short tour.
   editor has its own *Change history*.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
-  Edit or delete your own comments; a PM or admin can delete anyone's. A
+  Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
+  copied plan starts with no comments. A
   comment holds up to 2000 characters, an item up to 500 comments. The Grid
   shows a count by the name of an item that has any. Comments aren't part of
   the plan: they make no version, aren't in the change log, Undo or a plan
