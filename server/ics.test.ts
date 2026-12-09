@@ -121,6 +121,20 @@ describe("repeats", () => {
   });
 });
 
+describe("long and old events", () => {
+  test("an event that runs for years is clipped to the window", () => {
+    const r = parse(cal(ev("UID:a", "DTSTART;VALUE=DATE:20200101", "DTEND;VALUE=DATE:99991231")));
+    expect(r.events).toEqual([{ uid: "a", summary: "", start: "2027-01-01", end: "2027-12-31", allDay: true, free: false }]);
+  });
+  test("a repeat that began long ago still has its occurrences in the window", () => {
+    const days = (text: string) => parse(text, { ...NY, from: "2027-01-04", to: "2027-01-10" }).events.map(e => e.start);
+    expect(days(cal(ev("UID:a", "DTSTART;VALUE=DATE:19900101", "RRULE:FREQ=DAILY;INTERVAL=3")))).toEqual(["2027-01-05", "2027-01-08"]);
+    expect(days(cal(ev("UID:a", "DTSTART;VALUE=DATE:19900101", "RRULE:FREQ=WEEKLY;BYDAY=TU,TH")))).toEqual(["2027-01-05", "2027-01-07"]);
+    // COUNT still counts the occurrences before the window.
+    expect(days(cal(ev("UID:a", "DTSTART;VALUE=DATE:19900101", "RRULE:FREQ=DAILY;COUNT=100")))).toEqual([]);
+  });
+});
+
 describe("filters", () => {
   const e = (summary: string, more: Partial<{ allDay: boolean; free: boolean }> = {}) => ({ uid: "x", summary, start: "2027-01-05", end: "2027-01-05", allDay: true, free: false, ...more });
   test("keywords match whole words, any case", () => {

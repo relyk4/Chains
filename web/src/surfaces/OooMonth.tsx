@@ -171,7 +171,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
     const txt = <TypeSegs days={o.days} lo={seg.s} hi={seg.e} label={o.note} time lead={lead} />;
     if (!p.can_edit) return <span key={o.id} className={cls + ' ro'} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{txt}</span>;
     const whose = p.id === meId ? 'your' : `${p.name}'s`;
-    return <button key={o.id} className={cls + ' mv'} style={style} data-ooo={o.id} aria-label={lbl + '. Change or delete'}
+    return <button key={o.id} className={cls + ' mv'} style={style} data-ooo={o.id} aria-label={lbl + (o.source ? '. View' : '. Change or delete')}
       onPointerDown={e => pressBlock(e, real, whose, monthDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
       {cl ? null : <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>}{txt}{cr ? null : <span className="ooo-h r" data-edge="end" aria-hidden="true"></span>}
     </button>;

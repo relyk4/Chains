@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS cal_feeds(
 `;
 
 export const CAL_SOURCE = "calendar";
+/** The most days one event may fill: the sync window is 30 days back and a year ahead. */
+const MAX_EVENT_DAYS = 400;
 
 export interface CalFilters { keywords: string; all_day_only: boolean; include_free: boolean }
 export const CAL_DEFAULTS: CalFilters = { keywords: "OOO, PTO, vacation, out of office, leave", all_day_only: false, include_free: true };
@@ -62,7 +64,7 @@ function daysFor(ev: IcsEvent, work: string[]): DaySpec[] {
 function wanted(con: Database, person: number, events: IcsEvent[]): Want[] {
   if (!events.length) return [];
   const lo = events.reduce((m, e) => (e.start < m ? e.start : m), events[0]!.start);
-  const hi = events.reduce((m, e) => (e.end > m ? e.end : m), events[0]!.end);
+  const hi = isoDay(events.reduce((m, e) => Math.max(m, Math.min(dayNum(e.end)!, dayNum(e.start)! + MAX_EVENT_DAYS)), 0));
   const taken = new Set<number>(), hol = personHolidays(con, person, lo, hi);
   const hand = con.query('SELECT start, "end" FROM ooo WHERE person_id=? AND source IS NULL AND start<=? AND "end">=?').all(person, hi, lo) as { start: string; end: string }[];
   for (const h of hand) for (let d = dayNum(h.start)!; d <= dayNum(h.end)!; d++) taken.add(d);
@@ -70,7 +72,8 @@ function wanted(con: Database, person: number, events: IcsEvent[]): Want[] {
   const out: Want[] = [];
   const sorted = [...events].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.uid < b.uid ? -1 : 1));
   for (const ev of sorted) {
-    const a = dayNum(ev.start)!, b = dayNum(ev.end)!;
+    // A backstop for events stored before the parser clipped them to its window.
+    const a = dayNum(ev.start)!, b = Math.min(dayNum(ev.end)!, a + MAX_EVENT_DAYS);
     let run: number[] = [];
     const flush = () => {
       if (!run.length) return;

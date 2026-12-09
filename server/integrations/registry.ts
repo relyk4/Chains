@@ -5,13 +5,13 @@
 import type { Database } from "bun:sqlite";
 import { secretToken } from "../db";
 import { text } from "../plans";
-import { hostname, loads, strip, truthy, urlparse, BadValue, type Dict } from "../compat";
+import { loads, strip, truthy, BadValue, type Dict } from "../compat";
 import { isFile } from "../static";
 import { allow, type Provider } from "./common";
 import { fieldMapOf, parseFieldMap } from "./fieldmap";
 import { GitHub } from "./github";
 import { GitLab } from "./gitlab";
-import type { IntCfg } from "./http";
+import { webUrl, type IntCfg } from "./http";
 import { Jira } from "./jira";
 
 export const INT_KINDS = new Map<string, Provider>([["jira", Jira], ["github", GitHub], ["gitlab", GitLab]]);
@@ -32,7 +32,7 @@ export const intRow = (con: Database, kind: string) => con.query("SELECT * FROM 
 function intDeployment(kind: string, cfg: Dict): string {
   const d = cfg.deployment;
   if (d === "cloud" || d === "server") return d;
-  const host = (hostname(urlparse(truthy(cfg.base_url) ? String(cfg.base_url) : "").netloc) ?? "").toLowerCase();
+  const host = (webUrl(truthy(cfg.base_url) ? String(cfg.base_url) : "")?.hostname ?? "").replace(/\.$/, "");
   return !host || INT_KINDS.get(kind)!.cloud_hosts.some(h => host === h || host.endsWith("." + h)) ? "cloud" : "server";
 }
 
@@ -102,11 +102,12 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
   }
   const eff = intEffective(kind, cfg);
   const baseUrl = String(eff.base_url ?? "");
-  const u = urlparse(baseUrl);
-  if (baseUrl && (!["http", "https"].includes(u.scheme) || !u.netloc || u.query || u.fragment)) {
+  // The same parser fetch() uses (webUrl), so the host checked here is the host called.
+  const u = webUrl(baseUrl);
+  if (baseUrl && (!u || u.search || u.hash)) {
     throw new BadValue("The base URL must be an https:// address, like https://jira.example.mil");
   }
-  if (u.scheme === "http" && !truthy(eff.allow_http)) {
+  if (u?.protocol === "http:" && !truthy(eff.allow_http)) {
     throw new BadValue(`The base URL must start with https://. Plain http:// can only be allowed for ${p.deployments[1]![1]}, in a test setup.`);
   }
   if (truthy(eff.ca_file) && !isFile(String(eff.ca_file))) throw new BadValue("No CA bundle at that path on the server");
@@ -117,7 +118,7 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
   tok = tok && strip(tok) ? strip(tok) : null;
   if (tok && CTRL_RE.test(tok)) throw new BadValue("The token can't contain line breaks or control characters");
   const ob = String(intEffective(kind, old).base_url ?? "");
-  const o = urlparse(ob);
-  const moved = !!ob && (o.scheme !== u.scheme || o.netloc.toLowerCase() !== u.netloc.toLowerCase());
+  const o = webUrl(ob);
+  const moved = !!ob && (o?.protocol !== u?.protocol || o?.host !== u?.host);
   return [cfg, tok, moved];
 }

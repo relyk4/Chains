@@ -62,7 +62,7 @@ export function WeekAllDay({ data, days, shown, people, byId, hol, fedDays, open
       const lead = <><span className="who-dot" style={{ background: whoColor(p.id) }}></span><span className="om-nm">{firstName(p)}</span></>;
       const txt = <TypeSegs days={x.whole} lo={x.s} hi={x.e} label={x.o.note} time lead={lead} />;
       return p.can_edit
-        ? <button key={x.o.id} className="om-bar wk-bar" style={style} data-ooo={x.o.id} aria-label={lbl + '. Change or delete'} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>{txt}</button>
+        ? <button key={x.o.id} className="om-bar wk-bar" style={style} data-ooo={x.o.id} aria-label={lbl + (x.o.source ? '. View' : '. Change or delete')} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>{txt}</button>
         : <span key={x.o.id} className="om-bar wk-bar ro" style={style} data-ooo={x.o.id} role="img" tabIndex={0} aria-label={lbl}>{txt}</span>;
     })}
   </div>;
@@ -96,7 +96,7 @@ export function WeekDay({ d, days, data, shown, showOoo, byId, mv, add, adder, n
       <span className="wk-bt">{`${ampm(f)}–${ampm(t)}`}</span>{bl.o.note ? <span className="wk-bt">{bl.o.note}</span> : null}</>;
     const cls = 'wk-b' + (mv?.id === bl.o.id ? ' dragging' : '');
     if (!p.can_edit) return <span key={bl.o.id} className={cls + ' ro'} style={style} data-ooo={bl.o.id} role="img" tabIndex={0} aria-label={lbl} data-tip={lbl}>{txt}</span>;
-    return <button key={bl.o.id} className={cls} style={style} data-ooo={bl.o.id} aria-label={lbl + '. Change or delete'} data-tip={lbl}
+    return <button key={bl.o.id} className={cls} style={style} data-ooo={bl.o.id} aria-label={lbl + (bl.o.source ? '. View' : '. Change or delete')} data-tip={lbl}
       onPointerDown={downBlock(bl, p)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
       {txt}<span className="wk-edge" data-edge="end" aria-hidden="true"></span>
     </button>;

@@ -225,7 +225,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
       const style = { gridTemplateColumns: `repeat(${span}, 1fr)`, '--span': span } as CSSProperties;
       cells.push(<td key={n} className={'ooo-c' + (cls(n) ? ' ' + cls(n) : '')} data-date={d}>
         <Tip tip={pv ? undefined : lbl}>{p.can_edit
-          ? <button className={'ooo-b tt mv' + cl} style={style} data-ooo={o.id} aria-label={lbl + '. Change or delete'} onPointerDown={e => pressBlock(e, real, whose, teamDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
+          ? <button className={'ooo-b tt mv' + cl} style={style} data-ooo={o.id} aria-label={lbl + (o.source ? '. View' : '. Change or delete')} onPointerDown={e => pressBlock(e, real, whose, teamDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
             <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}<span className="ooo-h r" data-edge="end" aria-hidden="true"></span></button>
           : <span className={'ooo-b tt ro' + cl} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}</span>}</Tip>
       </td>);

@@ -234,7 +234,9 @@ export function parseIcs(textIn: string, opts: { tz: string; from: string; to: s
     if (typeof ru === "string") { warn(`Skipped ${name(r)}: ${ru}, which calendar sync doesn't read`); continue }
     if (r.rdate) warn(`${name(r)} has extra dates (RDATE); only its repeat rule was read`);
     const skip = new Set([...r.exdates.map(x => dayIn(x, r.start, opts.tz)), ...(moved.get(r.uid) ?? [])]);
-    for (const d of occurrences(r.start, ru, opts.tz, opts.to)) {
+    // Days one occurrence can reach back from its start, so the walk may begin just before the window.
+    const back = r.start.time === null ? span : Math.ceil(span / 86400000) + 1;
+    for (const d of occurrences(r.start, ru, opts.tz, dayNum(opts.from)! - back, opts.to)) {
       if (skip.has(d)) continue;
       if (out.length >= MAX_EVENTS) break;
       add(out, r, `${uid}/${d}`.slice(0, UID_MAX + 11), { ...r.start, day: d }, span, opts);
@@ -270,8 +272,9 @@ function spanOf(r: Raw, tz: string): number | null {
   return 0;
 }
 
-/** The start dates (wall dates in the event's zone) of a repeating event, up to `to` plus a little. */
-function* occurrences(start: Stamp, ru: Rule, tz: string, to: string): Generator<string> {
+/** The start dates (wall dates in the event's zone) of a repeating event from about day `lo` up to `to` plus a little.
+ * A series that began long before `lo` jumps there, counting the occurrences it skips against COUNT. */
+function* occurrences(start: Stamp, ru: Rule, tz: string, lo: number, to: string): Generator<string> {
   const first = dayNum(start.day)!, last = dayNum(to)! + 1;
   // UNTIL: a date includes that day; a date-time includes occurrences that start by then.
   const u = ru.until, untilDay = u && u.time === null ? dayNum(u.day)! : null, untilMs = u && u.time !== null ? instant(u, tz) : null;
@@ -282,16 +285,20 @@ function* occurrences(start: Stamp, ru: Rule, tz: string, to: string): Generator
   const emit = (d: number) => (ru.count !== null && n >= ru.count) || past(d) || d > last ? false : (n++, true);
   if (ru.freq === "DAILY" || !ru.byday) {
     const step = ru.freq === "DAILY" ? ru.interval : ru.interval * 7;
-    for (let d = first, i = 0; i < MAX_STEPS; d += step, i++) {
+    const k = lo > first ? Math.floor((lo - first) / step) : 0;
+    n += k;
+    for (let d = first + k * step, i = 0; i < MAX_STEPS; d += step, i++) {
       if (!emit(d)) return;
       yield isoDay(d);
     }
     return;
   }
   // WEEKLY with BYDAY: weeks start on Monday (WKST is MO in practice; another WKST only matters with INTERVAL > 1).
-  const monday = first - weekday(first);
-  for (let w = 0; w < MAX_STEPS; w++) {
-    const base = monday + w * 7 * ru.interval;
+  const monday = first - weekday(first), weekStep = 7 * ru.interval;
+  const w0 = lo > monday ? Math.floor((lo - monday) / weekStep) : 0;
+  if (w0 > 0) n += ru.byday.filter(wd => monday + wd >= first).length + (w0 - 1) * ru.byday.length;
+  for (let w = w0; w < w0 + MAX_STEPS; w++) {
+    const base = monday + w * weekStep;
     for (const wd of ru.byday) {
       const d = base + wd;
       if (d < first) continue;
@@ -316,5 +323,9 @@ function add(out: IcsEvent[], r: Raw, uid: string, s: Stamp, span: number, opts:
     if (ev.start === ev.end) { ev.from = wa.time; ev.to = wb.day === wa.day ? wb.time : "24:00" }
   }
   if (ev.end < opts.from || ev.start > opts.to) return;
+  // Clipped to the window, so an event that runs for years (an end in 9999) stays a year at most.
+  if (ev.start < opts.from || ev.end > opts.to) {
+    ev = { uid, summary: ev.summary, start: ev.start < opts.from ? opts.from : ev.start, end: ev.end > opts.to ? opts.to : ev.end, allDay: ev.allDay, free: ev.free };
+  }
   out.push(ev);
 }

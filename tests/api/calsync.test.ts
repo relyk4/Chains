@@ -52,6 +52,8 @@ describe("CalSyncTest", () => {
       expect(await call("PUT", "/api/integrations/calendar/me", { url: url() })).toEqual([400, expect.objectContaining({ error: expect.stringContaining("hasn't allowed any calendar hosts") })]);
       expect((await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }))[0]).toBe(403);
       expect(await call("PUT", "/api/integrations/calendar", { hosts: "bad host!" }, true)).toEqual([400, { error: expect.stringContaining("isn't a host name") }]);
+      // An IP address only with plain http allowed (a test setup).
+      expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }, true)).toEqual([400, { error: expect.stringContaining("is an IP address") }]);
       expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1, Calendar.Google.com", allow_http: true }, true))
         .toEqual([200, { hosts: ["127.0.0.1", "calendar.google.com"], ca_file: "", allow_http: true }]);
     },
@@ -59,6 +61,16 @@ describe("CalSyncTest", () => {
     async test_2_a_person_saves_their_address_masked() {
       expect(await call("PUT", "/api/integrations/calendar/me", { url: "https://evil.example/x.ics" }))
         .toEqual([400, { error: expect.stringContaining("evil.example aren't allowed") }]);
+      // Checked with the parser fetch() uses: a backslash or user name can't smuggle in another host.
+      for (const bad of [`https://evil.example\\@calendar.google.com/x.ics`, `https://evil.example%5C@calendar.google.com/x.ics`]) {
+        expect(await call("PUT", "/api/integrations/calendar/me", { url: bad })).toEqual([400, { error: expect.any(String) }]);
+      }
+      expect(await call("PUT", "/api/integrations/calendar/me", { url: "https://me:pw@calendar.google.com/x.ics" })).toEqual([400, { error: expect.stringContaining("secret address") }]);
+      // Case and a trailing dot don't matter.
+      expect((await call("PUT", "/api/integrations/calendar/me", { url: "https://CALENDAR.Google.COM./calendar/ical/x/basic.ics" }))[1].url).toBe("https://calendar.google.com./…");
+      // The trackers' base URL takes the same parser.
+      expect(await call("PUT", "/api/integrations/jira", { deployment: "server", base_url: "https://u:p@jira.example" }, true))
+        .toEqual([400, { error: expect.stringContaining("base URL") }]);
       const [code, r] = await call("PUT", "/api/integrations/calendar/me", { url: url() });
       expect([code, r.has_url, r.url, r.filters.keywords]).toEqual([200, true, `http://127.0.0.1:${fake.port}/…`, "OOO, PTO, vacation, out of office, leave"]);
       // Saving doesn't fetch; Sync now does.

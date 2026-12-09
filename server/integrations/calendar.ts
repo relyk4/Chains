@@ -11,10 +11,10 @@ import { parseIcs, type IcsResult } from "../ics";
 import { setting } from "../groups";
 import { moduleOn } from "../modules";
 import { isFile } from "../static";
-import { hostname, now, urlparse, BadValue, type Dict } from "../compat";
+import { now, BadValue, type Dict } from "../compat";
 import { err, type Reply } from "../routes";
 import type { Person } from "../access";
-import { httpText, IntError, type IntCfg } from "./http";
+import { httpText, IntError, webUrl, type IntCfg } from "./http";
 
 const KEY = "calendar_sync";
 /** Largest feed read: a busy calendar's year is well under this. */
@@ -24,6 +24,7 @@ const BACK = 30, AHEAD = 365;
 /** Minutes between background syncs of one person's calendar. */
 export const CAL_EVERY = 180;
 const CTRL_RE = /[\x00-\x20\x7f]/;
+const IP_RE = /^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/;
 const HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/;
 
 interface CalAdmin { hosts: string[]; ca_file: string; allow_http: boolean }
@@ -55,6 +56,9 @@ export function putCalAdmin(con: Database, b: Dict): Dict {
     next.ca_file = f;
   }
   if (Object.hasOwn(b, "allow_http")) next.allow_http = b.allow_http === true;
+  // An IP address skips the name an admin can read and check; it's for test setups, like plain http.
+  const ip = next.hosts.find(h => IP_RE.test(h));
+  if (ip !== undefined && !next.allow_http) throw new BadValue(`${ip} is an IP address; list calendar hosts by name (IP addresses only with plain http allowed, in a test setup)`);
   con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1").run(KEY, JSON.stringify(next));
   return calAdminPublic(con);
 }
@@ -62,9 +66,10 @@ export function putCalAdmin(con: Database, b: Dict): Dict {
 /** Why `url` can't be used under `a`, or "" when it can. */
 function urlProblem(url: string, a: CalAdmin): string {
   if (!a.hosts.length) return "Calendar sync is off: the server's admin hasn't allowed any calendar hosts yet (Settings > Modules & Integrations)";
-  const u = urlparse(url), host = hostname(u.netloc) ?? "";
-  if (!(u.scheme === "https" || (u.scheme === "http" && a.allow_http)) || !host) return "Paste your calendar's secret address, starting with https://";
-  const net = u.netloc.slice(u.netloc.lastIndexOf("@") + 1).toLowerCase();
+  // webUrl is the parser fetch() uses: a backslash, user name or password can't make it check one host and call another.
+  const u = webUrl(url);
+  if (!u || !(u.protocol === "https:" || a.allow_http)) return "Paste your calendar's secret address, starting with https://";
+  const host = u.hostname.replace(/\.$/, ""), net = u.port ? `${host}:${u.port}` : host;
   if (!a.hosts.some(h => h === host || h === net || host.endsWith("." + h))) {
     return `Calendars from ${host} aren't allowed on this server. Allowed: ${a.hosts.join(", ")}. Ask the server's admin to add it.`;
   }
@@ -73,8 +78,8 @@ function urlProblem(url: string, a: CalAdmin): string {
 
 /** The address with everything after the host hidden. */
 function masked(url: string): string {
-  const u = urlparse(url);
-  return `${u.scheme}://${u.netloc.slice(u.netloc.lastIndexOf("@") + 1)}/…`;
+  const u = webUrl(url);
+  return u ? `${u.protocol}//${u.host}/…` : "";
 }
 
 /** What the page shows in the person's Calendar sync dialog. */
@@ -141,7 +146,7 @@ async function syncPerson(person: number, manual: boolean): Promise<"done" | "ru
   let error: string | null = null;
   try {
     const url = secretCalendar(person), a = tx(adminCfg);
-    const host = hostname(urlparse(url).netloc) ?? "";
+    const host = webUrl(url)?.hostname ?? "";
     const why = url ? urlProblem(url, a) : "Paste your calendar's secret address first";
     let parsed: IcsResult | null = null;
     if (why) error = why;
@@ -163,6 +168,8 @@ async function syncPerson(person: number, manual: boolean): Promise<"done" | "ru
     const at = now();
     tx(con => {
       if (!con.query("SELECT 1 FROM people WHERE id=?").get(person)) return; // deleted meanwhile
+      // The address changed or went while this fetch ran: what it got belongs to the old one, so it is dropped.
+      if (secretCalendar(person) !== url) { error = null; return }
       con.query("INSERT INTO cal_feeds(person_id) VALUES (?) ON CONFLICT(person_id) DO NOTHING").run(person);
       if (parsed) {
         con.query("UPDATE cal_feeds SET events=?, ts=?, error=NULL, error_ts=NULL, warnings=? WHERE person_id=?")
