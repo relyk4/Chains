@@ -33,6 +33,7 @@ const ITEM_RE = /^[\w-]{1,64}$/;
 type Kind = "change" | "comment" | "mention" | "assign";
 interface Row { id: number; person_id: number; at: number; kind: Kind; plan_id: string; items: string; n: number; by_name: string; comment_id: number | null; read: number | null }
 type PlanAcc = AccessRow & { id: string; name: string; data: string };
+type PlanSeen = AccessRow & { id: string; name: string };
 
 const people = (con: Database, ids: Iterable<number>) => {
   const list = [...new Set(ids)];
@@ -45,8 +46,9 @@ function put(con: Database, to: number, kind: Kind, pid: string, items: string[]
   // An entry is per plan: a change to the plan itself names no item.
   // Autosave saves every few seconds: one person's run of edits is one entry until it is read.
   if (kind === "change") {
-    const last = con.query("SELECT * FROM inbox WHERE person_id=? ORDER BY id DESC LIMIT 1").get(to) as Row | null;
-    if (last && last.kind === "change" && last.plan_id === pid && last.by_name === byName && last.read === null && at - last.at < MERGE_S) {
+    const last = con.query("SELECT * FROM inbox WHERE person_id=? AND kind='change' AND plan_id=? AND by_name=? AND read IS NULL AND at>? ORDER BY id DESC LIMIT 1")
+      .get(to, pid, byName, at - MERGE_S) as Row | null;
+    if (last) {
       const all = [...new Set([...(loads(last.items) as string[]), ...items])];
       con.query("UPDATE inbox SET at=?, items=?, n=? WHERE id=?").run(at, JSON.stringify(all.slice(0, ITEMS_MAX)), all.length, last.id);
       return;
@@ -54,7 +56,8 @@ function put(con: Database, to: number, kind: Kind, pid: string, items: string[]
   }
   con.query("INSERT INTO inbox(person_id, at, kind, plan_id, items, n, by_name, comment_id) VALUES (?,?,?,?,?,?,?,?)")
     .run(to, at, kind, pid, JSON.stringify(ids), new Set(items).size, byName, comment);
-  con.query("DELETE FROM inbox WHERE person_id=? AND (at < ? OR id <= (SELECT id FROM inbox WHERE person_id=? ORDER BY id DESC LIMIT 1 OFFSET ?))")
+  // Mentions are kept out of the cap, so a busy plan's changes can't push out someone asking you directly; age still ends them.
+  con.query("DELETE FROM inbox WHERE person_id=? AND (at < ? OR (kind<>'mention' AND id <= (SELECT id FROM inbox WHERE person_id=? AND kind<>'mention' ORDER BY id DESC LIMIT 1 OFFSET ?)))")
     .run(to, at - INBOX_DAYS * 86400, to, INBOX_MAX);
 }
 
@@ -94,12 +97,18 @@ export function notifySave(con: Database, plan: PlanAcc, changed: string[], othe
 
 /** After a comment: who is @mentioned (by name or sign-in id) hears of it as a mention, other watchers as a comment. */
 export function notifyComment(con: Database, plan: PlanAcc, item: string, comment: number, body: string, me: Person, byName: string) {
-  const low = body.toLowerCase(), mentioned = new Set<number>();
-  if (low.includes("@")) {
-    for (const p of con.query("SELECT * FROM people").all() as Person[]) {
-      if (p.id === me.id) continue;
-      const names = [p.login, p.name].filter(Boolean).map(s => "@" + s.toLowerCase());
-      if (names.some(n => low.includes(n)) && canView(p, plan)) { mentioned.add(p.id); put(con, p.id, "mention", plan.id, [item], byName, comment) }
+  const mentioned = new Set<number>();
+  if (body.includes("@")) {
+    // Longest name first, each match used up, so "@Pat Manager" doesn't also mention a "Pat".
+    const all = (con.query("SELECT * FROM people").all() as Person[]).flatMap(p => [p.login, p.name].filter(Boolean).map(n => ({ p, n: n.toLowerCase() })));
+    let low = body.toLowerCase();
+    for (const { p, n } of all.sort((a, b) => b.n.length - a.n.length)) {
+      const re = new RegExp(`(^|[^\\w@])@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`);
+      const m = re.exec(low);
+      if (!m) continue;
+      low = low.slice(0, m.index) + " ".repeat(m[0].length) + low.slice(m.index + m[0].length);
+      if (p.id === me.id || mentioned.has(p.id) || !canView(p, plan)) continue;
+      mentioned.add(p.id); put(con, p.id, "mention", plan.id, [item], byName, comment);
     }
   }
   const w = watchers(con, plan.id, [item], me.id), ps = new Map(people(con, w.keys()).map(p => [p.id, p]));
@@ -119,6 +128,10 @@ export function routeWatch(method: string, rest: string[], plan: PlanAcc, b: Dic
   if (typeof b.on !== "boolean") return err(400, "on must be true or false");
   const item = b.item ?? "";
   if (typeof item !== "string" || (item && !ITEM_RE.test(item))) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
+  if (b.on && item) {
+    const d = loads(plan.data) as Dict;
+    if (!(Array.isArray(d.items) ? d.items : []).some(i => isDict(i) && i.id === item)) return err(404, "Item not found");
+  }
   if (b.on) {
     const n = (con.query("SELECT COUNT(*) n FROM watches WHERE person_id=?").get(me.id) as { n: number }).n;
     if (n >= WATCH_MAX) return err(409, `You can watch up to ${WATCH_MAX} plans and items`);
@@ -129,9 +142,9 @@ export function routeWatch(method: string, rest: string[], plan: PlanAcc, b: Dic
 
 /** The rows of plans `me` can view, each plan read once. */
 function visible(con: Database, me: Person, rows: Row[]) {
-  const plans = new Map<string, PlanAcc | null>();
+  const plans = new Map<string, PlanSeen | null>();
   for (const r of rows) if (!plans.has(r.plan_id)) {
-    const p = con.query("SELECT id, name, data, access, creator_id, team_id FROM plans WHERE id=?").get(r.plan_id) as PlanAcc | null;
+    const p = con.query("SELECT id, name, access, creator_id, team_id FROM plans WHERE id=?").get(r.plan_id) as PlanSeen | null;
     plans.set(r.plan_id, p && canView(me, p) ? p : null);
   }
   return { rows: rows.filter(r => plans.get(r.plan_id)), plans };
@@ -161,7 +174,7 @@ export function routeInbox(method: string, p: string[], q: Map<string, string>, 
   const nameOf = (pid: string, id: string) => {
     let m = names.get(pid);
     if (!m) {
-      const d = loads(plans.get(pid)!.data) as Dict;
+      const d = loads((con.query("SELECT data FROM plans WHERE id=?").get(pid) as { data: string }).data) as Dict;
       m = new Map((Array.isArray(d.items) ? d.items : []).filter(isDict).map(i => [String(i.id), typeof i.name === "string" ? i.name : ""]));
       names.set(pid, m);
     }
