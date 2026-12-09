@@ -6,7 +6,7 @@ import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
 import { offPath, routeModules } from "./modules";
-import { present, viewers } from "./presence";
+import { forget, present, viewers } from "./presence";
 import { routeFeed } from "./feed";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
@@ -23,7 +23,7 @@ import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
-import { planTeamArg, routePeople } from "./people";
+import { personById, planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
@@ -66,7 +66,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     const vis = rows.filter(r => planLevel(me, r) !== "none"), at = now(), shown = q.get("open");
     // The poll names the plan its page shows (#418); presence only behind a sign-in and only on plans you can view.
     if (me && CFG.user_header && shown && vis.some(r => r.id === shown)) present(shown, me, at);
-    return [vis.map(r => { const v = me && CFG.user_header ? viewers(r.id, me, at) : []; return { ...planRow(r, false, me), ...(v.length ? { viewers: v } : {}) } }), 200];
+    // Viewers who lost access since they opened it drop out; people are looked up once per request.
+    const who = new Map<number, Person | null>(), person = (id: number) => { if (!who.has(id)) who.set(id, personById(con, id)); return who.get(id)! };
+    return [vis.map(r => { const v = me && CFG.user_header ? viewers(r.id, me, at, id => { const x = person(id); return !!x && planLevel(x, r) !== "none" }) : []; return { ...planRow(r, false, me), ...(v.length ? { viewers: v } : {}) } }), 200];
   }
   if (is("plans") && method === "POST") {
     let data = get(b, "data");
@@ -138,6 +140,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (Object.hasOwn(b, "archived")) {
           if (typeof b.archived !== "boolean") return err(400, "archived must be true or false");
           con.query("UPDATE plans SET archived=? WHERE id=?").run(b.archived ? 1 : 0, pid);
+          if (b.archived) forget(pid);
           logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, b.archived ? "Archived" : "Restored from archive", "", ""]);
         }
         if (t) {
@@ -160,6 +163,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (no) return no;
         if (!r.archived) return err(400, "Archive a plan before deleting it");
         con.query("DELETE FROM plans WHERE id=?").run(pid);
+        forget(pid);
         return [{ deleted: pid }, 200];
       }
     }

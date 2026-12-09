@@ -55,7 +55,7 @@ function Presence() {
   if (!vs.length) return null;
   const names = vs.map(v => v.name).join(', '), tip = `Also here now: ${names}`;
   return <Tip tip={tip}><span className="pres" id="pres" role="img" aria-label={tip}>
-    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{v.name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>)}
+    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{v.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>)}
     {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
   </span></Tip>;
 }
