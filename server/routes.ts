@@ -6,6 +6,7 @@ import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
 import { offPath, routeModules } from "./modules";
+import { present, viewers } from "./presence";
 import { routeFeed } from "./feed";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
@@ -59,7 +60,10 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
     const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
-    return [rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, false, me)), 200];
+    const vis = rows.filter(r => planLevel(me, r) !== "none"), at = now(), shown = q.get("open");
+    // The poll names the plan its page shows (#418); presence only behind a sign-in and only on plans you can view.
+    if (me && CFG.user_header && shown && vis.some(r => r.id === shown)) present(shown, me, at);
+    return [vis.map(r => { const v = me && CFG.user_header ? viewers(r.id, me, at) : []; return { ...planRow(r, false, me), ...(v.length ? { viewers: v } : {}) } }), 200];
   }
   if (is("plans") && method === "POST") {
     let data = get(b, "data");

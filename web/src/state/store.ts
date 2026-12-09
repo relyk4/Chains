@@ -391,7 +391,7 @@ export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
 const busy = () => !!savingP || conflicted || goneId === state.cur?.id || edited() || typing() || dragging.some(f => f());
 async function pollRun() {
   if (!state.server.up) return;
-  const [list, arch] = await Promise.all([db.list(false), state.showArch ? db.list(true) : null]);
+  const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);
   const cur = state.cur, S = state.plan.S;
   set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
   if (!cur) return;

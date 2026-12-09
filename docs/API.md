@@ -43,7 +43,7 @@ is no identity, so access control is off and every plan is open.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Server check: `{ok, version, timezone, today}` (`today` is `YYYY-MM-DD` in the server's `--timezone`), plus `signin: true` and `user` (the signed-in name, or `null`) with `--trust-user-header` or `--demo-users`; with `--demo-users` also `demo: {team, people, seeded}` |
-| GET | `/api/plans?archived=1` | List plans (archived ones with the flag), only those you can view. Behind a sign-in each also has `access` (`open` or `restricted`), `my_access` (`view`, `edit` or `manage`) and `manage_access` (whether you may change its access); so do the plan replies below |
+| GET | `/api/plans?archived=1` | List plans (archived ones with the flag), only those you can view. `?open={id}` says your page shows that plan (#418): behind a sign-in, each plan someone else has had open in the last 35 seconds then has `viewers: [{id, name}]` (absent when nobody else; never you). Behind a sign-in each also has `access` (`open` or `restricted`), `my_access` (`view`, `edit` or `manage`) and `manage_access` (whether you may change its access); so do the plan replies below |
 | POST | `/api/plans` | Create `{name, data}` or copy `{copy_from}` |
 | GET | `/api/plans/{id}` | Plan with data and `rev` |
 | PUT | `/api/plans/{id}` | Save `{data, base_rev}`; 409 `{rev, updated, updated_by}` if someone saved first. If only view state changed (tab, collapsed rows, timeline, Board swimlanes and WIP limits), it is kept without a new rev or version and the reply is `{rev, updated, unchanged: true}`, where `rev` is your `base_rev`. 400 for a bad plan shape, such as `decisions` or `raid` that isn't a list of objects with an `id` |
