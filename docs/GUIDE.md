@@ -127,8 +127,10 @@ column's ⋯ menu or the Grid's *Columns* menu.
   them, and the colour of a status is its category's.
 - With statuses of your own, the toolbar's *Filter* and the Grid's *Filter*
   get a *Status* list of them.
-- Removing a status moves its tasks to the first status of its category.
-  *Use the defaults* goes back to the four.
+- Reordering statuses moves no task. Changing a status's category moves its
+  tasks with it (an *In review* made *Blocked* blocks them). Removing a status
+  moves its tasks to the first status of its category. *Use the defaults* goes
+  back to the four.
 - Import and live sync with Jira pick the status with the same name as the
   issue's Jira status, when the plan has one in the matching category. *Send*
   moves an issue to the Jira status with the task's status name when its

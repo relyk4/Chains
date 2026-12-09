@@ -286,6 +286,18 @@ describe("JiraTest", () => {
       await b.setupJira({ can_write: false });
     },
 
+    async test_push_status_name_jira_has_not_in_the_same_category_moves_nothing() {
+      await b.setupJira({ can_write: true });
+      const pid = await b.newPlan();
+      await b.call("POST", `/api/plans/${pid}/sync`);
+      b.fake.issues["PLAT-12"]!.status = "In Progress";
+      b.fake.reqs.length = 0;
+      const [code, j] = await b.call("POST", `/api/plans/${pid}/push`, { changes: [{ item_id: "t2", status: "doing", status_name: "Nowhere" }] });
+      expect([code, j.results.map((r: Json) => r.ok)]).toEqual([200, [true]]);
+      expect([b.fake.writes(), b.fake.issues["PLAT-12"]!.status]).toEqual([[], "In Progress"]);
+      await b.setupJira({ can_write: false });
+    },
+
     async test_push_refuses_items_not_in_the_plan() {
       await b.setupJira({ can_write: true });
       const pid = await b.newPlan();

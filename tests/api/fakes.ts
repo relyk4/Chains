@@ -182,6 +182,7 @@ class FakeJira {
       const i = this.issues[k];
       if (!i) return [404, { errorMessages: ["Issue does not exist"] }];
       const sub = p.slice(2).join("/");
+      if (p.length === 2 && method === "GET") return [200, this.issue(k)];
       if (sub === "transitions" && p.length === 3 && method === "GET") {
         return [200, { transitions: Object.keys(CAT).map((s, n) => ({ id: String(n + 11), name: s, to: { name: s, statusCategory: { key: CAT[s] } } })) }];
       }

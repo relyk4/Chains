@@ -187,7 +187,7 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  // "Owner out" (#200) keeps only the tasks whose owner is out.
  const oo = f.owner && v.ooOn ? v.oo ?? new Map<string, string>() : null;
  const ow = f.owners?.length ? new Set(f.owners.map(ownKey)) : null, tm = f.teams?.length && who ? new Set(f.teams) : null;
- const lb = f.labels?.length ? new Set(f.labels.map(labKey)) : null, sl = f.sts?.length ? new Set(f.sts) : null, SL = statuses(S);
+ const lb = f.labels?.length ? new Set(f.labels.map(labKey)) : null, SL = statuses(S), sl = f.sts?.some(id => SL.some(s => s.id === id)) ? new Set(f.sts) : null;
  const mn = f.mine !== undefined && mineOn(f, who) ? mineSet(C, f.mine, who) : null;
  const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id));
  for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);

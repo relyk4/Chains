@@ -63,10 +63,14 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
 
   const stName = new Map<unknown, unknown>();
   for (const x of [old, nw].flatMap(p => { const l = get(p, "statuses", []); return Array.isArray(l) ? l : [] })) if (isDict(x)) stName.set(hkey(get(x, "id")), get(x, "name", ""));
+  // An absent st is the first of the task's category in the new list.
+  const first = new Map<unknown, unknown>();
+  for (const x of (Array.isArray(get(nw, "statuses", [])) ? get(nw, "statuses", []) as unknown[] : [])) if (isDict(x) && !first.has(x.cat)) first.set(x.cat, x.name);
+  const stShow = (item: Dict, v: unknown): string => truthy(v) ? show("st", v) : str(first.get(get(item, "status")) ?? "");
   const show = (field: string, v: unknown): string => {
     if (field === "status") return lookup(STATUS, v, s(v));
     if (field === "parent") return truthy(v) ? (names.has(hkey(v)) ? (names.get(v) as string) : "") : "";
-    // A plan's own status (#389) by its name in the new plan, else the old one; absent is its category's first.
+    // A plan's own status (#389) by its name in the new plan, else the old one (absent: stShow()).
     if (field === "st") return truthy(v) ? str(stName.get(hkey(v)) ?? v) : "";
     if (field === "labels") return Array.isArray(v) ? v.map(str).join(", ") : "";
     if (field === "rel") return v === "-" ? "None" : truthy(v) ? (rels.has(hkey(v)) ? (rels.get(v) as string) : "") : "";
@@ -142,7 +146,7 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     const was = oi.get(iid)!;
     for (const [f, label] of ITEM_FIELDS) {
       const a = get(was, f), b = get(it, f);
-      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), label, show(f, a), show(f, b)]);
+      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), label, f === "st" ? stShow(was, a) : show(f, a), f === "st" ? stShow(it, b) : show(f, b)]);
     }
     const mp = markPos(was, names), np = markPos(it, names);
     if (mp !== np) out.push([iid, kind, get(it, "name", ""), "Position", mp, np]);

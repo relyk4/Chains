@@ -1,6 +1,6 @@
 // A plan's live sync (sync.js): a server pull turned into Jira-CSV rows, run through the import's matcher, then the
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
-import { stOf } from './statuses';
+import { stByName, stOf } from './statuses';
 import { hasPs, nid, okUrl, tkUrl } from './core';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
 import { shortHash } from '../../../shared/hash';
@@ -113,7 +113,8 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
     if (!k) { if (canCreate) { make.push({ item_id: it.id }); say.push(`New issue: ${it.name || 'Untitled'}`) } continue }
     const r = by.get(k.toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [];
     // With its own statuses (#389) a plan also sends a change of status within a category, by name.
-    const ps = S.statuses ? stOf(S.statuses, it) : null, renamed = !!ps && !!r.status && ps.name.toLowerCase() !== r.status.toLowerCase();
+    // Only when Jira's status is another of the plan's statuses: one the plan hasn't can't be matched, so it'd be sent forever.
+    const ps = S.statuses ? stOf(S.statuses, it) : null, js = S.statuses && r.status ? stByName(S.statuses, r.status) : undefined, renamed = !!ps && !!js && js.id !== ps.id;
     if (SYST[it.status] && (it.status !== r.status_category || renamed)) { c.status = it.status; if (ps) c.status_name = ps.name; w.push('status ' + (ps?.name ?? SYST[it.status])) }
     if ((it.owner || '') !== (r.assignee || '')) { c.assignee = it.owner; w.push('assignee ' + (it.owner || 'none')) }
     if ((it.due || '') !== (r.due || '')) { c.due = it.due; w.push('due ' + (it.due || 'none')) }

@@ -3,13 +3,14 @@ import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { recalc } from '../src/model/compute';
 import { ALL, boardLanes, boardTasks, colCounts } from '../src/model/board';
-import { DEF_ST, normStatuses, putSt, statuses, stOf } from '../src/model/statuses';
+import { DEF_ST, normStatuses, putSt, setStatuses, statuses, stOf, type PStatus } from '../src/model/statuses';
+import { syncPending } from '../src/model/sync';
 import { csv } from '../src/model/export';
 import { buildImport, impApply } from '../src/model/import';
 import type { Flt, ViewCtx } from '../src/model/types';
 
 const V = (flt: Partial<Flt> = {}): ViewCtx => ({ sel: null, selRel: null, focus: null, flt: { hide: [], compact: true, ...flt }, view: 'board', relHide: null, relPage: null });
-const OWN = [{ id: 'todo', name: 'Backlog', cat: 'todo' }, { id: 'doing', name: 'Doing', cat: 'doing' }, { id: 'rev', name: 'In review', cat: 'doing' }, { id: 'blocked', name: 'Blocked', cat: 'blocked' }, { id: 'done', name: 'Done', cat: 'done' }];
+const OWN: PStatus[] = [{ id: 'todo', name: 'Backlog', cat: 'todo' }, { id: 'doing', name: 'Doing', cat: 'doing' }, { id: 'rev', name: 'In review', cat: 'doing' }, { id: 'blocked', name: 'Blocked', cat: 'blocked' }, { id: 'done', name: 'Done', cat: 'done' }];
 const S = () => norm({ title: 'P', statuses: OWN, items: [
   { id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
   { id: 'a', type: 'task', name: 'A', parent: 'f', status: 'doing', st: 'rev' },
@@ -52,5 +53,20 @@ describe('custom statuses', () => {
     impApply(P, b);
     const k = (x: string) => P.items.find(i => i.key === x)!;
     expect([k('K-1').status, k('K-1').st, k('K-2').status, 'st' in k('K-2')]).toEqual(['doing', 'rev', 'doing', false]);
+  });
+  test('reordering moves no task; a changed category takes its tasks; a removed status\'s go to their category\'s first', () => {
+    const P = S(), it = (id: string) => P.items.find(i => i.id === id)!, by = (id: string) => OWN.find(s => s.id === id)!;
+    setStatuses(P, [by('todo'), by('rev'), by('doing'), by('blocked'), by('done')]);
+    expect([stOf(statuses(P), it('a')).name, stOf(statuses(P), it('b')).name]).toEqual(['In review', 'Doing']);
+    setStatuses(P, [by('todo'), { ...by('rev'), cat: 'blocked' }, by('doing'), by('blocked'), by('done')]);
+    expect([it('a').status, stOf(statuses(P), it('a')).name]).toEqual(['blocked', 'In review']);
+    setStatuses(P, [by('todo'), by('doing'), by('blocked'), by('done')]);
+    expect([it('a').status, 'st' in it('a')]).toEqual(['blocked', false]);
+  });
+  test('Send flags a status change by name only when Jira\'s status is another of the plan\'s', () => {
+    const P = S(); P.items.find(i => i.id === 'a')!.key = 'K-1';
+    const rec = (status: string) => ({ key: 'K-1', title: 'A', type: 'Story', status, status_category: 'doing', assignee: '', due: '', start: '', done: '', parent_key: '', blocks: [], labels: [], release: '' });
+    expect(syncPending(P, { records: [rec('Doing')] }, false).changes[0]).toMatchObject({ status: 'doing', status_name: 'In review' });
+    expect(syncPending(P, { records: [rec('Code review')] }, false).changes).toEqual([]);
   });
 });

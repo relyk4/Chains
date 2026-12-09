@@ -3,7 +3,7 @@
 // first status of its category.
 import { useState } from 'react';
 import { nid } from '../model/core';
-import { DEF_ST, MAX_ST, normStatuses, ST_CATS, ST_NAME, statuses, tidySt, type PStatus, type StCat } from '../model/statuses';
+import { DEF_ST, MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, type PStatus, type StCat } from '../model/statuses';
 import type { Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { mutate } from '../state/store';
@@ -18,12 +18,7 @@ export const openStatuses = () => open.set(true);
 interface Row extends PStatus { fresh?: boolean }
 
 function save(rows: readonly PStatus[]) {
-  mutate(S => {
-    const next = normStatuses(rows, x => String(x));
-    if (next) S.statuses = next; else delete S.statuses;
-    const L = statuses(S);
-    for (const it of S.items) tidySt(L, it);
-  });
+  mutate(S => setStatuses(S, rows));
 }
 
 function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
@@ -45,7 +40,7 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
   return <DialogShell open onClose={onClose} className="cf-dlg" id="st-dlg" labelledBy="st-h" dismiss="form" dirty={dirty}>
     <h2 id="st-h">Statuses</h2>
     <form onSubmit={e => { e.preventDefault(); submit() }}>
-      <p className="hint">The statuses a task can have in this plan, in Board column order. Each belongs to a category, which decides what it means for dates, links and progress. A removed status's tasks take the first status of its category.</p>
+      <p className="hint">The statuses a task can have in this plan, in Board column order. Each belongs to a category, which decides what it means for dates, links and progress. Changing a status's category moves its tasks with it; a removed status's tasks take the first status of their category.</p>
       <ul className="cf-rows">{rows.map((r, i) => <li key={r.id} className="cf-row st-row" data-str={r.id}>
         <label className="field">Name<input data-stn="" maxLength={ST_NAME} value={r.name} autoFocus={r.fresh} placeholder="e.g. In review" onChange={e => set(i, { name: e.target.value })} /></label>
         <label className="field">Category<Select data-stc="" value={r.cat} onChange={v => set(i, { cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>

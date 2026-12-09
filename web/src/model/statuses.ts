@@ -62,3 +62,13 @@ export function putSt(L: readonly PStatus[], it: Item, id: string): StCat | null
 
 /** The status, by name in any case, of a tracker status name (a Jira workflow status); undefined when none has it. */
 export const stByName = (L: readonly PStatus[], name: string) => { const k = name.trim().toLowerCase(); return k ? L.find(s => s.name.toLowerCase() === k) : undefined };
+
+/** Replaces the plan's list. Each task keeps the status it had (by id), so reordering moves no task; a status whose
+ * category changed takes its tasks along; a removed one's tasks take their category's first. */
+export function setStatuses(S: Plan, rows: readonly PStatus[]) {
+  const was = statuses(S), had = new Map(S.items.filter(it => it.type === 'task').map(it => [it, stOf(was, it).id]));
+  const next = normStatuses(rows, x => String(x));
+  if (next) S.statuses = next; else delete S.statuses;
+  const L = statuses(S);
+  for (const [it, id] of had) if (!putSt(L, it, id)) { delete it.st; tidySt(L, it) }
+}
