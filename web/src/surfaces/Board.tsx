@@ -7,7 +7,7 @@ import { LabelChips } from './Labels';
 import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { ALL, boardLanes, colOf, boardTasks, colCounts, MAX_WIP, normBoard, NO_SPRINT, sprintNames, stepCol, type BCol, type BLane, type BLanes } from '../model/board';
 import { held } from '../model/compute';
-import { days } from '../model/core';
+import { checkTxt, days } from '../model/core';
 import type { Computed, Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -114,7 +114,7 @@ function Lane({ C, L, l, by, drop }: { C: Computed; L: readonly PStatus[]; l: BL
       {L.map(({ id: c, name }) => <ul key={c} className={'kn-cell' + (mine && mine.to === c ? ' over' : '')} data-col={c} data-name={name} aria-label={`${name}${by === 'none' ? '' : ', ' + l.name}`}>
         {(l.cells[c] ?? []).map(t => {
           const f = C.df[t.id] || {};
-          return <li key={t.id}><Card id={t.id} col={c} lbl={C.lbl[t.id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
+          return <li key={t.id}><Card id={t.id} col={c} lbl={C.lbl[t.id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} ck={checkTxt(t)} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
             wait={C.eff[t.id] === 'waiting'} hold={!!held(C, t.id)} blocker={t.status === 'blocked' ? t.blocker : ''} lifted={drop?.id === t.id} /></li>;
         })}
       </ul>)}
@@ -122,13 +122,13 @@ function Lane({ C, L, l, by, drop }: { C: Computed; L: readonly PStatus[]; l: BL
   </section>;
 }
 
-interface CardP { id: string; col: BCol; lbl: string; name: string; owner: string; sp?: number; labels?: string[]; od?: number; ls?: number; rk?: number; fc: string | null;
+interface CardP { id: string; col: BCol; lbl: string; name: string; owner: string; sp?: number; labels?: string[]; ck: string; od?: number; ls?: number; rk?: number; fc: string | null;
   wait: boolean; hold: boolean; blocker: string; lifted: boolean }
-const Card = memo(function Card({ id, col, lbl, name, owner, sp, labels, od, ls, rk, fc, wait, hold, blocker, lifted }: CardP) {
+const Card = memo(function Card({ id, col, lbl, name, owner, sp, labels, ck, od, ls, rk, fc, wait, hold, blocker, lifted }: CardP) {
   const mark = hold ? 'Held up by blocked work' : wait ? 'Waiting on a link' : '';
   return <button type="button" className={'kn-card' + (lifted ? ' lift' : '')} data-id={id} data-col={col} style={fc ? { borderLeftColor: fc } : undefined}
     aria-roledescription="card" onClick={cardClick} onKeyDown={cardKey} onPointerDown={cardDown}>
-    <span className="kn-top"><span className="kn-key">{lbl}</span>{sp !== undefined ? <span className="chip kn-sp">{`${sp} SP`}</span> : null}</span>
+    <span className="kn-top"><span className="kn-key">{lbl}</span>{ck ? <span className="chip kn-sp" data-tip="Checklist steps done">{ck}</span> : null}{sp !== undefined ? <span className="chip kn-sp">{`${sp} SP`}</span> : null}</span>
     <span className="kn-name">{name || 'Untitled'}</span>
     <LabelChips ls={labels} />
     <span className="kn-meta">

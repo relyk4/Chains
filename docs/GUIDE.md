@@ -25,6 +25,35 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Checklists**: each item's editor has a *Checklist* section of small steps
+  with a done box each. Its progress (such as 2/5) shows on the Board card,
+  in the Grid's *Checklist* column and in the map's tip. Steps are not plan
+  rows: they never change steps or dates.
+- **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
+  every 2 weeks, every month or every sprint. When the task is marked done
+  (anywhere: editor, Grid, Board, right-click or several at once), a copy is
+  added right after it, not started, with its start-by and due dates moved on
+  one period and, for *every sprint*, the next sprint on the team's Calendar
+  (or the same name with its number one up). Dates move on from the task's own
+  dates, not from the day it was done, so a task finished late can give a copy
+  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
+  February and back to the 31st in March). The copy depends on the same items
+  as the original; items that depended on the original still do. Only marking
+  it done in this page makes a copy: one already done in a loaded, imported or
+  restored plan, or done by another tab or a sync, doesn't. The copy carries
+  the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Time tracking**: a task's editor has a *Time* section for its original
+  estimate, the hours logged and the hours remaining. Left blank, remaining is
+  the estimate less what's logged; a done task has none left. The Grid has
+  *Estimate*, *Logged* and *Remaining* columns (typed into for tasks; features
+  and objectives show their tasks' totals), and a feature's and a release's
+  editor sum their tasks' time.
+- **Formatting in notes**: an item's notes and a release's notes show
+  `**bold**`, `*italic*`, `` `code` ``, lists (lines starting with `- ` or
+  `1. `), code blocks between ` ``` ` lines and links (`[text](https://…)` or a
+  bare `https://` address) once you leave the field. Links must start with
+  http:// or https://; anything else stays text. The Grid and downloads keep the
+  text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
@@ -181,6 +210,30 @@ Objectives, features, milestones and external items aren't cards.
   count turns orange when there are more. Swimlanes and WIP limits are kept
   with the plan for everyone, like the open view, without a new version.
 - Under 900px the columns scroll sideways, and each one names its column.
+
+## Backlog
+
+*Backlog*, the sixth view tab (or G then K), lists the plan's unfinished tasks
+in priority order, for grooming. Ranked tasks come first, in the order of the
+plan's priority list (the one *Priority* rows show on the map), then the rest.
+
+- **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
+  then any other sprint a task names, then *Unplanned* for tasks without one.
+  A section's header shows its story points against what the team has
+  available in that sprint on the Calendar's *Capacity* tab; it turns orange
+  when the sprint is over capacity.
+- **Rank and plan**: drag a row up or down to rank it, or into another section
+  to put it in that sprint (*Unplanned* clears the sprint). With the task's
+  name focused, Shift+Up and Shift+Down move it one place, into the section
+  before or after at either end. Each move is one Undo step.
+- **Add** a task at the top with the field above the list: it goes into the
+  feature of the item you have selected (else the plan's last feature),
+  ranked first, unplanned.
+- **Edit in the row**: story points, owner and sprint. Click the name to open
+  the task.
+- **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
+  release, dates, delete).
+- The *Filter* (status, owner, team, My work) applies here too.
 
 ## Custom fields
 
