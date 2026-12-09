@@ -12,6 +12,7 @@ import { useGridView } from '../state/gridViews';
 import { FieldsHost } from './CustomFields';
 import { Releases } from './Releases';
 import { Backlog } from './Backlog';
+import { Story } from './Story';
 import { Board } from './Board';
 import { Metrics } from './Metrics';
 import { tl } from './Timeline';
@@ -27,6 +28,7 @@ import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
+import { ScenarioBar, ScenariosDialog } from './Scenarios';
 import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -67,7 +69,7 @@ function WatchPlan() {
 }
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
-  const manage = useStore(canManage), [acc, setAcc] = useState(false);
+  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
@@ -83,9 +85,10 @@ function AppBar() {
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
     <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
       <Item data-m="plan" onSelect={() => { openPlanSettings(); requestAnimationFrame(() => setTimeout(() => document.getElementById('c-ids')?.focus())) }}><Ico n="settings" />Plan settings</Item>
-      {cur?.manage ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
+      {cur?.manage && !cur.scenario ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
       <WatchPlan />
       <Item data-m="dup" onSelect={duplicatePlan}><Ico n="copy" />Duplicate plan</Item>
+      {cur?.scenario ? null : <Item data-m="scn" onSelect={() => setScn(true)}><Ico n="copy" />Scenarios…</Item>}
       <p className="fh" aria-hidden="true">Download</p>
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
       <Item data-m="csv" aria-label="Download CSV" onSelect={() => dl('.csv', csv(S, C), 'text/csv')}><Ico n="download" />CSV</Item>
@@ -99,6 +102,7 @@ function AppBar() {
       {manage ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
     </Menu>
     {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
+    {scn ? <ScenariosDialog onClose={() => setScn(false)} /> : null}
   </header>;
 }
 /** Plan settings open in the editor drawer (the drawer surface renders them). */
@@ -149,9 +153,9 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 }
 
 // ------------------------------------------------------------------ toolbar
-const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['metrics', 'chart', 'Metrics']];
-const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics' } as const;
-const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv' };
+const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'storymap', 'Story map'], ['metrics', 'chart', 'Metrics']];
+const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
+const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
 function Tabs({ view }: { view: View }) {
   const ref = useRef<HTMLDivElement>(null);
   // A click on the Grid tab hands focus to the grid; arrow keys keep it on the tabs.
@@ -192,7 +196,7 @@ function Legend({ view }: { view: View }) {
   // Swatches use the classes the views draw with, so they can't drift. data-v lists the views an entry applies to.
   return <Pop id="lgd" className="lgd" labelledBy="lgd-h" data={{ 'data-view': view === 'map' || view === 'gantt' ? view : 'list' }} open={open} onOpenChange={setOpen}
     trigger={<IconButton icon="info" className="quiet" id="lgd-btn" aria-haspopup="dialog" label="Legend" tip="Legend: what each colour, shape and tag means" />}>
-        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board', backlog: 'Backlog', metrics: 'Metrics' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
+        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board', backlog: 'Backlog', metrics: 'Metrics', story: 'Story map' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
         {/* Static markup, no plan data, so React needn't build it node by node. */}
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- legend.html is static, no plan data (hard rule 6) */}
         <div className="lgd-bd" dangerouslySetInnerHTML={{ __html: legendHtml }} />
@@ -209,7 +213,7 @@ function Toolbar({ C }: { C: Computed }) {
   const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
   const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
   const edit = useCanEdit();
-  const rv = v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
+  const rv = v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics' || v.view === 'story', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
   return <div className="toolbar" role="toolbar" aria-label="Plan tools">
@@ -285,7 +289,8 @@ export function Main() {
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
-      <BaselineBar hidden={rv || view === 'board' || view === 'backlog'} />
+      <ScenarioBar />
+      <BaselineBar hidden={rv || view === 'board' || view === 'backlog' || view === 'story'} />
       {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>
@@ -295,6 +300,7 @@ export function Main() {
         <Releases />
         <Board />
         <Backlog />
+        <Story />
         <Metrics />
       </div>
     </div>

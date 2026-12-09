@@ -88,5 +88,17 @@ describe("IdeasTest", () => {
       const c = (await as(MO, "POST", "/api/plans", { name: "Again", data: plan() })).id;
       expect((await as(MO, "POST", url, { plan: c, type: "task", parent: "f1" })).promoted.plan).toBe(c);
     },
+    async test_7_an_optional_rice_or_wsjf_score() {
+      const i = await as(MO, "POST", "/api/ideas", { title: "Scored" }), url = `/api/ideas/${i.id}`;
+      expect(i.score).toBe(null);
+      expect((await call(MO, "PATCH", url, { score: { model: "moscow" } }))[0]).toBe(400);
+      expect((await call(MO, "PATCH", url, { score: { model: "rice", v: { reach: -1 } } }))[0]).toBe(400);
+      expect(await call(SAM, "PATCH", url, { score: null })).toEqual([403, { error: "Only who added the idea, the team's PM or an admin can change it" }]);
+      // A factor unset: no value yet; all set: reach × impact × confidence % ÷ effort.
+      expect((await as(MO, "PATCH", url, { score: { model: "rice", v: { reach: 100, impact: 2 } } })).score).toEqual({ model: "rice", v: { reach: 100, impact: 2 }, value: null });
+      expect((await as(MO, "PATCH", url, { score: { model: "rice", v: { reach: 100, impact: 2, confidence: 50, effort: 4 } } })).score.value).toBe(25);
+      expect((await as(MO, "PATCH", url, { score: { model: "wsjf", v: { value: 8, time: 5, risk: 2, size: 3 } } })).score.value).toBe(5);
+      expect((await as(MO, "PATCH", url, { score: null })).score).toBe(null);
+    },
   }, test);
 });

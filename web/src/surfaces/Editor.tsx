@@ -25,7 +25,7 @@ export function closeEditor() {
 /** Focus goes back to where the editor was opened from (editor.js edBack). */
 export function edBack(v: ViewState, id: string | null, rid: string | null, cal: boolean) {
   const q = (s: string) => document.querySelector<HTMLElement>(s);
-  const el = id ? (v.view === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : v.view === 'grid' ? q('#gridv') : v.view === 'map' ? q(`#grid .lr[data-id="${id}"]`) : v.view === 'board' ? q(`#kanv .kn-card[data-id="${id}"]`) : v.view === 'backlog' ? q(`#bkv .bk-row[data-id="${id}"]`) : null)
+  const el = id ? (v.view === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : v.view === 'grid' ? q('#gridv') : v.view === 'map' ? q(`#grid .lr[data-id="${id}"]`) : v.view === 'board' ? q(`#kanv .kn-card[data-id="${id}"]`) : v.view === 'backlog' ? q(`#bkv .bk-row[data-id="${id}"]`) : v.view === 'story' ? q(`#smv .sm-card[data-id="${id}"]`) : null)
     : rid ? (v.view === 'map' && q(`#grid .rmk[data-rmk="${rid}"]`)) || (v.view === 'rel' && q('#relv [data-act="rel-edit"]')) || q(`#rail-rel-l [data-rp="${rid}"]`) : cal ? q('#more-btn') : null;
   if (el && !el.closest('[hidden]')) el.focus({ preventScroll: true });
 }

@@ -31,6 +31,17 @@ Jira. The [README](../README.md) has the short tour.
   toolbar counts what moved later or earlier, what was added and removed (the
   *Removed* button lists them), and *Stop comparing* turns it off. The choice
   is kept for that plan in this browser only.
+- **Scenarios**: *More* (⋯) > *Scenarios…* makes a draft copy of the plan
+  under a name to try a what-if (move dates, change owners, add work) without
+  touching the live plan. A scenario saves and keeps versions like any plan;
+  who may see and edit it is always the live plan's access. It stays out of
+  the plan list and never syncs with a tracker; open it
+  again from the same dialog. A bar at the top says whose draft it is.
+  *Compare with live plan* shows the differences as a baseline compare;
+  *Apply to live plan* then puts the scenario's items, links and releases on
+  the live plan as one version (restorable from its History) and deletes the
+  scenario. If someone edited the live plan since you compared, you are asked
+  to look at the comparison again first. *Discard*, open to anyone who can edit the plan, deletes the scenario.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
 - **Files**: each item's editor has a *Files* section. *Attach files* uploads
@@ -183,6 +194,22 @@ can type in.
   included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
+
+## Story map
+
+*Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
+the features across the top as user activities, grouped under their
+objectives, and the releases down the side, with a last row for work in no
+release. Each cell holds that feature's tasks in that release.
+
+- **Move a card** by dragging it to another cell, or focus it and press
+  Shift with an arrow key: left and right change its feature, up and down its
+  release. One Undo puts it back.
+- **+** in a cell adds a task to that feature and release.
+- Click a card or a feature to open it.
+
+A task that follows its feature's release keeps doing so when it moves into
+that release; moved anywhere else it names its own.
 
 ## Board
 
@@ -577,6 +604,9 @@ Settings) collects the team's ideas.
 - **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
+- **Score** (optional): who can change the idea gives it a RICE or WSJF score
+  from its factors, the same formulas as a plan's tasks. *Highest score*
+  above the list puts the scored ideas first.
 - **Views**: *List*, *Now · next · later* (a board with a column for ideas
   not sorted yet) and *Value · effort* (a matrix of quick wins, big bets,
   fill-ins and time sinks, with the ideas not scored yet under it). Who may
@@ -587,3 +617,19 @@ Settings) collects the team's ideas.
   for quick triage: a fast guess to sort a pile of ideas. Use the Prioritisation
   score (RICE or WSJF) when an idea needs the detailed model; the two are kept
   apart on purpose.
+
+## Dashboard
+
+Behind a sign-in, *Dashboard* (in the sidebar) is a page of charts your team
+pins: the team's velocity, and for any plan you can view its sprint burndown,
+cumulative flow over the last 4 weeks, or progress (tasks by status, with how
+many are blocked or late). The charts are the same ones Capacity, Metrics and
+the plan summary draw, worked out fresh each time you open the page.
+
+- The team's PM or an admin uses **Pin a chart**, picks the chart and its
+  plan, and can move a chart earlier or unpin it. Everyone on the team sees
+  the dashboard; someone on several teams picks one.
+- Velocity and the burndown need the Calendar's sprints; the burndown shows
+  the team's sprint running today.
+- A chart of a plan you can't view isn't shown to you, and stays when you
+  change the dashboard.

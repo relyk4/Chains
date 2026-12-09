@@ -38,3 +38,14 @@
 .id-axv{top:0;left:0}
 .id-axe{top:0;right:0}
 @media(max-width:600px){.id-matrix{grid-template-columns:minmax(0,1fr)}}
+
+/* Team dashboards (#410): pinned charts in a grid of cards. */
+.dash-page{display:flex;flex-direction:column;gap:var(--s4)}
+.dash-team{font-weight:var(--w-bold)}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--dash-card),1fr));gap:var(--s4);margin:0;padding:0;list-style:none}
+.dash-card{margin:0;min-width:0}
+/* Velocity brings its own heading, under the card's tools. */
+.dash-card .vel{margin-top:0}
+.dash-plan{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-pb{width:100%;height:var(--s5)}
+.dash-add{display:flex;flex-direction:column;gap:var(--s3);min-width:var(--dash-pop)}
