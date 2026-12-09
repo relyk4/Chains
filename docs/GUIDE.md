@@ -126,6 +126,17 @@ Jira. The [README](../README.md) has the short tour.
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
   off in *Settings*; saved reports stay and come back when it is turned on.
 
+## Following another plan
+
+An external item can stand for an item in another plan. In its editor,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
+read each time the plan opens, and you can't change them here; *Stop
+following* makes it an ordinary external again. If the item is deleted, or
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
@@ -195,6 +206,27 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   release, dates, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
 
+## Metrics
+
+*Metrics*, the seventh view tab (or G then I), shows how work has flowed through
+the plan's tasks. It's worked out from the plan's History, so it covers what
+happened since History began.
+
+- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team** narrows it to the tasks of
+  one team, using each task's *Team* field. The plan's *Filter* (status,
+  owner, My work) doesn't apply here: Metrics always counts every task.
+- **Cumulative flow** shows how many tasks were in each status at the end of
+  each day.
+- **Cycle time** shows a dot for each task finished in the range, with how
+  many days it took from first *In progress* to *Done*. **Lead time** counts
+  from when the task was created instead. Dashed lines mark the 50th, 85th
+  and 95th percentiles. A task that skipped *In progress*, or that existed
+  before History began, has no dot. Tasks the plan was created or imported
+  with have no creation time, so they have no lead time.
+- **Throughput** shows how many tasks were finished each whole week, from
+  the first Monday in the range.
+
 ## Custom fields
 
 A plan can add its own fields to every item, such as *Acceptance criteria* or
@@ -217,6 +249,30 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+
+## Prioritisation score
+
+*Plan settings* > *Prioritisation score* gives every task a score to rank by.
+Pick a model:
+
+- **RICE**: Reach × Impact × Confidence (in %) ÷ Effort.
+- **WSJF**: (Business value + Time criticality + Risk reduction) ÷ Job size,
+  the cost of delay over the size of the job.
+- **Weighted fields**: each number custom field times the weight you give it,
+  added up. A negative weight counts against.
+
+Each factor reads a *number* custom field (or, for Effort and Job size, the
+task's story points). Fields named like the factor are picked for you, and
+*Add number fields for the rest* makes the missing ones. Fill them in the
+task editor or the Grid.
+
+The score is worked out as you go, never typed in: it shows in the Grid's
+*Score* column (only while a model is on), and you can sort by it. A task
+missing a factor, or with an effort of 0, has no score.
+
+**Rank by score** puts the unfinished tasks that have a score at the top of
+the priority list, highest first; the rest keep their order below. It's one
+step, so Undo takes it back, and you can still reorder by hand afterwards.
 
 ## Import and export
 
@@ -354,6 +410,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   externals again.
 - Feature and objective status: worked out from their tasks.
 
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
+
 ## Objectives
 
 With the *Objectives* module on (Settings > Modules; it needs the Calendar),
@@ -380,6 +446,10 @@ each objective's planned BV. At the end of the period the PM types each
 objective's actual BV straight into its row (Enter saves, Esc puts it back),
 and its status shows *Met*, *Partly met* or *Missed*. Click an objective's
 title to see or edit its details; click a linked item to open it in its plan.
+**Key results** are optional measures under an objective: in its details,
+*Add key result* takes a name, the current value and the target. The table
+shows, under the objective's title, how many it has and their average
+progress; hover it for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.

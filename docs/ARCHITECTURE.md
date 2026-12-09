@@ -34,8 +34,10 @@ server/**/*.test.ts    Unit tests for the server's internals (bun test)
 shared/**/*.test.ts    Unit tests for the shared modules (bun test)
 web/test/              Golden tests (the TS model against the classic model frozen in web/test/classic/), style tests
 tests/api/             The API contract suite: black-box HTTP tests against the server as a subprocess, with fake trackers (bun test; dev-only)
-tests/ui/smoke.mjs     jsdom smoke test of the page against a real server (dev-only, npm)
+tests/ui/smoke.mjs     jsdom smoke test of the page against a real server (dev-only, npm): summary, filters, the map, menus
+tests/ui/smoke-more.mjs  Its second half, run alongside: Grid, Gantt, Board, plan list, settings, imports, logs
 tests/ui/smoke-team.mjs  The same with demo sign-in, as several people: People & teams, the Calendar
+tests/ui/smoke-page.mjs  The page smoke.mjs and smoke-more.mjs load, and their pass/fail report
 tests/ui/lib.mjs       Their shared server start, field helpers and condition waits (settle, saved, until)
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
 tests/visual/shoot.ts  Screenshot comparison between two servers (dev-only)
@@ -507,6 +509,26 @@ those semantics.
   from `GET /api/velocity` (`can(me, "team", …)`), loaded with the sprints
   only when `can_edit`. Completed SP is `capacity.completed_sp`, so it
   shares that row's `ext_id` for a tracker.
+- **Sprint burndown** (#378, decision 128; `web/src/model/history.ts`,
+  `model/burndown.ts`, `state/burndown.ts`, `surfaces/Burndown.tsx`):
+  `historySince()` pages `GET /api/plans/{id}/changes` back to the sprint's
+  first morning, keeps the log per plan and later fetches only newer rows;
+  `versionBefore()` asks `versions?before_ts=&limit=1` once per moment; `statesAt()`
+  undoes Status, Story points, Sprint, Created and Deleted rows from the plan
+  now to each end of a working day (the first day's end is the baseline); `burndown()` sums the tasks whose sprint
+  names the sprint. Shown under the Capacity table, and in a Status report
+  when *Sprint burndown* is ticked (frozen in its `burn`).
+- **Sprint report and Complete sprint** (#381, decision 129;
+  `model/sprintReport.ts`, `surfaces/SprintReport.tsx`): `versionBefore()`
+  loads the versions at the sprint's start and end; `sprintReport()` compares
+  them with `comparePlans()`; `completeSprint()` runs inside `mutate()`. The
+  sprint's optional `goal` is a column on `sprints`, like `label`.
+- **Flow metrics** (#383, decision 130; `web/src/model/flow.ts`,
+  `surfaces/Metrics.tsx`): the Metrics view loads the whole change log with
+  `historySince(plan, 0)`; `cumulativeFlow()` replays it per day through
+  `statesAt()`, `flowTasks()` reads each done task's Created, first In
+  progress and last Done rows, and `throughput()` buckets finishes by week.
+  The charts share `useChartWidth()` (`ui/chartWidth.ts`) with the burndown.
 - **PIs and the Team tab's plan** (#227, decision 90; `server/pis.ts`,
   `model/plan.ts`, `state/plan.ts`, `surfaces/Plan.tsx`): `pis(id, team_id,
   name, ext_id, ip_sprint_id, created, updated, rev)` and a nullable `sprints.pi_id`. A PI's
