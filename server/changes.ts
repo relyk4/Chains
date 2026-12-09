@@ -19,6 +19,8 @@ CREATE INDEX IF NOT EXISTS ix_team_changes_record ON team_changes(kind, record_i
 `;
 
 const ROLE_AS: Record<string, string> = { admin: "an admin", pm: "a PM", member: "a member" };
+/** A module's access level (#429) as the change log says it. */
+const ACCESS_SAY: Record<string, string> = { all: "everyone", view: "everyone views, PMs and admins change", pm: "PMs and admins only" };
 const BANKING_LABEL: Record<string, string> = { off: "off", any: "any time", after: "full days, after the date passes" };
 
 /** A kind of shared record. Directory kinds (the people and teams lists) are seen by everyone signed in; the rest only
@@ -182,6 +184,8 @@ const KINDS: Record<string, Kind> = {
   // A module turned on or off (#181): "Ada turned off the Calendar".
   // A module's option switched (#200, #202): 'Ada turned on "Allow half-day PTO" in the Calendar'.
   module_option: { directory: true, describe: (who, _b, a) => `${who} ${a?.on ? "turned on" : "turned off"} "${String(a?.name)}" in the ${String(a?.module)}` },
+  // Who may use a module set (#429): "Ada set the Status report to PMs and admins only".
+  module_access: { directory: true, describe: (who, _b, a) => `${who} set the ${String(a?.name)} to ${ACCESS_SAY[String(a?.access)] ?? String(a?.access)}` },
   module: { directory: true, describe: (who, _b, a) => `${who} ${a?.on ? "turned on" : "turned off"} the ${String(a?.name)}` },
   // Holidays apply to everyone, so everyone signed in sees their changes. "Ada turned off Columbus Day (Oct 12, 2026)"
   holiday: { directory: true, describe: (who, b, a) => {

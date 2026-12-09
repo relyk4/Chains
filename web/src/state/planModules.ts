@@ -4,7 +4,7 @@ import { api } from './api';
 import { cell } from './cell';
 import { useStore } from './hooks';
 import { store, toast } from './store';
-import { moduleOn, people } from './team';
+import { moduleCan, moduleOn, people } from './team';
 
 export type PlanModule = 'decisions' | 'raid' | 'reports';
 
@@ -24,4 +24,10 @@ store.subscribe(() => {
 export function usePlanModOn(id: PlanModule) {
   const si = useStore(s => s.signin) !== null, p = people.use(), off = locked.use().includes(id);
   return si ? moduleOn(p, id) : !off;
+}
+
+/** May you change the module's data (#429)? Always without a sign-in, where roles don't apply. */
+export function usePlanModCan(id: PlanModule) {
+  const si = useStore(s => s.signin) !== null, p = people.use();
+  return !si || moduleCan(p, id);
 }

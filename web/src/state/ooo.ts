@@ -96,6 +96,9 @@ people.subscribe(() => {
     const { month, week, team, view } = calPick.get(), mine = viewOf(id);
     if (team !== undefined || view !== mine) { calPick.set({ month, week, view: mine }); return }
   }
+  // Time off and Capacity are PMs' and admins' (#429): a member's remembered tab (or a PM's, made a member) goes to Team.
+  const pick = calPick.get();
+  if (people.get()?.me.role === 'member' && (pick.view === 'timeoff' || pick.view === 'cap')) { calPick.set({ ...pick, view: 'team' }); return }
   reload();
 });
 calPick.subscribe(reload);

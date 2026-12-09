@@ -12,7 +12,7 @@ const WHAT: Record<string, string> = {
   team_add: 'Team added', team_rename: 'Team renamed', team_map: 'Team sign-in groups', team_delete: 'Team deleted',
   plan_access: 'Plan access', plan_team: 'Plan team', plan_delete: 'Plan deleted',
   team_restore: 'People and teams restored', list_settings: 'People list settings', plan_owner: 'Plan owner',
-  scenario_apply: 'Scenario applied', scenario_discard: 'Scenario discarded', person_add: 'Person added', password: 'Password', setup: 'First admin set up',
+  scenario_apply: 'Scenario applied', scenario_discard: 'Scenario discarded', person_add: 'Person added', password: 'Password', setup: 'First admin set up', module_access: 'Who may use a module',
 };
 const PAGE = 50;
 

@@ -21,8 +21,12 @@ export interface Team { id: number; name: string; size: number; rev: number; gro
 export interface ListSettings { inactive_days: number; mapped_only: boolean; groups: boolean }
 /** A module (#181) and whether it is in use; locked: the server turned it off, so Settings can't turn it on; options:
  * settings within it an admin switches (#200, #202). */
-/** needs (#331): the module this one builds on; it's off while that one is. */
-export interface Module { id: string; name: string; description: string; on: boolean; locked: boolean; options: { id: string; name: string; on: boolean }[]; needs?: string }
+/** needs (#331): the module this one builds on; it's off while that one is. access (#429): who may use it, among the
+ * levels an admin may pick; can: what you may do with it. */
+export interface Module { id: string; name: string; description: string; on: boolean; locked: boolean; options: { id: string; name: string; on: boolean }[]; needs?: string;
+  access: Access; levels: Access[]; can: ('view' | 'change')[] }
+/** all: everyone; view: everyone sees it, PMs and admins change it; pm: PMs and admins only. */
+export type Access = 'all' | 'view' | 'pm';
 export interface People { me: Person; team: Team | null; canCreateTeam: boolean; canAddPerson: boolean; teams: Team[]; modules: Module[]; settings: ListSettings }
 /** One page of GET /api/people?limit= (#212). counts are before the search. */
 export interface PeoplePage { people: Person[]; total: number; offset: number; limit: number; counts: { team: number; none: number; all: number } }
@@ -35,8 +39,17 @@ export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', pm: 'PM', memb
 export const people = cell<People | null>(null);
 /** The change counter last seen; History reloads when it moves. */
 export const teamSeq = cell(0);
-/** Is the module on? Never without a sign-in, where modules don't apply. */
-export const moduleOn = (p: People | null, id: string) => !!p?.modules.find(m => m.id === id)?.on;
+/** Is the module on, for you? Off while its access level (#429) keeps it from you; never without a sign-in, where
+ * modules don't apply. */
+export const moduleOn = (p: People | null, id: string) => { const m = p?.modules.find(x => x.id === id); return !!m?.on && m.can.includes('view') };
+/** May you change the module's data (#429)? */
+export const moduleCan = (p: People | null, id: string) => !!p?.modules.find(m => m.id === id)?.can.includes('change');
+
+/** Why an open module left: its access level (#429) now keeps it from you, or it was turned off (`off`). */
+function gone(p: People, id: string, off: string) {
+  const m = p.modules.find(x => x.id === id);
+  return m?.on && !m.can.includes('view') ? `${m.name} is for PMs and admins now.` : off;
+}
 
 let asked = 0;
 /** Fetch everything again; a reply to an older request (someone else signed in since) is dropped. */
@@ -49,11 +62,11 @@ export async function loadPeople(): Promise<void> {
   people.set(next);
   // The Calendar was turned off while open here: back to the plan.
   if (store.get().v.calendar && !moduleOn(next, 'calendar')) { setView({ calendar: false }); toast('The Calendar was turned off.') }
-  if (store.get().v.decisions && !moduleOn(next, 'decisions')) { setView({ decisions: false }); toast('The Decision log was turned off.') }
-  if (store.get().v.raid && !moduleOn(next, 'raid')) { setView({ raid: false }); toast('Risks & issues was turned off.') }
-  if (store.get().v.report && !moduleOn(next, 'reports')) { setView({ report: false }); toast('The Status report was turned off.') }
+  if (store.get().v.decisions && !moduleOn(next, 'decisions')) { setView({ decisions: false }); toast(gone(next, 'decisions', 'The Decision log was turned off.')) }
+  if (store.get().v.raid && !moduleOn(next, 'raid')) { setView({ raid: false }); toast(gone(next, 'raid', 'Risks & issues was turned off.')) }
+  if (store.get().v.report && !moduleOn(next, 'reports')) { setView({ report: false }); toast(gone(next, 'reports', 'The Status report was turned off.')) }
   if (store.get().v.pio && !(moduleOn(next, 'objectives') && moduleOn(next, 'calendar'))) {
-    setView({ pio: false }); toast(moduleOn(next, 'calendar') ? 'Objectives were turned off.' : 'Objectives need the Calendar, which was turned off.');
+    setView({ pio: false }); toast(moduleOn(next, 'calendar') ? gone(next, 'objectives', 'Objectives were turned off.') : 'Objectives need the Calendar, which was turned off.');
   }
 }
 
@@ -100,6 +113,11 @@ export const listedPeople = () => api<Person[]>('GET', '/api/people');
 /** An admin turns a module on or off; everyone's page follows on its next poll. */
 export async function setModule(id: string, on: boolean): Promise<void> {
   await api('PATCH', '/api/modules/' + id, { on });
+  await loadPeople();
+}
+/** An admin sets who may use a module (#429). */
+export async function setModuleAccess(id: string, access: Access): Promise<void> {
+  await api('PATCH', '/api/modules/' + id, { access });
   await loadPeople();
 }
 /** An admin switches one of a module's options (#200). */
