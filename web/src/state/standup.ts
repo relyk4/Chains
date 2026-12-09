@@ -3,11 +3,11 @@
 // gets the day only when a check-in changed. Nothing polls while it isn't shown or the tab is hidden.
 import { api } from './api';
 import { cell } from './cell';
-import { flush, setView, store, toast } from './store';
+import { flush, openPlan, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
-/** The issue a blocker became: plan_name null when it's in a plan you can't view; gone when it was deleted since. */
-export interface RaidRef { plan: string; plan_name: string | null; id: string; gone: boolean; status: string | null }
+/** The issue a blocker became: plan and plan_name null when it's in a plan you can't view; gone when it was deleted since. */
+export interface RaidRef { plan: string | null; plan_name: string | null; id: string; gone: boolean; status: string | null }
 /** plan: the plan its `#` links point into; links: their chip texts when saved. */
 export interface Blocker { id: string; text: string; plan: string | null; links: Record<string, string>; raid: RaidRef | null }
 export interface Entry { id: string; day: string; person_id: number; name: string; team_id: number | null; mine: boolean; updated: number; yesterday: string; today: string; mood: number | null; blockers: Blocker[] }
@@ -62,11 +62,14 @@ export async function deleteCheckIn(day: string): Promise<void> {
 /** Raise a blocker as an issue in the plan's Risks & issues; true when it did. */
 export async function raiseBlocker(entry: string, blocker: string, plan: string, planName: string): Promise<boolean> {
   // Your unsaved edits to that plan go first, so the server's save of the issue doesn't conflict with them.
-  if (store.get().cur?.id === plan) await flush();
+  const open = store.get().cur?.id === plan;
+  if (open) await flush();
   try {
     await api('POST', `/api/standups/${encodeURIComponent(entry)}/blockers/${encodeURIComponent(blocker)}/raid`, { plan });
     void poll(true);
-    toast(`Issue added to ${planName}'s Risks & issues.`);
+    // The server saved the plan: the copy open here reloads at once (its Undo starts over) and Standup stays shown.
+    if (open && await openPlan(plan)) showStandup();
+    toast(`Issue added to ${planName}'s Risks & issues.${open ? ' The plan was reloaded, so Undo starts over.' : ''}`);
     return true;
   } catch (e) { toast('Couldn\'t raise the issue: ' + (e as Error).message); return false }
 }

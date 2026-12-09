@@ -1010,8 +1010,7 @@ try {
     // Standup (#386): Mo checks in from the sidebar; Sam, on the same team, sees it.
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
-    await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup');
-    ok(true, 'a check-in shows on the team\'s Standup page');
+    ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
     P.close(); Q.close()}
 
   // per-plan access (#375): a viewer gets the plan read-only; someone not granted it doesn't see it
