@@ -295,22 +295,24 @@ Without a sign-in, none of this appears.
 #### Modules: who can use each one
 
 *Settings > Modules* lists the team tools (the Calendar, Scrum poker,
-Retrospectives, Objectives, the Decision log, Risks & issues and the Status
-report). An admin turns each on or off and, in the choice beside its switch, picks who
+Retrospectives, Objectives, the Decision log, Risks & issues, the Status
+report, Standup, Health check and Ideas). An admin turns each on or off and, in the choice beside its switch, picks who
 may use it. PMs and admins always can; the choice is about members:
 
 | Module | Choices | Starts as |
 |---|---|---|
-| Calendar | none: members get the Team, Week, Month and Year tabs; Time off and Capacity are for PMs and admins | |
+| Calendar | none: members get the Team, Week, Month, Year and Workload tabs; Time off is for PMs and admins (the server refuses members), and Capacity is hidden from members | |
 | Scrum poker, Retrospectives | Everyone, or PMs and admins only | Everyone |
 | Objectives | Members view only (they still cast their confidence vote), or PMs and admins only | Members view only |
-| Decision log, Risks & issues | Everyone, or PMs and admins only | Everyone |
+| Decision log, Risks & issues | Everyone, or hidden from members (*PMs and admins only*; see below) | Everyone |
 | Status report | Everyone, Members view only (members build and print a report but don't save one), or PMs and admins only | Members view only |
+| Standup, Health check, Ideas | Everyone, or PMs and admins only | Everyone (Health check starts off) |
 
 With *PMs and admins only*, members don't see the module, and the server
 refuses them its data (403). The Decision log and Risks & issues are part of
-each plan, so there the page and Search hide them from members, but the plan
-itself (a download or a backup) still includes them. Each change shows in the
+each plan, so there the choice only hides them from members in the page and
+Search: the plan itself (a download, an export or a backup) still includes them.
+Capacity likewise is only hidden from members. Each change shows in the
 team's change log. `--modules-off` still locks a module off for everyone.
 
 ```json

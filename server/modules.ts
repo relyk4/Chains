@@ -127,12 +127,18 @@ export function refusedPath(con: Database, me: Person | null, method: string, p:
   return m && me ? refused(con, me, m.id, method) : null;
 }
 
+/** Each module as a refusal names it: "Only PMs and admins can use Scrum poker", "… the Status report". */
+const SAY: Record<string, string> = { calendar: "the Calendar", poker: "Scrum poker", retros: "Retrospectives", objectives: "Objectives",
+  decisions: "the Decision log", raid: "Risks & issues", reports: "the Status report", standup: "Standup", health: "the Health check", ideas: "Ideas" };
+/** A level as the audit log shows it, in the Settings choice's words. */
+const LEVEL_SAY: Record<Access, string> = { all: "Everyone", view: "Members view only", pm: "PMs and admins only" };
+
 /** 403 when `me` may not do `method` in module `id`; null when allowed. */
 export function refused(con: Database, me: Person, id: string, method: string): Reply | null {
   const m = MODULES.find(x => x.id === id)!;
-  if (!mayView(con, me, id)) return err(403, `Only PMs and admins can use the ${m.name}`);
+  if (!mayView(con, me, id)) return err(403, `Only PMs and admins can use ${SAY[id] ?? m.name}`);
   if (method === "GET" || m.guarded || mayChange(con, me, id)) return null;
-  return err(403, `Only PMs and admins can change the ${m.name}`);
+  return err(403, `Only PMs and admins can change ${SAY[id] ?? m.name}`);
 }
 
 /** The module that owns /api/<first>, when it is off; null when it's on or no module owns the path. */
@@ -188,7 +194,7 @@ function setAccess(con: Database, me: Person, m: Module, a: unknown): Reply {
     con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1")
       .run(`module.${m.id}.access`, a as string);
     logTeamChange(con, me, "module_access", m.id, null, { name: m.name, access: was }, { name: m.name, access: a }, now());
-    audit(con, me, "module_access", m.name, was, a as string);
+    audit(con, me, "module_access", m.name, LEVEL_SAY[was], LEVEL_SAY[a as Access]);
   }
   return [modulesJson(con, me).find(x => x.id === m.id), 200];
 }

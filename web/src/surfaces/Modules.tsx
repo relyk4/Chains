@@ -14,9 +14,9 @@ const OPT_HINT: Record<string, string> = {
 };
 const ACCESS_SAY: Record<Access, string> = { all: 'Everyone', view: 'Members view only', pm: 'PMs and admins only' };
 // What each module's levels mean there; plan data travels in the plan, so hiding it is all the page can do.
-const PLAN_DATA = 'PMs and admins only hides it from members in the page and in Search. It is still part of the plan, so a plan backup or export includes it.';
+const PLAN_DATA = 'PMs and admins only hides it from members in the page and in Search. It is still part of the plan, so members who download or export the plan still get it.';
 const ACCESS_HINT: Record<string, string> = {
-  calendar: 'Everyone uses the Calendar. Members see the Team, Week, Month and Year tabs; Time off and Capacity are for PMs and admins.',
+  calendar: 'Everyone uses the Calendar. Members see the Team, Week, Month, Year and Workload tabs. Time off is for PMs and admins; Capacity is hidden from members.',
   objectives: 'Members always see their team\'s objectives and cast their confidence vote. Only PMs and admins change objectives.',
   decisions: PLAN_DATA, raid: PLAN_DATA,
   reports: 'With "Members view only", members can build and print a report; only PMs and admins save, archive or delete one.',

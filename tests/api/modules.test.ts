@@ -175,12 +175,12 @@ describe("ModuleAccessTest", () => {
       expect(await as(ADA, "PATCH", "/api/modules/poker", { access: "pm" })).toMatchObject({ id: "poker", access: "pm", can: ["view", "change"] });
       expect((await accessOf(MO, "poker")).can).toEqual([]);
       expect((await as(PAT, "GET", "/api/me")).modules.find((m: Json) => m.id === "poker").can).toEqual(["view", "change"]);
-      expect(await call(MO, "GET", "/api/poker")).toEqual([403, { error: "Only PMs and admins can use the Scrum poker" }]);
-      expect(await call(MO, "POST", "/api/poker", { name: "Refinement" })).toEqual([403, { error: "Only PMs and admins can use the Scrum poker" }]);
+      expect(await call(MO, "GET", "/api/poker")).toEqual([403, { error: "Only PMs and admins can use Scrum poker" }]);
+      expect(await call(MO, "POST", "/api/poker", { name: "Refinement" })).toEqual([403, { error: "Only PMs and admins can use Scrum poker" }]);
       expect((await call(PAT, "GET", "/api/poker"))[0]).toBe(200);
       await as(ADA, "PATCH", "/api/modules/objectives", { access: "pm" });
-      expect(await call(MO, "GET", "/api/objectives/level?team=1")).toEqual([403, { error: "Only PMs and admins can use the Objectives" }]);
-      expect(await call(MO, "PUT", "/api/objectives/vote", { pi_id: 1, value: 3 })).toEqual([403, { error: "Only PMs and admins can use the Objectives" }]);
+      expect(await call(MO, "GET", "/api/objectives/level?team=1")).toEqual([403, { error: "Only PMs and admins can use Objectives" }]);
+      expect(await call(MO, "PUT", "/api/objectives/vote", { pi_id: 1, value: 3 })).toEqual([403, { error: "Only PMs and admins can use Objectives" }]);
       await as(ADA, "PATCH", "/api/modules/reports", { access: "pm" });
       expect(await call(MO, "GET", `/api/plans/${pid}/reports`)).toEqual([403, { error: "Only PMs and admins can use the Status report" }]);
       // Plan data: Search leaves a PM-only Decision log out for members; the plan still carries it.
@@ -213,14 +213,19 @@ describe("ModuleAccessTest", () => {
 
     async test_7_the_newer_team_tools_the_same_way() {
       await as(ADA, "PATCH", "/api/modules/health", { on: true });
-      for (const [id, path, name] of [["standup", "/api/standups", "Standup"], ["ideas", "/api/ideas", "Ideas"], ["health", "/api/pulse", "Health check"]] as const) {
-        await as(ADA, "PATCH", `/api/modules/${id}`, { access: "pm" });
-        expect(await call(MO, "GET", path)).toEqual([403, { error: `Only PMs and admins can use the ${name}` }]);
-        expect((await call(PAT, "GET", path))[0]).not.toBe(403);
-        await as(ADA, "PATCH", `/api/modules/${id}`, { access: "all" });
+      const say: Record<string, string> = { standup: "Standup", ideas: "Ideas", health: "the Health check", retros: "Retrospectives" };
+      // Every path of each, read or write, is refused to a member at PMs and admins only, and never to the PM.
+      const paths: [string, string, string, Json?][] = [["standup", "GET", "/api/standups"], ["standup", "POST", "/api/standups", { yesterday: "x" }],
+        ["ideas", "GET", "/api/ideas"], ["ideas", "POST", "/api/ideas", { title: "x" }], ["health", "GET", "/api/pulse"], ["health", "POST", "/api/pulse/rounds", {}],
+        ["retros", "GET", "/api/retros"], ["retros", "POST", "/api/retros", { name: "x" }]];
+      for (const id of Object.keys(say)) await as(ADA, "PATCH", `/api/modules/${id}`, { access: "pm" });
+      for (const [id, method, path, body] of paths) {
+        expect([path, method, ...await call(MO, method, path, body)]).toEqual([path, method, 403, { error: `Only PMs and admins can use ${say[id]}` }]);
       }
-      // admins see who changed it in the audit log too
-      expect((await as(ADA, "GET", "/api/audit?action=module_access")).entries[0]).toMatchObject({ action: "module_access", target: "Health check", before: "pm", after: "all" });
+      for (const [, , path] of paths.filter(x => x[1] === "GET")) expect([path, (await call(PAT, "GET", path))[0]]).not.toEqual([path, 403]);
+      for (const id of Object.keys(say)) await as(ADA, "PATCH", `/api/modules/${id}`, { access: "all" });
+      // admins see who changed it in the audit log too, in the Settings choice's words
+      expect((await as(ADA, "GET", "/api/audit?action=module_access")).entries[0]).toMatchObject({ action: "module_access", target: "Retrospectives", before: "PMs and admins only", after: "Everyone" });
     },
   }, test);
 });
