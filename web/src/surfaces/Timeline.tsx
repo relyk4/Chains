@@ -27,6 +27,9 @@ export const tl = { reset: true };
 const drawn: { geo: { lo: number; ppd: number; RH2: number; ids: string[] } | null } = { geo: null };
 
 const SEC = { msh: 'Milestones', exth: 'External dependencies' } as const;
+// Gantt swimlanes (#399): the plan's breakdown, or a lane of tasks per owner or team.
+const LANES = [{ v: 'none', label: 'Breakdown', tip: 'Rows under their objectives and features' }, { v: 'owner', label: 'By owner', tip: 'A swimlane of tasks per owner' },
+  { v: 'team', label: 'By team', tip: 'A swimlane of tasks per team (the Team field)' }] as const;
 
 /** What the timeline will draw: rows, date range and sizes, without drawing it. body: the map's chosen box height. */
 export const tlLayout = (S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, body?: TlBody) => tlGeometry(S, C, rows, W, LW, full, TLA_H, body);
@@ -102,7 +105,7 @@ function onClick(e: MouseEvent) {
   const g = tg.closest<HTMLElement>('[data-gtog]');
   if (g) { e.stopPropagation(); const id = g.dataset.gtog!, c = store.get().v.gCol; setGCol(c.includes(id) ? c.filter(x => x !== id) : [...c, id]); return }
   const b = tg.closest<HTMLElement>('[data-tl]');
-  if (b) { const a = b.dataset.tl!; editView(S => { if (a === 'toggle') { S.tl.open = !S.tl.open; tl.reset = true } else if (a === 'only') S.tl.only = !S.tl.only; else { S.tl.zoom = a.slice(2); tl.reset = true } }); return }
+  if (b) { const a = b.dataset.tl!; editView(S => { if (a === 'toggle') { S.tl.open = !S.tl.open; tl.reset = true } else if (a === 'only') S.tl.only = !S.tl.only; else if (a.startsWith('l-')) { if (a === 'l-none') delete S.tl.lanes; else S.tl.lanes = a === 'l-team' ? 'team' : 'owner' } else { S.tl.zoom = a.slice(2); tl.reset = true } }); return }
   const el = tg.closest<HTMLElement>('[data-id]');
   if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
 }
@@ -119,7 +122,8 @@ function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string;
   return <div className="tlh">
     {full ? null : <button className="car" data-tl="toggle" aria-expanded={t.open} aria-label={`${t.open ? 'Collapse' : 'Expand'} timeline`} data-tip={t.open ? 'Collapse the timeline' : 'Expand the timeline'}><Ico n={t.open ? 'chev-down' : 'chev-right'} /></button>}
     <b>{full ? 'Gantt' : 'Timeline'}</b><span className="muted">{range}</span>
-    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated items only</button></> : null}
+    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated items only</button>
+      {full ? <Segmented aria-label="Swimlanes" id="tl-lanes" attr="data-tl" data={k => 'l-' + k} value={t.lanes ?? 'none'} choices={LANES} /> : null}</> : null}
   </div>;
 }
 
@@ -198,7 +202,8 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
     return <Fragment key={n.id}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
   });
   const car = (id: string, open: boolean, what: string) => <button type="button" className="car" data-gtog={id} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${what}`} data-tip={open ? 'Collapse' : 'Expand'}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>;
-  const lab = list.map(n => isHead(n) ? <div key={n.id} className="tlrow"><div className="tll tlsec" style={{ width: px(LW) }}>{car(n.id, !n.hid, SEC[n.type as keyof typeof SEC])}<span className="nm">{SEC[n.type as keyof typeof SEC]}</span></div></div>
+  const lab = list.map(n => n.type === 'lane' ? <div key={n.id} className="tlrow"><div className="tll tlsec tllane" style={{ width: px(LW) }}><Ico n={S.tl.lanes === 'team' ? 'users' : 'user'} /><span className="nm">{n.name}</span></div></div>
+    : isHead(n) ? <div key={n.id} className="tlrow"><div className="tll tlsec" style={{ width: px(LW) }}>{car(n.id, !n.hid, SEC[n.type as keyof typeof SEC])}<span className="nm">{SEC[n.type as keyof typeof SEC]}</span></div></div>
     : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="button" tabIndex={0} aria-label={rowLbl(C, n)} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span><RaidFlag f={rf.get(n.id)} />{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
