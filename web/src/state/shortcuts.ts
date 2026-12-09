@@ -14,7 +14,7 @@ export function setSingleKeys(on: boolean) { LS.set(K.keys, on ? '1' : '0'); sin
 export const KEY = {
   find: kl('Mod K'), sheet: '?', undo: kl('Mod Z'), selAll: kl('Mod A'), onMap: kl('Mod Enter'),
   newTask: 'N', edit: 'E', del: 'Del', link: 'L', lines: 'L', tags: 'T',
-  map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', metrics: 'G I', cal: 'G C', poker: 'G P', settings: 'G S',
+  map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', metrics: 'G I', story: 'G Y', cal: 'G C', poker: 'G P', settings: 'G S',
   today: 'T', prev: '[', next: ']', week: 'W', month: 'M', year: 'Y',
 } as const;
 

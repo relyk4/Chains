@@ -195,6 +195,22 @@ can type in.
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Story map
+
+*Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
+the features across the top as user activities, grouped under their
+objectives, and the releases down the side, with a last row for work in no
+release. Each cell holds that feature's tasks in that release.
+
+- **Move a card** by dragging it to another cell, or focus it and press
+  Shift with an arrow key: left and right change its feature, up and down its
+  release. One Undo puts it back.
+- **+** in a cell adds a task to that feature and release.
+- Click a card or a feature to open it.
+
+A task that follows its feature's release keeps doing so when it moves into
+that release; moved anywhere else it names its own.
+
 ## Statuses
 
 A plan starts with four task statuses: *Not started*, *In progress*,
@@ -635,3 +651,19 @@ Settings) collects the team's ideas.
 - **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
+
+## Dashboard
+
+Behind a sign-in, *Dashboard* (in the sidebar) is a page of charts your team
+pins: the team's velocity, and for any plan you can view its sprint burndown,
+cumulative flow over the last 4 weeks, or progress (tasks by status, with how
+many are blocked or late). The charts are the same ones Capacity, Metrics and
+the plan summary draw, worked out fresh each time you open the page.
+
+- The team's PM or an admin uses **Pin a chart**, picks the chart and its
+  plan, and can move a chart earlier or unpin it. Everyone on the team sees
+  the dashboard; someone on several teams picks one.
+- Velocity and the burndown need the Calendar's sprints; the burndown shows
+  the team's sprint running today.
+- A chart of a plan you can't view isn't shown to you, and stays when you
+  change the dashboard.
