@@ -1,10 +1,11 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
 import type { ScoreCfg } from './score';
+import type { Xref } from '../../../shared/xref';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
-export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board' | 'backlog';
+export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board' | 'backlog' | 'metrics';
 
 /** A link's hand-moved route, per piece, in pixels at 100% zoom (normNudge). */
 export interface Nudge { x?: number; a?: number; b?: number; y?: number; s?: number; e?: number }
@@ -40,6 +41,8 @@ export interface Item {
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
   synced?: { notes?: string; custom?: Record<string, string> };
+  /** Externals only (#380): the item in another plan this one follows; its date and status come from there. */
+  xref?: Xref;
   /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */
   repeat?: Repeat;
   /** Monthly repeats (#413): the day of the month the series started on, kept so a 31st that fell on the 28th goes

@@ -142,7 +142,9 @@ function Saved({ st, sp }: { st: Story; sp: number }) {
 function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
   // Cards worth points are picked by their face (a size saves its points); a deck whose cards carry none picks points.
   const pts = spOf(s), worth = numCards(s.deck).filter(c => pts(c) !== null), own = worth.length > 0;
-  const most = own ? r?.most ?? worth[(worth.length - 1) >> 1]! : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
+  // Only a card worth points is preselected: the most picked, else the one nearest the median, else the middle one.
+  const near = r && r.median !== null ? worth.reduce((a, c) => (Math.abs(pts(c)! - r.median!) < Math.abs(pts(a)! - r.median!) ? c : a)) : null;
+  const most = own ? (r && pts(r.most) !== null ? r.most : near ?? worth[(worth.length - 1) >> 1]!) : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
   const [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
   // A late vote (someone back from another tab) can change the most picked: preselect it again.
   if (was !== most) { setWas(most); setPick(most) }
@@ -168,7 +170,7 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
     </> : <p className="hint">No number cards played. Pick an estimate or vote again.</p>}
     <div className="pk-final">
       <span id="pk-final-l">Final estimate</span>
-      <Segmented className="solid" choices={opts.map(c => ({ v: c, label: own && !/^\d/.test(c) ? `${c} · ${spText(pts(c)!)}` : cardText(c) }))} value={pick} onPick={setPick} attr="data-final" aria-labelledby="pk-final-l" />
+      <Segmented className="solid" choices={opts.map(c => ({ v: c, label: own && pts(c) !== Number(c) ? `${c} · ${spText(pts(c)!)}` : cardText(c) }))} value={pick} onPick={setPick} attr="data-final" aria-labelledby="pk-final-l" />
       <Tip tip="Save and go to the next story (Enter)"><button className="btn pri" id="pk-save" aria-describedby="pk-where" aria-keyshortcuts="Enter" onClick={save}><Ico n="check" />{`Save ${spText(sp)} SP and next story`}</button></Tip>
       <Tip tip="Vote again (V)"><button className="btn" id="pk-revote" aria-keyshortcuts="V" onClick={() => void revote()}><Ico n="reset" />Vote again</button></Tip>
     </div>

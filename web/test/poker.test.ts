@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cardKey, keyCard, results, timerText } from '../src/model/poker';
+import { cardKey, deckText, keyCard, parseDeck, results, timerText } from '../src/model/poker';
 
 const FIB = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21'];
 
@@ -46,5 +46,17 @@ describe('poker card keys (#261)', () => {
   test('? in the middle of a deck does not shift the number keys', () => {
     const d = ['1', '?', '2', 'coffee', '3'];
     expect(d.map(c => cardKey(c, d))).toEqual(['1', '?', '2', 'C', '3']);
+  });
+});
+
+describe('team deck values (#403)', () => {
+  test('numbers stand for themselves; other cards take points after =, or none', () => {
+    const d = parseDeck(' 1, 2.5 ,Day = 8, Week ');
+    expect(d).toEqual({ cards: ['1', '2.5', 'Day', 'Week'], sp: [1, 2.5, 8, null] });
+    if (typeof d !== 'string') expect(deckText(d.cards, d.sp)).toBe('1, 2.5, Day=8, Week');
+  });
+  test('one card, or points not in halves, say what is wrong', () => {
+    expect(typeof parseDeck('5')).toBe('string');
+    expect(parseDeck('1, X=0.3')).toBe('X: points are a number in halves');
   });
 });

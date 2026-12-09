@@ -16,6 +16,7 @@ import { display } from "./people";
 import { planById, savePlan } from "./plans";
 import { needLevel, needPlan } from "./planaccess";
 import { err, type Reply } from "./routes";
+import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
 import { FIB } from "../shared/poker";
 
@@ -26,15 +27,20 @@ export const DECKS = {
   pow2: ["0", "1", "2", "4", "8", "16", "32"],
   tshirt: ["XS", "S", "M", "L", "XL", "XXL"],
 } as const;
-type DeckId = keyof typeof DECKS;
+/** A built-in deck, or a team deck's id (#403), whose cards the session keeps a copy of. */
+type DeckId = string;
+type Builtin = keyof typeof DECKS;
+export const DECK_NAMES: Record<Builtin, string> = { fib: "Fibonacci", modfib: "Modified Fibonacci", pow2: "Powers of 2", tshirt: "T-shirt sizes" };
 /** The story points a T-shirt size stands for (#402), while the session's size_points option is on. */
 export const SIZE_SP: Record<string, number> = { XS: 1, S: 2, M: 3, L: 5, XL: 8, XXL: 13 };
 const EXTRA = ["?", "coffee"];
-const deckCards = (d: DeckId): string[] => [...DECKS[d], ...EXTRA];
+/** The value cards of the session's deck: its team deck's copy, else the built-in one. */
+const values = (o: Pick<Options, "deck">, custom: Custom | null): readonly string[] => custom?.cards ?? DECKS[o.deck as Builtin];
+const deckCards = (o: Pick<Options, "deck">, custom: Custom | null): string[] => [...values(o, custom), ...EXTRA];
 /** Each card's story points, in deck order: a number card its number; a size its mapped points, or null with
  * size_points off; ? and coffee null. */
-export const deckSp = (o: Pick<Options, "deck" | "size_points">): (number | null)[] =>
-  deckCards(o.deck).map(c => /^\d/.test(c) ? Number(c) : o.size_points && Object.hasOwn(SIZE_SP, c) ? SIZE_SP[c]! : null);
+export const deckSp = (o: Pick<Options, "deck" | "size_points">, custom: Custom | null = null): (number | null)[] =>
+  custom ? [...custom.sp, ...EXTRA.map(() => null)] : deckCards(o, null).map(c => /^\d/.test(c) ? Number(c) : o.size_points && Object.hasOwn(SIZE_SP, c) ? SIZE_SP[c]! : null);
 /** off; same: every number card alike; near: every number card on one card or two side by side in the deck. */
 const AUTO_POINT = ["off", "same", "near"] as const;
 type AutoPoint = typeof AUTO_POINT[number];
@@ -58,6 +64,8 @@ interface Session {
   stories: Story[]; current: string | null; started: number; revealed: boolean;
   votes: Map<number, string>; people: Map<number, Seat>; hereKey: string;
   opts: Options; ends: number | null; auto: Auto | null;
+  /** The team deck picked (#403), as it was when picked; null on a built-in deck. */
+  custom: Custom | null;
 }
 /** A session that ended: what it estimated, read-only. ended and created are Unix seconds. */
 interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
@@ -70,7 +78,7 @@ const archive: Archived[] = [];
 export const POKER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS poker_archive(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL, ended REAL NOT NULL, stories TEXT NOT NULL);
-`;
+` + DECKS_SCHEMA;
 
 /** Read the archive at start. */
 export function loadPokerArchive(con: Database) {
@@ -140,7 +148,8 @@ function view(con: Database, s: Session, me: Person, t: number): Dict {
     started_ago: Math.max(0, Math.round(t - s.started)),
     // Seconds left on the vote timer by the server's clock, so every page counts down to the same reveal.
     ends_in: s.ends === null ? null : Math.max(0, Math.round((s.ends - t) * 10) / 10),
-    options: s.opts, deck: deckCards(s.opts.deck), deck_sp: deckSp(s.opts),
+    options: s.opts, deck: deckCards(s.opts, s.custom), deck_sp: deckSp(s.opts, s.custom),
+    deck_name: s.custom?.name ?? DECK_NAMES[s.opts.deck as Builtin],
     auto: s.auto && s.auto.story === s.current ? { sp: s.auto.sp } : null,
     stories: storiesFor(con, me, s.stories),
     people: seats.map(p => {
@@ -179,13 +188,15 @@ function setCurrent(s: Session, id: string | null, t: number) {
  * deckSp; numbers by default. */
 export function consensus(cards: string[], deck: readonly string[], rule: AutoPoint, sp: readonly (number | null)[] = deck.map(Number)): number | null {
   if (rule === "off" || cards.includes("?")) return null;
-  const nums = cards.filter(c => deck.includes(c));
-  if (nums.length < 2) return null;
-  const at = nums.map(c => deck.indexOf(c)), lo = Math.min(...at), hi = Math.max(...at);
-  if (lo === hi) return sp[lo] ?? null;
+  const vals = cards.filter(c => deck.includes(c)).map(c => sp[deck.indexOf(c)] ?? null);
+  if (vals.length < 2 || vals.some(v => v === null)) return null;
+  // Side by side means next to each other in points, whatever order the deck lists its cards in (#403).
+  const order = [...new Set(sp.filter((v): v is number => v !== null))].sort((a, b) => a - b);
+  const at = vals.map(v => order.indexOf(v!)), lo = Math.min(...at), hi = Math.max(...at);
+  if (lo === hi) return order[lo]!;
   if (rule !== "near" || hi - lo > 1) return null;
   const nLo = at.filter(i => i === lo).length;
-  return sp[nLo > nums.length - nLo ? lo : hi] ?? null;
+  return order[nLo > vals.length - nLo ? lo : hi]!;
 }
 
 /** Turn the cards over; with auto-point on and consensus, save the agreed value (a story whose plan is gone falls back
@@ -194,7 +205,7 @@ function doReveal(con: Database, user: string, s: Session) {
   s.revealed = true;
   s.ends = null;
   const cur = s.stories.find(x => x.id === s.current);
-  const sp = cur ? consensus([...s.votes.values()], DECKS[s.opts.deck], s.opts.auto_point, deckSp(s.opts)) : null;
+  const sp = cur ? consensus([...s.votes.values()], values(s.opts, s.custom), s.opts.auto_point, deckSp(s.opts, s.custom)) : null;
   if (!cur || sp === null) return;
   const task = cur.plan ? taskSp(con, cur) : undefined;
   if (cur.plan && (task === undefined || saveToPlan(con, user, s, cur, sp, "auto-point"))) return;
@@ -285,8 +296,8 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   return null;
 }
 
-/** Options from the body, over the current ones; a Reply when one is wrong. */
-function optionsArg(b: Dict, o: Options): Options | Reply {
+/** Options from the body, over the current ones, with the team deck picked; a Reply when one is wrong. */
+function optionsArg(con: Database, me: Person, b: Dict, o: Options, custom: Custom | null): { o: Options; custom: Custom | null } | Reply {
   const n = { ...o };
   if (b.timer !== undefined) {
     if (b.timer !== 0 && (typeof b.timer !== "number" || !Number.isInteger(b.timer) || b.timer < TIMER_MIN || b.timer > TIMER_MAX)) {
@@ -299,8 +310,11 @@ function optionsArg(b: Dict, o: Options): Options | Reply {
     n.auto_reveal = b.auto_reveal;
   }
   if (b.deck !== undefined) {
-    if (typeof b.deck !== "string" || !Object.hasOwn(DECKS, b.deck)) return err(400, `deck must be one of ${Object.keys(DECKS).join(", ")}`);
-    n.deck = b.deck as DeckId;
+    const own = typeof b.deck === "string" && !Object.hasOwn(DECKS, b.deck) ? teamDeck(con, me, b.deck) : null;
+    if (typeof b.deck !== "string" || (!own && !Object.hasOwn(DECKS, b.deck))) return err(400, `deck must be one of ${Object.keys(DECKS).join(", ")}, or a team deck's id`);
+    // The same team deck again takes its cards as they are now.
+    n.deck = b.deck;
+    custom = own;
   }
   if (b.auto_point !== undefined) {
     if (!AUTO_POINT.includes(b.auto_point as AutoPoint)) return err(400, `auto_point must be one of ${AUTO_POINT.join(", ")}`);
@@ -310,7 +324,7 @@ function optionsArg(b: Dict, o: Options): Options | Reply {
     if (typeof b.size_points !== "boolean") return err(400, "size_points must be true or false");
     n.size_points = b.size_points;
   }
-  return n;
+  return { o: n, custom };
 }
 
 /** /api/poker…: null for other paths. The caller has checked the module is on. */
@@ -320,12 +334,13 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   const t = clock.now();
   sweep(con, t);
   if (p.length === 1 && method === "GET") return [listJson(t), 200];
+  if (p[1] === "decks" && p.length <= 3) return routeDecks(method, p[2], b, con, me);
   if (p.length === 1 && method === "POST") {
     const name = txt(b.name, 120);
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
     const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
-      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true }, ends: null, auto: null };
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true }, ends: null, auto: null, custom: null };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(con, s, me, t), 201];
@@ -369,10 +384,12 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     return changed();
   }
   if (act === "options" && method === "POST") {
-    const o = optionsArg(b, s.opts);
-    if (Array.isArray(o)) return o;
-    const deck = o.deck !== s.opts.deck, timer = o.timer !== s.opts.timer;
+    const oc = optionsArg(con, me, b, s.opts, s.custom);
+    if (Array.isArray(oc)) return oc;
+    const { o, custom } = oc;
+    const deck = o.deck !== s.opts.deck || JSON.stringify(custom) !== JSON.stringify(s.custom), timer = o.timer !== s.opts.timer;
     s.opts = o;
+    s.custom = custom;
     // Another deck's cards don't match the votes: the round starts over. A timer set mid-round runs from now.
     // After a reveal too, unless auto-point saved from it (Undo needs that round).
     if (deck && !s.auto) newRound(s, t);
@@ -429,7 +446,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   }
   if (act === "vote") {
     if (s.revealed) return err(409, "The cards are already revealed", { session: view(con, s, me, t) });
-    const deck = deckCards(s.opts.deck);
+    const deck = deckCards(s.opts, s.custom);
     if (b.card === null) s.votes.delete(me.id);
     else if (typeof b.card === "string" && deck.includes(b.card)) {
       s.votes.set(me.id, b.card);
