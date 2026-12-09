@@ -26,6 +26,7 @@ import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
 import { StandupButton } from './Standup';
 import { HealthButton } from './Health';
+import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
 
@@ -74,6 +75,11 @@ function StandupEntry() {
 function HealthEntry() {
   const on = moduleOn(people.use(), 'health'), shown = useStore(s => s.v.tool === 'health'), setOn = useSettingsRoute() !== null;
   return on ? <HealthButton on={shown && !setOn} /> : null;
+}
+/** The Ideas button, under Health check's: behind a sign-in only and while its module is on (#390). */
+function IdeasEntry() {
+  const on = moduleOn(people.use(), 'ideas'), shown = useStore(s => s.v.tool === 'ideas'), setOn = useSettingsRoute() !== null;
+  return on ? <IdeasButton on={shown && !setOn} /> : null;
 }
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
@@ -187,6 +193,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
       <RetroEntry />
       <StandupEntry />
       <HealthEntry />
+      <IdeasEntry />
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>
