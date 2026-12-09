@@ -35,7 +35,7 @@ export type PlanLevel = 'view' | 'edit' | 'manage';
 /** A sample person of demo sign-in (GET /api/health with --demo-users). */
 export interface DemoPerson { id: string; name: string; role: string; team: string | null }
 /** What the page shows of an external's link into another plan (#380): the followed item, or why it can't. */
-export type XrefInfo = { state: 'ok'; plan_name: string; name: string } | { state: 'hidden' } | { state: 'missing' };
+export type XrefInfo = { state: 'ok'; plan_name: string; name: string } | { state: 'unavailable' };
 export interface PlanDoc extends PlanMeta { data: unknown; xrefs?: Record<string, XrefInfo> }
 interface Saved { rev: number; updated?: number; unchanged?: boolean }
 

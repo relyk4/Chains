@@ -16,13 +16,13 @@ export function xrefOf(i: Record<string, unknown>): Xref | null {
   return typeof plan === "string" && typeof item === "string" && ID.test(plan) && ID.test(item) ? { plan, item } : null;
 }
 
-/** The item types an external may follow: work with a date of its own. */
-export const FOLLOWS = ["task", "ms", "ext"] as const;
+/** The item types an external may follow: work with a date of its own. Not another external: chains aren't followed. */
+export const FOLLOWS = ["task", "ms"] as const;
 
 /** An external's status for the followed item's: done is delivered, a task in progress committed. */
 export function followed(t: { type?: unknown; status?: unknown; due?: unknown; doneOn?: unknown }): Followed {
   const s = typeof t.status === "string" ? t.status : "", str = (v: unknown) => (typeof v === "string" ? v : "");
-  const status = t.type === "ext" ? s || "pending" : s === "done" ? "delivered" : s === "blocked" ? "blocked" : s === "doing" ? "committed" : "pending";
+  const status = s === "done" ? "delivered" : s === "blocked" ? "blocked" : s === "doing" ? "committed" : "pending";
   return { status, due: str(t.due), doneOn: str(t.doneOn) };
 }
 

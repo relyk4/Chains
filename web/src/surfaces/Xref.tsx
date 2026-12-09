@@ -14,7 +14,7 @@ import { Ico } from '../ui/Icon';
 
 const say = (x: XrefInfo | undefined) => !x ? 'Linked here; it follows the item once the plan is opened again.'
   : x.state === 'ok' ? `Follows ${x.name || 'Untitled'} in ${x.plan_name}.`
-    : x.state === 'hidden' ? 'Follows an item in a plan you can\'t view.' : 'Broken link: the item it followed, or its plan, is gone.';
+    : 'Broken link: the item it followed is gone, or in a plan you can\'t view.';
 
 
 /** The followed status and dates, read only, with what it follows (in place of their fields). */

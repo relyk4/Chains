@@ -93,12 +93,13 @@ Jira. The [README](../README.md) has the short tour.
 ## Following another plan
 
 An external item can stand for an item in another plan. In its editor,
-under *Another plan*, pick the plan and then the task, milestone or
-external to follow. From then on its status and dates come from that item,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
 read each time the plan opens, and you can't change them here; *Stop
 following* makes it an ordinary external again. If the item is deleted, or
-you can't view its plan, the external says so instead of showing its name
-or dates.
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
 
 ## PI and sprint
 
