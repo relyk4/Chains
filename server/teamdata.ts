@@ -376,7 +376,7 @@ function restoreRetroBoards(ctx: Restore): void {
 
 /** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be
  * placed (a bad date, OOO or a sprint overlapping a different one already here) are skipped and counted. */
-function restoreTeamData(con: Database, me: Person, td: Dict): Dict {
+function restoreTeamData(con: Database, me: Person, td: Dict): Dict & { summary: string } {
   const ctx = newRestore(con, me, td);
   for (const step of [restoreSettings, restoreTeams, restorePeople, restoreOoo, restoreWorked, restorePto, restorePtoLedger, restoreHolidays, restoreSprints, restorePis, restoreObjectives, restoreVotes, restoreCapacity, restoreRetroBoards]) step(ctx);
   const { n, skipped, ts } = ctx;
@@ -396,7 +396,7 @@ export function routeTeamRestore(method: string, p: string[], b: Dict, con: Data
   const td = b.team_data;
   if (!td || typeof td !== "object" || Array.isArray(td)) return err(400, "team_data must be the team_data from an export");
   const out = restoreTeamData(con, me, td as Dict);
-  audit(con, me, "team_restore", "People, teams and calendar", "", String(out.summary ?? "Restored"));
+  audit(con, me, "team_restore", "People, teams and calendar", "", out.summary);
   return [out, 200];
 }
 
