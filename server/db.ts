@@ -208,6 +208,9 @@ export function initDb(): boolean {
     // Per-plan access (#375): NULL is open, as every plan was before; else the grant list. Who made the plan, when known.
     addColumn(c, "plans", "access", "TEXT");
     addColumn(c, "plans", "creator_id", "INTEGER REFERENCES people(id) ON DELETE SET NULL");
+    // A scenario (#409) is a plan of its own forked from another: which, and that plan's rev when it was forked.
+    addColumn(c, "plans", "scenario_of", "TEXT REFERENCES plans(id) ON DELETE CASCADE");
+    addColumn(c, "plans", "scenario_rev", "INTEGER");
     // Each shared record's revision (#135): a stale update gets 409.
     addColumn(c, "people", "rev", "INTEGER NOT NULL DEFAULT 1");
     addColumn(c, "teams", "rev", "INTEGER NOT NULL DEFAULT 1");
