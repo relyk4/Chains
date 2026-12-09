@@ -10,6 +10,8 @@ export const K = {
   clickOpens: 'planner.clickopens',
   /** '0': single-key shortcuts off (#256, WCAG 2.1.4); Ctrl/Cmd keys, Esc, Enter, Delete and the arrows stay. */
   keys: 'planner.keys',
+  /** The Ideas page's view (#422): 'board' (now/next/later) or 'matrix' (value/effort); absent: the list. */
+  ideasView: 'planner.ideasview',
   /** The Portfolio page's saved set of plan ids (#379), JSON; absent: every plan. */
   portfolio: 'planner.portfolio',
   /** Quick find's recent picks and searches (JSON {picks, qs}). */
