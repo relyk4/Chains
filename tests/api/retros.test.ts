@@ -300,6 +300,8 @@ describe("RetrosTest", () => {
     expect(ssc.columns.map((c: Json) => c.id)).toEqual(["start", "stop", "continue", "actions"]);
     expect(ssc.columns[0]).toEqual({ id: "start", name: "Start", tone: 1, prompt: "What should we begin doing?" });
     await as(SAM, "POST", `/api/retros/${ssc.id}/columns`, { name: "Kudos" });
+    // A new name drops the template's prompt, which asked about the old one.
+    expect((await as(SAM, "PUT", `/api/retros/${ssc.id}/columns/stop`, { name: "Quit" })).columns[1]).toEqual({ id: "stop", name: "Quit", tone: 2 });
     expect(await call(MO, "POST", `/api/retros/${ssc.id}/template`, { name: "Ours" })).toEqual([403, { error: "Only the facilitator can do that" }]);
     expect(await call(SAM, "POST", `/api/retros/${ssc.id}/template`, { name: " " })).toEqual([400, { error: "Name the template" }]);
     const [code, tpl] = await call(SAM, "POST", `/api/retros/${ssc.id}/template`, { name: "Ours" });

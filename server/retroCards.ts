@@ -186,6 +186,8 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
   if (body.name !== undefined) {
     const name = txt(body.name, 60);
     if (!name) return err(400, "Name the column");
+    // A template's prompt asks about the old name: a new name drops it.
+    if (name !== c.name) delete c.prompt;
     c.name = name;
   }
   if (body.tone !== undefined) c.tone = body.tone as number;
