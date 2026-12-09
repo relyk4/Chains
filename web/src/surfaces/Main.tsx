@@ -47,6 +47,18 @@ export function AppBarStart() {
     <IconButton icon="menu" id="rail-tg" label="Show plans" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;
 }
+/** Who else has the plan open (#418): their initials, the first few, then how many more; names in the tip. */
+const EMPTY: { id: number; name: string }[] = [];
+const SHOW = 4;
+function Presence() {
+  const vs = useStore(s => s.plans.find(p => p.id === s.cur?.id)?.viewers ?? EMPTY);
+  if (!vs.length) return null;
+  const names = vs.map(v => v.name).join(', '), tip = `Also here now: ${names}`;
+  return <Tip tip={tip}><span className="pres" id="pres" role="img" aria-label={tip}>
+    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{v.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>)}
+    {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
+  </span></Tip>;
+}
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
   const manage = useStore(canManage), [acc, setAcc] = useState(false);
@@ -59,6 +71,7 @@ function AppBar() {
     <ViewOnlyBadge />
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
+    <Presence />
     <SearchBox />
     <SaveDot />
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
