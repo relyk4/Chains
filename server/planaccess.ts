@@ -8,6 +8,7 @@ import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
 import { CFG } from "./config";
 import { err, type Reply } from "./routes";
+import { listedFilter } from "./groups";
 
 export type Level = "none" | "view" | "edit" | "manage";
 export const LEVELS: readonly Level[] = ["none", "view", "edit", "manage"];
@@ -54,9 +55,10 @@ export function canChangeAccess(me: Person | null, r: AccessRow): boolean {
   return me.role === "admin" || r.creator_id === me.id || (r.team_id !== null && can(me, "team", { team_id: r.team_id }));
 }
 
-/** Who may hand the plan to another owner (#419): an admin or its current owner. */
+/** Who may hand the plan to another owner (#419): an admin or its current owner; with no owner recorded (a plan from
+ * before #375), anyone who may change its access. */
 export function canTransfer(me: Person | null, r: AccessRow): boolean {
-  return !!CFG.user_header && !!me && (me.role === "admin" || r.creator_id === me.id);
+  return !!CFG.user_header && !!me && (me.role === "admin" || r.creator_id === me.id || (r.creator_id === null && canChangeAccess(me, r)));
 }
 
 /** PUT /api/plans/<id>/owner {person}: the new owner's id and their name and the old one's, for the change log, or an
@@ -66,7 +68,9 @@ export function ownerArg(con: Database, me: Person | null, r: AccessRow, b: Dict
   if (!canTransfer(me, r)) return err(403, "Only an admin or the plan's owner can transfer it");
   const id = b.person;
   if (typeof id !== "number" || !Number.isInteger(id)) return err(400, "person must be an id");
-  const name = nameOf(con, "people", id);
+  // The same people the grant picker offers: an existing person the admin's list settings don't hide.
+  const p = con.query("SELECT * FROM people WHERE id=?").get(id) as Person | null;
+  const name = p && listedFilter(con, me)(p) ? nameOf(con, "people", id) : null;
   if (name === null) return err(404, "Person not found");
   return { id, name, old: r.creator_id === null ? "" : nameOf(con, "people", r.creator_id) ?? "" };
 }

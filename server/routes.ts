@@ -176,7 +176,10 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         con.query("UPDATE plans SET creator_id=? WHERE id=?").run(o.id, pid);
         logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Owner", o.old, o.name]);
       }
-      return [accessJson(con, me, planById(con, pid)!), 200];
+      const nr = planById(con, pid)!;
+      // Handed away with nothing left: say only that, not the grants they can no longer see.
+      if (planLevel(me, nr) === "none") return [{ creator: { id: o.id, name: o.name }, my_access: "none", can_transfer: false, can_change: false }, 200];
+      return [accessJson(con, me, nr), 200];
     }
     // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
     // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.

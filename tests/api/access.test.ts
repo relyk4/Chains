@@ -158,8 +158,8 @@ describe("PlanAccessTest", () => {
       expect(await call(MO, "PUT", `/api/plans/${q}/owner`, { person: 99999 })).toEqual([404, { error: "Person not found" }]);
       // the owner hands it to Sam: Sam manages it, Mo keeps nothing on a restricted plan
       const r = await as(MO, "PUT", `/api/plans/${q}/owner`, { person: id[SAM] });
-      expect(r.creator).toEqual({ id: id[SAM], name: "Sam Member" });
-      expect(r.my_access).toBe("none");
+      // left with no access, the reply says only who owns it now
+      expect(r).toEqual({ creator: { id: id[SAM], name: "Sam Member" }, my_access: "none", can_transfer: false, can_change: false });
       expect((await as(SAM, "GET", `/api/plans/${q}`)).my_access).toBe("manage");
       expect((await call(MO, "GET", `/api/plans/${q}`))[0]).toBe(404);
       const log = await as(SAM, "GET", `/api/plans/${q}/changes`);

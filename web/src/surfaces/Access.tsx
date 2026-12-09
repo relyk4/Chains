@@ -51,10 +51,11 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
     setBusy(true); setErr('');
     try {
       const x = await api<Access>('PUT', `/api/plans/${encodeURIComponent(id)}/owner`, { person: p.id });
+      await accessChanged();
+      if (x.my_access === 'none') { onClose(); toast(`${p.name} now owns this plan. You no longer have access to it.`); return }
       setA(y => y && { ...y, creator: x.creator, can_transfer: x.can_transfer, can_change: x.can_change });
       setXfer(false); setQ(''); setFound([]);
-      await accessChanged();
-      toast(x.my_access === 'none' ? `${p.name} now owns this plan. You no longer have access to it.` : `${p.name} now owns this plan.`);
+      toast(`${p.name} now owns this plan.`);
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const left = teams.filter(t => !a?.grants.some(g => g.team === t.id));
