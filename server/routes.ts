@@ -8,6 +8,7 @@ import { routeFloating } from "./bank";
 import { offPath, routeModules } from "./modules";
 import { audit, routeAudit } from "./audit";
 import { forget, present, viewers } from "./presence";
+import { routeInbox, routeWatch } from "./inbox";
 import { routeFeed } from "./feed";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
@@ -19,6 +20,7 @@ import { routeIdeas } from "./ideas";
 import { routeDashboard } from "./dashboard";
 import { routeTimeoff } from "./timeoff";
 import { routeSprints } from "./sprints";
+import { routeWorkload } from "./workload";
 import { routeObjectives } from "./objectives";
 import { routePis } from "./pis";
 import { routeSearch } from "./search";
@@ -61,8 +63,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   // A module that is off answers as if it weren't there (#181).
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
-    ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeDashboard(method, p, q, b, con, me);
+    ?? routeSprints(method, p, q, b, con, me) ?? routeWorkload(method, p, q, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
@@ -131,7 +133,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           return [{ rev: base, updated: r.updated, unchanged: true }, 200];
         }
         if (base !== r.rev && !truthy(get(b, "force"))) return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
-        const [nrev, ts, n] = savePlan(con, pid, data, user, note);
+        const [nrev, ts, n] = savePlan(con, pid, data, user, note, false, me);
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
       if (method === "PATCH") {
@@ -159,7 +161,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const data = name === null ? null : loads(r.data) as Dict;
         if (data && data.title !== name) {
           data.title = name;
-          savePlan(con, pid, data, user);
+          savePlan(con, pid, data, user, null, false, me);
         }
         return [planRow(planById(con, pid)!, false, me), 200];
       }
@@ -199,13 +201,16 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     }
     // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
     // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.
-    const comment = rest[0] === "comments" || (rest[0] === "items" && rest[2] === "comments");
+    // Watching (#384) is a viewer's too: it changes only your own inbox.
+    const comment = rest[0] === "comments" || (rest[0] === "items" && rest[2] === "comments") || rest[0] === "watch";
     if (method !== "GET" && !comment) {
       const no = need("edit");
       if (no) return no;
     }
     const rep = routeReports(method, rest, pid, b, con, me, user);
     if (rep) return rep;
+    const wt = routeWatch(method, rest, r, b, con, me);
+    if (wt) return wt;
     const cm = routeComments(method, rest, r, q, b, con, me);
     if (cm) return cm;
     const fl = routeFiles(method, rest, r, b, con, user);
@@ -224,7 +229,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
       }
       const note = head(strip((text(get(b, "note"), "Note") as string | null) || "Saved version"), 200) || "Saved version";
-      const [nrev, ts] = savePlan(con, pid, loads(r.data) as Dict, user, note, true);
+      const [nrev, ts] = savePlan(con, pid, loads(r.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts }, 200];
     }
     if (rest.length === 2 && rest[0] === "versions" && method === "GET") {
@@ -241,7 +246,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       const v = con.query("SELECT * FROM versions WHERE plan_id=? AND id=?").get(pid, vid) as { ts: number; data: string } | null;
       if (!v) return err(404, "Version not found");
       const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
-      const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true);
+      const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];
     }
     if (restIs("changes") && method === "GET") {

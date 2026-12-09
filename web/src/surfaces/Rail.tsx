@@ -30,6 +30,7 @@ import { DashboardButton } from './Dashboard';
 import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
+import { InboxEntryButton } from './Inbox';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
 function CalendarEntry() {
@@ -194,6 +195,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pf-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
       <PortfolioButton />
+      <InboxEntryButton />
       <CalendarEntry />
       <ObjectivesButton />
       <PokerEntry />

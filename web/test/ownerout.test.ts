@@ -1,7 +1,8 @@
 // Tasks whose owner is out (#200): which person a task's owner is, and which tasks get a tip (model/ownerout.ts).
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
-import { ownerOf, ownerOutTips, type OwnerOutData } from '../src/model/ownerout';
+import { ownerOf } from '../../shared/ownerout';
+import { ownerOutTips, type OwnerOutData } from '../src/model/ownerout';
 
 const ALEX = { id: 1, name: 'Alex Kim', login: 'alex@corp.example' }, SAM = { id: 2, name: 'Sam Lee', login: 'Alex Kim' };
 const PEOPLE = [ALEX, SAM];
