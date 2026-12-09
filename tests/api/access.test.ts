@@ -164,10 +164,28 @@ describe("PlanAccessTest", () => {
       expect((await call(MO, "GET", `/api/plans/${q}`))[0]).toBe(404);
       const log = await as(SAM, "GET", `/api/plans/${q}/changes`);
       expect([log[0].field, log[0].old, log[0].new]).toEqual(["Owner", "Mo Member", "Sam Member"]);
+      const au = (await as(ADA, "GET", "/api/audit?action=plan_owner")).entries[0];
+      expect([au.who, au.target, au.before, au.after, au.plan.id]).toEqual(["Mo Member", "Handover", "Mo Member", "Sam Member", q]);
       // an admin can move any plan
       expect((await as(ADA, "PUT", `/api/plans/${q}/owner`, { person: id[PAT] })).creator.name).toBe("Pat Manager");
     },
   }, test);
+
+  test("presence: the plan list names who else has a plan open, only on plans you can view", async () => {
+    const q = (await as(MO, "POST", "/api/plans", { name: "Busy" })).id;
+    await as(MO, "GET", `/api/plans?open=${q}`);
+    await as(SAM, "GET", `/api/plans?open=${q}`);
+    const row = async (who: string) => (await as(who, "GET", "/api/plans")).find((x: Json) => x.id === q);
+    // each sees the others, never themselves
+    expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
+    expect((await row(SAM)).viewers).toEqual([{ id: id[MO], name: "Mo Member" }]);
+    expect((await row(PAT)).viewers.map((v: Json) => v.name)).toEqual(["Mo Member", "Sam Member"]);
+    // once restricted, someone who can't view it neither sees it nor shows up on it
+    await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[SAM], level: "view" }] });
+    expect(await row(NIA)).toBeUndefined();
+    await as(NIA, "GET", `/api/plans?open=${q}`);
+    expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
+  });
 });
 
 describe("PlanAccessWithoutSignInTest", () => {

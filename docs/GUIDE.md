@@ -15,6 +15,10 @@ Jira. The [README](../README.md) has the short tour.
   manage it. The same dialog shows the owner; the owner or an admin can
   *Transfer…* it to someone else. The old owner keeps only what their role or a
   grant gives them, so on a restricted plan they may lose access.
+- **Who else is here** (behind a sign-in): the initials of anyone else who
+  has the plan open show at the top, next to Search; hover for their names.
+  They update with the page's regular check, every 10 seconds or so, and someone
+  drops off about half a minute after closing it.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -269,6 +273,14 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+
+## Audit log
+
+Behind a sign-in, admins see *Settings > Audit log*: who turned a module or one
+of its options on or off, changed an integration, changed someone's role or
+team, added, renamed, mapped or deleted a team, or changed a plan's access or
+team or deleted it, and when. It names what changed but holds nothing from
+inside a plan. The server keeps the newest 5000 changes.
 
 ## Prioritisation score
 

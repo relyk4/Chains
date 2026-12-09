@@ -22,6 +22,7 @@ import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
 import { exportStandups, restoreStandups } from "./standup";
+import { audit } from "./audit";
 import { exportPulse, restorePulse } from "./pulse";
 import { exportIdeas, restoreIdeas } from "./ideas";
 import { hoursOk, rateOk } from "./timeoff";
@@ -394,7 +395,9 @@ export function routeTeamRestore(method: string, p: string[], b: Dict, con: Data
   if (me.role !== "admin") return err(403, "Only an admin can restore people, teams and calendar data");
   const td = b.team_data;
   if (!td || typeof td !== "object" || Array.isArray(td)) return err(400, "team_data must be the team_data from an export");
-  return [restoreTeamData(con, me, td as Dict), 200];
+  const out = restoreTeamData(con, me, td as Dict);
+  audit(con, me, "team_restore", "People, teams and calendar", "", String(out.summary ?? "Restored"));
+  return [out, 200];
 }
 
 /** An entry's days from a file (#207), as stored; undefined when they aren't valid for `start` to `end` (checked

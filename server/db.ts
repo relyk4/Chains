@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS changes(
   item_name TEXT, field TEXT, old TEXT, new TEXT);
 CREATE INDEX IF NOT EXISTS ix_changes_plan ON changes(plan_id, id);
 CREATE INDEX IF NOT EXISTS ix_changes_item ON changes(plan_id, item_id, id);
+-- The admin audit log (#420): server-wide settings, integrations, roles, teams and plan access; capped (audit.ts).
+CREATE TABLE IF NOT EXISTS audit_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, person_id INTEGER, who TEXT NOT NULL, action TEXT NOT NULL,
+  target TEXT NOT NULL, plan_id TEXT, before TEXT NOT NULL DEFAULT '', after TEXT NOT NULL DEFAULT '');
 `;
 
 const INT_SCHEMA = `
