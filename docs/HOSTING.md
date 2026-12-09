@@ -279,16 +279,16 @@ Without a sign-in, none of this appears.
 
 *Settings > Modules* lists the team tools (the Calendar, Scrum poker,
 Retrospectives, Objectives, the Decision log, Risks & issues and the Status
-report). An admin turns each on or off and, under *Who can use it*, picks who
+report). An admin turns each on or off and, in the choice beside its switch, picks who
 may use it. PMs and admins always can; the choice is about members:
 
 | Module | Choices | Starts as |
 |---|---|---|
 | Calendar | none: members get the Team, Week, Month and Year tabs; Time off and Capacity are for PMs and admins | |
 | Scrum poker, Retrospectives | Everyone, or PMs and admins only | Everyone |
-| Objectives | Everyone views, PMs and admins change (members still cast their confidence vote), or PMs and admins only | Everyone views |
+| Objectives | Members view only (they still cast their confidence vote), or PMs and admins only | Members view only |
 | Decision log, Risks & issues | Everyone, or PMs and admins only | Everyone |
-| Status report | Everyone, Everyone views (members build and print a report but don't save one), or PMs and admins only | Everyone views |
+| Status report | Everyone, Members view only (members build and print a report but don't save one), or PMs and admins only | Members view only |
 
 With *PMs and admins only*, members don't see the module, and the server
 refuses them its data (403). The Decision log and Risks & issues are part of

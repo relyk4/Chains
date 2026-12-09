@@ -669,9 +669,11 @@ Not saved yet, Read only, Can write) and a switch (`input.tgl` with
 row in `.icard-f`, each cell a field and at most one short hint; `.ifw` spans
 both columns, and phones get one column. The section is
 `section[data-apsec="int"]`. Modules (#181, `surfaces/Modules.tsx`) are their
-own section above it, behind a sign-in: one `.aprow` per module (name, info
-toggle, switch), then its options as rows under it while it is on; a module
-locked off by the server keeps its switch disabled.
+own section above it, behind a sign-in: one `.aprow` per module, ruled off from
+the next (name, info toggle, then who can use it as a `--w-field-sm` `Select`
+in one column, then the switch), then its options as indented rows under it
+while it is on; a module locked off by the server keeps its switch disabled
+and says so on a line under it.
 
 ### KPI tiles `.kpis` / `.kpi`
 A number and what it counts (`.bad` turns it red). On the release page

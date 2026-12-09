@@ -842,7 +842,7 @@ try {
   F.$('[data-mod=calendar] [data-mon]').click(); await settle();
   ok(F.$$('[data-mod=calendar] [data-mopt]').length === 2, 'turning it on again shows its settings again');
   // who can use each module (#429): an admin picks among the levels the server enforces; members lose a PMs-only module
-  ok(F.$('[data-macc=objectives]')?.textContent === 'Everyone views, PMs and admins change' && !F.$('[data-macc=calendar]') && F.$('[data-macc-hint=calendar]'), 'Modules shows who can use each module, the Calendar\'s fixed');
+  ok(F.$('[data-macc=objectives]')?.textContent === 'Members view only' && !F.$('[data-macc=calendar]') && F.$('[data-macc-hint=calendar]'), 'Modules shows who can use each module, the Calendar\'s fixed');
   ok($('#pk-btn'), 'Mo has Scrum poker while everyone may use it');
   await F.pick(F.$('[data-macc=poker]'), 'pm');
   ok(F.$('[data-macc=poker]').textContent === 'PMs and admins only' && F.$('#pk-btn'), 'an admin makes Scrum poker PMs and admins only, and keeps it');

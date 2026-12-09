@@ -169,7 +169,17 @@
 .aprow-go:hover{background:var(--hover)}
 .aprow-go>.aprow-sum{font-size:var(--t-sm);color:var(--mute)}
 .aprow-go>.ico{color:var(--mute)}
-.apmod>.aprow+.aprow>.aprow-l{padding-left:var(--s4)}
+.apmod>.aprow~.aprow>.aprow-l{padding-left:var(--s4)}
+/* Modules (#429): who may use each module sits in one column before its switch, the same width on every row. */
+.apmod .aprow-c{flex-wrap:nowrap}
+.apmod-acc{flex:none;width:var(--w-field-sm)}
+.apmod .apmod-acc.sel{--fh:var(--ctl-sm)}
+.apmod-fixed{padding:0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
+.apmod-note{margin:0 0 var(--s2)}
+.apmod-hd{display:flex;gap:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.apmod-hd>.apmod-acc{padding-left:var(--s3)}
+.apmod>.aprow~.aprow .aprow-l{font-weight:var(--w-regular)}
+.apmod+.apmod{border-top:1px solid var(--line)}
 .ckf{display:flex;align-items:flex-start;gap:var(--s3);margin-top:var(--s3);font-size:var(--t-md);font-weight:var(--w-medium);cursor:pointer}
 .ckf>.ck{margin-top:3px}
 .ckf .hint{display:block;margin-top:var(--s1);font-weight:var(--w-regular)}
