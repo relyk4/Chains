@@ -3,7 +3,7 @@
 // layoutMap() returns the #grid content and the geometry (geo) the drags and hovers read. Pure apart from what it's
 // given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
-import { days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
+import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
 import { featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
@@ -202,7 +202,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
       const df = C.df[it.id] || {}, cls = [ef, lateHeld(C, it.id) ? 'lchain' : '', chn, C.warn[it.id] ? 'warn' : '', df.ls ? 'lstart' : '', df.od ? 'over' : df.rk ? 'risk' : '', v.critOn && C.crit.has(it.id) ? 'crit' : '', rxP.has(it.id) ? 'rpre' : '', rdn(it.id), cdir(it.id), on, dim].join(' ');
       const st: CSSProperties = { left: bL(s), top: y + 7 * zf, width: TW || bx(s) - bx(s - 1) - 2 * P, height: h, lineHeight: `${h - 3}px` }; if (fc) (st as Record<string, string | number>)['--fc'] = `inset 0 4px 0 ${fc}`;
-      const spT = (it.sp === undefined ? '' : `, ${it.sp} story points`) + (it.repeat ? ', repeats' : '');
+      const spT = (it.sp === undefined ? '' : `, ${it.sp} story points`) + (it.check?.length ? `, checklist ${checkTxt(it)}` : '') + (it.repeat ? ', repeats' : '');
       B.push(<div key={it.id} data-tip={`${cd} ${it.name}: ${LBL[ef]}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} aria-label={`${cd} ${it.name}: ${LBL[ef]}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} className={`b ${cls}`} data-id={it.id} style={st}>
         {it.sp !== undefined ? <span className="bsp">{it.sp}</span> : null}
         {S.taskLabel === 'key' ? <span className="cd">{tkKey(it) || cd}</span> : <><span className="cd">{cd}</span>{it.name}</>}

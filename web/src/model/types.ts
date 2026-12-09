@@ -44,7 +44,10 @@ export interface Item {
   /** Monthly repeats (#413): the day of the month the series started on, kept so a 31st that fell on the 28th goes
    * back to the 31st; absent until a month was shorter. */
   repeatDay?: number;
+  /** A checklist (#400): steps inside the item, never plan rows; they don't affect scheduling. Absent when empty. */
+  check?: CheckItem[];
 }
+export interface CheckItem { id: string; t: string; done?: true }
 export type Repeat = 'week' | '2weeks' | 'month' | 'sprint';
 
 export type RelStatus = 'planned' | 'active' | 'released';

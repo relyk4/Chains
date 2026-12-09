@@ -9,7 +9,7 @@ const ITEM_FIELDS: [string, string][] = [
   ["startBy", "Start by"], ["due", "Due"], ["startedOn", "Started"],
   ["doneOn", "Done"], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
-  ["color", "Color"], ["sp", "Story points"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["notes", "Notes"],
+  ["color", "Color"], ["sp", "Story points"], ["check", "Checklist"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["notes", "Notes"],
 ];
 const REL_FIELDS: [string, string][] = [["name", "Name"], ["target", "Target"], ["status", "Status"],
   ["due", "Due"], ["gate", "Pinned gate"], ["notes", "Notes"]];
@@ -66,6 +66,8 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     if (field === "status") return lookup(STATUS, v, s(v));
     if (field === "parent") return truthy(v) ? (names.has(hkey(v)) ? (names.get(v) as string) : "") : "";
     if (field === "repeat") return lookup(REPEAT, v, s(v));
+    // A checklist (#400) reads as its progress and steps, not its JSON.
+    if (field === "check") return Array.isArray(v) && v.length ? `${v.filter(x => (x as Dict | null)?.done === true).length} of ${v.length} done: ${v.map(x => str((x as Dict | null)?.t ?? "")).join(", ")}` : "";
     if (field === "rel") return v === "-" ? "None" : truthy(v) ? (rels.has(hkey(v)) ? (rels.get(v) as string) : "") : "";
     return s(v);
   };

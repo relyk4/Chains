@@ -25,6 +25,10 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Checklists**: each item's editor has a *Checklist* section of small steps
+  with a done box each. Its progress (such as 2/5) shows on the Board card,
+  in the Grid's *Checklist* column and in the map's tip. Steps are not plan
+  rows: they never change steps or dates.
 - **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
   every 2 weeks, every month or every sprint. When the task is marked done
   (anywhere: editor, Grid, Board, right-click or several at once), a copy is

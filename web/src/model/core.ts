@@ -1,6 +1,6 @@
 // Constants, date helpers and the plan model: mk, sample, blank, norm. Ported from the classic core.js (kept in web/test/classic/); pure, no DOM.
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
-import type { Decision, DecStatus, Item, ItemType, Repeat, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
+import type { CheckItem, Decision, DecStatus, Item, ItemType, Repeat, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt } from './types';
 import { PAL } from '../styles/palette';
@@ -130,6 +130,22 @@ export const psName = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 
 export const REPEAT_KEYS: readonly Repeat[] = ['week', '2weeks', 'month', 'sprint'];
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
+/** Checklist caps (#400): entries per item and characters per entry. */
+export const CHECK_MAX = 100, CHECK_LEN = 500;
+/** A stored checklist (#400): entries with text, ids kept to [\w-] (fresh when not), at most CHECK_MAX; undefined when none. */
+export function normCheck(v: unknown): CheckItem[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const seen = new Set<string>(), out: CheckItem[] = [];
+  for (const x of v.slice(0, CHECK_MAX)) {
+    if (!isObj(x)) continue;
+    const o = x as Record<string, unknown>; let id = String(o.id ?? '');
+    if (!/^[\w-]{1,64}$/.test(id) || seen.has(id)) id = nid(); seen.add(id);
+    out.push({ id, t: String(o.t ?? '').slice(0, CHECK_LEN), ...(o.done === true ? { done: true as const } : {}) });
+  }
+  return out.length ? out : undefined;
+}
+/** A checklist's progress, such as '2/5'; '' with none. */
+export const checkTxt = (it: Item) => it.check?.length ? `${it.check.filter(c => c.done).length}/${it.check.length}` : '';
 // ------------------------------------------------------------------ Grid views (#187), run by norm() on `gridViews`
 const STR = (v: unknown, n: number) => String(v ?? '').slice(0, n);
 const strs = (v: unknown, n = 200) => Array.isArray(v) ? [...new Set(v.map(x => STR(x, 200)))].slice(0, n) : [];
@@ -235,7 +251,7 @@ export function raidFlags(raid: readonly Raid[], d: string, only?: string): Map<
 /** A loaded or imported plan made whole and safe: unknown fields dropped, the rest defaulted. null when it isn't a plan. */
 export function norm(s: any): Plan | null {
  if (!s || !Array.isArray(s.items)) return null;
- const items: Item[] = s.items.filter((i: any) => i && i.id && ['obj', 'feat', 'task', 'ms', 'ext'].includes(i.type)).map((i: any) => ({ id: String(i.id), type: i.type, parent: i.parent ? String(i.parent) : null, name: String(i.name ?? ''), owner: String(i.owner ?? ''), status: (i.type === 'ext' ? XSV : ['todo', 'doing', 'done', 'blocked']).includes(i.status) ? i.status : i.type === 'ext' ? 'pending' : 'todo', deps: normLinks(i.deps), blocker: String(i.blocker ?? ''), earliest: +i.earliest > 0 ? Math.floor(+i.earliest) : null, gate: (i.type === 'ms' || i.type === 'ext') && +i.gate > 0 ? Math.floor(+i.gate) : null, collapsed: !!i.collapsed, notes: String(i.notes ?? ''), rel: String(i.rel ?? ''), target: String(i.target ?? ''), due: okd(i.due), startBy: okd(i.startBy), startedOn: okd(i.startedOn), doneOn: okd(i.doneOn), team: String(i.team ?? ''), ref: String(i.ref ?? ''), color: /^#[0-9a-fA-F]{6}$/.test(String(i.color ?? '')) ? String(i.color) : '', key: String(i.key ?? ''), url: String(i.url ?? ''), ...((i.type === 'ms' || i.type === 'ext') && typeof i.after === 'string' ? { after: i.after } : {}), ...(Number.isInteger(i.ownerId) && i.ownerId > 0 ? { ownerId: i.ownerId as number } : {}), ...(i.type === 'task' && okSp(i.sp) ? { sp: i.sp as number } : {}), ...(hasPs(i.type) && psName(i.pi) ? { pi: psName(i.pi) } : {}), ...(hasPs(i.type) && psName(i.sprint) ? { sprint: psName(i.sprint) } : {}), ...(i.custom && typeof i.custom === 'object' ? { custom: i.custom } : {}), ...(i.synced && typeof i.synced === 'object' ? { synced: i.synced } : {}), ...(i.type === 'task' && REPEAT_KEYS.includes(i.repeat) ? { repeat: i.repeat, ...(i.repeat === 'month' && Number.isInteger(i.repeatDay) && i.repeatDay >= 1 && i.repeatDay <= 31 ? { repeatDay: i.repeatDay } : {}) } : {}) }));
+ const items: Item[] = s.items.filter((i: any) => i && i.id && ['obj', 'feat', 'task', 'ms', 'ext'].includes(i.type)).map((i: any) => ({ id: String(i.id), type: i.type, parent: i.parent ? String(i.parent) : null, name: String(i.name ?? ''), owner: String(i.owner ?? ''), status: (i.type === 'ext' ? XSV : ['todo', 'doing', 'done', 'blocked']).includes(i.status) ? i.status : i.type === 'ext' ? 'pending' : 'todo', deps: normLinks(i.deps), blocker: String(i.blocker ?? ''), earliest: +i.earliest > 0 ? Math.floor(+i.earliest) : null, gate: (i.type === 'ms' || i.type === 'ext') && +i.gate > 0 ? Math.floor(+i.gate) : null, collapsed: !!i.collapsed, notes: String(i.notes ?? ''), rel: String(i.rel ?? ''), target: String(i.target ?? ''), due: okd(i.due), startBy: okd(i.startBy), startedOn: okd(i.startedOn), doneOn: okd(i.doneOn), team: String(i.team ?? ''), ref: String(i.ref ?? ''), color: /^#[0-9a-fA-F]{6}$/.test(String(i.color ?? '')) ? String(i.color) : '', key: String(i.key ?? ''), url: String(i.url ?? ''), ...((i.type === 'ms' || i.type === 'ext') && typeof i.after === 'string' ? { after: i.after } : {}), ...(Number.isInteger(i.ownerId) && i.ownerId > 0 ? { ownerId: i.ownerId as number } : {}), ...(i.type === 'task' && okSp(i.sp) ? { sp: i.sp as number } : {}), ...(hasPs(i.type) && psName(i.pi) ? { pi: psName(i.pi) } : {}), ...(hasPs(i.type) && psName(i.sprint) ? { sprint: psName(i.sprint) } : {}), ...(i.custom && typeof i.custom === 'object' ? { custom: i.custom } : {}), ...(i.synced && typeof i.synced === 'object' ? { synced: i.synced } : {}), ...(i.type === 'task' && REPEAT_KEYS.includes(i.repeat) ? { repeat: i.repeat, ...(i.repeat === 'month' && Number.isInteger(i.repeatDay) && i.repeatDay >= 1 && i.repeatDay <= 31 ? { repeatDay: i.repeatDay } : {}) } : {}), ...(c => c ? { check: c } : {})(normCheck(i.check)) }));
  // Ids reach HTML attributes and selectors, so any id outside [\w-]{1,64} gets a fresh one; every reference to it follows.
  const ren = new Map<string, string>(), sid = (v: unknown) => { const s = String(v); if (/^[\w-]{1,64}$/.test(s)) return s; if (!ren.has(s)) ren.set(s, nid()); return ren.get(s)! };
  for (const i of items) { i.id = sid(i.id); if (i.parent) i.parent = sid(i.parent); for (const l of i.deps) l.id = sid(l.id); if (i.rel) i.rel = sid(i.rel); if (i.after) i.after = sid(i.after) }
