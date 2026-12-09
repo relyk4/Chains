@@ -84,7 +84,7 @@ export function suggestSchedule(C: Computed, o: ScheduleOpts): Schedule {
     if (who) free.set(who, Math.max(free.get(who) ?? 0, end + 1));
   }
   const openTasks = tasks.filter(t => t.status !== 'done').sort((a, b) => prio(a) - prio(b));
-  const changes = openTasks.flatMap(t => {
+  const changes = openTasks.flatMap((t): Suggestion[] => {
     const [a, b] = span.get(t.id)!, s = isoDay(a), d = isoDay(b);
     return s === t.startBy && d === t.due ? [] : [{ id: t.id, startBy: [t.startBy, s], due: [t.due, d] }];
   });
