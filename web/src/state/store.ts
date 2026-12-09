@@ -16,8 +16,8 @@ import { VIEW_KEYS } from '../../../shared/plan';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
-/** A team page that fills the main area instead of the plan (#386 Standup, #405 Health check). */
-export type TeamTool = 'standup' | 'health';
+/** A team page that fills the main area instead of the plan (#386 Standup, #405 Health check, #390 Ideas). */
+export type TeamTool = 'standup' | 'health' | 'ideas';
 export interface ViewState extends ViewCtx {
   /** The map's Rows switch: Priority instead of Breakdown (#73). Per viewer and plan. */
   prioRows: boolean;

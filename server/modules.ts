@@ -55,6 +55,8 @@ export const MODULES: Module[] = [
   // Off until an admin turns it on (#405): a survey of how people feel is the team's choice to make.
   { id: "health", name: "Health check", description: "A recurring pulse survey per team, a few questions scored 1 to 5, with the trend per sprint.",
     paths: ["pulse"], kinds: [], options: [], off: true },
+  { id: "ideas", name: "Ideas", description: "A team's ideas with who asked, votes and a status; promoting one makes it a task or feature on a plan.",
+    paths: ["ideas"], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;

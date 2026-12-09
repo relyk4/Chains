@@ -396,3 +396,19 @@ an admin turns it on in *Settings* > *Modules*.
   table of each question's average per round.
 - **Questions**: the team's PM (or an admin) changes them with *Questions*;
   the change applies from the next round.
+
+## Ideas
+
+*Ideas* in the sidebar (signed in, when an admin has the module on in
+Settings) collects the team's ideas.
+
+- **Add one** with a title, a description and who asked for it (you, unless
+  you name someone). It's for your team, or for anyone signed in.
+- **Vote** with the arrow; the list shows the most votes first. Click again to
+  take your vote back.
+- **Status**: who added it, the team's PM or an admin sets it to *New*,
+  *Considering*, *Planned* or *Declined*. The buttons above the list filter by
+  status.
+- **Promote to plan** adds it to a plan you can edit, as a task under a
+  feature or a feature under an objective, with the idea in its notes. The
+  idea turns *Planned* and its button opens the new item.

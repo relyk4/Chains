@@ -23,6 +23,7 @@ import { sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
 import { exportStandups, restoreStandups } from "./standup";
 import { exportPulse, restorePulse } from "./pulse";
+import { exportIdeas, restoreIdeas } from "./ideas";
 import { hoursOk, rateOk } from "./timeoff";
 
 /** The format of `team_data`; a later change adds fields, so a reader takes what it knows. */
@@ -80,15 +81,17 @@ export function exportTeamData(con: Database): Dict | null {
     standups: exportStandups(con),
     // Health check questions and rounds (#405); likewise.
     pulse: exportPulse(con),
+    // Ideas (#390); likewise.
+    ideas: exportIdeas(con),
   };
 }
 
-type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "objectives" | "votes" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros" | "standups" | "pulse", { added: number; updated: number }>;
+type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "objectives" | "votes" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros" | "standups" | "pulse" | "ideas", { added: number; updated: number }>;
 const LABELS: [keyof Count, string, string][] = [
   ["people", "person", "people"], ["teams", "team", "teams"], ["ooo", "OOO entry", "OOO entries"], ["holidays", "holiday change", "holiday changes"],
   ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["objectives", "objective", "objectives"], ["votes", "confidence vote", "confidence votes"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
   ["floating", "floating holiday allowance", "floating holiday allowances"], ["worked", "federal holiday worked", "federal holidays worked"],
-  ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"], ["standups", "check-in", "check-ins"], ["pulse", "health check round", "health check rounds"],
+  ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"], ["standups", "check-in", "check-ins"], ["pulse", "health check round", "health check rounds"], ["ideas", "idea", "ideas"],
 ];
 
 const list = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter((x): x is Dict => !!x && typeof x === "object" && !Array.isArray(x)) : []);
@@ -366,6 +369,7 @@ function restoreRetroBoards(ctx: Restore): void {
   ctx.n.retros.added += restoreRetros(ctx.con, ctx.td.retros, ctx);
   ctx.n.standups.added += restoreStandups(ctx.con, ctx.td.standups, ctx);
   ctx.n.pulse.added += restorePulse(ctx.con, ctx.td.pulse, ctx);
+  ctx.n.ideas.added += restoreIdeas(ctx.con, ctx.td.ideas, ctx);
 }
 
 /** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be
