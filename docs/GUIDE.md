@@ -11,6 +11,10 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Owner** (behind a sign-in): whoever made a plan owns it and can always
+  manage it. The same dialog shows the owner; the owner or an admin can
+  *Transfer…* it to someone else. The old owner keeps only what their role or a
+  grant gives them, so on a restricted plan they may lose access.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
