@@ -1,4 +1,4 @@
 Card ID,Card Name,Card URL,Card Description,Labels,Members,Due Date,Start Date,List Name,Archived
 5f1a,Write copy,https://trello.com/c/5f1a,Homepage text,"Content (green), Urgent (red)",Ann Lee,2027-02-01,,Doing,false
-5f1b,Pick photos,https://trello.com/c/5f1b,,Design (blue),"Bo Chen, Ann Lee",,,To Do,false
+5f1b,Pick photos,https://trello.com/c/5f1b,,"Design (blue), Phase (2)","Bo Chen, Ann Lee",,,To Do,false
 5f1c,Old idea,https://trello.com/c/5f1c,,,,,,Ideas,true

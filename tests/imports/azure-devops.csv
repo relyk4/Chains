@@ -3,3 +3,4 @@ ID,Work Item Type,Title,Assigned To,State,Tags,Parent,Iteration Path,Start Date,
 110,Feature,Payments,,New,,100,Fabrikam,,,
 121,User Story,Card form,Ann Lee <ann@fabrikam.com>,Active,UI; Payments,110,Fabrikam\Sprint 3,2027-01-04,2027-01-15,Collect the card
 122,Task,Wire the API,Bo Chen <bo@fabrikam.com>,Closed,Backend,110,Fabrikam\Sprint 3,,,
+123,Task,Old spike,,Removed,,110,Fabrikam,,,

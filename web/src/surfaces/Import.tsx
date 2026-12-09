@@ -5,7 +5,7 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
-import { fromTool } from '../model/importTools';
+import { fromFile } from '../model/importTools';
 import { buildImport, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, readXlsx, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { api, db } from '../state/api';
@@ -18,6 +18,8 @@ import { Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { ImportPick, type Res } from './ImportPick';
 
+/** The largest file Import reads (#391): bigger ones would stall the page. */
+const MAX_FILE = 20 * 1024 * 1024;
 interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: { name: string; say: string } | null }
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
@@ -192,9 +194,10 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   useEffect(() => { setDirty(!!f || typed) }, [f, typed, setDirty]);
   const show = (rows: Rows, name: string) => {
     if (rows.length < 2) { setMsg('That file has no data rows.'); return }
-    setF({ ...fromTool(rows[0]!.map(h => String(h).trim()), rows.slice(1)), name }); setFn(n => n + 1);
+    setF({ ...fromFile(rows), name }); setFn(n => n + 1);
   };
   const file = async (fl: File) => {
+    if (fl.size > MAX_FILE) { toast(`${fl.name} is larger than 20 MB, too large to import`); return }
     setMsg('Reading ' + fl.name + '…');
     try {
       if (/\.json$/i.test(fl.name)) { await impJson(JSON.parse(await fl.text()), setMsg); return }

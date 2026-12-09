@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { blank } from '../src/model/core';
 import { buildImport, impApply, parseCSV } from '../src/model/import';
-import { fromTool } from '../src/model/importTools';
+import { fromFile } from '../src/model/importTools';
 import { statuses, stOf } from '../src/model/statuses';
 import type { Plan } from '../src/model/types';
 
-const read = (f: string) => { const r = parseCSV(readFileSync(join(import.meta.dir, '..', '..', 'tests', 'imports', f), 'utf8')); return fromTool(r[0]!, r.slice(1)) };
+const read = (f: string) => fromFile(parseCSV(readFileSync(join(import.meta.dir, '..', '..', 'tests', 'imports', f), 'utf8')));
 const run = (f: string, P: Plan = { ...blank(), items: [] }) => {
   const t = read(f);
   impApply(P, buildImport({ ...t, place: { feat: { name: 'Ungrouped' }, obj: { name: 'Imported' } } }));
@@ -23,13 +23,13 @@ describe('importing other tools\' exports (#391)', () => {
     expect(tool).toBe('Azure DevOps');
     expect([by('Checkout revamp').type, by('Payments').type, by('Card form').parent]).toEqual(['obj', 'feat', by('Payments').id]);
     expect(row('Card form')).toEqual(['task', 'In progress', 'Ann Lee', ['UI', 'Payments']]);
-    expect([row('Wire the API')[1], by('Card form').sprint, by('Card form').due]).toEqual(['Done', 'Sprint 3', '2027-01-15']);
+    expect([row('Wire the API')[1], row('Old spike')[1], by('Card form').sprint, by('Card form').due]).toEqual(['Done', 'Done', 'Sprint 3', '2027-01-15']);
   });
   test('Trello: lists are statuses, label colours dropped, archived cards done', () => {
     const { tool, row } = run('trello.csv');
     expect(tool).toBe('Trello');
     expect(row('Write copy')).toEqual(['task', 'In progress', 'Ann Lee', ['Content', 'Urgent']]);
-    expect([row('Pick photos'), row('Old idea')[1]]).toEqual([['task', 'Not started', 'Bo Chen', ['Design']], 'Done']);
+    expect([row('Pick photos'), row('Old idea')[1]]).toEqual([['task', 'Not started', 'Bo Chen', ['Design', 'Phase (2)']], 'Done']);
   });
   test('Asana: completed tasks done, Blocked By links, a subtask under its parent\'s feature', () => {
     const { tool, by, row } = run('asana.csv');
@@ -44,6 +44,10 @@ describe('importing other tools\' exports (#391)', () => {
     expect([row('Plan the event'), by('Plan the event').startBy, by('Plan the event').due]).toEqual([['task', 'In progress', 'Ann Lee', ['Events']], '2027-03-01', '2027-03-10']);
     expect([row('Book the venue')[1], row('Send invites')[1]]).toEqual(['Done', 'Blocked']);
   });
+  test('Monday\'s board and group title rows and repeated headers are left out', () => {
+    const { tool, P } = run('monday-groups.csv');
+    expect([tool, P.items.filter(i => i.type === 'task').map(i => i.name)]).toEqual(['Monday', ['Plan the event', 'Send invites']]);
+  });
   test('Shortcut: every story type a task, its epic a feature, the iteration its sprint', () => {
     const { tool, by, row } = run('shortcut.csv');
     expect(tool).toBe('Shortcut');
@@ -52,6 +56,6 @@ describe('importing other tools\' exports (#391)', () => {
   });
   test('any other file is read as before', () => {
     const r = parseCSV('Summary,Issue key,Issue Type\nA,K-1,Story\n');
-    expect(fromTool(r[0]!, r.slice(1)).tool).toBeNull();
+    expect(fromFile(r).tool).toBeNull();
   });
 });
