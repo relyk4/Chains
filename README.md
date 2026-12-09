@@ -53,6 +53,8 @@ A plan has six views of the same data. Switch between them at the top.
 - **Backlog**: the unfinished tasks as one ranked list, a section per upcoming
   sprint plus *Unplanned*; drag to rank and plan, edit points, owner and sprint in
   the row.
+- **Metrics**: cumulative flow, cycle and lead time, and throughput per week,
+  worked out from the plan's history.
 
 When your team signs in (see [Signing in and teams](#signing-in-and-teams)),
 these appear too:
