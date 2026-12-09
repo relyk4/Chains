@@ -1,4 +1,5 @@
 // Plans and their versions: validation, storage, autosave coalescing and view-only saves.
+import { hookChanged } from "./integrations/webhook";
 import type { Database } from "bun:sqlite";
 import { CFG } from "./config";
 import type { Person } from "./access";
@@ -123,6 +124,8 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
     con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
       .run(pid, nrev, ts, user, note, changes.length, blob, ts);
   }
+  // Chat and webhook posts (#415): every writer of plan data saves here, so every saved change is posted.
+  if (CFG.integrations && changes.length) hookChanged(pid);
   return [nrev, ts, changes.length];
 }
 

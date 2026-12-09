@@ -2,7 +2,6 @@
 import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
 import { CFG, VERSION } from "./config";
-import { hookChanged } from "./integrations/webhook";
 import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
@@ -115,7 +114,6 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         }
         if (base !== r.rev && !truthy(get(b, "force"))) return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
         const [nrev, ts, n] = savePlan(con, pid, data, user, note);
-        if (CFG.integrations && n) hookChanged(pid);
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
       if (method === "PATCH") {

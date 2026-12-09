@@ -415,7 +415,7 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   `{text, event: "plan_changed", plan: {id, name}, by, changes, more}`; Slack
   and Teams show `text`. *Send a test message* checks the address. The address
   is a secret kept in `secrets.json`; the page only shows its host, and errors
-  name only the host. A post waits at most 15 seconds and reads at most 1 MB of
+  name only the host. A post waits at most 15 seconds and reads at most 8 KB of
   reply; a failed post never fails the save.
 
 **Who can change it.** There are no logins, so integrations require an admin

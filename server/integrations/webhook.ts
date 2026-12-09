@@ -17,11 +17,11 @@ const LINES = 10;
 /** Longest message text, well under Slack's and Teams' limits. */
 const MAX_TEXT = 3000;
 
-interface HookAdmin { enabled: boolean; allow_http: boolean; ca_file: string }
+interface HookAdmin { enabled: boolean; allow_http: boolean }
 
 function adminCfg(con: Database): HookAdmin {
   const v = setting(con, KEY), c = v ? JSON.parse(v) as Partial<HookAdmin> : {};
-  return { enabled: c.enabled === true, allow_http: c.allow_http === true, ca_file: typeof c.ca_file === "string" ? c.ca_file : "" };
+  return { enabled: c.enabled === true, allow_http: c.allow_http === true };
 }
 
 /** The webhook part of GET /api/integrations: never the address, only its host. */
@@ -47,9 +47,11 @@ export function putHook(con: Database, b: Dict): Dict {
 }
 
 async function post(cfg: HookAdmin, text: string, extra: Dict): Promise<void> {
-  const c: IntCfg = { allow_http: cfg.allow_http, ca_file: cfg.ca_file, _deadline: now() + 15 };
-  // `text` is what Slack and Teams show; a generic receiver also gets the structured fields.
-  await httpPost(c, secretToken(KEY), { text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 1) + "…" : text, ...extra });
+  const c: IntCfg = { allow_http: cfg.allow_http, _deadline: now() + 15 };
+  // `text` is what Slack and Teams show; a generic receiver also gets the structured fields. Slack reads &, < and > as
+  // markup (<url|text> links, @-mentions), so plan text can't make one.
+  const t = (text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 1) + "…" : text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  await httpPost(c, secretToken(KEY), { text: t, ...extra });
 }
 
 /** POST /api/integrations/webhook/test: one test message; {ok, message}. */
