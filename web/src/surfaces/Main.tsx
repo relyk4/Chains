@@ -13,6 +13,7 @@ import { FieldsHost } from './CustomFields';
 import { Releases } from './Releases';
 import { Backlog } from './Backlog';
 import { Board } from './Board';
+import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
@@ -135,9 +136,9 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 }
 
 // ------------------------------------------------------------------ toolbar
-const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog']];
-const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog' } as const;
-const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv' };
+const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['metrics', 'chart', 'Metrics']];
+const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics' } as const;
+const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv' };
 function Tabs({ view }: { view: View }) {
   const ref = useRef<HTMLDivElement>(null);
   // A click on the Grid tab hands focus to the grid; arrow keys keep it on the tabs.
@@ -159,7 +160,7 @@ function Filter({ C }: { C: Computed }) {
   const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
-  const rv = view === 'rel' || view === 'grid';
+  const rv = view === 'rel' || view === 'grid' || view === 'metrics';
   return <Pop id="flt" className="menu fl" label="Filter"
     trigger={<Tip tip="Show or hide tasks by status or owner"><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
@@ -178,7 +179,7 @@ function Legend({ view }: { view: View }) {
   // Swatches use the classes the views draw with, so they can't drift. data-v lists the views an entry applies to.
   return <Pop id="lgd" className="lgd" labelledBy="lgd-h" data={{ 'data-view': view === 'map' || view === 'gantt' ? view : 'list' }} open={open} onOpenChange={setOpen}
     trigger={<IconButton icon="info" className="quiet" id="lgd-btn" aria-haspopup="dialog" label="Legend" tip="Legend: what each colour, shape and tag means" />}>
-        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board', backlog: 'Backlog' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
+        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board', backlog: 'Backlog', metrics: 'Metrics' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
         {/* Static markup, no plan data, so React needn't build it node by node. */}
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- legend.html is static, no plan data (hard rule 6) */}
         <div className="lgd-bd" dangerouslySetInnerHTML={{ __html: legendHtml }} />
@@ -195,14 +196,14 @@ function Toolbar({ C }: { C: Computed }) {
   const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
   const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
   const edit = useCanEdit();
-  const rv = v.view === 'rel' || v.view === 'board' || v.view === 'backlog', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
+  const rv = v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
   return <div className="toolbar" role="toolbar" aria-label="Plan tools">
     <Tabs view={v.view} />
     <span className="tsep" id="rows-sep" hidden={!map}></span>
     <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
-    <span className="tsep" id="flt-sep" hidden={v.view === 'rel'}></span>
+    <span className="tsep" id="flt-sep" hidden={v.view === 'rel' || v.view === 'metrics'}></span>
     <Filter C={C} />
     <Menu id="vwl" label="View options" trigger={<Tip tip="View options: lines, tags, rows and what to show"><button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button></Tip>}>
       <p className="fh" aria-hidden="true">Rows</p>
@@ -263,7 +264,7 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
 }
 export function Main() {
   const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
-  const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
+  const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
     <div className="content">
@@ -281,6 +282,7 @@ export function Main() {
         <Releases />
         <Board />
         <Backlog />
+        <Metrics />
       </div>
     </div>
     <FieldsHost S={S} />

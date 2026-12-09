@@ -13,7 +13,10 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
-import { Count, Segmented } from '../ui/controls';
+import { CheckRow, Count, Segmented } from '../ui/controls';
+import { calendar } from '../state/ooo';
+import { currentSprint, sprints } from '../state/sprints';
+import { BurnView, useBurn } from './Burndown';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { baseName } from './Baseline';
@@ -88,7 +91,10 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
-  const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false);
+  const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false);
+  // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
+  const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) ?? null : null), [sl, day]);
+  const burn = useBurn(withBurn ? sprint : null, day, 'sp');
   useEffect(() => {
     let live = true;
     api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions?limit=2000`).then(r => { if (live) setGot({ all: r, now: Date.now() / 1000 }) })
@@ -108,8 +114,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   }, [plan, since]);
   const ready = vs !== null && (since === null || base?.vid === since);
   const b = ready && since !== null ? base : null;
-  const data = useMemo(() => !ready ? null : b ? buildReport(b.S, S, { raid: raidOn, dec: decOn }, b.C, C) : buildReport(S, S, { raid: raidOn, dec: decOn }, C, C),
+  const plain = useMemo(() => !ready ? null : b ? buildReport(b.S, S, { raid: raidOn, dec: decOn }, b.C, C) : buildReport(S, S, { raid: raidOn, dec: decOn }, C, C),
     [ready, b, S, C, raidOn, decOn]);
+  const data = useMemo(() => (plain && withBurn && burn ? { ...plain, burn } : withBurn && burn === undefined ? null : plain), [plain, withBurn, burn]);
   const v = vs?.find(x => x.id === since), sinceMeta = v ? { vid: v.id, ts: v.ts, note: v.note } : null;
   const save = async () => {
     if (!data) return;
@@ -132,6 +139,8 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
           <span className="hint">The report lists what changed since this version.</span></label>
         <div className="field" id="rpt-rag-l">Overall status
           <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
+        {sprint && sprint.start <= day ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={setWithBurn}
+          inner={<span>{`Sprint burndown: ${sprint.name}`}<span className="hint">The plan's tasks in the sprint, day by day.</span></span>} /> : null}
         <label className="field">Summary
           <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={setSummary} /></label>
         <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
@@ -220,6 +229,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
+    {d.burn ? <Sec id="burn" title={`Sprint burndown: ${d.burn.sprint}`}><BurnView b={d.burn} mode="down" /></Sec> : null}
     {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open} none="No open entries.">
       <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} note="Note" /></Sec> : null}
     {d.decisions ? S('dec', 'Decisions made', d.decisions, 'Decision', 'No decisions made since.') : null}

@@ -21,6 +21,8 @@ import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
+import { SprintBurn } from './Burndown';
+import { SprintReportView } from './SprintReport';
 import { WhosOut } from './WhosOut';
 import { pl } from '../model/core';
 
@@ -54,7 +56,7 @@ export function Capacity() {
     <WhosOut o={cal.out_soon} today={cal.today} />
     {team === null ? <p className="hint" id="cap-noteam">You are not on a team yet, so there are no sprints to show. Ask your PM to add you to a team.</p>
       : !list.sprints.length ? <p className="hint" id="cap-empty">{list.can_edit ? 'Add your team\'s first sprint to plan its story points.' : 'Your PM hasn\'t added any sprints yet.'}</p>
-      : table ? <><Table key={table.sprint.id} t={table} first={i === 0} /><Velocity list={list} today={cal.today} /></> : null}
+      : table ? <><Table key={table.sprint.id} t={table} first={i === 0} /><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.start <= cal.today ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1)} today={cal.today} /> : null}<Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
     {form && team !== null ? <SprintForm sprint={form.sprint} team={team} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
@@ -116,6 +118,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
       <div className="cap-ttl">
         <h3 id="cap-ttl">{sprintLabel(s)}</h3>
         <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.ended ? ' · Ended' : ''}</p>
+        {s.goal ? <p className="cap-goal" id="cap-goal"><Ico n="flag" /><span>{`Goal: ${s.goal}`}</span></p> : null}
       </div>
       {edit && !t.ended ? <Tip tip={rate == null ? 'No completed SP in recent sprints to suggest from' : 'Suggest planned SP from recent velocity, each person\'s days and capacity'} wrap={rate == null}>
         <button className="btn sm quiet" id="cap-suggest" disabled={rate == null} aria-pressed={sug} onClick={() => setSug(!sug)}><Ico n="info" />Suggest</button>
@@ -197,16 +200,17 @@ function SprintForm({ sprint, team, last, today, onClose }: { sprint: Sprint | n
   const n = last && /(\d+)\s*$/.exec(last.name), start0 = last ? monday(addDays(last.end, 1)) : monday(today);
   const [name, setName] = useState(sprint?.name ?? (n ? last.name.replace(/\d+\s*$/, String(+n[1]! + 1)) : 'Sprint 1'));
   const [label, setLabel] = useState(sprint?.label ?? '');
+  const [goal, setGoal] = useState(sprint?.goal ?? '');
   const [start, setStart] = useState(sprint?.start ?? start0), [end, setEnd] = useState(sprint?.end ?? addDays(start0, 11));
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), ov = overridesOf(holidayYears.use());
-  const [first] = useState({ name, label, start, end }), dirty = name !== first.name || label !== first.label || start !== first.start || end !== first.end;
+  const [first] = useState({ name, label, goal, start, end }), dirty = name !== first.name || label !== first.label || goal !== first.goal || start !== first.start || end !== first.end;
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr('');
     try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const save = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
-    const f = { name: name.trim(), label: label.trim() || null, start, end };
+    const f = { name: name.trim(), label: label.trim() || null, goal: goal.trim() || null, start, end };
     void run(() => (sprint ? editSprint(sprint, f) : addSprint(team, f)));
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg" id="sp-dlg" labelledBy="sp-h" dismiss="form" dirty={dirty}>
@@ -217,6 +221,7 @@ function SprintForm({ sprint, team, last, today, onClose }: { sprint: Sprint | n
         {/* A label leaves a repeating sprint the cadence's: only a name or date change makes it the PM's. */}
         <label className="field">Label<input id="sp-label" maxLength={60} placeholder="Optional, e.g. Payments" value={label} onChange={e => setLabel(e.target.value)} /></label>
       </div>
+      <label className="field">Goal<input id="sp-goal" maxLength={200} placeholder="Optional: what the sprint should achieve, in one sentence" value={goal} onChange={e => setGoal(e.target.value)} /></label>
       <div className="ooo-dates">
         <DateField id="sp-start" label="First day" value={start} clearable={false} onChange={v => { setStart(v); if (v && end && end < v) setEnd(v) }} />
         <DateField id="sp-end" label="Last day" value={end} min={start || undefined} clearable={false} onChange={setEnd} />
