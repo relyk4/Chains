@@ -61,6 +61,23 @@ describe("PlanAccessTest", () => {
       expect(s.plans).toEqual([]);
       expect((await as(NIA, "GET", "/api/search?q=secret")).items).toEqual([]);
       expect((await as(SAM, "GET", "/api/search?q=hush")).plans).toEqual([{ id: pid, name: "Hush" }]);
+      // an external following an item in it shows only that it is unavailable: no name, no dates (#380)
+      const h = await as(MO, "GET", `/api/plans/${pid}`), hd = data("Hush");
+      hd.items[2].due = "2031-01-15"; hd.items[2].status = "doing";
+      await as(MO, "PUT", `/api/plans/${pid}`, { data: hd, base_rev: h.rev });
+      const fd = { ...plan(), items: [...plan().items, { id: "x1", type: "ext", parent: null, name: "Their work", status: "committed", due: "2030-01-01", deps: [], xref: { plan: pid, item: "t1" } }] };
+      const mine = await as(NIA, "POST", "/api/plans", { name: "Follower", data: fd });
+      const seen = await as(NIA, "GET", `/api/plans/${mine.id}`);
+      // the same state as a plan that doesn't exist, so it tells nothing of which plan ids do
+      expect(seen.xrefs).toEqual({ x1: { state: "unavailable" } });
+      expect([seen.data.items[3].status, seen.data.items[3].due]).toEqual(["pending", ""]);
+      expect(JSON.stringify(seen).includes("Hush") || JSON.stringify(seen).includes("2031-01-15")).toBe(false);
+      const sam = await as(SAM, "GET", `/api/plans/${mine.id}`);
+      expect([sam.xrefs, sam.data.items[3].status, sam.data.items[3].due]).toEqual([{ x1: { state: "ok", plan_name: "Hush", name: "Task" } }, "committed", "2031-01-15"]);
+      // the Portfolio neither lists nor counts it, asked for by id or not (#379)
+      expect(await as(NIA, "GET", `/api/portfolio?plans=${pid}`)).toEqual({ plans: [] });
+      expect((await as(NIA, "GET", "/api/portfolio")).plans.some((x: Json) => x.id === pid)).toBe(false);
+      expect((await as(SAM, "GET", `/api/portfolio?plans=${pid}`)).plans.map((x: Json) => x.name)).toEqual(["Hush"]);
       expect((await as(NIA, "GET", "/api/export")).plans.some((x: Json) => x.id === pid)).toBe(false);
       expect((await as(ADA, "GET", "/api/export")).plans.some((x: Json) => x.id === pid)).toBe(true);
     },

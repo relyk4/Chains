@@ -144,6 +144,17 @@ Jira. The [README](../README.md) has the short tour.
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
   off in *Settings*; saved reports stay and come back when it is turned on.
 
+## Following another plan
+
+An external item can stand for an item in another plan. In its editor,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
+read each time the plan opens, and you can't change them here; *Stop
+following* makes it an ordinary external again. If the item is deleted, or
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
@@ -233,6 +244,27 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
+
+## Metrics
+
+*Metrics*, the seventh view tab (or G then I), shows how work has flowed through
+the plan's tasks. It's worked out from the plan's History, so it covers what
+happened since History began.
+
+- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team** narrows it to the tasks of
+  one team, using each task's *Team* field. The plan's *Filter* (status,
+  owner, My work) doesn't apply here: Metrics always counts every task.
+- **Cumulative flow** shows how many tasks were in each status at the end of
+  each day.
+- **Cycle time** shows a dot for each task finished in the range, with how
+  many days it took from first *In progress* to *Done*. **Lead time** counts
+  from when the task was created instead. Dashed lines mark the 50th, 85th
+  and 95th percentiles. A task that skipped *In progress*, or that existed
+  before History began, has no dot. Tasks the plan was created or imported
+  with have no creation time, so they have no lead time.
+- **Throughput** shows how many tasks were finished each whole week, from
+  the first Monday in the range.
 
 ## Custom fields
 
@@ -392,6 +424,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   description. Importing the file back turns them into milestones and
   externals again.
 - Feature and objective status: worked out from their tasks.
+
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
 
 ## Objectives
 

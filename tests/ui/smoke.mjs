@@ -2091,6 +2091,12 @@ try {
     $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
     ok(!$('#rpt') && $('#views'), 'picking the plan in the sidebar leaves the report')}
 
+  // Portfolio (#379): the open plan's rows on the shared timeline; a row opens its item in the plan
+  {$('#pf-btn').click(); await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
+    ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
+    $('#pf-chart .pf-k-feat .pf-open').click(); await settle();
+    ok(!$('#pf') && $('#views'), 'a Portfolio row opens its item in the plan')}
+
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
   // Behind a sign-in proxy (--trust-user-header) the server's name replaces the typed one, read only. The page reads
