@@ -66,6 +66,8 @@ these appear too:
 - **Capacity**: how many story points each person can take on in a sprint,
   once their time off is counted. *Story points* are the team's estimate of
   how big a task is.
+- **Workload**: each person's story points assigned in the team's plans, sprint by
+  sprint, against what they have available.
 - **Scrum poker**: the team estimates stories together, live; agreed points go
   straight onto the plan's tasks.
 - **Retrospectives**: a live board per team and sprint; actions become plan
