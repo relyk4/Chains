@@ -145,15 +145,18 @@ function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
 export const VIEW_ONLY = 'You can only view this plan. Ask one of its managers for edit access.';
 /** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only. */
-/** Run on the plan after every mutate(), inside the same Undo step: follow-on edits any change implies (#413). */
-const afterEdits: ((S: Plan) => void)[] = [];
-export const afterEdit = (f: (S: Plan) => void) => { afterEdits.push(f) };
+/** Follow-on edits a change implies (#413), in the same Undo step: f reads the plan before each mutate() and returns
+ * what to run on it after, so it acts only on what this edit changed. */
+type AfterEdit = (before: Plan) => (after: Plan) => void;
+const afterEdits: AfterEdit[] = [];
+export const afterEdit = (f: AfterEdit) => { afterEdits.push(f) };
 export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   if (!canEdit(state)) { toast(VIEW_ONLY); return undefined }
   const S = state.plan.S;
   histPush(JSON.stringify(S));
+  const then = afterEdits.map(f => f(S));
   const r = fn(S, state.plan.C);
-  for (const f of afterEdits) f(S);
+  for (const f of then) f(S);
   S.sample = false;
   commit(S);
   return r;

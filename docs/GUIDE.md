@@ -30,8 +30,14 @@ Jira. The [README](../README.md) has the short tour.
   (anywhere: editor, Grid, Board, right-click or several at once), a copy is
   added right after it, not started, with its start-by and due dates moved on
   one period and, for *every sprint*, the next sprint on the team's Calendar
-  (or the same name with its number one up). The copy carries the repeat on;
-  Undo takes both back. Set it to *Doesn't repeat* to stop.
+  (or the same name with its number one up). Dates move on from the task's own
+  dates, not from the day it was done, so a task finished late can give a copy
+  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
+  February and back to the 31st in March). The copy depends on the same items
+  as the original; items that depended on the original still do. Only marking
+  it done in this page makes a copy: one already done in a loaded, imported or
+  restored plan, or done by another tab or a sync, doesn't. The copy carries
+  the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or

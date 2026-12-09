@@ -41,6 +41,9 @@ export interface Item {
   synced?: { notes?: string; custom?: Record<string, string> };
   /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */
   repeat?: Repeat;
+  /** Monthly repeats (#413): the day of the month the series started on, kept so a 31st that fell on the 28th goes
+   * back to the 31st; absent until a month was shorter. */
+  repeatDay?: number;
 }
 export type Repeat = 'week' | '2weeks' | 'month' | 'sprint';
 
