@@ -62,3 +62,10 @@
 .cf-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;align-items:end;gap:var(--s2) var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
 .cf-row .cf-opts{grid-column:1/-1}
 @media (max-width:560px){.cf-row{grid-template-columns:minmax(0,1fr) auto}.cf-row>.field:nth-child(2){grid-column:1/-1;grid-row:2}}
+/* The checklist (#400, Checklist.tsx): a box, the step's text and a remove button per row. */
+.ckl ul{list-style:none;margin:0 0 var(--s2);padding:0}
+.ckl li{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
+.ckl li input{flex:1;min-width:0}
+.ckl li.done input{color:var(--mute);text-decoration:line-through}
+.ckl-add{display:flex;gap:var(--s2)}
+.ckl-add input{flex:1;min-width:0}

@@ -13,12 +13,14 @@ export interface Story { id: string; title: string; key: string; desc: string; s
 /** A seat at the table. card: only your own before the reveal, everyone's after. */
 export interface Seat { id: number; name: string; watching: boolean; voted: boolean; me: boolean; card?: string }
 /** Session options (decision 96): timer in seconds (0 off), auto_point off, same (unanimous) or near (one card apart). */
-export interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: 'off' | 'same' | 'near' }
+/** size_points (#402): T-shirt sizes count as story points. */
+export interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: 'off' | 'same' | 'near'; size_points: boolean }
 /** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
- * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored. */
+ * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored; deck_sp: each
+ * card's story points, null for one that carries none. */
 export interface Session {
   id: string; name: string; rev: number; here: number; revealed: boolean; current: string | null; started_ago: number; ends_in: number | null;
-  options: Options; deck: string[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
+  options: Options; deck: string[]; deck_sp: (number | null)[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
 }
 /** An ended session in the archive (decision 98): created and ended are Unix seconds; points sums the agreed ones. */
 export interface ArchivedSummary { id: string; name: string; created: number; ended: number; stories: number; done: number; points: number }

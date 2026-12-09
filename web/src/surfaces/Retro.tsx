@@ -3,11 +3,12 @@
 // by team). On a board: RetroBoard.tsx. The lobby reuses poker's lobby layout (.pk-lobby and its parts).
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../state/api';
-import { newRetro, openRetro, retroBoard, retroList, showRetros, type Summary } from '../state/retro';
+import { deleteTemplate, newRetro, openRetro, retroBoard, retroList, retroTemplates, showRetros, type Summary, type Template } from '../state/retro';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { Select } from '../ui/fields';
+import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
@@ -67,12 +68,20 @@ function Hero() {
   }, [calOn, team]);
   // Newest first: the sprint just ended is the one a retro is usually for.
   const sprints = calOn && sp?.team_id === team ? [...sp.sprints].reverse() : [];
+  const [tpls, setTpls] = useState<Template[]>([]), [tpl, setTpl] = useState('default'), [tplN, setTplN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    retroTemplates().then(r => { if (live) setTpls(r) }, (e: Error) => toast('Couldn\'t load the retro templates: ' + e.message));
+    return () => { live = false };
+  }, [tplN]);
+  const picked = tpls.find(x => x.id === tpl);
   const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [who, setWho] = useState('team'), [busy, setBusy] = useState(false);
   const create = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    newRetro(sprint !== 'name' ? { sprint_id: Number(sprint) } : { name: name.trim() || defaultName(), team_id: team !== null && who === 'team' ? team : null })
+    const template = picked && tpl !== 'default' ? { template: tpl } : {};
+    newRetro(sprint !== 'name' ? { sprint_id: Number(sprint), ...template } : { name: name.trim() || defaultName(), team_id: team !== null && who === 'team' ? team : null, ...template })
       .then(() => toast('Retro started. Copy the link to bring people in.'), (x: Error) => toast('Couldn\'t start the retro: ' + x.message)).finally(() => setBusy(false));
   };
   return <section className="pk-hero" aria-labelledby="rt-hero-h">
@@ -85,6 +94,10 @@ function Hero() {
       {sprint === 'name' && team !== null ? <Select id="rt-team" aria-label="Who can see it" value={who} onChange={setWho}
         options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /> : null}
       {sprint !== 'name' ? null : <input id="rt-name" aria-label="Retro name (optional)" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} />}
+      {tpls.length ? <Select id="rt-tpl" aria-label="Template" value={picked ? tpl : 'default'} onChange={setTpl}
+        options={tpls.map(x => ({ v: x.id, l: x.builtin ? x.name : `${x.name} (${x.team ?? 'Anyone'})` }))} /> : null}
+      {picked?.can_delete ? <IconButton icon="trash" id="rt-tpl-del" label={`Delete the template ${picked.name}`}
+        onClick={() => { void deleteTemplate(picked).then(ok => { if (ok) { setTpl('default'); setTplN(n => n + 1) } }) }} /> : null}
       <button className="btn pri lg" id="rt-new" type="submit" disabled={busy}><Ico n="plus" />Start retro</button>
     </form>
   </section>;

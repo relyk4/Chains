@@ -9,6 +9,7 @@ import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
 import { scoreOf } from './score';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
+import { rollup, timeOf } from './time';
 
 /** Statuses with their names, in ST_KEYS order. */
 export const STATUSES: [string, string][] = ST_KEYS.map(k => [k, k === 'open' ? 'Open milestone' : XSL[k] && k !== 'blocked' ? XSL[k] : LBL[k]!]);
@@ -80,6 +81,8 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
     case 'sp': return it.type === 'task' ? it.sp : null;
     case 'score': return scoreOf(S, it);
+    case 'check': return it.check?.length ? it.check.filter(c => c.done).length / it.check.length : null;
+    case 'est': case 'logged': case 'left': return it.type === 'task' ? timeOf(it, k) : it.type === 'feat' || it.type === 'obj' ? (s => s.n ? s[k] : null)(rollup(C, it)) : null;
     case 'flags': return flagKeys(C, it).length || null;
     case 'notes': return linksText(it.notes, S, C).trim().toLowerCase();
   }

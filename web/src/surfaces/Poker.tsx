@@ -121,6 +121,7 @@ function OptionsPop({ o }: { o: Options }) {
     <label className="field">Deck
       <Select id="pk-deck" value={o.deck} options={DECKS.map(d => ({ v: d.v, l: d.label }))} onChange={v => opt({ deck: v as Options['deck'] }, `Deck changed to ${DECKS.find(d => d.v === v)?.label ?? v}. The round starts over.`)} />
     </label>
+    {o.deck === 'tshirt' ? <label className="pk-ck"><Checkbox id="pk-sizepts" checked={o.size_points} onChange={v => opt({ size_points: v }, v ? 'Sizes count as story points: XS 1, S 2, M 3, L 5, XL 8, XXL 13.' : 'Sizes no longer count as points; pick the points by hand.')} />Sizes count as points (XS 1 … XXL 13)</label> : null}
     <span className="field" id="pk-ap-l">Auto-point on agreement</span>
     <Segmented choices={AUTO} value={o.auto_point} onPick={v => opt({ auto_point: v }, AP_SAY[v])} attr="data-autopoint" aria-labelledby="pk-ap-l" />
     <p className="hint">Saves the agreed points to the task, with Undo.</p>

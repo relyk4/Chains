@@ -23,6 +23,13 @@ describe('poker results', () => {
     const r = results(['4', '16'], ['0', '1', '2', '4', '8', '16', '32'])!;
     expect([r.wide, r.bars.map(b => b.card)]).toEqual([false, ['4', '8', '16']]);
   });
+  test('T-shirt sizes (#402): spread and bars by deck order; average and median of their points, none without', () => {
+    const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'], SP: Record<string, number> = { XS: 1, S: 2, M: 3, L: 5, XL: 8, XXL: 13 };
+    const r = results(['L', 'M', 'L', 'XXL'], SIZES, c => SP[c] ?? null)!;
+    expect([r.lo, r.hi, r.most, r.avg, r.median, r.wide]).toEqual(['M', 'XXL', 'L', 6.5, 5, true]);
+    const n = results(['S', 'XL'], SIZES, () => null)!;
+    expect([n.avg, n.median, n.tie, n.most]).toEqual([null, null, true, 'XL']);
+  });
   test('timer lengths', () => expect([30, 60, 90, 300].map(timerText)).toEqual(['30 s', '1 min', '1 min 30 s', '5 min']));
 });
 
