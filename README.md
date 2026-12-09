@@ -60,6 +60,9 @@ A plan has six views of the same data. Switch between them at the top.
 - **Metrics**: cumulative flow, cycle and lead time, and throughput per week,
   worked out from the plan's history.
 
+*Scenarios* are draft copies of a plan for what-ifs: compare one with the live
+plan, then apply it or discard it.
+
 When your team signs in (see [Signing in and teams](#signing-in-and-teams)),
 these appear too:
 
