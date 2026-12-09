@@ -59,7 +59,8 @@ export function rev(v: unknown): number {
   return v;
 }
 
-export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null }
+export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null;
+  scenario_of?: string | null; scenario_rev?: number | null }
 
 export function planRow(r: PlanRow, withData = false, me: Person | null = null): Dict {
   const p: Dict = { id: r.id, name: r.name, created: r.created, updated: r.updated, updated_by: r.updated_by, rev: r.rev,
@@ -72,6 +73,8 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
     p.my_access = planLevel(me, r);
     p.manage_access = canChangeAccess(me, r);
   }
+  // A scenario (#409): the plan it was forked from and that plan's rev then.
+  if (r.scenario_of) { p.scenario_of = r.scenario_of; p.scenario_rev = r.scenario_rev ?? 0 }
   if (withData) p.data = loads(r.data);
   return p;
 }

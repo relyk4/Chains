@@ -20,6 +20,7 @@ import { routeSearch } from "./search";
 import { routePortfolio } from "./portfolio";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
+import { routeScenarios } from "./scenarios";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
@@ -61,7 +62,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
-    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
+    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? AND scenario_of IS NULL ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
     return [rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, false, me)), 200];
   }
   if (is("plans") && method === "POST") {
@@ -79,7 +80,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     return [planRow(planById(con, pid)!, true, me), 201];
   }
   if (is("export")) {
-    const rows = con.query("SELECT * FROM plans ORDER BY name").all() as PlanRow[];
+    const rows = con.query("SELECT * FROM plans WHERE scenario_of IS NULL ORDER BY name").all() as PlanRow[];
     const out: Dict = { exported: now(), version: VERSION, plans: rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, true, me)) };
     // People, teams and the Calendar's data (#136), for admins only; older readers ignore the key.
     const td = me?.role === "admin" ? exportTeamData(con) : null;
@@ -176,6 +177,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       const no = need("edit");
       if (no) return no;
     }
+    const sc = routeScenarios(method, rest, r, b, con, me, user);
+    if (sc) return sc;
     const rep = routeReports(method, rest, pid, b, con, me, user);
     if (rep) return rep;
     const cm = routeComments(method, rest, r, q, b, con, me);
