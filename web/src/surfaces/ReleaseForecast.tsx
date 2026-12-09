@@ -5,23 +5,24 @@ import { useId, useMemo, useState } from 'react';
 import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
 import { localStart } from '../model/burndown';
 import { fd } from '../model/core';
-import { FC_WEEKS, PACE_WEEKS, fcUnit, forecast, type FcUnit, type Forecast } from '../model/forecast';
+import { UNIT_NAME, type BurnUnit } from '../model/burndown';
+import { FC_WEEKS, PACE_WEEKS, burnUnit, forecast, type Forecast } from '../model/forecast';
 import type { Computed, RelStat } from '../model/types';
-import { niceStep, round1 } from '../model/velocity';
+import { round1 } from '../model/velocity';
 import { usePlanHistory } from '../state/burndown';
 import { usePlan } from '../state/hooks';
+import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 
-const W = 720, H = 200, LEFT = 36, BOTTOM = 28, TOP = 16, RIGHT = 12;
-const UNIT: Record<FcUnit, string> = { sp: 'SP', count: 'tasks' };
+const { H, LEFT, RIGHT, TOP, BOTTOM } = FRAME, W = 720;
 
 export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
   const { S } = usePlan(), T = C.T, today = isoDay(T);
-  const [pick, setPick] = useState<FcUnit | null>(null), unit = pick ?? fcUnit(x.ts);
+  const [pick, setPick] = useState<BurnUnit | null>(null), unit = pick ?? burnUnit(x.ts);
   const from = localStart(isoDay(T - weekday(T) - FC_WEEKS * 7)), log = usePlanHistory(from, 'the release forecast');
   const f = useMemo(() => (log ? forecast(x.ids, S.items, log.rows, today, unit, localStart, log.base) : null), [log, x.ids, S.items, today, unit]);
-  const due = x.due ?? null, u = UNIT[unit];
+  const due = x.due ?? null, u = UNIT_NAME[unit];
   return <section className="vel relfc" aria-labelledby="relfc-h">
     <div className="vel-hd">
       <h3 id="relfc-h" className="vel-h">Forecast</h3>
@@ -48,17 +49,13 @@ function say(left: number, pace: number, finish: string | null, due: number | nu
 function FcChart({ f, due, T }: { f: Forecast; due: number | null; T: number }) {
   const id = useId(), [fig, w] = useChartWidth(W, LEFT * 8);
   const a = dayNum(f.points[0]!.at)!, fin = f.finish === null ? null : dayNum(f.finish)!, b = Math.max(T, fin ?? T, due ?? T) + 3;
-  const max = Math.max(1, ...f.points.map(p => p.remaining)), step = niceStep(max), top = Math.ceil(max / step) * step;
-  const x = (d: number) => LEFT + (w - LEFT - RIGHT) * (d - a) / (b - a), y = (v: number) => TOP + (H - TOP - BOTTOM) * (1 - v / top);
-  const ticks: number[] = [];
-  for (let t = 0; t <= top; t += step) ticks.push(t);
+  const { ticks, y } = scale(Math.max(...f.points.map(p => p.remaining))), x = (d: number) => LEFT + (w - LEFT - RIGHT) * (d - a) / (b - a);
   const pts = f.points.map(p => [dayNum(p.at)!, p.remaining] as const), now = pts[pts.length - 1]!;
   const every = Math.max(1, Math.ceil(64 / ((w - LEFT - RIGHT) * 7 / (b - a))));
   const labels = f.points.slice(0, -1).filter((_, i) => (FC_WEEKS - 1 - i) % every === 0);
   return <figure className="vel-fig" ref={fig}>
-    <svg className="vel-svg" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Remaining ${UNIT[f.unit]} per week, with the projected finish`}>
-      {ticks.map(t => <g key={t}><line className="vel-grid" x1={LEFT} x2={w - RIGHT} y1={y(t)} y2={y(t)} /><text className="vel-ax" x={LEFT - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text></g>)}
-      {labels.map(p => <text key={p.at} className="vel-ax" x={x(dayNum(p.at)!)} y={H - 8} textAnchor="middle">{monDay(p.at)}</text>)}
+    <svg className="vel-svg" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Remaining ${UNIT_NAME[f.unit]} per week, with the projected finish`}>
+      <Axis w={w} ticks={ticks} y={y} labels={labels.map(p => ({ x: x(dayNum(p.at)!), t: monDay(p.at) }))} />
       {due !== null ? <g><line className="relfc-due" x1={x(due)} x2={x(due)} y1={TOP} y2={H - BOTTOM} /><text className="vel-ax" x={x(due) - 4} y={TOP - 4} textAnchor="end">{`Due ${monDay(isoDay(due))}`}</text></g> : null}
       <path className="burn-left" d={pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d)},${y(v)}`).join('')}><title>Remaining</title></path>
       {fin !== null && now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`}><title>Projection</title></path>
