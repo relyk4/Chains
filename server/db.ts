@@ -208,6 +208,8 @@ export function initDb(): boolean {
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
     addColumn(c, "teams", "obj_level", "TEXT"); // the team's objectives level (#370); NULL is a PI
+    // An objective's key results (#407), JSON [{name, target, current}].
+    for (const t of ["pi_objectives", "period_objectives"]) addColumn(c, t, "key_results", "TEXT NOT NULL DEFAULT '[]'");
     // The PI a sprint belongs to (#227); null: none.
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.
