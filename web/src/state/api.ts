@@ -31,6 +31,8 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
 export interface PlanMeta { id: string; name: string; created?: number; updated: number; updated_by?: string; rev: number; archived?: boolean; team?: number | null;
   /** Per-plan access (#375), behind a sign-in only: open or restricted, what you may do, and whether you may change it. */
   access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean;
+  /** A scenario (#409): the live plan it was forked from, and that plan's rev then. */
+  scenario_of?: string; scenario_rev?: number;
   /** Presence (#418): the others who have it open now, behind a sign-in only; absent when nobody else does. */
   viewers?: { id: number; name: string }[] }
 export type PlanLevel = 'view' | 'edit' | 'manage';

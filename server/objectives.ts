@@ -156,7 +156,7 @@ function itemsJson(con: Database, objs: ObjectiveRow[], me: Person): Map<number,
   const plans = new Map<string, { name: string; items: Map<string, Dict> } | null>();
   const plan = (id: string) => {
     if (!plans.has(id)) {
-      const row = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=?").get(id) as ({ name: string; data: string } & AccessRow) | null;
+      const row = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=? AND scenario_of IS NULL").get(id) as ({ name: string; data: string } & AccessRow) | null;
       const r = row && planLevel(me, row) !== "none" ? row : null;
       const d = r ? loads(r.data) as Dict : null, list = Array.isArray(d?.items) ? (d.items as Dict[]) : [];
       plans.set(id, r ? { name: r.name, items: new Map(list.filter(i => i && typeof i === "object").map(i => [String(i.id), i])) } : null);

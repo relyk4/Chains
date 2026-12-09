@@ -7,6 +7,7 @@ import { can, type Person } from "./access";
 import { loads, now, type Dict } from "./compat";
 import type { PlanRow } from "./plans";
 import { display } from "./people";
+import { notifyComment } from "./inbox";
 import { err, type Reply } from "./routes";
 
 export const COMMENTS_SCHEMA = `
@@ -74,6 +75,7 @@ export function routeComments(method: string, rest: string[], plan: PlanRow, q: 
       if (n >= COMMENTS_PER_ITEM) return err(409, `An item holds up to ${COMMENTS_PER_ITEM} comments`);
       const id = con.query("INSERT INTO item_comments(plan_id, item_id, by, by_name, body, created) VALUES (?,?,?,?,?,?)")
         .run(pid, item, me.id, display(me), body, now()).lastInsertRowid;
+      notifyComment(con, plan, item, Number(id), body, me, display(me));
       return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(id) as Row, me, team), 201];
     }
     return err(404, "Unknown endpoint");
