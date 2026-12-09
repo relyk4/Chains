@@ -1,0 +1,67 @@
+// Item history (#378): what each item's status, story points and sprint were at past moments, replayed backwards from
+// the plan now through the change log (/api/plans/<id>/changes), so no second history store is needed. A deleted item
+// comes back with what the log last said about it, else what the baseline version (one saved before the replay's
+// first moment) had. Pure, so the replay is tested without a page.
+import { BCOL_NAME } from './board';
+import type { Item, ItemType } from './types';
+
+/** A change log row as the server sends it; old and new are the History texts ("In progress", "5", "Sprint 4"). */
+export interface LogRow { id: number; ts: number; item_id: string; item_type: string; item_name: string; field: string; old: string; new: string }
+
+/** What an item was at one moment. */
+export interface ItemState { id: string; type: ItemType; name: string; status: string; sp?: number; sprint: string }
+
+const STATUS_KEY: Record<string, string> = Object.fromEntries(Object.entries(BCOL_NAME).map(([k, v]) => [v, k]));
+const TYPE_KEY: Record<string, ItemType> = { objective: 'obj', feature: 'feat', task: 'task', milestone: 'ms', external: 'ext' };
+
+const of = (n: Item): ItemState => ({ id: n.id, type: n.type, name: n.name, status: n.status, sp: n.sp, sprint: n.sprint ?? '' });
+
+/** Puts one row's value (its old or new text) on a state; false for a field the replay doesn't follow. */
+function put(s: ItemState, field: string, v: string): boolean {
+  if (field === 'Status') s.status = STATUS_KEY[v] ?? v;
+  else if (field === 'Story points') s.sp = v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v);
+  else if (field === 'Sprint') s.sprint = v;
+  else if (field === 'Name') s.name = v;
+  else return false;
+  return true;
+}
+
+/** Each deleted item as it was when deleted: the baseline's copy, then every later row's new value, oldest first. */
+function atDeletion(rows: readonly LogRow[], base: readonly Item[]): Map<string, ItemState> {
+  const gone = new Map<string, ItemState>(), was = new Map(base.map(n => [n.id, n]));
+  for (const r of rows) if (r.field === 'Deleted') gone.set(r.item_id, { id: r.item_id, type: TYPE_KEY[r.item_type] ?? 'task', name: r.item_name, status: 'todo', sprint: '' });
+  if (!gone.size) return gone;
+  for (const [id, s] of gone) { const b = was.get(id); if (b) gone.set(id, { ...of(b), name: s.name }) }
+  // rows come newest first; a deletion row seen marks the rows after it (older) as the item's own history.
+  const seen = new Set<string>(), done = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const s = gone.get(r.item_id);
+    if (!s) continue;
+    if (r.field === 'Deleted') { seen.add(r.item_id); continue }
+    if (r.field === 'Created') { seen.delete(r.item_id); continue }
+    if (!seen.has(r.item_id)) continue;
+    const f = done.get(r.item_id) ?? new Set<string>();
+    if (!f.has(r.field) && put(s, r.field, r.new)) f.add(r.field);
+    done.set(r.item_id, f);
+  }
+  return gone;
+}
+
+/** The items' states at each moment in `at` (epoch seconds, oldest first), from `items` now and the change log `rows`
+ * (newest first, as the server lists them, reaching back to at least at[0]). base: a version's items from before
+ * at[0], for deleted items the log says little about. */
+export function statesAt(items: readonly Item[], rows: readonly LogRow[], at: readonly number[], base: readonly Item[] = []): Map<string, ItemState>[] {
+  const cur = new Map(items.map(n => [n.id, of(n)])), gone = atDeletion(rows, base);
+  const out: Map<string, ItemState>[] = new Array<Map<string, ItemState>>(at.length);
+  let r = 0;
+  for (let k = at.length - 1; k >= 0; k--) {
+    for (; r < rows.length && rows[r]!.ts >= at[k]!; r++) {
+      const row = rows[r]!;
+      if (row.field === 'Created') cur.delete(row.item_id);
+      else if (row.field === 'Deleted') { const g = gone.get(row.item_id); if (g) cur.set(g.id, { ...g }) }
+      else { const s = cur.get(row.item_id); if (s) { const c = { ...s }; if (put(c, row.field, row.old)) cur.set(c.id, c) } }
+    }
+    out[k] = new Map(cur);
+  }
+  return out;
+}

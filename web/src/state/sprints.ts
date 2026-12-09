@@ -54,7 +54,7 @@ export interface JiraSync { team_id: number; enabled: boolean; board_id: string 
 export const jiraSync = cell<JiraSync | null>(null);
 
 /** The sprint today falls in, else the next one, else the last. */
-function currentSprint(list: readonly Sprint[], today: string): Sprint | undefined {
+export function currentSprint(list: readonly Sprint[], today: string): Sprint | undefined {
   return list.find(s => s.end >= today) ?? list[list.length - 1];
 }
 
