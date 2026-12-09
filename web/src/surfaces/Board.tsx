@@ -3,6 +3,7 @@
 // A card is dragged to another column of its lane (on touch, after a press and hold, so a swipe still scrolls), moved
 // with Shift+Left and Right, or through its right-click menu's Move to; each is one plan edit, one Undo step. Each
 // column may have a WIP limit, a view field of the plan (VIEW_KEYS): its count turns late-toned past it.
+import { LabelChips } from './Labels';
 import { memo, useMemo, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { ALL, BCOL_NAME, BCOLS, boardLanes, boardTasks, colCounts, MAX_WIP, normBoard, NO_SPRINT, sprintNames, stepCol, type BCol, type BLane, type BLanes } from '../model/board';
 import { held } from '../model/compute';
@@ -31,6 +32,7 @@ const LANES = [
   { v: 'owner', label: 'Owner', tip: 'A swimlane per owner' },
   { v: 'feat', label: 'Feature', tip: 'A swimlane per feature' },
   { v: 'obj', label: 'Objective', tip: 'A swimlane per objective' },
+  { v: 'label', label: 'Label', tip: 'A swimlane per label, by each task\'s first label' },
 ] as const;
 
 /** The card being dragged and the column it would land in; null when none. */
@@ -109,7 +111,7 @@ function Lane({ C, l, by, drop }: { C: Computed; l: BLane; by: BLanes; drop: { i
       {BCOLS.map(c => <ul key={c} className={'kn-cell' + (mine && mine.to === c ? ' over' : '')} data-col={c} data-name={BCOL_NAME[c]} aria-label={`${BCOL_NAME[c]}${by === 'none' ? '' : ', ' + l.name}`}>
         {l.cells[c].map(t => {
           const f = C.df[t.id] || {};
-          return <li key={t.id}><Card id={t.id} col={c} lbl={C.lbl[t.id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
+          return <li key={t.id}><Card id={t.id} col={c} lbl={C.lbl[t.id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
             wait={C.eff[t.id] === 'waiting'} hold={!!held(C, t.id)} blocker={t.status === 'blocked' ? t.blocker : ''} lifted={drop?.id === t.id} /></li>;
         })}
       </ul>)}
@@ -117,14 +119,15 @@ function Lane({ C, l, by, drop }: { C: Computed; l: BLane; by: BLanes; drop: { i
   </section>;
 }
 
-interface CardP { id: string; col: BCol; lbl: string; name: string; owner: string; sp?: number; od?: number; ls?: number; rk?: number; fc: string | null;
+interface CardP { id: string; col: BCol; lbl: string; name: string; owner: string; sp?: number; labels?: string[]; od?: number; ls?: number; rk?: number; fc: string | null;
   wait: boolean; hold: boolean; blocker: string; lifted: boolean }
-const Card = memo(function Card({ id, col, lbl, name, owner, sp, od, ls, rk, fc, wait, hold, blocker, lifted }: CardP) {
+const Card = memo(function Card({ id, col, lbl, name, owner, sp, labels, od, ls, rk, fc, wait, hold, blocker, lifted }: CardP) {
   const mark = hold ? 'Held up by blocked work' : wait ? 'Waiting on a link' : '';
   return <button type="button" className={'kn-card' + (lifted ? ' lift' : '')} data-id={id} data-col={col} style={fc ? { borderLeftColor: fc } : undefined}
     aria-roledescription="card" onClick={cardClick} onKeyDown={cardKey} onPointerDown={cardDown}>
     <span className="kn-top"><span className="kn-key">{lbl}</span>{sp !== undefined ? <span className="chip kn-sp">{`${sp} SP`}</span> : null}</span>
     <span className="kn-name">{name || 'Untitled'}</span>
+    <LabelChips ls={labels} />
     <span className="kn-meta">
       <span className={'kn-own' + (owner ? '' : ' muted')}><Ico n="user" />{owner || 'No owner'}</span>
       {/* LateFlag's look with data-tip (TipLayer) instead of a Tip each: a board holds thousands of cards. */}

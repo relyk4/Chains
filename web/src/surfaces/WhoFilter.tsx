@@ -1,6 +1,7 @@
 // The filter's people part (#333): My work, owners and teams. In the toolbar's Filter menu and in the Grid's Default
 // view, which share the status filter (decision 101).
 import { ownKey } from '../model/compute';
+import { labKey, planLabels } from '../model/labels';
 import type { Computed, Flt } from '../model/types';
 import { useStore } from '../state/hooks';
 import { setFlt } from '../state/store';
@@ -10,7 +11,7 @@ import { Select } from '../ui/fields';
 
 const tog = (a: readonly number[] | undefined, x: number, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
 /** The filter without the parts that are off, so a saved filter stays small. */
-const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {} });
+const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {} });
 
 export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
   const who = useStore(s => s.who), teams = people.use()?.teams;
@@ -25,6 +26,11 @@ export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
   const mine = typeof flt.mine === 'string' ? flt.mine : '', mineOpts = mine && !owners.some(o => ownKey(o) === ownKey(mine)) ? [...owners, mine] : owners;
   const tc = new Map<number, number>(); if (who) for (const p of who.people) if (p.team_id !== null) tc.set(p.team_id, (tc.get(p.team_id) || 0) + 1);
   const ts = (teams ?? []).filter(t => tc.has(t.id));
+  // Labels on tasks, as the filter matches them; saved ones gone from the plan stay, at 0, as owners do.
+  const lc = new Map(planLabels(C.order).map(x => [labKey(x.l), x])), lp = new Set((flt.labels ?? []).map(labKey));
+  for (const l of flt.labels ?? []) if (l && !lc.has(labKey(l))) lc.set(labKey(l), { l, n: 0 });
+  const labs = [...lc.values()].sort((a, b) => a.l.localeCompare(b.l)), noLab = C.order.filter(t => !t.labels?.length).length;
+  const unLab = (l: string) => (flt.labels ?? []).filter(x => labKey(x) !== labKey(l));
   return <>
     <p className="fh">My work</p>
     {who
@@ -37,5 +43,8 @@ export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
         inner={<><span className="fl1">{o || 'No owner'}</span><span className="fc">{oc.get(ownKey(o)) || 0}</span></>} />)}</> : null}
     {ts.length ? <><p className="fh">Team</p>
       {ts.map(t => <CheckRow key={t.id} cls="fo" data-ft={t.id} checked={!!flt.teams?.includes(t.id)} onChange={on => put({ ...flt, teams: tog(flt.teams, t.id, on) })} inner={<span className="fl1">{t.name}</span>} />)}</> : null}
+    {labs.length ? <><p className="fh">Label</p>
+      {[...labs, { l: '', n: noLab }].map(x => <CheckRow key={x.l || '-'} cls="fo" data-flb={x.l} checked={lp.has(labKey(x.l))} onChange={on => put({ ...flt, labels: on ? [...unLab(x.l), x.l] : unLab(x.l) })}
+        inner={<><span className="fl1">{x.l || 'No label'}</span><span className="fc">{x.n}</span></>} />)}</> : null}
   </>;
 }

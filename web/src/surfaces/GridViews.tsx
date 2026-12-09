@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { allCols, DEFAULT_ID, DUES, filtCount, FLAGS, gcol, GROUPS } from '../model/gridCols';
 import { openFields } from './CustomFields';
 import { STATUSES, TYPES_F } from '../model/gridView';
+import { planLabels } from '../model/labels';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { setFlt } from '../state/store';
@@ -55,7 +56,7 @@ function Columns({ V }: { V: GridView }) {
   </Pop>;
 }
 
-type ArrK = 'status' | 'type' | 'owner' | 'rel' | 'pi' | 'sprint' | 'under' | 'flags';
+type ArrK = 'status' | 'type' | 'owner' | 'rel' | 'pi' | 'sprint' | 'label' | 'under' | 'flags';
 const numColl = new Intl.Collator(undefined, { numeric: true });
 /** The PIs or sprints the plan's items use, in natural order (Sprint 2 before Sprint 10), then none. */
 const psList = (S: Plan, f: 'pi' | 'sprint', none: string): [string, string][] => [...[...new Set(S.items.map(i => i[f] || '').filter(Boolean))].sort(numColl.compare).map(x => [x, x] as [string, string]), ['', none]];
@@ -68,11 +69,11 @@ function filterOpts(S: Plan, C: Computed): Record<ArrK, [string, string][]> {
     status: STATUSES, type: TYPES_F, flags: FLAGS,
     owner: [...owners.map(o => [o, o] as [string, string]), ['', 'No owner']],
     rel: [...S.releases.map(r => [r.id, r.name || 'Untitled release'] as [string, string]), ['', 'No release']],
-    pi: psList(S, 'pi', 'No PI'), sprint: psList(S, 'sprint', 'No sprint'),
+    pi: psList(S, 'pi', 'No PI'), sprint: psList(S, 'sprint', 'No sprint'), label: [...planLabels(S.items).map(x => [x.l, x.l] as [string, string]), ['', 'No label']],
     under: S.items.filter(i => i.type === 'obj' || i.type === 'feat').map(i => [i.id, `${C.lbl[i.id] || ''} ${i.name || 'Untitled'}`]),
   };
 }
-const F_NAMES: Record<ArrK, string> = { status: 'Status', type: 'Type', owner: 'Owner', rel: 'Release', pi: 'PI', sprint: 'Sprint', under: 'Objective / Feature', flags: 'Flags' };
+const F_NAMES: Record<ArrK, string> = { status: 'Status', type: 'Type', owner: 'Owner', rel: 'Release', pi: 'PI', sprint: 'Sprint', label: 'Label', under: 'Objective / Feature', flags: 'Flags' };
 
 /** Default's status section: the toolbar's status filter (the same state the map, Gantt and Releases use). */
 function StatusFilter() {
@@ -100,7 +101,7 @@ function Filter({ V }: { V: GridView }) {
     <p className="fh">Due</p>
     {DUES.map(([k, l]) => <CheckRow key={k} cls="fo" data-gvf={'due:' + k} checked={f.due === k} onChange={on => setF('due', on ? k : undefined)} inner={<span className="fl1">{l}</span>} />)}
     {f.due === 'range' ? <div className="gvf-dates"><DateField id="gvf-from" label="From" value={f.from || ''} max={f.to || undefined} onChange={d => setF('from', d || undefined)} /><DateField id="gvf-to" label="To" value={f.to || ''} min={f.from || undefined} onChange={d => setF('to', d || undefined)} /></div> : null}
-    {list('flags')}{def ? null : list('owner')}{list('rel')}{list('pi')}{list('sprint')}{list('under')}
+    {list('flags')}{def ? null : list('owner')}{list('rel')}{list('pi')}{list('sprint')}{def ? null : list('label')}{list('under')}
     <p className="fn">Filters combine: a row shows only when it matches every one. They change this Grid view only, not the map, Gantt or Releases.</p>
     <div className="fq"><button className="btn sm" id="gvf-clear" disabled={!n} onClick={() => editGridView(v => { v.filt = {} })}>Clear filters</button></div>
   </Pop>;
@@ -155,7 +156,7 @@ function GridViewChips({ V }: { V: GridView }) {
   const opts = filterOpts(S, C), name = (k: ArrK, x: string) => opts[k].find(o => o[0] === x)?.[1] ?? x;
   const chip = (id: string, label: ReactNode, rm: () => void) => <button key={id} className="chip gvchip" data-gvchip={id} aria-label={`Remove filter ${id}`} onClick={rm}>{label}<Ico n="x" /></button>;
   const chips: ReactNode[] = [];
-  for (const k of ['status', 'type', 'owner', 'rel', 'pi', 'sprint', 'under', 'flags'] as ArrK[]) if (f[k]) chips.push(chip(k, `${F_NAMES[k]}: ${f[k].map(x => name(k, x)).join(', ')}`, () => setF(k, undefined)));
+  for (const k of ['status', 'type', 'owner', 'rel', 'pi', 'sprint', 'label', 'under', 'flags'] as ArrK[]) if (f[k]) chips.push(chip(k, `${F_NAMES[k]}: ${f[k].map(x => name(k, x)).join(', ')}`, () => setF(k, undefined)));
   if (f.due) chips.push(chip('due', f.due === 'range' ? `Due ${f.from || '…'} to ${f.to || '…'}` : DUES.find(d => d[0] === f.due)![1], () => editGridView(v => { delete v.filt.due; delete v.filt.from; delete v.filt.to })));
   if (f.text) chips.push(chip('text', `Contains “${f.text}”`, () => setF('text', undefined)));
   return <div className="gvchips" id="gvchips" role="group" aria-label="Filters on this Grid view">{chips}<button className="lnk bare accent" id="gvchips-clear" onClick={() => editGridView(v => { v.filt = {} })}>Clear all</button></div>;

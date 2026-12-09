@@ -20,9 +20,9 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
     const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, eff = C.eff[n.id] || '';
     const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : LBL[eff] || '';
     const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {};
-    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel].join('\n').toLowerCase(), notes = linksText(n.notes || '', S, C);
+    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel, ...(n.labels ?? [])].join('\n').toLowerCase(), notes = linksText(n.notes || '', S, C);
     out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes,
-      f: { type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase()], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn, hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk } });
+      f: { type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase()], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn, hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk, labels: (n.labels ?? []).map(l => l.toLowerCase()) } });
   }
   for (const r of S.releases) {
     const x = C.rel.find(s => s.r.id === r.id), hay = [r.name, 'release', r.target, RST[r.status]].join('\n').toLowerCase();

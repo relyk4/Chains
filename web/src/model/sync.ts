@@ -82,6 +82,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   for (const [e, it] of x.upd) { const r = rec(e); if (!r) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
     // Back in the backlog: a blank sprint clears it (#336).
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
+    if (own.has('labels')) { if (it.labels) e.labels = it.labels; else delete e.labels }
     follow(e, r) }
   for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }

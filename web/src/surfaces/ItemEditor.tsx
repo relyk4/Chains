@@ -30,6 +30,7 @@ import { ItemRaid } from './raidparts';
 import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
+import { LabelsField } from './Labels';
 import { useCommentCount } from '../state/comments';
 
 // ------------------------------------------------------------------ sections (decision 40)
@@ -323,6 +324,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
     <EditOnly>
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
+    <LabelsField S={S} it={it} />
     {body}
     <div className="edsecs">{side}
       <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>

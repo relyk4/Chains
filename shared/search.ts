@@ -1,9 +1,9 @@
 // Search (#242): the query language and the matching rule, shared by the page (the open plan, with its computed
 // states and dates) and the server (other plans, from their stored JSON), so both find the same things.
-// A query is words plus filters: type:task, status:blocked, owner:jo, release:R2, plan:"Data platform", late, at-risk.
+// A query is words plus filters: type:task, status:blocked, owner:jo, release:R2, label:backend, plan:"Data platform", late, at-risk.
 // Every word must appear somewhere (case-insensitive); every filter must hold.
 
-export const FILTER_KEYS = ["type", "status", "owner", "release", "plan"] as const;
+export const FILTER_KEYS = ["type", "status", "owner", "release", "plan", "label"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export interface Query { words: string[]; f: Partial<Record<FilterKey, string>>; late: boolean; risk: boolean }
 
@@ -40,7 +40,7 @@ export const typeOf = (v: string) => TYPES[v] ?? v;
 export const isEmpty = (q: Query) => !q.words.length && !Object.keys(q.f).length && !q.late && !q.risk;
 
 /** One findable thing, in lower case: hay is what words match (name, ids, owner, team…); notes are searched too. */
-export interface Fields { type: string; status: string[]; owner: string; release: string; plan: string; hay: string; notes: string; late?: boolean; risk?: boolean }
+export interface Fields { type: string; status: string[]; owner: string; release: string; plan: string; hay: string; notes: string; late?: boolean; risk?: boolean; labels?: string[] }
 
 export function matches(x: Fields, q: Query): boolean {
   const { f } = q;
@@ -49,6 +49,7 @@ export function matches(x: Fields, q: Query): boolean {
   if (f.owner && !x.owner.includes(f.owner)) return false;
   if (f.release && !x.release.includes(f.release)) return false;
   if (f.plan && !x.plan.includes(f.plan)) return false;
+  if (f.label && !(x.labels ?? []).some(l => l.includes(f.label!))) return false;
   if (q.late && !x.late) return false;
   if (q.risk && !x.risk) return false;
   return q.words.every(w => x.hay.includes(w) || x.notes.includes(w));
