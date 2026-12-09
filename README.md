@@ -90,7 +90,7 @@ these appear too:
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and
-Jira or Smartsheet exports. More in [Using Relyk Chains](docs/GUIDE.md).
+Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday or Shortcut exports. More in [Using Relyk Chains](docs/GUIDE.md).
 
 ## Where your data lives
 
