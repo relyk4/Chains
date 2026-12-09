@@ -279,3 +279,18 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-mark{height:var(--s1);border-radius:var(--r-1);background:var(--accent)}
 .bk-empty{padding:var(--s2);font-size:var(--t-sm)}
 @media(max-width:900px){.bk-row{flex-wrap:wrap}.bk-name{flex-basis:100%;order:-1}}
+
+/* The Story map (#406): a release-row label column, then a column per feature (activity) under its objective. */
+.smv{padding-top:var(--s3)}
+.sm-scroll{display:grid;grid-template-columns:var(--sm-rh) repeat(var(--sm-cols),minmax(var(--sm-col),1fr));overflow:auto;border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane)}
+.sm-row{display:contents}
+.sm-rh,.sm-obj,.sm-feat,.sm-cell{padding:var(--s2) var(--s3);border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.sm-rh{position:sticky;left:0;z-index:var(--z-lift);background:var(--chrome);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.sm-obj{background:var(--plan-head);color:var(--plan-head-ink);font-weight:var(--w-bold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-feat{border-top:0;border-left:0;background:var(--accent-soft);color:var(--ink);font:inherit;font-weight:var(--w-medium);text-align:left;cursor:pointer}
+.sm-cell{display:flex;flex-direction:column;gap:var(--s2);min-height:var(--ctl);background:var(--bg)}
+.sm-cell.over{background:var(--accent-soft);outline:2px dashed var(--accent-line);outline-offset:-2px}
+.sm-card{display:block;width:100%;padding:var(--s2) var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--raised);box-shadow:var(--e1);color:var(--ink);font:inherit;font-size:var(--t-sm);text-align:left;cursor:grab}
+.sm-card.done{color:var(--mute);text-decoration:line-through}
+.sm-lbl{margin-right:var(--s2);color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.sm-add{align-self:flex-start}

@@ -158,6 +158,22 @@ can type in.
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Story map
+
+*Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
+the features across the top as user activities, grouped under their
+objectives, and the releases down the side, with a last row for work in no
+release. Each cell holds that feature's tasks in that release.
+
+- **Move a card** by dragging it to another cell, or focus it and press
+  Shift with an arrow key: left and right change its feature, up and down its
+  release. One Undo puts it back.
+- **+** in a cell adds a task to that feature and release.
+- Click a card or a feature to open it.
+
+A task that follows its feature's release keeps doing so when it moves into
+that release; moved anywhere else it names its own.
+
 ## Board
 
 *Board*, the fifth view tab (or G then B), shows the plan's tasks as cards in
