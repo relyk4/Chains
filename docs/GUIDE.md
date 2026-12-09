@@ -25,6 +25,13 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access. Files on an item that was
+  deleted still count toward the plan's 50 MB: *Plan settings* lists them under
+  *Files on removed items*, to download or delete.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
