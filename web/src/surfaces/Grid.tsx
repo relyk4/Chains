@@ -4,6 +4,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
+import { scoreOf } from '../model/score';
 import { today } from '../../../shared/dates';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
@@ -143,6 +144,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
+    case 'score': return <>{String(scoreOf(S, it) ?? '')}</>;
     case 'flags': return <Flags C={C} it={it} />;
     case 'notes': {
       // Wrapped, the whole note shows; otherwise its first line, and a marker counts the lines it hides.

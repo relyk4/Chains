@@ -1,5 +1,6 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { ScoreCfg } from './score';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -77,6 +78,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** The prioritisation scoring model (#388): RICE, WSJF or weighted fields, and its sources; absent: no score. */
+  score?: ScoreCfg;
 }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';

@@ -35,6 +35,7 @@ web/
       poker.ts          scrum poker's decks and what a reveal shows (#157)
       search.ts         the open plan's side of search and its ranking (#242)
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
+      score.ts          prioritisation scores: the plan's model (RICE, WSJF, weighted), a task's score, Rank by score (#388)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
@@ -70,7 +71,7 @@ web/
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
                         (radix.css is generated, the palette); placement.test.ts (milestone and external rows, #175);
-                        addAt.test.ts, board.test.ts, export.test.ts, gridView.test.ts, keys.test.ts, ownerout.test.ts, plan.test.ts,
+                        addAt.test.ts, board.test.ts, export.test.ts, gridView.test.ts, keys.test.ts, ownerout.test.ts, plan.test.ts, score.test.ts,
                         poker.test.ts, search.test.ts, velocity.test.ts (the model modules they name)
 ```
 

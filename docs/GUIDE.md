@@ -158,6 +158,30 @@ a list you set.
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
 
+## Prioritisation score
+
+*Plan settings* > *Prioritisation score* gives every task a score to rank by.
+Pick a model:
+
+- **RICE**: Reach × Impact × Confidence (in %) ÷ Effort.
+- **WSJF**: (Business value + Time criticality + Risk reduction) ÷ Job size,
+  the cost of delay over the size of the job.
+- **Weighted fields**: each number custom field times the weight you give it,
+  added up. A negative weight counts against.
+
+Each factor reads a *number* custom field (or, for Effort and Job size, the
+task's story points). Fields named like the factor are picked for you, and
+*Add number fields for the rest* makes the missing ones. Fill them in the
+task editor or the Grid.
+
+The score is worked out as you go, never typed in: it shows in the Grid's
+*Score* column (only while a model is on), and you can sort by it. A task
+missing a factor, or with an effort of 0, has no score.
+
+**Rank by score** puts the unfinished tasks that have a score at the top of
+the priority list, highest first; the rest keep their order below. It's one
+step, so Undo takes it back, and you can still reorder by hand afterwards.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps

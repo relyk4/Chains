@@ -7,6 +7,7 @@ import { filtCount, ST_KEYS, TYPE_KEYS } from './gridCols';
 import { dn, KIND, LBL, uStart, XSL } from './core';
 import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
+import { scoreOf } from './score';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 
 /** Statuses with their names, in ST_KEYS order. */
@@ -78,6 +79,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'step': return it.type === 'task' || it.type === 'ms' || it.type === 'ext' ? C.step[it.id] : null;
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
     case 'sp': return it.type === 'task' ? it.sp : null;
+    case 'score': return scoreOf(S, it);
     case 'flags': return flagKeys(C, it).length || null;
     case 'notes': return linksText(it.notes, S, C).trim().toLowerCase();
   }
