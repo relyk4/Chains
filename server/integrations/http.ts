@@ -4,7 +4,7 @@
 import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { CFG, VERSION } from "../config";
-import { dumps, now, str as pyText, urlparse, type Dict, type JsonVal } from "../compat";
+import { dumps, now, str as pyText, type Dict, type JsonVal } from "../compat";
 
 /** A provider call failed; the message is safe to show (it never holds the token). */
 export class IntError extends Error {}
@@ -118,18 +118,58 @@ class HttpStatus extends Error {
 
 const REDIRECTS = [301, 302, 303, 307, 308];
 
+/** An outside address as fetch() will read it (WHATWG URL), or null when it isn't http(s), has no host, or carries a
+ * user name or password. Every host decision uses this one parser, so a check can't pass on a host fetch() won't call
+ * (`https://evil.example\\@good.example/` is evil.example to fetch()). */
+export function webUrl(url: string): URL | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if ((u.protocol !== "https:" && u.protocol !== "http:") || !u.hostname || u.username || u.password) return null;
+  return u;
+}
+
 /** One provider call. Returns the decoded JSON reply (null when empty) or throws IntError.
  *
  * cfg._deadline (set by intPull) bounds the whole pull, not just each socket operation. */
 export async function http(cfg: IntCfg, method: string, url: string, headers: Record<string, string> = {}, body?: unknown): Promise<JsonVal> {
+  const host = webUrl(url)?.host ?? "";
+  const raw = await call(cfg, method, url, headers, body, INT_BODY);
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+    if (!text.trim()) return null;
+    return JSON.parse(text);
+  } catch {
+    throw new IntError(`${host} did not answer with JSON; check the base URL`);
+  }
+}
+
+/** A GET of up to `cap` bytes of text (a calendar feed, #358), with the same guards as http(). Its errors name only
+ * the host name and never quote the reply: the address is a secret and the reply could echo it. */
+export async function httpText(cfg: IntCfg, url: string, cap: number, accept: string): Promise<string> {
+  const raw = await call(cfg, "GET", url, { Accept: accept }, undefined, cap, true);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(raw);
+  } catch {
+    throw new IntError(`${webUrl(url)?.hostname ?? ""} sent something that isn't UTF-8 text`);
+  }
+}
+
+/** The request itself: the raw reply body, at most `cap` bytes. */
+async function call(cfg: IntCfg, method: string, url: string, headers: Record<string, string>, body: unknown, cap: number, quiet = false): Promise<Uint8Array> {
   if (!CFG.integrations) throw new IntError("Integrations are off on this server");
-  const host = urlparse(url).netloc;
-  if (!url.startsWith("https:") && !cfg.allow_http) throw new IntError(`Only https:// addresses are allowed for ${host}`);
+  const first = webUrl(url);
+  if (!first) throw new IntError("The address must be an http:// or https:// address with a host and no user name or password");
+  const host = quiet ? first.hostname : first.host;
+  if (first.protocol !== "https:" && !cfg.allow_http) throw new IntError(`Only https:// addresses are allowed for ${host}`);
   const deadline = cfg._deadline;
   const left = () => (deadline ? deadline - now() : 30);
   if (left() <= 0) throw new IntError(DEADLINE(host));
   let tls: { ca?: string; rejectUnauthorized?: boolean } | undefined;
-  if (url.startsWith("https:")) {
+  if (first.protocol === "https:") {
     tls = {};
     if (cfg.ca_file) {
       try {
@@ -152,7 +192,7 @@ export async function http(cfg: IntCfg, method: string, url: string, headers: Re
   const errBody = async (r: Response) => new TextDecoder("utf-8").decode((await readCapped(r, ERR_BODY, left, host)).slice(0, ERR_BODY));
   let raw: Uint8Array;
   try {
-    let cur = url, m = method, hops = 0;
+    let cur = first.href, m = method, hops = 0;
     const seen = new Map<string, number>();
     let r: Response;
     for (;;) {
@@ -160,13 +200,20 @@ export async function http(cfg: IntCfg, method: string, url: string, headers: Re
         Math.max(1, Math.min(30, left())));
       const loc = r.headers.get("location") ?? r.headers.get("uri");
       if (!REDIRECTS.includes(r.status) || loc === null) break;
-      // Follow a redirect only on the same scheme and host, so the token is never sent anywhere else.
-      const next = new URL(loc, cur).href;
-      const a = urlparse(cur), b = urlparse(next);
-      if (!["http", "https", "ftp", ""].includes(urlparse(loc).scheme)) throw new HttpStatus(r.status, await errBody(r));
-      if (a.scheme !== b.scheme || a.netloc !== b.netloc) {
-        throw new IntError(`The server redirected to another address (${b.netloc}); set the base URL to that address`);
+      // Follow a redirect only on the same scheme and host, so the token is never sent anywhere else; each hop is
+      // checked by the same parser fetch() uses.
+      let to: URL;
+      try {
+        to = new URL(loc, cur);
+      } catch {
+        throw new HttpStatus(r.status, await errBody(r));
       }
+      const b = webUrl(to.href);
+      if (!b) throw new HttpStatus(r.status, await errBody(r));
+      if (b.protocol !== first.protocol || b.host !== first.host) {
+        throw new IntError(`The server redirected to another address (${quiet ? b.hostname : b.host}); set the base URL to that address`);
+      }
+      const next = b.href;
       // Follow GET and HEAD on every redirect code, and POST on 301-303 as a GET; anything else is an error.
       if (!((["GET", "HEAD"].includes(m)) || ([301, 302, 303].includes(r.status) && m === "POST"))) {
         throw new HttpStatus(r.status, await errBody(r));
@@ -182,11 +229,12 @@ export async function http(cfg: IntCfg, method: string, url: string, headers: Re
     if (r.status < 200 || r.status >= 300) {
       throw new HttpStatus(r.status, await errBody(r));
     }
-    raw = await readCapped(r, INT_BODY, left, host);
+    raw = await readCapped(r, cap, left, host);
   } catch (e) {
     if (e instanceof IntError) throw e;
     if (e instanceof HttpStatus) {
       const hint = ({ 401: " (check the token)", 403: " (the token lacks permission)", 404: " (check the base URL)" } as Record<number, string>)[e.code] ?? "";
+      if (quiet) throw new IntError(`${host} answered ${e.code}`);
       throw new IntError(`${host} answered ${e.code}${hint}: ${errText(e.body)}`);
     }
     if (e instanceof Timeout) throw new IntError(left() <= 1 ? DEADLINE(host) : `${host} did not answer in time`);
@@ -197,13 +245,6 @@ export async function http(cfg: IntCfg, method: string, url: string, headers: Re
     }
     throw new IntError(`Could not reach ${host}: connection or request failed`);
   }
-  if (raw.length > INT_BODY) throw new IntError(`${host} sent a reply larger than ${Math.floor(INT_BODY / 1048576)} MB`);
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
-    if (!text.trim()) return null;
-    return JSON.parse(text);
-  } catch {
-    throw new IntError(`${host} did not answer with JSON; check the base URL`);
-  }
+  if (raw.length > cap) throw new IntError(`${host} sent a reply larger than ${Math.floor(cap / 1048576)} MB`);
+  return raw;
 }

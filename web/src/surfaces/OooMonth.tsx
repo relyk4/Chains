@@ -14,6 +14,7 @@ import { monthWeeks, type CalData, type CalPerson, type OooEntry } from '../stat
 import { K, LS } from '../state/prefs';
 import { CheckRow } from '../ui/controls';
 import { inFlow, usePopClass } from '../ui/menus';
+import { Ico } from '../ui/Icon';
 import { addMonth, dayRange, type Form } from './Ooo';
 import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
 import { daysLabel, TYPE_NAME, TypeSegs } from './oooTypes';
@@ -161,16 +162,16 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
 
   function bar(seg: Seg, w: number) {
     const { o } = seg, p = byId.get(o.person_id)!, real = data.ooo.find(x => x.id === o.id) ?? pv!.o;
-    const lbl = `${p.name}: ${o.note ? o.note + ', ' : ''}${dayRange(o.start, o.end)}. ${daysLabel(o.days)}`;
+    const lbl = `${p.name}: ${o.note ? o.note + ', ' : ''}${dayRange(o.start, o.end)}. ${daysLabel(o.days)}${o.source ? '. From their calendar' : ''}`;
     const cl = dayNum(o.start)! < w, cr = dayNum(o.end)! > w + 6;
     const cls = 'om-bar' + (cl ? ' cl' : '') + (cr ? ' cr' : '') + (pv?.id === o.id ? (pv.bad ? ' dragging bad' : ' dragging') : '');
     // Coloured by type, day by day (#207); the person is the dot in their colour and their first name.
     const style = { gridColumn: `${seg.s - w + 1} / ${seg.e - w + 2}`, gridRow: seg.lane + 2, gridTemplateColumns: `repeat(${seg.e - seg.s + 1}, 1fr)` } as CSSProperties;
-    const lead = <><span className="who-dot" style={{ background: whoColor(p.id) }}></span><span className="om-nm">{firstName(p)}</span></>;
+    const lead = <><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}<span className="om-nm">{firstName(p)}</span></>;
     const txt = <TypeSegs days={o.days} lo={seg.s} hi={seg.e} label={o.note} time lead={lead} />;
     if (!p.can_edit) return <span key={o.id} className={cls + ' ro'} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{txt}</span>;
     const whose = p.id === meId ? 'your' : `${p.name}'s`;
-    return <button key={o.id} className={cls + ' mv'} style={style} data-ooo={o.id} aria-label={lbl + '. Change or delete'}
+    return <button key={o.id} className={cls + ' mv'} style={style} data-ooo={o.id} aria-label={lbl + (o.source ? '. View' : '. Change or delete')}
       onPointerDown={e => pressBlock(e, real, whose, monthDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
       {cl ? null : <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>}{txt}{cr ? null : <span className="ooo-h r" data-edge="end" aria-hidden="true"></span>}
     </button>;

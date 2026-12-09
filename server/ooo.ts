@@ -20,6 +20,7 @@ import { outRuns } from "../shared/ownerout";
 import { badDays, cleanDays, entryDays, shiftDays, workingDays, type DaySpec, type DayType } from "../shared/timeoff";
 import { head, now, strip, type Dict } from "./compat";
 import { dateArg, err, type Reply } from "./routes";
+import { applyCal } from "./calimport";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
 export const OOO_SCHEMA = `
@@ -30,7 +31,9 @@ CREATE TABLE IF NOT EXISTS ooo(
 CREATE INDEX IF NOT EXISTS ix_ooo_person ON ooo(person_id, start);
 `;
 
-export interface OooRow { id: number; person_id: number; start: string; end: string; note: string; kind: "ooo" | "floating"; days: string | null; halves: string | null; created_by: number | null; created: number; updated: number; rev: number }
+export interface OooRow { id: number; person_id: number; start: string; end: string; note: string; kind: "ooo" | "floating"; days: string | null; halves: string | null; created_by: number | null; created: number; updated: number; rev: number;
+  /** Calendar sync (#358): "calendar" for an entry it brought in, with the event's UID; null for one typed in. */
+  source: string | null; uid: string | null }
 
 const NOT_ALLOWED = "Only an admin, the team's PM or the person themselves can change their OOO";
 /** The longest span one OOO entry, or one calendar request, may cover. */
@@ -47,7 +50,7 @@ function halvesOf(con: Database, r: OooRow): Set<string> {
   const now = daysOf(con, r).filter(d => d.half).map(d => `${d.day}:${d.half}`);
   return new Set([...now, ...(r.halves === null ? [] : JSON.parse(r.halves) as string[])]);
 }
-const oooJson = (con: Database, r: OooRow): Dict => ({ id: r.id, person_id: r.person_id, start: r.start, end: r.end, note: r.note, days: daysOf(con, r), rev: r.rev, updated: r.updated });
+const oooJson = (con: Database, r: OooRow): Dict => ({ id: r.id, person_id: r.person_id, start: r.start, end: r.end, note: r.note, days: daysOf(con, r), rev: r.rev, updated: r.updated, ...(r.source ? { source: r.source } : {}) });
 // What the change log keeps: whose it is, by name and team as they were then.
 const oooRec = (con: Database, r: OooRow, p: Person): Dict => ({ id: r.id, person_id: p.id, name: display(p), team_id: p.team_id, start: r.start, end: r.end, note: r.note, days: daysOf(con, r), rev: r.rev });
 
@@ -99,9 +102,10 @@ function fields(con: Database, b: Dict, was: OooRow | null, person: number): Fie
   return { start, end, note, days: cleanDays(days) };
 }
 
-/** 400 when the person already has OOO on one of these days: one entry per day keeps the calendar readable. */
+/** 400 when the person already has OOO on one of these days: one entry per day keeps the calendar readable. Entries
+ * from their calendar (#358) don't count: they give way to what is typed in (applyCal). */
 function overlap(con: Database, person: number, start: string, end: string, skip: number): Reply | null {
-  const r = con.query('SELECT start, "end" FROM ooo WHERE person_id=? AND start<=? AND "end">=? AND id!=? LIMIT 1').get(person, end, start, skip) as { start: string; end: string } | null;
+  const r = con.query('SELECT start, "end" FROM ooo WHERE person_id=? AND start<=? AND "end">=? AND id!=? AND source IS NULL LIMIT 1').get(person, end, start, skip) as { start: string; end: string } | null;
   return r ? err(400, `That overlaps OOO already marked from ${r.start} to ${r.end}`) : null;
 }
 
@@ -204,6 +208,7 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
       .run(person.id, f.start, f.end, f.note, JSON.stringify(f.days), me.id, ts, ts).lastInsertRowid);
     const r = oooById(con, id)!;
     logTeamChange(con, me, "ooo", id, person.team_id, null, oooRec(con, r, person), ts);
+    applyCal(con, person.id);
     return [{ ...oooJson(con, r), capacity: capacityMoved(con, person, f.start, f.end, before) }, 201];
   }
   if (p.length === 2 && p[1] === "out" && method === "GET") return ownersOut(con, me);
@@ -216,6 +221,7 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
   if (!r || !person || !canSee(me, { team_id: person.team_id, person_id: person.id })) return err(404, "OOO not found");
   if (method !== "PATCH" && method !== "DELETE") return err(404, "Unknown endpoint");
   if (!mayEdit(me, person)) return err(403, NOT_ALLOWED);
+  if (r.source) return err(400, "This came from a synced calendar: change it in that calendar, or its filters in Calendar sync");
   const conflict = stale(con, b, "ooo", r.rev, r.id, () => oooJson(con, r));
   if (conflict) return conflict;
   const ts = now();
@@ -223,6 +229,7 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
     const before = availableIn(con, person, r.start, r.end);
     con.query("DELETE FROM ooo WHERE id=?").run(r.id);
     logTeamChange(con, me, "ooo", r.id, person.team_id, oooRec(con, r, person), null, ts);
+    applyCal(con, person.id);
     return [{ deleted: r.id, capacity: capacityMoved(con, person, r.start, r.end, before) }, 200];
   }
   const f = fields(con, b, r, person.id);
@@ -237,6 +244,7 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
     if (clash) return clash;
     con.query('UPDATE ooo SET start=?, "end"=?, note=?, days=?, halves=?, updated=?, rev=rev+1 WHERE id=?').run(f.start, f.end, f.note, days, JSON.stringify([...halvesOf(con, r)]), ts, r.id);
     logTeamChange(con, me, "ooo", r.id, person.team_id, oooRec(con, r, person), oooRec(con, oooById(con, r.id)!, person), ts);
+    applyCal(con, person.id);
   }
   return [{ ...oooJson(con, oooById(con, r.id)!), capacity: capacityMoved(con, person, lo, hi, before) }, 200];
 }

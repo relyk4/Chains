@@ -59,6 +59,9 @@
    itself has no ground, so weekends and holidays inside it show through. */
 .ooo-b{position:absolute;top:var(--s2);left:0;display:grid;align-items:center;width:calc(var(--span)*(100% + 1px) - 1px);height:calc(var(--ctl) - 2*var(--s2));margin:0;padding:0;border:0;border-radius:var(--r-1);background:none;color:inherit;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium);text-align:left;cursor:pointer}
 .ooo-b.ro{cursor:default}
+/* A synced entry (#358): a calendar mark in the block's corner, over its day segments. */
+.ooo-b>.ooo-syn{position:absolute;top:50%;right:var(--s2);z-index:1;font-size:var(--ico-sm);transform:translateY(-50%);pointer-events:none}
+.om-bar .ooo-syn{margin-right:var(--s1);font-size:var(--ico-sm)}
 .ooo-b.none{border:1px dashed var(--line)}
 .tt-seg{display:flex;align-items:center;gap:var(--s1);min-width:0;height:100%;margin:0 var(--s1);padding:0 var(--s2);border-radius:var(--r-1);overflow:hidden;white-space:nowrap;font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1}
 .tt-seg.pto{background:var(--tt-pto);color:var(--on-tt)}

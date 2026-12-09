@@ -23,6 +23,7 @@ import { DEMO_GROUPS_HEADER, DEMO_HEADER, DEMO_PEOPLE, seedDemo } from "./demo";
 import { makeHandler, utf8Error } from "./http";
 import { MODULES } from "./modules";
 import { pollLoop } from "./integrations/sync";
+import { calLoop } from "./integrations/calendar";
 import { isDict, loads, lower, repr, strip } from "./compat";
 import { inlineScriptCsp } from "./security";
 import { diskFiles, embeddedFiles } from "./static";
@@ -182,7 +183,7 @@ async function main(): Promise<void> {
     backupSafely();
     backupLoop();
   }
-  if (a.integrations) void pollLoop();
+  if (a.integrations) { void pollLoop(); void calLoop() }
   // System CAs as well as Bun's bundled ones, so admins' system-installed CAs keep working. SSL_CERT_FILE, when set,
   // is honoured by Bun itself, as it was by OpenSSL.
   process.env.NODE_USE_SYSTEM_CA ??= "1";

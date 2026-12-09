@@ -48,6 +48,7 @@ export function useWeekDrag(data: CalData, meId: number, adder: number | null, o
   const downBlock = (bl: Block, p: CalPerson) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (!p.can_edit || e.button !== 0 || e.pointerType === 'touch') return;
     e.stopPropagation();
+    if (bl.o.source) return; // synced (#358): read only
     const end = !!(e.target as Element).closest('[data-edge=end]'), colEl = (e.currentTarget.closest('.wk-col') as HTMLElement), y0 = minAt(e, colEl);
     const one = bl.o.start === bl.o.end, x0 = e.clientX, yy0 = e.clientY;
     let moved = false, cur: Move = { id: bl.o.id, day: bl.d.day, a: bl.a, b: bl.b };

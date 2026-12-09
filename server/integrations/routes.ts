@@ -15,6 +15,7 @@ import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intS
 import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
 import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
 import { fieldMapOf } from "./fieldmap";
+import { calAdminPublic, putCalAdmin, routeCalendar } from "./calendar";
 
 const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
@@ -35,11 +36,21 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
     const st = adminState();
     // admin_from says where whoever runs the server set the token, so a wrong one can be checked there.
     return [{ enabled: CFG.integrations, admin: !!CFG.admin_token, admin_ok: st === "ok", admin_locked: st === "locked",
-      admin_from: CFG.admin_from, items }, 200];
+      admin_from: CFG.admin_from, items, ...(CFG.integrations ? { calendar: tx(calAdminPublic) } : {}) }, 200];
   }
   if (!CFG.integrations) return err(403, "Integrations are off on this server. Start it with --integrations to turn them on.");
   if (p[0] === "integrations") {
     if (p[1] === "jira" && p[2] === "sprints") return routeJiraSprints(method, p, q, b, me);
+    // Calendar sync (#358): the admin's allowed hosts, and each person's own calendar.
+    if (p[1] === "calendar" && p[2] === "me") return routeCalendar(method, p, b, me);
+    if (p[1] === "calendar" && p.length === 2 && method === "PUT") {
+      const st = adminState();
+      if (st === "locked") {
+        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
+      }
+      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      return [tx(con => putCalAdmin(con, b)), 200];
+    }
     const prov = p.length > 1 ? INT_KINDS.get(p[1]!) : undefined;
     if (!prov || p.length > 3) return err(404, "Unknown integration");
     const kind = p[1]!;
