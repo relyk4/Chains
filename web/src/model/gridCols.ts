@@ -8,7 +8,7 @@ export interface GCol { k: string; l: string; w: number; d?: 1 }
 export const GCOLS: GCol[] = [
   { k: 'name', l: 'Name', w: 0 }, { k: 'key', l: 'Ticket', w: 110 }, { k: 'kind', l: 'Type', w: 120 }, { k: 'owner', l: 'Owner', w: 130 },
   { k: 'status', l: 'Status', w: 150 }, { k: 'startBy', l: 'Start by', w: 112, d: 1 }, { k: 'due', l: 'Due', w: 112, d: 1 }, { k: 'startedOn', l: 'Started', w: 112, d: 1 }, { k: 'doneOn', l: 'Done', w: 112, d: 1 },
-  { k: 'rel', l: 'Release', w: 150 }, { k: 'pi', l: 'PI', w: 110 }, { k: 'sprint', l: 'Sprint', w: 130 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'sp', l: 'Story points', w: 96 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
+  { k: 'rel', l: 'Release', w: 150 }, { k: 'pi', l: 'PI', w: 110 }, { k: 'sprint', l: 'Sprint', w: 130 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'sp', l: 'Story points', w: 96 }, { k: 'check', l: 'Checklist', w: 96 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
 /** Null prototype: a stored key like 'toString' or '__proto__' finds nothing. */
 export const GCOL: Record<string, GCol> = Object.assign(Object.create(null) as Record<string, GCol>, Object.fromEntries(GCOLS.map(c => [c.k, c])));
 /** A column's width limits when dragged; the Name column keeps its own (#91). */

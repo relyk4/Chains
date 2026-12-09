@@ -25,6 +25,10 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Checklists**: each item's editor has a *Checklist* section of small steps
+  with a done box each. Its progress (such as 2/5) shows on the Board card,
+  in the Grid's *Checklist* column and in the map's tip. Steps are not plan
+  rows: they never change steps or dates.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
