@@ -70,6 +70,10 @@ describe("ModulesTest", () => {
       expect([a.total, a.offset, a.limit]).toEqual([3, 0, 3]);
       expect((await as(ADA, "GET", "/api/audit?action=module")).total).toBe(2);
       for (const who of [PAT, MO]) expect(await call(who, "GET", "/api/audit")).toEqual([403, { error: "Only an admin can see the audit log" }]);
+      await as(ADA, "PATCH", "/api/teams/settings", { inactive_days: 30 });
+      const l = (await as(ADA, "GET", "/api/audit?action=list_settings")).entries[0];
+      expect([l.who, l.target, l.before, l.after]).toEqual(["Ada Admin", "Who People & teams lists", "Hide inactive after never; everyone", "Hide inactive after 30 days; everyone"]);
+      await as(ADA, "PATCH", "/api/teams/settings", { inactive_days: 0 });
     },
   }, test);
 

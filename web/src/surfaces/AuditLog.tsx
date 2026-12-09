@@ -11,6 +11,7 @@ const WHAT: Record<string, string> = {
   module: 'Module', module_option: 'Module option', integration: 'Integration', role: 'Role', person_team: 'Team of a person',
   team_add: 'Team added', team_rename: 'Team renamed', team_map: 'Team sign-in groups', team_delete: 'Team deleted',
   plan_access: 'Plan access', plan_team: 'Plan team', plan_delete: 'Plan deleted',
+  team_restore: 'People and teams restored', list_settings: 'People list settings',
 };
 const PAGE = 50;
 

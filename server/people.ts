@@ -56,10 +56,14 @@ function followGroups(con: Database, p: Person, groups: string[], ts: number): v
   // The PM role on a following team comes from its PM group, so it goes when they leave that group.
   const role: Role = p.role === "admin" ? "admin" : pm ? "pm" : p.role === "pm" && (cur || hit) ? "member" : p.role;
   if (team === p.team_id && role === p.role) return;
-  const before = personRec(p);
+  const before = personRec(p), was = { role: p.role, team: p.team_id };
   con.query("UPDATE people SET team_id=?, role=?, rev=rev+1 WHERE id=?").run(team, role, p.id);
   Object.assign(p, { team_id: team, role, rev: p.rev + 1 });
   logTeamChange(con, null, "person", p.id, team ?? cur?.id ?? null, before, personRec(p), ts);
+  // Made by the sign-in proxy's groups, not a person: the audit names the groups as who.
+  const who = display(p), tn = (id: number | null) => (id === null ? "No team" : teamById(con, id)?.name ?? "Deleted team");
+  if (was.role !== role) audit(con, "Sign-in groups", "role", who, was.role, role);
+  if (was.team !== team) audit(con, "Sign-in groups", "person_team", who, tn(was.team), tn(team));
 }
 
 /** The person behind a sign-in id, added with no team on their first request. --admins are made admins here, and the

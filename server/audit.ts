@@ -5,6 +5,7 @@ import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { now, type Dict } from "./compat";
 import { err, type Reply } from "./routes";
+import { CFG } from "./config";
 
 /** The most entries kept; older ones are dropped as new ones arrive. */
 export const AUDIT_MAX = 5000;
@@ -12,11 +13,13 @@ const PAGE_MAX = 200;
 
 /** What an entry is about. */
 export type AuditAction = "module" | "module_option" | "integration" | "role" | "person_team" | "team_add" | "team_rename"
-  | "team_map" | "team_delete" | "plan_access" | "plan_team" | "plan_delete";
+  | "team_map" | "team_delete" | "plan_access" | "plan_team" | "plan_delete" | "team_restore" | "list_settings";
 
 /** Records one change. who: the signed-in person, or the name a request came in under (an integration change made with
  * the admin token and no sign-in). plan: the plan's id, for changes to a plan; its name is looked up when read. */
 export function audit(con: Database, who: Person | string | null, action: AuditAction, target: string, before: string, after: string, plan: string | null = null) {
+  // Without a sign-in there is nobody to name and nothing only admins may do: nothing to audit.
+  if (!CFG.user_header) return;
   const person = typeof who === "string" ? null : who;
   const name = typeof who === "string" ? who : who ? who.name || who.login : "";
   con.query("INSERT INTO audit_log(at, person_id, who, action, target, plan_id, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
