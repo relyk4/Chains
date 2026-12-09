@@ -8,6 +8,7 @@ import { viewRows } from '../src/model/gridView';
 import { DEFAULT_VIEW } from '../src/model/gridCols';
 import { buildImport, impApply } from '../src/model/import';
 import { PAL } from '../src/styles/palette';
+import { syncApply } from '../src/model/sync';
 import type { Flt, ViewCtx } from '../src/model/types';
 
 const V = (flt: Partial<Flt> = {}): ViewCtx => ({ sel: null, selRel: null, focus: null, flt: { hide: [], compact: true, ...flt }, view: 'board', relHide: null, relPage: null });
@@ -29,6 +30,7 @@ describe('labels', () => {
   test('a label has one palette colour whatever its case', () => {
     expect(PAL).toContain(labelColor('Backend'));
     expect(labelColor('Backend')).toBe(labelColor(' backend'));
+    expect(normLabels(['needs design', 'Needs-Design'])).toEqual(['needs design']);
   });
   test('the filter keeps tasks with any picked label, in any case; the empty label is the tasks with none', () => {
     const shown = (labels: string[]) => { const { C } = recalc(S(), V({ labels })); return C.order.filter(t => C.fs!.has(t.id)).map(t => t.id) };
@@ -49,5 +51,14 @@ describe('labels', () => {
     impApply(P, b);
     expect(P.items.find(i => i.key === 'K-1')!.labels).toEqual(['one', 'two']);
     expect(P.items.find(i => i.key === 'K-2')!.labels).toBeUndefined();
+  });
+  test('a live sync replaces labels only from a tracker that owns them (Jira), not GitHub or GitLab', () => {
+    const run = (owns: string[]) => {
+      const P = S(); P.items.find(i => i.id === 'a')!.key = 'K-1';
+      syncApply(P, { label: 'T', owns, records: [{ key: 'K-1', title: 'A', type: 'Story', status: '', status_category: 'todo', assignee: '', due: '', start: '', done: '', parent_key: '', blocks: [], labels: ['bug'], release: '' }] });
+      return P.items.find(i => i.key === 'K-1')!.labels;
+    };
+    expect(run(['name', 'status'])).toEqual(['Backend', 'UI']);
+    expect(run(['name', 'labels'])).toEqual(['bug']);
   });
 });

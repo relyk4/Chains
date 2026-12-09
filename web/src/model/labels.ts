@@ -6,8 +6,8 @@ import type { Item } from './types';
 
 /** The most labels an item keeps, and the longest label. */
 export const MAX_LABELS = 20, MAX_LABEL = 40;
-/** A label as compared: trimmed, in any case. */
-export const labKey = (l: string) => l.trim().toLowerCase();
+/** A label as compared: trimmed, in any case, a dash the same as a space (Jira labels can't hold spaces). */
+export const labKey = (l: string) => l.trim().toLowerCase().replace(/[\s-]+/g, ' ');
 
 /** Stored labels made whole: strings, trimmed, inner spaces kept single, at most MAX_LABEL long, the first of each
  * spelling (in any case) kept, at most MAX_LABELS. Empty for anything else. */
