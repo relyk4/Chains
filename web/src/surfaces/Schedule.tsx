@@ -2,10 +2,11 @@
 // (model/schedule.ts). Nothing changes until Apply, which is one mutate(), so one Undo step.
 import { useMemo, useState } from 'react';
 import { fd, pl } from '../model/core';
-import { ownerOf, type OwnerOutData } from '../model/ownerout';
+import type { OwnerOutData } from '../model/ownerout';
 import { applySchedule, suggestSchedule } from '../model/schedule';
 import type { Item } from '../model/types';
 import { dayNum } from '../../../shared/dates';
+import { ownerOf } from '../../../shared/ownerout';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { holidayYears } from '../state/holidays';
 import { mutate, toast } from '../state/store';
