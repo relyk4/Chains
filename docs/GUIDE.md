@@ -11,6 +11,10 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Owner** (behind a sign-in): whoever made a plan owns it and can always
+  manage it. The same dialog shows the owner; the owner or an admin can
+  *Transfer…* it to someone else. The old owner keeps only what their role or a
+  grant gives them, so on a restricted plan they may lose access.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -297,6 +301,38 @@ a list you set.
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
 
+## Audit log
+
+Behind a sign-in, admins see *Settings > Audit log*: who turned a module or one
+of its options on or off, changed an integration, changed someone's role or
+team, added, renamed, mapped or deleted a team, or changed a plan's access or
+team or deleted it, and when. It names what changed but holds nothing from
+inside a plan. The server keeps the newest 5000 changes.
+
+## Prioritisation score
+
+*Plan settings* > *Prioritisation score* gives every task a score to rank by.
+Pick a model:
+
+- **RICE**: Reach × Impact × Confidence (in %) ÷ Effort.
+- **WSJF**: (Business value + Time criticality + Risk reduction) ÷ Job size,
+  the cost of delay over the size of the job.
+- **Weighted fields**: each number custom field times the weight you give it,
+  added up. A negative weight counts against.
+
+Each factor reads a *number* custom field (or, for Effort and Job size, the
+task's story points). Fields named like the factor are picked for you, and
+*Add number fields for the rest* makes the missing ones. Fill them in the
+task editor or the Grid.
+
+The score is worked out as you go, never typed in: it shows in the Grid's
+*Score* column (only while a model is on), and you can sort by it. A task
+missing a factor, or with an effort of 0, has no score.
+
+**Rank by score** puts the unfinished tasks that have a score at the top of
+the priority list, highest first; the rest keep their order below. It's one
+step, so Undo takes it back, and you can still reorder by hand afterwards.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps
@@ -469,6 +505,10 @@ each objective's planned BV. At the end of the period the PM types each
 objective's actual BV straight into its row (Enter saves, Esc puts it back),
 and its status shows *Met*, *Partly met* or *Missed*. Click an objective's
 title to see or edit its details; click a linked item to open it in its plan.
+**Key results** are optional measures under an objective: in its details,
+*Add key result* takes a name, the current value and the target. The table
+shows, under the objective's title, how many it has and their average
+progress; hover it for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -527,3 +567,38 @@ Settings) shows your team's check-ins for the day.
   Risks & issues of a plan you can edit, linked to those items.
 - **History**: click a name to see that person's last 30 days, or *Team
   history* for the whole team's.
+
+## Health check
+
+*Health check* in the sidebar shows your team's pulse survey. It is off until
+an admin turns it on in *Settings* > *Modules*.
+
+- **Start a round** for one of your team's sprints (when the Calendar is on)
+  or under any name. A team has one round open at a time.
+- **Answer**: score each statement from 1 (not at all) to 5 (completely). You
+  can change your answer until the round is closed. Answers are anonymous:
+  while a round is open the team sees only how many answered, and once it is
+  closed only the averages (and only when at least 3 people answered). An
+  admin's backup of the team data does contain each person's answers.
+- **Close** the round when everyone has answered (whoever started it, the
+  team's PM or an admin can).
+- **Trend**: closed rounds show as a chart, for all questions or one, or as a
+  table of each question's average per round.
+- **Questions**: the team's PM (or an admin) changes them with *Questions*;
+  the change applies from the next round.
+
+## Ideas
+
+*Ideas* in the sidebar (signed in, when an admin has the module on in
+Settings) collects the team's ideas.
+
+- **Add one** with a title, a description and who asked for it (you, unless
+  you name someone). It's for your team, or for anyone signed in.
+- **Vote** with the arrow; the list shows the most votes first. Click again to
+  take your vote back.
+- **Status**: who added it, the team's PM or an admin sets it to *New*,
+  *Considering*, *Planned* or *Declined*. The buttons above the list filter by
+  status.
+- **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
+  feature or a feature under an objective, with the idea in its notes. The
+  idea turns *Planned* and its button opens the new item.

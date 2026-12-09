@@ -2,13 +2,14 @@
 // test/golden.test.ts runs the classic core.js beside this module and asserts both give the same results.
 import type { CheckItem, Decision, DecStatus, Item, ItemType, Repeat, Level, Link, LinkType, Nudge, Plan, Raid, RaidStatus, RaidType, Release, Roam } from './types';
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
-import type { GridView, GVFilt } from './types';
+import type { GridView, GVFilt, TlLanes } from './types';
 import { PAL } from '../styles/palette';
 import { isoDay, MON, today, ymdNum } from '../../../shared/dates';
 import { xrefOf } from '../../../shared/xref';
 import { CF, normCustom, normFields } from './fields';
 import { MAX_SP } from '../../../shared/plan';
 import { normBoard } from './board';
+import { normScore } from './score';
 import { normLabels } from './labels';
 import { DEF_ST, normStatuses, tidySt } from './statuses';
 import { okHrs, roundHrs, TIME_KEYS } from './time';
@@ -267,7 +268,7 @@ export function norm(s: any): Plan | null {
  for (const i of items) if ((i.type === 'ms' || i.type === 'ext') && i.parent && ty[i.parent] !== 'obj' && ty[i.parent] !== 'feat') { i.parent = null; delete i.after }
  const releases: Release[] = Array.isArray(s.releases) ? s.releases.filter((r: any) => r && r.id).map((r: any) => ({ id: String(r.id), name: String(r.name ?? ''), target: String(r.target ?? ''), status: RST[r.status] ? r.status : 'planned', notes: String(r.notes ?? ''), due: okd(r.due), gate: +r.gate > 0 ? Math.floor(+r.gate) : null })) : [];
  for (const r of releases) r.id = sid(r.id);
- const cal = { asof: okd((s.cal || {}).asof) }, t = s.tl || {}, tl = { open: !!t.open, zoom: ZO[t.zoom] ? t.zoom : 'weeks', only: t.only !== false };
+ const cal = { asof: okd((s.cal || {}).asof) }, t = s.tl || {}, tl = { open: !!t.open, zoom: ZO[t.zoom] ? t.zoom : 'weeks', only: t.only !== false, ...(t.lanes === 'owner' || t.lanes === 'team' ? { lanes: t.lanes as TlLanes } : {}) };
  const stepW: Record<string, number> = {}; if (s.stepW && typeof s.stepW === 'object') for (const [k, v] of Object.entries(s.stepW)) { const n = Math.round(+(v as number)); if (/^[1-9]\d*$/.test(k) && Number.isFinite(n) && n > 0) stepW[k] = n }
  const tw = Math.round(+s.taskW), taskW = Number.isFinite(tw) && tw > 0 ? Math.min(TWMAX, Math.max(TWMIN, tw)) : null;
  const prio = [...new Set<string>((Array.isArray(s.prio) ? s.prio : []).map(sid))].filter(id => ty[id] === 'task');
@@ -278,7 +279,7 @@ export function norm(s: any): Plan | null {
  // Custom statuses (#389): ids renamed as items' are; a task's st only when it names one of its category.
  const statuses = normStatuses(s.statuses, sid), SL = statuses ?? DEF_ST;
  for (const i of items) if (i.st !== undefined) { i.st = sid(i.st); tidySt(SL, i) }
- const fields = normFields(s.fields, sid), fid = (v: unknown) => v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [sid(k), x])) : undefined;
+ const fields = normFields(s.fields, sid), score = normScore(s.score, fields, sid), fid = (v: unknown) => v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [sid(k), x])) : undefined;
  for (const i of items) {
    const c = i.custom && normCustom(fid(i.custom), fields); if (c) i.custom = c; else delete i.custom;
    // Hashes of the last pull's values (#360), for fields the plan still has.
@@ -288,5 +289,5 @@ export function norm(s: any): Plan | null {
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];
  const sync: Plan['sync'] = sy && sf.length ? { ...sy, fields: Object.fromEntries(sf) } : sy;
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(statuses ? { statuses } : {}) };
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(statuses ? { statuses } : {}), ...(score ? { score } : {}) };
 }

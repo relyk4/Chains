@@ -2,18 +2,15 @@
 // team or one: cumulative flow by status, cycle time (In progress to Done) or lead time (created to Done) per finished
 // task with its percentiles, and throughput per week. Computed from the change log (model/flow.ts) and drawn in plain
 // SVG (no chart library, AGENTS.md rule 1).
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput, type FlowCounts, type FlowTask } from '../model/flow';
-import type { LogRow } from '../model/history';
-import type { Item } from '../model/types';
 import { niceStep } from '../model/velocity';
-import { historySince } from '../state/burndown';
+import { usePlanHistory } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
-import { toast } from '../state/store';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
@@ -29,20 +26,6 @@ export function Metrics() {
   return <div id="metv" className="metv" hidden={!on} role="tabpanel" aria-labelledby="tab-metrics">{on ? <Body /> : null}</div>;
 }
 
-/** The whole change log of the open plan, loaded again whenever it is saved; null while it loads. */
-function useLog(): { rows: LogRow[]; base: Item[] } | null {
-  const plan = useStore(s => s.cur?.id), rev = useStore(s => s.cur?.rev);
-  const [got, setGot] = useState<{ key: string; rows: LogRow[]; base: Item[] } | null>(null), key = `${plan ?? ''}:${rev ?? 0}`;
-  useEffect(() => {
-    if (!plan) return;
-    let live = true;
-    historySince(plan, 0).then(r => { if (live) setGot({ key, ...r }) })
-      .catch((e: Error) => { if (live) toast('Couldn\'t load the plan\'s history for Metrics: ' + e.message) });
-    return () => { live = false };
-  }, [plan, key]);
-  return got?.key.startsWith(`${plan ?? ''}:`) ? got : null;
-}
-
 /** The range's first and last day: the last `weeks` weeks to `day`, or from one sprint's start to another's end (no
  * later than `day`). */
 function rangeOf(r: number | [{ start: string } | undefined, { end: string } | undefined], day: string): [string, string] {
@@ -52,7 +35,7 @@ function rangeOf(r: number | [{ start: string } | undefined, { end: string } | u
 }
 
 function Body() {
-  const { S } = usePlan(), log = useLog(), cal = calNames.use(), day = today();
+  const { S } = usePlan(), log = usePlanHistory(0, 'Metrics'), cal = calNames.use(), day = today();
   const [range, setRange] = useState<string>('12'), [team, setTeam] = useState(ALL), [time, setTime] = useState<Time>('cycle');
   const names = (cal?.sprints ?? []).filter(n => (cal?.spans[n]?.start ?? '\uffff') <= day);
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
