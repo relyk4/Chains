@@ -33,6 +33,7 @@ import { ItemComments } from './ItemComments';
 import { useCommentCount } from '../state/comments';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
+import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -81,6 +82,19 @@ export function setSp(id: string, text: string) {
 }
 export function SpField({ it, id }: { it: Item; id: string }) {
   return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
+}
+/** Writes one of a task's hours (#401) from typed text; blank unsets it. false when the text isn't hours in range. */
+export function setHrs(id: string, k: TimeKey, text: string) {
+  const n = parseHrs(text);
+  if (n === null) { toast(`${TIME_LBL[k]} is a number of hours from 0 to ${MAX_HRS}, or blank for none.`); return false }
+  if ((n === '' ? undefined : n) === itm(store.get().plan.S, id)?.[k]) return true;
+  mutate(S => { const it = itm(S, id)!; if (n === '') delete it[k]; else it[k] = n });
+  return true;
+}
+function TimeFields({ it }: { it: Item }) {
+  const l = leftOf(it);
+  return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5}
+    value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => setHrs(it.id, k, v)} /></label>)}</div>;
 }
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
@@ -245,6 +259,9 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
     </EdBox>);
     side.push(<EdBox key="step" k="step" title="Step and dates" say={['step ' + s, it.startedOn && 'started ' + fd(dn(it.startedOn)!), it.doneOn && 'done ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}>
       <MoveRow C={C} it={it} /><div className="two">{date('startedOn', 'Started')}{date('doneOn', 'Done')}</div><p className="hint">Filled in when the status changes.</p></EdBox>);
+    const lf = leftOf(it);
+    side.push(<EdBox key="time" k="time" title="Time" say={[it.est !== undefined && hrs(it.est) + ' estimated', it.logged !== undefined && hrs(it.logged) + ' logged', lf !== undefined && hrs(lf) + ' remaining'].filter(Boolean).join(', ')}>
+      <TimeFields it={it} /><p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p></EdBox>);
   return [body, side];
 }
 function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
@@ -283,7 +300,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     const over = ts.filter(t => t.rel).length, pc = palNow(it.color);
     const body = <>
       <div className="two">{owner}<label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label></div>{over ? <p className="hint">{`${over} ${over === 1 ? 'task sets' : 'tasks set'} its own release.`}</p> : null}
-      <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '')}</div>
+      <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '', (s => s ? [<br />, `Time: ${s}.`] : null)(sumTxt(timeSum(ts))))}</div>
       <div className="btns"><button className="btn sm" data-act="add-task" onClick={() => addItem('task', id)}><Ico n="plus" />Add task</button></div>
       <DepBlock C={C} it={it} title="Feature depends on" say="Every task in it waits on these." />
     </>;

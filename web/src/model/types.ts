@@ -46,6 +46,9 @@ export interface Item {
   repeatDay?: number;
   /** A checklist (#400): steps inside the item, never plan rows; they don't affect scheduling. Absent when empty. */
   check?: CheckItem[];
+  /** Time tracking (#401), tasks only, in hours: original estimate, logged so far, and remaining when set by hand
+   * (absent: the estimate less what's logged). Each absent when unset. */
+  est?: number; logged?: number; left?: number;
 }
 export interface CheckItem { id: string; t: string; done?: true }
 export type Repeat = 'week' | '2weeks' | 'month' | 'sprint';

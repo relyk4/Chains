@@ -42,6 +42,12 @@ Jira. The [README](../README.md) has the short tour.
   it done in this page makes a copy: one already done in a loaded, imported or
   restored plan, or done by another tab or a sync, doesn't. The copy carries
   the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Time tracking**: a task's editor has a *Time* section for its original
+  estimate, the hours logged and the hours remaining. Left blank, remaining is
+  the estimate less what's logged; a done task has none left. The Grid has
+  *Estimate*, *Logged* and *Remaining* columns (typed into for tasks; features
+  and objectives show their tasks' totals), and a feature's and a release's
+  editor sum their tasks' time.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
