@@ -51,7 +51,7 @@ is no identity, so access control is off and every plan is open.
 | DELETE | `/api/plans/{id}` | Delete an archived plan for good |
 | GET | `/api/plans/{id}/access` | Who can open the plan (#375): `{restricted, creator: {id, name} or null, grants, my_access, can_change}`, each grant `{person, name, level}` or `{team, name, level}`, `level` `view`, `edit` or `manage` |
 | PUT | `/api/plans/{id}/access` | Change it: `{restricted: false}` opens it to everyone; `{restricted: true, grants: [{person or team: id, level}]}` (at most 200) restricts it. On a restricted plan only its managers may; on an open one an admin, its creator or the PM of its team. Whoever restricts a plan and wouldn't manage it otherwise is added with `manage`. Logged in the change log as *Access*. 200 with the GET reply; 400 *Plan access needs a sign-in proxy (--trust-user-header)*, *restricted must be true or false*, *grants must be a list*, *Each grant needs a level: view, edit or manage*, *Each grant names one person or one team*, *A grant's person or team must be an id*, *Each person or team can be granted once* or *You can't take away your own manage access*; 403 *Only the plan's managers can change who has access*; 404 *Person not found* or *Team not found* |
-| GET | `/api/plans/{id}/versions` | Version list |
+| GET | `/api/plans/{id}/versions?limit=&before_ts=` | Version list, newest first (`limit` default 200, at most 2000); `before_ts` (#378, epoch seconds) keeps only versions saved before then, 400 `before_ts must be a number` |
 | POST | `/api/plans/{id}/versions` | Named version `{note, base_rev}`; 409 if `base_rev` is given and stale |
 | GET | `/api/plans/{id}/versions/{vid}` | One version's data |
 | POST | `/api/plans/{id}/restore` | Restore `{version_id}` |

@@ -23,19 +23,18 @@ const rows = [
 const base = [task('a', { sprint: 'S1', sp: 2, status: 'doing' }), task('d', { sprint: 'S1', sp: 1 })];
 
 describe('burndown', () => {
-  test('replays the change log day by day, marking scope added after the start', () => {
+  test('replays the change log day by day, marking scope added after the first day', () => {
     const b = burndown(S1, items, rows, '2027-03-03', 'sp', base, utc);
     expect(b.days).toEqual(['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05']);
-    // The first morning: A (3 SP, in progress) and D (deleted later, from the baseline); B joins on day one, C is
-    // created on day two as A gets done, D is deleted on day three.
+    // Day one is planning: B joins then, so the baseline at its end is A (3 SP, in progress), B and D (deleted later,
+    // from the baseline version). C is created on day two as A gets done; D is deleted on day three.
     expect(b.points).toEqual([
-      { day: '2027-03-01', scope: 4, done: 0, remaining: 4 },
       { day: '2027-03-01', scope: 9, done: 0, remaining: 9 },
       { day: '2027-03-02', scope: 11, done: 3, remaining: 8 },
       { day: '2027-03-03', scope: 10, done: 3, remaining: 7 },
     ]);
-    expect(b.added).toEqual([{ id: 'b', name: 'B', day: '2027-03-01', sp: 5 }, { id: 'c', name: 'C', day: '2027-03-02', sp: 2 }]);
-    expect(idealLine(b).map(v => Math.round(v * 10) / 10)).toEqual([3.2, 2.4, 1.6, 0.8, 0]);
+    expect(b.added).toEqual([{ id: 'c', name: 'C', day: '2027-03-02', sp: 2 }]);
+    expect(idealLine(b)).toEqual([9, 6.75, 4.5, 2.25, 0]);
   });
 
   test('counts tasks instead of SP, skips weekends and waits for the sprint to start', () => {
