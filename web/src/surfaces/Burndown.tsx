@@ -2,7 +2,7 @@
 // plan's tasks in the sprint, day by day from the change log (model/burndown.ts), drawn in plain SVG (no chart library,
 // AGENTS.md rule 1). Burndown: what's left against the ideal line; burnup: the scope and what's done. Scope added after
 // the sprint started is marked on the day it joined.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { burndown, idealLine, localStart, type Burn, type BurnUnit } from '../model/burndown';
 import type { LogRow } from '../model/history';
 import type { Item } from '../model/types';
@@ -12,6 +12,7 @@ import { historySince } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { toast } from '../state/store';
 import { Segmented } from '../ui/controls';
+import { useChartWidth } from '../ui/chartWidth';
 
 export type BurnMode = 'down' | 'up';
 const W = 640, H = 200, LEFT = 36, BOTTOM = 28, TOP = 8, RIGHT = 8;
@@ -69,14 +70,7 @@ export function BurnView({ b, mode }: { b: Burn; mode: BurnMode }) {
 }
 
 function BurnChart({ b, mode }: { b: Burn; mode: BurnMode }) {
-  const fig = useRef<HTMLElement>(null), [w, setW] = useState(W);
-  useLayoutEffect(() => {
-    const el = fig.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(Math.max(LEFT * 8, Math.floor(el.clientWidth))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [fig, w] = useChartWidth(W, LEFT * 8);
   const n = b.days.length, max = Math.max(1, ...b.points.map(p => p.scope)), step = niceStep(max), top = Math.ceil(max / step) * step;
   const x = (k: number) => LEFT + (w - LEFT - RIGHT) * k / n, y = (v: number) => TOP + (H - TOP - BOTTOM) * (1 - v / top);
   const line = (vs: number[]) => vs.map((v, k) => `${k ? 'L' : 'M'}${x(k)},${y(v)}`).join('');

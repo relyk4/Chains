@@ -520,6 +520,12 @@ those semantics.
   loads the versions at the sprint's start and end; `sprintReport()` compares
   them with `comparePlans()`; `completeSprint()` runs inside `mutate()`. The
   sprint's optional `goal` is a column on `sprints`, like `label`.
+- **Flow metrics** (#383, decision 130; `web/src/model/flow.ts`,
+  `surfaces/Metrics.tsx`): the Metrics view loads the whole change log with
+  `historySince(plan, 0)`; `cumulativeFlow()` replays it per day through
+  `statesAt()`, `flowTasks()` reads each done task's Created, first In
+  progress and last Done rows, and `throughput()` buckets finishes by week.
+  The charts share `useChartWidth()` (`ui/chartWidth.ts`) with the burndown.
 - **PIs and the Team tab's plan** (#227, decision 90; `server/pis.ts`,
   `model/plan.ts`, `state/plan.ts`, `surfaces/Plan.tsx`): `pis(id, team_id,
   name, ext_id, ip_sprint_id, created, updated, rev)` and a nullable `sprints.pi_id`. A PI's

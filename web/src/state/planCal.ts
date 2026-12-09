@@ -9,8 +9,9 @@ import { store, toast } from './store';
 import { moduleOn, people } from './team';
 
 /** The team's PI and sprint names, in date order; titles: a sprint's name with its label (#359), shown in pickers; now:
- * the sprint running today, which the Board opens on (#374), null between sprints. */
-export interface CalNames { team: number; pis: string[]; sprints: string[]; titles: Record<string, string>; now: string | null }
+ * the sprint running today, which the Board opens on (#374), null between sprints; spans: each sprint's first and last day, for
+ * the Metrics range (#383). */
+export interface CalNames { team: number; pis: string[]; sprints: string[]; titles: Record<string, string>; now: string | null; spans: Record<string, { start: string; end: string }> }
 export const calNames = cell<CalNames | null>(null);
 
 interface List { sprints: { name: string; label: string | null; start: string; end: string }[]; pis: { name: string; start: string | null }[] }
@@ -27,7 +28,7 @@ async function load(team: number | null) {
   try {
     const l = await api<List>('GET', '/api/sprints?team=' + team);
     const day = today();
-    if (n === asked) calNames.set({ team, pis: [...l.pis].sort(byStart).map(p => p.name), sprints: [...l.sprints].sort(byStart).map(s => s.name), titles: Object.fromEntries(l.sprints.map(s => [s.name, sprintTitle(s)])), now: l.sprints.find(s => s.start <= day && day <= s.end)?.name ?? null });
+    if (n === asked) calNames.set({ team, pis: [...l.pis].sort(byStart).map(p => p.name), sprints: [...l.sprints].sort(byStart).map(s => s.name), titles: Object.fromEntries(l.sprints.map(s => [s.name, sprintTitle(s)])), now: l.sprints.find(s => s.start <= day && day <= s.end)?.name ?? null, spans: Object.fromEntries(l.sprints.map(s => [s.name, { start: s.start, end: s.end }])) });
   } catch (e) {
     if (n !== asked) return;
     // Not allowed to see that team's Calendar: the fields stay free text, as without a team. Anything else says so

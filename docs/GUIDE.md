@@ -135,6 +135,24 @@ Objectives, features, milestones and external items aren't cards.
   with the plan for everyone, like the open view, without a new version.
 - Under 900px the columns scroll sideways, and each one names its column.
 
+## Metrics
+
+*Metrics*, the sixth view tab (or G then I), shows how work has flowed through
+the plan's tasks. It's worked out from the plan's History, so it covers what
+happened since History began.
+
+- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team** narrows it to the tasks of
+  one team, using each task's *Team* field.
+- **Cumulative flow** shows how many tasks were in each status at the end of
+  each day.
+- **Cycle time** shows a dot for each task finished in the range, with how
+  many days it took from first *In progress* to *Done*. **Lead time** counts
+  from when the task was created instead. Dashed lines mark the 50th, 85th
+  and 95th percentiles. A task that skipped *In progress*, or that existed
+  before History began, has no dot.
+- **Throughput** shows how many tasks were finished each week.
+
 ## Custom fields
 
 A plan can add its own fields to every item, such as *Acceptance criteria* or

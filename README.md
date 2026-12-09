@@ -50,6 +50,8 @@ A plan has five views of the same data. Switch between them at the top.
 - **Releases**: what ships in each release, and whether it is on track.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole
   plan; drag a card to change its status.
+- **Metrics**: cumulative flow, cycle and lead time, and throughput per week,
+  worked out from the plan's history.
 
 When your team signs in (see [Signing in and teams](#signing-in-and-teams)),
 these appear too:

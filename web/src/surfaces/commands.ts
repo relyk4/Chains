@@ -102,6 +102,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-gantt', name: 'Go to Gantt', icon: 'gantt', key: KEY.gantt, on: hasPlan, run: () => goView('gantt') },
   { id: 'go-rel', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
   { id: 'go-board', name: 'Go to Board', icon: 'board', key: KEY.board, on: hasPlan, run: () => goView('board') },
+  { id: 'go-metrics', name: 'Go to Metrics', icon: 'chart', key: KEY.metrics, on: hasPlan, run: () => goView('metrics') },
   { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
   { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
