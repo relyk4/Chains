@@ -2,6 +2,7 @@
 import type { BoardCfg } from './board';
 import type { ScoreCfg } from './score';
 import type { Xref } from '../../../shared/xref';
+import type { Rule } from './rules';
 import type { PStatus } from './statuses';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
@@ -101,6 +102,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** Automation rules (#414), run in the page after each edit; absent: none. */
+  rules?: Rule[];
   /** The task statuses (#389), each in a fixed category; absent: the four defaults (statuses.ts DEF_ST). */
   statuses?: PStatus[];
   /** Saved filters shared with everyone who opens the plan (#387); absent: none. Private ones are in the browser. */

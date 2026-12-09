@@ -40,6 +40,7 @@ web/
       labels.ts         labels on items (#382): stored shape, colour by name, matching
       statuses.ts       a plan's own task statuses (#389), each in a fixed category; a task's status within its category
       query.ts          the query language on the open plan (#387): an item's searchable fields, a query as a filter, saved filters
+      rules.ts          automation rules (#414): stored shape, triggers on what an edit changed, their actions
       score.ts          prioritisation scores: the plan's model (RICE, WSJF, weighted), a task's score, Rank by score (#388)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
@@ -62,6 +63,7 @@ web/
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)
+      rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
     ui/                 Dialog (the modal shell), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return)

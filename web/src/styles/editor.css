@@ -75,3 +75,8 @@
 .ckl li.done input{color:var(--mute);text-decoration:line-through}
 .ckl-add{display:flex;gap:var(--s2)}
 .ckl-add input{flex:1;min-width:0}
+/* Automation rules (#414): one wrapping row per rule. */
+.rules{display:flex;flex-direction:column;gap:var(--s3);margin:0 0 var(--s3);padding:0;list-style:none}
+.rule-row{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:var(--s2);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
+.rule-w{color:var(--mute);text-align:right}
+.rule-lk{grid-column:1/-1;margin:0}
