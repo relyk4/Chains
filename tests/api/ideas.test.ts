@@ -37,6 +37,14 @@ describe("IdeasTest", () => {
       expect(await call(SAM, "PATCH", `/api/ideas/${iid}`, { status: "declined" })).toEqual([403, { error: "Only who added the idea, the team's PM or an admin can change it" }]);
       expect((await call(PAT, "PATCH", `/api/ideas/${iid}`, { status: "maybe" }))[0]).toBe(400);
       expect((await as(PAT, "PATCH", `/api/ideas/${iid}`, { status: "considering" })).status).toBe("considering");
+      // now/next/later and value/effort (#422): unsorted and unscored until set; null clears
+      expect((await as(SAM, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === iid)).toMatchObject({ horizon: null, value: null, effort: null });
+      for (const [body, msg] of [[{ horizon: "soon" }, "horizon must be now, next, later or null"], [{ value: 6 }, "value must be a whole number from 1 to 5, or null"],
+        [{ effort: 2.5 }, "effort must be a whole number from 1 to 5, or null"]] as [Json, string][])
+        expect(await call(PAT, "PATCH", `/api/ideas/${iid}`, body)).toEqual([400, { error: msg }]);
+      expect(await call(SAM, "PATCH", `/api/ideas/${iid}`, { horizon: "now" })).toEqual([403, { error: "Only who added the idea, the team's PM or an admin can change it" }]);
+      expect(await as(PAT, "PATCH", `/api/ideas/${iid}`, { horizon: "next", value: 5, effort: 2 })).toMatchObject({ horizon: "next", value: 5, effort: 2 });
+      expect(await as(PAT, "PATCH", `/api/ideas/${iid}`, { effort: null })).toMatchObject({ horizon: "next", value: 5, effort: null });
     },
 
     async test_4_promote_into_a_plan_you_can_edit() {
@@ -79,6 +87,18 @@ describe("IdeasTest", () => {
       expect(await call(MO, "POST", url, { plan: b, type: "task", parent: "f1" })).toEqual([409, { error: "That plan is archived" }]);
       const c = (await as(MO, "POST", "/api/plans", { name: "Again", data: plan() })).id;
       expect((await as(MO, "POST", url, { plan: c, type: "task", parent: "f1" })).promoted.plan).toBe(c);
+    },
+    async test_7_an_optional_rice_or_wsjf_score() {
+      const i = await as(MO, "POST", "/api/ideas", { title: "Scored" }), url = `/api/ideas/${i.id}`;
+      expect(i.score).toBe(null);
+      expect((await call(MO, "PATCH", url, { score: { model: "moscow" } }))[0]).toBe(400);
+      expect((await call(MO, "PATCH", url, { score: { model: "rice", v: { reach: -1 } } }))[0]).toBe(400);
+      expect(await call(SAM, "PATCH", url, { score: null })).toEqual([403, { error: "Only who added the idea, the team's PM or an admin can change it" }]);
+      // A factor unset: no value yet; all set: reach × impact × confidence % ÷ effort.
+      expect((await as(MO, "PATCH", url, { score: { model: "rice", v: { reach: 100, impact: 2 } } })).score).toEqual({ model: "rice", v: { reach: 100, impact: 2 }, value: null });
+      expect((await as(MO, "PATCH", url, { score: { model: "rice", v: { reach: 100, impact: 2, confidence: 50, effort: 4 } } })).score.value).toBe(25);
+      expect((await as(MO, "PATCH", url, { score: { model: "wsjf", v: { value: 8, time: 5, risk: 2, size: 3 } } })).score.value).toBe(5);
+      expect((await as(MO, "PATCH", url, { score: null })).score).toBe(null);
     },
   }, test);
 });
