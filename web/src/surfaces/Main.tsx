@@ -9,6 +9,7 @@ import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
 import { useGridView } from '../state/gridViews';
 import { FieldsHost } from './CustomFields';
+import { StatusesHost } from './Statuses';
 import { Releases } from './Releases';
 import { Board } from './Board';
 import { tl } from './Timeline';
@@ -276,5 +277,6 @@ export function Main() {
       </div>
     </div>
     <FieldsHost S={S} />
+    <StatusesHost S={S} />
   </main>;
 }

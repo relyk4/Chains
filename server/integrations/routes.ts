@@ -182,9 +182,9 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
     if (!old) throw new BadValue(`${keyOf(it) || "That item"} is not an issue this plan's last sync returned`);
     if (!prov.key_ok(cfg, old.key as string)) throw new BadValue(`${str(old.key)} is outside the projects an admin allows now`);
     const ch: Dict = {};
-    for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k)) ch[k] = v;
+    for (const [k, v] of Object.entries(chIn)) if (["status", "status_name", "assignee", "due", "blocks"].includes(k)) ch[k] = v;
     ch.key = old.key;
-    for (const k of ["status", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
+    for (const k of ["status", "status_name", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
     if (Object.hasOwn(chIn, "custom")) {
       // Mapped fields (#360), by plan field name: only those an admin lets plans write back.
       const cu = chIn.custom, writable = new Set(fieldMapOf(cfg).filter(m => m.write).map(m => m.name));
@@ -225,7 +225,7 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
           log.push([it, `Sent to ${prov.label}: ${name}`, s(get(or(get(old, "custom"), {}), name, "")), s(get(ch.custom, name, ""))]);
           continue;
         }
-        const nw: JsonVal = f !== "blocks" ? (f === "status" ? lookup(STATUS, ch[f], ch[f]) : get(ch, f)) : "blocks " + field.slice(field.indexOf(" ") + 1);
+        const nw: JsonVal = f !== "blocks" ? (f === "status" ? (truthy(ch.status_name) ? ch.status_name : lookup(STATUS, ch[f], ch[f])) : get(ch, f)) : "blocks " + field.slice(field.indexOf(" ") + 1);
         log.push([it, `Sent to ${prov.label}: ${capitalize(f)}`, f !== "blocks" ? s(get(old, WAS[f]!, "")) : "", s(nw)]);
       }
     }

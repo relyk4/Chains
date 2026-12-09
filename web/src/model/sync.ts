@@ -1,5 +1,6 @@
 // A plan's live sync (sync.js): a server pull turned into Jira-CSV rows, run through the import's matcher, then the
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
+import { stOf } from './statuses';
 import { hasPs, nid, okUrl, tkUrl } from './core';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
 import { shortHash } from '../../../shared/hash';
@@ -100,7 +101,8 @@ export function syncGone(P: Plan, st: { records: SyncRec[] }) {
 }
 
 const SYST: Record<string, string> = { todo: 'Not started', doing: 'In progress', done: 'Done' };
-export interface Change { item_id: string; key: string; status?: string; assignee?: string; due?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
+/** status_name (#389): the plan's own status name, which Jira moves to when it has a status of that name. */
+export interface Change { item_id: string; key: string; status?: string; status_name?: string; assignee?: string; due?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
 /** What Send changes would write: status (not Blocked), owner, due, Blocks links and writable mapped fields per keyed
  * task; keyless tasks to create. */
 export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[] }, canCreate: boolean) {
@@ -110,7 +112,9 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
     if (it.type !== 'task') continue; const k = String(it.key || '').trim();
     if (!k) { if (canCreate) { make.push({ item_id: it.id }); say.push(`New issue: ${it.name || 'Untitled'}`) } continue }
     const r = by.get(k.toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [];
-    if (SYST[it.status] && it.status !== r.status_category) { c.status = it.status; w.push('status ' + SYST[it.status]) }
+    // With its own statuses (#389) a plan also sends a change of status within a category, by name.
+    const ps = S.statuses ? stOf(S.statuses, it) : null, renamed = !!ps && !!r.status && ps.name.toLowerCase() !== r.status.toLowerCase();
+    if (SYST[it.status] && (it.status !== r.status_category || renamed)) { c.status = it.status; if (ps) c.status_name = ps.name; w.push('status ' + (ps?.name ?? SYST[it.status])) }
     if ((it.owner || '') !== (r.assignee || '')) { c.assignee = it.owner; w.push('assignee ' + (it.owner || 'none')) }
     if ((it.due || '') !== (r.due || '')) { c.due = it.due; w.push('due ' + (it.due || 'none')) }
     const has = new Set((r.blocks || []).map(b => b.toLowerCase())), bl = S.items.filter(t => t.type === 'task' && String(t.key || '').trim() && t.deps.some(l => l.id === it.id)).map(t => t.key.trim()).filter(b => !has.has(b.toLowerCase()));

@@ -35,6 +35,8 @@ web/
       poker.ts          scrum poker's decks and what a reveal shows (#157)
       search.ts         the open plan's side of search and its ranking (#242)
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
+      labels.ts         labels on items (#382): stored shape, colour by name, matching
+      statuses.ts       a plan's own task statuses (#389), each in a fixed category; a task's status within its category
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView

@@ -18,6 +18,7 @@ import { inFlow } from '../ui/menus';
 import { EditOnly, DateIn } from './edparts';
 import { edBack } from './Editor';
 import { F, itm, OwnerF, relName, relOpts, setStatus, SpField } from './ItemEditor';
+import { statuses, stOf } from '../model/statuses';
 import { bestSide, GAP, inView, PAD, type Side } from './qePlace';
 
 /** Narrower than this, a click opens the drawer: it already fills the screen there. */
@@ -119,7 +120,7 @@ function QuickFields({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   return <>
     <label className="field">Name<F it={it} f="name" id="q-name" /></label>
     {it.type === 'task' ? <>
-      <div className="two">{status('Status', [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']])}{owner}</div>
+      <div className="two">{status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id)}{owner}</div>
       <div className="two">{date('startBy', 'Start by')}{date('due', 'Due')}</div>
       <div className="two"><label className="field">Release<Select id="q-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label><SpField it={it} id="q-sp" /></div>
       <p className="hint">{`Step ${C.step[id]} of ${C.N}`}</p>

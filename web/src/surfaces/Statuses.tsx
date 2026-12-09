@@ -1,0 +1,75 @@
+// Custom statuses (#389): the dialog that renames, adds, orders and removes the plan's task statuses, each in a fixed
+// category. Saved in one mutate(), so Undo, versions and History see it; a task whose status is removed takes the
+// first status of its category.
+import { useState } from 'react';
+import { nid } from '../model/core';
+import { DEF_ST, MAX_ST, normStatuses, ST_CATS, ST_NAME, statuses, tidySt, type PStatus, type StCat } from '../model/statuses';
+import type { Plan } from '../model/types';
+import { cell } from '../state/cell';
+import { mutate } from '../state/store';
+import { IconButton } from '../ui/controls';
+import { DialogShell } from '../ui/Dialog';
+import { Select } from '../ui/fields';
+import { Ico } from '../ui/Icon';
+
+const open = cell(false);
+export const openStatuses = () => open.set(true);
+
+interface Row extends PStatus { fresh?: boolean }
+
+function save(rows: readonly PStatus[]) {
+  mutate(S => {
+    const next = normStatuses(rows, x => String(x));
+    if (next) S.statuses = next; else delete S.statuses;
+    const L = statuses(S);
+    for (const it of S.items) tidySt(L, it);
+  });
+}
+
+function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
+  const was = statuses(S), [rows, setRows] = useState<Row[]>(() => was.map(s => ({ ...s }))), [err, setErr] = useState('');
+  const dirty = JSON.stringify(rows.map(({ id, name, cat }) => ({ id, name, cat }))) !== JSON.stringify(was);
+  const set = (i: number, p: Partial<Row>) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...p } : r));
+  const mv = (i: number, d: -1 | 1) => setRows(rs => { const o = [...rs], [x] = o.splice(i, 1); o.splice(i + d, 0, x!); return o });
+  const used = (id: string) => S.items.filter(it => it.type === 'task' && (it.st ?? was.find(s => s.cat === it.status)?.id) === id).length;
+  const submit = () => {
+    const names = rows.map(r => r.name.replace(/\s+/g, ' ').trim());
+    if (names.some(n => !n)) { setErr('Give every status a name.'); return }
+    const dup = names.find((n, i) => names.findIndex(m => m.toLowerCase() === n.toLowerCase()) !== i);
+    if (dup) { setErr(`Two statuses are named ${dup}.`); return }
+    const miss = ST_CATS.find(([c]) => !rows.some(r => r.cat === c));
+    if (miss) { setErr(`Keep at least one status in ${miss[1]}: every task needs somewhere to go.`); return }
+    save(rows.map((r, i) => ({ id: r.id, name: names[i]!.slice(0, ST_NAME), cat: r.cat })));
+    onClose();
+  };
+  return <DialogShell open onClose={onClose} className="cf-dlg" id="st-dlg" labelledBy="st-h" dismiss="form" dirty={dirty}>
+    <h2 id="st-h">Statuses</h2>
+    <form onSubmit={e => { e.preventDefault(); submit() }}>
+      <p className="hint">The statuses a task can have in this plan, in Board column order. Each belongs to a category, which decides what it means for dates, links and progress. A removed status's tasks take the first status of its category.</p>
+      <ul className="cf-rows">{rows.map((r, i) => <li key={r.id} className="cf-row st-row" data-str={r.id}>
+        <label className="field">Name<input data-stn="" maxLength={ST_NAME} value={r.name} autoFocus={r.fresh} placeholder="e.g. In review" onChange={e => set(i, { name: e.target.value })} /></label>
+        <label className="field">Category<Select data-stc="" value={r.cat} onChange={v => set(i, { cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
+        <span className="st-acts">
+          <IconButton icon="arrow-up" className="sm" label={`Move ${r.name.trim() || 'this status'} up`} disabled={!i} onClick={() => mv(i, -1)} />
+          <IconButton icon="arrow-down" className="sm" label={`Move ${r.name.trim() || 'this status'} down`} disabled={i === rows.length - 1} onClick={() => mv(i, 1)} />
+          <IconButton icon="trash" className="sm" label={`Remove ${r.name.trim() || 'this status'}${used(r.id) ? ` (${used(r.id)} tasks)` : ''}`} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} />
+        </span>
+      </li>)}</ul>
+      <div className="btns">
+        <button type="button" className="btn sm" id="st-add" disabled={rows.length >= MAX_ST} onClick={() => setRows(rs => [...rs, { id: nid(), name: '', cat: 'doing', fresh: true }])}><Ico n="plus" />Add status</button>
+        <button type="button" className="btn sm quiet" id="st-reset" onClick={() => setRows(DEF_ST.map(s => ({ ...s })))}>Use the defaults</button>
+      </div>
+      {err ? <p className="ferr" id="st-err" role="alert">{err}</p> : null}
+      <div className="btns">
+        <span className="grow"></span>
+        <button type="button" className="btn" id="st-cancel" onClick={onClose}>Cancel</button>
+        <button type="submit" className="btn pri" id="st-save">Save</button>
+      </div>
+    </form>
+  </DialogShell>;
+}
+
+/** Mounted once (Main): the statuses dialog, opened from the Board or the Grid's Columns menu. */
+export function StatusesHost({ S }: { S: Plan }) {
+  return open.use() ? <StatusesDialog S={S} onClose={() => open.set(false)} /> : null;
+}

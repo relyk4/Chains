@@ -242,7 +242,9 @@ export const Jira: Provider = {
         const ts = iter(or(og(await call(cfg, "GET", `issue/${k}/transitions`), "transitions"), []));
         const t = ts.filter(t => og(og(get(t, "to"), "statusCategory"), "key") === want);
         if (!t.length) throw new IntError(`No transition from its current status leads to ${str(ch.status)}`);
-        await call(cfg, "POST", `issue/${k}/transitions`, { transition: { id: at(t[0], "id") } });
+        // A plan's own status (#389) goes to the Jira status of its name when one is reachable, else its category's first.
+        const nm = lower(str(or(ch.status_name, ""))), named = nm ? t.find(x => lower(str(og(get(x, "to"), "name"))) === nm) : undefined;
+        await call(cfg, "POST", `issue/${k}/transitions`, { transition: { id: at(named ?? t[0], "id") } });
       });
     }
     if (Object.hasOwn(ch, "assignee")) {

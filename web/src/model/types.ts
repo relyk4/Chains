@@ -1,5 +1,6 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { PStatus } from './statuses';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -16,6 +17,8 @@ export interface Item {
   id: string; type: ItemType; parent: string | null; name: string; owner: string;
   /** todo/doing/done/blocked; for ext pending/committed/atrisk/blocked/delivered. */
   status: string;
+  /** A task's custom status (#389, model/statuses.ts) within its status category; absent: the category's first. */
+  st?: string;
   deps: Link[]; blocker: string; earliest: number | null; gate: number | null; collapsed: boolean; notes: string;
   /** Release id; '-' opts a task out of its feature's release. */
   rel: string;
@@ -79,6 +82,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** The task statuses (#389), each in a fixed category; absent: the four defaults (statuses.ts DEF_ST). */
+  statuses?: PStatus[];
 }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';
@@ -110,6 +115,8 @@ export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'p
 /** A Grid view's filters (#187); each one set narrows the rows, and they combine. */
 export interface GVFilt {
   status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[]; label?: string[];
+  /** The plan's own statuses (#389) by id: tasks in one of them; other items don't match. */
+  st?: string[];
   due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
 }
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */
@@ -151,9 +158,9 @@ export interface Computed {
 
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */
 /** owner: only tasks whose owner is out (#200). owners: only tasks with these owners ('' is no owner); teams: only
- * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). mine, My work (#333): true, the signed-in person's items; text, the
+ * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). sts (#389): only tasks in these of the plan's statuses. mine, My work (#333): true, the signed-in person's items; text, the
  * owner picked without a sign-in. Either way their predecessors show too. */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[] }
+export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[] }
 /** A person from People & teams, for the owner, team and My work filters (#333). */
 export interface WhoP { id: number; name: string; login: string; team_id: number | null }
 /** Everyone People & teams lists, and the signed-in person; null without a sign-in. */

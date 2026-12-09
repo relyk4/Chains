@@ -16,6 +16,7 @@ import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop, Sep } from '../ui/menus';
 import { Arm } from './edparts';
 import { stampStatus } from './ItemEditor';
+import { statuses } from '../model/statuses';
 import { Tip } from '../ui/Tip';
 
 const PICK: Record<string, true> = { task: true, ms: true, ext: true };
@@ -45,11 +46,14 @@ export function mselAll() {
 }
 
 // ------------------------------------------------------------------ the actions, each one plan edit
-export const STATUS: [string, string][] = [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']];
 /** A task status as a milestone's or external's own. */
 const asKind = (it: Item, v: string) => it.type === 'ms' ? (v === 'done' ? 'done' : 'todo') : it.type === 'ext' ? ({ todo: 'pending', doing: 'committed', done: 'delivered', blocked: 'blocked' } as Record<string, string>)[v]! : v;
 const each = (ids: string[], f: (it: Item) => void) => mutate((_, C) => { for (const id of ids) { const it = C.map[id]; if (it) f(it) } });
-export const bulkStatus = (ids: string[], v: string) => each(ids, it => stampStatus(it, asKind(it, v)));
+/** v: one of the plan's statuses (#389) or a category; milestones and externals take its category as their own. */
+export const bulkStatus = (ids: string[], v: string) => mutate((S, C) => {
+  const L = statuses(S), cat = L.find(s => s.id === v)?.cat ?? v;
+  for (const id of ids) { const it = C.map[id]; if (it) stampStatus(it, it.type === 'task' ? v : asKind(it, cat), L) }
+});
 export const setRelAll = (ids: string[], r: string) => each(ids, it => { if (it.type === 'task') it.rel = r });
 function shiftAll(ids: string[], n: number) {
   each(ids, it => { for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
@@ -82,7 +86,7 @@ export function BulkBar() {
   return <div id="bulk" className="bulk" role="toolbar" aria-label="Bulk actions">
     <b className="bulk-n">{`${n} selected`}</b>
     <Menu id="bulk-st" label="Set status" trigger={<button className="btn sm" id="bulk-st-btn">Status<Ico n="chev-down" /></button>}>
-      {STATUS.map(([v, l]) => <MItem key={v} data-st={v} onSelect={() => bulkStatus(ids, v)}>{l}</MItem>)}
+      {statuses(S).map(s => <MItem key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}>{s.name}</MItem>)}
     </Menu>
     <Pop id="bulk-ow" label="Set owner" trigger={<button className="btn sm" id="bulk-ow-btn">Owner<Ico n="chev-down" /></button>}>
       <form className="bulk-f" onSubmit={e => { e.preventDefault(); const o = owner.trim(); each(ids, it => { it.owner = o; delete it.ownerId }) }}>

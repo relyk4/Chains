@@ -5,7 +5,7 @@ type Change = [item_id: unknown, item_type: string, item_name: unknown, field: s
 
 const ITEM_FIELDS: [string, string][] = [
   ["name", "Name"], ["key", "Ticket key"], ["url", "Link override"], ["parent", "Parent"],
-  ["owner", "Owner"], ["team", "Team"], ["status", "Status"],
+  ["owner", "Owner"], ["team", "Team"], ["status", "Status"], ["st", "Plan status"],
   ["startBy", "Start by"], ["due", "Due"], ["startedOn", "Started"],
   ["doneOn", "Done"], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
@@ -61,9 +61,13 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     if (isDict(r)) rels.set(hkey(get(r, "id")), get(r, "name", ""));
   }
 
+  const stName = new Map<unknown, unknown>();
+  for (const x of [old, nw].flatMap(p => { const l = get(p, "statuses", []); return Array.isArray(l) ? l : [] })) if (isDict(x)) stName.set(hkey(get(x, "id")), get(x, "name", ""));
   const show = (field: string, v: unknown): string => {
     if (field === "status") return lookup(STATUS, v, s(v));
     if (field === "parent") return truthy(v) ? (names.has(hkey(v)) ? (names.get(v) as string) : "") : "";
+    // A plan's own status (#389) by its name in the new plan, else the old one; absent is its category's first.
+    if (field === "st") return truthy(v) ? str(stName.get(hkey(v)) ?? v) : "";
     if (field === "labels") return Array.isArray(v) ? v.map(str).join(", ") : "";
     if (field === "rel") return v === "-" ? "None" : truthy(v) ? (rels.has(hkey(v)) ? (rels.get(v) as string) : "") : "";
     return s(v);

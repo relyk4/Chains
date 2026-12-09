@@ -6,7 +6,7 @@ import { dumps, http, removeDir, startServer, stopServer, tempDir, TLS_DIR, type
 
 export const TOKEN = "s3cret-token-never-echoed";
 export const ADM = "adm-test-token-0123";
-const CAT: Record<string, string> = { "To Do": "new", "In Progress": "indeterminate", "Done": "done" };
+const CAT: Record<string, string> = { "To Do": "new", "In Progress": "indeterminate", "In Review": "indeterminate", "Done": "done" };
 
 interface Req { method: string; path: string; headers: Headers; body: Json }
 
@@ -183,7 +183,7 @@ class FakeJira {
       if (!i) return [404, { errorMessages: ["Issue does not exist"] }];
       const sub = p.slice(2).join("/");
       if (sub === "transitions" && p.length === 3 && method === "GET") {
-        return [200, { transitions: Object.keys(CAT).map((s, n) => ({ id: String(n + 11), name: s, to: { statusCategory: { key: CAT[s] } } })) }];
+        return [200, { transitions: Object.keys(CAT).map((s, n) => ({ id: String(n + 11), name: s, to: { name: s, statusCategory: { key: CAT[s] } } })) }];
       }
       if (sub === "transitions" && p.length === 3 && method === "POST") {
         i.status = Object.keys(CAT)[Number(body.transition.id) - 11]!;

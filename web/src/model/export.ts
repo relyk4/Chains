@@ -5,6 +5,7 @@ import { linksText } from './textLinks';
 import { flagT, tasksUnder } from './compute';
 import type { Computed, Item, Plan } from './types';
 import { cfText } from './fields';
+import { statuses, stOf } from './statuses';
 
 type Cell = string | number;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
@@ -33,7 +34,7 @@ export function csv(S: Plan, C: Computed) {
   for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S, C), ...dcols(x), '', '', labs(x), ...cv(x)]);
   for (const it of tree(C)) {
     const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), isT = it.type === 'task';
-    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status]! : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : ['', '', '', '', '']), it.pi || '', it.sprint || '', labs(it), ...cv(it)]);
+    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? stOf(statuses(S), it).name : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : ['', '', '', '', '']), it.pi || '', it.sprint || '', labs(it), ...cv(it)]);
   }
   for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '', '', '', '', ...blank]);
   return csvText(out);
