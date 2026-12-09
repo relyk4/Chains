@@ -22,13 +22,13 @@ import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow } from '../ui/menus';
-import { bulkStatus, chainAll, deleteAll, mselClear, setRelAll, STATUS } from './Bulk';
+import { bulkStatus, chainAll, deleteAll, mselClear, setRelAll } from './Bulk';
+import { statuses, stOf } from '../model/statuses';
 import { openCal } from './Editor';
 import { setStatus } from './ItemEditor';
 import { addLine, lineLink } from './mapDrag';
 import { openItem } from './QuickEdit';
 import { moveCard } from './Board';
-import { BCOL_NAME, BCOLS } from '../model/board';
 
 type Tgt = { k: 'item'; id: string } | { k: 'multi' } | { k: 'line'; id: string; from: string } | { k: 'step'; s: number }
   | { k: 'plan'; id: string } | { k: 'rel'; id: string } | { k: 'map' } | { k: 'ooo'; id: number };
@@ -170,10 +170,10 @@ function RelSub({ ids, feat }: { ids: string[]; feat?: boolean }) {
 
 function ItemMenu({ id }: { id: string }) {
   // The menu stays mounted through its close animation, after Delete has removed the item.
-  const { C } = usePlan(), view = useStore(s => s.v.view), map = view === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), map = view === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
   const leaf = n.type === 'task' || n.type === 'ms' || n.type === 'ext', grp = n.type === 'obj' || n.type === 'feat';
-  const opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : STATUS;
-  const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.status, under = grp ? tasksUnder(C, n).length : 0;
+  const L = statuses(S), opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : L.map(s => [s.id, s.name]);
+  const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.type === 'task' ? stOf(L, n).id : n.status, under = grp ? tasksUnder(C, n).length : 0;
   const fold = grp ? <I data-cm="fold" onSelect={() => editView((_, C) => { C.map[id]!.collapsed = !C.map[id]!.collapsed })}><Ico n={n.collapsed ? 'unfold' : 'fold'} />{n.collapsed ? 'Expand' : 'Collapse'}</I> : null;
   if (!edit) return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
@@ -184,8 +184,8 @@ function ItemMenu({ id }: { id: string }) {
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
     {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit<kbd className="vkb">Enter</kbd></I> : null}
     <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
-    {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{BCOLS.filter(c => c !== n.status).map(c => <I key={c} data-mv={c} onSelect={() => moveCard(id, c)}><Mk c={'dot ' + c} />{BCOL_NAME[c]}</I>)}</Sub>
-      : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + v} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
+    {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{L.filter(s => s.id !== cur).map(s => <I key={s.id} data-mv={s.id} onSelect={() => moveCard(id, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
+      : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + (L.find(s => s.id === v)?.cat ?? v)} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
     <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency<kbd className="vkb">{KEY.link}</kbd></I>
     {raidOn ? <I data-cm="raid" onSelect={() => later(() => addRaid([id]))}><Ico n="alert" />New risk or issue</I> : null}
@@ -232,10 +232,10 @@ function AddSub({ id }: { id: string }) {
 }
 
 function MultiMenu() {
-  const { C } = usePlan(), ids = store.get().v.msel.filter(id => C.map[id]), n = ids.length, bar = (b: string) => later(() => document.getElementById(b)?.click());
+  const { S, C } = usePlan(), ids = store.get().v.msel.filter(id => C.map[id]), n = ids.length, bar = (b: string) => later(() => document.getElementById(b)?.click());
   return <>
     <p className="cm-hd">{`${n} selected`}</p>
-    <Sub id="status" label="Status" icon="status">{STATUS.map(([v, l]) => <I key={v} data-st={v} onSelect={() => bulkStatus(ids, v)}><Mk c={'dot ' + v} />{l}</I>)}</Sub>
+    <Sub id="status" label="Status" icon="status">{statuses(S).map(s => <I key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
     <I data-cm="owner" onSelect={() => bar('bulk-ow-btn')}><Ico n="user" />Set owner…</I>
     <RelSub ids={ids} />
     <I data-cm="dates" onSelect={() => bar('bulk-dt-btn')}><Ico n="calendar" />Shift dates…</I>

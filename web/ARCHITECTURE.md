@@ -24,6 +24,7 @@ web/
       export.ts         exportText, csv, jiraCsv, csvQ, csvText
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)
+      importTools.ts    other tools' CSV exports (Azure DevOps, Trello, Asana, Monday, Shortcut) as column presets (#391)
       importPick.ts     Import's preview: the file's rows as a tree of the items they make, and the tick rules
       sync.ts           Live sync's pull apply and gone list (sync.js syncApply)
       velocity.ts       the velocity section's numbers from sprint totals: last-3 average, the chart's scale
@@ -36,6 +37,9 @@ web/
       search.ts         the open plan's side of search and its ranking (#242)
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
       backlog.ts        the Backlog's ranked list: which tasks, its sprint sections, where a move puts a task (#377)
+      labels.ts         labels on items (#382): stored shape, colour by name, matching
+      statuses.ts       a plan's own task statuses (#389), each in a fixed category; a task's status within its category
+      query.ts          the query language on the open plan (#387): an item's searchable fields, a query as a filter, saved filters
       score.ts          prioritisation scores: the plan's model (RICE, WSJF, weighted), a task's score, Rank by score (#388)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
@@ -54,6 +58,7 @@ web/
       retro.ts          retrospective boards (#329)
       objectives.ts     Objectives and the confidence vote, live; the page's team and period (#331, #357, #370)
       gridViews.ts      which Grid view shows and its unsaved changes (#187)
+      savedFilters.ts   saved filters (#387): this browser's per plan, the plan's shared ones
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)

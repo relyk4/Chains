@@ -19,6 +19,11 @@ Jira. The [README](../README.md) has the short tour.
   has the plan open show at the top, next to Search; hover for their names.
   They update with the page's regular check, every 10 seconds or so, and someone
   drops off about half a minute after closing it.
+- **Field locks** (a restricted plan): under *Only managers can change* in
+  *Access…*, a manager ticks field groups (planned dates, status, owner,
+  release, estimates, PI and sprint, dependencies, or adding, removing and
+  moving items). People who can edit still change everything else; an edit to
+  a locked field is refused with a message, in the page and by the server.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -211,6 +216,75 @@ release. Each cell holds that feature's tasks in that release.
 A task that follows its feature's release keeps doing so when it moves into
 that release; moved anywhere else it names its own.
 
+## Queries and saved filters
+
+The search box and every view's *Filter* share one query language.
+
+- **Words** match names, IDs, keys, owners, teams, labels and notes, in any
+  case. **Filters**: `type:task`, `status:blocked` (or a status's name),
+  `owner:jo`, `label:backend`, `sprint:"Sprint 4"`, `pi:"PI 2"`,
+  `release:R2`, `plan:"Data platform"` (search only), `late`, `at-risk`.
+- **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`,
+  `start>=2027-01-01` (*Start by*), `done<=2027-02-01`, `sp>=5`, and `due:none` for items
+  without one.
+- **AND, OR, NOT** (in capitals) and **parentheses**: `label:backend AND
+  (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
+  by AND.
+- In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
+  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  items that match; objectives and features stay while anything under them
+  shows. A saved Grid view keeps its own query in its *Filter*.
+- **Saved filters:** type a name under the query and *Save*. Tick *Share* to
+  keep it in the plan for everyone who opens it; otherwise it stays in this
+  browser. Click a saved filter to apply it, again to clear it.
+
+## Statuses
+
+A plan starts with four task statuses: *Not started*, *In progress*,
+*Blocked* and *Done*. You can rename them, add your own (such as *In review*
+or *Ready for QA*) and change their order under *Statuses…*, in a Board
+column's ⋯ menu or the Grid's *Columns* menu.
+
+- Each status belongs to one of four categories: *To do*, *In progress*,
+  *Blocked* or *Done*. The category decides what the status means for steps,
+  dates, links, progress and lateness, so *In review* counts as in progress
+  everywhere. Every category keeps at least one status.
+- The Board has a column per status, in the list's order, and WIP limits per
+  status. The editor, the Grid, the right-click menu and bulk *Status* list
+  them, and the colour of a status is its category's.
+- With statuses of your own, the toolbar's *Filter* and the Grid's *Filter*
+  get a *Status* list of them.
+- Reordering statuses moves no task. Changing a status's category moves its
+  tasks with it (an *In review* made *Blocked* blocks them). Removing a status
+  moves its tasks to the first status of its category. *Use the defaults* goes
+  back to the four.
+- Import and live sync with Jira pick the status with the same name as the
+  issue's Jira status, when the plan has one in the matching category. *Send*
+  moves an issue to the Jira status with the task's status name when its
+  workflow allows it.
+- Plans made before this keep the four defaults and store nothing new.
+
+## Labels
+
+Any item can carry **labels**, short free-form tags such as `backend` or
+`needs-design`, under its name in the editor. Type one and press Enter or a
+comma; the box suggests labels the plan already uses. Each label keeps one
+colour from the palette, picked from its name, so it looks the same
+everywhere.
+
+- The Grid has a *Labels* column you can type in (labels separated by
+  commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
+  each one; an item with several labels goes under its first.
+- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+  Board show only the tasks with the labels you tick (*No label* finds the
+  tasks without one).
+- Search takes `label:backend`. The Board shows labels on its cards and has
+  *Label* swimlanes.
+- Import reads a *Labels* column (Jira repeats it once per label). Live sync
+  with Jira keeps them in step with the issue's labels, Jira's winning. The
+  CSV download has a *Labels* column, and the Jira download writes them as
+  Jira labels (spaces become dashes, since Jira labels can't hold one).
+
 ## Board
 
 *Board*, the fifth view tab (or G then B), shows the plan's tasks as cards in
@@ -342,6 +416,17 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors").
+- CSV exports from Azure DevOps, Trello, Asana, Monday and Shortcut are
+  recognised by their columns and mapped for you (the preview says which):
+  - Azure DevOps: Epics become objectives and Features features, placed by
+    *Parent*; *Tags* are labels and the last part of *Iteration Path* the sprint.
+  - Trello: each card is a task, its list its status; label colours are dropped
+    and archived cards are done.
+  - Asana: *Section/Column* is the status, a completed task is done, *Blocked By*
+    links, and a subtask joins its parent's feature.
+  - Monday: *Status*, *Person*, *Tags*, and *Timeline* as start and due.
+  - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
+  A status whose name matches one of the plan's own statuses keeps it.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
   ones saved before it was renamed from Planner.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,

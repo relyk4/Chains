@@ -139,6 +139,11 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
    release's status; .active, .released), .ok. Map chips scale with --z. .alert (summary problems) is styled with the summary. */
 .chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-1);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
 .chip.rel{max-width:7em}
+.labs{display:inline-flex;flex-wrap:wrap;gap:var(--s1);min-width:0;max-width:100%;overflow:hidden}
+.chip.lab{max-width:12em;border-color:var(--lc);color:var(--lc)}
+.labed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.labed .chip.lab{display:inline-flex;align-items:center;gap:var(--s1)}
+.labed input{flex:1;min-width:8em}
 .chip.dir{font-weight:var(--w-bold)}
 .chip.dir.fdn{background:var(--mark);color:var(--bg)}
 .chip.dir.rpre{border-style:dashed}

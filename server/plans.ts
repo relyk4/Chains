@@ -6,6 +6,7 @@ import type { Person } from "./access";
 import { canChangeAccess, planLevel } from "./planaccess";
 import { xrefStrip } from "./xref";
 import { VIEW_KEYS } from "../shared/plan";
+import { normLocks } from "../shared/locks";
 import { clip, diff } from "./diff";
 import { notifySave } from "./inbox";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
@@ -61,7 +62,7 @@ export function rev(v: unknown): number {
   return v;
 }
 
-export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null;
+export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null; locks: string | null;
   scenario_of?: string | null; scenario_rev?: number | null; live_archived?: number }
 
 export function planRow(r: PlanRow, withData = false, me: Person | null = null): Dict {
@@ -74,6 +75,7 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
     p.access = r.access === null ? "open" : "restricted";
     p.my_access = planLevel(me, r);
     p.manage_access = canChangeAccess(me, r);
+    p.locks = normLocks(loads(r.locks ?? "[]"));
   }
   // A scenario (#409): the plan it was forked from and that plan's rev then.
   if (r.scenario_of) { p.scenario_of = r.scenario_of; p.scenario_rev = r.scenario_rev ?? 0 }
@@ -81,12 +83,13 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
   return p;
 }
 
-/** A plan's row. A scenario (#409) takes its access, team and creator from its live plan, here only, so every gate
+/** A plan's row. A scenario (#409) takes its access, team, creator and field locks (#421) from its live plan, here only, so every gate
  * that reads them sees the live plan's; live_archived says whether that plan is archived. */
 export const planById = (con: Database, pid: string) => con.query(`SELECT
   p.id, p.name, p.created, p.updated, p.updated_by, p.rev, p.archived, p.data, p.scenario_of, p.scenario_rev,
   CASE WHEN l.id IS NULL THEN p.access ELSE l.access END AS access, CASE WHEN l.id IS NULL THEN p.team_id ELSE l.team_id END AS team_id,
-  CASE WHEN l.id IS NULL THEN p.creator_id ELSE l.creator_id END AS creator_id, COALESCE(l.archived, 0) AS live_archived
+  CASE WHEN l.id IS NULL THEN p.creator_id ELSE l.creator_id END AS creator_id, CASE WHEN l.id IS NULL THEN p.locks ELSE l.locks END AS locks,
+  COALESCE(l.archived, 0) AS live_archived
   FROM plans p LEFT JOIN plans l ON l.id = p.scenario_of WHERE p.id=?`).get(pid) as PlanRow | null;
 
 const CHANGE_SQL = "INSERT INTO changes(plan_id,rev,ts,user,item_id,item_type,item_name,field,old,new) VALUES(?,?,?,?,?,?,?,?,?,?)";

@@ -1,7 +1,8 @@
 // The open plan's side of search (#242): every item, release, decision and RAID entry with what the shared rule (shared/search.ts) matches,
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
-import { DST, live, KIND, LBL, RAIDS, RAIDT, ROAM, RST, raidLate, tkKey } from './core';
+import { DST, live, LBL, RAIDS, RAIDT, ROAM, RST, raidLate } from './core';
+import { fieldsOf } from './query';
 import { linksText } from './textLinks';
 import { rowsVisible, tasksUnder, tlDates } from './compute';
 import { DEFAULT_ID } from './gridCols';
@@ -15,14 +16,11 @@ export interface PlanHit { kind: 'item' | 'rel' | 'dec' | 'raid'; id: string; ty
 export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, day = ''): PlanHit[] {
   const out: PlanHit[] = [], ord: Record<string, number> = {}, pn = (S.title || '').toLowerCase(); let i = 0;
   const walk = (p: string) => (C.kids[p] || []).forEach(n => { ord[n.id] = i++; walk(n.id) }); walk('root');
-  const relName = new Map(S.releases.map(r => [r.id, r.name || '']));
+  const of = fieldsOf(S, C);
   for (const n of [...S.items].sort((a, b) => (ord[a.id] ?? 1e9) - (ord[b.id] ?? 1e9))) {
     const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, eff = C.eff[n.id] || '';
-    const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : LBL[eff] || '';
-    const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {};
-    const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], rel].join('\n').toLowerCase(), notes = linksText(n.notes || '', S, C);
-    out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes,
-      f: { type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase()], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn, hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk } });
+    const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : LBL[eff] || '', { f, notes } = of(n);
+    out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes, f });
   }
   for (const r of S.releases) {
     const x = C.rel.find(s => s.r.id === r.id), hay = [r.name, 'release', r.target, RST[r.status]].join('\n').toLowerCase();

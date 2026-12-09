@@ -9,6 +9,7 @@ import { isoDay, MON } from '../../../shared/dates';
 import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import type { Computed, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
+import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
 import { isHead, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
@@ -129,13 +130,13 @@ function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string;
 }
 
 function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; T: number; ms: boolean; out?: string }) {
-  const f = C.df[n.id] || {};
+  const f = C.df[n.id] || {}, L = useStore(s => s.plan.S.statuses) ?? DEF_ST;
   const sb = dn(n.startBy), du = dn(n.due), st = dn(n.startedOn), dd = dn(n.doneOn), done = n.status === 'done', started = done || n.status === 'doing' || st !== null;
   let s0 = sb ?? du, e0 = du ?? sb; if (s0 !== null && s0 > e0!) [s0, e0] = [e0, s0];
   const a0 = st ?? (done ? dd : n.status === 'doing' ? (s0 ?? T) : null), a1 = done ? (dd ?? a0) : (started ? T : null), segs: [number, number, string][] = [];
   if (a0 !== null && a1 !== null && a1 >= a0) { const c = done ? 'done' : 'prog'; if (du !== null && a1 > du) { if (du >= a0) segs.push([a0, du, c]); segs.push([Math.max(a0, du + 1), a1, 'over']) } else segs.push([a0, a1, c]) }
   if (!started && s0 !== null && T > s0) segs.push([s0, T, 'ls']);
-  const what = done ? 'Done' : n.status === 'doing' ? 'In progress' : n.status === 'blocked' ? 'Blocked' : 'Not started';
+  const what = stOf(L, n).name;
   const tip = `${C.lbl[n.id]} ${n.name}. ${what}. ` + [tipD('Start by', n.startBy), tipD('due', n.due), tipD('started', n.startedOn), tipD('done', n.doneOn)].filter(Boolean).join(', ') + (f.od ? `. ${days(f.od)} past due` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
   const seg = (base: number) => segs.map(([a, b, c]) => <i key={a + c} className={'sg ' + c} style={{ left: px(X(a) - base), width: px(Math.max(4, (b - a + 1) * ppd)) }}></i>);
   if (s0 !== null) return <div data-tip={tip} className={'tk' + (n.status === 'blocked' || C.eff[n.id] === 'blocked' ? ' blk' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;

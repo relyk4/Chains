@@ -169,6 +169,35 @@ describe("PlanAccessTest", () => {
       // an admin can move any plan
       expect((await as(ADA, "PUT", `/api/plans/${q}/owner`, { person: id[PAT] })).creator.name).toBe("Pat Manager");
     },
+
+    async test_9_field_locks_bind_editors_not_managers() {
+      const p = await as(MO, "POST", "/api/plans", { name: "Locked", data: data("Locked") });
+      await as(MO, "PUT", `/api/plans/${p.id}/access`, { restricted: true, grants: [{ person: id[NIA], level: "edit" }] });
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}/locks`, { locks: ["dates"] })).toEqual([403, { error: "Only the plan's managers can lock fields" }]);
+      expect((await call(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["nope"] }))[0]).toBe(400);
+      expect(await as(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["status", "dates"] })).toEqual({ locks: ["dates", "status"] });
+      const cur = await as(NIA, "GET", `/api/plans/${p.id}`);
+      expect(cur.locks).toEqual(["dates", "status"]);
+      const edit = (f: Json) => ({ ...cur.data, items: cur.data.items.map((i: Json) => i.id === "t1" ? { ...i, ...f } : i) });
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev }))
+        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+      // A removed task added back with a new date is still a locked change; two items sharing an id can't be checked.
+      const readd = { ...cur.data, items: [...cur.data.items.filter((i: Json) => i.id !== "t1"), { ...cur.data.items.find((i: Json) => i.id === "t1"), due: "2030-01-01" }] };
+      expect((await call(NIA, "PUT", `/api/plans/${p.id}`, { data: readd, base_rev: cur.rev }))[0]).toBe(403);
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}`, { data: { ...cur.data, items: [...cur.data.items, cur.data.items[2]] }, base_rev: cur.rev }))
+        .toEqual([400, { error: "Each item needs its own id" }]);
+      // A stale save gets the conflict, not the lock.
+      expect((await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev - 1 }))[0]).toBe(409);
+      expect((await as(NIA, "GET", "/api/plans")).find((x: Json) => x.id === p.id).locks).toEqual(["dates", "status"]);
+      // A scenario (#409) may try a locked change out, but an editor can't apply it.
+      const sc = await as(NIA, "POST", `/api/plans/${p.id}/scenarios`, { name: "Later" });
+      const scd = await as(NIA, "GET", `/api/plans/${sc.id}`);
+      await as(NIA, "PUT", `/api/plans/${sc.id}`, { data: { ...scd.data, items: scd.data.items.map((i: Json) => i.id === "t1" ? { ...i, due: "2030-01-01" } : i) }, base_rev: scd.rev });
+      expect(await call(NIA, "POST", `/api/plans/${sc.id}/apply`, { base_rev: cur.rev }))
+        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+      const ok = await as(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ name: "Renamed task" }), base_rev: cur.rev });
+      expect((await as(MO, "PUT", `/api/plans/${p.id}`, { data: edit({ status: "done" }), base_rev: ok.rev })).rev).toBe(ok.rev + 1);
+    },
   }, test);
 
   test("presence: the plan list names who else has a plan open, only on plans you can view", async () => {

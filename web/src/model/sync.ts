@@ -1,5 +1,6 @@
 // A plan's live sync (sync.js): a server pull turned into Jira-CSV rows, run through the import's matcher, then the
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
+import { stByName, stOf } from './statuses';
 import { hasPs, nid, okUrl, tkUrl } from './core';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
 import { shortHash } from '../../../shared/hash';
@@ -25,7 +26,9 @@ export type SyncState = { int?: string; scope?: string; label: string; ts?: numb
 function syncRows(st: SyncState & { records: SyncRec[] }, mapped: readonly (readonly [SyncField, CField])[], fields: readonly CField[]): ImportSrc {
   const cat = new Map([['todo', 'To Do'], ['doing', 'In Progress'], ['done', 'Done']]), m: FieldMap = Object.fromEntries(IFIELDS.map(([f]) => [f, -1]));
   Object.assign(m, { key: 0, name: 1, type: 2, parent: 3, status: 4, cat: 5, owner: 6, startBy: 7, due: 8, doneOn: 9, blocks: 10, labels: 11, rel: 12, sprint: 13, notes: 14 });
-  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), (r.labels || []).join(','), r.release, r.sprint, r.notes, ...mapped.map(([s]) => r.custom?.[s.name])].map(v => String(v ?? '')));
+  // Labels follow only a tracker that owns them (Jira, #382); otherwise only the Jira download's type markers are read.
+  const ownL = (st.owns || []).includes('labels'), labs = (r: SyncRec) => (r.labels || []).filter(l => ownL || /^relyk-(milestone|external)$/i.test(l));
+  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), labs(r).join(','), r.release, r.sprint, r.notes, ...mapped.map(([s]) => r.custom?.[s.name])].map(v => String(v ?? '')));
   return { head: ['Issue key', 'Summary', 'Issue Type', 'Parent', 'Status', 'Status Category', 'Assignee', 'Start date', 'Due date', 'Resolved', 'Outward issue link (Blocks)', 'Labels', 'Fix Version/s', 'Sprint', 'Description', ...mapped.map(([, f]) => f.name)], rows, m, fields, place: { feat: { name: 'Ungrouped' }, obj: { name: 'From ' + st.label } } };
 }
 /** The plan field a mapping fills: the one it was linked to (S.sync.fields, so a renamed field stays linked), else the
@@ -82,6 +85,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   for (const [e, it] of x.upd) { const r = rec(e); if (!r) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
     // Back in the backlog: a blank sprint clears it (#336).
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
+    if (own.has('labels')) { if (it.labels) e.labels = it.labels; else delete e.labels }
     follow(e, r) }
   for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
@@ -97,7 +101,8 @@ export function syncGone(P: Plan, st: { records: SyncRec[] }) {
 }
 
 const SYST: Record<string, string> = { todo: 'Not started', doing: 'In progress', done: 'Done' };
-export interface Change { item_id: string; key: string; status?: string; assignee?: string; due?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
+/** status_name (#389): the plan's own status name, which Jira moves to when it has a status of that name. */
+export interface Change { item_id: string; key: string; status?: string; status_name?: string; assignee?: string; due?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
 /** What Send changes would write: status (not Blocked), owner, due, Blocks links and writable mapped fields per keyed
  * task; keyless tasks to create. */
 export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[] }, canCreate: boolean) {
@@ -107,7 +112,10 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
     if (it.type !== 'task') continue; const k = String(it.key || '').trim();
     if (!k) { if (canCreate) { make.push({ item_id: it.id }); say.push(`New issue: ${it.name || 'Untitled'}`) } continue }
     const r = by.get(k.toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [];
-    if (SYST[it.status] && it.status !== r.status_category) { c.status = it.status; w.push('status ' + SYST[it.status]) }
+    // With its own statuses (#389) a plan also sends a change of status within a category, by name.
+    // Only when Jira's status is another of the plan's statuses: one the plan hasn't can't be matched, so it'd be sent forever.
+    const ps = S.statuses ? stOf(S.statuses, it) : null, js = S.statuses && r.status ? stByName(S.statuses, r.status) : undefined, renamed = !!ps && !!js && js.id !== ps.id;
+    if (SYST[it.status] && (it.status !== r.status_category || renamed)) { c.status = it.status; if (ps) c.status_name = ps.name; w.push('status ' + (ps?.name ?? SYST[it.status])) }
     if ((it.owner || '') !== (r.assignee || '')) { c.assignee = it.owner; w.push('assignee ' + (it.owner || 'none')) }
     if ((it.due || '') !== (r.due || '')) { c.due = it.due; w.push('due ' + (it.due || 'none')) }
     const has = new Set((r.blocks || []).map(b => b.toLowerCase())), bl = S.items.filter(t => t.type === 'task' && String(t.key || '').trim() && t.deps.some(l => l.id === it.id)).map(t => t.key.trim()).filter(b => !has.has(b.toLowerCase()));

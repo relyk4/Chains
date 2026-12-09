@@ -31,6 +31,8 @@ import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
 import { XrefFacts, XrefPicker } from './Xref';
+import { LabelsField } from './Labels';
+import { DEF_ST, statuses, stOf, tidySt, type PStatus } from '../model/statuses';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
 import { REPEATS, repeatTxt } from '../model/repeat';
@@ -217,13 +219,16 @@ function TkSay({ S, it }: { S: Plan; it: Item }) {
 
 // ------------------------------------------------------------------ item editor
 /** Sets a status on an item in a plan edit, stamping the started and done dates (handlers.js). */
-export function stampStatus(it: Item, v: string) {
+/** Sets an item's status and the dates it implies. A task's v is one of the plan's statuses (L, #389) or a category. */
+export function stampStatus(it: Item, v: string, L: readonly PStatus[] = DEF_ST) {
+  const ps = it.type === 'task' ? L.find(s => s.id === v) : undefined; if (ps) v = ps.cat;
   if (it.xref) return;
   const td = today(); it.status = v; if (v === 'done') it.blocker = '';
+  if (it.type === 'task') { if (ps) it.st = ps.id; else delete it.st; tidySt(L, it) }
   if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
   if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
 }
-export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S, id)!, v)) }
+export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S, id)!, v, statuses(S))) }
 export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id)?.name;
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));
 
@@ -239,7 +244,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
     const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
     const w = C.warn[id] || [], rk = C.rank[id];
     const body = <>
-      <div className="two">{status('Status', [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']])}{owner}</div>
+      <div className="two">{status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id)}{owner}</div>
       <div className={'info ' + ef}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + LBL[ef], ef === 'blocked' && it.blocker.trim() ? ': ' + it.blocker : '',
         bl.length ? [<br />, `Blocked link${bl.length > 1 ? 's' : ''}: ` + bl.map(l => C.lbl[l.id] + (l.note ? ` (${l.note})` : '')).join(', ')] : null,
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
@@ -347,6 +352,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
     <EditOnly>
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
+    <LabelsField key={it.id} S={S} it={it} />
     {body}
     <div className="edsecs">{side}
       <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>

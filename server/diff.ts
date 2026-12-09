@@ -5,11 +5,11 @@ type Change = [item_id: unknown, item_type: string, item_name: unknown, field: s
 
 const ITEM_FIELDS: [string, string][] = [
   ["name", "Name"], ["key", "Ticket key"], ["url", "Link override"], ["parent", "Parent"],
-  ["owner", "Owner"], ["team", "Team"], ["status", "Status"],
+  ["owner", "Owner"], ["team", "Team"], ["status", "Status"], ["st", "Plan status"],
   ["startBy", "Start by"], ["due", "Due"], ["startedOn", "Started"],
   ["doneOn", "Done"], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
-  ["color", "Color"], ["sp", "Story points"], ["check", "Checklist"], ["est", "Estimate (hours)"], ["logged", "Logged (hours)"], ["left", "Remaining (hours)"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["notes", "Notes"],
+  ["color", "Color"], ["sp", "Story points"], ["check", "Checklist"], ["est", "Estimate (hours)"], ["logged", "Logged (hours)"], ["left", "Remaining (hours)"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["labels", "Labels"], ["notes", "Notes"],
 ];
 const REL_FIELDS: [string, string][] = [["name", "Name"], ["target", "Target"], ["status", "Status"],
   ["due", "Due"], ["gate", "Pinned gate"], ["notes", "Notes"]];
@@ -62,9 +62,18 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     if (isDict(r)) rels.set(hkey(get(r, "id")), get(r, "name", ""));
   }
 
+  const stName = new Map<unknown, unknown>();
+  for (const x of [old, nw].flatMap(p => { const l = get(p, "statuses", []); return Array.isArray(l) ? l : [] })) if (isDict(x)) stName.set(hkey(get(x, "id")), get(x, "name", ""));
+  // An absent st is the first of the task's category in the new list.
+  const first = new Map<unknown, unknown>();
+  for (const x of (Array.isArray(get(nw, "statuses", [])) ? get(nw, "statuses", []) as unknown[] : [])) if (isDict(x) && !first.has(x.cat)) first.set(x.cat, x.name);
+  const stShow = (item: Dict, v: unknown): string => truthy(v) ? show("st", v) : str(first.get(get(item, "status")) ?? "");
   const show = (field: string, v: unknown): string => {
     if (field === "status") return lookup(STATUS, v, s(v));
     if (field === "parent") return truthy(v) ? (names.has(hkey(v)) ? (names.get(v) as string) : "") : "";
+    // A plan's own status (#389) by its name in the new plan, else the old one (absent: stShow()).
+    if (field === "st") return truthy(v) ? str(stName.get(hkey(v)) ?? v) : "";
+    if (field === "labels") return Array.isArray(v) ? v.map(str).join(", ") : "";
     if (field === "repeat") return lookup(REPEAT, v, s(v));
     // A checklist (#400) reads as its progress and steps, not its JSON.
     if (field === "check") return Array.isArray(v) && v.length ? `${v.filter(x => (x as Dict | null)?.done === true).length} of ${v.length} done: ${v.map(x => str((x as Dict | null)?.t ?? "")).join(", ")}` : "";
@@ -141,7 +150,7 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     const was = oi.get(iid)!;
     for (const [f, label] of ITEM_FIELDS) {
       const a = get(was, f), b = get(it, f);
-      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), label, show(f, a), show(f, b)]);
+      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), label, f === "st" ? stShow(was, a) : show(f, a), f === "st" ? stShow(it, b) : show(f, b)]);
     }
     const mp = markPos(was, names), np = markPos(it, names);
     if (mp !== np) out.push([iid, kind, get(it, "name", ""), "Position", mp, np]);

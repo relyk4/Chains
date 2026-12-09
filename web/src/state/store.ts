@@ -13,6 +13,7 @@ import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
+import { lockedChange, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
@@ -64,7 +65,7 @@ export interface ViewState extends ViewCtx {
   /** The Board's sprint pick (#374): a sprint's name, ALL or NO_SPRINT (model/board.ts); null: the current sprint. */
   bdSprint: string | null;
 }
-interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean;
+interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean; locks?: string[];
   /** Set when the plan is a scenario (#409): the live plan's id. */
   scenario?: { of: string };
   /** The open plan's links into other plans (#380), by external item id, as the server read them. */
@@ -154,19 +155,30 @@ function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist
  * useCanEdit(); mutate() and soft() refuse without it, so a control missed still can't change the plan. */
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
 export const VIEW_ONLY = 'You can only view this plan. Ask one of its managers for edit access.';
-/** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only. */
 /** Follow-on edits a change implies (#413), in the same Undo step: f reads the plan before each mutate() and returns
  * what to run on it after, so it acts only on what this edit changed. */
 type AfterEdit = (before: Plan) => (after: Plan) => void;
 const afterEdits: AfterEdit[] = [];
 export const afterEdit = (f: AfterEdit) => { afterEdits.push(f) };
+/** Field locks (#421) that bind this page: an editor's, not a manager's. */
+const locksOn = (s: AppState) => s.cur?.my === 'edit' && s.cur.locks?.length ? s.cur.locks : null;
+/** After an edit: when it changed a locked field group, puts the plan back as it was (before) and says why. */
+function refused(before: string, locks: readonly string[] | null): boolean {
+  const n = locks && lockedChange(JSON.parse(before), state.plan.S, locks);
+  if (!n) return false;
+  set({ plan: { ...state.plan, S: JSON.parse(before) as Plan } }); toast(lockedSay(n) + '.');
+  return true;
+}
+/** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only or the
+ * edit (with what follows from it) touches a field locked for this person (#421). */
 export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   if (!canEdit(state)) { toast(VIEW_ONLY); return undefined }
-  const S = state.plan.S;
-  histPush(JSON.stringify(S));
+  const S = state.plan.S, before = JSON.stringify(S), locks = locksOn(state);
   const then = afterEdits.map(f => f(S));
   const r = fn(S, state.plan.C);
   for (const f of then) f(S);
+  if (refused(before, locks)) return undefined;
+  histPush(before);
   S.sample = false;
   commit(S);
   return r;
@@ -181,8 +193,11 @@ let pend: string | null = null, softT: Timer;
 export function beginEdit() { pend = JSON.stringify(state.plan.S) }
 export function soft(fn: (S: Plan) => void) {
   if (!canEdit(state)) { toast(VIEW_ONLY); return }
+  const locks = locksOn(state), before = locks ? JSON.stringify(state.plan.S) : '';
+  const S = state.plan.S; fn(S);
+  if (refused(before, locks)) return;
   if (pend) { histPush(pend); pend = null }
-  const S = state.plan.S; fn(S); S.sample = false;
+  S.sample = false;
   set({ plan: { ...state.plan, S } });
   clearTimeout(softT); softT = setTimeout(() => commit(), 180);
 }
@@ -242,10 +257,10 @@ export function setPrioRows(on: boolean) { if (state.cur) LS.set(K.rows(state.cu
 export function dismissNote() { if (state.cur) LS.set(K.notex(state.cur.id), '1'); set({ noteX: true }) }
 const strs = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 const nums = (v: unknown) => Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
-function fltLoad(id: string): Flt {
+function fltLoad(id: string, S: Plan): Flt {
   let v: Partial<Flt> | null = null; try { v = JSON.parse(LS.get(K.flt(id)) || 'null') as Partial<Flt> | null } catch { /* corrupt: defaults */ }
   return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.owner === true ? { owner: true } : {}),
-    ...strs(v?.owners).length ? { owners: strs(v?.owners) } : {}, ...nums(v?.teams).length ? { teams: nums(v?.teams) } : {},
+    ...strs(v?.owners).length ? { owners: strs(v?.owners) } : {}, ...nums(v?.teams).length ? { teams: nums(v?.teams) } : {}, ...strs(v?.labels).length ? { labels: strs(v?.labels) } : {}, ...strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)).length ? { sts: strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)) } : {}, ...typeof v?.q === 'string' && v.q.trim() ? { q: v.q.slice(0, 200) } : {},
     ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {} };
 }
 
@@ -339,7 +354,7 @@ export async function accessChanged() {
  * drop them from the save line so it doesn't stay at Unsaved. */
 function setAccess(r: PlanMeta) {
   const lost = r.my_access === 'view' && state.cur?.my !== 'view' && JSON.stringify(state.plan.S) !== lastSaved;
-  set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access } });
+  set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access, locks: r.locks } });
   if (!lost) return;
   clearTimeout(saveT); lastSaved = JSON.stringify(state.plan.S);
   set({ save: { text: 'View only: changes not saved', cls: 'err', tip: '' } });
@@ -363,9 +378,9 @@ export async function openPlan(id: string) {
   conflicted = false; hist = []; behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
