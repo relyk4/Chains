@@ -34,6 +34,13 @@ describe("StandupsTest", () => {
       expect((await as(NIA, "GET", "/api/standups")).entries).toEqual([]);
       const team = sam.team_id;
       expect(await call(NIA, "GET", `/api/standups?team=${team}`)).toEqual([404, { error: "Team not found" }]);
+      // People on no team see each other's check-ins; others (but admins) don't.
+      await as(NIA, "PUT", `/api/standups/${day}`, { today: "Onboarding" });
+      expect((await as(NIA, "GET", "/api/standups")).entries.map((x: Json) => x.today)).toEqual(["Onboarding"]);
+      expect((await as(ADA, "GET", "/api/standups?team=none")).entries.length).toBe(1);
+      expect(await call(MO, "GET", "/api/standups?team=none")).toEqual([404, { error: "Team not found" }]);
+      const nia = (await as(NIA, "GET", "/api/me")).person.id;
+      expect(await call(MO, "GET", `/api/standups/history?person=${nia}`)).toEqual([404, { error: "Person not found" }]);
     },
 
     async test_2_polls_answer_unchanged_until_a_check_in_changes() {
@@ -58,7 +65,7 @@ describe("StandupsTest", () => {
       await as(MO, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [{ person: (await as(SAM, "GET", "/api/me")).person.id, level: "view" }] });
       expect(await call(SAM, "POST", url, { plan: pid })).toEqual([403, { error: "You can only view this plan; ask one of its managers for edit access" }]);
       const e = await as(PAT, "GET", "/api/standups").then((d: Json) => d.entries.find((x: Json) => x.mine === false && x.name === "Mo Member"));
-      expect(e.blockers[0].links).toEqual({});
+      expect([e.blockers[0].plan, e.blockers[0].links]).toEqual([null, {}]);
       const r = await as(MO, "POST", url, { plan: pid });
       expect(r.blockers[0].raid).toEqual({ plan: pid, plan_name: "Standup plan", id: expect.stringMatching(/^standup-/), gone: false, status: "open" });
       const raid = (await as(MO, "GET", `/api/plans/${pid}`)).data.raid;
@@ -68,6 +75,8 @@ describe("StandupsTest", () => {
       // Rewriting the check-in with the blocker's id keeps its issue.
       const again = await as(MO, "PUT", `/api/standups/${day}`, { today: "Ship it", blockers: [{ id: mine.blockers[0].id, text: "Still waiting" }] });
       expect(again.blockers[0].raid.id).toBe(r.blockers[0].raid.id);
+      expect(await call(MO, "POST", url, { plan: pid })).toEqual([409, { error: "That blocker is already an issue" }]);
+      expect((await as(MO, "GET", `/api/plans/${pid}`)).data.raid.length).toBe(1);
     },
 
     async test_5_delete_and_module_off() {

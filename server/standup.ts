@@ -23,6 +23,8 @@ CREATE INDEX IF NOT EXISTS ix_standups_team ON standups(team_id, day);
 
 /** Longest answer; most blockers per check-in; how far back a check-in can be written or read in one go. */
 export const TEXT_MAX = 2000, BLOCKERS_MAX = 10, BACK_DAYS = 7, HISTORY_MAX = 90;
+/** The most entries a plan's Risks & issues keeps: norm() drops any past it (MAX_DEC in web/src/model/core.ts). */
+const RAID_MAX = 1000;
 const ID = /^[\w-]{1,64}$/;
 const LINK = /^(item|dec|raid):[\w-]{1,64}$/;
 
@@ -49,23 +51,36 @@ export const raidRef = (v: unknown): RaidRef | null =>
 const teamName = (con: Database, id: number | null) =>
   id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 
-/** The RAID entry a blocker became, as it is now: undefined when its plan or entry is gone. */
-function raidNow(con: Database, ref: RaidRef): Dict | undefined {
-  const r = planById(con, ref.plan);
-  return r ? (get(loads(r.data), "raid", []) as Dict[]).find(x => isDict(x) && x.id === ref.id) : undefined;
+/** What one request reads of plans, each plan once (#386 review): whether `me` can view it, and its RAID entries. */
+interface PlanView { seen(pid: string | null): boolean; raid(ref: RaidRef): Dict | undefined }
+function planView(con: Database, me: Person): PlanView {
+  const seen = new Map<string, boolean>(), raids = new Map<string, Dict[] | null>();
+  return {
+    seen(pid) {
+      if (pid === null) return false;
+      let s = seen.get(pid);
+      if (s === undefined) { s = !needPlan(con, me, pid, "view"); seen.set(pid, s) }
+      return s;
+    },
+    /** The RAID entry a blocker became, as it is now: undefined when its plan or entry is gone. */
+    raid(ref) {
+      let rs = raids.get(ref.plan);
+      if (rs === undefined) { const r = planById(con, ref.plan); rs = r ? get(loads(r.data), "raid", []) as Dict[] : null; raids.set(ref.plan, rs) }
+      return rs?.find(x => isDict(x) && x.id === ref.id);
+    },
+  };
 }
 
-function json(con: Database, r: Row, me: Person): Dict {
+function json(r: Row, me: Person, pv: PlanView): Dict {
   const d = loads(r.data) as Data;
   return {
     id: r.id, day: r.day, person_id: r.person_id, name: d.name, team_id: r.team_id, mine: r.person_id === me.id, updated: r.updated,
     yesterday: d.yesterday, today: d.today, mood: d.mood,
     blockers: d.blockers.map(b => {
-      // A plan `me` can't view (#375): its links show as gone, and the issue only as raised somewhere.
-      const seen = (pid: string | null) => pid !== null && !needPlan(con, me, pid, "view");
-      const ri = b.raid && seen(b.raid.plan) ? raidNow(con, b.raid) : undefined;
-      return { id: b.id, text: b.text, plan: b.plan, links: seen(b.plan) ? b.links : {},
-        raid: b.raid ? { plan: b.raid.plan, plan_name: seen(b.raid.plan) ? b.raid.plan_name : null, id: b.raid.id, gone: seen(b.raid.plan) && !ri, status: ri ? txt(ri.status, 20) || "open" : null } : null };
+      // A plan `me` can't view (#375): nothing of it, not even its id; its links show as gone, the issue only as raised.
+      const ok = pv.seen(b.plan), rok = !!b.raid && pv.seen(b.raid.plan), ri = b.raid && rok ? pv.raid(b.raid) : undefined;
+      return { id: b.id, text: b.text, plan: ok ? b.plan : null, links: ok ? b.links : {},
+        raid: b.raid ? { plan: rok ? b.raid.plan : null, plan_name: rok ? b.raid.plan_name : null, id: b.raid.id, gone: rok && !ri, status: ri ? txt(ri.status, 20) || "open" : null } : null };
     }),
   };
 }
@@ -73,12 +88,15 @@ function json(con: Database, r: Row, me: Person): Dict {
 const load = (con: Database, person: number, day: string) =>
   con.query("SELECT * FROM standups WHERE person_id=? AND day=?").get(person, day) as Row | null;
 
+/** Check-ins of people on no team are for people on no team and admins; a team's for whoever can see the team. */
+const seesTeam = (me: Person, team: number | null) => (team === null ? me.team_id === null || me.role === "admin" : canSee(me, { team_id: team }));
+
 /** ?team=<id>|none, else your own team; someone who can't see the team gets 404, as for a team that isn't there. */
 function teamArg(con: Database, me: Person, v: string | undefined): number | null | Reply {
   if (v === undefined || v === "") return me.team_id;
-  if (v === "none") return null;
+  if (v === "none") return seesTeam(me, null) ? null : err(404, "Team not found");
   const id = Number(v);
-  if (!Number.isInteger(id) || !teamName(con, id) || !canSee(me, { team_id: id })) return err(404, "Team not found");
+  if (!Number.isInteger(id) || !teamName(con, id) || !seesTeam(me, id)) return err(404, "Team not found");
   return id;
 }
 function dayArg(v: string | undefined, t: string): string | Reply {
@@ -91,29 +109,31 @@ function dayArg(v: string | undefined, t: string): string | Reply {
 
 /** A day's check-ins of one team (or of people on no team), and who on the team hasn't checked in. */
 function dayJson(con: Database, me: Person, team: number | null, day: string): Dict {
+  const pv = planView(con, me);
   const rows = con.query("SELECT * FROM standups WHERE team_id IS ? AND day=? ORDER BY created").all(team, day) as Row[];
   const done = new Set(rows.map(r => r.person_id));
   const members = team === null ? [] : con.query(`SELECT id, login, name, proxy_name FROM people WHERE team_id=? ORDER BY ${BY_NAME}`).all(team) as
     { id: number; login: string; name: string | null; proxy_name: string | null }[];
   return { rev: rev(), day, today: today(CFG.timezone), team_id: team, team: teamName(con, team),
-    entries: rows.map(r => json(con, r, me)), waiting: members.filter(p => !done.has(p.id)).map(p => ({ id: p.id, name: display(p) })) };
+    entries: rows.map(r => json(r, me, pv)), waiting: members.filter(p => !done.has(p.id)).map(p => ({ id: p.id, name: display(p) })) };
 }
 
 /** A person's (?person=) or a team's check-ins over the last ?days= (at most HISTORY_MAX), newest first. */
 function history(con: Database, me: Person, q: Map<string, string>, t: string): Reply {
   const days = Math.max(1, Math.min(Number(q.get("days")) || 30, HISTORY_MAX)), from = isoDay(dayNum(t)! - days + 1);
+  const pv = planView(con, me);
   if (q.has("person")) {
     const pid = Number(q.get("person"));
     const p = Number.isInteger(pid) ? con.query("SELECT id, team_id FROM people WHERE id=?").get(pid) as { id: number; team_id: number | null } | null : null;
-    if (!p || !canSee(me, { team_id: p.team_id, person_id: p.id })) return err(404, "Person not found");
+    if (!p || (p.id !== me.id && !seesTeam(me, p.team_id))) return err(404, "Person not found");
     const rows = con.query("SELECT * FROM standups WHERE person_id=? AND day>=? ORDER BY day DESC").all(p.id, from) as Row[];
     // Only the check-ins written while on a team `me` sees: someone who moved teams keeps their old team's days to it.
-    return [{ from, entries: rows.filter(r => r.person_id === me.id || canSee(me, { team_id: r.team_id })).map(r => json(con, r, me)) }, 200];
+    return [{ from, entries: rows.filter(r => r.person_id === me.id || seesTeam(me, r.team_id)).map(r => json(r, me, pv)) }, 200];
   }
   const team = teamArg(con, me, q.get("team"));
   if (Array.isArray(team)) return team;
   const rows = con.query("SELECT * FROM standups WHERE team_id IS ? AND day>=? ORDER BY day DESC, created").all(team, from) as Row[];
-  return [{ from, entries: rows.map(r => json(con, r, me)) }, 200];
+  return [{ from, entries: rows.map(r => json(r, me, pv)) }, 200];
 }
 
 /** PUT /api/standups/<day>: write (or rewrite) your check-in. A blocker sent with the id of one it had keeps its issue. */
@@ -128,9 +148,11 @@ function put(con: Database, me: Person, day: string, b: Dict, t: number): Reply 
   for (const x of sent) {
     const text = txt(x.text, 500);
     if (!text) continue;
+    const keep = typeof x.id === "string" ? old.find(o => o.id === x.id) : undefined;
+    // Unchanged words keep the plan their links point into, even one `me` can no longer view (the page gets null).
+    if (keep && keep.text === text) { blockers.push(keep); continue }
     const plan = typeof x.plan === "string" && ID.test(x.plan) ? x.plan : null;
     if (plan && needPlan(con, me, plan, "view")) return err(404, "Plan not found");
-    const keep = typeof x.id === "string" ? old.find(o => o.id === x.id) : undefined;
     blockers.push({ id: keep?.id ?? newId(), text, plan, links: plan ? links(x.links) : {}, raid: keep?.raid ?? null });
   }
   if (!yesterday && !td && !blockers.length) return err(400, "Say what you did, what you'll do or what's in your way");
@@ -138,7 +160,7 @@ function put(con: Database, me: Person, day: string, b: Dict, t: number): Reply 
   if (was) con.query("UPDATE standups SET team_id=?, updated=?, data=? WHERE id=?").run(me.team_id, t, JSON.stringify(data), was.id);
   else con.query("INSERT INTO standups(id, person_id, team_id, day, created, updated, data) VALUES (?, ?, ?, ?, ?, ?, ?)").run(newId(), me.id, me.team_id, day, t, t, JSON.stringify(data));
   bumps++;
-  return [json(con, load(con, me.id, day)!, me), was ? 200 : 201];
+  return [json(load(con, me.id, day)!, me, planView(con, me)), was ? 200 : 201];
 }
 
 /** POST /api/standups/<id>/blockers/<bid>/raid {plan}: the blocker becomes an open issue in the plan's Risks & issues,
@@ -147,11 +169,13 @@ function toRaid(con: Database, me: Person, user: string, r: Row, bid: string, b:
   if (!moduleOn(con, "raid")) return err(409, "Risks & issues is turned off");
   const d = loads(r.data) as Data, bl = d.blockers.find(x => x.id === bid);
   if (!bl) return err(404, "Blocker not found");
-  if (bl.raid && raidNow(con, bl.raid)) return err(409, "That blocker is already an issue");
+  const pv = planView(con, me);
+  if (bl.raid && pv.raid(bl.raid)) return err(409, "That blocker is already an issue");
   const pid = typeof b.plan === "string" ? b.plan : "";
   const no = needPlan(con, me, pid, "edit");
   if (no) return no;
   const p = planById(con, pid)!, data = loads(p.data) as Dict, items = get(data, "items", []) as Dict[], raid = get(data, "raid", []) as Dict[];
+  if (raid.length >= RAID_MAX) return err(409, `That plan holds the most Risks & issues entries, ${RAID_MAX}`);
   const has = new Set(items.filter(isDict).map(x => x.id));
   const linked = bl.plan === pid ? [...bl.text.matchAll(/\[\[item:([\w-]{1,64})\]\]/g)].map(m => m[1]!).filter(id => has.has(id)) : [];
   // The title is the blocker's words; its links become the entry's items rather than raw tokens.
@@ -165,7 +189,7 @@ function toRaid(con: Database, me: Person, user: string, r: Row, bid: string, b:
   const next = { ...r, data: JSON.stringify(d) };
   con.query("UPDATE standups SET data=? WHERE id=?").run(next.data, r.id);
   bumps++;
-  return [json(con, next, me), 200];
+  return [json(next, me, planView(con, me)), 200];
 }
 
 /** /api/standups…: null for other paths. The caller has checked the module is on. */
@@ -194,7 +218,7 @@ export function routeStandups(method: string, p: string[], q: Map<string, string
   }
   if (p.length === 5 && p[2] === "blockers" && p[4] === "raid" && method === "POST") {
     const r = con.query("SELECT * FROM standups WHERE id=?").get(p[1] ?? "") as Row | null;
-    if (!r || !(r.person_id === me.id || canSee(me, { team_id: r.team_id }))) return err(404, "Check-in not found");
+    if (!r || !(r.person_id === me.id || seesTeam(me, r.team_id))) return err(404, "Check-in not found");
     return toRaid(con, me, user, r, p[3]!, b);
   }
   return err(404, "Unknown endpoint");
