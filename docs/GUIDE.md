@@ -42,6 +42,15 @@ Jira. The [README](../README.md) has the short tour.
   it done in this page makes a copy: one already done in a loaded, imported or
   restored plan, or done by another tab or a sync, doesn't. The copy carries
   the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Automation rules**: *Plan settings* > *Automation* > *Add a rule*. A rule
+  reads "When a task's status becomes *Done*, then remove the label *review*".
+  Triggers: a status becoming one of the four, or a label being added. Actions:
+  set the status, add or remove a label, set the owner, or take the task out of
+  its sprint. A rule acts right after the edit that triggered it, as part of
+  it, so one Undo takes both back. A rule's own change never sets off another
+  rule, so rules can't loop. Untick a rule to keep it without running it. Rules
+  run in the page, on edits made there (imports and live sync included); not
+  on time passing (a task turning late) or on features and milestones.
 - **Time tracking**: a task's editor has a *Time* section for its original
   estimate, the hours logged and the hours remaining. Left blank, remaining is
   the estimate less what's logged; a done task has none left. The Grid has

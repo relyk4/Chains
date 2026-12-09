@@ -1,5 +1,6 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { Rule } from './rules';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -91,6 +92,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** Automation rules (#414), run in the page after each edit; absent: none. */
+  rules?: Rule[];
 }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';

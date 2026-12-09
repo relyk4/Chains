@@ -6,6 +6,7 @@ import { boot } from './state/store';
 import './state/ownerOut';
 import './state/who';
 import './state/repeat';
+import './state/rules';
 
 // The development build (bun run dev) runs under StrictMode, so impure renders and effects that don't clean up show.
 createRoot(document.getElementById('root')!).render(process.env.NODE_ENV === 'production' ? <App /> : <StrictMode><App /></StrictMode>);

@@ -36,6 +36,7 @@ web/
       search.ts         the open plan's side of search and its ranking (#242)
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
       backlog.ts        the Backlog's ranked list: which tasks, its sprint sections, where a move puts a task (#377)
+      rules.ts          automation rules (#414): stored shape, triggers on what an edit changed, their actions
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
@@ -56,6 +57,7 @@ web/
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)
+      rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
     ui/                 Dialog (the modal shell), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return)

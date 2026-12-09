@@ -8,6 +8,7 @@ import { people } from '../state/team';
 import { useStore } from '../state/hooks';
 import { Ico } from '../ui/Icon';
 import { LiveSync } from './Sync';
+import { Rules } from './Rules';
 import { CheckRow, PanelHeader } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { NumberField, Select } from '../ui/fields';
@@ -56,6 +57,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <p className="hint">{J(a ? `Ticket keys open in a new tab. For example, ${ex} opens ${a + encodeURIComponent(ex)}` : tu ? [<span className="ferr">Only http:// and https:// addresses work.</span>, ' Ticket keys stay plain text until this is fixed'] : 'With an address, each ticket key becomes a link to the address plus the key. Leave it blank to keep keys as plain text', '. An item\'s custom ticket link always takes priority.')}</p>
     <PlanTeam />
     <OwnerOutSwitch S={S} />
+    <Rules S={S} />
     <h3>Map layout</h3>
     <label className="field" style={{ marginTop: 0 }}>Task box width<Select id="c-tw" data-pf="taskW" value={tw ? 'fixed' : 'fill'} onChange={v => set(S => { S.taskW = v === 'fixed' ? S.taskW || 140 : null })} options={[{ v: 'fill', l: 'Fill the step' }, { v: 'fixed', l: 'Fixed' }]} /></label>
     {tw ? <label className="field">Width in pixels<NumberField id="c-twpx" data-pf="taskWpx" min={TWMIN} max={TWMAX} step={10} value={String(tw)} onCommit={v => { const x = Math.round(+v); if (v !== '' && Number.isFinite(x)) set(S => { S.taskW = Math.min(TWMAX, Math.max(TWMIN, x)) }) }} /></label> : null}
