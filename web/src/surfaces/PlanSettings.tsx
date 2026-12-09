@@ -13,6 +13,8 @@ import { DateField } from '../ui/DateField';
 import { NumberField, Select } from '../ui/fields';
 import { EditOnly, CommitInput, J } from './edparts';
 import { closeEditor } from './Editor';
+import { RemovedFiles } from './ItemFiles';
+import { useMemo } from 'react';
 
 /** The plan's optional team (#102), behind a sign-in only. Saved at once on the server, not in the plan JSON. */
 function PlanTeam() {
@@ -36,6 +38,12 @@ function OwnerOutSwitch({ S }: { S: Plan }) {
   if (!on) return null;
   return <CheckRow cls="ckf" id="c-oo" data-pf="ownerOut" checked={S.ownerOut !== false} onChange={v => mutate(S => { if (v) delete S.ownerOut; else S.ownerOut = false })}
       inner={<span>Flag tasks whose owner is out<span className="hint">A task due or in progress while its owner has PTO or a Holiday shows Owner out on the map, the grid and the Gantt. Owners match a person in People &amp; teams by name or sign-in id.</span></span>} />;
+}
+
+/** Files on items no longer in the plan (#417). */
+function PlanFiles({ S }: { S: Plan }) {
+  const pid = useStore(s => s.cur?.id), ids = useMemo(() => new Set(S.items.map(i => i.id)), [S.items]);
+  return pid ? <RemovedFiles key={pid} pid={pid} ids={ids} /> : null;
 }
 
 // ------------------------------------------------------------------ Plan settings
@@ -65,6 +73,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <div className="field">Step widths</div><p className="hint">{`${n ? `${n} ${n === 1 ? 'step has its' : 'steps have their'} own width. ` : 'Every step uses the default width. '}Drag a step's right edge on the map to resize just that step, or ${keyKl('Shift drag')} to resize all of them.`}</p>
     <div className="btns"><button className="btn" data-act="st-reset" disabled={!n} onClick={() => set(S => { S.stepW = {} })}><Ico n="reset" />Reset step widths</button></div>
     <LiveSync />
+    <PlanFiles S={S} />
     </EditOnly>
   </>;
 }

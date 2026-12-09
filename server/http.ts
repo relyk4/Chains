@@ -12,6 +12,7 @@ import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, stri
 import { feedFor } from "./feed";
 import { route, type Reply } from "./routes";
 import { blocked, refreshCsp } from "./security";
+import { disposition, FileBody } from "./attachments";
 import { contentType, type StaticFiles } from "./static";
 
 const SERVER = "Relyk-Chains/" + VERSION;
@@ -245,6 +246,12 @@ export function makeHandler(files: StaticFiles) {
         log(`error: ${e instanceof Error ? `${e.constructor.name}(${JSON.stringify(e.message)})` : String(e)}`);
         res = [{ error: "Server error" }, 500];
       }
+    }
+    // An attachment (#417) goes out as a download only: never shown inline, never sniffed into a page.
+    if (res[0] instanceof FileBody) {
+      const out = sendBytes(200, res[0].data, "application/octet-stream", "private, no-store", clientClose);
+      out.headers.set("Content-Disposition", disposition(res[0].name));
+      return out;
     }
     const out = sendJson(res[0], res[1]);
     if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros" || parts[1] === "standups" || parts[1] === "pulse") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
