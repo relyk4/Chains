@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { allCols, DEFAULT_ID, DUES, filtCount, FLAGS, gcol, GROUPS } from '../model/gridCols';
 import { openFields } from './CustomFields';
 import { openStatuses } from './Statuses';
+import { QueryFilter } from './QueryFilter';
 import { STATUSES, TYPES_F } from '../model/gridView';
 import { planLabels } from '../model/labels';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
@@ -98,6 +99,7 @@ function Filter({ V }: { V: GridView }) {
   return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<Tip tip="Filter the rows of this view"><button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">Filter</span>{n ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <label className="field gvf-q">Name, key or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
     {/* In Default the toolbar's filter is the one Status and Owner list (decision 107). */}
+    {def ? null : <QueryFilter id="gvf-q" value={f.q ?? ''} onChange={q => setF('q', q.trim() ? q : undefined)} />}
     {def ? <StatusFilter /> : list('status')}{def || !S.statuses ? null : list('st')}{list('type')}
     <p className="fh">Due</p>
     {DUES.map(([k, l]) => <CheckRow key={k} cls="fo" data-gvf={'due:' + k} checked={f.due === k} onChange={on => setF('due', on ? k : undefined)} inner={<span className="fl1">{l}</span>} />)}
@@ -160,5 +162,6 @@ function GridViewChips({ V }: { V: GridView }) {
   for (const k of ['status', 'st', 'type', 'owner', 'rel', 'pi', 'sprint', 'label', 'under', 'flags'] as ArrK[]) if (f[k]) chips.push(chip(k, `${F_NAMES[k]}: ${f[k].map(x => name(k, x)).join(', ')}`, () => setF(k, undefined)));
   if (f.due) chips.push(chip('due', f.due === 'range' ? `Due ${f.from || '…'} to ${f.to || '…'}` : DUES.find(d => d[0] === f.due)![1], () => editGridView(v => { delete v.filt.due; delete v.filt.from; delete v.filt.to })));
   if (f.text) chips.push(chip('text', `Contains “${f.text}”`, () => setF('text', undefined)));
+  if (f.q) chips.push(chip('q', `Query: ${f.q}`, () => setF('q', undefined)));
   return <div className="gvchips" id="gvchips" role="group" aria-label="Filters on this Grid view">{chips}<button className="lnk bare accent" id="gvchips-clear" onClick={() => editGridView(v => { v.filt = {} })}>Clear all</button></div>;
 }

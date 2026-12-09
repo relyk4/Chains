@@ -278,6 +278,7 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   if (flt.owners?.length) p.push('owned by ' + flt.owners.map(o => o || 'no one').join(', '));
   const tn = who && flt.teams?.length ? flt.teams.map(id => teams?.find(t => t.id === id)?.name).filter(Boolean) : [];
   if (tn.length) p.push('in ' + tn.join(', '));
+  if (flt.q?.trim()) p.push(`matching ${flt.q.trim()}`);
   if (flt.labels?.length) p.push('labelled ' + flt.labels.map(l => l || 'nothing').join(', '));
   return p.length ? ': ' + p.join(', ') : '';
 }
