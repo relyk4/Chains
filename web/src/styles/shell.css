@@ -285,6 +285,14 @@
 .fo .fc{margin-left:var(--s3);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .fq{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2)}
 .fn{max-width:var(--w-pop);margin:var(--s3) var(--s2) var(--s1);font-size:var(--t-xs);color:var(--mute);line-height:1.4}
+.sfl{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2) var(--s3);max-width:var(--w-pop)}
+.sfl .fn{margin:0}
+.sfl-saved{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.sfl-row{display:flex;align-items:center;gap:var(--s2)}
+.sfl-row .lnk{flex:1;justify-content:flex-start;min-height:var(--ctl-sm)}
+.sfl-row .lnk.on{font-weight:var(--w-bold)}
+.sfl-save{display:flex;align-items:center;gap:var(--s2)}
+.sfl-save input{flex:1;min-width:0}
 /* My work without a sign-in (#333): whose work, picked from the plan's owners. */
 .fw-pick{margin:0 var(--s3) var(--s1)}
 /* "Showing X of Y tasks" under the toolbar while a filter is on (decision 18). */

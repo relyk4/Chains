@@ -9,6 +9,7 @@ import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
+import { queryKeep } from './query';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 
 /** Statuses with their names, in ST_KEYS order. */
@@ -109,8 +110,8 @@ function outline(C: Computed): Item[] {
  */
 /** Whether a Grid view's filters, and base (the Filter, on Default), keep an item. */
 export function viewKeeps(S: Plan, C: Computed, V: GridView, base: Set<string> | null) {
-  const f = V.filt, on = filtCount(f) > 0;
-  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(S, C, f, it));
+  const f = V.filt, on = filtCount(f) > 0, qk = f.q ? queryKeep(S, C, f.q) : null;
+  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(S, C, f, it)) && (!qk || qk(it));
 }
 /** Whether a Grid view lists the outline with its collapsed rows (tree), rather than sorted or grouped. */
 export const viewTree = (V: GridView) => V.group === 'tree' && (!V.sort.length || V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc');

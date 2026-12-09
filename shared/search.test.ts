@@ -5,10 +5,10 @@ const item = (o: Partial<Fields> = {}): Fields => ({ type: "task", status: ["tod
 
 describe("parseQuery", () => {
   test("splits words from filters, with quoted values and late/at-risk", () => {
-    expect(parseQuery('Orders type:task plan:"Data platform" late at-risk owner:jo')).toEqual({ words: ["orders"], f: { type: "task", plan: "data platform", owner: "jo" }, late: true, risk: true });
+    expect(parseQuery('Orders type:task plan:"Data platform" late at-risk owner:jo')).toMatchObject({ words: ["orders"], f: { type: "task", plan: "data platform", owner: "jo" }, late: true, risk: true });
   });
   test("an unknown key is a word, an empty filter is ignored", () => {
-    expect(parseQuery("foo:bar owner:")).toEqual({ words: ["foo:bar"], f: {}, late: false, risk: false });
+    expect(parseQuery("foo:bar owner:")).toMatchObject({ words: ["foo:bar"], f: {}, late: false, risk: false });
   });
 });
 
@@ -23,6 +23,29 @@ describe("matches", () => {
     expect(matches(item(), parseQuery("label:backend"))).toBe(false);
     expect(matches(item(), parseQuery("late"))).toBe(false);
     expect(matches(item({ late: true }), parseQuery("late"))).toBe(true);
+  });
+});
+
+describe("AND, OR, NOT, parentheses and comparisons (#387)", () => {
+  const x = item({ labels: ["backend"], sprint: "Sprint 4", pi: "PI 2", due: "2027-01-10", start: "2027-01-02", sp: 5 });
+  const m = (q: string, f = x) => matches(f, parseQuery(q));
+  test("OR, NOT and parentheses; adjacent terms are AND; only upper-case operators join", () => {
+    expect(m("owner:kim OR owner:jo")).toBe(true);
+    expect(m("owner:kim OR NOT label:backend")).toBe(false);
+    expect(m("(owner:kim OR label:back) AND type:task")).toBe(true);
+    expect(m("NOT (owner:jo AND label:backend)")).toBe(false);
+    expect(m("orders and")).toBe(false);
+    expect(m("(owner:jo")).toBe(true);
+  });
+  test("dates and story points compare; none finds the unset; a bad value is reported, not matched", () => {
+    expect([m("due<2027-01-15"), m("due>2027-01-15"), m("due:2027-01-10"), m("start>=2027-01-02"), m("sp>=5"), m("sp>5")]).toEqual([true, false, true, true, true, false]);
+    expect([m("due:none"), m("due:none", item()), m("sp<3", item())]).toEqual([false, true, false]);
+    expect(parseQuery("due<soon").err).toContain("due<soon");
+  });
+  test("sprint: and pi: match part of the name; adv marks a query with operators or comparisons", () => {
+    expect([m('sprint:"sprint 4"'), m("pi:3")]).toEqual([true, false]);
+    expect([parseQuery("a b").adv, parseQuery("a OR b").adv, parseQuery("sp>1").adv]).toEqual([false, true, true]);
+    expect(parseQuery("owner:jo OR NOT label:x").f).toEqual({ owner: "jo" });
   });
 });
 

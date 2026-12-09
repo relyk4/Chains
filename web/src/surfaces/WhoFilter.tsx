@@ -3,6 +3,7 @@
 import { ownKey } from '../model/compute';
 import { labKey, planLabels } from '../model/labels';
 import { stOf } from '../model/statuses';
+import { QueryFilter } from './QueryFilter';
 import type { Computed, Flt, Plan } from '../model/types';
 import { useStore } from '../state/hooks';
 import { setFlt } from '../state/store';
@@ -12,7 +13,7 @@ import { Select } from '../ui/fields';
 
 const tog = (a: readonly number[] | undefined, x: number, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
 /** The filter without the parts that are off, so a saved filter stays small. */
-const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {} });
+const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {}, ...f.q?.trim() ? { q: f.q } : {} });
 /** The plan's status ids still in it (#389): a status removed since drops out of the filter. */
 const liveSts = (S: Plan, ids: readonly string[] | undefined) => (ids ?? []).filter(id => S.statuses?.some(s => s.id === id));
 
@@ -35,6 +36,7 @@ export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
   const labs = [...lc.values()].sort((a, b) => a.l.localeCompare(b.l)), noLab = C.order.filter(t => !t.labels?.length).length;
   const unLab = (l: string) => (flt.labels ?? []).filter(x => labKey(x) !== labKey(l));
   return <>
+    <QueryFilter id="flt-q" value={flt.q ?? ''} onChange={q => put({ ...flt, q })} />
     <p className="fh">My work</p>
     {who
       ? <CheckRow cls="fo" data-fw="mine" checked={flt.mine === true} onChange={on => put({ ...flt, mine: on ? true : undefined })} inner={<span className="fl1">{`Only ${who.me.name}'s work`}</span>} />

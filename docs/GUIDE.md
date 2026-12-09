@@ -111,6 +111,28 @@ can type in.
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Queries and saved filters
+
+The search box and every view's *Filter* share one query language.
+
+- **Words** match names, IDs, keys, owners, teams, labels and notes, in any
+  case. **Filters**: `type:task`, `status:blocked` (or a status's name),
+  `owner:jo`, `label:backend`, `sprint:"Sprint 4"`, `pi:"PI 2"`,
+  `release:R2`, `plan:"Data platform"` (search only), `late`, `at-risk`.
+- **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`,
+  `start>=2027-01-01`, `done<=2027-02-01`, `sp>=5`, and `due:none` for items
+  without one.
+- **AND, OR, NOT** (in capitals) and **parentheses**: `label:backend AND
+  (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
+  by AND.
+- In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
+  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  items that match; objectives and features stay while anything under them
+  shows. A saved Grid view keeps its own query in its *Filter*.
+- **Saved filters:** type a name under the query and *Save*. Tick *Share* to
+  keep it in the plan for everyone who opens it; otherwise it stays in this
+  browser. Click a saved filter to apply it, again to clear it.
+
 ## Statuses
 
 A plan starts with four task statuses: *Not started*, *In progress*,

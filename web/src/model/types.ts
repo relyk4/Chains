@@ -84,7 +84,12 @@ export interface Plan {
   board?: BoardCfg;
   /** The task statuses (#389), each in a fixed category; absent: the four defaults (statuses.ts DEF_ST). */
   statuses?: PStatus[];
+  /** Saved filters shared with everyone who opens the plan (#387); absent: none. Private ones are in the browser. */
+  filters?: SFilter[];
 }
+
+/** A saved filter (#387): a name and a query in the shared language (shared/search.ts). */
+export interface SFilter { id: string; name: string; q: string }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';
 /** A custom field on plan items (#360): its name, kind of value and, for select, the choices. */
@@ -117,6 +122,8 @@ export interface GVFilt {
   status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[]; label?: string[];
   /** The plan's own statuses (#389) by id: tasks in one of them; other items don't match. */
   st?: string[];
+  /** A query (#387, shared/search.ts) rows must match. */
+  q?: string;
   due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
 }
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */
@@ -158,9 +165,9 @@ export interface Computed {
 
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */
 /** owner: only tasks whose owner is out (#200). owners: only tasks with these owners ('' is no owner); teams: only
- * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). sts (#389): only tasks in these of the plan's statuses. mine, My work (#333): true, the signed-in person's items; text, the
+ * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). sts (#389): only tasks in these of the plan's statuses. q (#387): a query (shared/search.ts) the tasks, milestones and externals shown match. mine, My work (#333): true, the signed-in person's items; text, the
  * owner picked without a sign-in. Either way their predecessors show too. */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[] }
+export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[]; q?: string }
 /** A person from People & teams, for the owner, team and My work filters (#333). */
 export interface WhoP { id: number; name: string; login: string; team_id: number | null }
 /** Everyone People & teams lists, and the signed-in person; null without a sign-in. */
