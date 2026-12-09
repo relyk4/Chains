@@ -6,7 +6,7 @@ import type { Rule } from './rules';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
-export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board' | 'backlog' | 'metrics';
+export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board' | 'backlog' | 'metrics' | 'story';
 
 /** A link's hand-moved route, per piece, in pixels at 100% zoom (normNudge). */
 export interface Nudge { x?: number; a?: number; b?: number; y?: number; s?: number; e?: number }
