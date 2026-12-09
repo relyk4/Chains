@@ -13,6 +13,8 @@ export const CFG = {
   allowed: new Set<string>(),
   any_host: false,
   backups: 14,
+  /** Most bytes of item files (#417) across the whole server. */
+  files_max: 1024 * 1024 * 1024,
   csp: "",
   integrations: false,
   admin_token: "",
@@ -53,6 +55,7 @@ interface Args {
   data: string;
   coalesce: number;
   backups: number;
+  files_max_mb: number;
   allowed_hosts: string;
   open: boolean;
   integrations: boolean;
@@ -88,6 +91,8 @@ function options(root: string): Opt[] {
       help: "Seconds within which one person's autosaves merge into one version" },
     { flag: "--backups", key: "backups", kind: "int", def: env("PLANNER_BACKUPS", "14"),
       help: "Daily copies of planner.db to keep in <data>/backups (0 turns backups off)" },
+    { flag: "--files-max-mb", key: "files_max_mb", kind: "int", def: env("PLANNER_FILES_MAX_MB", "1024"),
+      help: "Most megabytes of item attachments the whole server keeps (0 turns uploads off)" },
     { flag: "--allowed-hosts", key: "allowed_hosts", kind: "str", def: env("PLANNER_ALLOWED_HOSTS", ""),
       help: "Comma list of extra host names the server answers to (e.g. behind a proxy); * allows any" },
     { flag: "--open", key: "open", kind: "bool", def: false, help: "Open the app in the default browser once it is running" },

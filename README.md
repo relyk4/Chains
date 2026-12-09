@@ -41,15 +41,27 @@ IT can also run it in Docker: see [Run it in Docker](docs/HOSTING.md#run-it-in-d
 
 ## A quick tour
 
-A plan has five views of the same data. Switch between them at the top.
+A plan has seven views of the same data. Switch between them at the top.
 
 - **Dependency map**: the main view. Work is laid out in *steps* (what can
   happen first, second, third) with arrows for what waits on what.
 - **Grid**: every item as a row, like a spreadsheet, to edit many at once.
-- **Gantt**: items as bars on a calendar, for the dates.
-- **Releases**: what ships in each release, and whether it is on track.
+- **Gantt**: items as bars on a calendar, for the dates. *By owner* or *By team*
+  puts the tasks in a swimlane per owner or team.
+  *Suggest dates* proposes dates for open tasks from their estimates, owners
+  and dependencies.
+- **Releases**: what ships in each release, and whether it is on track. A
+  release's page forecasts when it finishes at its recent pace.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole
   plan; drag a card to change its status.
+- **Backlog**: the unfinished tasks as one ranked list, a section per upcoming
+  sprint plus *Unplanned*; drag to rank and plan, edit points, owner and sprint in
+  the row.
+- **Metrics**: cumulative flow, cycle and lead time, and throughput per week,
+  worked out from the plan's history.
+
+*Scenarios* are draft copies of a plan for what-ifs: compare one with the live
+plan, then apply it or discard it.
 
 When your team signs in (see [Signing in and teams](#signing-in-and-teams)),
 these appear too:
@@ -63,14 +75,22 @@ these appear too:
 - **Capacity**: how many story points each person can take on in a sprint,
   once their time off is counted. *Story points* are the team's estimate of
   how big a task is.
+- **Workload**: each person's story points assigned in the team's plans, sprint by
+  sprint, against what they have available.
 - **Scrum poker**: the team estimates stories together, live; agreed points go
   straight onto the plan's tasks.
 - **Retrospectives**: a live board per team and sprint; actions become plan
   tasks, and finished retros are kept.
+- **Standup**: a daily check-in per person (yesterday, today, blockers, mood)
+  seen by the team; blockers can become issues on a plan.
+- **Health check** (off until an admin turns it on): a recurring pulse survey
+  per team, scored 1 to 5, with the trend per sprint.
+- **Ideas**: a team's ideas with votes and a status; promote one into a plan
+  as a task or feature.
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and
-Jira or Smartsheet exports. More in [Using Relyk Chains](docs/GUIDE.md).
+Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday or Shortcut exports. More in [Using Relyk Chains](docs/GUIDE.md).
 
 ## Where your data lives
 

@@ -1,0 +1,51 @@
+/* Team tools that fill the main area like Retrospectives (#386 Standup, #405 Health check, #390 Ideas): they reuse poker's lobby (.pk-lobby, .pk-h,
+   .pk-sec) and add only their own parts here. */
+.su-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.su-mine,.su-card{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.su-brow{display:flex;align-items:flex-start;gap:var(--s2)}
+.su-brow>:first-child{flex:1}
+.su-addb{align-self:flex-start}
+.su-wait{display:flex;align-items:center;gap:var(--s2);margin:0;color:var(--mute)}
+.su-list{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+.su-ch{display:flex;align-items:center;gap:var(--s2)}
+.su-name{font-weight:var(--w-medium)}
+.su-p{display:flex;flex-direction:column;gap:var(--s1);margin:0;white-space:pre-wrap}
+.su-p>b{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.su-blockers{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+.su-blockers>li{display:flex;align-items:center;gap:var(--s2)}
+.su-blockers>li>.ico{color:var(--late)}
+.su-hist{display:flex;flex-direction:column;gap:var(--s4);max-height:60vh;overflow:auto}
+.su-bar>.sel{width:auto;min-width:var(--pk-tile)}
+.su-mine .field{margin-top:0}
+.su-col{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}
+.su-col>.su-brow{align-self:stretch}
+.hc .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
+.id-vote.on{color:var(--accent)}
+.su-ch>.sel{flex:none;width:auto;min-width:var(--pk-tile)}
+.su-ch>.grow{flex:1;min-width:0}
+#id-filter{align-self:center}
+/* Product discovery (#422): the now/next/later board's columns and the value/effort matrix's quadrants. */
+.id-bar{display:flex;flex-wrap:wrap;gap:var(--s3)}
+.id-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--id-col),1fr));gap:var(--s4);align-items:start}
+.id-col{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane);min-height:100%}
+.id-col .pk-h{display:flex;justify-content:space-between;margin:0}
+.id-mini{gap:var(--s2);padding:var(--s3)}
+.id-mini .sel{--fh:var(--ctl-sm)}
+.id-score{display:flex;gap:var(--s3)}
+.id-score .field{flex:1}
+.id-matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);position:relative;padding-top:var(--s5)}
+.id-ax{position:absolute;display:flex;align-items:center;gap:var(--s1);color:var(--mute);font-size:var(--t-xs)}
+.id-axv{top:0;left:0}
+.id-axe{top:0;right:0}
+@media(max-width:600px){.id-matrix{grid-template-columns:minmax(0,1fr)}}
+
+/* Team dashboards (#410): pinned charts in a grid of cards. */
+.dash-page{display:flex;flex-direction:column;gap:var(--s4)}
+.dash-team{font-weight:var(--w-bold)}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--dash-card),1fr));gap:var(--s4);margin:0;padding:0;list-style:none}
+.dash-card{margin:0;min-width:0}
+/* Velocity brings its own heading, under the card's tools. */
+.dash-card .vel{margin-top:0}
+.dash-plan{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-pb{width:100%;height:var(--s5)}
+.dash-add{display:flex;flex-direction:column;gap:var(--s3);min-width:var(--dash-pop)}

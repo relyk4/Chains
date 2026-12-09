@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm, uStart, ZO } from '../src/model/core';
 import { recalc, rowsVisible } from '../src/model/compute';
-import { tlGeometry, tlUnits } from '../src/model/timeline';
+import { ganttLanes, tlGeometry, tlUnits } from '../src/model/timeline';
 import type { Plan, ViewCtx } from '../src/model/types';
 
 const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'gantt', relHide: null, relPage: null };
@@ -50,5 +50,18 @@ describe.each(Object.keys(ZO))('at the %s zoom', zoom => {
     expect(L.ids).toEqual(expect.arrayContaining(['o', 'f', 'a', 'b', 'm']));
     expect(L.list.length).toBe(6);
     expect(L.bh).toBe(HEAD + 6 * L.RH2 + 3);
+  });
+});
+
+describe('ganttLanes (#399)', () => {
+  test('keeps the sections, then a lane per owner A to Z over its tasks in plan order, unassigned last', () => {
+    const S = norm({ title: 'P', items: [{ id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
+      { id: 'a', type: 'task', name: 'A', parent: 'f', owner: 'Zoe', team: 'Web' }, { id: 'b', type: 'task', name: 'B', parent: 'f', team: 'Data' },
+      { id: 'c', type: 'task', name: 'C', parent: 'f', owner: 'Ann', team: 'Web' }, { id: 'd', type: 'task', name: 'D', parent: 'f', owner: ' zoe ', team: 'web' },
+      { id: 'e', type: 'task', name: 'E', parent: 'f', owner: 'Ann', ownerId: 7 }, { id: 'm', type: 'ms', name: 'M' }] })!;
+    const C = recalc(S, V).C, ids = (by: 'owner' | 'team') => ganttLanes(rowsVisible(S, C, { col: new Set() }), by).map(r => r.type === 'lane' ? `[${r.name}]` : r.id);
+    // the same text in any case is one lane; a picked person is their own lane even with the same name
+    expect(ids('owner')).toEqual(['__ms', 'm', '[Ann]', 'c', '[Ann]', 'e', '[Zoe]', 'a', 'd', '[No owner]', 'b']);
+    expect(ids('team')).toEqual(['__ms', 'm', '[Data]', 'b', '[Web]', 'a', 'c', 'd', '[No team]', 'e']);
   });
 });

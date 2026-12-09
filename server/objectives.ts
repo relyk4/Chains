@@ -9,7 +9,7 @@
 // /api/objectives?…&rev=R answers {rev, unchanged: true} until something changed (and while `viewer` is the same person,
 // role and team). The module needs the Calendar, which holds the PIs and sprints.
 import type { Database } from "bun:sqlite";
-import { BV_MAX, BV_MIN, LEVELS, predictability, voteSummary, type Level } from "../shared/objectives";
+import { BV_MAX, BV_MIN, LEVELS, MAX_KRS, predictability, voteSummary, type KeyResult, type Level } from "../shared/objectives";
 import { can, canSee, type Person } from "./access";
 import { logTeamChange } from "./changes";
 import { head, loads, now, strip, type Dict } from "./compat";
@@ -51,7 +51,7 @@ CREATE TRIGGER IF NOT EXISTS tr_sprint_objectives AFTER DELETE ON sprints BEGIN
 END;
 `;
 
-export interface ObjectiveRow { id: number; team_id: number; pi_id?: number; period?: string; title: string; stretch: number; planned_bv: number; actual_bv: number | null; items: string; created: number; updated: number; rev: number }
+export interface ObjectiveRow { id: number; team_id: number; pi_id?: number; period?: string; title: string; stretch: number; planned_bv: number; actual_bv: number | null; items: string; key_results: string; created: number; updated: number; rev: number }
 export interface ItemRef { plan: string; item: string }
 
 /** Where a set's rows live: PI sets in the original pi_* tables keyed by pi_id, the others in period_* keyed by team
@@ -116,6 +116,7 @@ function objById(con: Database, id: number): ObjectiveRow | null {
 export const setObjectives = (con: Database, s: ObjSet) =>
   con.query(`SELECT * FROM ${s.store.obj} WHERE ${where(s)} ORDER BY stretch, id`).all(...s.keyVals) as ObjectiveRow[];
 export const refs = (o: ObjectiveRow) => loads(o.items) as ItemRef[];
+export const krsOf = (o: ObjectiveRow) => loads(o.key_results) as KeyResult[];
 
 /** The set's revision, moved by any change to its objectives or vote. */
 export function bumpSet(con: Database, s: ObjSet) {
@@ -132,13 +133,13 @@ function newId(con: Database): number {
   return (r.n ?? 0) + 1;
 }
 
-interface Fields { title: string; stretch: boolean; planned_bv: number; actual_bv: number | null; items: ItemRef[] }
+interface Fields { title: string; stretch: boolean; planned_bv: number; actual_bv: number | null; items: ItemRef[]; key_results: KeyResult[] }
 
 /** Store a new objective in its set, bump the set and log it; the new row. */
 export function insertObjective(con: Database, me: Person | null, s: ObjSet, f: Fields, ts: number): ObjectiveRow {
   const id = newId(con);
-  con.query(`INSERT INTO ${s.store.obj}(id, team_id, ${s.store.objKey}, title, stretch, planned_bv, actual_bv, items, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, s.team_id, s.objVal, f.title, f.stretch ? 1 : 0, f.planned_bv, f.actual_bv, JSON.stringify(f.items), ts, ts);
+  con.query(`INSERT INTO ${s.store.obj}(id, team_id, ${s.store.objKey}, title, stretch, planned_bv, actual_bv, items, key_results, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, s.team_id, s.objVal, f.title, f.stretch ? 1 : 0, f.planned_bv, f.actual_bv, JSON.stringify(f.items), JSON.stringify(f.key_results), ts, ts);
   const o = objById(con, id)!;
   bumpSet(con, s);
   logTeamChange(con, me, "objective", id, s.team_id, null, objRec(o, s), ts);
@@ -147,7 +148,7 @@ export function insertObjective(con: Database, me: Person | null, s: ObjSet, f: 
 
 /** What the change log keeps of an objective; `pi` is the set's name at any level (History reads it). */
 export const objRec = (o: ObjectiveRow, s: ObjSet): Dict =>
-  ({ id: o.id, pi: s.name, ...(s.pi_id === null ? { period: s.period } : {}), title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items: refs(o), rev: o.rev });
+  ({ id: o.id, pi: s.name, ...(s.pi_id === null ? { period: s.period } : {}), title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items: refs(o), key_results: krsOf(o), rev: o.rev });
 
 /** Each linked item with its plan's and its own name, looked up once per plan; null names when either is gone, or the
  * plan is one `me` can't view (#375). */
@@ -155,7 +156,7 @@ function itemsJson(con: Database, objs: ObjectiveRow[], me: Person): Map<number,
   const plans = new Map<string, { name: string; items: Map<string, Dict> } | null>();
   const plan = (id: string) => {
     if (!plans.has(id)) {
-      const row = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=?").get(id) as ({ name: string; data: string } & AccessRow) | null;
+      const row = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=? AND scenario_of IS NULL").get(id) as ({ name: string; data: string } & AccessRow) | null;
       const r = row && planLevel(me, row) !== "none" ? row : null;
       const d = r ? loads(r.data) as Dict : null, list = Array.isArray(d?.items) ? (d.items as Dict[]) : [];
       plans.set(id, r ? { name: r.name, items: new Map(list.filter(i => i && typeof i === "object").map(i => [String(i.id), i])) } : null);
@@ -170,7 +171,7 @@ function itemsJson(con: Database, objs: ObjectiveRow[], me: Person): Map<number,
 
 /** A PI objective keeps its original shape (pi_id); one at another level names its period instead. */
 const objJson = (o: ObjectiveRow, items: Dict[]): Dict =>
-  ({ id: o.id, ...(o.pi_id !== undefined ? { pi_id: o.pi_id } : { period: o.period }), team_id: o.team_id, title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items, rev: o.rev });
+  ({ id: o.id, ...(o.pi_id !== undefined ? { pi_id: o.pi_id } : { period: o.period }), team_id: o.team_id, title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items, key_results: krsOf(o), rev: o.rev });
 const oneJson = (con: Database, id: number, me: Person) => { const o = objById(con, id)!; return objJson(o, itemsJson(con, [o], me).get(id)!) };
 
 const canVote = (me: Person, s: ObjSet) => me.team_id === s.team_id;
@@ -202,7 +203,7 @@ const intIn = (v: unknown, lo: number, hi: number) => typeof v === "number" && N
 
 /** The objective's fields from the body, each falling back to `was`. */
 function fields(con: Database, b: Dict, was: ObjectiveRow | null, me: Person | null): Fields | Reply {
-  const f: Fields = { title: was?.title ?? "", stretch: !!was?.stretch, planned_bv: was?.planned_bv ?? 0, actual_bv: was?.actual_bv ?? null, items: was ? refs(was) : [] };
+  const f: Fields = { title: was?.title ?? "", stretch: !!was?.stretch, planned_bv: was?.planned_bv ?? 0, actual_bv: was?.actual_bv ?? null, items: was ? refs(was) : [], key_results: was ? krsOf(was) : [] };
   if (Object.hasOwn(b, "title") || !was) {
     if (typeof b.title !== "string" || !strip(b.title)) return err(400, "An objective needs a title");
     f.title = head(strip(b.title), 200);
@@ -224,7 +225,27 @@ function fields(con: Database, b: Dict, was: ObjectiveRow | null, me: Person | n
     if (!Array.isArray(r)) return err(400, r);
     f.items = r;
   }
+  if (Object.hasOwn(b, "key_results")) {
+    const k = keyResults(b.key_results);
+    if (typeof k === "string") return err(400, k);
+    f.key_results = k;
+  }
   return f;
+}
+
+const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1e9;
+/** Key results from a body or a restore file (#407): each a name, a target above 0 and a current value from 0; or why not. */
+export function keyResults(v: unknown): KeyResult[] | string {
+  const bad = `key_results must be a list of at most ${MAX_KRS} {name, target, current}`;
+  if (!Array.isArray(v) || v.length > MAX_KRS) return bad;
+  const out: KeyResult[] = [];
+  for (const x of v as unknown[]) {
+    const r = x && typeof x === "object" ? x as Dict : {};
+    if (typeof r.name !== "string" || !strip(r.name)) return "Each key result needs a name";
+    if (!num(r.target) || (r.target as number) <= 0 || !num(r.current)) return "A key result's target is a number above 0 and its current value a number from 0";
+    out.push({ name: head(strip(r.name), 200), target: r.target as number, current: r.current as number });
+  }
+  return out;
 }
 
 /** Linked items from a body or a restore file: each {plan, item} once, in a plan that exists unless it is one of
@@ -324,8 +345,8 @@ export function routeObjectives(method: string, p: string[], q: Map<string, stri
   }
   const f = fields(con, b, o, me);
   if (Array.isArray(f)) return f;
-  con.query(`UPDATE ${s.store.obj} SET title=?, stretch=?, planned_bv=?, actual_bv=?, items=? WHERE id=?`)
-    .run(f.title, f.stretch ? 1 : 0, f.planned_bv, f.actual_bv, JSON.stringify(f.items), o.id);
+  con.query(`UPDATE ${s.store.obj} SET title=?, stretch=?, planned_bv=?, actual_bv=?, items=?, key_results=? WHERE id=?`)
+    .run(f.title, f.stretch ? 1 : 0, f.planned_bv, f.actual_bv, JSON.stringify(f.items), JSON.stringify(f.key_results), o.id);
   const next = objRec(objById(con, o.id)!, s);
   if (JSON.stringify({ ...next, rev: 0 }) !== JSON.stringify({ ...was, rev: 0 })) {
     con.query(`UPDATE ${s.store.obj} SET updated=?, rev=rev+1 WHERE id=?`).run(ts, o.id);

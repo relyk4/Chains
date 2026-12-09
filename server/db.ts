@@ -16,9 +16,15 @@ import { PIS_SCHEMA } from "./pis";
 import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
 import { REPORTS_SCHEMA } from "./reports";
+import { STANDUP_SCHEMA } from "./standup";
+import { PULSE_SCHEMA } from "./pulse";
+import { IDEAS_SCHEMA } from "./ideas";
+import { DASHBOARD_SCHEMA } from "./dashboard";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
 import { SESSIONS_SCHEMA } from "./accounts";
+import { INBOX_SCHEMA } from "./inbox";
+import { FILES_SCHEMA } from "./attachments";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -39,6 +45,10 @@ CREATE TABLE IF NOT EXISTS changes(
   item_name TEXT, field TEXT, old TEXT, new TEXT);
 CREATE INDEX IF NOT EXISTS ix_changes_plan ON changes(plan_id, id);
 CREATE INDEX IF NOT EXISTS ix_changes_item ON changes(plan_id, item_id, id);
+-- The admin audit log (#420): server-wide settings, integrations, roles, teams and plan access; capped (audit.ts).
+CREATE TABLE IF NOT EXISTS audit_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, person_id INTEGER, who TEXT NOT NULL, action TEXT NOT NULL,
+  target TEXT NOT NULL, plan_id TEXT, before TEXT NOT NULL DEFAULT '', after TEXT NOT NULL DEFAULT '');
 `;
 
 const INT_SCHEMA = `
@@ -184,9 +194,15 @@ export function initDb(): boolean {
     c.run(POKER_SCHEMA);
     c.run(RETRO_SCHEMA);
     c.run(REPORTS_SCHEMA);
+    c.run(STANDUP_SCHEMA);
+    c.run(PULSE_SCHEMA);
+    c.run(IDEAS_SCHEMA);
+    c.run(DASHBOARD_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
     c.run(SESSIONS_SCHEMA);
+    c.run(INBOX_SCHEMA);
+    c.run(FILES_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");
@@ -195,7 +211,12 @@ export function initDb(): boolean {
     addColumn(c, "plans", "team_id", "INTEGER REFERENCES teams(id) ON DELETE SET NULL");
     // Per-plan access (#375): NULL is open, as every plan was before; else the grant list. Who made the plan, when known.
     addColumn(c, "plans", "access", "TEXT");
+    // Field locks (#421): the item field groups only a plan's managers may change; NULL is none.
+    addColumn(c, "plans", "locks", "TEXT");
     addColumn(c, "plans", "creator_id", "INTEGER REFERENCES people(id) ON DELETE SET NULL");
+    // A scenario (#409) is a plan of its own forked from another: which, and that plan's rev when it was forked.
+    addColumn(c, "plans", "scenario_of", "TEXT REFERENCES plans(id) ON DELETE CASCADE");
+    addColumn(c, "plans", "scenario_rev", "INTEGER");
     // Each shared record's revision (#135): a stale update gets 409.
     addColumn(c, "people", "rev", "INTEGER NOT NULL DEFAULT 1");
     addColumn(c, "teams", "rev", "INTEGER NOT NULL DEFAULT 1");
@@ -206,10 +227,14 @@ export function initDb(): boolean {
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
     addColumn(c, "teams", "obj_level", "TEXT"); // the team's objectives level (#370); NULL is a PI
+    // An objective's key results (#407), JSON [{name, target, current}].
+    for (const t of ["pi_objectives", "period_objectives"]) addColumn(c, t, "key_results", "TEXT NOT NULL DEFAULT '[]'");
     // The PI a sprint belongs to (#227); null: none.
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.
     addColumn(c, "sprints", "label", "TEXT");
+    // A sprint's optional goal (#381), one sentence shown with it; kept like the label.
+    addColumn(c, "sprints", "goal", "TEXT");
     // When a finished retro was archived (#359); null: listed under Finished.
     addColumn(c, "retros", "archived", "REAL");
     // A person's default capacity in percent (#204); null is 100.
