@@ -162,7 +162,7 @@ export const dropFeed = () => api<Feed>('DELETE', '/api/feed', {});
  * sync's result. */
 export interface CalFilters { keywords: string; all_day_only: boolean; include_free: boolean }
 export interface CalSync {
-  hosts: string[]; has_url: boolean; url: string; filters: CalFilters; defaults: CalFilters; ts: number | null;
+  enabled: boolean; hosts: string[]; has_url: boolean; url: string; filters: CalFilters; defaults: CalFilters; ts: number | null;
   error: string | null; error_ts: number | null; warnings: string[]; imported: number; every: number;
 }
 const CAL_ME = '/api/integrations/calendar/me';

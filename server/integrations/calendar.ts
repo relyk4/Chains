@@ -27,18 +27,20 @@ const CTRL_RE = /[\x00-\x20\x7f]/;
 const IP_RE = /^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$/;
 const HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/;
 
-interface CalAdmin { hosts: string[]; ca_file: string; allow_http: boolean }
+interface CalAdmin { enabled: boolean; hosts: string[]; ca_file: string; allow_http: boolean }
 
 function adminCfg(con: Database): CalAdmin {
   const v = setting(con, KEY);
   const c = v ? JSON.parse(v) as Partial<CalAdmin> : {};
-  return { hosts: Array.isArray(c.hosts) ? c.hosts.filter(h => typeof h === "string") : [], ca_file: typeof c.ca_file === "string" ? c.ca_file : "", allow_http: c.allow_http === true };
+  const hosts = Array.isArray(c.hosts) ? c.hosts.filter(h => typeof h === "string") : [];
+  // Settings saved before the switch (#398) have no `enabled`: sync was on exactly when hosts were listed.
+  return { enabled: typeof c.enabled === "boolean" ? c.enabled : hosts.length > 0, hosts, ca_file: typeof c.ca_file === "string" ? c.ca_file : "", allow_http: c.allow_http === true };
 }
 
 /** The calendar part of GET /api/integrations. */
 export const calAdminPublic = (con: Database): Dict => ({ ...adminCfg(con) });
 
-/** PUT /api/integrations/calendar {hosts, ca_file, allow_http}: the admin's settings (the caller checked the token). */
+/** PUT /api/integrations/calendar {enabled, hosts, ca_file, allow_http}: the admin's settings (the caller checked the token). */
 export function putCalAdmin(con: Database, b: Dict): Dict {
   const old = adminCfg(con), next = { ...old };
   if (Object.hasOwn(b, "hosts")) {
@@ -56,6 +58,10 @@ export function putCalAdmin(con: Database, b: Dict): Dict {
     next.ca_file = f;
   }
   if (Object.hasOwn(b, "allow_http")) next.allow_http = b.allow_http === true;
+  // Without `enabled`, the hosts decide as they did before the switch: listing the first turns sync on, none turns it off.
+  if (Object.hasOwn(b, "enabled")) next.enabled = b.enabled === true;
+  else if (!next.hosts.length || !old.hosts.length) next.enabled = next.hosts.length > 0;
+  if (next.enabled && !next.hosts.length) throw new BadValue("List at least one calendar host to turn calendar sync on");
   // An IP address skips the name an admin can read and check; it's for test setups, like plain http.
   const ip = next.hosts.find(h => IP_RE.test(h));
   if (ip !== undefined && !next.allow_http) throw new BadValue(`${ip} is an IP address; list calendar hosts by name (IP addresses only with plain http allowed, in a test setup)`);
@@ -66,6 +72,7 @@ export function putCalAdmin(con: Database, b: Dict): Dict {
 /** Why `url` can't be used under `a`, or "" when it can. */
 function urlProblem(url: string, a: CalAdmin): string {
   if (!a.hosts.length) return "Calendar sync is off: the server's admin hasn't allowed any calendar hosts yet (Settings > Modules & Integrations)";
+  if (!a.enabled) return "Calendar sync is off on this server: the server's admin can turn it on in Settings > Modules & Integrations";
   // webUrl is the parser fetch() uses: a backslash, user name or password can't make it check one host and call another.
   const u = webUrl(url);
   if (!u || !(u.protocol === "https:" || a.allow_http)) return "Paste your calendar's secret address, starting with https://";
@@ -87,7 +94,7 @@ function personState(con: Database, me: Person): Dict {
   const r = calRow(con, me.id), url = secretCalendar(me.id), a = adminCfg(con);
   const count = (con.query("SELECT COUNT(*) n FROM ooo WHERE person_id=? AND source=?").get(me.id, CAL_SOURCE) as { n: number }).n;
   return {
-    hosts: a.hosts, has_url: !!url, url: url ? masked(url) : "", filters: filtersOf(r), defaults: CAL_DEFAULTS,
+    enabled: a.enabled, hosts: a.hosts, has_url: !!url, url: url ? masked(url) : "", filters: filtersOf(r), defaults: CAL_DEFAULTS,
     ts: r?.ts ?? null, error: r?.error ?? null, error_ts: r?.error_ts ?? null,
     warnings: r?.warnings ? JSON.parse(r.warnings) as string[] : [], imported: count,
     every: CAL_EVERY,
@@ -209,7 +216,7 @@ export async function routeCalendar(method: string, p: string[], b: Dict, me: Pe
 /** Background sync: every few minutes, each calendar not synced (or tried) in the last CAL_EVERY minutes. */
 async function calOnce(): Promise<void> {
   const due = tx(con => {
-    if (!moduleOn(con, "calendar") || !adminCfg(con).hosts.length) return [];
+    if (!moduleOn(con, "calendar") || !adminCfg(con).enabled) return [];
     const at = now() - CAL_EVERY * 60;
     return (con.query("SELECT id FROM people").all() as { id: number }[]).map(r => r.id)
       .filter(id => secretCalendar(id))
