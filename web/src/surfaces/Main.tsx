@@ -1,6 +1,7 @@
 // The main column: app bar, plan summary, sample note, toolbar (view tabs, Rows, Filter, View, Add, Undo, zoom,
 // Legend, full screen), filter summary and the four view panels. Ported from index.html's <main>, map.js renderStats,
 // views.js renderView, wiring.js renderFlt and the toolbar handlers in handlers.js.
+import { setWatch, watching } from '../state/inbox';
 import { kl } from '../state/platform';
 import { KEY, withKey } from '../state/shortcuts';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -26,6 +27,7 @@ import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
+import { ScenarioBar, ScenariosDialog } from './Scenarios';
 import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -59,9 +61,14 @@ function Presence() {
     {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
   </span></Tip>;
 }
+/** Watch the whole plan (#384), behind a sign-in. */
+function WatchPlan() {
+  const w = watching.use();
+  return w ? <Check id="watch-plan" checked={w.whole} onSelect={() => void setWatch(!w.whole)}>Watch this plan</Check> : null;
+}
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
-  const manage = useStore(canManage), [acc, setAcc] = useState(false);
+  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
@@ -77,8 +84,10 @@ function AppBar() {
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
     <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
       <Item data-m="plan" onSelect={() => { openPlanSettings(); requestAnimationFrame(() => setTimeout(() => document.getElementById('c-ids')?.focus())) }}><Ico n="settings" />Plan settings</Item>
-      {cur?.manage ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
+      {cur?.manage && !cur.scenario ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
+      <WatchPlan />
       <Item data-m="dup" onSelect={duplicatePlan}><Ico n="copy" />Duplicate plan</Item>
+      {cur?.scenario ? null : <Item data-m="scn" onSelect={() => setScn(true)}><Ico n="copy" />Scenarios…</Item>}
       <p className="fh" aria-hidden="true">Download</p>
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
       <Item data-m="csv" aria-label="Download CSV" onSelect={() => dl('.csv', csv(S, C), 'text/csv')}><Ico n="download" />CSV</Item>
@@ -92,6 +101,7 @@ function AppBar() {
       {manage ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
     </Menu>
     {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
+    {scn ? <ScenariosDialog onClose={() => setScn(false)} /> : null}
   </header>;
 }
 /** Plan settings open in the editor drawer (the drawer surface renders them). */
@@ -278,6 +288,7 @@ export function Main() {
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
+      <ScenarioBar />
       <BaselineBar hidden={rv || view === 'board' || view === 'backlog'} />
       {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}

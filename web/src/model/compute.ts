@@ -3,7 +3,7 @@
 // plan, the computed results and the view state it needs. test/golden.test.ts checks them against core.js.
 import { dn, fd, days } from './core';
 import { today } from '../../../shared/dates';
-import { ownerOf } from './ownerout';
+import { ownerOf } from '../../../shared/ownerout';
 import type { Computed, DateFlags, Flt, HeadRow, Item, Link, Plan, RelStat, Row, ViewCtx, Who } from './types';
 
 type Base = Omit<Computed, 'rel' | 'fs' | 'hr' | 'T' | 'df' | 'endOf' | 'lateUp'>;

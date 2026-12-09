@@ -184,7 +184,7 @@ function toRaid(con: Database, me: Person, user: string, r: Row, bid: string, b:
   raid.push({ id, type: "issue", title, owner: d.name, due: "", impact: "", likelihood: "", status: "open",
     notes: `Raised from ${d.name}'s standup on ${r.day}.`, items: [...new Set(linked)] });
   data.raid = raid;
-  savePlan(con, pid, data, head(`${user} via Standup`, 200), `Standup: ${d.name}, ${r.day}`);
+  savePlan(con, pid, data, head(`${user} via Standup`, 200), `Standup: ${d.name}, ${r.day}`, false, me);
   bl.raid = { plan: pid, plan_name: p.name, id };
   const next = { ...r, data: JSON.stringify(d) };
   con.query("UPDATE standups SET data=? WHERE id=?").run(next.data, r.id);
