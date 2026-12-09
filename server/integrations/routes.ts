@@ -1,6 +1,8 @@
 // Integration endpoints: settings (admin token), test, and a plan's sync and push. Provider calls run between
 // transactions, so other requests carry on while a tracker answers.
+import { FOLLOWED_KEYS, xrefOf } from "../../shared/xref";
 import type { Database } from "bun:sqlite";
+import { audit } from "../audit";
 import { CFG } from "../config";
 import { secretToken, setSecretToken, tx } from "../db";
 import { clip, KIND, lookup, s, STATUS } from "../diff";
@@ -51,7 +53,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
       }
       if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
-      return [tx(con => putCalAdmin(con, b)), 200];
+      return [tx(con => { const out = putCalAdmin(con, b); audit(con, me ?? user, "integration", "Calendar sync", "", "Settings saved"); return out }), 200];
     }
     // Chat and webhook posts (#415): the admin's address and switch, and a test message.
     if (p[1] === "webhook" && (p.length === 2 && method === "PUT" || p.length === 3 && p[2] === "test" && method === "POST")) {
@@ -96,6 +98,8 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         // Boards first: a bad one throws, rolling back the row, before the token is written outside the transaction.
         if (kind === "jira" && Object.hasOwn(b, "boards")) setJiraBoards(con, b.boards);
         setSecretToken(kind, token);
+        audit(con, me ?? user, "integration", prov.label, r ? (r.enabled ? "On" : "Off") : "Not set up",
+          `${on ? "On" : "Off"}${tok !== null ? ", token changed" : token ? "" : ", no token"}${moved ? ", address changed" : ""}`);
         return withBoards(con, kind, intPublic(kind, intRow(con, kind)));
       }), 200];
     }
@@ -192,7 +196,8 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
     if (!old) throw new BadValue(`${keyOf(it) || "That item"} is not an issue this plan's last sync returned`);
     if (!prov.key_ok(cfg, old.key as string)) throw new BadValue(`${str(old.key)} is outside the projects an admin allows now`);
     const ch: Dict = {};
-    for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k)) ch[k] = v;
+    // A following external's status and dates are another plan's (#380): never pushed from here.
+    for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k) && !(xrefOf(it) && FOLLOWED_KEYS.includes(k))) ch[k] = v;
     ch.key = old.key;
     for (const k of ["status", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
     if (Object.hasOwn(chIn, "custom")) {

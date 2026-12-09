@@ -247,6 +247,8 @@
 .burn-scope{stroke:var(--vel-planned)}
 .burn-done{stroke:var(--vel-done)}
 .burn-add{fill:var(--late);stroke:var(--bg)}
+.relfc-due{stroke:var(--late);stroke-dasharray:2 3}
+.relfc-fin{fill:var(--vel-avail);stroke:var(--bg)}
 
 /* Floating holidays (#149): the balance under the name. */
 .ooo-g tbody .ooo-who{line-height:1.25}
@@ -682,3 +684,34 @@ button.plan-cb:hover{background:var(--hover)}
   .pio-t td.pio-none{display:none}
   .pio-in{width:calc(var(--obj-in) - var(--s5));text-align:left}
 }
+
+/* The Portfolio (#379): plans' objectives, features and releases on one timeline, a name column beside a track. */
+.pf-page .appbar .btn{flex:none}
+.pf-picks{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);max-width:var(--pf-name)}
+.pf-chart{min-width:var(--pf-min);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane);overflow:hidden}
+.pf-content{overflow-x:auto}
+.pf-row{display:flex;min-height:var(--pf-row);border-bottom:1px solid var(--hair)}
+.pf-name{display:flex;align-items:center;gap:var(--s2);flex:none;width:var(--pf-name);padding:0 var(--s3);overflow:hidden;white-space:nowrap}
+.pf-name .pf-open{overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:var(--s2)}
+.pf-k-feat .pf-name{padding-left:var(--s6)}
+.pf-prog,.pf-pct{color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.pf-track{position:relative;flex:1;border-left:1px solid var(--hair)}
+.pf-axis{background:var(--chrome);color:var(--mute);font-size:var(--t-xs)}
+.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--hair);display:flex;align-items:center}
+.pf-ph{background:var(--chrome)}
+.pf-ph .pf-name b{overflow:hidden;text-overflow:ellipsis}
+.pf-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--late)}
+.pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent-line);overflow:hidden}
+.pf-bar i{display:block;height:100%;background:var(--accent)}
+.pf-bar.bad{border-color:var(--late);background:var(--late-soft)}
+.pf-bar.rk{border-style:dashed;border-color:var(--late)}
+.pf-mark{position:absolute;top:50%;width:var(--pf-rel);height:var(--pf-rel);transform:translate(-50%,-50%) rotate(45deg);background:var(--accent)}
+.pf-mark.bad{background:var(--late)}
+
+/* Key results (#407): their progress under an objective's title, and the list in its details. */
+.pio-kr{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.pio-kri{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
+.pio-kri .pio-krn{flex:1;min-width:0}
+.pio-kri input.pio-krn{height:var(--ctl-sm)}
+.pio-krs .btn{margin-top:var(--s2)}
+.pio-kri .pio-in{width:var(--obj-it)}

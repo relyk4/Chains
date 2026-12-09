@@ -4,6 +4,7 @@ import type { Database } from "bun:sqlite";
 import { CFG } from "./config";
 import type { Person } from "./access";
 import { canChangeAccess, planLevel } from "./planaccess";
+import { xrefStrip } from "./xref";
 import { VIEW_KEYS } from "../shared/plan";
 import { clip, diff } from "./diff";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
@@ -89,6 +90,7 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
   const ts = now();
   const data: Dict = isDict(dataIn) ? dataIn : {};
   data.title = head(or(name, or(get(data, "title"), "Untitled plan")), 200);
+  xrefStrip(data);
   const blob = dumps(data, { compact: true });
   con.query("INSERT INTO plans(id,name,created,updated,updated_by,rev,archived,data,creator_id) VALUES(?,?,?,?,?,1,0,?,?)")
     .run(pid, data.title as string, ts, ts, user, blob, creator);
