@@ -285,3 +285,10 @@ export function norm(s: any): Plan | null {
  const sync: Plan['sync'] = sy && sf.length ? { ...sy, fields: Object.fromEntries(sf) } : sy;
  return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(rules ? { rules } : {}) };
 }
+
+/** Sets a status on an item in a plan edit, stamping the started and done dates (handlers.js). */
+export function stampStatus(it: Item, v: string) {
+  const td = today(); it.status = v; if (v === 'done') it.blocker = '';
+  if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
+  if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
+}

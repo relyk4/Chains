@@ -1,10 +1,9 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, XS } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
-import { today } from '../../../shared/dates';
 import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
@@ -216,12 +215,6 @@ function TkSay({ S, it }: { S: Plan; it: Item }) {
 }
 
 // ------------------------------------------------------------------ item editor
-/** Sets a status on an item in a plan edit, stamping the started and done dates (handlers.js). */
-export function stampStatus(it: Item, v: string) {
-  const td = today(); it.status = v; if (v === 'done') it.blocker = '';
-  if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
-  if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
-}
 export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S, id)!, v)) }
 export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id)?.name;
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));

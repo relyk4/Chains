@@ -63,6 +63,10 @@ Jira. The [README](../README.md) has the short tour.
   rule, so rules can't loop. Untick a rule to keep it without running it. Rules
   run in the page, on edits made there (imports and live sync included); not
   on time passing (a task turning late) or on features and milestones.
+  On a restricted plan only its managers change the rules. For someone who
+  can only edit, a rule action on a locked field is skipped, with a message.
+  With live sync, a rule's change to a field the tracker owns is replaced by
+  the next sync, and *Send changes* offers it back to the tracker.
 - **Time tracking**: a task's editor has a *Time* section for its original
   estimate, the hours logged and the hours remaining. Left blank, remaining is
   the estimate less what's logged; a done task has none left. The Grid has

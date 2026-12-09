@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { normRules, ruleSnap, runRules, type Rule } from '../src/model/rules';
+import { doneBefore, spawnRepeats } from '../src/model/repeat';
 import type { Item, Plan } from '../src/model/types';
 
 const P = (rules: Rule[]): Plan => norm({ title: 'R', rules, items: [
@@ -36,5 +37,18 @@ describe('automation rules (#414)', () => {
     const S = P([r({ when: 'status', wv: 'done', then: 'add', tv: 'shipped' }), r({ when: 'label', wv: 'shipped', then: 'status', tv: 'doing' })]);
     expect(run(S, S => { it(S, 'b').status = 'done' })).toEqual(['b']);
     expect([it(S, 'b').status, it(S, 'b').labels]).toEqual(['done', ['shipped']]);
+  });
+  test('for someone bound by field locks, an action on a locked group is skipped and listed; others still act', () => {
+    const S = P([r({ when: 'label', wv: 'x', then: 'status', tv: 'blocked' }), r({ when: 'label', wv: 'x', then: 'add', tv: 'seen' })]), skipped: Rule[] = [];
+    const b = ruleSnap(S); it(S, 'b').labels = ['x'];
+    expect(runRules(S, b, set, ['status'], skipped).map(i => i.id)).toEqual(['b']);
+    expect([it(S, 'b').status, it(S, 'b').labels, skipped.map(x => x.then)]).toEqual(['todo', ['x', 'seen'], ['status']]);
+  });
+  test('a rule that marks a repeating task done runs before repeats, so its next copy is made in the same edit', () => {
+    const S = P([r({ when: 'label', wv: 'ship', then: 'status', tv: 'done' })]); it(S, 'b').repeat = 'week';
+    const b = ruleSnap(S), open = doneBefore(S);
+    it(S, 'b').labels = ['ship'];
+    runRules(S, b, set);
+    expect(spawnRepeats(S, null, open).length).toBe(1);
   });
 });

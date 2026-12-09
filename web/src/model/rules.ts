@@ -23,7 +23,7 @@ export function normRules(v: unknown, sid: (x: unknown) => string): Rule[] | und
   for (const r of v as Record<string, unknown>[]) {
     if (!r || typeof r !== 'object' || !WHENS.has(String(r.when)) || !THENS.has(String(r.then))) continue;
     const id = sid(r.id), when = r.when as RuleWhen, then = r.then as RuleThen;
-    const wv = String(r.wv ?? '').trim().slice(0, 40), tv = String(r.tv ?? '').trim().slice(0, 80);
+    const wv = String(r.wv ?? '').trim().slice(0, 40), tv = String(r.tv ?? '').trim().slice(0, then === 'owner' ? 80 : 40);
     if (!id || seen.has(id) || (when === 'status' && !(RULE_ST as readonly string[]).includes(wv)) || (when === 'label' && !wv)) continue;
     if ((then === 'status' && !(RULE_ST as readonly string[]).includes(tv)) || ((then === 'add' || then === 'drop') && !tv)) continue;
     seen.add(id); out.push({ id, when, wv, then, tv: then === 'unsprint' ? '' : tv, ...r.off === true ? { off: true as const } : {} });
@@ -36,9 +36,13 @@ export function normRules(v: unknown, sid: (x: unknown) => string): Rule[] | und
 export type RuleSnap = Map<string, { status: string; labels: Set<string> }>;
 export const ruleSnap = (S: Plan): RuleSnap => new Map(S.items.filter(i => i.type === 'task').map(i => [i.id, { status: i.status, labels: new Set((i.labels ?? []).map(labKey)) }]));
 
+/** The field-lock group (#421) a rule's action writes to; labels aren't lockable. */
+export const ruleLock = (t: RuleThen): string | null => t === 'status' ? 'status' : t === 'owner' ? 'owner' : t === 'unsprint' ? 'sprint' : null;
+
 /** Runs the plan's rules on what changed since `before` (tasks that existed then); setStatus stamps the dates a status
- * change implies. Returns the tasks a rule changed. */
-export function runRules(S: Plan, before: RuleSnap, setStatus: (it: Item, v: string) => void): Item[] {
+ * change implies. An action writing to a group in `locked` (the field locks binding this person) is skipped and
+ * listed in `skipped`, while the edit that set it off stands. Returns the tasks a rule changed. */
+export function runRules(S: Plan, before: RuleSnap, setStatus: (it: Item, v: string) => void, locked: readonly string[] = [], skipped: Rule[] = []): Item[] {
   const on = (S.rules ?? []).filter(r => !r.off);
   if (!on.length) return [];
   const hit: Item[] = [];
@@ -49,7 +53,11 @@ export function runRules(S: Plan, before: RuleSnap, setStatus: (it: Item, v: str
     const lab = new Set((it.labels ?? []).map(labKey)), fired = on.filter(r => r.when === 'status' ? it.status === r.wv && b.status !== r.wv : lab.has(labKey(r.wv)) && !b.labels.has(labKey(r.wv)));
     if (!fired.length) continue;
     const was = JSON.stringify(it);
-    for (const r of fired) act(it, r, setStatus);
+    for (const r of fired) {
+      const g = ruleLock(r.then);
+      if (g && locked.includes(g)) { if (!skipped.includes(r)) skipped.push(r); continue }
+      act(it, r, setStatus);
+    }
     if (JSON.stringify(it) !== was) hit.push(it);
   }
   return hit;

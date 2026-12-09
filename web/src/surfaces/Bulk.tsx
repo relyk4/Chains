@@ -3,7 +3,7 @@
 // item shown in the view, Esc clears. The selection is view state (v.msel), never saved. Each bulk action is one
 // mutate(), so one Undo takes it back.
 import { useState } from 'react';
-import { dn, link } from '../model/core';
+import { dn, link, stampStatus } from '../model/core';
 import { isoDay } from '../../../shared/dates';
 import { downOf } from '../model/compute';
 import { delApply, delPlan } from '../model/items';
@@ -15,7 +15,6 @@ import { NumberField } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop, Sep } from '../ui/menus';
 import { Arm } from './edparts';
-import { stampStatus } from './ItemEditor';
 import { Tip } from '../ui/Tip';
 
 const PICK: Record<string, true> = { task: true, ms: true, ext: true };
