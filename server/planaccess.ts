@@ -6,7 +6,7 @@
 import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
-import { CFG, signinOn } from "./config";
+import { signinOn } from "./config";
 import { lockedChange, lockedSay, normLocks, dupIds } from "../shared/locks";
 import { err, type Reply } from "./routes";
 import { listedFilter } from "./groups";

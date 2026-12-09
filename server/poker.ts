@@ -13,7 +13,7 @@ import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { lockedChange, normLocks } from "../shared/locks";
-import { CFG, signinOn } from "./config";
+import { signinOn } from "./config";
 import { display, personById } from "./people";
 import { planById, savePlan } from "./plans";
 import { needLevel, needPlan, needFields } from "./planaccess";
