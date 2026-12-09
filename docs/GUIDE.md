@@ -553,3 +553,7 @@ Settings) collects the team's ideas.
   change an idea moves it with the pickers on its card: when it's for, or its
   value and effort from 1 to 5 (3 and up counts as high). The page remembers
   the view in this browser.
+- **Value and effort, or a score?** Use the matrix's 1 to 5 value and effort
+  for quick triage: a fast guess to sort a pile of ideas. Use the Prioritisation
+  score (RICE or WSJF) when an idea needs the detailed model; the two are kept
+  apart on purpose.
