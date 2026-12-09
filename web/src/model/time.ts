@@ -1,6 +1,7 @@
 // Time tracking (#401): a task's original estimate, logged time and remaining time, in hours, with rollups for a
 // feature, objective or release. Pure, so norm(), the Grid, the editors and the tests share it.
-import type { Item } from './types';
+import { tasksUnder } from './compute';
+import type { Computed, Item } from './types';
 
 export type TimeKey = 'est' | 'logged' | 'left';
 export const TIME_KEYS: TimeKey[] = ['est', 'logged', 'left'];
@@ -16,8 +17,9 @@ export const roundHrs = (n: number) => Math.round(n * 100) / 100;
 export function parseHrs(text: string): number | '' | null {
   const t = text.trim().replace(/\s*h(ours?|rs?)?$/i, '');
   if (!t) return '';
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
   const n = Number(t);
-  return t && okHrs(n) ? roundHrs(n) : null;
+  return okHrs(n) ? roundHrs(n) : null;
 }
 /** Hours as shown: 6h, 1.5h, 0h. */
 export const hrs = (n: number) => `${roundHrs(n)}h`;
@@ -43,3 +45,14 @@ export function timeSum(ts: Item[]): TimeSum {
 }
 /** Totals in words: "40h estimated, 12h logged, 30h remaining"; '' with no time set. */
 export const sumTxt = (s: TimeSum) => s.n ? `${hrs(s.est)} estimated, ${hrs(s.logged)} logged, ${hrs(s.left)} remaining` : '';
+
+// Per computed plan: every feature's and objective's totals, made once and shared by the Grid's cells and sort.
+const rolled = new WeakMap<Computed, Map<string, TimeSum>>();
+/** A feature's or objective's task totals; the map is built on first use for this C. */
+export function rollup(C: Computed, it: Item): TimeSum {
+  let m = rolled.get(C);
+  if (!m) { m = new Map(); rolled.set(C, m) }
+  let s = m.get(it.id);
+  if (!s) { s = timeSum(tasksUnder(C, it)); m.set(it.id, s) }
+  return s;
+}

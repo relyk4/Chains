@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { planCalc, tasksUnder } from '../src/model/compute';
-import { leftOf, parseHrs, sumTxt, timeSum } from '../src/model/time';
+import { leftOf, parseHrs, rollup, sumTxt, timeSum } from '../src/model/time';
 import type { Item } from '../src/model/types';
 
 const S = norm({ releases: [{ id: 'r', name: 'R1' }], items: [
@@ -26,10 +26,12 @@ describe('time tracking', () => {
     const C = planCalc(S), f = timeSum(tasksUnder(C, it('f'))), r = timeSum(C.rel[0]!.ts);
     expect(f).toEqual({ est: 19, logged: 10, left: 14, n: 3 });
     expect(r).toEqual(f);
+    expect(rollup(C, it('f'))).toEqual(f); expect(rollup(C, it('f'))).toBe(rollup(C, it('f')));
+    expect(rollup(C, it('o'))).toEqual(f);
     expect(sumTxt(f)).toBe('19h estimated, 10h logged, 14h remaining');
     expect(sumTxt(timeSum([it('d')]))).toBe('');
   });
   test('typed hours', () => {
-    expect(['6', ' 1.5h ', '2 hours', '', '-1', 'abc', '1e9'].map(parseHrs)).toEqual([6, 1.5, 2, '', null, null, null]);
+    expect(['6', ' 1.5h ', '2 hours', '', '-1', 'abc', '1e9', '0x10', '1e2', ' .5', '5.'].map(parseHrs)).toEqual([6, 1.5, 2, '', null, null, null, null, null, null, null]);
   });
 });

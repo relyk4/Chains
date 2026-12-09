@@ -25,7 +25,7 @@ import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { setHrs, setSp } from './ItemEditor';
-import { hrs, isTime, timeOf, timeSum } from '../model/time';
+import { hrs, isTime, rollup, timeOf } from '../model/time';
 import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
@@ -148,7 +148,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
       // Features and objectives show their tasks' totals (#401), muted as a worked-out value.
       if (it.type === 'task') { const n = timeOf(it, k); return n === undefined ? null : it[k] === undefined ? <span className="muted">{hrs(n)}</span> : <>{hrs(n)}</> }
       if (it.type !== 'feat' && it.type !== 'obj') return null;
-      const s = timeSum(tasksUnder(C, it)); return s.n ? <span className="muted">{hrs(s[k])}</span> : null;
+      const s = rollup(C, it); return s.n ? <span className="muted">{hrs(s[k])}</span> : null;
     }
     case 'flags': return <Flags C={C} it={it} />;
     case 'notes': {
