@@ -1,0 +1,127 @@
+// CalSyncTest (#358): each person's secret iCal address against a fake calendar server: the admin's allowed hosts,
+// filters, imported entries beside hand-typed ones, updates as the feed changes, and the address never echoed.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { dayNum, holidays, isoDay, weekday } from "../../shared/dates";
+import { ADM, ARGS } from "./fakes";
+import { http, inOrder, MO, removeDir, startServer, stopServer, tempDir, type Json, type Server } from "./helpers";
+
+const SECRET = "private-a1b2c3d4e5";
+
+describe("CalSyncTest", () => {
+  let tmp: string, srv: Server, fake: ReturnType<typeof Bun.serve>;
+  let ics = "", status = 200, hits = 0;
+  const raw: string[] = [];
+  beforeAll(async () => {
+    fake = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => { hits++; return new Response(ics, { status, headers: { "Content-Type": "text/calendar" } }) } });
+    tmp = tempDir("planner-cal-");
+    srv = await startServer(tmp, ["--demo-users", ...ARGS]);
+  });
+  afterAll(async () => {
+    await stopServer(srv);
+    void fake.stop(true);
+    removeDir(tmp);
+  });
+  const call = async (method: string, path: string, body?: Json, admin = false): Promise<[number, Json]> => {
+    const r = await http(srv.port, method, path, { body: body === undefined ? null : JSON.stringify(body), timeout: 20_000,
+      headers: { "Content-Type": "application/json", "X-Demo-User": MO, ...(admin ? { "X-Admin-Token": ADM } : {}) } });
+    const text = new TextDecoder().decode(r.raw);
+    raw.push(text);
+    return [r.status, text ? JSON.parse(text) : null];
+  };
+  const url = () => `http://127.0.0.1:${fake.port}/calendar/ical/${SECRET}/basic.ics`;
+  // A Monday three weeks out whose week has no federal holiday, so every weekday is a working day.
+  let mon = "";
+  const d = (k: number) => isoDay(dayNum(mon)! + k), v = (k: number) => d(k).replace(/-/g, "");
+  const feed = (...evs: string[][]) => ["BEGIN:VCALENDAR", "VERSION:2.0", ...evs.flatMap(e => ["BEGIN:VEVENT", ...e, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+  const mine = async () => {
+    const [, r] = await call("GET", `/api/ooo?from=${d(0)}&to=${d(13)}`);
+    return (r.ooo as Json[]).map(o => [o.start, o.end, o.note, o.source ?? "hand"]);
+  };
+
+  inOrder({
+    async test_1_admin_sets_the_allowed_hosts() {
+      const [, h] = await call("GET", "/api/health");
+      let n = dayNum(h.today)! + 21;
+      n += (7 - weekday(n)) % 7;
+      const hol = (k: number) => holidays(+isoDay(k).slice(0, 4)).some(x => dayNum(x.date)! >= k && dayNum(x.date)! <= k + 4);
+      while (hol(n)) n += 7;
+      mon = isoDay(n);
+      const [, g] = await call("GET", "/api/integrations");
+      expect(g.calendar).toEqual({ hosts: [], ca_file: "", allow_http: false });
+      // Before any host is allowed, nobody can add an address.
+      expect(await call("PUT", "/api/integrations/calendar/me", { url: url() })).toEqual([400, expect.objectContaining({ error: expect.stringContaining("hasn't allowed any calendar hosts") })]);
+      expect((await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }))[0]).toBe(403);
+      expect(await call("PUT", "/api/integrations/calendar", { hosts: "bad host!" }, true)).toEqual([400, { error: expect.stringContaining("isn't a host name") }]);
+      expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1, Calendar.Google.com", allow_http: true }, true))
+        .toEqual([200, { hosts: ["127.0.0.1", "calendar.google.com"], ca_file: "", allow_http: true }]);
+    },
+
+    async test_2_a_person_saves_their_address_masked() {
+      expect(await call("PUT", "/api/integrations/calendar/me", { url: "https://evil.example/x.ics" }))
+        .toEqual([400, { error: expect.stringContaining("evil.example aren't allowed") }]);
+      const [code, r] = await call("PUT", "/api/integrations/calendar/me", { url: url() });
+      expect([code, r.has_url, r.url, r.filters.keywords]).toEqual([200, true, `http://127.0.0.1:${fake.port}/…`, "OOO, PTO, vacation, out of office, leave"]);
+      // Saving doesn't fetch; Sync now does.
+      expect(hits).toBe(0);
+    },
+
+    async test_3_sync_imports_around_hand_typed_days() {
+      const [c0] = await call("POST", "/api/ooo", { start: d(2), end: d(2), note: "Dentist" });
+      expect(c0).toBe(201);
+      ics = feed(
+        ["UID:pto-1", "SUMMARY:PTO skiing", `DTSTART;VALUE=DATE:${v(0)}`, `DTEND;VALUE=DATE:${v(5)}`, "TRANSP:TRANSPARENT"],
+        ["UID:lunch", "SUMMARY:Team lunch", `DTSTART;VALUE=DATE:${v(7)}`],
+        ["UID:month", "SUMMARY:Monthly OOO", `DTSTART;VALUE=DATE:${v(8)}`, "RRULE:FREQ=MONTHLY;COUNT=2"],
+        ["UID:dr", "SUMMARY:OOO doctor", `DTSTART:${v(9)}T130000`, `DTEND:${v(9)}T150000`]);
+      const [code, r] = await call("POST", "/api/integrations/calendar/me/sync", {});
+      expect([code, r.error, r.imported]).toEqual([200, null, 3]);
+      expect(r.ts).toBeGreaterThan(0);
+      expect(r.warnings).toEqual([expect.stringContaining('"Monthly OOO"')]);
+      // Both kept, never on the same day: the hand-typed Wednesday splits the imported week.
+      expect(await mine()).toEqual([[d(0), d(1), "PTO skiing", "calendar"], [d(2), d(2), "Dentist", "hand"], [d(3), d(4), "PTO skiing", "calendar"], [d(9), d(9), "OOO doctor", "calendar"]]);
+      const [, cal] = await call("GET", `/api/ooo?from=${d(9)}&to=${d(9)}`);
+      expect(cal.ooo[0].days).toEqual([{ day: d(9), type: "ooo", from: "13:00", to: "15:00" }]);
+    },
+
+    async test_4_imported_entries_are_read_only() {
+      const [, r] = await call("GET", `/api/ooo?from=${d(0)}&to=${d(0)}`);
+      const o = r.ooo.find((x: Json) => x.source === "calendar");
+      expect(await call("PATCH", `/api/ooo/${o.id}`, { note: "x", rev: o.rev })).toEqual([400, { error: expect.stringContaining("synced calendar") }]);
+      expect((await call("DELETE", `/api/ooo/${o.id}`, { rev: o.rev }))[0]).toBe(400);
+      // Deleting the hand-typed day lets the calendar's fill it.
+      const hand = (await call("GET", `/api/ooo?from=${d(2)}&to=${d(2)}`))[1].ooo.find((x: Json) => !x.source);
+      expect((await call("DELETE", `/api/ooo/${hand.id}`, { rev: hand.rev }))[0]).toBe(200);
+      expect((await mine()).slice(0, 1)).toEqual([[d(0), d(4), "PTO skiing", "calendar"]]);
+    },
+
+    async test_5_filters_apply_at_once_and_the_feed_changes_follow() {
+      let [, r] = await call("PUT", "/api/integrations/calendar/me", { filters: { keywords: "lunch", include_free: false } });
+      expect([r.filters.keywords, r.filters.include_free, r.imported]).toEqual(["lunch", false, 1]);
+      expect(await mine()).toEqual([[d(7), d(7), "Team lunch", "calendar"]]);
+      await call("PUT", "/api/integrations/calendar/me", { filters: { keywords: "PTO, OOO", include_free: true } });
+      ics = feed(["UID:pto-1", "SUMMARY:PTO", `DTSTART;VALUE=DATE:${v(1)}`, `DTEND;VALUE=DATE:${v(2)}`]);
+      [, r] = await call("POST", "/api/integrations/calendar/me/sync", {});
+      expect([r.imported, r.warnings]).toEqual([1, []]);
+      expect(await mine()).toEqual([[d(1), d(1), "PTO", "calendar"]]);
+    },
+
+    async test_6_failures_are_kept_and_never_show_the_address() {
+      status = 404;
+      const [code, r] = await call("POST", "/api/integrations/calendar/me/sync", {});
+      expect([code, r.error]).toEqual([502, expect.stringContaining("127.0.0.1")]);
+      expect(r.error_ts).toBeGreaterThan(0);
+      // A failed sync keeps what the last good one brought in.
+      expect(await mine()).toEqual([[d(1), d(1), "PTO", "calendar"]]);
+      status = 200;
+      ics = "<html>Sign in</html>";
+      expect((await call("POST", "/api/integrations/calendar/me/sync", {}))[1].error).toContain("didn't send a calendar");
+      expect(raw.some(t => t.includes(SECRET))).toBe(false);
+    },
+
+    async test_7_removing_the_address_removes_what_it_brought() {
+      const [, r] = await call("PUT", "/api/integrations/calendar/me", { clear_url: true });
+      expect([r.has_url, r.url, r.imported, r.ts]).toEqual([false, "", 0, null]);
+      expect(await mine()).toEqual([]);
+    },
+  }, (name, fn) => test(name, fn));
+});

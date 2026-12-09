@@ -639,6 +639,10 @@ try {
   $('#feed-off').click(); await until(() => $('#feed-none'), 'the feed turned off');
   $('#feed-close').click(); await settle();
   ok(!$('#feed-dlg'), 'Close closes Subscribe');
+  // Calendar sync (#358): without --integrations the dialog says why and offers nothing to fill in.
+  await A.more('cs-btn'); await until(() => $('#cs-err'), 'the calendar sync dialog');
+  ok(/Integrations are off/.test($('#cs-err').textContent) && !$('#cs-url'), 'Sync my calendar says integrations are off');
+  $('#cs-close').click(); await settle();
   const C = await page('ada@demo.example', html);
   {C.$('#app-set').click(); await settle();
     C.$('#ap-people').click(); await settle();

@@ -14,6 +14,7 @@ import { FedCell, Pips } from './HolidayBank';
 import { people } from '../state/team';
 import { HolidaysDialog } from './Holidays';
 import { SubscribeDialog } from './Subscribe';
+import { CalSyncDialog, SyncedEntry } from './CalSync';
 import { checkPto, type PtoCheck } from '../state/timeoff';
 import { IconButton, Segmented } from '../ui/controls';
 import { Check, Item, Menu, Sep } from '../ui/menus';
@@ -59,7 +60,7 @@ export function Ooo() {
   const data = calendar.use(), pick = calPick.use(), ps = people.use(), list = sprints.use(), pp = planPick.use();
   // The week's first day picked, else today in this month (a phone starts there), else the 1st.
   const start = pick.view === 'week' && pick.month ? pick.week || (data?.today.startsWith(pick.month) ? data.today : pick.month + '-01') : '', wk = useWeekDays(ps?.me.id ?? 0, start);
-  const [form, setForm] = useState<Form | null>(null), [holOpen, setHolOpen] = useState(false), [subOpen, setSubOpen] = useState(false), [piOpen, setPiOpen] = useState(false);
+  const [form, setForm] = useState<Form | null>(null), [holOpen, setHolOpen] = useState(false), [subOpen, setSubOpen] = useState(false), [piOpen, setPiOpen] = useState(false), [csOpen, setCsOpen] = useState(false);
   // On a phone the people and filter panel is folded away behind a toolbar button (#249).
   const [filt, setFilt] = useState(false);
   const [drag, setDrag] = useState<{ person: number; a: string; b: string } | null>(null);
@@ -104,6 +105,7 @@ export function Ooo() {
         {isTeam && list?.can_edit && list.team_id !== null ? <><Item id="plan-edit" data-m="plan-edit" onSelect={() => setPiOpen(true)}><Ico n="pencil" />Edit sprints…</Item><Sep /></> : null}
         <Item id="hol-btn" data-m="hol" onSelect={() => setHolOpen(true)}><Ico n="flag" />Holidays…</Item>
         <Item id="feed-btn" data-m="feed" tip="Show your team's time off in your own calendar app" onSelect={() => setSubOpen(true)}><Ico n="link" />Subscribe…</Item>
+        <Item id="cs-btn" data-m="calsync" tip="Bring time off in from your own Google, Outlook or other calendar" onSelect={() => setCsOpen(true)}><Ico n="calendar" />Sync my calendar…</Item>
         {plan ? <><Sep /><Check id="plan-wk" checked={pp.weekends} onSelect={() => showPlan({ weekends: !pp.weekends })}>Show weekends</Check></> : null}
       </CalMore>
     </div>
@@ -117,7 +119,9 @@ export function Ooo() {
       : plan && list ? (ready ? <PlanView data={data} list={list} plan={plan} weekends={pp.weekends} drag={drag} setDrag={setDrag} open={setForm} meId={me.id} /> : <p className="muted">Loading the plan…</p>)
       : <Grid data={data} month={pick.month} drag={drag} setDrag={setDrag} open={setForm} meId={me.id} />}</div>
     {isYear ? null : <TypeLegend extra={pick.view === 'team' ? <span><span className="hb-pips" aria-hidden="true"><i className="hb-p fed"></i><i className="hb-p other"></i><i className="hb-p left"></i></span>Holiday bank</span> : null} />}
-    {form ? <OooForm key={form.entry?.id ?? 'new'} form={form} people={mine} data={data} onClose={() => setForm(null)} /> : null}
+    {form?.entry?.source ? <SyncedEntry entry={form.entry} onClose={() => setForm(null)} onSettings={form.entry.person_id === me.id ? () => { setForm(null); setCsOpen(true) } : undefined} />
+      : form ? <OooForm key={form.entry?.id ?? 'new'} form={form} people={mine} data={data} onClose={() => setForm(null)} /> : null}
+    {csOpen ? <CalSyncDialog onClose={() => setCsOpen(false)} /> : null}
     {subOpen ? <SubscribeDialog onClose={() => setSubOpen(false)} /> : null}
     {holOpen ? <HolidaysDialog year={+pick.month.slice(0, 4)} onClose={() => setHolOpen(false)} /> : null}
     {piOpen && list ? <PiDialog list={list} onClose={() => setPiOpen(false)} /> : null}
@@ -214,7 +218,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
       let j = i;
       while (j + 1 < days.length && days[j + 1]! <= dayNum(o.end)!) j++;
       const last = days[j]!, span = j - i + 1, real = ooo.find(x => x.id === o.id) ?? pv!.o;
-      const lbl = `${p.name}: ${o.note ? o.note + ', ' : ''}${dayRange(o.start, o.end)}. ${daysLabel(o.days)}`;
+      const lbl = `${p.name}: ${o.note ? o.note + ', ' : ''}${dayRange(o.start, o.end)}. ${daysLabel(o.days)}${o.source ? '. From their calendar' : ''}`;
       // PTO and Holiday days are solid blocks, OOO a clock pill (#207); the note shows on the first block.
       const txt = <TypeSegs days={o.days} lo={n} hi={last} label={o.note} time={false} at={gaps ? k => days.indexOf(k, i) - i : undefined} />;
       const cl = (o.days.length ? '' : ' none') + (pv?.id === o.id ? (pv.bad ? ' dragging bad' : ' dragging') : '');
@@ -222,8 +226,8 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
       cells.push(<td key={n} className={'ooo-c' + (cls(n) ? ' ' + cls(n) : '')} data-date={d}>
         <Tip tip={pv ? undefined : lbl}>{p.can_edit
           ? <button className={'ooo-b tt mv' + cl} style={style} data-ooo={o.id} aria-label={lbl + '. Change or delete'} onPointerDown={e => pressBlock(e, real, whose, teamDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
-            <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>{txt}<span className="ooo-h r" data-edge="end" aria-hidden="true"></span></button>
-          : <span className={'ooo-b tt ro' + cl} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{txt}</span>}</Tip>
+            <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}<span className="ooo-h r" data-edge="end" aria-hidden="true"></span></button>
+          : <span className={'ooo-b tt ro' + cl} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}</span>}</Tip>
       </td>);
       under = last;
       continue;

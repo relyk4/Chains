@@ -44,7 +44,8 @@ function placed(o: OooEntry, edge: Edge, from: string, to: string): [string, str
 
 /** "Overlaps Dec 15 to Dec 16" when the person has another entry on those days, else ''. */
 function clash(o: OooEntry, start: string, end: string): string {
-  const x = calendar.get()?.ooo.find(y => y.person_id === o.person_id && y.id !== o.id && y.start <= end && y.end >= start);
+  // Synced entries (#358) give way to typed ones, so only typed ones clash.
+  const x = calendar.get()?.ooo.find(y => y.person_id === o.person_id && y.id !== o.id && !y.source && y.start <= end && y.end >= start);
   return x ? `Overlaps ${dayRange(x.start < start ? start : x.start, x.end > end ? end : x.end)}` : '';
 }
 
@@ -62,6 +63,8 @@ export function pressBlock(e: RPointerEvent, o: OooEntry, whose: string, dayAt: 
   if (e.button !== 0 || e.pointerType === 'touch') return;
   // The row under the block would start a drag-to-add.
   e.stopPropagation();
+  // A synced entry (#358) changes only in its own calendar: a click opens it, read only.
+  if (o.source) return;
   const edge = (e.target as Element).closest<HTMLElement>('[data-edge]')?.dataset.edge as Edge | undefined ?? 'move';
   const x0 = e.clientX, y0 = e.clientY, origin = dayAt(x0, y0)?.day ?? o.start;
   let moved = false, turnT: ReturnType<typeof setTimeout> | undefined, turning = 0;

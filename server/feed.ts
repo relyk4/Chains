@@ -69,7 +69,7 @@ export function feedFor(con: Database, file: string): string | null {
 }
 
 /** Minutes the zone is ahead of UTC at instant `ms`. */
-function zoneOffset(ms: number, tz: string): number {
+export function zoneOffset(ms: number, tz: string): number {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms));
   const n = (t: string) => +p.find(x => x.type === t)!.value;
   return (Date.UTC(n("year"), n("month") - 1, n("day"), n("hour") % 24, n("minute")) - ms) / 60000;

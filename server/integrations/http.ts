@@ -122,6 +122,29 @@ const REDIRECTS = [301, 302, 303, 307, 308];
  *
  * cfg._deadline (set by intPull) bounds the whole pull, not just each socket operation. */
 export async function http(cfg: IntCfg, method: string, url: string, headers: Record<string, string> = {}, body?: unknown): Promise<JsonVal> {
+  const host = urlparse(url).netloc;
+  const raw = await call(cfg, method, url, headers, body, INT_BODY);
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+    if (!text.trim()) return null;
+    return JSON.parse(text);
+  } catch {
+    throw new IntError(`${host} did not answer with JSON; check the base URL`);
+  }
+}
+
+/** A GET of up to `cap` bytes of text (a calendar feed, #358), with the same guards as http(). */
+export async function httpText(cfg: IntCfg, url: string, cap: number, accept: string): Promise<string> {
+  const raw = await call(cfg, "GET", url, { Accept: accept }, undefined, cap);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(raw);
+  } catch {
+    throw new IntError(`${urlparse(url).netloc} sent something that isn't UTF-8 text`);
+  }
+}
+
+/** The request itself: the raw reply body, at most `cap` bytes. */
+async function call(cfg: IntCfg, method: string, url: string, headers: Record<string, string>, body: unknown, cap: number): Promise<Uint8Array> {
   if (!CFG.integrations) throw new IntError("Integrations are off on this server");
   const host = urlparse(url).netloc;
   if (!url.startsWith("https:") && !cfg.allow_http) throw new IntError(`Only https:// addresses are allowed for ${host}`);
@@ -182,7 +205,7 @@ export async function http(cfg: IntCfg, method: string, url: string, headers: Re
     if (r.status < 200 || r.status >= 300) {
       throw new HttpStatus(r.status, await errBody(r));
     }
-    raw = await readCapped(r, INT_BODY, left, host);
+    raw = await readCapped(r, cap, left, host);
   } catch (e) {
     if (e instanceof IntError) throw e;
     if (e instanceof HttpStatus) {
@@ -197,13 +220,6 @@ export async function http(cfg: IntCfg, method: string, url: string, headers: Re
     }
     throw new IntError(`Could not reach ${host}: connection or request failed`);
   }
-  if (raw.length > INT_BODY) throw new IntError(`${host} sent a reply larger than ${Math.floor(INT_BODY / 1048576)} MB`);
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
-    if (!text.trim()) return null;
-    return JSON.parse(text);
-  } catch {
-    throw new IntError(`${host} did not answer with JSON; check the base URL`);
-  }
+  if (raw.length > cap) throw new IntError(`${host} sent a reply larger than ${Math.floor(cap / 1048576)} MB`);
+  return raw;
 }

@@ -16,6 +16,7 @@ import { PIS_SCHEMA } from "./pis";
 import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
 import { REPORTS_SCHEMA } from "./reports";
+import { CAL_SCHEMA } from "./calimport";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -55,9 +56,10 @@ CREATE TABLE IF NOT EXISTS int_follow(
 `;
 
 // Integration tokens live here, not in planner.db, so copies of the database (backups, a file sent for support)
-// never carry them. {"tokens": {kind: token}, "admin": sha256 of a grandfathered short admin token}.
+// never carry them. {"tokens": {kind: token}, "admin": sha256 of a grandfathered short admin token,
+// "calendars": {person id: their secret calendar address (#358)}}.
 const SECRETS_FILE = "secrets.json";
-export let SECRETS: { tokens: Record<string, string>; admin?: string } = { tokens: {} };
+export let SECRETS: { tokens: Record<string, string>; admin?: string; calendars?: Record<string, string> } = { tokens: {} };
 
 // One connection for the process. bun:sqlite calls are synchronous on the one JS thread, so each request's
 // statements run without interleaving, so a request never sees another's half-written state.
@@ -115,6 +117,17 @@ export function setSecretToken(kind: string, tok: string): void {
   }
 }
 
+/** Someone's secret calendar address (#358), "" for none. */
+export const secretCalendar = (person: number) => SECRETS.calendars?.[String(person)] ?? "";
+
+export function setSecretCalendar(person: number, url: string): void {
+  if (url === secretCalendar(person)) return;
+  const cals = { ...SECRETS.calendars };
+  if (url) cals[String(person)] = url;
+  else delete cals[String(person)];
+  secretsSave({ ...SECRETS, calendars: cals });
+}
+
 /** Create or upgrade planner.db and load the secrets file. Returns true for an install that used integrations
  * before tokens moved out of the database (its admin token may predate the 16-character minimum). */
 export function initDb(): boolean {
@@ -134,7 +147,11 @@ export function initDb(): boolean {
     if (t && typeof t === "object") {
       for (const [k, v] of Object.entries(t)) if (typeof v === "string" && v) toks[k] = v;
     }
-    SECRETS = { tokens: toks, admin: truthy(s.admin) ? (s.admin as string) : "" };
+    const cals: Record<string, string> = {};
+    if (s.calendars && typeof s.calendars === "object") {
+      for (const [k, v] of Object.entries(s.calendars)) if (typeof v === "string" && v) cals[k] = v;
+    }
+    SECRETS = { tokens: toks, admin: truthy(s.admin) ? (s.admin as string) : "", calendars: cals };
     fresh = false;
   } else {
     SECRETS = { tokens: {} };
@@ -165,6 +182,7 @@ export function initDb(): boolean {
     c.run(POKER_SCHEMA);
     c.run(RETRO_SCHEMA);
     c.run(REPORTS_SCHEMA);
+    c.run(CAL_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");
@@ -208,6 +226,9 @@ export function initDb(): boolean {
     addColumn(c, "sprints", "synced", "TEXT");
     // Archived status reports (#356): kept, but listed apart from the current ones.
     addColumn(c, "reports", "archived", "INTEGER NOT NULL DEFAULT 0");
+    // Calendar sync (#358): where an OOO entry came from ("calendar"; null: typed in) and the event it came from.
+    addColumn(c, "ooo", "source", "TEXT");
+    addColumn(c, "ooo", "uid", "TEXT");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

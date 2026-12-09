@@ -11,6 +11,7 @@ import { CheckRow, Segmented } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { FieldMap, readFieldMap, type FieldMapRow } from './IntFieldMap';
+import { CalHosts, type CalAdmin } from './IntCalendar';
 
 export interface IntItem {
   kind: string; label: string; enabled: boolean; can_write: boolean; can_create: boolean;
@@ -23,13 +24,13 @@ export interface IntItem {
   field_map?: FieldMapRow[];
   [k: string]: unknown;
 }
-export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[] }
+export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[]; calendar?: CalAdmin }
 /** The line under a card's buttons: a message (bad: an error), or with no message the last test's result. */
 interface Say { text: string; bad?: boolean }
 
 const INTIV: [number, string][] = [[0, 'Off (only when you click Sync now)'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour'], [240, 'Every 4 hours'], [1440, 'Once a day']];
 const tok = () => SS.get(K.intAdmin);
-const intApi = <T,>(m: string, u: string, b?: unknown) => api<T>(m, u, b, tok() ? { 'X-Admin-Token': tok() } : undefined);
+export const intApi = <T,>(m: string, u: string, b?: unknown) => api<T>(m, u, b, tok() ? { 'X-Admin-Token': tok() } : undefined);
 
 /** Integrations state, owned by the Settings page; each visit starts from the server's values. */
 export function useIntegrations(showTab: () => void) {
@@ -70,7 +71,7 @@ export function useIntegrations(showTab: () => void) {
     },
   };
 }
-type IntApi = ReturnType<typeof useIntegrations>;
+export type IntApi = ReturnType<typeof useIntegrations>;
 
 export function Chip({ p, on }: { p: IntItem; on: boolean }) {
   if (!p.enabled) return <span className="chip">{on ? 'Not saved yet' : 'Off'}</span>;
@@ -203,7 +204,8 @@ export function Integrations({ api: a }: { api: IntApi }) {
   else {
     const locked = g.admin && !g.admin_ok;
     body = <>{g.admin ? <Lock locked={locked} a={a} /> : null}
-      {g.items.map(p => <Card key={p.kind + ':' + (a.gen[p.kind] || 0)} p={p} locked={locked} a={a} />)}</>;
+      {g.items.map(p => <Card key={p.kind + ':' + (a.gen[p.kind] || 0)} p={p} locked={locked} a={a} />)}
+      {g.calendar ? <CalHosts key={'calendar:' + (a.gen.calendar || 0)} c={g.calendar} locked={locked} a={a} /> : null}</>;
   }
   return <div id="ap-intb">{body}</div>;
 }

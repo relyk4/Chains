@@ -13,7 +13,9 @@ import { reloadOwnerOut } from './ownerOut';
 
 /** workdays: the server's count of working days in it (weekends and the team's holidays don't count); days: each of
  * them with its type (#207). */
-export interface OooEntry { id: number; person_id: number; start: string; end: string; note: string; days: DaySpec[]; rev: number; workdays: number }
+export interface OooEntry { id: number; person_id: number; start: string; end: string; note: string; days: DaySpec[]; rev: number; workdays: number;
+  /** "calendar" for an entry calendar sync (#358) brought in: read only here. */
+  source?: string }
 /** A federal holiday in someone's Holiday bank (#208): booked, or worked (who marked it, and when, in seconds). */
 export interface FedDay { date: string; name: string; worked: { by: string; at: number } | null }
 /** A person's Holiday bank in a year: the federal holidays plus `floating` (`own`: their own count, not everyone's);
@@ -155,3 +157,30 @@ export const getFeed = () => api<Feed>('GET', '/api/feed');
 /** A new address; the old one stops working. */
 export const newFeed = () => api<Feed>('POST', '/api/feed', {});
 export const dropFeed = () => api<Feed>('DELETE', '/api/feed', {});
+
+/** Calendar sync (#358): your secret calendar address (masked: the server never sends it back), filters and the last
+ * sync's result. */
+export interface CalFilters { keywords: string; all_day_only: boolean; include_free: boolean }
+export interface CalSync {
+  hosts: string[]; has_url: boolean; url: string; filters: CalFilters; defaults: CalFilters; ts: number | null;
+  error: string | null; error_ts: number | null; warnings: string[]; imported: number; every: number;
+}
+const CAL_ME = '/api/integrations/calendar/me';
+export const getCalSync = () => api<CalSync>('GET', CAL_ME);
+/** Save the address (url; clear_url removes it) or filters; the calendar reloads, since filters apply at once. */
+export async function putCalSync(b: { url?: string; clear_url?: true; filters?: Partial<CalFilters> }): Promise<CalSync> {
+  const r = await api<CalSync>('PUT', CAL_ME, b);
+  loadOoo().catch((e: Error) => toast(e.message));
+  return r;
+}
+/** Sync now: the new state, and why it failed ('' when it didn't). A failed sync keeps its error on the server too. */
+export async function syncCal(): Promise<{ state: CalSync; error: string }> {
+  try {
+    return { state: await api<CalSync>('POST', CAL_ME + '/sync', {}), error: '' };
+  } catch (e) {
+    if (!(e instanceof ApiError) || (e.status !== 502 && e.status !== 429)) throw e;
+    return { state: await getCalSync(), error: e.message };
+  } finally {
+    loadOoo().catch((e: Error) => toast(e.message));
+  }
+}

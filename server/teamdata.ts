@@ -3,6 +3,7 @@
 // each other by what stays the same across servers (a team's name, a person's sign-in id, a sprint's team and dates),
 // never by row ids. Restoring matches on those and updates instead of adding a second copy. Admins only: anyone else's
 // export is as before, and older readers ignore the key.
+import { applyCal } from "./calimport";
 import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
 import { DEFAULT_CARRY } from "../shared/pto";
@@ -37,7 +38,7 @@ export function exportTeamData(con: Database): Dict | null {
   if (!people.length && !teams.length) return null;
   return {
     format: FORMAT, teams, people, floating_default: defaultAllowance(con), holiday_banking: banking(con), half_day_pto: optionValue(con, "calendar", "half_day_pto"),
-    ooo: all<Dict>('SELECT p.login, o.start, o."end", o.note, o.kind, o.days FROM ooo o JOIN people p ON p.id=o.person_id ORDER BY o.id')
+    ooo: all<Dict>('SELECT p.login, o.start, o."end", o.note, o.kind, o.days FROM ooo o JOIN people p ON p.id=o.person_id WHERE o.source IS NULL ORDER BY o.id')
       .map(o => ({ ...o, days: o.days === null ? null : JSON.parse(o.days as string) as unknown })),
     holidays: all("SELECT date, name, kind FROM holiday_overrides ORDER BY date, kind"),
     holiday_worked: all("SELECT p.login, w.day, b.login by_login, w.ts FROM holiday_worked w JOIN people p ON p.id=w.person_id LEFT JOIN people b ON b.id=w.by ORDER BY w.day, p.id"),
@@ -185,7 +186,7 @@ function restoreOoo(ctx: Restore): void {
   for (const o of list(td.ooo)) {
     const pid = personId(o.login), start = day(o.start), end = day(o.end), note = typeof o.note === "string" ? head(strip(o.note), 80) : "";
     if (pid === null || !start || !end || end < start) { ctx.skip(); continue }
-    const same = con.query('SELECT id, note, kind, days FROM ooo WHERE person_id=? AND start=? AND "end"=?').get(pid, start, end) as { id: number; note: string; kind: string; days: string | null } | null;
+    const same = con.query('SELECT id, note, kind, days FROM ooo WHERE person_id=? AND start=? AND "end"=? AND source IS NULL').get(pid, start, end) as { id: number; note: string; kind: string; days: string | null } | null;
     // An older file has no kind or no days: an entry here keeps its own, a new one is plain OOO (PTO days, #207).
     const kind = o.kind === "floating" || o.kind === "ooo" ? o.kind : same?.kind ?? "ooo";
     const days = Array.isArray(o.days) ? fileDays(o.days, start, end) : o.days === null ? null : same?.days ?? null;
@@ -194,8 +195,9 @@ function restoreOoo(ctx: Restore): void {
       if (same.note !== note || same.kind !== kind || same.days !== days) { con.query("UPDATE ooo SET note=?, kind=?, days=?, updated=?, rev=rev+1 WHERE id=?").run(note, kind, days, ts, same.id); bump("ooo", false) }
       continue;
     }
-    if (con.query('SELECT 1 FROM ooo WHERE person_id=? AND start<=? AND "end">=?').get(pid, end, start)) { ctx.skip(); continue }
+    if (con.query('SELECT 1 FROM ooo WHERE person_id=? AND start<=? AND "end">=? AND source IS NULL').get(pid, end, start)) { ctx.skip(); continue }
     con.query('INSERT INTO ooo(person_id, start, "end", note, kind, days, created_by, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(pid, start, end, note, kind, days, me.id, ts, ts);
+    applyCal(con, pid);
     bump("ooo", true);
   }
 }
