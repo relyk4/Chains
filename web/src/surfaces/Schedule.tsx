@@ -7,20 +7,21 @@ import { applySchedule, suggestSchedule } from '../model/schedule';
 import type { Item } from '../model/types';
 import { dayNum } from '../../../shared/dates';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
+import { holidayYears } from '../state/holidays';
 import { mutate, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 
-/** Each person's days out, as day numbers, for the task's owner; none without the Calendar's data. */
-function outDays(d: OwnerOutData | null): (t: Item) => ReadonlySet<number> {
+/** Each person's days out from `from` to `to`, as day numbers, for the task's owner. */
+function outDays(d: OwnerOutData, from: number, to: number): (t: Item) => ReadonlySet<number> {
   const by = new Map<number, Set<number>>();
-  for (const r of d?.on ? d.out : []) {
+  for (const r of d.out) {
     const s = by.get(r.person_id) ?? new Set<number>();
-    for (let x = dayNum(r.start)!; x <= dayNum(r.end)!; x++) s.add(x);
+    for (let x = Math.max(from, dayNum(r.start)!); x <= Math.min(to, dayNum(r.end)!); x++) s.add(x);
     by.set(r.person_id, s);
   }
-  return t => (d && by.get(ownerOf(t, d.people)?.id ?? -1)) || new Set();
+  return t => by.get(ownerOf(t, d.people)?.id ?? -1) ?? new Set();
 }
 
 export function SuggestDates() {
@@ -33,9 +34,11 @@ export function SuggestDates() {
 }
 
 function ScheduleDlg({ onClose }: { onClose: () => void }) {
-  const { C } = usePlan(), d = useStore(s => s.ownerOut), [rate, setRate] = useState('1');
-  const spPerDay = Math.max(0.1, Number(rate) || 1);
-  const r = useMemo(() => suggestSchedule(C, { today: C.T, spPerDay, outFor: outDays(d) }), [C, spPerDay, d]);
+  const { S, C } = usePlan(), d = useStore(s => s.ownerOut), years = holidayYears.use(), [rate, setRate] = useState('1');
+  const spPerDay = Math.max(0.1, Number(rate) || 1), outs = S.ownerOut !== false && d?.on ? d : null;
+  const holidays = useMemo(() => new Set([...years.values()].flatMap(y => y.holidays.map(h => h.date))), [years]);
+  // Days out are read up to two years ahead, past any finish a plan is likely to have.
+  const r = useMemo(() => suggestSchedule(C, { today: C.T, spPerDay, holidays, outFor: outs ? outDays(outs, C.T, C.T + 730) : undefined }), [C, spPerDay, holidays, outs]);
   const apply = () => {
     mutate(P => applySchedule(P, r.changes));
     toast(`New dates on ${pl(r.changes.length, 'task')}. Undo puts them back.`);
@@ -46,7 +49,10 @@ function ScheduleDlg({ onClose }: { onClose: () => void }) {
   return <DialogShell open onClose={onClose} className="sched-dlg" id="sched-dlg" labelledBy="sched-h" dismiss="form" dirty={false}>
     <h2 id="sched-h">Suggest dates</h2>
     <p>Dates for the open tasks from their story points, their owners' time and their dependencies. Each owner does one task at a time, in priority order, skipping weekends and days out. Nothing changes until you apply.</p>
-    <label className="field">Story points a person finishes in a working day<NumberField id="sched-rate" value={rate} min={0.1} max={20} step={0.5} onInput={setRate} /></label>
+    <label className="field">Story points a person finishes in a working day<NumberField id="sched-rate" value={rate} min={0.1} max={20} step={0.5} onCommit={setRate} /></label>
+    {outs ? null : <p className="hint" id="sched-noout"><Ico n="info" />{S.ownerOut === false
+      ? 'Days out are left out: this plan doesn\'t check whether owners are out (Plan settings).'
+      : 'Days out aren\'t known here (they need a sign-in with the Calendar on), so only weekends and holidays are skipped.'}</p>}
     <p className="hint" id="sched-sum" role="status">{r.changes.length
       ? `${pl(r.changes.length, 'task')} would get new dates. The last open task would finish ${r.finish === null ? '' : fd(r.finish)}${r.was === null ? '' : `; the latest due date now is ${fd(r.was)}`}.`
       : 'Every open task already has these dates.'}{r.guessed ? ` ${pl(r.guessed, 'task')} without story points or dates ${r.guessed === 1 ? 'is' : 'are'} given one day.` : ''}</p>
