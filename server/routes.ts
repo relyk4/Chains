@@ -21,6 +21,7 @@ import { routePis } from "./pis";
 import { routeSearch } from "./search";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
+import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
@@ -174,6 +175,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     if (rep) return rep;
     const cm = routeComments(method, rest, r, q, b, con, me);
     if (cm) return cm;
+    const fl = routeFiles(method, rest, r, b, con, user);
+    if (fl) return fl;
     if (restIs("versions") && method === "GET") {
       const lim = listArgs(q, "limit", 200, 2000);
       return [con.query("SELECT id,rev,ts,user,note,nchanges FROM versions WHERE plan_id=? ORDER BY id DESC LIMIT ?").all(pid, lim), 200];

@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import type { Person } from "./access";
 import type { Dict } from "./compat";
-import { clock, consensus, DECKS, routePoker, sessions } from "./poker";
+import { clock, consensus, DECKS, deckSp, routePoker, sessions } from "./poker";
 
 const person = (id: number, name: string): Person => ({ id, login: name.toLowerCase(), name, proxy_name: "", team_id: null, role: "member", ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, last_seen: null, groups: null });
 // Typed and pasted stories never touch the database.
@@ -68,4 +68,18 @@ test("consensus: unanimous, within one card on the deck, and what falls back to 
   expect(consensus(["5"], fib, "same")).toBeNull();
   expect(consensus(["4", "8"], DECKS.pow2, "near")).toBe(8);
   expect(consensus(["5", "5"], fib, "off")).toBeNull();
+});
+
+test("consensus on T-shirt sizes saves their points, or nothing with size_points off (#402)", () => {
+  const on = deckSp({ deck: "tshirt", size_points: true }), off = deckSp({ deck: "tshirt", size_points: false });
+  expect(consensus(["M", "M"], DECKS.tshirt, "same", on)).toBe(3);
+  expect(consensus(["L", "XL", "XL"], DECKS.tshirt, "near", on)).toBe(8);
+  expect(consensus(["M", "M"], DECKS.tshirt, "same", off)).toBeNull();
+});
+
+test("near on a team deck means next to each other in points, not in the deck's order (#403)", () => {
+  const deck = ["8", "1", "3", "Day"], sp = [8, 1, 3, 5];
+  expect(consensus(["3", "Day"], deck, "near", sp)).toBe(5);
+  expect(consensus(["3", "8"], deck, "near", sp)).toBeNull();
+  expect(consensus(["Day", "Day"], deck, "same", [8, 1, 3, null])).toBeNull();
 });

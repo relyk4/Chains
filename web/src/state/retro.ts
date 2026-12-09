@@ -7,6 +7,7 @@ import { api, ApiError } from './api';
 import { cell } from './cell';
 import { flush, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
+import type { RetroCol } from '../../../shared/retro';
 
 /** A column's id: well, improve, actions, or one the facilitator added (#359). */
 export type ColId = string;
@@ -20,7 +21,7 @@ export interface Card { id: string; col: ColId; text: string | null; by_name: st
 export interface Carried { id: string; text: string; from: string; owner: string; task: TaskRef | null }
 export interface Board {
   id: string; name: string; rev: number; team_id: number | null; team: string | null; sprint_id: number | null; sprint: string | null;
-  created: number; finished: number | null; facilitator: string; can_facilitate: boolean; columns: { id: ColId; name: string; tone?: number }[];
+  created: number; finished: number | null; facilitator: string; can_facilitate: boolean; columns: RetroCol[];
   hidden: boolean; revealed: boolean; ends_in: number | null; dots: number; dots_left: number; downs: number; downs_left: number; archived: number | null; here: number;
   people: { id: number; name: string; me: boolean }[]; cards: Card[]; carried: Carried[];
 }
@@ -94,7 +95,7 @@ export async function openRetro(id: string) {
   } catch (e) { toast('Couldn\'t open that retro: ' + (e as Error).message); void poll() }
   later();
 }
-export async function newRetro(f: { name: string; team_id: number | null } | { sprint_id: number }) {
+export async function newRetro(f: ({ name: string; team_id: number | null } | { sprint_id: number }) & { template?: string }) {
   const b = await api<Board>('POST', '/api/retros', f);
   put(b);
   history.replaceState(null, '', '#retro=' + b.id);
@@ -154,6 +155,19 @@ export async function deleteRetro(id: string) {
     void poll();
     return true;
   } catch (e) { toast('Couldn\'t delete the retro: ' + (e as Error).message); return false }
+}
+/** A template to start a retro from (#385): built in, or saved by a team. */
+export interface Template { id: string; name: string; builtin: boolean; team?: string | null; columns: RetroCol[]; can_delete?: boolean }
+export const retroTemplates = () => api<{ templates: Template[] }>('GET', '/api/retros/templates').then(r => r.templates);
+/** Save the board's columns as a template for its team; true when it saved. */
+export async function saveTemplate(name: string) {
+  const cur = retroBoard.get(); if (!cur) return false;
+  try { await api('POST', base(cur.b.id) + '/template', { name }); toast(`Saved as the template "${name}".`); return true }
+  catch (e) { toast('Couldn\'t save the template: ' + (e as Error).message); return false }
+}
+export async function deleteTemplate(t: Template) {
+  try { await api('DELETE', '/api/retros/templates/' + encodeURIComponent(t.id), {}); toast(`Template "${t.name}" deleted.`); return true }
+  catch (e) { toast('Couldn\'t delete the template: ' + (e as Error).message); return false }
 }
 /** Make the action a task on the plan, with an Undo that takes it back out. */
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
