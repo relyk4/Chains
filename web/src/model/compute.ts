@@ -5,6 +5,8 @@ import { dn, fd, days } from './core';
 import { today } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
 import { hasLabel, labKey } from './labels';
+import { statuses, stOf } from './statuses';
+import { queryKeep } from './query';
 import type { Computed, DateFlags, Flt, HeadRow, Item, Link, Plan, RelStat, Row, ViewCtx, Who } from './types';
 
 type Base = Omit<Computed, 'rel' | 'fs' | 'hr' | 'T' | 'df' | 'endOf' | 'lateUp'>;
@@ -157,7 +159,7 @@ export const FST: [string, string][] = [['ready', 'Ready to start'], ['waiting',
 /** How many parts of the filter apply: each hidden state, Owner out, the owners, the teams and My work (#333). Teams
  * and the signed-in My work need People & teams (who). */
 export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
- return flt.hide.length + (flt.owner && ooOn ? 1 : 0) + (flt.owners?.length ? 1 : 0) + (flt.teams?.length && who ? 1 : 0) + (mineOn(flt, who) ? 1 : 0) + (flt.labels?.length ? 1 : 0);
+ return flt.hide.length + (flt.owner && ooOn ? 1 : 0) + (flt.owners?.length ? 1 : 0) + (flt.teams?.length && who ? 1 : 0) + (mineOn(flt, who) ? 1 : 0) + (flt.labels?.length ? 1 : 0) + (flt.sts?.length ? 1 : 0) + (flt.q?.trim() ? 1 : 0);
 }
 export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
 const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
@@ -186,11 +188,12 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  // "Owner out" (#200) keeps only the tasks whose owner is out.
  const oo = f.owner && v.ooOn ? v.oo ?? new Map<string, string>() : null;
  const ow = f.owners?.length ? new Set(f.owners.map(ownKey)) : null, tm = f.teams?.length && who ? new Set(f.teams) : null;
- const lb = f.labels?.length ? new Set(f.labels.map(labKey)) : null;
+ const qk = f.q ? queryKeep(S, C, f.q) : null;
+ const lb = f.labels?.length ? new Set(f.labels.map(labKey)) : null, SL = statuses(S), sl = f.sts?.some(id => SL.some(s => s.id === id)) ? new Set(f.sts) : null;
  const mn = f.mine !== undefined && mineOn(f, who) ? mineSet(C, f.mine, who) : null;
- const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb));
+ const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id)) && (!qk || qk(t));
  for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
- for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) || n.id === sel) s.add(n.id);
+ for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) && (!qk || qk(n)) || n.id === sel) s.add(n.id);
  // A group stays visible while any task or placed milestone/external under it is.
  const anyIn = (it: Item) => placedIn(C, it).some(n => s.has(n.id));
  for (const f of S.items) if (f.type === 'feat') { const ts = tasksUnder(C, f); if (!ts.length || f.id === sel || ts.some(t => s.has(t.id)) || anyIn(f)) s.add(f.id) }

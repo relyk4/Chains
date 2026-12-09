@@ -260,18 +260,19 @@ describe("JiraTest", () => {
       const [code, j] = await b.call("POST", `/api/plans/${pid}/push`, {
         changes: [{ item_id: "t1", key: "PLAT-11", status: "doing", assignee: "Ana", due: "2027-02-01" },
           { item_id: "t3", key: "PLAT-13", blocks: ["PLAT-12"] },
-          { item_id: "t2", key: "PLAT-12", status: "blocked" }],
+          { item_id: "t2", key: "PLAT-12", status: "blocked" },
+          { item_id: "t3", key: "PLAT-13", status: "doing", status_name: "In review" }],
         create: [{ item_id: "t4" }] });
       expect([code, j]).toEqual([200, j]);
       const i = b.fake.issues;
       // Data Center assigns by user name (the fake's is the lower-cased display name).
-      expect([i["PLAT-11"]!.status, i["PLAT-11"]!.assignee, i["PLAT-11"]!.due, i["PLAT-13"]!.blocks])
-        .toEqual(["In Progress", "ana", "2027-02-01", ["PLAT-12"]]);
+      expect([i["PLAT-11"]!.status, i["PLAT-11"]!.assignee, i["PLAT-11"]!.due, i["PLAT-13"]!.blocks, i["PLAT-13"]!.status])
+        .toEqual(["In Progress", "ana", "2027-02-01", ["PLAT-12"], "In Review"]);
       expect(j.created).toEqual([{ item_id: "t4", key: "PLAT-101", url: b.fake.url + "/browse/PLAT-101" }]);
       expect([i["PLAT-101"]!.summary, i["PLAT-101"]!.due]).toEqual(["New work", "2027-03-03"]);
       const bad = j.results.filter((r: Json) => !r.ok);
       expect(bad.map((r: Json) => [r.key, r.field])).toEqual([["PLAT-12", "status"]]);
-      expect(j.sent).toBe(5);
+      expect(j.sent).toBe(6);
       const [, log] = await b.call("GET", `/api/plans/${pid}/changes`);
       const sent = new Set(log.filter((c: Json) => c.field.startsWith("Sent") || c.field.startsWith("Created in"))
         .map((c: Json) => JSON.stringify([c.item_id, c.field, c.old, c.new, c.user])));
@@ -280,7 +281,20 @@ describe("JiraTest", () => {
         ["t1", "Sent to Jira: Assignee", "Priya Shah", "Ana", "Tester"],
         ["t1", "Sent to Jira: Due", "2027-01-15", "2027-02-01", "Tester"],
         ["t3", "Sent to Jira: Blocks", "", "blocks PLAT-12", "Tester"],
+        ["t3", "Sent to Jira: Status", "To Do", "In review", "Tester"],
         ["t4", "Created in Jira", "", "PLAT-101", "Tester"]].map((x) => JSON.stringify(x))));
+      await b.setupJira({ can_write: false });
+    },
+
+    async test_push_status_name_jira_has_not_in_the_same_category_moves_nothing() {
+      await b.setupJira({ can_write: true });
+      const pid = await b.newPlan();
+      await b.call("POST", `/api/plans/${pid}/sync`);
+      b.fake.issues["PLAT-12"]!.status = "In Progress";
+      b.fake.reqs.length = 0;
+      const [code, j] = await b.call("POST", `/api/plans/${pid}/push`, { changes: [{ item_id: "t2", status: "doing", status_name: "Nowhere" }] });
+      expect([code, j.results.map((r: Json) => r.ok)]).toEqual([200, [true]]);
+      expect([b.fake.writes(), b.fake.issues["PLAT-12"]!.status]).toEqual([[], "In Progress"]);
       await b.setupJira({ can_write: false });
     },
 

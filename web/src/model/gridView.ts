@@ -9,6 +9,8 @@ import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
 import { scoreOf } from './score';
 import { hasLabel, labKey } from './labels';
+import { statuses, stOf } from './statuses';
+import { queryKeep } from './query';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 import { rollup, timeOf } from './time';
 
@@ -42,6 +44,7 @@ function passes(S: Plan, C: Computed, f: GVFilt, it: Item): boolean {
   if (f.pi && !f.pi.includes(it.pi || '')) return false;
   if (f.sprint && !f.sprint.includes(it.sprint || '')) return false;
   if (f.label && !hasLabel(it, new Set(f.label.map(labKey)))) return false;
+  if (f.st && !(it.type === 'task' && f.st.includes(stOf(statuses(S), it).id))) return false;
   if (f.under) { let p: Item | undefined = it, hit = false; while (p && !hit) { hit = f.under.includes(p.id); p = p.parent ? C.map[p.parent] : undefined } if (!hit) return false }
   if (f.flags) { const k = flagKeys(C, it); if (!f.flags.some(x => k.includes(x))) return false }
   if (f.due) {
@@ -112,8 +115,8 @@ function outline(C: Computed): Item[] {
  */
 /** Whether a Grid view's filters, and base (the Filter, on Default), keep an item. */
 export function viewKeeps(S: Plan, C: Computed, V: GridView, base: Set<string> | null) {
-  const f = V.filt, on = filtCount(f) > 0;
-  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(S, C, f, it));
+  const f = V.filt, on = filtCount(f) > 0, qk = f.q ? queryKeep(S, C, f.q) : null;
+  return (it: Item) => (!base || base.has(it.id)) && (!on || passes(S, C, f, it)) && (!qk || qk(it));
 }
 /** Whether a Grid view lists the outline with its collapsed rows (tree), rather than sorted or grouped. */
 export const viewTree = (V: GridView) => V.group === 'tree' && (!V.sort.length || V.sort.length === 1 && V.sort[0]!.k === 'prio' && V.sort[0]!.dir === 'asc');

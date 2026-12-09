@@ -40,5 +40,5 @@ export function defaultView(S: Plan): GridView {
 
 /** Whether two views show the same thing (their id and name aside). */
 export const sameView = (a: GridView, b: GridView) => JSON.stringify([a.cols, a.sort, a.filt, a.group, a.wrap ?? null, !!a.dense]) === JSON.stringify([b.cols, b.sort, b.filt, b.group, b.wrap ?? null, !!b.dense]);
-export const filtCount = (f: GVFilt) => (f.status ? 1 : 0) + (f.type ? 1 : 0) + (f.owner ? 1 : 0) + (f.rel ? 1 : 0) + (f.under ? 1 : 0) + (f.pi ? 1 : 0) + (f.sprint ? 1 : 0) + (f.label ? 1 : 0) + (f.due ? 1 : 0) + (f.flags ? 1 : 0) + (f.text ? 1 : 0);
+export const filtCount = (f: GVFilt) => (f.status ? 1 : 0) + (f.type ? 1 : 0) + (f.owner ? 1 : 0) + (f.rel ? 1 : 0) + (f.under ? 1 : 0) + (f.pi ? 1 : 0) + (f.sprint ? 1 : 0) + (f.label ? 1 : 0) + (f.st ? 1 : 0) + (f.q ? 1 : 0) + (f.due ? 1 : 0) + (f.flags ? 1 : 0) + (f.text ? 1 : 0);
 

@@ -5,7 +5,6 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
-import { today } from '../../../shared/dates';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
@@ -27,6 +26,8 @@ import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { setHrs, setSp } from './ItemEditor';
+import { stampStatus } from '../model/core';
+import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
 import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
@@ -98,16 +99,16 @@ const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); ret
 const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
 const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
 /** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'labels' ? (it.labels ?? []).join(', ') : k === 'check' ? checkTxt(it) : isTime(k) ? String(it[k] ?? '') : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
+const cellVal = (C: Computed, L: readonly PStatus[], it: Item, k: string) => k === 'status' && it.type === 'task' ? stOf(L, it).id : k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'labels' ? (it.labels ?? []).join(', ') : k === 'check' ? checkTxt(it) : isTime(k) ? String(it[k] ?? '') : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
 
-function statusLabel(C: Computed, it: Item) {
-  if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status];
+function statusLabel(C: Computed, it: Item, L: readonly PStatus[]) {
+  if (it.type === 'task') return stOf(L, it).name;
   if (it.type === 'ms') return C.done(it.id) ? 'Reached' : 'Open';
   if (it.type === 'ext') return XSL[it.status];
   return '';
 }
 export function StatusCell({ C, it }: { C: Computed; it: Item }) {
-  const s = statusLabel(C, it);
+  const L = useStore(s => s.plan.S.statuses) ?? DEF_ST, s = statusLabel(C, it, L);
   return s ? <span className="gst"><KindGlyph C={C} n={it} />{s}</span> : null;
 }
 /** The date and link flags of a task, milestone or external item, as chips; any item's RAID flag (#328) first. */
@@ -128,7 +129,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   const dv = (v?: string) => v ? <span data-tip={v}>{fd(dn(v)!)}</span> : null;
   const rn = (id?: string) => S.releases.find(r => r.id === id)?.name;
   const cf = cfOfKey(S, k);
-  if (cf) { const v = cellVal(C, it, k); return cf.type === 'date' ? dv(v) : !wrap && cf.type === 'text' && v.includes('\n') ? <span data-tip={v}>{v.split('\n')[0]}</span> : <>{v}</> }
+  if (cf) { const v = cellVal(C, statuses(S), it, k); return cf.type === 'date' ? dv(v) : !wrap && cf.type === 'text' && v.includes('\n') ? <span data-tip={v}>{v.split('\n')[0]}</span> : <>{v}</> }
   if (it.xref && FOLLOWED_KEYS.includes(k)) return <span className="gxref" data-tip={FOLLOWED_HINT}><Ico n="link" />{k === 'status' ? <StatusCell C={C} it={it} /> : dv(fld(it)[k])}</span>;
   switch (k) {
     case 'key': return <Tk S={S} it={it}>{(it.type === 'ext' ? it.ref : it.key) || ''}</Tk>;
@@ -186,12 +187,6 @@ function gridRows(C: Computed, vr: ViewRows): GRow[] {
 }
 const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph' && r.type !== 'lane';
 
-function applyStatus(it: Item, v: string) {
-  if (it.xref) return;
-  const t = today(); it.status = v; if (v === 'done') it.blocker = '';
-  if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = t } else it.doneOn = '' }
-  if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = t; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = t; if (!it.doneOn) it.doneOn = t } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
-}
 function parseDeps(C: Computed, it: Item, text: string) {
   const out: Link[] = [], errs: string[] = [], base = it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id], bad = new Set([...base, ...downOf(C, base)]);
   // "REF [type][±lag] [(blocked)]". Try the longest reference first, so a key like UDM-1031 isn't read as UDM with a lag of -1031.
@@ -234,7 +229,7 @@ function setCell(id: string, k: string, v: string) {
     mutate((S, C) => prioPut(S, C, id, s ? n - 1 : null)); return true;
   }
   mutate(() => {
-    if (k === 'status') applyStatus(it, v);
+    if (k === 'status') stampStatus(it, v, statuses(store.get().plan.S));
     else if (k === 'key') { if (it.type === 'ext') it.ref = v; else it.key = v }
     else if (DATES[k]) fld(it)[k] = okd(v);
     else if (k === 'labels') { const ls = parseLabels(v); if (ls.length) it.labels = ls; else delete it.labels }
@@ -251,12 +246,12 @@ interface Ed extends Sel { initial?: string }
 /** The open cell editor: its own value until it commits. */
 function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed; done: (mv: [number, number] | null) => void }) {
   const k = ed.k, col = gcol(S, k)!, cf = cfOfKey(S, k), cal = calNames.use(), names = psNames(cal, k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names || cf?.type === 'select';
-  const [val, setVal] = useState(() => sel ? (k === 'status' ? it.status || '' : k === 'rel' ? it.rel || '' : cellVal(C, it, k)) : col.d ? cellVal(C, it, k) : ed.initial ?? cellVal(C, it, k));
+  const [val, setVal] = useState(() => sel ? (k === 'status' ? (it.type === 'task' ? stOf(statuses(S), it).id : it.status || '') : k === 'rel' ? it.rel || '' : cellVal(C, statuses(S), it, k)) : col.d ? cellVal(C, statuses(S), it, k) : ed.initial ?? cellVal(C, statuses(S), it, k));
   const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
-    if (String(v) !== String(cellVal(C, it, k))) setCell(it.id, k, v);
+    if (String(v) !== String(cellVal(C, statuses(S), it, k))) setCell(it.id, k, v);
     done(mv);
   };
   useLayoutEffect(() => {
@@ -276,7 +271,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   const p = { ref, 'aria-label': `${col.l}, ${C.lbl[it.id]} ${it.name || 'Untitled'}`, onKeyDown: key, onBlur: () => commit(null) };
   if (sel) {
     const opts: [string, string][] = cf ? [['', 'None'], ...(cf.options ?? []).map(o => [o, o] as [string, string])] : ps ? psOpts(names!, fld(it)[k] || '', k === 'sprint' ? cal?.titles : undefined).map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
-      : it.type === 'task' ? [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']] : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Mark as reached']] : XS;
+      : it.type === 'task' ? statuses(S).map(s => [s.id, s.name] as [string, string]) : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Mark as reached']] : XS;
     // The list opens with the editor, and focus moving into it isn't leaving the cell. Closing it ends the edit: a pick
     // has already committed (Radix reports the change first), Esc or a click away leave the value as it was. Enter picks
     // and moves down a row, Tab moves across, as in the other cells. Focus goes back to the Grid once the list has closed: while it's open, its

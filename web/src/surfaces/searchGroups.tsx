@@ -1,7 +1,8 @@
 // What the search dialog lists (#242), built from the query: suggestions for a filter being typed, actions, this
 // plan's items, other plans' items, plans, people and sprints, each a group with its count. Picking runs `run`.
+import { planLabels } from '../model/labels';
 import type { ReactNode } from 'react';
-import { FILTER_KEYS, isEmpty, tooLong, TOO_LONG, typeOf, type Query } from '../../../shared/search';
+import { FILTER_KEYS, isEmpty, itemOnly, tooLong, TOO_LONG, typeOf, type Query } from '../../../shared/search';
 import { GLYPH } from '../model/core';
 import { hitSnippet, rankHits, type PlanHit } from '../model/search';
 import type { Plan } from '../model/types';
@@ -53,8 +54,9 @@ function suggestions(q: string, S: Plan, planNames: string[], setQ: (s: string) 
   const t = typingFilter(q); if (!t) return null;
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const vals = t.key === 'type' ? ['task', 'feature', 'objective', 'milestone', 'external', 'release', 'decision', 'raid']
-    : t.key === 'status' ? ['todo', 'doing', 'done', 'blocked', 'ready', 'waiting', 'pending', 'committed', 'atrisk', 'delivered', 'planned', 'active', 'released', 'proposed', 'decided', 'superseded', 'open', 'closed', 'resolved', 'owned', 'accepted', 'mitigated']
-    : t.key === 'owner' ? uniq(S.items.map(i => i.owner)) : t.key === 'release' ? uniq(S.releases.map(r => r.name)) : uniq(planNames);
+    : t.key === 'status' ? ['todo', 'doing', 'done', 'blocked', 'ready', 'waiting', 'pending', 'committed', 'atrisk', 'delivered', 'planned', 'active', 'released', 'proposed', 'decided', 'superseded', 'open', 'closed', 'resolved', 'owned', 'accepted', 'mitigated', ...(S.statuses ?? []).map(s => s.name)]
+    : t.key === 'owner' ? uniq(S.items.map(i => i.owner)) : t.key === 'release' ? uniq(S.releases.map(r => r.name))
+    : t.key === 'label' ? planLabels(S.items).map(x => x.l) : t.key === 'sprint' || t.key === 'pi' ? uniq(S.items.map(i => i[t.key as 'sprint' | 'pi'] ?? '')) : uniq(planNames);
   const rows = vals.filter(v => v.toLowerCase().includes(t.val) && v.toLowerCase() !== t.val).slice(0, CAP).map((v): Opt => ({
     key: 'sg' + v, icon: ico('filter'), name: `${t.key}:${quote(v)}`, label: `Filter ${t.key} ${v}`, keep: true, run: () => setQ(q.slice(0, t.at) + `${t.key}:${quote(v)} `),
   }));
@@ -111,9 +113,9 @@ function openSprint(kind: 'sprint' | 'pi', id: number) {
   openCal(() => { showPlan(kind === 'pi' ? { zoom: 'pi', pi: id } : { zoom: 'sprint', sprint: id }); showView('team') });
 }
 
-function sprintGroup(ctx: Ctx, itemOnly: boolean): Group | null {
+function sprintGroup(ctx: Ctx, only: boolean): Group | null {
   const list = ctx.sprints, ws = ctx.query.words;
-  if (!list || itemOnly || ctx.query.f.plan || !ws.length) return null;
+  if (!list || only || ctx.query.f.plan || !ws.length) return null;
   const has = (s: string) => ws.every(w => s.toLowerCase().includes(w));
   const rows: Opt[] = [
     ...list.pis.filter(p => has(p.name)).map((p): Opt => ({ key: 'pi' + p.id, icon: ico('calendar'), name: p.name, sub: 'PI', st: p.start && p.end ? `${p.start} – ${p.end}` : '', label: `PI ${p.name}`,
@@ -144,11 +146,11 @@ function recentGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): Group[]
 /** Every group for the query, in order. planHits: this plan's matching items, for Find on map. */
 export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): { groups: Group[]; planHits: PlanHit[] } {
   const { query, S } = ctx, empty = isEmpty(query), f = query.f;
-  const itemOnly = !!(f.type || f.status || f.owner || f.release || query.late || query.risk);
+  const only = itemOnly(query);
   const groups: Group[] = [], sg = suggestions(ctx.q, S, ctx.planNames, ctx.setQ);
   if (sg) groups.push(sg);
   if (empty) groups.push(...recentGroups(ctx, rec));
-  if (!itemOnly && !f.plan) {
+  if (!only && !f.plan) {
     const ws = query.words, cs = COMMANDS.filter(c => c.on() && ws.every(w => c.name.toLowerCase().includes(w)));
     if (cs.length) groups.push(capped('cmd', 'Actions', cs.map(c => ({ key: 'cmd' + c.id, icon: ico(c.icon), name: c.name, kbd: c.key, label: c.name, run: () => ctx.runCmd(c.run) })), ctx));
   }
@@ -158,7 +160,7 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   if (!empty && tooLong(ctx.q, query)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: `${TOO_LONG}, so other plans aren't searched. Shorten it to search them too.` });
   else if (!empty && (query.late || query.risk)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: 'Late and at risk only apply to the open plan: other plans work out their dates when opened.' });
   else if (!empty) groups.push(...remoteGroups(ctx));
-  const sp = empty ? null : sprintGroup(ctx, itemOnly);
+  const sp = empty ? null : sprintGroup(ctx, only);
   if (sp) groups.push(sp);
   if (f.type && typeOf(f.type) === f.type && !Object.hasOwn(TYPE_WORD, f.type)) groups.unshift({ key: 'bad', title: 'Filter', total: 0, rows: [], note: `No type called "${f.type}". Try task, feature, objective, milestone, external, release, decision or raid.` });
   return { groups, planHits: planHits.filter(h => h.kind === 'item') };

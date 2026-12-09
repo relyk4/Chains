@@ -7,11 +7,13 @@ import { JMARK } from './export';
 import type { CField, Item, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
 import { normLabels } from './labels';
+import { stByName, tidySt } from './statuses';
 
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
  * up, when rows are picked). */
-export type ImpItem = Item & { rid?: string; ctx?: boolean };
+/** stn: the row's own status name, for a plan's custom statuses (#389). */
+export type ImpItem = Item & { rid?: string; ctx?: boolean; stn?: string };
 /** [field, label, required, header names it's guessed from] */
 export const IFIELDS: [string, string, boolean, string[]][] = [
   ['name', 'Name', true, ['summary', 'task name', 'name', 'title', 'task', 'issue summary']],
@@ -105,7 +107,8 @@ export function pdate(v: unknown): string {
   const t = Date.parse(s); if (!isNaN(t)) { const d = new Date(t); return isoDay(Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)) }
   return '';
 }
-export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/done|closed|resolved|complete|released|finished|accepted/.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
+// Not started, Unstarted (Shortcut) and Stuck, Working on it (Monday, #391) before the words they contain.
+export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (/done|closed|resolved|complete|released|finished|accepted/.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
 
 export function guessMap(head: string[]): FieldMap {
   const lh = head.map(h => String(h).trim().toLowerCase()), m: FieldMap = {};
@@ -254,7 +257,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
     if (fv) return group(fv.toLowerCase(), objOf(r), fv);
     loose.feat = true; return 'id' in place.feat ? place.feat.id : group(place.feat.name.toLowerCase(), objOf(r), place.feat.name);
   };
-  const task = (r: string[], ri: number) => { const t = keyed(mk(nid(), 'task', featFor(r, ri), val(r, 'name'), { owner: val(r, 'owner'), status: hasSt ? st(r) : 'todo', startBy: pdate(val(r, 'startBy')), due: pdate(val(r, 'due')), startedOn: pdate(val(r, 'startedOn')), doneOn: pdate(val(r, 'doneOn')), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); items.push(t); rowItem[ri] = t };
+  const task = (r: string[], ri: number) => { const t = keyed(mk(nid(), 'task', featFor(r, ri), val(r, 'name'), { owner: val(r, 'owner'), status: hasSt ? st(r) : 'todo', startBy: pdate(val(r, 'startBy')), due: pdate(val(r, 'due')), startedOn: pdate(val(r, 'startedOn')), doneOn: pdate(val(r, 'doneOn')), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); if (hasSt && val(r, 'status')) t.stn = val(r, 'status'); items.push(t); rowItem[ri] = t };
   // Sub-tasks go after the tasks they belong to and join the same feature: the plan has three levels.
   let sub = 0;
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && lvl[pr[ri]!] !== 'task') task(r, ri) });
@@ -312,6 +315,8 @@ export function impApply(P: Plan, b: Built): Matched {
   const x = impMatch(P, b), rm: Record<string, string> = {};
   for (const r of b.rels) { const e = P.releases.find(q => q.name.trim().toLowerCase() === r.name.toLowerCase()); if (e) rm[r.id] = e.id; else P.releases.push(r) }
   const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = it.deps.map(l => ({ ...l, id: id(l.id) })); if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; return it };
+  // A task's status by the name its row gives, when the plan has its own statuses (#389) and one has that name.
+  const L = P.statuses, named = (e: Item, it: ImpItem) => { const n = it.stn; delete it.stn; if (!L || e.type !== 'task' || !b.hasSt) return; const s = n ? stByName(L, n) : undefined; if (s?.cat === e.status) e.st = s.id; else delete e.st; tidySt(L, e) };
   // Jira puts the Fix Version on every issue; a task whose feature already has that release just inherits it.
   const inh = (it: ImpItem, par: string | null) => { if (it.type === 'task' && it.rel && (P.items.find(i => i.id === par) || x.add.find(i => i.id === par))?.rel === it.rel) it.rel = '' };
   for (const [e, it] of x.upd) {
@@ -323,10 +328,11 @@ export function impApply(P: Plan, b: Built): Matched {
     if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
     if (it.labels) e.labels = it.labels;
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
-    if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) e.status = it.status;
+    if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) { e.status = it.status; named(e, it) }
+    delete it.stn;
     for (const l of it.deps) if (l.id !== e.id && !e.deps.some(d => d.id === l.id)) e.deps.push(l);
   }
-  for (const it of x.add) { fix(it); inh(it, it.parent) }
+  for (const it of x.add) { fix(it); inh(it, it.parent); named(it, it) }
   P.items.push(...x.add);
   return x;
 }

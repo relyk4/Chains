@@ -3,6 +3,7 @@ import type { BoardCfg } from './board';
 import type { ScoreCfg } from './score';
 import type { Xref } from '../../../shared/xref';
 import type { Rule } from './rules';
+import type { PStatus } from './statuses';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -19,6 +20,8 @@ export interface Item {
   id: string; type: ItemType; parent: string | null; name: string; owner: string;
   /** todo/doing/done/blocked; for ext pending/committed/atrisk/blocked/delivered. */
   status: string;
+  /** A task's custom status (#389, model/statuses.ts) within its status category; absent: the category's first. */
+  st?: string;
   deps: Link[]; blocker: string; earliest: number | null; gate: number | null; collapsed: boolean; notes: string;
   /** Release id; '-' opts a task out of its feature's release. */
   rel: string;
@@ -101,9 +104,16 @@ export interface Plan {
   board?: BoardCfg;
   /** Automation rules (#414), run in the page after each edit; absent: none. */
   rules?: Rule[];
+  /** The task statuses (#389), each in a fixed category; absent: the four defaults (statuses.ts DEF_ST). */
+  statuses?: PStatus[];
+  /** Saved filters shared with everyone who opens the plan (#387); absent: none. Private ones are in the browser. */
+  filters?: SFilter[];
   /** The prioritisation scoring model (#388): RICE, WSJF or weighted fields, and its sources; absent: no score. */
   score?: ScoreCfg;
 }
+
+/** A saved filter (#387): a name and a query in the shared language (shared/search.ts). */
+export interface SFilter { id: string; name: string; q: string }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';
 /** A custom field on plan items (#360): its name, kind of value and, for select, the choices. */
@@ -134,6 +144,10 @@ export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'p
 /** A Grid view's filters (#187); each one set narrows the rows, and they combine. */
 export interface GVFilt {
   status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[]; label?: string[];
+  /** The plan's own statuses (#389) by id: tasks in one of them; other items don't match. */
+  st?: string[];
+  /** A query (#387, shared/search.ts) rows must match. */
+  q?: string;
   due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
 }
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */
@@ -175,9 +189,9 @@ export interface Computed {
 
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */
 /** owner: only tasks whose owner is out (#200). owners: only tasks with these owners ('' is no owner); teams: only
- * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). mine, My work (#333): true, the signed-in person's items; text, the
+ * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). sts (#389): only tasks in these of the plan's statuses. q (#387): a query (shared/search.ts) the tasks, milestones and externals shown match. mine, My work (#333): true, the signed-in person's items; text, the
  * owner picked without a sign-in. Either way their predecessors show too. */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[] }
+export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[]; q?: string }
 /** A person from People & teams, for the owner, team and My work filters (#333). */
 export interface WhoP { id: number; name: string; login: string; team_id: number | null }
 /** Everyone People & teams lists, and the signed-in person; null without a sign-in. */

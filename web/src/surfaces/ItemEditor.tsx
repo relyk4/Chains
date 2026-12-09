@@ -31,6 +31,7 @@ import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
 import { XrefFacts, XrefPicker } from './Xref';
 import { LabelsField } from './Labels';
+import { statuses, stOf } from '../model/statuses';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
 import { REPEATS, repeatTxt } from '../model/repeat';
@@ -216,7 +217,7 @@ function TkSay({ S, it }: { S: Plan; it: Item }) {
 }
 
 // ------------------------------------------------------------------ item editor
-export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S, id)!, v)) }
+export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S, id)!, v, statuses(S))) }
 export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id)?.name;
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));
 
@@ -232,7 +233,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
     const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
     const w = C.warn[id] || [], rk = C.rank[id];
     const body = <>
-      <div className="two">{status('Status', [['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Done'], ['blocked', 'Blocked']])}{owner}</div>
+      <div className="two">{status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id)}{owner}</div>
       <div className={'info ' + ef}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + LBL[ef], ef === 'blocked' && it.blocker.trim() ? ': ' + it.blocker : '',
         bl.length ? [<br />, `Blocked link${bl.length > 1 ? 's' : ''}: ` + bl.map(l => C.lbl[l.id] + (l.note ? ` (${l.note})` : '')).join(', ')] : null,
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,

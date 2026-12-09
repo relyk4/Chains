@@ -2,7 +2,7 @@
 // change log (History) replayed through history.ts; nothing new is stored. Tasks only: they carry the four statuses.
 // Pure, so every number is tested without a page.
 import { dayNum, isoDay, weekday } from '../../../shared/dates';
-import { BCOLS, type BCol } from './board';
+import { BCOLS, type BCat } from './board';
 import { statesAt, type ItemState, type LogRow } from './history';
 import type { Item } from './types';
 
@@ -46,7 +46,7 @@ export function dayRange(from: string, to: string): string[] {
   return out;
 }
 
-export type FlowCounts = Record<BCol, number>;
+export type FlowCounts = Record<BCat, number>;
 
 /** Cumulative flow: how many tasks were in each status at the end of each day, for the tasks `keep` accepts.
  * dayStart: when a day starts (the page's time zone; tests pass UTC). */
@@ -55,7 +55,7 @@ export function cumulativeFlow(items: readonly Item[], rows: readonly LogRow[], 
   const at = days.map(d => dayStart(isoDay(dayNum(d)! + 1)));
   return statesAt(items, rows, at, base).map(m => {
     const c: FlowCounts = { todo: 0, doing: 0, blocked: 0, done: 0 };
-    for (const s of m.values()) if (s.type === 'task' && keep(s) && (BCOLS as readonly string[]).includes(s.status)) c[s.status as BCol]++;
+    for (const s of m.values()) if (s.type === 'task' && keep(s) && (BCOLS as readonly string[]).includes(s.status)) c[s.status as BCat]++;
     return c;
   });
 }

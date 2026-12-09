@@ -28,6 +28,16 @@ describe("diff", () => {
     ]);
   });
 
+  test("a plan's own status (#389) and labels (#382) show by name", () => {
+    const sts = [{ id: "rev", name: "In review", cat: "doing" }], b = plan({ statuses: sts });
+    Object.assign((b.items as Dict[])[1]!, { status: "doing", st: "rev", labels: ["ui", "api"] });
+    expect(rows(plan({ statuses: sts }), b)).toEqual([
+      ["t1", "Status", "Not started", "In progress"],
+      ["t1", "Plan status", "", "In review"],
+      ["t1", "Labels", "", "ui, api"],
+    ]);
+  });
+
   test("a checklist (#400) logs as its progress and steps", () => {
     const a = plan(), b = plan();
     (a.items as Dict[])[1]!.check = [{ id: "x", t: "One" }, { id: "y", t: "Two" }];
