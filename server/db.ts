@@ -16,6 +16,7 @@ import { PIS_SCHEMA } from "./pis";
 import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
 import { REPORTS_SCHEMA } from "./reports";
+import { STANDUP_SCHEMA } from "./standup";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
 import { FILES_SCHEMA } from "./attachments";
@@ -184,6 +185,7 @@ export function initDb(): boolean {
     c.run(POKER_SCHEMA);
     c.run(RETRO_SCHEMA);
     c.run(REPORTS_SCHEMA);
+    c.run(STANDUP_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
     c.run(FILES_SCHEMA);
@@ -210,6 +212,8 @@ export function initDb(): boolean {
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.
     addColumn(c, "sprints", "label", "TEXT");
+    // A sprint's optional goal (#381), one sentence shown with it; kept like the label.
+    addColumn(c, "sprints", "goal", "TEXT");
     // When a finished retro was archived (#359); null: listed under Finished.
     addColumn(c, "retros", "archived", "REAL");
     // A person's default capacity in percent (#204); null is 100.
