@@ -11,6 +11,7 @@ import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
 import { routeRetros } from "./retro";
+import { routeStandups } from "./standup";
 import { routeTimeoff } from "./timeoff";
 import { routeSprints } from "./sprints";
 import { routeObjectives } from "./objectives";
@@ -18,6 +19,7 @@ import { routePis } from "./pis";
 import { routeSearch } from "./search";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
+import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, canChangeAccess, needFields, needLevel, planLevel } from "./planaccess";
@@ -54,7 +56,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me);
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
@@ -187,6 +189,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     if (rep) return rep;
     const cm = routeComments(method, rest, r, q, b, con, me);
     if (cm) return cm;
+    const fl = routeFiles(method, rest, r, b, con, user);
+    if (fl) return fl;
     if (restIs("versions") && method === "GET") {
       const lim = listArgs(q, "limit", 200, 2000);
       return [con.query("SELECT id,rev,ts,user,note,nchanges FROM versions WHERE plan_id=? ORDER BY id DESC LIMIT ?").all(pid, lim), 200];

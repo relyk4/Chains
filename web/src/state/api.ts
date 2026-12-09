@@ -49,6 +49,14 @@ export const db = {
   exportAll: () => api('GET', '/api/export'),
 };
 
+/** A GET whose reply is a file (#417): its bytes, with the same headers as api(). */
+export async function apiBlob(url: string): Promise<Blob> {
+  let r: Response;
+  try { r = await fetch(url, { headers: { 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}) }, cache: 'no-store' }) }
+  catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  if (!r.ok) { let j: Record<string, unknown> = {}; try { j = await r.json() as Record<string, unknown> } catch { /* not JSON */ } throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j) }
+  return await r.blob();
+}
 /** A browser download of text or a blob, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
 export function download(name: string, text: string | Blob, type?: string) {
   const body = typeof text === 'string' && /csv/.test(type || '') ? '\ufeff' + text : text;
