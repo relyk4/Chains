@@ -458,6 +458,10 @@ each objective's planned BV. At the end of the period the PM types each
 objective's actual BV straight into its row (Enter saves, Esc puts it back),
 and its status shows *Met*, *Partly met* or *Missed*. Click an objective's
 title to see or edit its details; click a linked item to open it in its plan.
+**Key results** are optional measures under an objective: in its details,
+*Add key result* takes a name, the current value and the target. The table
+shows, under the objective's title, how many it has and their average
+progress; hover it for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -516,3 +520,38 @@ Settings) shows your team's check-ins for the day.
   Risks & issues of a plan you can edit, linked to those items.
 - **History**: click a name to see that person's last 30 days, or *Team
   history* for the whole team's.
+
+## Health check
+
+*Health check* in the sidebar shows your team's pulse survey. It is off until
+an admin turns it on in *Settings* > *Modules*.
+
+- **Start a round** for one of your team's sprints (when the Calendar is on)
+  or under any name. A team has one round open at a time.
+- **Answer**: score each statement from 1 (not at all) to 5 (completely). You
+  can change your answer until the round is closed. Answers are anonymous:
+  while a round is open the team sees only how many answered, and once it is
+  closed only the averages (and only when at least 3 people answered). An
+  admin's backup of the team data does contain each person's answers.
+- **Close** the round when everyone has answered (whoever started it, the
+  team's PM or an admin can).
+- **Trend**: closed rounds show as a chart, for all questions or one, or as a
+  table of each question's average per round.
+- **Questions**: the team's PM (or an admin) changes them with *Questions*;
+  the change applies from the next round.
+
+## Ideas
+
+*Ideas* in the sidebar (signed in, when an admin has the module on in
+Settings) collects the team's ideas.
+
+- **Add one** with a title, a description and who asked for it (you, unless
+  you name someone). It's for your team, or for anyone signed in.
+- **Vote** with the arrow; the list shows the most votes first. Click again to
+  take your vote back.
+- **Status**: who added it, the team's PM or an admin sets it to *New*,
+  *Considering*, *Planned* or *Declined*. The buttons above the list filter by
+  status.
+- **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
+  feature or a feature under an objective, with the idea in its notes. The
+  idea turns *Planned* and its button opens the new item.

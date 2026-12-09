@@ -3,7 +3,7 @@
 // by team and period key. Live like Scrum poker (decision 92): while a set is shown the page asks GET
 // /api/objectives?team=T&period=K&rev=R every second and gets the section only when it changed. Nothing polls while the
 // tab is hidden. Who may change what comes from the server.
-import type { Level } from '../../../shared/objectives';
+import type { KeyResult, Level } from '../../../shared/objectives';
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { setView, toast } from './store';
@@ -11,7 +11,9 @@ import { people } from './team';
 
 /** A linked plan item; plan_name and name are null when the plan or the item is gone. */
 export interface ItemLink { plan: string; item: string; plan_name: string | null; name: string | null; type: string | null }
-export interface Objective { id: number; team_id: number; title: string; stretch: boolean; planned_bv: number; actual_bv: number | null; items: ItemLink[]; rev: number }
+export interface Objective { id: number; team_id: number; title: string; stretch: boolean; planned_bv: number; actual_bv: number | null; items: ItemLink[];
+  /** Measurable key results (#407); [] with none. */
+  key_results: KeyResult[]; rev: number }
 /** counts[0]: how many voted 1. reasons: a low vote's why, for the PM and admins only. */
 export interface Vote { open: boolean; count: number; average: number | null; counts: number[]; mine: { value: number; reason: string | null } | null; reasons: { person_id: number; name: string; value: number; reason: string }[] }
 /** Which set: a team and a period key ("pi:4", "sprint:12", "quarter:2026-Q3", "year:2026"). */
@@ -22,7 +24,7 @@ export interface PiSection {
   period: string; level: Level; name: string; team_id: number; rev: number; viewer: string; can_edit: boolean; can_vote: boolean; objectives: Objective[];
   predictability: { planned: number; actual: number; pct: number | null }; vote: Vote;
 }
-export interface ObjectiveFields { title?: string; stretch?: boolean; planned_bv?: number; actual_bv?: number | null; items?: { plan: string; item: string }[] }
+export interface ObjectiveFields { title?: string; stretch?: boolean; planned_bv?: number; actual_bv?: number | null; items?: { plan: string; item: string }[]; key_results?: KeyResult[] }
 
 export const piSection = cell<PiSection | null>(null);
 
