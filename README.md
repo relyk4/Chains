@@ -41,15 +41,13 @@ IT can also run it in Docker: see [Run it in Docker](docs/HOSTING.md#run-it-in-d
 
 ## A quick tour
 
-A plan has six views of the same data. Switch between them at the top.
+A plan has seven views of the same data. Switch between them at the top.
 
 - **Dependency map**: the main view. Work is laid out in *steps* (what can
   happen first, second, third) with arrows for what waits on what.
 - **Grid**: every item as a row, like a spreadsheet, to edit many at once.
 - **Gantt**: items as bars on a calendar, for the dates. *By owner* or *By team*
   puts the tasks in a swimlane per owner or team.
-- **Releases**: what ships in each release, and whether it is on track.
-- **Gantt**: items as bars on a calendar, for the dates.
 - **Releases**: what ships in each release, and whether it is on track. A
   release's page forecasts when it finishes at its recent pace.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole
@@ -80,6 +78,10 @@ these appear too:
   tasks, and finished retros are kept.
 - **Standup**: a daily check-in per person (yesterday, today, blockers, mood)
   seen by the team; blockers can become issues on a plan.
+- **Health check** (off until an admin turns it on): a recurring pulse survey
+  per team, scored 1 to 5, with the trend per sprint.
+- **Ideas**: a team's ideas with votes and a status; promote one into a plan
+  as a task or feature.
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and

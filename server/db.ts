@@ -17,6 +17,8 @@ import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
 import { REPORTS_SCHEMA } from "./reports";
 import { STANDUP_SCHEMA } from "./standup";
+import { PULSE_SCHEMA } from "./pulse";
+import { IDEAS_SCHEMA } from "./ideas";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
 import { FILES_SCHEMA } from "./attachments";
@@ -40,6 +42,10 @@ CREATE TABLE IF NOT EXISTS changes(
   item_name TEXT, field TEXT, old TEXT, new TEXT);
 CREATE INDEX IF NOT EXISTS ix_changes_plan ON changes(plan_id, id);
 CREATE INDEX IF NOT EXISTS ix_changes_item ON changes(plan_id, item_id, id);
+-- The admin audit log (#420): server-wide settings, integrations, roles, teams and plan access; capped (audit.ts).
+CREATE TABLE IF NOT EXISTS audit_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, person_id INTEGER, who TEXT NOT NULL, action TEXT NOT NULL,
+  target TEXT NOT NULL, plan_id TEXT, before TEXT NOT NULL DEFAULT '', after TEXT NOT NULL DEFAULT '');
 `;
 
 const INT_SCHEMA = `
@@ -186,6 +192,8 @@ export function initDb(): boolean {
     c.run(RETRO_SCHEMA);
     c.run(REPORTS_SCHEMA);
     c.run(STANDUP_SCHEMA);
+    c.run(PULSE_SCHEMA);
+    c.run(IDEAS_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
     c.run(FILES_SCHEMA);

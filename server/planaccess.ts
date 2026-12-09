@@ -8,6 +8,7 @@ import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
 import { CFG } from "./config";
 import { err, type Reply } from "./routes";
+import { listedFilter } from "./groups";
 
 export type Level = "none" | "view" | "edit" | "manage";
 export const LEVELS: readonly Level[] = ["none", "view", "edit", "manage"];
@@ -54,6 +55,26 @@ export function canChangeAccess(me: Person | null, r: AccessRow): boolean {
   return me.role === "admin" || r.creator_id === me.id || (r.team_id !== null && can(me, "team", { team_id: r.team_id }));
 }
 
+/** Who may hand the plan to another owner (#419): an admin or its current owner; with no owner recorded (a plan from
+ * before #375), anyone who may change its access. */
+export function canTransfer(me: Person | null, r: AccessRow): boolean {
+  return !!CFG.user_header && !!me && (me.role === "admin" || r.creator_id === me.id || (r.creator_id === null && canChangeAccess(me, r)));
+}
+
+/** PUT /api/plans/<id>/owner {person}: the new owner's id and their name and the old one's, for the change log, or an
+ * error reply. The owner always manages the plan; the old owner keeps only what a grant or their role gives them. */
+export function ownerArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { id: number; name: string; old: string } {
+  if (!CFG.user_header || !me) return err(400, "Plan owners need a sign-in proxy (--trust-user-header)");
+  if (!canTransfer(me, r)) return err(403, "Only an admin or the plan's owner can transfer it");
+  const id = b.person;
+  if (typeof id !== "number" || !Number.isInteger(id)) return err(400, "person must be an id");
+  // The same people the grant picker offers: an existing person the admin's list settings don't hide.
+  const p = con.query("SELECT * FROM people WHERE id=?").get(id) as Person | null;
+  const name = p && listedFilter(con, me)(p) ? nameOf(con, "people", id) : null;
+  if (name === null) return err(404, "Person not found");
+  return { id, name, old: r.creator_id === null ? "" : nameOf(con, "people", r.creator_id) ?? "" };
+}
+
 /** At least `need`, else the reply to send: 404 for a plan they can't see, 403 for one they see but can't change. */
 export function needLevel(me: Person | null, r: AccessRow, need: Exclude<Level, "none">): Reply | null {
   const l = planLevel(me, r);
@@ -84,6 +105,7 @@ export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict
       : { team: g.team, name: nameOf(con, "teams", g.team!), level: g.level })),
     my_access: planLevel(me, r),
     can_change: canChangeAccess(me, r),
+    can_transfer: canTransfer(me, r),
   };
 }
 

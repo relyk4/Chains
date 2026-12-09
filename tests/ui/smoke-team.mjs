@@ -87,6 +87,7 @@ try {
   await A.pick($('#demo-as'), MO);
   $('#app-set').click(); await settle();
   ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
+  ok(!$('#ap-audit'), 'the Audit log section is for admins only (#420)');
   await until(() => /people · \d+ teams?$/.test($('#ap-people').textContent), 'the People & teams row\'s summary');
   ok($('#ap-people').tagName === 'BUTTON' && /^Manage\d+ people · \d+ teams?$/.test($('#ap-people').textContent), 'the People & teams row is one button with a people and teams summary');
   $('#ap-people').click(); await settle();
@@ -110,8 +111,8 @@ try {
 
   // the Calendar button (#103)
   const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
-  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.indexOf($('#su-btn')) && kids.indexOf(cal) + 5 === kids.findIndex(k => k.contains($('#acct-btn'))),
-    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329) and Standup (#386), directly above your name');
+  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.indexOf($('#su-btn')) && kids.indexOf(cal) + 5 === kids.indexOf($('#id-btn')) && kids.indexOf(cal) + 6 === kids.findIndex(k => k.contains($('#acct-btn'))),
+    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329), Standup (#386) and Ideas (#390), directly above your name');
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
