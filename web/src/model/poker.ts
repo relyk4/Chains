@@ -1,12 +1,12 @@
 // Scrum poker's decks and what a reveal shows (#157). Pure: the session view draws these.
 
 /** The decks the server offers (decision 96), by id, as their names read in the options. */
-export const DECKS = [{ v: 'fib', label: 'Fibonacci' }, { v: 'modfib', label: 'Modified Fibonacci' }, { v: 'pow2', label: 'Powers of 2' }] as const;
+export const DECKS = [{ v: 'fib', label: 'Fibonacci' }, { v: 'modfib', label: 'Modified Fibonacci' }, { v: 'pow2', label: 'Powers of 2' }, { v: 'tshirt', label: 'T-shirt sizes' }] as const;
 export type DeckId = typeof DECKS[number]['v'];
 /** The cards that carry a number; ? and coffee don't count in the results. */
 export const numCards = (deck: readonly string[]) => deck.filter(c => c !== '?' && c !== 'coffee');
 export const cardText = (c: string) => c === '0.5' ? '½' : c;
-export const cardName = (c: string) => c === '?' ? 'Not sure' : c === 'coffee' ? 'Need a break' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : `${c} points`;
+export const cardName = (c: string) => c === '?' ? 'Not sure' : c === 'coffee' ? 'Need a break' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : /^\d/.test(c) ? `${c} points` : `Size ${c}`;
 /** Story points as people read them: 0.5 as ½. */
 export const spText = (n: number) => n === 0.5 ? '½' : String(n);
 /** The key that votes a card (#261): 1 to 9, then 0, for the number cards by their place in the deck; ? and C for the others; '' for none. */
@@ -19,7 +19,8 @@ export function cardKey(c: string, deck: readonly string[]): string {
 export const keyCard = (key: string, deck: readonly string[]) => deck.find(c => cardKey(c, deck) === key.toUpperCase()) ?? null;
 
 export interface Results {
-  lo: string; hi: string; most: string; mostN: number; voted: number; avg: number; median: number;
+  /** avg and median are of the cards' points; null when a card played carries none (a size without size points). */
+  lo: string; hi: string; most: string; mostN: number; voted: number; avg: number | null; median: number | null;
   /** No card has more picks than the others played: most is then the deck card nearest the median. */
   tie: boolean;
   /** The highest is more than two cards above the lowest (3 → 13). */
@@ -28,21 +29,24 @@ export interface Results {
   bars: { card: string; n: number }[];
 }
 
-/** The results of revealed cards on a deck's number cards; null when no card with a number was played. A tie for most
- * picked between some cards takes the higher, the cautious estimate; when every card played ties, the median's. */
-export function results(cards: readonly string[], nums: readonly string[]): Results | null {
-  const played = cards.filter(c => nums.includes(c)).map(Number).sort((a, b) => a - b);
-  if (!played.length) return null;
-  const at = (n: number) => nums.indexOf(String(n)), lo = at(played[0]!), hi = at(played[played.length - 1]!);
-  const bars = nums.slice(lo, hi + 1).map(card => ({ card, n: played.filter(n => String(n) === card).length }));
+/** The results of revealed cards on a deck's value cards (in deck order); null when no value card was played. sp: a
+ * card's story points (a number card's own number by default). A tie for most picked between some cards takes the
+ * higher, the cautious estimate; when every card played ties, the card nearest the median (the middle card played
+ * when the cards carry no points). */
+export function results(cards: readonly string[], nums: readonly string[], sp: (c: string) => number | null = Number): Results | null {
+  const at = cards.filter(c => nums.includes(c)).map(c => nums.indexOf(c)).sort((a, b) => a - b);
+  if (!at.length) return null;
+  const lo = at[0]!, hi = at[at.length - 1]!;
+  const bars = nums.slice(lo, hi + 1).map(card => ({ card, n: at.filter(i => nums[i] === card).length }));
   const top = bars.reduce((a, b) => (b.n >= a.n ? b : a));
-  const mid = played.length >> 1, median = played.length % 2 ? played[mid]! : (played[mid - 1]! + played[mid]!) / 2;
+  const vals = at.map(i => sp(nums[i]!)), pts = vals.every(v => v !== null) ? vals : null;
+  const mid = at.length >> 1, median = pts && (at.length % 2 ? pts[mid]! : (pts[mid - 1]! + pts[mid]!) / 2);
   const pickd = bars.filter(b => b.n), tie = pickd.length > 1 && pickd.every(b => b.n === top.n);
   // The deck card nearest the median, the higher of two equally near.
-  const mc = tie ? nums.reduce((a, c) => (Math.abs(+c - median) <= Math.abs(+a - median) ? c : a)) : top.card;
+  const near = median === null ? nums[at[mid]!]! : nums.filter(c => sp(c) !== null).reduce((a, c) => (Math.abs(sp(c)! - median) <= Math.abs(sp(a)! - median) ? c : a));
   return {
-    lo: nums[lo]!, hi: nums[hi]!, most: mc, mostN: top.n, tie, voted: played.length, median,
-    avg: Math.round(played.reduce((a, b) => a + b, 0) / played.length * 10) / 10, wide: hi - lo > 2, bars,
+    lo: nums[lo]!, hi: nums[hi]!, most: tie ? near : top.card, mostN: top.n, tie, voted: at.length, median,
+    avg: pts && Math.round(pts.reduce((a, b) => a + b, 0) / pts.length * 10) / 10, wide: hi - lo > 2, bars,
   };
 }
 

@@ -100,9 +100,10 @@ describe("PokerTest", () => {
     async test_6_options_auto_reveal_and_auto_point_with_undo() {
       const [, r] = await call(MO, "POST", "/api/poker", { name: "Options" });
       sid = r.id;
-      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" });
+      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true });
       expect(await call(MO, "POST", url("/options"), { timer: 5 })).toEqual([400, { error: "timer must be 0 (off) or whole seconds from 10 to 3600" }]);
-      expect(await call(MO, "POST", url("/options"), { deck: "tshirt" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2" }]);
+      expect(await call(MO, "POST", url("/options"), { deck: "tarot" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2, tshirt" }]);
+      expect(await call(MO, "POST", url("/options"), { size_points: "yes" })).toEqual([400, { error: "size_points must be true or false" }]);
       // A name every object has is not a deck.
       expect((await call(MO, "POST", url("/options"), { deck: "toString" }))[0]).toBe(400);
       expect(await call(MO, "POST", url("/options"), { auto_point: "most" })).toEqual([400, { error: "auto_point must be one of off, same, near" }]);
@@ -110,7 +111,7 @@ describe("PokerTest", () => {
       await as(NIA, "POST", url("/join"));
       // Anyone in the session may change the options.
       s = await as(NIA, "POST", url("/options"), { auto_reveal: true, auto_point: "same" });
-      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same" });
+      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same", size_points: true });
       s = await as(MO, "POST", url("/stories"), { stories: [{ plan: p2, item: "t1", code: "1.1.1" }, { title: "Near" }] });
       await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
       // Everyone present has voted: the cards turn over, and the unanimous 5 is saved to the task.
@@ -167,6 +168,11 @@ describe("PokerTest", () => {
       s = await as(MO, "POST", url("/options"), { deck: "pow2", auto_reveal: false });
       expect([s.deck, s.people.some((x: Json) => x.voted)]).toEqual([["0", "1", "2", "4", "8", "16", "32", "?", "coffee"], false]);
       expect((await call(MO, "POST", url("/vote"), { card: "5", story: s.current }))[0]).toBe(400);
+      // T-shirt sizes (#402): the cards are sizes, each worth its mapped points; with size_points off, none.
+      s = await as(MO, "POST", url("/options"), { deck: "tshirt" });
+      expect([s.deck, s.deck_sp]).toEqual([["XS", "S", "M", "L", "XL", "XXL", "?", "coffee"], [1, 2, 3, 5, 8, 13, null, null]]);
+      expect((await as(MO, "POST", url("/options"), { size_points: false })).deck_sp).toEqual([null, null, null, null, null, null, null, null]);
+      s = await as(MO, "POST", url("/options"), { deck: "pow2", size_points: true });
       // Several stories go at once.
       const n = s.stories.length;
       s = await as(MO, "POST", url("/stories"), { stories: [{ title: "A" }, { title: "B" }] });
