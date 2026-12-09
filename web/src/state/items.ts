@@ -96,7 +96,9 @@ export function go(id: string, from?: string) {
 }
 /** Brings an item into view in the current view: the page scrolls up or down, the view sideways. */
 export function reveal(id: string) {
-  const view = store.get().v.view, k = view === 'grid' || view === 'gantt' ? view : 'map', q = (s: string) => document.querySelector(s);
+  const view = store.get().v.view, q = (s: string) => document.querySelector(s);
+  if (view === 'board') { q(`#kanv .kn-card[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return }
+  const k = view === 'grid' || view === 'gantt' ? view : 'map';
   const el = k === 'grid' ? q(`#gridv td[data-id="${id}"]`) : k === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : q(`#grid .b[data-id="${id}"],#grid .mk[data-id="${id}"],#grid .xk[data-id="${id}"]`) || q(`#grid .lr[data-id="${id}"]`);
   if (el) { el.scrollIntoView({ block: 'nearest' }); hsReveal?.(k, el) }
 }

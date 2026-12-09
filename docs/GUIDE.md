@@ -97,6 +97,30 @@ can type in.
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Board
+
+*Board*, the fifth view tab (or G then B), shows the plan's tasks as cards in
+a column per status: *Not started*, *In progress*, *Blocked* and *Done*.
+Objectives, features, milestones and external items aren't cards.
+
+- A card shows the task's ID or key, story points, name, owner, a late or
+  at-risk flag, and a mark when it waits on a link (grey) or is held up by
+  blocked work (red). A blocked task's reason is in the warning mark's tip.
+  Click a card to open it.
+- **Move a card** by dragging it to another column of its row (on a phone,
+  press and hold it first), with Shift+Left or Shift+Right when it has focus,
+  or with *Move to* in its right-click menu. The task's status changes, and
+  Undo puts it back. Arrow keys move between cards.
+- **Sprint** picks one sprint, *All sprints* or *No sprint*. It opens on the
+  sprint running today when the plan's team has sprints on the Calendar, and
+  on all of them otherwise. The *Filter* (status, owner, team, My work)
+  applies here too.
+- **Swimlanes** split the board into a row per owner, feature or objective.
+- **WIP limit**: a column's ⋯ button sets how many tasks it should hold. Its
+  count turns orange when there are more. Swimlanes and WIP limits are kept
+  with the plan for everyone, like the open view, without a new version.
+- Under 900px the columns scroll sideways, and each one names its column.
+
 ## Custom fields
 
 A plan can add its own fields to every item, such as *Acceptance criteria* or

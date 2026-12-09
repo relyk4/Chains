@@ -25,7 +25,7 @@ non-integer `base_rev` gets 400.
 | GET | `/api/plans?archived=1` | List plans (archived ones with the flag) |
 | POST | `/api/plans` | Create `{name, data}` or copy `{copy_from}` |
 | GET | `/api/plans/{id}` | Plan with data and `rev` |
-| PUT | `/api/plans/{id}` | Save `{data, base_rev}`; 409 `{rev, updated, updated_by}` if someone saved first. If only view state changed (tab, collapsed rows, timeline), it is kept without a new rev or version and the reply is `{rev, updated, unchanged: true}`, where `rev` is your `base_rev`. 400 for a bad plan shape, such as `decisions` or `raid` that isn't a list of objects with an `id` |
+| PUT | `/api/plans/{id}` | Save `{data, base_rev}`; 409 `{rev, updated, updated_by}` if someone saved first. If only view state changed (tab, collapsed rows, timeline, Board swimlanes and WIP limits), it is kept without a new rev or version and the reply is `{rev, updated, unchanged: true}`, where `rev` is your `base_rev`. 400 for a bad plan shape, such as `decisions` or `raid` that isn't a list of objects with an `id` |
 | PATCH | `/api/plans/{id}` | `{name}`, `{archived: true/false}` or, behind a sign-in, `{team: id or null}` |
 | DELETE | `/api/plans/{id}` | Delete an archived plan for good |
 | GET | `/api/plans/{id}/versions` | Version list |

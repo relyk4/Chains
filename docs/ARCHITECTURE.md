@@ -621,7 +621,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   views memoized on the plan don't redraw. Undo keeps 80 snapshots; `soft()`
   recomputes 180 ms after the last keystroke.
 - **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`),
-  the main column (`Main.tsx`: app bar, summary, toolbar, the four views),
+  the main column (`Main.tsx`: app bar, summary, toolbar, the five views),
   the editor drawer (`Editor.tsx` choosing `ItemEditor`, `ReleaseEditor` or
   `PlanSettings`), History, Settings, Import, Quick find, the page keys
   (`Keys.tsx`), the live-sync runner and the conflict dialog. Views:

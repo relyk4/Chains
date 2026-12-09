@@ -1306,6 +1306,14 @@ try {
   // releases on the map (#45): a triangle per release with tasks in the pinned header, none in the step headers
   $('[data-view=rel]').click(); await settle();
   ok(!$('#relv').hidden && $$('#relv .rr').length === 3, 'Releases tab lists the releases');
+  // the Board (#374): a column per status; Shift+Right moves the focused card, one Undo puts it back
+  $('[data-view=board]').click(); await settle();
+  {const card = () => $$('#kanv .kn-card').find(c => c.querySelector('.kn-key').textContent === '1.2.2');
+    ok(!$('#kanv').hidden && $$('#kanv .kn-ch').length === 4 && card()?.dataset.col === 'doing', 'the Board shows a column per status, each task in its own');
+    card().focus(); card().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(card().closest('.kn-cell').dataset.col === 'blocked', 'Shift+Right moves a card to the next column, changing its status');
+    $('#undo').click(); await settle();
+    ok(card().closest('.kn-cell').dataset.col === 'doing', 'one undo puts the card back')}
   $('[data-view=map]').click(); await settle();
   ok($$('#grid .hdr .rmk').length === 3 && $$('#grid .chart .rgl').length === 3 && $('#grid .rlh .ow')?.textContent === '1 of 3 released' && !$$('#grid .ch').some(c => c.textContent.includes('R0 Foundations')), 'the map header shows a triangle per release, each with its line down the map, and no release text in the step headers');
   $('#grid .rmk.planned').click(); await settle();

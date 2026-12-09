@@ -1,8 +1,9 @@
 // The model's shapes, as norm() leaves them.
+import type { BoardCfg } from './board';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
-export type View = 'map' | 'grid' | 'gantt' | 'rel';
+export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board';
 
 /** A link's hand-moved route, per piece, in pixels at 100% zoom (normNudge). */
 export interface Nudge { x?: number; a?: number; b?: number; y?: number; s?: number; e?: number }
@@ -74,6 +75,8 @@ export interface Plan {
   raid?: Raid[];
   /** The plan's custom fields (#360), in the order the editor and Grid show them; absent: none. */
   fields?: CField[];
+  /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
+  board?: BoardCfg;
 }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';
