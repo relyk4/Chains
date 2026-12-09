@@ -1,7 +1,7 @@
 // Modules (#181): team tools a server can do without. Each is on unless an admin turned it off in Settings (a row in
 // team_settings, so turning it back on finds its data as it was) or the operator locked it off with --modules-off.
 // While a module is off its API answers as if it weren't there and its changes leave the live-update feed; its data
-// stays, and an admin's backup still includes it. A new module is one entry in MODULES.
+// stays, and an admin's backup still includes it. A new module is one entry in MODULES; one marked `off` starts off.
 import type { Database } from "bun:sqlite";
 import { logTeamChange } from "./changes";
 import { now, type Dict } from "./compat";
@@ -23,6 +23,8 @@ interface Module {
   options: { id: string; name: string; on: boolean; legacy?: string }[];
   /** The module it builds on: off while that one is. */
   needs?: string;
+  /** Off until an admin turns it on (#405), instead of on until turned off. */
+  off?: boolean;
 }
 
 export const MODULES: Module[] = [
@@ -50,15 +52,18 @@ export const MODULES: Module[] = [
     paths: [], kinds: [], options: [] },
   { id: "standup", name: "Standup", description: "A daily check-in per person: yesterday, today, blockers and mood, seen by the team; blockers can become issues.",
     paths: ["standups"], kinds: [], options: [] },
+  // Off until an admin turns it on (#405): a survey of how people feel is the team's choice to make.
+  { id: "health", name: "Health check", description: "A recurring pulse survey per team, a few questions scored 1 to 5, with the trend per sprint.",
+    paths: ["pulse"], kinds: [], options: [], off: true },
 ];
 
 const key = (id: string) => "module." + id;
 const put = (con: Database, k: string, on: boolean) =>
   con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1").run(key(k), on ? "on" : "off");
 
-/** Was the module turned off in Settings? (Not the lock.) */
+/** Was the module turned off in Settings, or never turned on when it starts off? (Not the lock.) */
 const switchedOff = (con: Database, id: string) =>
-  setting(con, key(id)) === "off";
+  (setting(con, key(id)) ?? (MODULES.find(m => m.id === id)?.off ? "off" : "on")) === "off";
 
 const optionOf = (id: string, opt: string) => MODULES.find(m => m.id === id)!.options.find(o => o.id === opt)!;
 /** Option `opt` of module `id` as set, or its legacy key, or its default; whether or not the module is on. */

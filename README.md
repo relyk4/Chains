@@ -78,6 +78,8 @@ these appear too:
   tasks, and finished retros are kept.
 - **Standup**: a daily check-in per person (yesterday, today, blockers, mood)
   seen by the team; blockers can become issues on a plan.
+- **Health check** (off until an admin turns it on): a recurring pulse survey
+  per team, scored 1 to 5, with the trend per sprint.
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and

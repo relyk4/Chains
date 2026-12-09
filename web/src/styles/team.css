@@ -1,4 +1,4 @@
-/* Team tools that fill the main area like Retrospectives (#386 Standup): they reuse poker's lobby (.pk-lobby, .pk-h,
+/* Team tools that fill the main area like Retrospectives (#386 Standup, #405 Health check): they reuse poker's lobby (.pk-lobby, .pk-h,
    .pk-sec) and add only their own parts here. */
 .su-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .su-mine,.su-card{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
@@ -19,3 +19,4 @@
 .su-mine .field{margin-top:0}
 .su-col{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}
 .su-col>.su-brow{align-self:stretch}
+.hc .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
