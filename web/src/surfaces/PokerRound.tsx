@@ -2,16 +2,17 @@
 // after it the results, the vote chart and the final estimate, or the estimate auto-point saved with Undo.
 import { singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cardKey, cardName, cardText, keyCard, numCards, POINTS, results, spText, type Results } from '../model/poker';
+import { cardKey, cardName, cardText, keyCard, numCards, results, spText, type Results } from '../model/poker';
 import { addStories, nextStory, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
+import { FIB } from '../../../shared/poker';
 
-/** A card's face: a number or ?, or the coffee cup. */
 /** A card's story points in the session's deck, or null (#402). */
 const spOf = (s: Session) => (c: string) => s.deck_sp[s.deck.indexOf(c)] ?? null;
+/** A card's face: a number or ?, or the coffee cup. */
 const Face = ({ c }: { c: string }) => c === 'coffee' ? <Ico n="coffee" /> : <>{cardText(c)}</>;
 
 /** Poker's keys (#261), off while typing in a field or with a dialog or menu open; `on` says whether it took the key. */
@@ -141,7 +142,7 @@ function Saved({ st, sp }: { st: Story; sp: number }) {
 function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
   // Cards worth points are picked by their face (a size saves its points); a deck whose cards carry none picks points.
   const pts = spOf(s), worth = numCards(s.deck).filter(c => pts(c) !== null), own = worth.length > 0;
-  const most = own ? r?.most ?? worth[4] ?? worth[0]! : '3', opts = !own ? POINTS : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
+  const most = own ? r?.most ?? worth[(worth.length - 1) >> 1]! : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
   const [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
   // A late vote (someone back from another tab) can change the most picked: preselect it again.
   if (was !== most) { setWas(most); setPick(most) }

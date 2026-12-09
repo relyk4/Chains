@@ -2,8 +2,6 @@
 
 /** The decks the server offers (decision 96), by id, as their names read in the options. */
 export const DECKS = [{ v: 'fib', label: 'Fibonacci' }, { v: 'modfib', label: 'Modified Fibonacci' }, { v: 'pow2', label: 'Powers of 2' }, { v: 'tshirt', label: 'T-shirt sizes' }] as const;
-/** The points a final estimate picks from when the deck's cards carry none (T-shirt sizes without size points). */
-export const POINTS = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21'];
 export type DeckId = typeof DECKS[number]['v'];
 /** The cards that carry a number; ? and coffee don't count in the results. */
 export const numCards = (deck: readonly string[]) => deck.filter(c => c !== '?' && c !== 'coffee');

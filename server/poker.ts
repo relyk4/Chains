@@ -17,10 +17,11 @@ import { planById, savePlan } from "./plans";
 import { needLevel, needPlan } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
+import { FIB } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
 export const DECKS = {
-  fib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "21"],
+  fib: FIB,
   modfib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100"],
   pow2: ["0", "1", "2", "4", "8", "16", "32"],
   tshirt: ["XS", "S", "M", "L", "XL", "XXL"],
