@@ -68,13 +68,27 @@ function followGroups(con: Database, p: Person, groups: string[], ts: number): v
 
 /** The person behind a sign-in id, added with no team on their first request. --admins are made admins here, and the
  * name from --name-header is kept when it changed; it shows while nobody has set one in People & teams. */
-export function signIn(con: Database, login: string, proxyName = "", groups: string[] | null = null): Person {
+export function signIn(con: Database, login: string, proxyName = "", groups: string[] | null = null, via: "proxy" | "local" | null = null): Person {
   const role: Role = isListedAdmin(login) ? "admin" : "member";
   const ts = now();
   const added = con.query("INSERT INTO people(login, role, created, proxy_name) VALUES (?, ?, ?, ?) ON CONFLICT(login) DO NOTHING")
     .run(login, role, ts, proxyName).changes;
   const p = con.query("SELECT * FROM people WHERE login=?").get(login) as Person;
   if (added) logTeamChange(con, p, "person", p.id, null, null, personRec(p), ts);
+  if (via === "proxy" && p.signin_via !== "proxy") {
+    // The proxy claims an account first made with a password: that password and its sessions end, so whoever set it
+    // can't keep a way in beside the proxy.
+    if (p.pw_hash !== null) {
+      con.query("UPDATE people SET pw_hash=NULL, pw_temp=0 WHERE id=?").run(p.id);
+      con.query("DELETE FROM sessions WHERE person_id=?").run(p.id);
+      Object.assign(p, { pw_hash: null, pw_temp: 0 });
+    }
+    con.query("UPDATE people SET signin_via='proxy' WHERE id=?").run(p.id);
+    p.signin_via = "proxy";
+  } else if (via === "local" && p.signin_via == null) {
+    con.query("UPDATE people SET signin_via='local' WHERE id=?").run(p.id);
+    p.signin_via = "local";
+  }
   if (proxyName && proxyName !== p.proxy_name) {
     const before = personRec(p);
     con.query("UPDATE people SET proxy_name=?, rev=rev+1 WHERE id=?").run(proxyName, p.id);
@@ -121,8 +135,11 @@ function personCan(me: Person, p: Person, follow: Set<number>): string[] {
   if (teamOk && !followed && into) out.push("team");
   if ((!followed || me.role === "admin") && !isListedAdmin(p.login) && (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("role");
   if (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id }))) out.push("capacity");
-  // Built-in accounts (#395): an admin sets anyone's temporary password, a PM those on their team (never an admin's).
-  if (CFG.local && (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("password");
+  // Built-in accounts (#395): an admin sets anyone's temporary password; a PM only a member's on their team, never an
+  // admin's, a PM's, someone --admins lists or someone who signs in through the proxy (any of those would hand the PM
+  // their account).
+  if (CFG.local && (me.role === "admin" || (p.role === "member" && !isListedAdmin(p.login) && p.signin_via !== "proxy"
+    && p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("password");
   return out;
 }
 
@@ -315,12 +332,22 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
 // ------------------------------------------------------------------ built-in accounts (#395)
 
 /** An admin adds anyone; a PM with a team adds people to it. */
-const canAddPerson = (me: Person) => me.role === "admin" || (me.role === "pm" && me.team_id !== null);
+export const canAddPerson = (me: Person) => me.role === "admin" || (me.role === "pm" && me.team_id !== null);
 
 /** Add someone with a temporary password (POST /api/people). login and the password's hash are already checked. A PM's
  * new person joins the PM's team as a member; an admin may give a team (or none) and a role. */
-export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string): Reply {
+/** Why `me` may not add an account named `login`, or null: checked before the password is hashed, and again after. */
+export function addDenied(con: Database, me: Person, login: string): Reply | null {
   if (!canAddPerson(me)) return err(403, "Only an admin or a team's PM can add people");
+  // --admins makes that login an admin at its first sign-in: a PM creating it would create an admin.
+  if (isListedAdmin(login) && me.role !== "admin") return err(403, "Only an admin can add someone --admins lists");
+  if (con.query("SELECT 1 FROM people WHERE lower(login)=lower(?)").get(login)) return err(400, "Someone with that username already exists");
+  return null;
+}
+
+export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string): Reply {
+  const denied = addDenied(con, me, login);
+  if (denied) return denied;
   const name = b.name === undefined || b.name === null ? "" : nameArg(b.name, "Name", true);
   if (typeof name !== "string") return name;
   let team = me.role === "admin" ? null : me.team_id, role: Role = "member";
@@ -334,11 +361,10 @@ export function addPerson(con: Database, me: Person, b: Dict, login: string, has
     role = b.role as Role;
   }
   if (isListedAdmin(login)) role = "admin";
-  if (con.query("SELECT 1 FROM people WHERE login=?").get(login)) return err(400, "Someone with that username already exists");
   const follow = followingTeams(con);
   if (team !== null && follow.has(team)) return err(403, `${teamById(con, team)!.name} follows its sign-in group: change the group instead`);
   const ts = now();
-  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp) VALUES (?, ?, ?, ?, ?, ?, 1)")
+  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp, signin_via) VALUES (?, ?, ?, ?, ?, ?, 1, 'local')")
     .run(login, name, team, role, ts, hash).lastInsertRowid);
   const p = personById(con, id)!;
   logTeamChange(con, me, "person", id, team, null, personRec(p), ts);

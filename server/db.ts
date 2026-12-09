@@ -264,6 +264,8 @@ export function initDb(): boolean {
     // Built-in accounts (#395): a person's password hash and whether it is a temporary one.
     addColumn(c, "people", "pw_hash", "TEXT");
     addColumn(c, "people", "pw_temp", "INTEGER NOT NULL DEFAULT 0");
+    // How they first signed in: "proxy" or "local" (null: before this was kept). A proxy person's password is an admin's to set.
+    addColumn(c, "people", "signin_via", "TEXT");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;
