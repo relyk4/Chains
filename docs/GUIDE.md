@@ -470,6 +470,6 @@ Settings) collects the team's ideas.
 - **Status**: who added it, the team's PM or an admin sets it to *New*,
   *Considering*, *Planned* or *Declined*. The buttons above the list filter by
   status.
-- **Promote to plan** adds it to a plan you can edit, as a task under a
+- **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
