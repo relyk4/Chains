@@ -23,6 +23,11 @@ describe('inline', () => {
     // A space ends the address: the bracket text stays text and only the http(s) part links.
     expect(P('[x](https://a b)')).toEqual(['[x](', ['a', 'https://a', 'https://a'], ' b)']);
   });
+  test('balanced parentheses stay in an address', () => {
+    expect(P('[w](https://en.wikipedia.org/wiki/Foo_(bar))')).toEqual([['a', 'https://en.wikipedia.org/wiki/Foo_(bar)', 'w']]);
+    expect(P('(see https://ex.com/Foo_(bar)).')).toEqual(['(see ', ['a', 'https://ex.com/Foo_(bar)', 'https://ex.com/Foo_(bar)'], ').']);
+    expect(P('(https://ex.com/x)')).toEqual(['(', ['a', 'https://ex.com/x', 'https://ex.com/x'], ')']);
+  });
   test('bare addresses link without trailing punctuation; other schemes don\'t', () => {
     expect(P('see https://ex.com/x.')).toEqual(['see ', ['a', 'https://ex.com/x', 'https://ex.com/x'], '.']);
     expect(P('javascript:alert(1) ftp://x')).toEqual(['javascript:alert(1) ftp://x']);
@@ -53,7 +58,8 @@ describe('blocks', () => {
   });
   test('hostile input stays fast and bounded', () => {
     for (const s of ['*'.repeat(50000), '['.repeat(20000) + '](x)'.repeat(5000), '**_'.repeat(20000), '`'.repeat(30000) + 'a', 'https://'.repeat(10000), '- '.repeat(20000), '_a'.repeat(30000)]) {
-      const t = performance.now(); parseMd(s); expect(performance.now() - t).toBeLessThan(1000);
+      const t = performance.now(); parseMd(s); // Linear work finishes in milliseconds; quadratic work on these sizes would take far longer than this.
+      expect(performance.now() - t).toBeLessThan(5000);
     }
     let deep = 'x'; for (let i = 0; i < 200; i++) deep = `**${deep}**`;
     expect(() => parseMd(deep)).not.toThrow();

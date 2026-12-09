@@ -15,6 +15,25 @@ const REF = /\[\[(item|dec|raid):([\w-]{1,64})\]\]/y;
 const URL_RE = /https?:\/\/[^\s<>"'`]+/iy;
 /** A link target the page may open: http(s) only, no spaces or quotes. */
 export const okHref = (u: string) => /^https?:\/\/[^\s<>"'`]+$/i.test(u);
+/** Where a link address that starts at from ends: the ')' that closes it, with balanced pairs inside it allowed
+ * (`https://en.wikipedia.org/wiki/Foo_(bar)`); -1 at a space or past 2048 characters. */
+function addrEnd(s: string, from: number): number {
+  for (let k = from, depth = 0; k < s.length && k - from < 2048; k++) {
+    const c = s[k]!;
+    if (/\s/.test(c)) return -1;
+    if (c === '(') depth++;
+    else if (c === ')') { if (!depth) return k; depth-- }
+  }
+  return -1;
+}
+/** A bare address without the punctuation after it; a closing ')' stays only when it closes one inside. */
+function trimAddr(u: string): string {
+  for (;;) {
+    const t = u.replace(/[.,;:!?\]]+$/, '');
+    if (t.endsWith(')') && t.split('(').length < t.split(')').length) { u = t.slice(0, -1); continue }
+    return t;
+  }
+}
 const word = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 
 /** Inline markup in s; off: s's offset in the whole text, for keys. */
@@ -39,14 +58,14 @@ export function parseInline(s: string, off = 0, depth = 0): Inline[] {
       if (j > i + 1 && !/\s/.test(s[i + 1]!) && !(ch === '_' && word(s[j + 1]))) { push({ t: 'i', c: parseInline(s.slice(i + 1, j), off + i + 1, depth + 1), at }, j + 1); continue }
     }
     if (ch === '[') {
-      const j = close('](', i + 1), k = j < 0 ? -1 : close(')', j + 2);
+      const j = close('](', i + 1), k = j < 0 ? -1 : addrEnd(s, j + 2);
       if (j > i + 1 && k > 0 && okHref(s.slice(j + 2, k)) && !s.slice(i + 1, j).includes('[')) {
         push({ t: 'a', href: s.slice(j + 2, k), c: depth < DEPTH ? parseInline(s.slice(i + 1, j), off + i + 1, depth + 1) : [{ t: 'text', s: s.slice(i + 1, j), at: off + i + 1 }], at }, k + 1); continue;
       }
     }
     if ((ch === 'h' || ch === 'H') && !word(s[i - 1])) {
       URL_RE.lastIndex = i; const m = URL_RE.exec(s);
-      if (m) { const u = m[0].replace(/[.,;:!?)\]]+$/, ''); if (okHref(u) && u.length > 8) { push({ t: 'a', href: u, c: [{ t: 'text', s: u, at }], at }, i + u.length); continue } }
+      if (m) { const u = trimAddr(m[0]); if (okHref(u) && u.length > 8) { push({ t: 'a', href: u, c: [{ t: 'text', s: u, at }], at }, i + u.length); continue } }
     }
     if (!buf) bufAt = i;
     buf += ch; i++;
