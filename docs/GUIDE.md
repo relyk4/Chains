@@ -155,6 +155,24 @@ you can't view its plan, the external shows a broken link instead of its
 name or dates. Its status and dates can't be changed in the Grid, quick
 edit or the timeline while it follows.
 
+## Inbox and watching
+
+Behind a sign-in, the **Inbox** in the sidebar (the bell) shows what happened
+to work you follow, with a count of what you haven't read:
+
+- **Watch** a whole plan with *More > Watch this plan*, or one item with
+  *Watch* above its comments. When someone saves a change to it, you get an
+  entry; a run of saves by one person is one entry until you read it.
+- **Comments** on what you watch, and any comment that **@mentions** you by
+  name or sign-in id, wherever it is.
+- **Assignments**: a task whose owner is set to you (picked from the people
+  list).
+
+Click an entry to open its plan and item; it's marked read. *Mark all read*
+clears the count. Nothing is sent by email or anywhere else: the page checks
+for new entries every half minute. You only ever see entries for plans you can
+open, and the server keeps your newest 200 for 90 days.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
