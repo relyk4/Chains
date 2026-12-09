@@ -25,6 +25,11 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or

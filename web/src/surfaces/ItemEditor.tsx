@@ -31,6 +31,7 @@ import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
 import { useCommentCount } from '../state/comments';
+import { ItemFiles } from './ItemFiles';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -330,6 +331,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
@@ -342,5 +344,10 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
 function Comments({ id }: { id: string }) {
   const pid = useStore(s => (s.signin !== null ? s.cur?.id : null)), n = useCommentCount(id);
   return pid ? <EdBox k="comments" title="Comments" n={n}><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
+}
+/** Files (#417): on the server, so only for a plan stored there. */
+function Files({ id }: { id: string }) {
+  const pid = useStore(s => s.cur?.id);
+  return pid ? <EdBox k="files" title="Files"><ItemFiles key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
 }
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }
