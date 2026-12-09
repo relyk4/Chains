@@ -76,7 +76,16 @@ describe("PlanAccessTest", () => {
         expect([method, path, c, r.error]).toEqual([method, path, 403, VIEW_ONLY]);
       }
       const [c, r] = await call(SAM, "PUT", `/api/plans/${pid}/access`, { restricted: false });
-      expect([c, r.error]).toEqual([403, "Only the plan's managers can change who has access"]);      // Scrum poker saves points back to the plan, so a story from it needs edit access; a hidden plan isn't found
+      expect([c, r.error]).toEqual([403, "Only the plan's managers can change who has access"]);      // a viewer may read and post item comments (decision 120); someone who can't view the plan gets 404
+      const posted = await as(SAM, "POST", `/api/plans/${pid}/items/t1/comments`, { body: "Looks good" });
+      expect((await as(SAM, "GET", `/api/plans/${pid}/items/t1/comments`)).comments.some((x: Json) => x.body === "Looks good")).toBe(true);
+      await as(SAM, "GET", `/api/plans/${pid}/comments`);
+      for (const [method, path, body] of [["GET", `/api/plans/${pid}/comments`], ["GET", `/api/plans/${pid}/items/t1/comments`],
+        ["POST", `/api/plans/${pid}/items/t1/comments`, { body: "x" }], ["DELETE", `/api/plans/${pid}/comments/${posted.id}`]] as [string, string, Json?][]) {
+        const [c, r] = await call(NIA, method, path, body);
+        expect([method, path, c, r.error]).toEqual([method, path, 404, "Plan not found"]);
+      }
+      // Scrum poker saves points back to the plan, so a story from it needs edit access; a hidden plan isn't found
       const sid = (await as(SAM, "POST", "/api/poker", { name: "Refinement" })).id;
       expect(await call(SAM, "POST", `/api/poker/${sid}/stories`, { stories: [{ plan: pid, item: "t1" }] })).toEqual([403, { error: VIEW_ONLY }]);
       expect(await call(NIA, "POST", `/api/poker/${sid}/stories`, { stories: [{ plan: pid, item: "t1" }] })).toEqual([404, { error: "Plan not found" }]);

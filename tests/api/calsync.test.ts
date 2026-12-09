@@ -47,15 +47,17 @@ describe("CalSyncTest", () => {
       while (hol(n)) n += 7;
       mon = isoDay(n);
       const [, g] = await call("GET", "/api/integrations");
-      expect(g.calendar).toEqual({ hosts: [], ca_file: "", allow_http: false });
+      expect(g.calendar).toEqual({ enabled: false, hosts: [], ca_file: "", allow_http: false });
       // Before any host is allowed, nobody can add an address.
       expect(await call("PUT", "/api/integrations/calendar/me", { url: url() })).toEqual([400, expect.objectContaining({ error: expect.stringContaining("hasn't allowed any calendar hosts") })]);
       expect((await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }))[0]).toBe(403);
       expect(await call("PUT", "/api/integrations/calendar", { hosts: "bad host!" }, true)).toEqual([400, { error: expect.stringContaining("isn't a host name") }]);
       // An IP address only with plain http allowed (a test setup).
       expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }, true)).toEqual([400, { error: expect.stringContaining("is an IP address") }]);
+      // The switch needs a host to turn on; listing the first host turns it on, as before the switch.
+      expect(await call("PUT", "/api/integrations/calendar", { enabled: true }, true)).toEqual([400, { error: expect.stringContaining("at least one calendar host") }]);
       expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1, Calendar.Google.com", allow_http: true }, true))
-        .toEqual([200, { hosts: ["127.0.0.1", "calendar.google.com"], ca_file: "", allow_http: true }]);
+        .toEqual([200, { enabled: true, hosts: ["127.0.0.1", "calendar.google.com"], ca_file: "", allow_http: true }]);
     },
 
     async test_2_a_person_saves_their_address_masked() {
@@ -130,7 +132,15 @@ describe("CalSyncTest", () => {
       expect(raw.some(t => t.includes(SECRET))).toBe(false);
     },
 
-    async test_7_removing_the_address_removes_what_it_brought() {
+    async test_7_switching_sync_off_keeps_the_settings() {
+      const [code, a] = await call("PUT", "/api/integrations/calendar", { enabled: false }, true);
+      expect([code, a.enabled, a.hosts]).toEqual([200, false, ["127.0.0.1", "calendar.google.com"]]);
+      const [c, r] = await call("POST", "/api/integrations/calendar/me/sync", {});
+      expect([c, r.enabled, r.has_url, r.error]).toEqual([502, false, true, expect.stringContaining("off on this server")]);
+      expect((await call("PUT", "/api/integrations/calendar", { enabled: true }, true))[1].enabled).toBe(true);
+    },
+
+    async test_8_removing_the_address_removes_what_it_brought() {
       const [, r] = await call("PUT", "/api/integrations/calendar/me", { clear_url: true });
       expect([r.has_url, r.url, r.imported, r.ts]).toEqual([false, "", 0, null]);
       expect(await mine()).toEqual([]);

@@ -117,6 +117,7 @@ those semantics.
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
 | `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
+| `comments.ts` | comments on plan items (#376): the `item_comments` table and `/api/plans/<id>/comments`, `/api/plans/<id>/items/<item>/comments` |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
@@ -150,7 +151,8 @@ those semantics.
     `sprint_cadence_skip(team_id, start)`, `sprint_cadence_skip_slot(team_id,
     start, end)`, `pis`, `poker_archive(id, name, created, ended, stories)`,
     `retros(id, name, team_id, sprint_id, created, created_by, finished, rev,
-    data)`
+    data)`, `item_comments(id, plan_id, item_id, by, by_name, body, created,
+    edited, deleted)`
     and, with `--demo-users`, `demo_seed(step, ts)`.
 - **Request checks** (`blocked()`, before anything is read): the `Host` must
   be an IP address, `localhost`, this machine's name or in `--allowed-hosts`
@@ -430,6 +432,17 @@ those semantics.
   are scoped like the Calendar (`canSee()`; no team: anyone), and the pollers'
   revision adds a per-process start offset so it keeps growing across a
   restart; the page takes only a newer one.
+- **Item comments** (#376, decision 121; `server/comments.ts`,
+  `state/comments.ts`, `surfaces/ItemComments.tsx`): rows in `item_comments`
+  keyed by plan and item id, outside the plan JSON, so they make no rev and
+  never conflict, and Undo, versions, the change log and plan exports don't see
+  them; the daily backups (a copy of `planner.db`) do. A delete only stamps
+  `deleted`, so the pollers' revision (newest id, edit and delete times) moves.
+  Behind a sign-in only. The page polls the open plan's counts every
+  `POLL_MS` (the Grid's badge, `CommentBadge`, and the editor section's
+  `Count`), and the editor's thread polls its own `?rev=` while it is open.
+  An item deleted from the plan keeps its rows; the page only asks for items it
+  has, so Undo brings the thread back.
 - **Owner out** (#200, decision 87; `shared/ownerout.ts`, `GET
   /api/ooo/out` in `server/ooo.ts`, `model/ownerout.ts`,
   `state/ownerOut.ts`): the page loads who is out with the people lists;

@@ -861,11 +861,15 @@ try {
     // Only the team's PM (or an admin) puts a plan in a team.
     const put = await api(PAT, 'PATCH', 'plans/' + pl.id, {team}), got = (await api(MO, 'GET', 'plans/' + pl.id)).team;
     ok(got === team, `the PM puts the plan in the team: ${got} ${JSON.stringify(put)}`);
+    await api(SAM, 'POST', `plans/${pl.id}/items/t1/comments`, {body: 'Blocked by [[item:f]]'});
     const G = await page(MO, html);
     G.$(`#plans [data-plan="${pl.id}"]`).click(); await settle();
     await until(() => G.$('.lr[data-id=t1]'), 'the plan\'s task row');
     G.$('.lr[data-id=t1]').click(); await settle(); G.$('#qe-full').click(); await settle();
     await until(() => G.$('#f-sprint'), 'the editor\'s Sprint field');
+    // Comments (#376): the thread shows Sam's comment with its link as a chip, and the section and Grid count it.
+    await until(() => G.$('[data-icm=t1] [data-comment]'), 'the item\'s comment thread');
+    ok(G.$('[data-icm=t1] .icm-a').textContent === 'Sam Member' && G.$('[data-icm=t1] .lt-chip')?.dataset.link === 'f' && G.$('[data-sec=comments] .cnt')?.textContent === '11 comment' && !G.$('[data-icm=t1] [data-editcomment]'), 'an item\'s comments show who wrote them, # links as chips and a count; someone else\'s can\'t be edited');
     await until(() => G.$('#f-sprint').tagName === 'BUTTON', 'the Sprint picker');
     G.$('#f-sprint').click(); await settle();
     const opts = G.$$('.sel-m [role=option]').map(o => o.dataset.v);
