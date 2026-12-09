@@ -4,7 +4,7 @@
 // groups committed objectives above stretch ones; the PM and admins enter the actual BV in the row or edit everything
 // in the details, which open with a click on the title; everyone opens its linked plan items there.
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { BV_MAX, BV_MIN } from '../../../shared/objectives';
+import { BV_MAX, BV_MIN, krPct, krProgress, MAX_KRS, type KeyResult } from '../../../shared/objectives';
 import { compute } from '../model/compute';
 import { norm, pl } from '../model/core';
 import { bvState, type BvState } from '../model/periods';
@@ -82,6 +82,14 @@ export function ObjectiveList({ s, onOpen }: { s: PiSection; onOpen: (id: number
   </table></div>;
 }
 
+/** An objective's key results in its row (#407): their average progress as a bar, and how many. */
+function KrSum({ ks }: { ks: readonly KeyResult[] }) {
+  const p = krProgress(ks);
+  if (p === null) return null;
+  return <Tip tip={ks.map(k => `${k.name}: ${k.current} of ${k.target} (${krPct(k)}%)`).join('\n')}>
+    <span className="pio-kr" data-kr={p}><span className="pio-bvt" aria-hidden="true"><i style={{ width: `${p}%` }}></i></span>{`${pl(ks.length, 'key result')} · ${p}%`}</span></Tip>;
+}
+
 /** Planned BV as a bar out of BV_MAX with its number. */
 const Bv = ({ n }: { n: number }) => <span className="pio-bv"><span className="pio-bvt" aria-hidden="true"><i style={{ width: `${(n / BV_MAX) * 100}%` }}></i></span><b>{n}</b></span>;
 
@@ -99,7 +107,7 @@ function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen
     else if (e.key === 'Escape') { e.currentTarget.value = o.actual_bv === null ? '' : String(o.actual_bv); e.currentTarget.blur() }
   };
   return <tr data-obj={o.id}>
-    <th scope="row"><button className="lnk pio-open" onClick={() => onOpen(o.id)}>{o.title}</button></th>
+    <th scope="row"><button className="lnk pio-open" onClick={() => onOpen(o.id)}>{o.title}</button><KrSum ks={o.key_results} /></th>
     <td className="num" data-l="Planned BV"><Bv n={o.planned_bv} /></td>
     <td className="num" data-k="actual" data-l="Actual BV">{edit
       ? <input key={o.rev} className="pio-in" inputMode="numeric" aria-label={`Actual BV of ${o.title}`} placeholder="–" defaultValue={o.actual_bv ?? ''} onBlur={e => commit(e.currentTarget)} onKeyDown={key} />
@@ -152,12 +160,34 @@ function planItems(data: unknown): PlanItem[] {
   return C.order.map(it => ({ id: it.id, label: `${C.code[it.id] ? C.code[it.id] + ' ' : ''}${it.name || 'Untitled'}` }));
 }
 
+/** A key result being edited: its numbers as typed, and a key for React. */
+interface KrRow extends KeyResult { key: number; t: string; c: string }
+
+/** The objective's key results (#407): read as name, progress and numbers; the PM edits, adds and removes them. */
+function KrEdit({ ks, edit, onChange }: { ks: KrRow[]; edit: boolean; onChange: (ks: KrRow[]) => void }) {
+  const set = (k: KrRow, p: Partial<KrRow>) => onChange(ks.map(x => (x === k ? { ...x, ...p } : x)));
+  return <div className="pio-items pio-krs" id="pio-krs" role="group" aria-labelledby="pio-kl"><p className="pi-sl" id="pio-kl">Key results</p>
+    {ks.length ? ks.map((k, i) => <div key={k.key} className="pio-kri" data-kr={i}>
+      {edit ? <>
+        <input className="pio-krn" aria-label={`Key result ${i + 1}`} placeholder="What you'll measure" maxLength={200} value={k.name} onChange={e => set(k, { name: e.target.value })} />
+        <input className="pio-in" inputMode="decimal" aria-label={`Current value of key result ${i + 1}`} placeholder="0" value={k.c} onChange={e => set(k, { c: e.target.value })} />
+        <span className="muted">of</span>
+        <input className="pio-in" inputMode="decimal" aria-label={`Target of key result ${i + 1}`} placeholder="Target" value={k.t} onChange={e => set(k, { t: e.target.value })} />
+        <IconButton type="button" icon="x" className="quiet" label={`Remove key result ${i + 1}`} onClick={() => onChange(ks.filter(x => x !== k))} />
+      </> : <><span className="pio-krn">{k.name}</span><span className="pio-bvt" aria-hidden="true"><i style={{ width: `${krPct(k)}%` }}></i></span>
+        <span className="muted">{`${k.current} of ${k.target} · ${krPct(k)}%`}</span></>}
+    </div>) : <p className="hint">None yet.</p>}
+    {edit && ks.length < MAX_KRS ? <button type="button" className="btn sm" id="pio-kr-add" onClick={() => onChange([...ks, { key: Math.max(-1, ...ks.map(x => x.key)) + 1, name: '', target: 0, current: 0, t: '', c: '' }])}><Ico n="plus" />Add key result</button> : null}
+  </div>;
+}
+
 /** An objective's details: read by everyone, edited by the PM and admins. */
 export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective | null; onClose: () => void }) {
   const edit = s.can_edit, plans = useStore(st => st.plans);
   const [title, setTitle] = useState(o?.title ?? ''), [stretch, setStretch] = useState(o?.stretch ?? false);
   const [planned, setPlanned] = useState(String(o?.planned_bv ?? '')), [actual, setActual] = useState(o?.actual_bv === null || !o ? '' : String(o.actual_bv));
   const [items, setItems] = useState<ItemLink[]>(o?.items ?? []), [pid, setPid] = useState(''), [got, setGot] = useState<PlanItem[] | null>(null);
+  const [krs, setKrs] = useState<KrRow[]>(() => (o?.key_results ?? []).map((k, key) => ({ ...k, key, t: String(k.target), c: String(k.current) })));
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const pick = (id: string) => {
     setPid(id); setGot(null);
@@ -173,7 +203,9 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
     if (!title.trim()) { setErr('Give the objective a title.'); return }
     if (!Number.isInteger(p) || p < BV_MIN || p > BV_MAX) { setErr(`Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.`); return }
     if (a !== null && (!Number.isInteger(a) || a < 0 || a > BV_MAX)) { setErr(`Actual BV is a whole number from 0 to ${BV_MAX}, or empty.`); return }
-    const f = { title: title.trim(), stretch, planned_bv: p, actual_bv: a, items: items.map(x => ({ plan: x.plan, item: x.item })) };
+    const key_results = krs.map(k => ({ name: k.name.trim(), target: Number(k.t), current: Number(k.c || 0) }));
+    if (key_results.some(k => !k.name || !(k.target > 0) || !(k.current >= 0))) { setErr('Each key result needs a name, a target above 0 and a current value from 0.'); return }
+    const f = { title: title.trim(), stretch, planned_bv: p, actual_bv: a, items: items.map(x => ({ plan: x.plan, item: x.item })), key_results };
     setBusy(true); setErr('');
     try { if (o) await editObjective(o, f); else await addObjective(s, f); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
@@ -193,6 +225,7 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
           <label className="field">Actual BV (at the period's end)<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} onInput={setActual} onCommit={setActual} /></label>
         </div>
       </> : o ? <p className="pio-facts">{`${o.stretch ? 'Stretch' : 'Committed'} · planned BV ${o.planned_bv} · actual BV ${o.actual_bv ?? 'not yet'}`}</p> : null}
+      <KrEdit ks={krs} edit={edit} onChange={setKrs} />
       <div className="pio-items" id="pio-items" role="group" aria-labelledby="pio-il"><p className="pi-sl" id="pio-il">Linked plan items</p>
         {items.length ? items.map(l => <div key={l.plan + ':' + l.item} className="pio-item" data-item={l.item}>
           {l.plan_name === null ? <span className="muted">{`${l.item} · Plan deleted`}</span>

@@ -29,3 +29,14 @@ export function voteSummary(values: readonly number[]): { count: number; average
   const sum = values.reduce((n, v) => n + v, 0);
   return { count: values.length, average: values.length ? Math.round((sum / values.length) * 10) / 10 : null, counts };
 }
+
+/** A measurable key result under an objective (#407): how far `current` has come toward `target`. */
+export interface KeyResult { name: string; target: number; current: number }
+/** The most key results one objective holds. */
+export const MAX_KRS = 10;
+
+/** One key result's progress, a whole percent from 0 to 100 (100 once current reaches target; 0 with no target). */
+export const krPct = (k: KeyResult) => (k.target > 0 ? Math.min(100, Math.max(0, Math.round((k.current / k.target) * 100))) : 0);
+
+/** An objective's progress over its key results: their average percent, null with none. */
+export const krProgress = (ks: readonly KeyResult[]): number | null => (ks.length ? Math.round(ks.reduce((n, k) => n + krPct(k), 0) / ks.length) : null);

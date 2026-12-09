@@ -2,7 +2,7 @@
 // after it the results, the vote chart and the final estimate, or the estimate auto-point saved with Undo.
 import { singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cardKey, cardName, cardText, keyCard, numCards, results, spText, type Results } from '../model/poker';
+import { cardKey, cardName, cardText, keyCard, numCards, results, revealText, spText, type Results } from '../model/poker';
 import { addStories, nextStory, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Segmented } from '../ui/controls';
@@ -106,7 +106,8 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
     <div className="pk-status">
       <span id="pk-status" role="status">{`${n} of ${voters.length} voted`}</span>
       {/* A timer role isn't read out on every tick; the 10-second warning is, once. */}
-      {left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
+      {s.options.reveal_at !== null ? <span className="pk-elapsed" id="pk-open"><Ico n="clock" />{`Open until ${revealText(s.options.reveal_at)}`}</span>
+        : left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
         : <span className="pk-elapsed"><Ico n="clock" />{`${mmss(s.started_ago + since)} elapsed`}</span>}
       <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
       <span className="pk-sp" />
