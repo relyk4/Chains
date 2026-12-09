@@ -60,16 +60,17 @@ export function cumulativeFlow(items: readonly Item[], rows: readonly LogRow[], 
   });
 }
 
-/** Throughput: tasks finished in each week (Monday first) from `from` to `to`; `done` is each task's finish day. */
+/** Throughput: tasks finished in each whole week (Monday first) from the first Monday on or after `from` to `to` (the
+ * last week may be the one running); `done` is each task's finish day. A part week at the start would read as a dip. */
 export function throughput(done: readonly string[], from: string, to: string): { week: string; n: number }[] {
-  const a = dayNum(from), b = dayNum(to);
-  if (a === null || b === null) return [];
-  const out: { week: string; n: number }[] = [];
-  for (let w = a - weekday(a); w <= b; w += 7) out.push({ week: isoDay(w), n: 0 });
+  const f = dayNum(from), b = dayNum(to);
+  if (f === null || b === null) return [];
+  const a = f + (7 - weekday(f)) % 7, out: { week: string; n: number }[] = [];
+  for (let w = a; w <= b; w += 7) out.push({ week: isoDay(w), n: 0 });
   for (const d of done) {
     const n = dayNum(d);
     if (n === null || n < a || n > b) continue;
-    out[Math.floor((n - weekday(n) - (a - weekday(a))) / 7)]!.n++;
+    out[Math.floor((n - a) / 7)]!.n++;
   }
   return out;
 }

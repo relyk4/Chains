@@ -41,9 +41,9 @@ describe('flow metrics', () => {
     expect(web.map(c => `${c.todo}${c.doing}${c.blocked}${c.done}`)).toEqual(['2000', '1100', '1100', '1100', '1100', '1010', '0110', '0101']);
   });
 
-  test('percentiles by nearest rank, and throughput per Monday-first week', () => {
+  test('percentiles by nearest rank, and throughput per whole Monday-first week', () => {
     expect([percentile([5, 1, 3, 2, 4], 50), percentile([5, 1, 3, 2, 4], 85), percentile([], 50)]).toEqual([3, 5, null]);
     expect(throughput(['2027-03-05', '2027-03-10', '2027-03-11', '2027-02-01'], '2027-03-03', '2027-03-16'))
-      .toEqual([{ week: '2027-03-01', n: 1 }, { week: '2027-03-08', n: 2 }, { week: '2027-03-15', n: 0 }]);
+      .toEqual([{ week: '2027-03-08', n: 2 }, { week: '2027-03-15', n: 0 }]);
   });
 });

@@ -86,7 +86,7 @@ function Body() {
         choices={[{ v: 'cycle', label: 'Cycle time' }, { v: 'lead', label: 'Lead time' }]} />}
         note={time === 'cycle' ? 'Days from first In progress to Done, per task finished in the range.' : 'Days from created to Done, per task finished in the range.'}>
         <Scatter tasks={m.done} time={time} start={start} end={end} /></Card>
-      <Card id="tp" title="Throughput" note="Tasks finished per week (weeks start on Monday)."><Bars weeks={m.weeks} /></Card>
+      <Card id="tp" title="Throughput" note="Tasks finished per whole week, from the first Monday in the range."><Bars weeks={m.weeks} /></Card>
     </>}
   </section>;
 }

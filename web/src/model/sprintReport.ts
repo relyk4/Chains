@@ -1,6 +1,7 @@
 // The sprint report and Complete sprint (#381). The report compares the plan when the sprint started (the newest
 // version saved before its first morning) with the plan at its end (the newest version before the morning after its
 // last day; the plan now while it runs), through comparePlans(), for the items whose sprint names it. Pure.
+import { inSprint } from './burndown';
 import { planCalc } from './compute';
 import { comparePlans } from './compare';
 import type { Computed, Item, Plan } from './types';
@@ -9,8 +10,6 @@ import type { Computed, Item, Plan } from './types';
 export interface SprintRow { id: string; name: string; type: Item['type']; sp: number; note: string }
 export interface SprintReport { done: SprintRow[]; notDone: SprintRow[]; added: SprintRow[]; removed: SprintRow[] }
 
-/** Items that count in a sprint: tasks and milestones, the ones norm() keeps a sprint on. */
-const inSprint = (n: Item, name: string) => n.sprint === name && (n.type === 'task' || n.type === 'ms');
 const row = (n: Item, note = ''): SprintRow => ({ id: n.id, name: n.name || 'Untitled', type: n.type, sp: n.sp ?? 0, note });
 
 /** The report for sprint `name`, from the plan at its start (B; null with no version that early) to its end (N). */

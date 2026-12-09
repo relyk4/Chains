@@ -2,10 +2,11 @@
 // its last ended sprints as a bar chart drawn in plain SVG (no chart library, AGENTS.md rule 1), the same numbers as a
 // table for keyboards and screen readers, the average of the last 3 and what that means for the next sprint. The
 // team's PM and admins also see each person's completed against planned SP.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { AVG_OF, chartLabel, entered, niceStep, round1, velocity } from '../model/velocity';
 import { perPerson, type Sprints, type TeamVelocity } from '../state/sprints';
 import { sp } from './Capacity';
+import { useChartWidth } from '../ui/chartWidth';
 import { Ico } from '../ui/Icon';
 
 const SERIES = [['planned_sp', 'Planned', 'vel-planned'], ['available_sp', 'Available', 'vel-avail'], ['completed_sp', 'Completed', 'vel-done']] as const;
@@ -43,14 +44,7 @@ export function Velocity({ list, today }: { list: Sprints; today: string }) {
 type Shown = Sprints['sprints'];
 
 function Chart({ shown }: { shown: Shown }) {
-  const fig = useRef<HTMLElement>(null), [w, setW] = useState(W);
-  useLayoutEffect(() => {
-    const el = fig.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(Math.max(LEFT * 8, Math.floor(el.clientWidth))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [fig, w] = useChartWidth(W, LEFT * 8);
   const max = Math.max(1, ...shown.flatMap(s => SERIES.map(([k]) => s.totals[k]))), step = niceStep(max), top = Math.ceil(max / step) * step;
   const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / top), band = (w - LEFT) / shown.length, bar = Math.max(2, Math.min(18, (band - 12) / 3));
   // Name every k-th sprint, counting back from the newest, so each name has room.

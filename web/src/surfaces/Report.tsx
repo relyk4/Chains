@@ -14,7 +14,7 @@ import { useRaidOn } from '../state/raid';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
 import { CheckRow, Count, Segmented } from '../ui/controls';
-import { today } from '../../../shared/dates';
+import { calendar } from '../state/ooo';
 import { currentSprint, sprints } from '../state/sprints';
 import { BurnView, useBurn } from './Burndown';
 import { Select } from '../ui/fields';
@@ -92,8 +92,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
   const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false);
-  const sl = sprints.use(), sprint = useMemo(() => (sl?.sprints.length ? currentSprint(sl.sprints, today()) ?? null : null), [sl]);
-  const burn = useBurn(withBurn ? sprint : null, today(), 'sp');
+  // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
+  const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) ?? null : null), [sl, day]);
+  const burn = useBurn(withBurn ? sprint : null, day, 'sp');
   useEffect(() => {
     let live = true;
     api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions?limit=2000`).then(r => { if (live) setGot({ all: r, now: Date.now() / 1000 }) })
@@ -138,7 +139,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
           <span className="hint">The report lists what changed since this version.</span></label>
         <div className="field" id="rpt-rag-l">Overall status
           <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
-        {sprint && sprint.start <= today() ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={setWithBurn}
+        {sprint && sprint.start <= day ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={setWithBurn}
           inner={<span>{`Sprint burndown: ${sprint.name}`}<span className="hint">The plan's tasks in the sprint, day by day.</span></span>} /> : null}
         <label className="field">Summary
           <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={setSummary} /></label>
