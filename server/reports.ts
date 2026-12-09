@@ -6,7 +6,7 @@ import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { dumps, head, loads, now, strip, type Dict } from "./compat";
 import { CFG } from "./config";
-import { moduleOn } from "./modules";
+import { moduleOn, refused } from "./modules";
 import { err, type Reply } from "./routes";
 
 export const REPORTS_SCHEMA = `
@@ -29,6 +29,9 @@ const MAX_REPORT = 1024 * 1024, KEEP_REPORTS = 200;
 export function routeReports(method: string, rest: string[], pid: string, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (rest[0] !== "reports" || rest.length > 2) return null;
   if (!(me ? moduleOn(con, "reports") : !CFG.modules_off.has("reports"))) return err(404, "Unknown endpoint");
+  // Its access level (#429): members may read (view) or nothing (pm).
+  const no = me && refused(con, me, "reports", method);
+  if (no) return no;
   if (rest.length === 2) {
     if (method !== "GET" && method !== "PATCH" && method !== "DELETE") return null;
     const r = con.query("SELECT * FROM reports WHERE plan_id=? AND id=?").get(pid, rest[1]!) as Dict | null;

@@ -613,10 +613,8 @@ try {
     await api(PAT, 'PATCH', 'people/' + ids[SAM], {name: 'Sam Member'});
     B.$('#to-next').click(); await settle();
     B.$('#cal-tab-team').click(); await settle()}
-  // a member sees only their own row, and booking PTO shows the balance on that day
-  {$('#cal-tab-timeoff').click(); await settle();
-    ok($$('#to-table tbody tr').length === 1 && !$('#cal-more-btn') && $('#to-csv') && !$('#to-adjust') && $('#to-ledger'), 'a member sees only their own row and ledger, read-only');
-    $('#cal-tab-team').click(); await settle();
+  // Time off and Capacity are the PM's and admins' (#429): a member gets four tabs; booking PTO shows the balance on that day
+  {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year' && B.$$('.cal-tabs [role=tab]').length === 6, 'a member gets the Team, Week, Month and Year tabs; the PM all six');
     $('#ooo-add').click(); await settle();
     const d = days[days.indexOf(mon) + 15]; A.commit($('#ooo-start'), d); A.commit($('#ooo-end'), d); await settle(); await settle();
     ok(/^\S+ on \w+ \d+: [\d.]+ h − 8 h → -?[\d.]+ h \d+% left/.test($('#ooo-pto')?.textContent), 'booking PTO shows the projected balance on that day: ' + $('#ooo-pto')?.textContent);
@@ -700,31 +698,30 @@ try {
   await A.pick($('#demo-as'), MO); await settle();
   ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
 
-  // sprints and capacity (#105): members read, the PM adds a sprint, copies SP forward and sets it; live both ways
-  $('#cal-tab-cap').click(); await settle();
+  // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
+  const D = await page(PAT, html);
+  D.$('#cal-btn').click(); await settle(); D.$('#cal-tab-cap').click(); await settle();
   const capRow = (P, pid) => P.$(`#cap-table tr[data-person="${pid}"]`);
-  ok($('#cal-tab-cap').getAttribute('aria-selected') === 'true' && $$('#cap-table tbody tr').length === 4, 'the Capacity tab shows a row per person in the sprint');
+  ok(D.$('#cal-tab-cap').getAttribute('aria-selected') === 'true' && D.$$('#cap-table tbody tr').length === 4, 'the Capacity tab shows a row per person in the sprint');
   // The Jira sprint sync failing to load says so instead of leaving the line out (#290).
   {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
     A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
     await A.pick($('#demo-as'), 'ada@demo.example'); await settle(); await A.pick($('#demo-as'), MO); await settle();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
     A.w.fetch = f0}
-  ok([...$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
-  {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = $$('#who-out li').map(x => x.textContent);
-    ok($('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || $('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
-  ok(/^Sprint \d+ · .+ · \d+ working days?$/.test($('#cap-ttl').textContent), 'the sprint shows its working days: ' + $('#cap-ttl').textContent);
-  ok(!$('#cap-table input') && !$('#cap-add') && $('#cap-ro'), 'a member sees the table but can\'t change it');
-  const moOoo = (await api(MO, 'GET', 'capacity?sprint=' + $('#cap-sprint').getAttribute('value'))).rows.find(r => r.person_id === ids[MO]).ooo_days;
-  ok(moOoo > 0 && capRow(A, ids[MO]).querySelector('.cap-ooo').textContent === String(moOoo), 'Mo\'s OOO days next week show in this sprint: ' + moOoo);
-  const D = await page(PAT, html);
-  D.$('#cal-btn').click(); await settle(); D.$('#cal-tab-cap').click(); await settle();
+  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
+  {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);
+    ok(D.$('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || D.$('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
+  ok(/^Sprint \d+ · .+ · \d+ working days?$/.test(D.$('#cap-ttl').textContent), 'the sprint shows its working days: ' + D.$('#cap-ttl').textContent);
+  ok(!$('#cal-tab-cap') && !$('#cap-table'), 'a member has no Capacity tab');
+  const moOoo = (await api(MO, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'))).rows.find(r => r.person_id === ids[MO]).ooo_days;
+  ok(moOoo > 0 && capRow(D, ids[MO]).querySelector('.cap-ooo').textContent === String(moOoo), 'Mo\'s OOO days next week show in this sprint: ' + moOoo);
   // OOO flags on capacity (#106): Mo's sample OOO next week is in this sprint, so the PM sees Mo flagged
   const cur = await api(PAT, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'));
   const moAv = () => capRow(D, ids[MO]).querySelector('.cap-av').textContent;
   ok(capRow(D, ids[MO]).classList.contains('cap-open') && /^[\d.]+ available\d+ days? off/.test(moAv()) && capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === String(cur.rows.find(r => r.person_id === ids[MO]).planned_sp), 'the PM sees Mo flagged with available SP and days off: ' + moAv());
   ok(D.$('#cap-sum').textContent === `Planned ${cur.totals.planned_sp} SP · Available ${cur.totals.available_sp} SP · ${cur.totals.flagged} ${cur.totals.flagged === 1 ? 'person' : 'people'} flagged`, 'the sprint line totals planned, available and flagged: ' + D.$('#cap-sum').textContent);
-  ok(D.$('#cal-flags') && !$('#cal-flags') && !capRow(A, ids[MO]).querySelector('button'), 'the PM\'s Calendar button has a badge; a member gets none and no actions');
+  ok(D.$('#cal-flags') && !$('#cal-flags'), 'the PM\'s Calendar button has a badge; a member gets none');
   // the OOO tab's note: Mo adds a free working day in this sprint
   const spr = cur.sprint, busy = (await api(MO, 'GET', `ooo?from=${spr.start}&to=${spr.end}`)).ooo.filter(o => o.person_id === ids[MO]);
   const hols = new Set((await api(MO, 'GET', 'holidays?year=' + spr.start.slice(0, 4))).holidays.map(h => h.date));
@@ -746,7 +743,6 @@ try {
     A.blockOn(ids[MO], free).click(); await settle(); $('#ooo-one [data-type=ooo]').click(); await settle(); $('#ooo-save').click(); await saved();
     ok($('#ooo-capnote')?.textContent === `This raises your ${inSpr.name} capacity from ${to} to ${from} SP.` && A.blockOn(ids[MO], free)?.querySelector('.tt-seg.ooo'), 'turning it into part-day OOO raises capacity back: ' + $('#ooo-capnote')?.textContent);
     A.blockOn(ids[MO], free).click(); await settle(); $('#ooo-one [data-type=pto]').click(); await settle(); $('#ooo-save').click(); await saved()}
-  $('#cal-tab-cap').click(); await settle();
   await D.refresh();
   capRow(D, ids[MO]).querySelector('[data-act=keep]').click(); await settle();
   ok(capRow(D, ids[MO]).classList.contains('cap-ack'), 'Keep anyway leaves the number and quiets the flag');
@@ -755,19 +751,19 @@ try {
   capRow(D, ids[MO]).querySelector('[data-act=accept]').click(); await settle();
   ok(!capRow(D, ids[MO]).dataset.flag && capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === String(av), 'Accept sets planned SP to the available number and clears the flag: ' + av);
   // velocity (#107): a chart of the last ended sprints with a table fallback, the average and the next sprint
-  ok(A.$$('#vel-chart g[data-sprint]').length === 8 && A.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
+  ok(D.$$('#vel-chart g[data-sprint]').length === 8 && D.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
   const ended = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today).slice(-3), avg = Math.round(ended.reduce((n, s) => n + s.totals.completed_sp, 0) / ended.length * 10) / 10;
-  ok(A.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after OOO/.test(A.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + A.$('#vel-next').textContent);
-  A.$('#vel-table-btn').click(); await settle();
-  ok(!A.$('#vel-chart') && A.$$('#vel-table tbody tr').length === 8 && A.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
-  A.$('#vel-chart-btn').click(); await settle();
-  ok(!A.$('#vel-people') && D.$$('#vel-people tbody tr').length === 4, 'per-person velocity is for the PM only');
+  ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after OOO/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
+  D.$('#vel-table-btn').click(); await settle();
+  ok(!D.$('#vel-chart') && D.$$('#vel-table tbody tr').length === 8 && D.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
+  D.$('#vel-chart-btn').click(); await settle();
+  ok(D.$$('#vel-people tbody tr').length === 4, 'the PM sees per-person velocity');
   // a sprint that ended without completed SP entered shows as not entered yet and stays out of the average
   const lastEnded = (await api(PAT, 'GET', 'sprints')).sprints.filter(s => s.end < today).at(-1);
   for (const r of (await api(PAT, 'GET', 'capacity?sprint=' + lastEnded.id)).rows) await api(PAT, 'PATCH', `capacity/${lastEnded.id}/${r.person_id}`, {completed_sp: null});
-  await A.refresh();
+  await D.refresh();
   const prev3 = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today && s.totals.completed_n > 0).slice(-3), avg2 = Math.round(prev3.reduce((n, s) => n + s.totals.completed_sp, 0) / 3 * 10) / 10;
-  ok(A.$(`#vel-chart g[data-sprint="${lastEnded.name}"]`)?.dataset.entered === 'no' && A.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg2} SP`), `an ended sprint without completed SP shows as not entered and is left out of the average (${avg2})`);
+  ok(D.$(`#vel-chart g[data-sprint="${lastEnded.name}"]`)?.dataset.entered === 'no' && D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg2} SP`), `an ended sprint without completed SP shows as not entered and is left out of the average (${avg2})`);
   D.$('#cap-prev').click(); await settle();
   D.commit(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]'), '4.5'); await settle();
   const prevT = await api(PAT, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'));
@@ -793,9 +789,6 @@ try {
   await saved();
   const samSaved = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp;
   ok(samSaved === sam0 + 1.5 && !/wasn't saved/.test(D.$('#toast')?.textContent ?? ''), `three ArrowUps in a row all save: ${sam0} → ${samSaved}`);
-  await A.refresh();
-  for (let i = 0; i < 4 && !$('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `); i++) {$('#cap-next').click(); await settle()}
-  ok($('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `) && capRow(A, ids[MO]).children[1].textContent === '12.5', 'the new sprint and its SP show on Mo\'s page without a reload');
   await D.more('cap-edit'); D.$('#sp-del').click(); await settle();
   ok(!D.$('#sp-dlg') && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints, 'the PM deletes the sprint');
   // repeating sprints (#203): the cadence carries on from the last sprint and makes the next three
@@ -836,7 +829,7 @@ try {
   const openMods = async P => {P.$('#app-set').click(); await settle()};
   const blocks = $$('#ooo-grid .ooo-b').length;
   await openMods(A);
-  ok($('#ap-mod #ap-h-mod').textContent === 'Modules' && $('[data-mod=calendar] [data-mon]').disabled && $('[data-mod=calendar] [data-mopt=owner_out]')?.disabled, 'Settings has Modules, read only for a member');
+  ok($('#ap-mod #ap-h-mod').textContent === 'Modules' && $('[data-mod=calendar] [data-mon]').disabled && $('[data-mod=calendar] [data-mopt=owner_out]')?.disabled && $('[data-macc=poker]')?.disabled, 'Settings has Modules, read only for a member');
   $('#ap-x').click(); await settle();
   const F = await page('ada@demo.example', html);
   await openMods(F);
@@ -848,6 +841,14 @@ try {
   ok(!$('#cal-btn') && !$('#calendar') && $('#views'), 'Mo\'s Calendar button goes and his open Calendar leaves for the plan');
   F.$('[data-mod=calendar] [data-mon]').click(); await settle();
   ok(F.$$('[data-mod=calendar] [data-mopt]').length === 2, 'turning it on again shows its settings again');
+  // who can use each module (#429): an admin picks among the levels the server enforces; members lose a PMs-only module
+  ok(F.$('[data-macc=objectives]')?.textContent === 'Everyone views, PMs and admins change' && !F.$('[data-macc=calendar]') && F.$('[data-macc-hint=calendar]'), 'Modules shows who can use each module, the Calendar\'s fixed');
+  ok($('#pk-btn'), 'Mo has Scrum poker while everyone may use it');
+  await F.pick(F.$('[data-macc=poker]'), 'pm');
+  ok(F.$('[data-macc=poker]').textContent === 'PMs and admins only' && F.$('#pk-btn'), 'an admin makes Scrum poker PMs and admins only, and keeps it');
+  await A.refresh();
+  ok(!$('#pk-btn'), 'Mo\'s Scrum poker button goes when it is PMs and admins only');
+  await F.pick(F.$('[data-macc=poker]'), 'all');
   F.close();
   await A.refresh();
   $('#cal-btn').click(); await settle();

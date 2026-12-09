@@ -6,7 +6,7 @@ import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
 import { setupCode, setupOpen } from "./accounts";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
-import { offPath, routeModules } from "./modules";
+import { offPath, refusedPath, routeModules } from "./modules";
 import { routeFeed } from "./feed";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
@@ -60,6 +60,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   const user = who ?? "";
   // A module that is off answers as if it weren't there (#181).
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
+  // A module's access level (#429) refuses members what it doesn't allow them.
+  const refused = refusedPath(con, me, method, p);
+  if (refused) return refused;
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
     ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me);

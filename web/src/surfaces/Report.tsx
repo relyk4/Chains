@@ -11,6 +11,7 @@ import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
+import { usePlanModCan } from '../state/planModules';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
 import { Count, Segmented } from '../ui/controls';
@@ -35,7 +36,7 @@ export function Report({ plan }: { plan: string }) {
     listReports(plan).then(r => { if (live) setList(r) }).catch((e: Error) => { if (live) { setList([]); toast('Couldn\'t load the saved reports: ' + e.message) } });
     return () => { live = false };
   }, [plan]);
-  const [showArch, setShowArch] = useState(false);
+  const [showArch, setShowArch] = useState(false), mayChange = usePlanModCan('reports');
   const saved = (m: SavedMeta) => { setList(l => [m, ...l ?? []]); setOpen(m.id) };
   const changed = (m: SavedMeta) => setList(l => l?.map(x => x.id === m.id ? m : x) ?? null);
   const gone = (id: number) => { setList(l => l?.filter(x => x.id !== id) ?? null); setOpen(null) };
@@ -50,7 +51,7 @@ export function Report({ plan }: { plan: string }) {
   const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
     <h3 className="rpt-lh" id="rpt-saved-h">Saved reports<Count n={cur.length} /></h3>
     {list === null ? <p className="rpt-empty muted">Loading…</p> : cur.length ? <ul className="log-ul" id="rpt-ul">{cur.map(row)}</ul>
-      : <p className="rpt-empty muted" id="rpt-none">{arch.length ? 'No current reports. Archived ones are below.' : 'None yet. Save one to keep it as it was sent.'}</p>}
+      : <p className="rpt-empty muted" id="rpt-none">{arch.length ? 'No current reports. Archived ones are below.' : (mayChange ? 'None yet. Save one to keep it as it was sent.' : 'No saved reports yet.')}</p>}
     {arch.length ? <>
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
       {archOpen ? <ul className="log-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
@@ -111,6 +112,8 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const data = useMemo(() => !ready ? null : b ? buildReport(b.S, S, { raid: raidOn, dec: decOn }, b.C, C) : buildReport(S, S, { raid: raidOn, dec: decOn }, C, C),
     [ready, b, S, C, raidOn, decOn]);
   const v = vs?.find(x => x.id === since), sinceMeta = v ? { vid: v.id, ts: v.ts, note: v.note } : null;
+  // Members with "Everyone views" (#429) build and print a report but don't save one.
+  const mayChange = usePlanModCan('reports');
   const save = async () => {
     if (!data) return;
     setBusy(true);
@@ -134,8 +137,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
           <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
         <label className="field">Summary
           <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={setSummary} /></label>
-        <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
+        {mayChange ? <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
           <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
+          : <p className="hint" id="rpt-ro">Only PMs and admins save reports. You can print this one.</p>}
       </section>
       {saves}
     </aside>
@@ -146,7 +150,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
 
 /** A saved report, read-only, as it was saved, with Archive (or Restore) and Delete. */
 function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; id: number; back: () => void; saves: ReactNode; onChange: (m: SavedMeta) => void; onGone: (id: number) => void }) {
-  const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false);
+  const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false), mayChange = usePlanModCan('reports');
   useEffect(() => {
     let live = true;
     getReport(plan, id).then(x => { if (live) setR(x) }).catch((e: Error) => { if (live) setBad('Couldn\'t open that report: ' + e.message) });
@@ -172,7 +176,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
         <button className="btn sm" id="rpt-back" onClick={back}><Ico n="chev-left" />New report</button>
         <h3 className="rpt-fh" id="rpt-ro-h">Saved report</h3>
         {r ? <p className="hint" id="rpt-saved-by">{`Saved ${dtFmt(r.ts)}${r.user ? ' by ' + r.user : ''}. Read-only.${r.archived ? ' Archived.' : ''}`}</p> : null}
-        {r ? <div className="rpt-act">
+        {r && mayChange ? <div className="rpt-act">
           <button className="btn sm" id="rpt-arch" disabled={busy} onClick={() => void archive(!r.archived)}><Ico n={r.archived ? 'undo' : 'archive'} />{r.archived ? 'Restore' : 'Archive'}</button>
           <Arm className="btn sm danger" id="rpt-del" icon="trash" tip="Delete this report for good" label="Delete" armed="Click again to delete" disabled={busy} onFire={() => void del()} />
         </div> : null}

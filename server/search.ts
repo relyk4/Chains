@@ -10,7 +10,7 @@ import { isDict, loads, toInt, type Dict } from "./compat";
 import { BY_NAME, display } from "./people";
 import { listedFilter } from "./groups";
 import { err, type Reply } from "./routes";
-import { moduleOn } from "./modules";
+import { mayView, moduleOn } from "./modules";
 import { CFG } from "./config";
 import { planLevel, type AccessRow } from "./planaccess";
 
@@ -70,8 +70,9 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
   const rows = all.filter(r => planLevel(me, r) !== "none");
   for (const id of prepared.keys()) if (!live.has(id)) prepared.delete(id);
   const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
-  // Without a sign-in only the server's lock (--modules-off) turns the Decision log or Risks & issues off.
-  const on = (m: string) => me ? moduleOn(con, m) : !CFG.modules_off.has(m), decOn = on("decisions"), raidOn = on("raid");
+  // Without a sign-in only the server's lock (--modules-off) turns the Decision log or Risks & issues off; with one, a
+  // module only PMs and admins may use (#429) is off for members too.
+  const on = (m: string) => me ? moduleOn(con, m) && mayView(con, me, m) : !CFG.modules_off.has(m), decOn = on("decisions"), raidOn = on("raid");
   for (const r of rows) {
     const pn = r.name.toLowerCase();
     if (!itemOnly && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });

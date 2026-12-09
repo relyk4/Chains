@@ -131,6 +131,8 @@ export function routeTimeoff(method: string, p: string[], q: Map<string, string>
   if (!me) return err(404, "Time off needs a sign-in proxy (--trust-user-header)");
   const day = today(CFG.timezone);
   if (p.length === 1 && method === "GET") {
+    // The Calendar's Time off tab is the PM's and admins' (#429); a member's booking check is /api/timeoff/check.
+    if (me.role === "member") return err(403, "Only PMs and admins can see time off balances");
     const t = q.get("team");
     const team = t === undefined || t === "" ? me.team_id : Number(t);
     if (team !== null && !Number.isInteger(team)) return err(400, "team must be a team id");
@@ -139,7 +141,7 @@ export function routeTimeoff(method: string, p: string[], q: Map<string, string>
     if (!/^\d{4}$/.test(y)) return err(400, "year must be a four-digit year");
     if (Number(y) > +day.slice(0, 4) + 1) return err(400, `Time off goes up to ${+day.slice(0, 4) + 1}`);
     const year = Number(y), manage = can(me, "team", { team_id: team });
-    // A member sees their own row only; the PM their team; an admin any team.
+    // The PM sees their team, an admin any team; without a team, their own row.
     const people = team === null || !manage ? [me] : con.query(`SELECT * FROM people WHERE team_id=? ORDER BY ${BY_NAME}`).all(team) as Person[];
     const s = settingsOf(con, team), rows = people.map(x => rowOf(con, me, x, year, day)), tracked = rows.filter(r => r.tracked);
     const pays = payDays(year), done = pays.filter(x => x <= day).length;

@@ -1,6 +1,7 @@
 // The Calendar (#101): shown in the main area instead of the plan when the sidebar's Calendar button is picked
 // (view state `calendar`, never plan data); picking a plan switches back. Behind a sign-in only. Tabs (#209): Team
 // (#103), Week, Month (#191), Year (#223), Time off (#210) and Capacity (#105); the last one used is remembered per person in this browser.
+// Time off and Capacity are PMs' and admins' (#429): members get the first four, and the server refuses them the rest.
 import type { KeyboardEvent } from 'react';
 import { calendar, calPick, showView } from '../state/ooo';
 import { sprints } from '../state/sprints';
@@ -16,10 +17,11 @@ import { TimeOff } from './TimeOff';
 import { EMPTY, outLines } from './WhosOut';
 import { SearchBox } from './Search';
 
-const TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity']] as const;
+const ALL_TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity']] as const;
+const MEMBER_TABS = ALL_TABS.slice(0, 4);
 
 export function Calendar() {
-  const tab = calPick.use().view;
+  const tab = calPick.use().view, TABS = people.use()?.me.role === 'member' ? MEMBER_TABS : ALL_TABS;
   // Left and Right move between the tabs, as in the plan's view tabs.
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

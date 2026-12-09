@@ -173,7 +173,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     if (!me) return [{ signin: false, person: null, team: null, locked: [...CFG.modules_off] }, 200];
     const t = me.team_id === null ? null : teamById(con, me.team_id);
     return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin",
-      ...(CFG.local ? { can_add_person: canAddPerson(me) } : {}), modules: modulesJson(con) }, 200];
+      ...(CFG.local ? { can_add_person: canAddPerson(me) } : {}), modules: modulesJson(con, me) }, 200];
   }
   if (!me) return err(404, "People and teams need a sign-in proxy (--trust-user-header)");
   const changes = routeChanges(method, p, q, con, me, pid => { const x = personById(con, pid); return x ? display(x) : "someone"; });
