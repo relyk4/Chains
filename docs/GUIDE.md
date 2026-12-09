@@ -25,6 +25,13 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
+  every 2 weeks, every month or every sprint. When the task is marked done
+  (anywhere: editor, Grid, Board, right-click or several at once), a copy is
+  added right after it, not started, with its start-by and due dates moved on
+  one period and, for *every sprint*, the next sprint on the team's Calendar
+  (or the same name with its number one up). The copy carries the repeat on;
+  Undo takes both back. Set it to *Doesn't repeat* to stop.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or

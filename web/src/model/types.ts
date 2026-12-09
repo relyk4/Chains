@@ -39,7 +39,10 @@ export interface Item {
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
   synced?: { notes?: string; custom?: Record<string, string> };
+  /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */
+  repeat?: Repeat;
 }
+export type Repeat = 'week' | '2weeks' | 'month' | 'sprint';
 
 export type RelStatus = 'planned' | 'active' | 'released';
 export interface Release { id: string; name: string; target: string; status: RelStatus; notes: string;

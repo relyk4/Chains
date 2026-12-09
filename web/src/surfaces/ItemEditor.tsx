@@ -31,6 +31,7 @@ import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
 import { useCommentCount } from '../state/comments';
+import { REPEATS, repeatTxt } from '../model/repeat';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -230,14 +231,15 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
       <div className="two">{date('startBy', 'Start by')}{due('Due')}</div><DateSay C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
         onCommit={val => { const t = val.trim(), n = Math.floor(+t), r = C.rank[id] || null; if (t ? !(n > 0) || n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>
         <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label></div>
       <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>
-      <div className="two"><SpField it={it} id="f-sp" /></div>
+      <div className="two"><SpField it={it} id="f-sp" /><label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label></div>
+      {it.repeat ? <p className="hint">When it's marked done, a copy is added for the next one, its dates moved on.</p> : null}
       {psRow(it)}
     </EdBox>);
     side.push(<EdBox key="step" k="step" title="Step and dates" say={['step ' + s, it.startedOn && 'started ' + fd(dn(it.startedOn)!), it.doneOn && 'done ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}>
