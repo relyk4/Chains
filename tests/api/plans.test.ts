@@ -264,6 +264,17 @@ describe("ServerTest", () => {
       expect([at("x1").status, at("x1").due, at("x1").doneOn]).toEqual(["delivered", "2030-05-01", "2030-04-28"]);
       const [, v] = await call("GET", "/api/plans/" + target.id);
       expect(Object.hasOwn(v, "xrefs")).toBe(false);
+
+    async test_portfolio_returns_live_plans_in_the_asked_order() {
+      const a = await newPlan("Port A"), b = await newPlan("Port B"), gone = await newPlan("Port gone");
+      await call("PATCH", "/api/plans/" + gone.id, { archived: true });
+      const [code, r] = await call("GET", `/api/portfolio?plans=${b.id},nope,${gone.id},${a.id},${b.id}`);
+      expect(code).toBe(200);
+      expect(r.plans.map((x: Json) => [x.id, x.name, x.data.items[0].name])).toEqual([[b.id, "Port B", "Obj"], [a.id, "Port A", "Obj"]]);
+      expect(Object.keys(r.plans[0]).sort()).toEqual(["data", "id", "name", "rev", "updated"]);
+      const [, all] = await call("GET", "/api/portfolio");
+      expect(all.plans.map((x: Json) => x.id)).toEqual(expect.arrayContaining([a.id, b.id]));
+      expect(all.plans.some((x: Json) => x.id === gone.id)).toBe(false);
     },
 
     async test_bad_json_is_400() {
