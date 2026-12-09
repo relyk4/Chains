@@ -154,3 +154,49 @@ describe("AccountsProxyTest", () => {
     }
   });
 });
+
+describe("AccountsTakeoverTest", () => {
+  let tmp = "", srv: Server, admin = "";
+  const H = {};
+  beforeAll(async () => {
+    tmp = tempDir();
+    srv = await startServer(tmp, ["--local-accounts", "--admins", "boss@agency.mil", "--trust-user-header", "Remote-User", "--trusted-proxies", "127.0.0.1"]);
+    const code = readFileSync(join(tmp, "setup-code.txt"), "utf8").trim();
+    admin = (await call(srv.port, "POST", "/api/auth/setup", { code, login: "root@agency.mil", name: "Root", password: "correct horse" }, "", H))[2];
+  });
+  afterAll(async () => { await stopServer(srv); removeDir(tmp) });
+
+  test("a PM sets passwords only for members, and can't create an --admins account", async () => {
+    const [, t] = await call(srv.port, "POST", "/api/teams", { name: "Ops" }, admin, H);
+    const add = async (login: string, role: string) => (await call(srv.port, "POST", "/api/people", { login, password: "temporary1", role, team_id: t.id }, admin, H))[1];
+    const pm = await add("pm@agency.mil", "pm"), pm2 = await add("pm2@agency.mil", "pm"), mem = await add("mem@agency.mil", "member");
+    await add("adm@agency.mil", "admin");
+    const adm = (await call(srv.port, "GET", "/api/people", undefined, admin, H))[1].find((p: Json) => p.login === "adm@agency.mil");
+    const [, , pmc] = await call(srv.port, "POST", "/api/auth/login", { login: "pm@agency.mil", password: "temporary1" }, "", H);
+    await call(srv.port, "POST", "/api/auth/password", { current: "", password: "pms own pass" }, pmc, H);
+    const [, , s] = await call(srv.port, "POST", "/api/auth/login", { login: "pm@agency.mil", password: "pms own pass" }, "", H);
+    expect((await call(srv.port, "PUT", `/api/people/${mem.id}/password`, { password: "temporary2" }, s, H))[0]).toBe(200);
+    for (const id of [pm2.id, adm.id]) {
+      expect((await call(srv.port, "PUT", `/api/people/${id}/password`, { password: "temporary2" }, s, H))[1])
+        .toEqual({ error: "Only an admin or the person's PM can set their password" });
+    }
+    expect(pm.role).toBe("pm");
+    expect((await call(srv.port, "POST", "/api/people", { login: "BOSS@agency.mil", password: "temporary1" }, s, H))[1])
+      .toEqual({ error: "Only an admin can add someone --admins lists" });
+    // Usernames are matched without case: a second MEM@ would be a second way into one name.
+    expect((await call(srv.port, "POST", "/api/people", { login: "MEM@agency.mil", password: "temporary1" }, admin, H))[1])
+      .toEqual({ error: "Someone with that username already exists" });
+  });
+
+  test("when the proxy first signs someone in, the password made for that name stops working", async () => {
+    await call(srv.port, "POST", "/api/people", { login: "dee@agency.mil", password: "temporary1" }, admin, H);
+    const [, , dee] = await call(srv.port, "POST", "/api/auth/login", { login: "dee@agency.mil", password: "temporary1" }, "", H);
+    await call(srv.port, "POST", "/api/auth/password", { current: "", password: "dees own pass" }, dee, H);
+    expect((await call(srv.port, "GET", "/api/me", undefined, dee, H))[0]).toBe(200);
+    expect((await call(srv.port, "GET", "/api/me", undefined, "", { "Remote-User": "dee@agency.mil" }))[0]).toBe(200);
+    expect((await call(srv.port, "GET", "/api/me", undefined, dee, H))[0]).toBe(401);
+    expect((await call(srv.port, "POST", "/api/auth/login", { login: "dee@agency.mil", password: "dees own pass" }, "", H))[0]).toBe(401);
+    const d = (await call(srv.port, "GET", "/api/people", undefined, admin, H))[1].find((p: Json) => p.login === "dee@agency.mil");
+    expect(d.has_password).toBe(false);
+  });
+});

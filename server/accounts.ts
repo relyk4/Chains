@@ -10,10 +10,10 @@ import type { Person } from "./access";
 import { CFG } from "./config";
 import { tx } from "./db";
 import { audit } from "./audit";
-import { addPerson, display, passwordDenied, personById, setPassword, signIn } from "./people";
+import { addDenied, addPerson, display, passwordDenied, personById, setPassword, signIn } from "./people";
 import { err, type Reply } from "./routes";
-import { head, lower, now, strftime, strip, type Dict } from "./compat";
-import { clearFails, limited, noteFail } from "./security";
+import { lower, now, strftime, strip, type Dict } from "./compat";
+import { clearFails, forgive, limited, noteFail } from "./security";
 
 export const SESSIONS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions(
@@ -23,11 +23,29 @@ CREATE INDEX IF NOT EXISTS sessions_person ON sessions(person_id);
 `;
 
 const COOKIE = "planner_session";
-/** A session lasts 30 days from its last use; its cookie and its row move forward at most once an hour. */
-const MAX_AGE = 30 * 86400, RENEW = 3600;
+/** A session lasts 30 days from its last use, and never past 90 days from sign-in; its cookie and its row move forward
+ * at most once an hour. */
+const MAX_AGE = 30 * 86400, MAX_LIFE = 90 * 86400, RENEW = 3600;
 /** Wrong passwords allowed per 15 minutes: per account, and per address (several people may share one). */
 const PER_LOGIN = 10, PER_IP = 30;
 const TOO_MANY = "Too many tries: wait 15 minutes and try again";
+
+/** Hashing is slow on purpose: at most two at once, so a flood of sign-ins can't take every core. */
+let hashing = 0;
+const waiting: (() => void)[] = [];
+async function slot<T>(f: () => Promise<T>): Promise<T> {
+  if (hashing >= 2) await new Promise<void>(r => waiting.push(r));
+  hashing++;
+  try { return await f() } finally { hashing--; waiting.shift()?.() }
+}
+const hashPw = (pw: string) => slot(() => Bun.password.hash(pw));
+const verifyPw = (pw: string, hash: string) => slot(() => Bun.password.verify(pw, hash));
+
+/** Who signed in to which account from where, lately: the per-account limit lets them through, so someone guessing an
+ * account's password can lock out only other addresses, never its owner's usual one. */
+const RECENT = 7 * 86400;
+const okFrom = new Map<string, number>();
+const recentOk = (login: string, ip: string) => { const t = okFrom.get(lower(login) + "\n" + ip); return t !== undefined && now() - t < RECENT };
 
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 
@@ -81,10 +99,10 @@ export const cookie = (token: string | null, secure: boolean) =>
 export function sessionOf(con: Database, token: string | null): { person: Person; renew: boolean } | null {
   if (!token) return null;
   const h = sha(token), ts = now();
-  const s = con.query("SELECT person_id, seen FROM sessions WHERE hash=?").get(h) as { person_id: number; seen: number } | null;
+  const s = con.query("SELECT person_id, seen, created FROM sessions WHERE hash=?").get(h) as { person_id: number; seen: number; created: number } | null;
   if (!s) return null;
   const p = personById(con, s.person_id);
-  if (ts - s.seen > MAX_AGE || !p?.pw_hash) {
+  if (ts - s.seen > MAX_AGE || ts - s.created > MAX_LIFE || !p?.pw_hash) {
     con.query("DELETE FROM sessions WHERE hash=?").run(h);
     return null;
   }
@@ -99,8 +117,8 @@ export function sessionOf(con: Database, token: string | null): { person: Person
 /** Start a session for someone (and drop everyone's expired ones). signIn() applies --admins as a proxy sign-in would. */
 function newSession(con: Database, p: Person): string {
   const token = randomBytes(32).toString("base64url"), ts = now();
-  signIn(con, p.login);
-  con.query("DELETE FROM sessions WHERE seen < ?").run(ts - MAX_AGE);
+  signIn(con, p.login, "", null, "local");
+  con.query("DELETE FROM sessions WHERE seen < ? OR created < ?").run(ts - MAX_AGE, ts - MAX_LIFE);
   con.query("INSERT INTO sessions(hash, person_id, created, seen) VALUES (?, ?, ?, ?)").run(sha(token), p.id, ts, ts);
   return token;
 }
@@ -156,9 +174,12 @@ export async function routeAuth(method: string, p: string[], b: Dict, c: AuthCtx
   if (is("people") && method === "POST") {
     const login = loginArg(b.login);
     if (typeof login !== "string") return { reply: login };
+    // Permission before hashing, so nobody can make the server hash for them.
+    const denied = tx(con => addDenied(con, me, login));
+    if (denied) return { reply: denied };
     const pw = passwordArg(b.password);
     if (typeof pw !== "string") return { reply: pw };
-    const hash = await Bun.password.hash(pw);
+    const hash = await hashPw(pw);
     return { reply: tx(con => addPerson(con, me, b, login, hash)) };
   }
   if (is("people", "*", "password") && (method === "PUT" || method === "DELETE")) {
@@ -169,7 +190,7 @@ export async function routeAuth(method: string, p: string[], b: Dict, c: AuthCtx
     if (denied) return { reply: denied };
     const pw = passwordArg(b.password);
     if (typeof pw !== "string") return { reply: pw };
-    const hash = await Bun.password.hash(pw);
+    const hash = await hashPw(pw);
     const reply = tx(con => setPassword(con, me, id, hash));
     if (reply[1] === 200) log(`${me.login} set a temporary password for person ${id}`);
     return { reply };
@@ -180,17 +201,22 @@ export async function routeAuth(method: string, p: string[], b: Dict, c: AuthCtx
 async function login(b: Dict, c: AuthCtx, ipKey: [string, number]): Promise<AuthOut> {
   const name = typeof b.login === "string" ? strip(b.login) : "", pw = typeof b.password === "string" ? b.password : "";
   if (!name || !pw) return { reply: err(400, "Enter your username and password") };
-  const keys: [string, number][] = [ipKey, [`login:${lower(name)}`, PER_LOGIN]];
+  const keys: [string, number][] = [ipKey, ...(recentOk(name, c.ip) ? [] : [[`login:${lower(name)}`, PER_LOGIN] as [string, number]])];
   if (limited(keys)) return { reply: err(429, TOO_MANY) };
+  // Counted before the check, so many tries at once can't all slip in under the limit; taken back on success.
+  noteFail(keys);
   const p = tx(con => con.query("SELECT * FROM people WHERE login=?").get(name) as Person | null);
-  dummy ??= Bun.password.hash(randomBytes(16).toString("hex"));
-  const ok = await Bun.password.verify(pw, p?.pw_hash ?? await dummy);
+  dummy ??= hashPw(randomBytes(16).toString("hex"));
+  const ok = await verifyPw(pw, p?.pw_hash ?? await dummy);
   if (!p?.pw_hash || !ok) {
-    noteFail(keys);
-    log(`wrong password for ${JSON.stringify(head(name, 80))} from ${c.ip}`);
+    // The typed name stays out of the log: people type their password into it.
+    log(`wrong sign-in from ${c.ip}`);
     return { reply: err(401, "Wrong username or password") };
   }
-  clearFails(keys[1]![0]);
+  forgive([ipKey]);
+  if (keys[1]) clearFails(keys[1][0]);
+  okFrom.set(lower(name) + "\n" + c.ip, now());
+  if (okFrom.size > 10000) for (const [k, t] of okFrom) if (now() - t >= RECENT) okFrom.delete(k);
   const token = tx(con => newSession(con, p));
   return { reply: [{ user: display(p), must_change: p.pw_temp === 1 }, 200], cookie: cookie(token, c.secure) };
 }
@@ -209,7 +235,7 @@ async function setup(b: Dict, c: AuthCtx, ipKey: [string, number]): Promise<Auth
   const name = typeof b.name === "string" ? strip(b.name).slice(0, 80) : "";
   const pw = passwordArg(b.password);
   if (typeof pw !== "string") return { reply: pw };
-  const hash = await Bun.password.hash(pw);
+  const hash = await hashPw(pw);
   const made = tx(con => {
     // Another tab may have finished setup while this one hashed.
     if (!setupOpen(con)) return null;
@@ -236,13 +262,12 @@ async function changePassword(b: Dict, c: AuthCtx, ipKey: [string, number]): Pro
   // A temporary password was typed to sign in moments ago; asking for it again adds nothing.
   if (me.pw_temp !== 1) {
     const cur = typeof b.current === "string" ? b.current : "";
-    if (!await Bun.password.verify(cur, me.pw_hash)) {
-      noteFail(keys);
-      return err(401, "Your current password is wrong");
-    }
+    noteFail(keys);
+    if (!await verifyPw(cur, me.pw_hash)) return err(401, "Your current password is wrong");
+    forgive(keys);
   }
-  if (await Bun.password.verify(pw, me.pw_hash)) return err(400, "Pick a password other than your current one");
-  const hash = await Bun.password.hash(pw);
+  if (await verifyPw(pw, me.pw_hash)) return err(400, "Pick a password other than your current one");
+  const hash = await hashPw(pw);
   // Other sessions end, in case the old password was known to someone else; this one stays.
   tx(con => {
     con.query("UPDATE people SET pw_hash=?, pw_temp=0 WHERE id=?").run(hash, me.id);

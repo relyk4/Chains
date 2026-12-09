@@ -151,3 +151,8 @@ export function noteFail(keys: [string, number][], at = Date.now() / 1000): void
 
 /** A success forgets the failures of this key (the account's, not the address's). */
 export const clearFails = (key: string) => FAILS.delete(key);
+
+/** Take back one counted try (it turned out right), for keys counted before the check. */
+export function forgive(keys: [string, number][]): void {
+  for (const [k] of keys) { const f = FAILS.get(k); if (f && --f[1] <= 0) FAILS.delete(k) }
+}
