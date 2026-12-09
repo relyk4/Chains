@@ -1,0 +1,191 @@
+// Team health check (#405): a team's pulse rounds, shown in the main area instead of the plan (view state `tool`),
+// behind a sign-in and while its module is on. The open round to answer (or a form to start one), then the trend of
+// closed rounds as a bar chart in plain SVG like Velocity's (its classes and helpers), or the same as a table.
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { chartLabel } from '../model/velocity';
+import { api } from '../state/api';
+import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
+import { sprintTitle, type Sprints } from '../state/sprints';
+import { toast } from '../state/store';
+import { moduleOn, people } from '../state/team';
+import { DialogShell } from '../ui/Dialog';
+import { Select } from '../ui/fields';
+import { Ico } from '../ui/Icon';
+import { Segmented } from '../ui/controls';
+import { Tip } from '../ui/Tip';
+import { AppBarStart } from './Main';
+import { SearchBox } from './Search';
+import { when } from './Retro';
+
+const SCALE = ['1', '2', '3', '4', '5'] as const;
+/** Closed rounds the trend shows, newest last. */
+const TREND = 12;
+
+/** The sidebar's Health check button, under Standup's. */
+export function HealthButton({ on }: { on: boolean }) {
+  return <Tip tip="Your team's pulse survey" side="right"><button className={'rli rail-cal rail-pk' + (on ? ' on' : '')} id="hc-btn" aria-current={on ? 'page' : undefined} onClick={showHealth}>
+    <Ico n="status" /><span className="rln">Health check</span><span className="rlt"></span>
+  </button></Tip>;
+}
+
+export function Health() {
+  const d = pulse.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
+  const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
+  return <main className="main hc" id="health">
+    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="status" />Health check</h2><span className="grow"></span><SearchBox /></header>
+    <div className="content pk-lobby su-page">
+      <div className="su-bar">
+        {p?.me.role === 'admin' && teams.length ? <Select id="hc-team" aria-label="Team" value={team || String(p?.me.team_id ?? '')} onChange={v => pickPulseTeam(v === String(p?.me.team_id) ? '' : v)}
+          options={teams.map(t => ({ v: String(t.id), l: t.name }))} /> : <h3 className="pk-h">{d?.team ?? p?.team?.name ?? ''}</h3>}
+        <span className="grow"></span>
+        {d?.can_manage ? <button className="btn sm" id="hc-qs" onClick={() => setEdit(true)}><Ico n="pencil" />Questions</button> : null}
+      </div>
+      {!d ? (p && p.me.team_id === null && !team ? <p className="pk-none" id="hc-noteam"><Ico n="users" />Health checks are per team; you're not on one.</p> : <div className="pk-wait" aria-busy="true" />) : <>
+        {d.open ? <OpenRound key={d.open.id} r={d.open} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
+        <Trend rounds={d.rounds} questions={d.questions} />
+      </>}
+    </div>
+    {d ? <QuestionsDialog open={edit} d={d} onClose={() => setEdit(false)} /> : null}
+  </main>;
+}
+
+/** Start a round: for one of the team's sprints when the Calendar is on, else under a free name. */
+function Start({ d }: { d: Pulse }) {
+  const p = people.use(), calOn = moduleOn(p, 'calendar'), [sp, setSp] = useState<Sprints | null>(null);
+  useEffect(() => {
+    if (!calOn) return;
+    let live = true;
+    api<Sprints>('GET', '/api/sprints?team=' + d.team_id).then(r => { if (live) setSp(r) }, (e: Error) => toast('Couldn\'t load the sprints: ' + e.message));
+    return () => { live = false };
+  }, [calOn, d.team_id]);
+  const sprints = calOn && sp?.team_id === d.team_id ? [...sp.sprints].reverse() : [];
+  const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [busy, setBusy] = useState(false);
+  const def = `Health check, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    void startRound(sprint !== 'name' ? { sprint_id: Number(sprint) } : { name: name.trim() || def, team_id: d.team_id }).then(() => setBusy(false));
+  };
+  return <section className="pk-hero" aria-labelledby="hc-hero-h">
+    <h1 id="hc-hero-h">How is the team doing?</h1>
+    <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. Answers are anonymous: the team sees only the averages, once the round is closed.`}</p>
+    <form className="pk-start" onSubmit={submit}>
+      {sprints.length ? <Select id="hc-sprint" aria-label="Sprint" value={sprint} onChange={setSprint}
+        options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /> : null}
+      {sprint === 'name' ? <input id="hc-name" aria-label="Round name (optional)" maxLength={120} placeholder={def} value={name} onChange={e => setName(e.target.value)} /> : null}
+      <button className="btn pri lg" id="hc-new" type="submit" disabled={busy}><Ico n="plus" />Start round</button>
+    </form>
+  </section>;
+}
+
+function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boolean }) {
+  const [s, setS] = useState<string[]>(() => r.questions.map((_, i) => String(r.mine?.[i] ?? ''))), [busy, setBusy] = useState(false);
+  const full = s.every(Boolean);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || !full) return;
+    setBusy(true);
+    void answerRound(r.id, s.map(Number)).then(ok => { setBusy(false); if (ok) toast('Thanks, your answer is in.') });
+  };
+  return <form className="su-mine" id="hc-open" onSubmit={submit} aria-labelledby="hc-open-h">
+    <div className="su-ch"><h3 className="pk-h grow" id="hc-open-h">{`${r.name} · open`}</h3><span className="pk-sm" id="hc-count">{`${r.answers} answered`}</span></div>
+    {mine ? r.questions.map((q, i) => <div className="field su-col hc-q" key={q}>
+      <span id={`hc-q${i}`}>{q}</span>
+      <Segmented aria-labelledby={`hc-q${i}`} attr="data-score" value={s[i] ?? ''} onPick={v => setS(xs => xs.map((x, j) => j === i ? v : x))}
+        choices={SCALE.map(v => ({ v, label: v, tip: v === '1' ? 'Not at all' : v === '5' ? 'Completely' : undefined }))} />
+    </div>) : <p className="hint">Only the team's people answer its health check.</p>}
+    <p className="hint">1: not at all, 5: completely. You can change your answer until the round is closed.</p>
+    <div className="btns">
+      {mine ? <button className="btn pri" id="hc-send" type="submit" disabled={busy || !full}><Ico n="check" />{r.mine ? 'Update answer' : 'Send answer'}</button> : null}
+      {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => void closeRound(r.id)}><Ico n="lock" />Close round</button> : null}
+      {manage ? <button className="btn" type="button" id="hc-del" onClick={() => void deleteRound(r.id)}><Ico n="trash" />Delete</button> : null}
+    </div>
+  </form>;
+}
+
+/** One question's average, or the average of all, per closed round. */
+const avgOf = (r: Round, q: string) => {
+  const xs = (r.scores ?? []).filter((x, i): x is number => x !== null && (q === 'all' || r.questions[i] === q));
+  return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
+};
+
+function Trend({ rounds, questions }: { rounds: Round[]; questions: string[] }) {
+  const [q, setQ] = useState('all'), [table, setTable] = useState(false);
+  const shown = rounds.slice(0, TREND).reverse(), pick = q === 'all' || questions.includes(q) ? q : 'all';
+  return <section className="vel" aria-labelledby="hc-trend-h">
+    <div className="vel-hd">
+      <h3 id="hc-trend-h" className="vel-h">Trend</h3>
+      <span className="grow"></span>
+      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...questions.map(x => ({ v: x, l: x }))]} /> : null}
+      {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
+        choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
+    </div>
+    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} />
+      : <Chart shown={shown} q={pick} />}
+  </section>;
+}
+
+const W = 640, H = 200, LEFT = 28, BOTTOM = 28, TOP = 8, CHAR = 7.5;
+function Chart({ shown, q }: { shown: Round[]; q: string }) {
+  const fig = useRef<HTMLElement>(null), [w, setW] = useState(W);
+  useLayoutEffect(() => {
+    const el = fig.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(LEFT * 8, Math.floor(el.clientWidth))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / 5), band = (w - LEFT) / shown.length, bar = Math.max(4, Math.min(28, band - 12));
+  const every = Math.max(1, Math.ceil(CHAR * 8 / band));
+  return <figure className="vel-fig" ref={fig}>
+    <svg className="vel-svg" id="hc-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Average score of the last ${shown.length} rounds, 1 to 5. Use Table for the numbers.`}>
+      {[1, 2, 3, 4, 5].map(t => <g key={t}><line className="vel-grid" x1={LEFT} x2={w} y1={y(t)} y2={y(t)} /><text className="vel-ax" x={LEFT - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text></g>)}
+      {shown.map((r, i) => {
+        const v = avgOf(r, q), lbl = chartLabel(r.sprint ?? r.name, Math.floor(band * every / CHAR));
+        return <g key={r.id} data-round={r.id}>
+          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)}><title>{`${r.name}: ${v}`}</title></rect> : null}
+          {(shown.length - 1 - i) % every === 0 ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}</text> : null}
+        </g>;
+      })}
+    </svg>
+  </figure>;
+}
+
+function TrendTable({ shown }: { shown: Round[] }) {
+  const qs = [...new Set(shown.flatMap(r => r.questions))];
+  return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="hc-table" aria-label="Average score per question and round">
+    <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}</tr></thead>
+    <tbody>{shown.map(r => <tr key={r.id}><th scope="row" className="cap-who">{r.name}<span className="pk-sm">{` · ${when(r.closed ?? r.created)}`}</span></th><td data-l="Answers">{r.answers}</td>
+      {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
+  </table></div>;
+}
+
+/** The team's PM (or an admin) changes the questions; a round asks those it started with. */
+function QuestionsDialog({ open, d, onClose }: { open: boolean; d: Pulse; onClose: () => void }) {
+  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-qs-h" id="hc-qs-dlg">
+    {open ? <QuestionsForm d={d} onClose={onClose} /> : null}
+  </DialogShell>;
+}
+function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
+  const [qs, setQs] = useState(() => d.questions.map((q, i) => ({ k: i, q }))), [busy, setBusy] = useState(false), [n, setN] = useState(d.questions.length);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    void saveQuestions(d.team_id, qs.map(x => x.q.trim()).filter(Boolean)).then(ok => { setBusy(false); if (ok) onClose() });
+  };
+  return <form onSubmit={submit}>
+    <h2 id="hc-qs-h">{`${d.team}'s questions`}</h2>
+    <p className="hint">Each is scored 1 to 5. A change applies from the next round.</p>
+    {qs.map((x, i) => <div className="su-brow" key={x.k}>
+      <input aria-label={`Question ${i + 1}`} data-q={i} maxLength={120} value={x.q} onChange={e => setQs(xs => xs.map(y => y.k === x.k ? { ...y, q: e.target.value } : y))} />
+      <button type="button" className="btn sm" aria-label={`Remove question ${i + 1}`} disabled={qs.length === 1} onClick={() => setQs(xs => xs.filter(y => y.k !== x.k))}><Ico n="x" /></button>
+    </div>)}
+    {qs.length < 8 ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
+    <div className="btns">
+      <button className="btn pri" id="hc-qs-ok" type="submit" disabled={busy || !qs.some(x => x.q.trim())}><Ico n="check" />Save</button>
+      <button className="btn" type="button" onClick={onClose}>Cancel</button>
+    </div>
+  </form>;
+}

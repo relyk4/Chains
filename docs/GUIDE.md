@@ -378,3 +378,21 @@ Settings) shows your team's check-ins for the day.
   Risks & issues of a plan you can edit, linked to those items.
 - **History**: click a name to see that person's last 30 days, or *Team
   history* for the whole team's.
+
+## Health check
+
+*Health check* in the sidebar shows your team's pulse survey. It is off until
+an admin turns it on in *Settings* > *Modules*.
+
+- **Start a round** for one of your team's sprints (when the Calendar is on)
+  or under any name. A team has one round open at a time.
+- **Answer**: score each statement from 1 (not at all) to 5 (completely). You
+  can change your answer until the round is closed. Answers are anonymous:
+  while a round is open the team sees only how many answered, and once it is
+  closed only the averages.
+- **Close** the round when everyone has answered (whoever started it, the
+  team's PM or an admin can).
+- **Trend**: closed rounds show as a chart, for all questions or one, or as a
+  table of each question's average per round.
+- **Questions**: the team's PM (or an admin) changes them with *Questions*;
+  the change applies from the next round.
