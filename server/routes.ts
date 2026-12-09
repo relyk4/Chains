@@ -6,12 +6,15 @@ import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
 import { offPath, routeModules } from "./modules";
+import { audit, routeAudit } from "./audit";
 import { routeFeed } from "./feed";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
 import { routeRetros } from "./retro";
 import { routeStandups } from "./standup";
+import { routePulse } from "./pulse";
+import { routeIdeas } from "./ideas";
 import { routeTimeoff } from "./timeoff";
 import { routeSprints } from "./sprints";
 import { routeObjectives } from "./objectives";
@@ -24,7 +27,7 @@ import { routeScenarios } from "./scenarios";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
+import { accessArg, accessJson, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
@@ -58,7 +61,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me);
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
@@ -141,6 +144,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           if (t.team !== r.team_id) {
             const old = r.team_id === null ? "" : (con.query("SELECT name FROM teams WHERE id=?").get(r.team_id) as { name: string } | null)?.name ?? "";
             con.query("UPDATE plans SET team_id=? WHERE id=?").run(t.team, pid);
+            audit(con, me ?? user, "plan_team", r.name, old, t.name, pid);
             logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Team", old, t.name]);
           }
         }
@@ -157,6 +161,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (no) return no;
         if (!r.archived) return err(400, "Archive a plan before deleting it");
         con.query("DELETE FROM plans WHERE id=?").run(pid);
+        audit(con, me ?? user, "plan_delete", r.name, "Archived", "Deleted", pid);
         return [{ deleted: pid }, 200];
       }
     }
@@ -166,9 +171,23 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const a = accessArg(con, me, r, b);
         if (Array.isArray(a)) return a;
         con.query("UPDATE plans SET access=? WHERE id=?").run(a.access, pid);
+        audit(con, me, "plan_access", r.name, r.access === null ? "Open to everyone" : "Restricted", a.summary, pid);
         logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
+    }
+    if (restIs("owner") && method === "PUT") {
+      const o = ownerArg(con, me, r, b);
+      if (Array.isArray(o)) return o;
+      if (o.id !== r.creator_id) {
+        con.query("UPDATE plans SET creator_id=? WHERE id=?").run(o.id, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Owner", o.old, o.name]);
+        audit(con, me ?? user, "plan_owner", r.name, o.old, o.name, pid);
+      }
+      const nr = planById(con, pid)!;
+      // Handed away with nothing left: say only that, not the grants they can no longer see.
+      if (planLevel(me, nr) === "none") return [{ creator: { id: o.id, name: o.name }, my_access: "none", can_transfer: false, can_change: false }, 200];
+      return [accessJson(con, me, nr), 200];
     }
     // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
     // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.

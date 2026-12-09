@@ -8,6 +8,7 @@ import type { Person } from "./access";
 import { logTeamChange } from "./changes";
 import { CFG } from "./config";
 import { head, loads, now, strip, type Dict } from "./compat";
+import { audit } from "./audit";
 import { err, type Reply } from "./routes";
 
 /** How a team's members are decided: by hand in Chains, or from its group at each sign-in. */
@@ -88,6 +89,8 @@ export function routeListSettings(method: string, b: Dict, con: Database, me: Pe
   const after = listSettings(con);
   if (before.inactive_days !== after.inactive_days || before.mapped_only !== after.mapped_only) {
     logTeamChange(con, me, "people_list", "settings", null, { ...before }, { ...after }, now());
+    const say = (s: typeof before) => `Hide inactive after ${s.inactive_days || "never"}${s.inactive_days ? " days" : ""}; ${s.mapped_only ? "only people in mapped groups" : "everyone"}`;
+    audit(con, me, "list_settings", "Who People & teams lists", say(before), say(after));
   }
   return reply();
 }

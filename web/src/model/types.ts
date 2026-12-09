@@ -1,5 +1,6 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { ScoreCfg } from './score';
 import type { Xref } from '../../../shared/xref';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
@@ -63,8 +64,9 @@ export interface Release { id: string; name: string; target: string; status: Rel
 }
 
 /** A section header row from rowsVisible(): milestones, externals, or the "Not prioritized" divider. */
-export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph'; /** A collapsed section's items, for rowsVisible() with col. */ hid?: Item[] }
+export interface HeadRow { id: string; type: 'msh' | 'exth' | 'nph' | 'lane'; /** A collapsed section's items, for rowsVisible() with col. */ hid?: Item[]; /** A swimlane's heading (#399). */ name?: string }
 export type Row = Item | HeadRow;
+export type TlLanes = 'owner' | 'team';
 
 /** The plan (S), as norm() returns it. sample() and blank() leave some optional fields out. */
 export interface Plan {
@@ -74,7 +76,9 @@ export interface Plan {
   stepW?: Record<string, number>;
   taskW?: number | null; taskLabel?: 'full' | 'key';
   cal: { asof: string };
-  tl: { open: boolean; zoom: string; only: boolean };
+  tl: { open: boolean; zoom: string; only: boolean;
+    /** Gantt swimlanes (#399): tasks grouped by owner or by their Team field; absent: the plan's breakdown. */
+    lanes?: TlLanes };
   releases: Release[];
   prio: string[];
   /** fields (#360): each Jira mapping's plan field id, by the mapping's field name, so a renamed field stays linked. */
@@ -92,6 +96,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** The prioritisation scoring model (#388): RICE, WSJF or weighted fields, and its sources; absent: no score. */
+  score?: ScoreCfg;
 }
 
 export type CFieldType = 'text' | 'number' | 'date' | 'select';

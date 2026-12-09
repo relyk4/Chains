@@ -29,9 +29,10 @@ describe("ObjectivesTest", () => {
     async test_2_the_pm_adds_objectives_with_linked_items() {
       plan = (await as(PAT, "POST", "/api/plans", { name: "Roadmap", data: { title: "Roadmap", items: [{ id: "t1", type: "task", name: "Build search" }] } })).id;
       a = await as(PAT, "POST", "/api/objectives", { pi_id: pi, title: "  Ship search ", planned_bv: 8, items: [{ plan, item: "t1" }, { plan, item: "t1" }, { plan, item: "gone" }] });
-      expect(a).toEqual({ id: a.id, pi_id: pi, team_id: team, title: "Ship search", stretch: false, planned_bv: 8, actual_bv: null, rev: 1, items: [
+      expect(a).toEqual({ id: a.id, pi_id: pi, team_id: team, title: "Ship search", stretch: false, planned_bv: 8, actual_bv: null, rev: 1, key_results: [], items: [
         { plan, item: "t1", plan_name: "Roadmap", name: "Build search", type: "task" }, { plan, item: "gone", plan_name: "Roadmap", name: null, type: null }] });
-      b = await as(PAT, "POST", "/api/objectives", { pi_id: pi, title: "Dark mode", stretch: true, planned_bv: 3 });
+      b = await as(PAT, "POST", "/api/objectives", { pi_id: pi, title: "Dark mode", stretch: true, planned_bv: 3, key_results: [{ name: " Themes shipped ", target: 4, current: 1 }] });
+      expect(b.key_results).toEqual([{ name: "Themes shipped", target: 4, current: 1 }]);
       const s = await as(MO, "GET", `/api/objectives?pi=${pi}`);
       expect(s.objectives.map((o: Json) => o.title)).toEqual(["Ship search", "Dark mode"]);
       expect(s.rev).toBe(2);
@@ -48,6 +49,11 @@ describe("ObjectivesTest", () => {
       await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { stretch: "yes" }, 400, "stretch must be true or false");
       await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { items: [{ plan: "nope", item: "t1" }] }, 400, "Plan nope not found");
       await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { items: [{ plan, item: "bad id" }] }, 400, "Each item needs a plan id and an item id");
+      // key results (#407)
+      await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { key_results: {} }, 400, "key_results must be a list of at most 10 {name, target, current}");
+      await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { key_results: [{ name: " ", target: 1, current: 0 }] }, 400, "Each key result needs a name");
+      for (const k of [{ target: 0, current: 0 }, { target: 5, current: -1 }, { target: "5", current: 0 }])
+        await refused(PAT, "PATCH", `/api/objectives/${a.id}`, { key_results: [{ name: "X", ...k }] }, 400, "A key result's target is a number above 0 and its current value a number from 0");
       const msg = "Only an admin or the team's PM can change objectives";
       await refused(MO, "POST", "/api/objectives", { pi_id: pi, title: "Mine", planned_bv: 5 }, 403, msg);
       await refused(MO, "PATCH", `/api/objectives/${a.id}`, { actual_bv: 5 }, 403, msg);
@@ -110,8 +116,8 @@ describe("ObjectivesTest", () => {
     async test_8_objectives_and_votes_travel_in_the_export_and_restore() {
       const td = (await as(ADA, "GET", "/api/export")).team_data;
       expect(td.pi_objectives).toEqual([
-        { team: "Data platform", pi: "PI 1", title: "Ship search v1", stretch: false, planned_bv: 8, actual_bv: 6, items: [{ plan, item: "t1" }, { plan, item: "gone" }] },
-        { team: "Data platform", pi: "PI 1", title: "Dark mode", stretch: true, planned_bv: 3, actual_bv: 3, items: [] }]);
+        { team: "Data platform", pi: "PI 1", title: "Ship search v1", stretch: false, planned_bv: 8, actual_bv: 6, items: [{ plan, item: "t1" }, { plan, item: "gone" }], key_results: [] },
+        { team: "Data platform", pi: "PI 1", title: "Dark mode", stretch: true, planned_bv: 3, actual_bv: 3, items: [], key_results: [{ name: "Themes shipped", target: 4, current: 1 }] }]);
       expect(td.pi_votes).toEqual([{ team: "Data platform", pi: "PI 1", closed: true, ballots: [
         { login: MO, value: 5, reason: null }, { login: SAM, value: 2, reason: "Dependencies" }] }]);
       // a restore adds only what is missing: Dark mode and Sam's vote come back; Mo's newer vote, the changed actual BV
@@ -125,7 +131,7 @@ describe("ObjectivesTest", () => {
       const r = await as(ADA, "POST", "/api/team/restore", { team_data: { pi_objectives: [...td.pi_objectives, ...bad], pi_votes: td.pi_votes } });
       expect([r.objectives, r.votes, r.skipped]).toEqual([{ added: 1, updated: 0 }, { added: 1, updated: 0 }, 2]);
       const s = await as(PAT, "GET", `/api/objectives?pi=${pi}`);
-      expect(s.objectives.map((o: Json) => [o.title, o.actual_bv])).toEqual([["Ship search v1", 9], ["Dark mode", 3]]);
+      expect(s.objectives.map((o: Json) => [o.title, o.actual_bv, o.key_results.length])).toEqual([["Ship search v1", 9, 0], ["Dark mode", 3, 1]]);
       expect([s.vote.open, s.vote.counts]).toEqual([true, [0, 1, 1, 0, 0]]);
       // again: nothing new
       const again = await as(ADA, "POST", "/api/team/restore", { team_data: { pi_objectives: td.pi_objectives, pi_votes: td.pi_votes } });
@@ -173,7 +179,7 @@ describe("ObjectivesTest", () => {
       expect(empty.pi_id).toBeUndefined();
       await refused(MO, "POST", "/api/objectives", { team_id: team, period: q, title: "Mine", planned_bv: 5 }, 403, "Only an admin or the team's PM can change objectives");
       const o = await as(PAT, "POST", "/api/objectives", { team_id: team, period: q, title: "Cut costs", planned_bv: 5 });
-      expect(o).toEqual({ id: o.id, period: q, team_id: team, title: "Cut costs", stretch: false, planned_bv: 5, actual_bv: null, items: [], rev: 1 });
+      expect(o).toEqual({ id: o.id, period: q, team_id: team, title: "Cut costs", stretch: false, planned_bv: 5, actual_bv: null, items: [], key_results: [], rev: 1 });
       expect(old.objectives.some((x: Json) => x.id === o.id)).toBe(false);
       expect((await as(PAT, "PATCH", `/api/objectives/${o.id}`, { rev: 1, actual_bv: 4 })).actual_bv).toBe(4);
       expect((await as(MO, "GET", `/api/objectives/${o.id}`)).actual_bv).toBe(4);
@@ -197,8 +203,8 @@ describe("ObjectivesTest", () => {
       // export and restore carry them, a sprint's by its start date
       const td = (await as(ADA, "GET", "/api/export")).team_data;
       expect(td.period_objectives).toEqual([
-        { team: "Data platform", period: q, sprint_start: null, title: "Cut costs", stretch: false, planned_bv: 5, actual_bv: 4, items: [] },
-        { team: "Data platform", period: `sprint:${sp}`, sprint_start: sprints[0].start, title: "Sprint goal", stretch: true, planned_bv: 3, actual_bv: null, items: [] }]);
+        { team: "Data platform", period: q, sprint_start: null, title: "Cut costs", stretch: false, planned_bv: 5, actual_bv: 4, items: [], key_results: [] },
+        { team: "Data platform", period: `sprint:${sp}`, sprint_start: sprints[0].start, title: "Sprint goal", stretch: true, planned_bv: 3, actual_bv: null, items: [], key_results: [] }]);
       expect(td.period_votes).toEqual([{ team: "Data platform", period: q, sprint_start: null, closed: true, ballots: [{ login: MO, value: 4, reason: null }] },
         { team: "Data platform", period: `sprint:${sp}`, sprint_start: sprints[0].start, closed: false, ballots: [] }]);
       await as(PAT, "DELETE", `/api/objectives/${s1.id}`, {});

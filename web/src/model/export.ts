@@ -10,7 +10,7 @@ type Cell = string | number;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
 export const JMARK = '-- Relyk Chains --';
 /** The plan file: the plan's own fields only, in a fixed order. */
-export const exportText = (S: Plan) => JSON.stringify({ title: S.title, tl: S.tl, msCollapsed: S.msCollapsed, extCollapsed: S.extCollapsed, relCollapsed: S.relCollapsed, itemIds: S.itemIds, ticketUrl: S.ticketUrl, stepW: S.stepW, taskW: S.taskW, taskLabel: S.taskLabel, cal: S.cal, releases: S.releases, prio: S.prio, items: S.items, fields: S.fields }, null, 1);
+export const exportText = (S: Plan) => JSON.stringify({ title: S.title, tl: S.tl, msCollapsed: S.msCollapsed, extCollapsed: S.extCollapsed, relCollapsed: S.relCollapsed, itemIds: S.itemIds, ticketUrl: S.ticketUrl, stepW: S.stepW, taskW: S.taskW, taskLabel: S.taskLabel, cal: S.cal, releases: S.releases, prio: S.prio, items: S.items, fields: S.fields, score: S.score }, null, 1);
 /** One CSV cell. A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number
  * and a "- note" bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
 export const csvQ = (x: unknown) => { let v = String(x ?? ''); if (/^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };

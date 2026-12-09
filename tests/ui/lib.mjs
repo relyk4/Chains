@@ -1,4 +1,4 @@
-// Shared by smoke.mjs and smoke-team.mjs: the server they run against, field helpers, and waits on a condition,
+// Shared by the smokes (smoke.mjs, smoke-more.mjs, smoke-team.mjs): the server they run against, field helpers, and waits on a condition,
 // never a fixed time (#159); the page's short timeouts are fast-forwarded rather than waited out (#351).
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, rmSync} from 'node:fs';
@@ -67,21 +67,22 @@ export function fields(w) {
 // Waits:
 //
 // instrument(w), called in JSDOM's beforeParse, counts the page's pending work: fetches until their body is read,
-// timeouts of up to a second, and animation frames. Longer timeouts are the 10 s polls, toasts and the 3.5 s "click
-// again" arming; nothing waits on them, since a check never needs the poll. settle() returns once nothing is pending
+// timeouts of up to 8 s, and animation frames. Longer timeouts are the 10 s polls; nothing waits on them, since a
+// check never needs the poll. settle() returns once nothing is pending
 // on any open page and the DOM has stopped changing for a few turns of the event loop. It leaves out the 900 ms
 // autosave debounce, so checks of the page don't each wait out a save; saved() waits for it and the save request too.
 //
 // Tracked timeouts are fast-forwarded, never waited out in real time (#351): once no page has a request or frame
 // pending and the DOM has stopped changing, the timeout due soonest runs at once, then the wait goes on. settle() and
-// until() only fast-forward timeouts shorter than the autosave's, so they never start a save; saved() runs that too.
+// until() by default only fast-forward timeouts shorter than the autosave's, so they never start a save; saved() runs
+// that too, and an until() given a longer upTo runs a toast's or a live poll's timeout rather than waiting it out.
 // A check that something has not happened yet (a tooltip's delay) looks before it waits. Each page's performance.now()
 // and Date.now() move on by the time skipped. Requests always finish before short timeouts run, so a race between a
 // timeout and a reply is never exercised here.
 // The limit is generous: on a starved CPU (load far above the core count) one request or render can take over 10 s,
 // while a page that never settles still fails, just later.
 
-const TRACKED_MS = 1000, AUTOSAVE_MS = 900, TIMEOUT = 60000;
+const TRACKED_MS = 8000, SAVE_MS = 1000, AUTOSAVE_MS = 900, TIMEOUT = 60000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const turn = () => new Promise(r => setImmediate(r));
 const live = new Set();
@@ -113,6 +114,14 @@ export function instrument(w) {
     if (!hooked.has(doc._nwsapi?.selectResolvers)) throw new Error('tests/ui/lib.mjs: jsdom no longer keeps its selector engine in document._nwsapi; update unbounded() for this jsdom');
     return r;
   };
+  // getComputedStyle, which Floating UI and Radix call for layout jsdom doesn't have, matches every rule in app.css
+  // after each DOM change, and nwsapi answers a :has() by walking the whole document: over half a smoke's CPU. Those
+  // rules only adjust spacing and layout no check reads, so the page's copy of app.css drops them.
+  w.addEventListener('load', () => {
+    const prune = list => {for (let i = list.cssRules.length - 1; i >= 0; i--) {const r = list.cssRules[i]; if (r.cssRules) prune(r); else if (r.selectorText?.includes(':has(')) list.deleteRule(i)}};
+    for (const s of w.document.styleSheets) prune(s);
+    doc._styleCache = null;
+  });
   // The page's clock: real time plus what fast-forwarding skipped, so its own time checks (a tooltip's skip window, the
   // G-then-key window, poll intervals) see the time a real wait would have taken.
   const pn = w.performance.now.bind(w.performance), dn = w.Date.now;
@@ -187,15 +196,16 @@ async function quiet(label, upTo, timeout) {
 /** Resolves once no open page has pending requests, short timeouts or frames, and their DOM is still for three turns. */
 export const settle = (label = 'the page to settle', timeout = TIMEOUT) => quiet(label, AUTOSAVE_MS - 1, timeout);
 /** As settle, and the autosave has also run and reached the server. */
-export const saved = (label = 'the autosave', timeout = TIMEOUT) => quiet(label, TRACKED_MS, timeout);
+export const saved = (label = 'the autosave', timeout = TIMEOUT) => quiet(label, SAVE_MS, timeout);
 
-/** Resolves with fn()'s value once it is truthy, fast-forwarding timeouts as settle() does; fails naming what it waited for. */
-export async function until(fn, label, timeout = TIMEOUT) {
+/** Resolves with fn()'s value once it is truthy, fast-forwarding timeouts as settle() does, or those up to upTo ms;
+ *  fails naming what it waited for. */
+export async function until(fn, label, timeout = TIMEOUT, upTo = AUTOSAVE_MS - 1) {
   const t0 = Date.now();
   lastMuts = -1;
   for (;;) {
     const v = await fn(); if (v) return v;
     if (Date.now() - t0 > timeout) throw new Error(`waited ${timeout} ms for ${label}`);
-    if (await step(AUTOSAVE_MS - 1)) await sleep(5);
+    if (await step(upTo)) await sleep(5);
   }
 }
