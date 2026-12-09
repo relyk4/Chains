@@ -56,7 +56,7 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
         <ul className="acc-list" id="acc-list">
           {a.grants.map(g => <li key={key(g)}>
             <Ico n={g.person !== undefined ? 'user' : 'users'} /><span className="acc-nm">{g.name ?? '(removed)'}</span>
-            <Select aria-label={`Access for ${g.name ?? ''}`} value={g.level} options={LEVELS} onChange={v => edit(x => ({ ...x, grants: x.grants.map(h => key(h) === key(g) ? { ...h, level: v as PlanLevel } : h) }))} />
+            <Select className="acc-lv" aria-label={`Access for ${g.name ?? ''}`} value={g.level} options={LEVELS} onChange={v => edit(x => ({ ...x, grants: x.grants.map(h => key(h) === key(g) ? { ...h, level: v as PlanLevel } : h) }))} />
             <IconButton icon="x" className="quiet" label={`Remove ${g.name ?? ''}`} onClick={() => edit(x => ({ ...x, grants: x.grants.filter(h => key(h) !== key(g)) }))} />
           </li>)}
           {!a.grants.length ? <li className="hint">Nobody listed yet.</li> : null}
