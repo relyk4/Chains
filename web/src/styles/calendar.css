@@ -238,6 +238,12 @@
 .vel-next{margin-top:calc(-1*var(--s2))}
 .vel-over{color:var(--late)}
 .vel-na{font-weight:var(--w-bold)}
+.burn-ideal,.burn-left,.burn-scope,.burn-done{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.burn-ideal{stroke:var(--mute);stroke-dasharray:4 4;stroke-width:1.5}
+.burn-left{stroke:var(--vel-avail)}
+.burn-scope{stroke:var(--vel-planned)}
+.burn-done{stroke:var(--vel-done)}
+.burn-add{fill:var(--late);stroke:var(--bg)}
 
 /* Floating holidays (#149): the balance under the name. */
 .ooo-g tbody .ooo-who{line-height:1.25}
