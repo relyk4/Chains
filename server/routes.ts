@@ -25,7 +25,7 @@ import { routeSearch } from "./search";
 import { routePortfolio } from "./portfolio";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
-import { routeScenarios } from "./scenarios";
+import { liveOnly, routeScenarios } from "./scenarios";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { personById, planTeamArg, routePeople } from "./people";
@@ -102,6 +102,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     const r = planById(con, pid);
     // A plan they can't view answers as if it weren't there (#375).
     if (!r || planLevel(me, r) === "none") return err(404, "Plan not found");
+    if (r.live_archived) return err(400, "This scenario's plan is archived; restore it to open its scenarios");
     const rest = p.slice(2);
     const need = (l: "view" | "edit" | "manage") => needLevel(me, r, l);
     const restIs = (...want: string[]) => rest.length === want.length && want.every((w, i) => rest[i] === w);
@@ -140,6 +141,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const no = need("manage");
         if (no) return no;
         // Check everything before the first write: a refused field must not leave the others half applied.
+        const lo = Object.hasOwn(b, "team") ? liveOnly(r, "team") : null;
+        if (lo) return lo;
         const t = Object.hasOwn(b, "team") ? planTeamArg(con, b.team, me, r.team_id) : null;
         if (Array.isArray(t)) return t;
         if (Object.hasOwn(b, "archived")) {
@@ -168,11 +171,17 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const no = need("manage");
         if (no) return no;
         if (!r.archived) return err(400, "Archive a plan before deleting it");
+        // Its scenarios go with it (ON DELETE CASCADE): nobody is viewing them any more either.
+        for (const x of con.query("SELECT id FROM plans WHERE scenario_of=?").all(pid) as { id: string }[]) forget(x.id);
         con.query("DELETE FROM plans WHERE id=?").run(pid);
         audit(con, me ?? user, "plan_delete", r.name, "Archived", "Deleted", pid);
         forget(pid);
         return [{ deleted: pid }, 200];
       }
+    }
+    if (restIs("access") || restIs("owner")) {
+      const lo = liveOnly(r, rest[0]!);
+      if (lo) return lo;
     }
     if (restIs("access")) {
       if (method === "GET") return [accessJson(con, me, r), 200];

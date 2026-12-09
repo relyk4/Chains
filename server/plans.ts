@@ -61,7 +61,7 @@ export function rev(v: unknown): number {
 }
 
 export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null;
-  scenario_of?: string | null; scenario_rev?: number | null }
+  scenario_of?: string | null; scenario_rev?: number | null; live_archived?: number }
 
 export function planRow(r: PlanRow, withData = false, me: Person | null = null): Dict {
   const p: Dict = { id: r.id, name: r.name, created: r.created, updated: r.updated, updated_by: r.updated_by, rev: r.rev,
@@ -80,7 +80,13 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
   return p;
 }
 
-export const planById = (con: Database, pid: string) => con.query("SELECT * FROM plans WHERE id=?").get(pid) as PlanRow | null;
+/** A plan's row. A scenario (#409) takes its access, team and creator from its live plan, here only, so every gate
+ * that reads them sees the live plan's; live_archived says whether that plan is archived. */
+export const planById = (con: Database, pid: string) => con.query(`SELECT
+  p.id, p.name, p.created, p.updated, p.updated_by, p.rev, p.archived, p.data, p.scenario_of, p.scenario_rev,
+  CASE WHEN l.id IS NULL THEN p.access ELSE l.access END AS access, CASE WHEN l.id IS NULL THEN p.team_id ELSE l.team_id END AS team_id,
+  CASE WHEN l.id IS NULL THEN p.creator_id ELSE l.creator_id END AS creator_id, COALESCE(l.archived, 0) AS live_archived
+  FROM plans p LEFT JOIN plans l ON l.id = p.scenario_of WHERE p.id=?`).get(pid) as PlanRow | null;
 
 const CHANGE_SQL = "INSERT INTO changes(plan_id,rev,ts,user,item_id,item_type,item_name,field,old,new) VALUES(?,?,?,?,?,?,?,?,?,?)";
 
@@ -132,7 +138,8 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
   // Watchers and new owners hear of it (#384), in the same transaction.
   const items = new Set([old, data].flatMap(d => (Array.isArray(d.items) ? d.items : []).filter(isDict).map(i => String(i.id))));
   const ids = changes.map(c => String(c[0])).filter(id => items.has(id));
-  notifySave(con, { ...r, name }, ids, changes.some(c => !items.has(String(c[0]))), old, data, user, by?.id ?? null);
+  // A scenario is a draft: its saves notify nobody (#409).
+  if (!r.scenario_of) notifySave(con, { ...r, name }, ids, changes.some(c => !items.has(String(c[0]))), old, data, user, by?.id ?? null);
   return [nrev, ts, changes.length];
 }
 
