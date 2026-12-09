@@ -103,6 +103,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         // no new rev, no version and no conflict for whoever is really editing.
         const base = Object.hasOwn(b, "base_rev") ? rev(b.base_rev) : r.rev;
         const stored = loads(r.data) as Dict;
+        // The title is the plan's name: an editor who isn't a manager can't change it through a save either (#375).
+        if ((get(data, "title") ?? null) !== (get(stored, "title") ?? null) && planLevel(me, r) !== "manage") return err(403, "Only a manager can rename this plan");
         if (!note && eq(viewStrip(stored), viewStrip(data))) {
           const blob = dumps(viewMerge(stored, data), { compact: true });
           con.query("UPDATE plans SET data=? WHERE id=?").run(blob, pid);

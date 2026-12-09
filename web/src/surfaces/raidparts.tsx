@@ -1,5 +1,6 @@
 // Risks & issues pieces (#328) shared by the log (Raid.tsx), the item editor and the Map, Grid and Gantt rows, kept apart
 // so they don't load the whole log page.
+import { useCanEdit } from '../state/hooks';
 import { RAIDS, RAIDT, ROAM, type RaidFlagInfo } from '../model/core';
 import type { Raid, RaidType } from '../model/types';
 import { addRaid, showRaid } from '../state/raid';
@@ -24,9 +25,10 @@ export function RaidFlag({ f }: { f: RaidFlagInfo | undefined }) {
 
 /** The item editor's Risks & issues section: the entries linked to the item, each opening in the log, and New entry. */
 export function ItemRaid({ rs, id }: { rs: Raid[]; id: string }) {
+  const edit = useCanEdit();
   return <>
     {rs.length ? <div className="ilist" id="f-raid">{rs.map(r => <span key={r.id} className="irow"><button className="lnk" data-raid-open={r.id} onClick={() => showRaid(r.id)}>{`${RAIDT[r.type]}: ${raidName(r)}`}</button><RaidChip r={r} /></span>)}</div>
       : <p className="muted">No risks or issues linked yet.</p>}
-    <div className="btns"><button className="btn sm" id="f-raid-add" onClick={() => addRaid([id])}><Ico n="plus" />New entry</button></div>
+    {edit ? <div className="btns"><button className="btn sm" id="f-raid-add" onClick={() => addRaid([id])}><Ico n="plus" />New entry</button></div> : null}
   </>;
 }

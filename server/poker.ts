@@ -14,7 +14,7 @@ import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
 import { planById, savePlan } from "./plans";
-import { needLevel } from "./planaccess";
+import { needLevel, needPlan } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
 
@@ -111,8 +111,19 @@ function touch(s: Session, me: Person, t: number) {
   checkHere(s, t);
 }
 
+/** Stories as `me` may see them (#375): one from a plan they can't view keeps only its vote, never the plan's words. */
+function storiesFor(con: Database, me: Person, stories: Story[]): Story[] {
+  const seen = new Map<string, boolean>();
+  return stories.map(st => {
+    if (!st.plan) return st;
+    const id = st.plan.id;
+    if (!seen.has(id)) seen.set(id, needPlan(con, me, id, "view") === null);
+    return seen.get(id) ? st : { ...st, title: "A task in a plan you can't view", key: "", desc: "", plan: null };
+  });
+}
+
 /** The session as `me` sees it: before the reveal, others' votes are only whether they voted. */
-function view(s: Session, me: Person, t: number): Dict {
+function view(con: Database, s: Session, me: Person, t: number): Dict {
   // Anyone who voted this round keeps their seat while away (another tab, Open in plan), so the reveal counts them.
   const seats = [...s.people.values()].filter(p => t - p.seen <= HERE_S || s.votes.has(p.id)).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return {
@@ -122,7 +133,7 @@ function view(s: Session, me: Person, t: number): Dict {
     ends_in: s.ends === null ? null : Math.max(0, Math.round((s.ends - t) * 10) / 10),
     options: s.opts, deck: deckCards(s.opts.deck),
     auto: s.auto && s.auto.story === s.current ? { sp: s.auto.sp } : null,
-    stories: s.stories,
+    stories: storiesFor(con, me, s.stories),
     people: seats.map(p => {
       const card = s.votes.get(p.id);
       const out: Dict = { id: p.id, name: p.name, watching: p.watching, voted: card !== undefined, me: p.id === me.id };
@@ -303,11 +314,11 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
       opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" }, ends: null, auto: null };
     sessions.set(s.id, s);
     touch(s, me, t);
-    return [view(s, me, t), 201];
+    return [view(con, s, me, t), 201];
   }
   if (p.length === 3 && p[1] === "archive" && method === "GET") {
     const a = archive.find(x => x.id === p[2]);
-    return a ? [a, 200] : err(404, "Session not found");
+    return a ? [{ ...a, stories: storiesFor(con, me, a.stories) }, 200] : err(404, "Session not found");
   }
   const s = sessions.get(p[1] ?? "");
   if (!s) return err(404, "Session not found");
@@ -316,7 +327,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     touch(s, me, t);
     tick(con, user, s, t);
     if (q.get("rev") === String(s.rev)) return [{ rev: s.rev, unchanged: true }, 200];
-    return [view(s, me, t), 200];
+    return [view(con, s, me, t), 200];
   }
   if (act === "leave" && method === "POST") {
     s.people.delete(me.id);
@@ -334,9 +345,9 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   touch(s, me, t);
   // A timer that ran out reveals before anything else, so a vote after it is refused like any vote after a reveal.
   tick(con, user, s, t);
-  const changed = (): Reply => { s.rev++; tick(con, user, s, t); return [view(s, me, t), 200] };
+  const changed = (): Reply => { s.rev++; tick(con, user, s, t); return [view(con, s, me, t), 200] };
   const story = (id: unknown) => s.stories.find(x => x.id === id);
-  if (act === "join" && method === "POST") return [view(s, me, t), 200];
+  if (act === "join" && method === "POST") return [view(con, s, me, t), 200];
   if (act === "watch" && method === "POST") {
     if (typeof b.on !== "boolean") return err(400, "on must be true or false");
     s.people.get(me.id)!.watching = b.on;
@@ -400,10 +411,10 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   // Votes and moves name the story they're for, so two Skips at once skip one story, and a vote never lands on a story
   // its voter didn't see.
   if (["vote", "reveal", "revote", "skip", "save", "next", "undo"].includes(act) && b.story !== s.current) {
-    return err(409, "Someone moved on; here's the current story", { session: view(s, me, t) });
+    return err(409, "Someone moved on; here's the current story", { session: view(con, s, me, t) });
   }
   if (act === "vote") {
-    if (s.revealed) return err(409, "The cards are already revealed", { session: view(s, me, t) });
+    if (s.revealed) return err(409, "The cards are already revealed", { session: view(con, s, me, t) });
     const deck = deckCards(s.opts.deck);
     if (b.card === null) s.votes.delete(me.id);
     else if (typeof b.card === "string" && deck.includes(b.card)) {
@@ -435,9 +446,12 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (task !== undefined && task !== a.sp) {
       s.auto = null;
       s.rev++;
-      return err(409, "The task changed since; nothing undone", { session: view(s, me, t) });
+      return err(409, "The task changed since; nothing undone", { session: view(con, s, me, t) });
     }
-    if (task !== undefined && a.taskPrev !== undefined) saveToPlan(con, user, s, cur, a.taskPrev, "undo");
+    if (task !== undefined && a.taskPrev !== undefined) {
+      const bad = saveToPlan(con, user, s, cur, a.taskPrev, "undo", me);
+      if (bad) return bad;
+    }
     cur.sp = a.prev;
     s.auto = null;
     return changed();

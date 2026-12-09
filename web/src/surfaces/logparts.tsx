@@ -17,7 +17,7 @@ interface Add { label: string; run: () => void }
 /** The page: header, then the centered empty state while the log has no entry at all, else the list beside the panel.
  * pre names the ids (`${pre}-h`, `-add`, `-filt`, `-q`, `-arch-on`). */
 export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
-  pre: string; id: string; title: string; n: number; noun: string; add: Add; empty: ReactNode | null; q: string; setQ: (q: string) => void;
+  pre: string; id: string; title: string; n: number; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
   filters: ReactNode; archived: { n: number; on: boolean; set: (on: boolean) => void }; list: ReactNode; pane: ReactNode; sel: boolean;
 }) {
   const plan = useStore(s => s.plan.S.title);
@@ -27,7 +27,7 @@ export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters,
       <h2 className="log-h" id={pre + '-h'}>{title}</h2><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted">{plan}</span>
       <span className="grow"></span>
       <SearchBox />
-      <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button>
+      {add ? <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null}
     </header>
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
@@ -46,11 +46,11 @@ export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters,
 
 /** The first-run state, centered in the page both ways: an icon, what the log is for, and New. Also the panel while
  * nothing is picked, under its own id. */
-export function LogEmpty({ pre, icon, say, add, id = pre + '-empty' }: { pre: string; icon: string; say: string; add: Add; id?: string }) {
+export function LogEmpty({ pre, icon, say, add, id = pre + '-empty' }: { pre: string; icon: string; say: string; add: Add | null; id?: string }) {
   return <section className="log-empty" id={id}>
     <span className="log-empty-i"><Ico n={icon} /></span>
     <p>{say}</p>
-    <button className="btn pri" id={id === pre + '-empty' ? pre + '-add1' : id + '-add'} onClick={add.run}><Ico n="plus" />{add.label}</button>
+    {add ? <button className="btn pri" id={id === pre + '-empty' ? pre + '-add1' : id + '-add'} onClick={add.run}><Ico n="plus" />{add.label}</button> : null}
   </section>;
 }
 

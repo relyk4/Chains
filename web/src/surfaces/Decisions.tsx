@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { DST } from '../model/core';
 import type { Computed, Decision, DecStatus, Plan } from '../model/types';
 import { addDecision, archiveDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision } from '../state/decisions';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { setView } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
@@ -17,19 +17,21 @@ const longDate = (iso: string) => iso ? new Date(iso + 'T00:00:00Z').toLocaleDat
 const ADD = { label: 'New decision', run: () => addDecision() };
 
 export function Decisions() {
+  // A viewer (#375) adds nothing.
+  const add = useCanEdit() ? ADD : null;
   const { S, C } = usePlan(), selDec = useStore(s => s.v.selDec), [q, setQ] = useState(''), [only, setOnly] = useState<DecStatus | ''>(''), [arch, setArch] = useState(false);
   const all = S.decisions ?? [], d = all.find(x => x.id === selDec), nArch = all.filter(x => x.archived).length;
   const ql = q.trim().toLowerCase(), list = all.filter(x => (arch || !x.archived) && (!only || x.status === only)
     && (!ql || [x.title, x.by, x.decision, x.why, x.options, DST[x.status]].join('\n').toLowerCase().includes(ql)));
-  return <LogPage pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={ADD} sel={!!d} q={q} setQ={setQ}
-    empty={all.length ? null : <LogEmpty pre="dec" icon="scale" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={ADD} />}
+  return <LogPage pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={add} sel={!!d} q={q} setQ={setQ}
+    empty={all.length ? null : <LogEmpty pre="dec" icon="scale" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={add} />}
     filters={<Segmented className="log-seg" id="dec-fs" aria-label="Status" attr="data-st" value={only || 'all'} onPick={v => setOnly(v === 'all' ? '' : v)}
       choices={[{ v: 'all' as const, label: 'All' }, ...STS.map(s => ({ v: s, label: DST[s] }))]} />}
     archived={{ n: nArch, on: arch, set: setArch }}
     list={<LogList pre="dec" data="data-dec" sel={selDec} pick={id => setView({ selDec: id })} none={nArch === all.length ? 'Every decision is archived.' : 'No decisions match.'}
       rows={list.map(x => ({ id: x.id, name: decName(x), tone: x.status, archived: !!x.archived,
         meta: <><DecChip st={x.status} />{x.date ? <span>{longDate(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</> }))} />}
-    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogEmpty pre="dec" id="dec-nosel" icon="scale" say="Select a decision, or add a new one." add={ADD} />} />;
+    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogEmpty pre="dec" id="dec-nosel" icon="scale" say="Select a decision, or add a new one." add={add} />} />;
 }
 
 function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {

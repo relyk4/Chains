@@ -32,7 +32,10 @@ const max = (a: Level, b: Level) => (rank(a) >= rank(b) ? a : b);
 
 /** What `me` may do with the plan. */
 export function planLevel(me: Person | null, r: AccessRow): Level {
-  if (!CFG.user_header || !me || me.role === "admin") return "manage";
+  if (!CFG.user_header) return "manage";
+  // Signed in but no person row (removed mid-request): nobody to grant anything to.
+  if (!me) return "none";
+  if (me.role === "admin") return "manage";
   const grants = grantsOf(r);
   if (grants === null) return "manage";
   if (r.creator_id === me.id) return "manage";

@@ -14,6 +14,7 @@ import { moduleOn } from "./modules";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
 import { cardAct, clearVotes, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
+import { needPlan } from "./planaccess";
 import { sprintById, sprintTitle } from "./sprints";
 
 /** Seen in the last 20 seconds is here. */
@@ -73,8 +74,10 @@ const teamName = (con: Database, id: number | null) =>
   id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 const sprintName = (con: Database, id: number | null) => { const s = id === null ? null : sprintById(con, id); return s ? sprintTitle(s) : null };
 
-const taskJson = (con: Database, ref: TaskRef | null) => {
+const taskJson = (con: Database, ref: TaskRef | null, me: Person) => {
   if (!ref) return null;
+  // A plan `me` can't view (#375): only that the action became a task somewhere, nothing of the plan's.
+  if (needPlan(con, me, ref.plan, "view")) return { plan: ref.plan, plan_name: null, item: ref.item, feature: "", gone: false, status: null };
   const it = taskNow(con, ref);
   return { plan: ref.plan, plan_name: ref.plan_name, item: ref.item, feature: ref.feature, gone: !it, status: it ? txt(it.status, 20) || "todo" : null };
 };
@@ -98,12 +101,12 @@ function view(con: Database, b: Board, me: Person, t: number): Dict {
       const downs = c.downs ?? [];
       return { id: c.id, col: c.col, text: shown ? c.text : null, by_name: shown ? c.by_name : null, mine, votes: c.votes.length,
         voted: c.votes.filter(v => v === me.id).length, downs: downs.length, downed: downs.filter(v => v === me.id).length,
-        group: shown ? c.group : null, owner: shown ? c.owner : "", task: shown ? taskJson(con, c.task) : null,
+        group: shown ? c.group : null, owner: shown ? c.owner : "", task: shown ? taskJson(con, c.task, me) : null,
         // A hidden card's thread stays hidden with it: no words, no count.
         comments: shown ? commentsJson(c, me, fac) : null };
     }),
     // Carried actions done on their plan since are left out; the rest stay until the board is finished.
-    carried: b.carried.map(c => ({ ...c, task: taskJson(con, c.task) })).filter(c => c.task?.status !== "done"),
+    carried: b.carried.map(c => ({ ...c, task: taskJson(con, c.task, me) })).filter(c => c.task?.status !== "done"),
   };
 }
 

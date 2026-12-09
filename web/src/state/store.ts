@@ -279,7 +279,7 @@ async function saveNow(s: string, force: boolean) {
     const e = err as ApiError;
     // Only view state was unsaved (a tab, a collapsed row): load their version, which keeps this page's view, not the dialog.
     if (e.status === 409) { if (!edited()) setTimeout(poll); else if (!conflicted) { conflicted = true; conflict(e.body) } }
-    else if (e.status === 404) { goneId = id; setSave('Not saved: this plan no longer exists', 'err'); toast('This plan was deleted or is no longer on the server. Export it from the menu to keep your changes.') }
+    else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
     else if (!e.status || e.status >= 500) { setSave('Not saved: ' + (e.message || 'cannot reach the server') + '. Retrying…', 'err'); saveT = setTimeout(flush, 5000) }
     else setSave('Not saved: ' + e.message, 'err');
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
@@ -315,7 +315,18 @@ export async function accessChanged() {
   const id = state.cur?.id; if (!id) return;
   const list = await db.list(false), r = list.find(p => p.id === id);
   if (state.cur?.id !== id) return;
-  set({ plans: list, ...(r ? { cur: { ...state.cur, my: r.my_access, manage: r.manage_access } } : {}) });
+  set({ plans: list });
+  if (r) setAccess(r);
+}
+/** The open plan's access changed (#375). Edits waiting to save when it turns view only can't be saved: say so, and
+ * drop them from the save line so it doesn't stay at Unsaved. */
+function setAccess(r: PlanMeta) {
+  const lost = r.my_access === 'view' && state.cur?.my !== 'view' && JSON.stringify(state.plan.S) !== lastSaved;
+  set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access } });
+  if (!lost) return;
+  clearTimeout(saveT); lastSaved = JSON.stringify(state.plan.S);
+  set({ save: { text: 'View only: changes not saved', cls: 'err', tip: '' } });
+  toast('This plan is now view only for you, so your unsaved changes can\'t be saved. Export it from the menu to keep them, or ask one of its managers for edit access.');
 }
 /** Save version: take the new rev only if nothing else saved in between, or the next autosave would conflict. */
 export function versionSaved(rev: number) { if (state.cur && rev === state.cur.rev + 1) set({ cur: { ...state.cur, rev } }) }
@@ -381,7 +392,7 @@ async function pollRun() {
   const id = cur.id, r = list.find(p => p.id === id) || (arch || await db.list(true)).find(p => p.id === id);
   const still = () => state.cur?.id === id;
   // Access changed since (#375): the page follows at once, without waiting for a new rev.
-  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access } });
+  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) setAccess(r);
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;
   if (busy()) { behind = true; return }
   const p = await db.get(id);

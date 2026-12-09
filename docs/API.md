@@ -30,7 +30,12 @@ so its existence doesn't leak. Below `edit`, every write under the plan
 (save, named version, restore, reports, sync and push, a poker story or
 retro task in it; item comments need only view) gets **403** *You can only view this plan; ask one of its
 managers for edit access*; below `manage`, rename, archive, team and delete
-get **403** *Only the plan's managers can do that*. Without a sign-in there
+get **403** *Only the plan's managers can do that*. A save that changes the plan's `title` from
+someone below `manage` gets **403** *Only a manager can rename this plan*.
+A Scrum poker story or retro action task from a plan you can't view comes
+back without the plan's words (the story titled *A task in a plan you can't
+view*, `plan` null; the task's `plan_name` and `status` null), and linking
+such a plan to an objective answers *Plan {id} not found*. Without a sign-in there
 is no identity, so access control is off and every plan is open.
 
 ## Endpoints

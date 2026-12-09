@@ -76,7 +76,10 @@ describe("PlanAccessTest", () => {
         expect([method, path, c, r.error]).toEqual([method, path, 403, VIEW_ONLY]);
       }
       const [c, r] = await call(SAM, "PUT", `/api/plans/${pid}/access`, { restricted: false });
-      expect([c, r.error]).toEqual([403, "Only the plan's managers can change who has access"]);      // a viewer may read and post item comments (decision 120); someone who can't view the plan gets 404
+      expect([c, r.error]).toEqual([403, "Only the plan's managers can change who has access"]);      expect(await call(SAM, "POST", `/api/plans/${pid}/reports`, { rag: "green", data: {} })).toEqual([403, { error: VIEW_ONLY }]);
+      await as(SAM, "GET", `/api/plans/${pid}/reports`);
+      expect(await call(NIA, "GET", `/api/plans/${pid}/reports`)).toEqual([404, { error: "Plan not found" }]);
+      // a viewer may read and post item comments (decision 120); someone who can't view the plan gets 404
       const posted = await as(SAM, "POST", `/api/plans/${pid}/items/t1/comments`, { body: "Looks good" });
       expect((await as(SAM, "GET", `/api/plans/${pid}/items/t1/comments`)).comments.some((x: Json) => x.body === "Looks good")).toBe(true);
       await as(SAM, "GET", `/api/plans/${pid}/comments`);
@@ -95,6 +98,8 @@ describe("PlanAccessTest", () => {
       const p = await as(PAT, "GET", `/api/plans/${pid}`);
       expect(p.my_access).toBe("edit");
       await as(PAT, "PUT", `/api/plans/${pid}`, { data: { ...p.data, items: [] }, base_rev: p.rev });
+      const p2 = await as(PAT, "GET", `/api/plans/${pid}`);
+      expect(await call(PAT, "PUT", `/api/plans/${pid}`, { data: { ...p2.data, title: "Renamed" }, base_rev: p2.rev })).toEqual([403, { error: "Only a manager can rename this plan" }]);
       for (const [method, body] of [["PATCH", { name: "Renamed" }], ["PATCH", { archived: true }], ["DELETE", undefined]] as [string, Json][]) {
         const [c, r] = await call(PAT, method, `/api/plans/${pid}`, body);
         expect([method, c, r.error]).toEqual([method, 403, "Only the plan's managers can do that"]);
@@ -157,4 +162,59 @@ describe("PlanAccessIntegrationsTest", () => {
     // past the access check: a viewer reads the sync state (this plan has no link)
     expect((await call(SAM, "GET", `/api/plans/${pid}/sync`))[0]).toBe(400);
   });
+});
+
+describe("PlanAccessCrossPlanTest", () => {
+  const { call, as } = demoServer();
+  let pid = "", sam = 0;
+
+  inOrder({
+    async test_1_a_plan_only_mo_can_view() {
+      sam = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === SAM).id;
+      pid = (await as(MO, "POST", "/api/plans", { name: "Private", data: plan("Secret objective") })).id;
+      await as(MO, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [] });
+    },
+
+    async test_2_objectives_hide_its_item_names_and_refuse_new_links() {
+      const { pis } = await as(MO, "GET", "/api/pis");
+      const pi = pis[0].id;
+      // Mo links it (Mo can view it); Sam, on the same team, sees the link but not its names
+      const o = await as(ADA, "POST", "/api/objectives", { pi_id: pi, title: "Ship", planned_bv: 5, items: [{ plan: pid, item: "t1" }] });
+      expect(o.items[0]).toMatchObject({ plan: pid, item: "t1", name: "Task" });
+      const seen = (await as(SAM, "GET", `/api/objectives?pi=${pi}`)).objectives.find((x: Json) => x.id === o.id);
+      expect(seen.items).toEqual([{ plan: pid, item: "t1", plan_name: null, name: null, type: null }]);
+      // Pat, the PM, can't link a plan Pat can't view: it reads as not found
+      expect(await call(PAT, "POST", "/api/objectives", { pi_id: pi, title: "X", planned_bv: 5, items: [{ plan: pid, item: "t1" }] }))
+        .toEqual([400, { error: `Plan ${pid} not found` }]);
+    },
+
+    async test_3_retro_tasks_from_it_are_blank_to_others_and_cant_be_made_by_them() {
+      const rid = (await as(MO, "POST", "/api/retros", { name: "Retro" })).id;
+      const card = async () => {
+        const b = await as(MO, "POST", `/api/retros/${rid}/cards`, { col: "actions", text: "Write a runbook" });
+        return b.cards[b.cards.length - 1].id;
+      };
+      const c1 = await card(), c2 = await card();
+      for (const who of [MO, SAM]) await as(who, "POST", `/api/retros/${rid}/join`);
+      const board = await as(MO, "GET", `/api/retros/${rid}`);
+      if (board.hidden && !board.revealed) await as(MO, "POST", `/api/retros/${rid}/reveal`);
+      await as(MO, "POST", `/api/retros/${rid}/cards/${c1}/task`, { plan: pid, feature: "f1" });
+      const mine = (await as(MO, "GET", `/api/retros/${rid}`)).cards.find((c: Json) => c.id === c1).task;
+      expect([mine.plan_name, mine.status]).toEqual(["Private", "todo"]);
+      const theirs = (await as(SAM, "GET", `/api/retros/${rid}`)).cards.find((c: Json) => c.id === c1).task;
+      expect([theirs.plan_name, theirs.status, theirs.feature]).toEqual([null, null, ""]);
+      expect(await call(SAM, "POST", `/api/retros/${rid}/cards/${c2}/task`, { plan: pid, feature: "f1" })).toEqual([404, { error: "Plan not found" }]);
+    },
+
+    async test_4_poker_stories_from_it_are_blank_to_others() {
+      const sid = (await as(MO, "POST", "/api/poker", { name: "Refine" })).id;
+      await as(MO, "POST", `/api/poker/${sid}/stories`, { stories: [{ plan: pid, item: "t1" }] });
+      const st = (await as(SAM, "POST", `/api/poker/${sid}/join`)).stories[0];
+      expect([st.title, st.key, st.desc, st.plan]).toEqual(["A task in a plan you can't view", "", "", null]);
+      expect((await as(MO, "GET", `/api/poker/${sid}`)).stories[0].plan.name).toBe("Private");
+      // a viewer of the plan sees it, and Undo/Save of points need edit
+      await as(MO, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [{ person: sam, level: "view" }] });
+      expect((await as(SAM, "GET", `/api/poker/${sid}`)).stories[0].plan.name).toBe("Private");
+    },
+  }, test);
 });
