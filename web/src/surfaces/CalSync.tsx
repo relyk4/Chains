@@ -38,12 +38,13 @@ export function CalSyncDialog({ onClose }: { onClose: () => void }) {
     if (typed) await sync(); else setSay('Saved.');
   });
   const remove = () => void run(async () => { show(await putCalSync({ clear_url: true })); setSay('Removed. What it brought in is gone too.') });
-  const off = st && !st.hosts.length;
+  const off = st && (!st.enabled || !st.hosts.length);
   return <DialogShell open onClose={onClose} className="feed-dlg" id="cs-dlg" labelledBy="cs-h" dismiss="form" dirty={dirty}>
     <h2 id="cs-h">Sync your calendar</h2>
     <p>Bring time off from your own calendar into this one. Paste its <b>secret address in iCal format</b>: in Google Calendar, <b>Settings</b> &gt; your calendar &gt; <b>Integrate calendar</b>; in Outlook, <b>Settings</b> &gt; <b>Shared calendars</b> &gt; <b>Publish a calendar</b>, the ICS link.</p>
-    {!st && !err ? <p className="hint">Loading…</p> : null}
-    {off ? <p className="hint" id="cs-off">The server's admin hasn't allowed any calendar hosts yet, so calendar sync is off. They can add them in Settings &gt; Modules &amp; Integrations.</p> : null}
+    {off ? <p className="hint" id="cs-off">{st.hosts.length
+      ? `The server's admin has turned calendar sync off, so nothing is fetched.${st.has_url ? ' Your address and filters are kept for when it is back on.' : ''}`
+      : "The server's admin hasn't allowed any calendar hosts yet, so calendar sync is off. They can add them in Settings > Modules & Integrations."}</p> : null}
     {st && !off ? <>
       <label className="field">Secret address<input id="cs-url" ref={url} type="url" autoComplete="off" spellCheck={false} onInput={() => setDirty(true)}
         placeholder={st.has_url ? `Saved: ${st.url}` : 'https://calendar.google.com/calendar/ical/…/basic.ics'} /></label>
