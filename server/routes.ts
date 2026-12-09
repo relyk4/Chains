@@ -193,7 +193,11 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     if (fl) return fl;
     if (restIs("versions") && method === "GET") {
       const lim = listArgs(q, "limit", 200, 2000);
-      return [con.query("SELECT id,rev,ts,user,note,nchanges FROM versions WHERE plan_id=? ORDER BY id DESC LIMIT ?").all(pid, lim), 200];
+      // before_ts (#378): only versions saved before that moment (epoch seconds), newest first.
+      const bt = q.get("before_ts") || null;
+      if (bt !== null && !Number.isFinite(Number(bt))) return err(400, "before_ts must be a number");
+      return [con.query(`SELECT id,rev,ts,user,note,nchanges FROM versions WHERE plan_id=?${bt === null ? "" : " AND ts<?"} ORDER BY id DESC LIMIT ?`)
+        .all(...(bt === null ? [pid, lim] : [pid, Number(bt), lim])), 200];
     }
     if (restIs("versions") && method === "POST") {
       // Snapshotting the stored copy is only right if the client is looking at it.

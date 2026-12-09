@@ -51,7 +51,7 @@ export function exportTeamData(con: Database): Dict | null {
     pto_people: all("SELECT p.login, x.joined FROM pto_people x JOIN people p ON p.id=x.person_id ORDER BY p.id"),
     pto_ledger: all("SELECT p.login, l.day, l.kind, l.hours, l.note FROM pto_ledger l JOIN people p ON p.id=l.person_id ORDER BY p.id, l.day, l.id"),
     // pi (#227): the PI's name; an older reader ignores it, an older file has none.
-    sprints: all('SELECT t.name team, s.name, s.label, s.start, s."end", s.ext_id, s.board_id, p.name pi FROM sprints s JOIN teams t ON t.id=s.team_id LEFT JOIN pis p ON p.id=s.pi_id ORDER BY s.team_id, s.start'),
+    sprints: all('SELECT t.name team, s.name, s.label, s.goal, s.start, s."end", s.ext_id, s.board_id, p.name pi FROM sprints s JOIN teams t ON t.id=s.team_id LEFT JOIN pis p ON p.id=s.pi_id ORDER BY s.team_id, s.start'),
     pis: all(`SELECT t.name team, p.name, p.ext_id, s.start ip_start FROM pis p JOIN teams t ON t.id=p.team_id
       LEFT JOIN sprints s ON s.id=p.ip_sprint_id AND s.pi_id=p.id ORDER BY p.team_id, p.id`),
     capacity: all(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days
@@ -290,16 +290,17 @@ function restoreSprints(ctx: Restore): void {
     const team = teamId(s.team), start = day(s.start), end = day(s.end), name = text(s.name, 80);
     // A file from before labels (#359) has none: an existing sprint keeps its own.
     const hasLabel = Object.hasOwn(s, "label"), label = text(s.label, 60);
+    const hasGoal = Object.hasOwn(s, "goal"), goal = text(s.goal, 200);
     if (team === null || !start || !end || end < start || !name) { ctx.skip(); continue }
     const id = sprintId(team, start, end);
     if (id !== null) {
-      const was = sprintById(con, id)!, lb = hasLabel ? label : was.label;
-      if (con.query("UPDATE sprints SET name=?, label=?, ext_id=?, board_id=?, updated=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR label IS NOT ? OR ext_id IS NOT ? OR board_id IS NOT ?)")
-        .run(name, lb, opt(s.ext_id), opt(s.board_id), ts, id, name, lb, opt(s.ext_id), opt(s.board_id)).changes) bump("sprints", false);
+      const was = sprintById(con, id)!, lb = hasLabel ? label : was.label, gl = hasGoal ? goal : was.goal;
+      if (con.query("UPDATE sprints SET name=?, label=?, goal=?, ext_id=?, board_id=?, updated=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR label IS NOT ? OR goal IS NOT ? OR ext_id IS NOT ? OR board_id IS NOT ?)")
+        .run(name, lb, gl, opt(s.ext_id), opt(s.board_id), ts, id, name, lb, gl, opt(s.ext_id), opt(s.board_id)).changes) bump("sprints", false);
       continue;
     }
     if (con.query('SELECT 1 FROM sprints WHERE team_id=? AND start<=? AND "end">=?').get(team, end, start)) { ctx.skip(); continue }
-    con.query('INSERT INTO sprints(team_id, name, label, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(team, name, label, start, end, opt(s.ext_id), opt(s.board_id), ts, ts);
+    con.query('INSERT INTO sprints(team_id, name, label, goal, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(team, name, label, goal, start, end, opt(s.ext_id), opt(s.board_id), ts, ts);
     bump("sprints", true);
   }
 }
