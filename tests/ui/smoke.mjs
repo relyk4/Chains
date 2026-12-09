@@ -1086,11 +1086,11 @@ try {
     inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
     ok(!cell('1.1.3', 'name').textContent.includes('Changed') && !$('#gridv td.editing'), 'Esc leaves a cell editor without saving');
     {const st = cell('1.1.3', 'status'); st.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
-      ok(st.querySelector('.sel') && opts().join() === 'todo,doing,done,blocked', 'a Grid status cell opens its list of statuses at once');
+      ok(st.querySelector('.sel') && opts().join() === 'todo,doing,blocked,done', 'a Grid status cell opens its list of the plan\'s statuses at once');
       $$('.sel-m [role=option]').find(o => o.dataset.v === 'blocked').click(); await settle();
       ok(cell('1.1.3', 'status').textContent.includes('Blocked') && !$('#gridv td.editing') && !$('.sel-m') && d.activeElement?.closest('#gridv'), 'clicking a status in the list saves it, closes the cell editor and keeps focus in the Grid');
       const s2 = cell('1.1.3', 'status'); s2.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
-      key('ArrowUp'); await settle(); key('Enter'); await settle();
+      key('ArrowDown'); await settle(); key('Enter'); await settle();
       ok(!$('.sel-m') && cell('1.1.3', 'status').textContent.includes('Done') && $('#gridv td.gsel')?.dataset.k === 'status' && $('#gridv td.gsel') !== cell('1.1.3', 'status'), 'Enter in a Grid status list picks and moves down a row');
       cell('1.1.3', 'status').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       key('Tab'); await settle();
