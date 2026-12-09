@@ -673,3 +673,9 @@ button.plan-cb:hover{background:var(--hover)}
   .pio-t td.pio-none{display:none}
   .pio-in{width:calc(var(--obj-in) - var(--s5));text-align:left}
 }
+/* Key results (#407): their progress under an objective's title, and the list in its details. */
+.pio-kr{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.pio-kri{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
+.pio-kri .pio-krn{flex:1;min-width:0}
+.pio-kri input.pio-krn{height:var(--ctl-sm)}
+.pio-krs .btn{margin-top:var(--s2)}

@@ -520,8 +520,11 @@ try {
     ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open objectives opens its own page, marked in the sidebar');
     B.$('#pio-add').click(); await settle();
     B.typeTo(B.$('#pio-title'), 'Ship search'); B.commit(B.$('#pio-planned'), '8'); await settle();
+    B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
+    B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
+    ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch, 'the PM adds a committed objective with its planned BV');
     ok(B.$('#pio-pi').textContent.includes((await api(PAT, 'GET', 'pis')).pis[0].name) && B.$('#pio-pred b').textContent === '–' && B.$('#pio-vote #pio-vinfo-btn'),
