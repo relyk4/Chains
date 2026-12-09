@@ -1,17 +1,19 @@
 // The PI and sprint names an item can pick (#336): the open plan's team's, from the Calendar, when the module is on and
 // the plan has a team. null otherwise, and the fields are free text. Items store the name (decision 110), so a plan
 // moved to another server or team keeps what it says.
+import { today } from '../../../shared/dates';
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { sprints, sprintTitle } from './sprints';
 import { store, toast } from './store';
 import { moduleOn, people } from './team';
 
-/** The team's PI and sprint names, in date order; titles: a sprint's name with its label (#359), shown in pickers. */
-export interface CalNames { team: number; pis: string[]; sprints: string[]; titles: Record<string, string> }
+/** The team's PI and sprint names, in date order; titles: a sprint's name with its label (#359), shown in pickers; now:
+ * the sprint running today, which the Board opens on (#374), null between sprints. */
+export interface CalNames { team: number; pis: string[]; sprints: string[]; titles: Record<string, string>; now: string | null }
 export const calNames = cell<CalNames | null>(null);
 
-interface List { sprints: { name: string; label: string | null; start: string }[]; pis: { name: string; start: string | null }[] }
+interface List { sprints: { name: string; label: string | null; start: string; end: string }[]; pis: { name: string; start: string | null }[] }
 const byStart = <T extends { start: string | null }>(a: T, b: T) => (a.start ?? '\uffff').localeCompare(b.start ?? '\uffff');
 
 const teamNow = () => { const s = store.get(); return moduleOn(people.get(), 'calendar') ? s.plans.find(p => p.id === s.cur?.id)?.team ?? null : null };
@@ -24,7 +26,8 @@ async function load(team: number | null) {
   if (team === null) return;
   try {
     const l = await api<List>('GET', '/api/sprints?team=' + team);
-    if (n === asked) calNames.set({ team, pis: [...l.pis].sort(byStart).map(p => p.name), sprints: [...l.sprints].sort(byStart).map(s => s.name), titles: Object.fromEntries(l.sprints.map(s => [s.name, sprintTitle(s)])) });
+    const day = today();
+    if (n === asked) calNames.set({ team, pis: [...l.pis].sort(byStart).map(p => p.name), sprints: [...l.sprints].sort(byStart).map(s => s.name), titles: Object.fromEntries(l.sprints.map(s => [s.name, sprintTitle(s)])), now: l.sprints.find(s => s.start <= day && day <= s.end)?.name ?? null });
   } catch (e) {
     if (n !== asked) return;
     // Not allowed to see that team's Calendar: the fields stay free text, as without a team. Anything else says so

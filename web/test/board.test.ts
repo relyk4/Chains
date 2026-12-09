@@ -1,0 +1,74 @@
+// The Board view (#374): which tasks it shows, their columns and swimlanes, and its stored settings (model/board.ts).
+import { describe, expect, test } from 'bun:test';
+import { ALL, boardLanes, boardTasks, colCounts, NO_SPRINT, normBoard, sprintNames, stepCol } from '../src/model/board';
+import { recalc } from '../src/model/compute';
+import { norm } from '../src/model/core';
+import type { ViewCtx } from '../src/model/types';
+
+const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'board', relHide: null, relPage: null };
+const it = (id: string, type: string, parent: string | null, o: Record<string, unknown> = {}) => ({ id, type, parent, name: id, ...o });
+const S = norm({ items: [
+  it('o1', 'obj', null, { name: 'Ingest' }), it('f1', 'feat', 'o1', { name: 'Load' }), it('f2', 'feat', 'o1', { name: 'Check' }),
+  it('a', 'task', 'f1', { owner: 'Zoe', sprint: 'S2', status: 'doing' }),
+  it('b', 'task', 'f1', { owner: 'Al', sprint: 'S1' }),
+  it('c', 'task', 'f2', { sprint: 'S2', status: 'blocked' }),
+  it('d', 'task', 'f2', { owner: 'Al', status: 'done' }),
+  it('m', 'ms', null),
+] })!;
+const C = recalc(S, V).C;
+const ids = (xs: { id: string }[]) => xs.map(x => x.id);
+
+describe('boardTasks', () => {
+  test('tasks only, in plan order; a sprint, or the tasks without one', () => {
+    expect(ids(boardTasks(C, ALL))).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids(boardTasks(C, 'S2'))).toEqual(['a', 'c']);
+    expect(ids(boardTasks(C, NO_SPRINT))).toEqual(['d']);
+  });
+  test('the plan\'s filter applies', () => {
+    const F = recalc(S, { ...V, flt: { hide: ['done', 'blocked'], compact: true } }).C;
+    expect(ids(boardTasks(F, ALL))).toEqual(['a', 'b']);
+  });
+});
+
+describe('sprintNames', () => {
+  test('the Calendar\'s in its order, then names only tasks carry', () => {
+    expect(sprintNames(C, null)).toEqual(['S2', 'S1']);
+    expect(sprintNames(C, ['S0', 'S1'])).toEqual(['S0', 'S1', 'S2']);
+  });
+});
+
+describe('boardLanes', () => {
+  const ts = boardTasks(C, ALL);
+  test('no lanes: one, split by stored status', () => {
+    const [l, ...more] = boardLanes(C, ts, 'none');
+    expect(more).toEqual([]);
+    expect({ todo: ids(l!.cells.todo), doing: ids(l!.cells.doing), blocked: ids(l!.cells.blocked), done: ids(l!.cells.done) }).toEqual({ todo: ['b'], doing: ['a'], blocked: ['c'], done: ['d'] });
+  });
+  test('owners A to Z, no owner last', () => {
+    const ls = boardLanes(C, ts, 'owner');
+    expect(ls.map(l => [l.name, l.n])).toEqual([['Al', 2], ['Zoe', 1], ['No owner', 1]]);
+  });
+  test('features in plan order, named with their ID; objectives the same', () => {
+    expect(boardLanes(C, ts, 'feat').map(l => [l.id, l.name, l.n])).toEqual([['g:f1', `${C.lbl.f1} Load`, 2], ['g:f2', `${C.lbl.f2} Check`, 2]]);
+    expect(boardLanes(C, ts, 'obj').map(l => [l.id, l.n])).toEqual([['g:o1', 4]]);
+  });
+  test('column counts add up every lane', () => {
+    expect(colCounts(boardLanes(C, ts, 'owner'))).toEqual({ todo: 1, doing: 1, blocked: 1, done: 1 });
+  });
+});
+
+describe('normBoard', () => {
+  test('keeps known lanes and whole WIP limits above 0, capped; drops the rest', () => {
+    expect(normBoard({ lanes: 'owner', wip: { doing: 3.7, done: 0, todo: 5000, nope: 2 } })).toEqual({ lanes: 'owner', wip: { doing: 3, todo: 999 } });
+    expect(normBoard({ lanes: 'none', wip: { doing: -1 } })).toBeNull();
+    expect(normBoard('x')).toBeNull();
+  });
+  test('an old plan has none, and a saved one survives norm()', () => {
+    expect(S.board).toBeUndefined();
+    expect(norm({ items: [], board: { lanes: 'feat', wip: { doing: 2 } } })!.board).toEqual({ lanes: 'feat', wip: { doing: 2 } });
+  });
+});
+
+test('stepCol stops at either end', () => {
+  expect([stepCol('todo', -1), stepCol('todo', 1), stepCol('done', 1)]).toEqual([null, 'doing', null]);
+});
