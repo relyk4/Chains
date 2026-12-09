@@ -97,6 +97,8 @@
  /* Objectives table (#370): a BV column, the status column, the items column, the inline actual BV field, the table's least width. */
  /* Team dashboards (#410): the least width of a pinned chart's card, and of the Pin a chart menu. */
  --dash-card:420px;--dash-pop:260px;
+ /* The Story map (#406): the release label column and the least width of a feature column. */
+ --sm-rh:140px;--sm-col:180px;
  --obj-bv:120px;--obj-st:112px;--obj-it:64px;--obj-in:48px;--obj-min:560px;
  /* The Portfolio (#379): its name column, a row, a bar, a release marker, the chart's least width. */
  --pf-name:340px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:720px;
