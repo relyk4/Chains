@@ -61,7 +61,7 @@ function roundJson(con: Database, r: Round, me: Person): Dict {
   const mine = con.query("SELECT scores FROM pulse_answers WHERE round_id=? AND person_id=?").get(r.id, me.id) as { scores: string } | null;
   const res = results(con, r), by = con.query("SELECT login, name, proxy_name FROM people WHERE id=?").get(r.created_by) as { login: string; name: string | null; proxy_name: string | null } | null;
   return { id: r.id, name: r.name, sprint_id: r.sprint_id, sprint: sprintName(con, r.sprint_id), created: r.created, closed: r.closed, by_name: by ? display(by) : "",
-    questions: loads(r.questions) as string[], answers: res.answers, mine: mine ? loads(mine.scores) as number[] : null,
+    questions: loads(r.questions), answers: res.answers, mine: mine ? loads(mine.scores) : null,
     // Averages only once closed: while open, the first few answers would give people away.
     scores: r.closed === null ? null : res.scores, can_close: r.created_by === me.id || can(me, "team", { team_id: r.team_id }) };
 }
@@ -163,12 +163,12 @@ export function exportPulse(con: Database): Dict {
   const answers = con.query("SELECT person_id, scores, at FROM pulse_answers WHERE round_id=?");
   return {
     questions: (con.query("SELECT t.name team, q.data FROM pulse_questions q JOIN teams t ON t.id=q.team_id ORDER BY t.name").all() as { team: string; data: string }[])
-      .map(x => ({ team: x.team, questions: loads(x.data) as unknown })),
+      .map(x => ({ team: x.team, questions: loads(x.data) })),
     rounds: (con.query(`SELECT r.*, t.name team, s.start s_start, s."end" s_end FROM pulse_rounds r JOIN teams t ON t.id=r.team_id
       LEFT JOIN sprints s ON s.id=r.sprint_id ORDER BY r.created`).all() as (Round & { team: string; s_start: string | null; s_end: string | null })[]).map(r => ({
       id: r.id, team: r.team, sprint: r.s_start ? { start: r.s_start, end: r.s_end } : null, name: r.name, created: r.created, created_by: login.get(r.created_by) ?? null,
-      closed: r.closed, questions: loads(r.questions) as unknown,
-      answers: (answers.all(r.id) as { person_id: number; scores: string; at: number }[]).map(a => ({ person: login.get(a.person_id) ?? null, scores: loads(a.scores) as unknown, at: a.at })) })),
+      closed: r.closed, questions: loads(r.questions),
+      answers: (answers.all(r.id) as { person_id: number; scores: string; at: number }[]).map(a => ({ person: login.get(a.person_id) ?? null, scores: loads(a.scores), at: a.at })) })),
   };
 }
 
