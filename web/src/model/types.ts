@@ -3,7 +3,7 @@ import type { BoardCfg } from './board';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
-export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board';
+export type View = 'map' | 'grid' | 'gantt' | 'rel' | 'board' | 'backlog';
 
 /** A link's hand-moved route, per piece, in pixels at 100% zoom (normNudge). */
 export interface Nudge { x?: number; a?: number; b?: number; y?: number; s?: number; e?: number }
