@@ -35,6 +35,14 @@ describe("DashboardTest", () => {
       expect((await as(PAT, "GET", "/api/dashboard")).pins.map((p: Json) => p.kind)).toEqual(["velocity", "burndown"]);
       await as(PAT, "PUT", "/api/dashboard", { pins: [mine[1]] });
       expect((await as(ADA, "GET", `/api/dashboard?team=${team}`)).pins.map((p: Json) => [p.id === mine[1].id, p.kind])).toEqual([[true, "burndown"], [false, "flow"]]);
+      // nothing of the hidden pin reaches Pat: not its plan nor a count
+      const pat = await as(PAT, "GET", "/api/dashboard");
+      expect([pat.pins.length, JSON.stringify(pat).includes(hid)]).toEqual([1, false]);
+      // once its plan is deleted, the next save drops it
+      await as(ADA, "PATCH", `/api/plans/${hid}`, { archived: true });
+      await as(ADA, "DELETE", `/api/plans/${hid}`);
+      await as(PAT, "PUT", "/api/dashboard", { pins: [mine[1]] });
+      expect((await as(ADA, "GET", `/api/dashboard?team=${team}`)).pins.map((p: Json) => p.kind)).toEqual(["burndown"]);
     },
   }, test);
 });

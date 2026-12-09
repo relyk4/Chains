@@ -2,7 +2,7 @@
 // velocity, and a plan's sprint burndown, cumulative flow or progress. Only the pins are stored; every chart is computed
 // by the page from the plan or team data, as where it was pinned from. Whoever sees the team reads it; its PM or an
 // admin changes it. A pin of a plan someone can't view (#375) is left out of what they get, neither named nor counted,
-// and kept when they save.
+// and kept when they save while the plan exists. Edits are last write wins: a save replaces the whole list.
 import type { Database } from "bun:sqlite";
 import { can, canSee, type Person } from "./access";
 import { isDict, loads, now, type Dict } from "./compat";
@@ -55,7 +55,8 @@ function save(con: Database, me: Person, team: { id: number; name: string }, b: 
     out.push({ id, kind, plan });
   }
   // Pins of plans this person can't view stay, after theirs: someone else pinned them.
-  const kept = pinsOf(con, team.id).filter(p => p.plan && seen(con, me, p.plan) === null && !ids.has(p.id));
+  // Only while the plan still exists and this person is refused it: a deleted plan's pin goes.
+  const kept = pinsOf(con, team.id).filter(p => p.plan && !ids.has(p.id) && con.query("SELECT 1 FROM plans WHERE id=?").get(p.plan) && needPlan(con, me, p.plan, "view"));
   if (out.length + kept.length > MAX_PINS) return err(400, `pins must be a list of at most ${MAX_PINS} {kind, plan}`);
   con.query("INSERT INTO dashboards(team_id, pins, updated, updated_by) VALUES(?,?,?,?) ON CONFLICT(team_id) DO UPDATE SET pins=excluded.pins, updated=excluded.updated, updated_by=excluded.updated_by")
     .run(team.id, JSON.stringify([...out, ...kept]), now(), me.id);

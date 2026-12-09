@@ -43,7 +43,7 @@ export function DashboardButton({ on }: { on: boolean }) {
 }
 
 export function Dashboard() {
-  const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? p?.teams[0]?.id ?? null;
+  const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null;
   const [got, setGot] = useState<{ team: number; b: Board } | null>(null);
   useEffect(() => {
     if (tid === null) return;
@@ -57,7 +57,8 @@ export function Dashboard() {
     api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins: pins.map(x => ({ id: x.id, kind: x.kind, plan: x.plan })) })
       .then(n => { if (store.get().v.tool === 'dashboard') setGot(g => (g?.team === n.team_id ? { team: n.team_id, b: n } : g)) }, (e: Error) => toast('Couldn\'t change the dashboard: ' + e.message));
   };
-  const teams = p?.teams ?? [];
+  // Only the teams this person sees (the server's canSee): all for an admin, else their own.
+  const teams = (p?.teams ?? []).filter(t => p?.me.role === 'admin' || t.id === p?.me.team_id);
   return <main className="main dash" id="dash">
     <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="chart" />Dashboard</h2><span className="grow"></span><SearchBox /></header>
     <div className="content dash-page">
