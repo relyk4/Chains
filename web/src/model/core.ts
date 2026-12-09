@@ -11,7 +11,7 @@ import { MAX_SP } from '../../../shared/plan';
 import { normBoard } from './board';
 import { normScore } from './score';
 import { normLabels } from './labels';
-import { normRules } from './rules';
+, import { normRules } from './rules';
 import { okHrs, roundHrs, TIME_KEYS } from './time';
 const isObj = (v: unknown): v is object => !!v && typeof v === 'object';
 
