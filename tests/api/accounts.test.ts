@@ -93,6 +93,11 @@ describe("AccountsTest", () => {
     const [, off] = await call(srv.port, "DELETE", `/api/people/${me.person.id}/password`, {}, admin);
     expect(off.has_password).toBe(false);
     expect((await call(srv.port, "POST", "/api/auth/login", { login: "ana@agency.mil", password: "temporary2" }))[0]).toBe(401);
+    // admins see these in the audit log, never the password itself
+    const au = (await call(srv.port, "GET", "/api/audit", undefined, admin))[1].entries.map((e: Json) => [e.action, e.after]);
+    expect(au.slice(0, 2)).toEqual([["password", "Password sign-in off"], ["password", "Temporary password set"]]);
+    expect(au.some(([a]: string[]) => a === "person_add") && au.some(([a]: string[]) => a === "setup")).toBe(true);
+    expect(JSON.stringify(au)).not.toContain("temporary2");
     const [, , mine] = await call(srv.port, "POST", "/api/auth/login", { login: "root@agency.mil", password: "correct horse" });
     const [oc, , cleared] = await call(srv.port, "POST", "/api/auth/logout", {}, mine);
     expect([oc, cleared]).toEqual([200, "planner_session="]);

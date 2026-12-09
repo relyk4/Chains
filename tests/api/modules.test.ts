@@ -11,6 +11,9 @@ const OBJ = { id: "objectives", name: "Objectives", description: expect.any(Stri
 const DEC = { id: "decisions", name: "Decision log", description: expect.any(String), options: [], on: true, locked: false };
 const RAID = { id: "raid", name: "Risks & issues", description: expect.any(String), options: [], on: true, locked: false };
 const REP = { id: "reports", name: "Status report", description: expect.any(String), options: [], on: true, locked: false };
+const STAND = { id: "standup", name: "Standup", description: expect.any(String), options: [], on: true, locked: false };
+const HEALTH = { id: "health", name: "Health check", description: expect.any(String), options: [], on: false, locked: false };
+const IDEAS = { id: "ideas", name: "Ideas", description: expect.any(String), options: [], on: true, locked: false };
 
 describe("ModulesTest", () => {
   const { call, as, seq } = demoServer();
@@ -18,8 +21,8 @@ describe("ModulesTest", () => {
 
   inOrder({
     async test_1_on_by_default_for_everyone() {
-      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP]);
-      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP]);
+      expect((await as(MO, "GET", "/api/me")).modules).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
+      expect(await as(MO, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
       ooo = await as(MO, "POST", "/api/ooo", { start: "2030-02-04", end: "2030-02-08", note: "Trip" });
     },
 
@@ -57,6 +60,23 @@ describe("ModulesTest", () => {
       const log = (await as(ADA, "GET", "/api/team/history?limit=2")).map((c: Json) => [c.kind, c.summary]);
       expect(log).toEqual([["module", "Ada Admin turned on the Calendar"], ["module", "Ada Admin turned off the Calendar"]]);
     },
+
+    async test_5_the_admin_audit_log_lists_settings_and_access_changes_for_admins_only() {
+      const pid = (await as(ADA, "POST", "/api/plans", { name: "Audited" })).id;
+      await as(ADA, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [] });
+      const a = await as(ADA, "GET", "/api/audit?limit=3");
+      expect(a.entries.map((e: Json) => [e.who, e.action, e.target, e.before, e.after, e.plan?.id ?? null])).toEqual([
+        ["Ada Admin", "plan_access", "Audited", "Open to everyone", "Restricted to 0 grants", pid],
+        ["Ada Admin", "module", "Calendar", "Off", "On", null],
+        ["Ada Admin", "module", "Calendar", "On", "Off", null]]);
+      expect([a.total, a.offset, a.limit]).toEqual([3, 0, 3]);
+      expect((await as(ADA, "GET", "/api/audit?action=module")).total).toBe(2);
+      for (const who of [PAT, MO]) expect(await call(who, "GET", "/api/audit")).toEqual([403, { error: "Only an admin can see the audit log" }]);
+      await as(ADA, "PATCH", "/api/teams/settings", { inactive_days: 30 });
+      const l = (await as(ADA, "GET", "/api/audit?action=list_settings")).entries[0];
+      expect([l.who, l.target, l.before, l.after]).toEqual(["Ada Admin", "Who People & teams lists", "Hide inactive after never; everyone", "Hide inactive after 30 days; everyone"]);
+      await as(ADA, "PATCH", "/api/teams/settings", { inactive_days: 0 });
+    },
   }, test);
 
   test("modules_off_locks_a_module_off", async () => {
@@ -64,7 +84,7 @@ describe("ModulesTest", () => {
     const srv = await startServer(tmp, ["--demo-users"], { PLANNER_MODULES_OFF: "Calendar" });
     try {
       const h = { "X-Demo-User": ADA };
-      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID, REP]);
+      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: true }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: false }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect((await request(srv.port, "GET", "/api/ooo", undefined, h))[0]).toBe(404);

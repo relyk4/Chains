@@ -39,7 +39,7 @@ function hi(s: string | undefined, ws: string[]): ReactNode {
 /** The filters the box can add, as chips; a chip already in the query shows with × to take it out. */
 const CHIPS: [string, string, RegExp][] = [
   ['type:', 'Type', /(^|\s)type:("[^"]*"?|\S*)/i], ['status:', 'Status', /(^|\s)status:("[^"]*"?|\S*)/i], ['owner:', 'Owner', /(^|\s)owner:("[^"]*"?|\S*)/i],
-  ['release:', 'Release', /(^|\s)release:("[^"]*"?|\S*)/i], ['plan:', 'Plan', /(^|\s)plan:("[^"]*"?|\S*)/i], ['late', 'Late', /(^|\s)late(?=\s|$)/i], ['at-risk', 'At risk', /(^|\s)at-?risk(?=\s|$)/i],
+  ['release:', 'Release', /(^|\s)release:("[^"]*"?|\S*)/i], ['plan:', 'Plan', /(^|\s)plan:("[^"]*"?|\S*)/i], ['label:', 'Label', /(^|\s)label:("[^"]*"?|\S*)/i], ['late', 'Late', /(^|\s)late(?=\s|$)/i], ['at-risk', 'At risk', /(^|\s)at-?risk(?=\s|$)/i],
 ];
 function Chips({ q, setQ }: { q: string; setQ: (s: string) => void }) {
   return <div className="qf-chips" role="group" aria-label="Filters" onMouseDown={e => e.preventDefault()}>{CHIPS.map(([add, label, re]) => {
@@ -103,7 +103,7 @@ export function QuickFind() {
     // A pick moves focus to the editor; only a plain close goes back to where it was.
     onOpenAutoFocus={e => { findFrom = document.activeElement as HTMLElement | null; back.onOpenAutoFocus(e) }} onCloseAutoFocus={back.onCloseAutoFocus}>
     <input id="qf-q" ref={qref} className="qf-q" type="text" role="combobox" aria-expanded="true" aria-controls="qf-list" aria-autocomplete="list" autoComplete="off" spellCheck={false}
-      aria-label="Search items, releases, plans, people and sprints, or run an action. Filters: type:, status:, owner:, release:, plan:, late, at-risk" placeholder="Search, or type a filter like owner:"
+      aria-label="Search items, releases, plans, people and sprints, or run an action. Filters: type:, status:, owner:, release:, plan:, label:, late, at-risk" placeholder="Search, or type a filter like owner:"
       aria-activedescendant={flat.length ? 'qf-o' + sel : undefined} value={q} onChange={e => { setQRaw(e.target.value); setAt(0) }} />
     <Chips q={q} setQ={setQ} />
     <div id="qf-list" className="qf-list" role="listbox" aria-label="Results" onMouseDown={e => e.preventDefault()}>

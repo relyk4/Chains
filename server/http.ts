@@ -13,6 +13,7 @@ import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, stri
 import { feedFor } from "./feed";
 import { route, type Reply } from "./routes";
 import { blocked, refreshCsp } from "./security";
+import { disposition, FileBody } from "./attachments";
 import { contentType, type StaticFiles } from "./static";
 
 const SERVER = "Relyk-Chains/" + VERSION;
@@ -163,7 +164,7 @@ function target(url: string): string {
 }
 
 export function makeHandler(files: StaticFiles) {
-  /** Replies the log skips: Scrum poker and Retrospectives polls with nothing new. */
+  /** Replies the log skips: Scrum poker, Retrospectives, Standup, Health check and Ideas polls with nothing new. */
   const quiet = new WeakSet<Response>();
 
   return async function handle(req: Request, server: Server<unknown>): Promise<Response> {
@@ -268,9 +269,15 @@ export function makeHandler(files: StaticFiles) {
         res = [{ error: "Server error" }, 500];
       }
     }
+    // An attachment (#417) goes out as a download only: never shown inline, never sniffed into a page.
+    if (res[0] instanceof FileBody) {
+      const out = sendBytes(200, res[0].data, "application/octet-stream", "private, no-store", clientClose);
+      out.headers.set("Content-Disposition", disposition(res[0].name));
+      return out;
+    }
     const out = sendJson(res[0], res[1]);
     if (setCookie) out.headers.append("Set-Cookie", setCookie);
-    if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
+    if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros" || parts[1] === "standups" || parts[1] === "pulse" || parts[1] === "ideas") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
     return out;
   }
 }

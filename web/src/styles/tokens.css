@@ -93,9 +93,17 @@
     PI dialog's sprint list, and the PI's title row: dark in both themes, as in the mockup. */
  --plan-tally:148px;--plan-tally-sm:104px;--plan-list:240px;
  --plan-head:light-dark(var(--slate-12),var(--slate-6));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
- --cap-num:136px;--cap-min:720px;--cap-flag:300px;
+ --cap-num:136px;--cap-min:720px;--cap-flag:300px;--wl-cell:7em;--wl-bar-h:4px;
  /* Objectives table (#370): a BV column, the status column, the items column, the inline actual BV field, the table's least width. */
+ /* Team dashboards (#410): the least width of a pinned chart's card, and of the Pin a chart menu. */
+ --dash-card:420px;--dash-pop:260px;
+ /* The Story map (#406): the release label column and the least width of a feature column. */
+ --sm-rh:140px;--sm-col:180px;
  --obj-bv:120px;--obj-st:112px;--obj-it:64px;--obj-in:48px;--obj-min:560px;
+ /* Product discovery (#422): the least width of a board column. */
+ --id-col:180px;
+ /* The Portfolio (#379): its name column, a row, a bar, a release marker, the chart's least width. */
+ --pf-name:340px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:720px;
  /* The Settings page (#250): its column, its label column, the most a text field there grows, its help's measure, and the section index's width. */
  --set-col:680px;--set-wide:960px;--set-lbl:200px;--set-field:320px;--set-idx:200px;
  /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, and the paste box's height. */

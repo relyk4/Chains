@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { ALL, boardLanes, boardTasks, colCounts, NO_SPRINT, normBoard, sprintNames, stepCol } from '../src/model/board';
 import { recalc } from '../src/model/compute';
 import { norm } from '../src/model/core';
+import { DEF_ST } from '../src/model/statuses';
 import type { ViewCtx } from '../src/model/types';
 
 const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'board', relHide: null, relPage: null };
@@ -42,7 +43,7 @@ describe('boardLanes', () => {
   test('no lanes: one, split by stored status', () => {
     const [l, ...more] = boardLanes(C, ts, 'none');
     expect(more).toEqual([]);
-    expect({ todo: ids(l!.cells.todo), doing: ids(l!.cells.doing), blocked: ids(l!.cells.blocked), done: ids(l!.cells.done) }).toEqual({ todo: ['b'], doing: ['a'], blocked: ['c'], done: ['d'] });
+    expect(Object.fromEntries(Object.entries(l!.cells).map(([k, v]) => [k, ids(v)]))).toEqual({ todo: ['b'], doing: ['a'], blocked: ['c'], done: ['d'] });
   });
   test('owners A to Z, no owner last', () => {
     const ls = boardLanes(C, ts, 'owner');
@@ -58,8 +59,8 @@ describe('boardLanes', () => {
 });
 
 describe('normBoard', () => {
-  test('keeps known lanes and whole WIP limits above 0, capped; drops the rest', () => {
-    expect(normBoard({ lanes: 'owner', wip: { doing: 3.7, done: 0, todo: 5000, nope: 2 } })).toEqual({ lanes: 'owner', wip: { doing: 3, todo: 999 } });
+  test('keeps known lanes and whole WIP limits above 0, capped, by status id; drops the rest', () => {
+    expect(normBoard({ lanes: 'owner', wip: { doing: 3.7, done: 0, todo: 5000, 'no good': 2, rev: 2 } })).toEqual({ lanes: 'owner', wip: { doing: 3, todo: 999, rev: 2 } });
     expect(normBoard({ lanes: 'none', wip: { doing: -1 } })).toBeNull();
     expect(normBoard('x')).toBeNull();
   });
@@ -69,6 +70,6 @@ describe('normBoard', () => {
   });
 });
 
-test('stepCol stops at either end', () => {
-  expect([stepCol('todo', -1), stepCol('todo', 1), stepCol('done', 1)]).toEqual([null, 'doing', null]);
+test('stepCol follows the plan\'s statuses and stops at either end', () => {
+  expect([stepCol(DEF_ST, 'todo', -1), stepCol(DEF_ST, 'todo', 1), stepCol(DEF_ST, 'done', 1)]).toEqual([null, 'doing', null]);
 });

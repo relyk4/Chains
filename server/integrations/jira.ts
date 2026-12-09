@@ -184,7 +184,7 @@ export const Jira: Provider = {
 
   /** Plan fields Jira is the source of truth for: a sync overwrites them, even with a blank. */
   owns(cfg) {
-    return ["name", "status", "owner", "due", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
+    return ["name", "status", "owner", "due", "labels", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
   },
 
   async test(cfg) {
@@ -242,7 +242,11 @@ export const Jira: Provider = {
         const ts = iter(or(og(await call(cfg, "GET", `issue/${k}/transitions`), "transitions"), []));
         const t = ts.filter(t => og(og(get(t, "to"), "statusCategory"), "key") === want);
         if (!t.length) throw new IntError(`No transition from its current status leads to ${str(ch.status)}`);
-        await call(cfg, "POST", `issue/${k}/transitions`, { transition: { id: at(t[0], "id") } });
+        // A plan's own status (#389) goes to the Jira status of its name when one is reachable, else its category's first.
+        const nm = lower(str(or(ch.status_name, ""))), named = nm ? t.find(x => lower(str(og(get(x, "to"), "name"))) === nm) : undefined;
+        // No status of that name to go to and already in the category: nothing to do (moving would only loop).
+        if (nm && !named && og(og(og(og(await call(cfg, "GET", `issue/${k}?fields=status`), "fields"), "status"), "statusCategory"), "key") === want) return;
+        await call(cfg, "POST", `issue/${k}/transitions`, { transition: { id: at(named ?? t[0], "id") } });
       });
     }
     if (Object.hasOwn(ch, "assignee")) {

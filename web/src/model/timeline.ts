@@ -2,10 +2,10 @@
 // draws, its date range, its sizes and the header's unit cells. surfaces/Timeline.tsx draws from these.
 import { dn, uNext, uStart, ZO } from './core';
 import { inTop, tlDates } from './compute';
-import type { Computed, HeadRow, Plan, Row } from './types';
+import type { Computed, HeadRow, Item, Plan, Row, TlLanes } from './types';
 
 export interface TlBody { h: number; max: boolean }
-export const isHead = (r: Row): r is HeadRow => r.type === 'msh' || r.type === 'exth' || r.type === 'nph';
+export const isHead = (r: Row): r is HeadRow => r.type === 'msh' || r.type === 'exth' || r.type === 'nph' || r.type === 'lane';
 /** A row's dates: a collapsed Gantt section's are its items'. */
 const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n => tlDates(C, n)) : tlDates(C, r);
 
@@ -16,7 +16,9 @@ export function tlGeometry(S: Plan, C: Computed, rows: Row[], W: number, LW: num
   // The Gantt keeps its Milestones and External dependencies headers, to collapse them (#244).
   // A section header goes with Dated items only when none of its items has a date.
   const dated = (r: HeadRow) => !t.only || (r.hid || rows.filter(n => !isHead(n) && n.type === (r.type === 'msh' ? 'ms' : 'ext') && inTop(n))).some(n => !isHead(n) && tlDates(C, n).length > 0);
-  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && dated(r) : !t.only || tlDates(C, r).length > 0);
+  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && (r.type === 'lane' || dated(r)) : !t.only || tlDates(C, r).length > 0);
+  // A swimlane none of whose tasks is left shows no heading.
+  list = list.filter((r, i) => r.type !== 'lane' || (list[i + 1] !== undefined && !isHead(list[i + 1]!)));
   if (!list.some(r => !isHead(r) || r.hid)) list = [];
   const all = [...list.flatMap(n => rowDates(C, n)), ...S.releases.map(r => dn(r.due)).filter((v): v is number => v !== null), T];
   // ±10 years around the status date: one stray date (year 0002, 9999) would otherwise build millions of cells.
@@ -41,5 +43,23 @@ export function tlUnits(L: { z: { top: string; bot: string }; lo: number; hi: nu
     const next = uNext(n, u);
     out.push({ u, cls, n, a: Math.max(n, lo), b: Math.min(next, hi), now: cls === 'lo' && T >= n && T < next });
   }
+  return out;
+}
+
+/** Gantt swimlanes (#399), display only: the milestone and external sections as they are, then a heading per owner (or
+ * Team field) A to Z, the unassigned last, each over its tasks in plan order. rows: rowsVisible() with every group
+ * open, so collapsing a feature doesn't hide its tasks from their lane. */
+export function ganttLanes(rows: readonly Row[], by: TlLanes): Row[] {
+  // One lane per person picked (ownerId), else per text, matched without case or spaces around; named by its first task.
+  const out: Row[] = [], lanes = new Map<string, { name: string; ts: Item[] }>();
+  for (const r of rows) {
+    if (isHead(r) || r.type === 'ms' || r.type === 'ext') { out.push(r); continue }
+    if (r.type !== 'task') continue;
+    const name = (by === 'owner' ? r.owner : r.team).trim();
+    const k = by === 'owner' && r.ownerId !== undefined ? 'person-' + r.ownerId : name.toLowerCase(), l = lanes.get(k);
+    if (l) l.ts.push(r); else lanes.set(k, { name, ts: [r] });
+  }
+  const all = [...lanes].sort(([, a], [, b]) => (!a.name ? 1 : !b.name ? -1 : a.name.localeCompare(b.name)));
+  for (const [k, l] of all) out.push({ id: '__lane:' + k, type: 'lane', name: l.name || (by === 'owner' ? 'No owner' : 'No team') }, ...l.ts);
   return out;
 }

@@ -255,6 +255,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tll.feat{font-weight:var(--w-medium)}
 .tll.tlsec{background:var(--pane);font-weight:var(--w-medium);cursor:default}
 .tll.tlsec:hover .nm{text-decoration:none}
+.tll.tllane{gap:var(--s1);color:var(--ink);font-weight:var(--w-bold)}
 .tll>.car{margin-left:calc(-1*var(--s2))}
 .tll .cd{color:var(--mute);flex:none}
 .tll .nm{overflow:hidden;text-overflow:ellipsis}
@@ -367,7 +368,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .mghost{width:calc(var(--cmp-mark)*var(--z,1));height:calc(var(--cmp-mark)*var(--z,1))}
 .mghost.ms{transform:rotate(45deg)}
 .mghost.ext{border-radius:var(--r-1)}
-.cmpb{position:absolute;z-index:4;padding:0 calc(var(--s2)*var(--z,1));border:1px solid currentColor;border-radius:var(--r-full);background:var(--bg);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-bold);line-height:calc(var(--cmp-badge-lh)*var(--z,1));font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmpb{position:absolute;z-index:4;padding:0 calc(var(--s2)*var(--z,1));border:1px solid currentColor;border-radius:var(--r-1);background:var(--bg);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-bold);line-height:calc(var(--cmp-badge-lh)*var(--z,1));font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmpb.later{color:var(--late)}
 .cmpb.earlier,.cmpb.new{color:var(--ok)}
 /* The Gantt's baseline bar: thin, under the row's own bar. */

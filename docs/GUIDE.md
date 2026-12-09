@@ -11,6 +11,19 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Owner** (behind a sign-in): whoever made a plan owns it and can always
+  manage it. The same dialog shows the owner; the owner or an admin can
+  *Transfer…* it to someone else. The old owner keeps only what their role or a
+  grant gives them, so on a restricted plan they may lose access.
+- **Who else is here** (behind a sign-in): the initials of anyone else who
+  has the plan open show at the top, next to Search; hover for their names.
+  They update with the page's regular check, every 10 seconds or so, and someone
+  drops off about half a minute after closing it.
+- **Field locks** (a restricted plan): under *Only managers can change* in
+  *Access…*, a manager ticks field groups (planned dates, status, owner,
+  release, estimates, PI and sprint, dependencies, or adding, removing and
+  moving items). People who can edit still change everything else; an edit to
+  a locked field is refused with a message, in the page and by the server.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -23,8 +36,68 @@ Jira. The [README](../README.md) has the short tour.
   toolbar counts what moved later or earlier, what was added and removed (the
   *Removed* button lists them), and *Stop comparing* turns it off. The choice
   is kept for that plan in this browser only.
+- **Scenarios**: *More* (⋯) > *Scenarios…* makes a draft copy of the plan
+  under a name to try a what-if (move dates, change owners, add work) without
+  touching the live plan. A scenario saves and keeps versions like any plan;
+  who may see and edit it is always the live plan's access. It stays out of
+  the plan list and never syncs with a tracker; open it
+  again from the same dialog. A bar at the top says whose draft it is.
+  *Compare with live plan* shows the differences as a baseline compare;
+  *Apply to live plan* then puts the scenario's items, links and releases on
+  the live plan as one version (restorable from its History) and deletes the
+  scenario. If someone edited the live plan since you compared, you are asked
+  to look at the comparison again first. *Discard*, open to anyone who can edit the plan, deletes the scenario.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access. Files on an item that was
+  deleted still count toward the plan's 50 MB: *Plan settings* lists them under
+  *Files on removed items*, to download or delete.
+- **Checklists**: each item's editor has a *Checklist* section of small steps
+  with a done box each. Its progress (such as 2/5) shows on the Board card,
+  in the Grid's *Checklist* column and in the map's tip. Steps are not plan
+  rows: they never change steps or dates.
+- **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
+  every 2 weeks, every month or every sprint. When the task is marked done
+  (anywhere: editor, Grid, Board, right-click or several at once), a copy is
+  added right after it, not started, with its start-by and due dates moved on
+  one period and, for *every sprint*, the next sprint on the team's Calendar
+  (or the same name with its number one up). Dates move on from the task's own
+  dates, not from the day it was done, so a task finished late can give a copy
+  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
+  February and back to the 31st in March). The copy depends on the same items
+  as the original; items that depended on the original still do. Only marking
+  it done in this page makes a copy: one already done in a loaded, imported or
+  restored plan, or done by another tab or a sync, doesn't. The copy carries
+  the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Automation rules**: *Plan settings* > *Automation* > *Add a rule*. A rule
+  reads "When a task's status becomes *Done*, then remove the label *review*".
+  Triggers: a status becoming one of the four, or a label being added. Actions:
+  set the status, add or remove a label, set the owner, or take the task out of
+  its sprint. A rule acts right after the edit that triggered it, as part of
+  it, so one Undo takes both back. A rule's own change never sets off another
+  rule, so rules can't loop. Untick a rule to keep it without running it. Rules
+  run in the page, on edits made there (imports and live sync included); not
+  on time passing (a task turning late) or on features and milestones.
+  On a restricted plan only its managers change the rules. For someone who
+  can only edit, a rule action on a locked field is skipped, with a message.
+  With live sync, a rule's change to a field the tracker owns is replaced by
+  the next sync, and *Send changes* offers it back to the tracker.
+- **Time tracking**: a task's editor has a *Time* section for its original
+  estimate, the hours logged and the hours remaining. Left blank, remaining is
+  the estimate less what's logged; a done task has none left. The Grid has
+  *Estimate*, *Logged* and *Remaining* columns (typed into for tasks; features
+  and objectives show their tasks' totals), and a feature's and a release's
+  editor sum their tasks' time.
+- **Formatting in notes**: an item's notes and a release's notes show
+  `**bold**`, `*italic*`, `` `code` ``, lists (lines starting with `- ` or
+  `1. `), code blocks between ` ``` ` lines and links (`[text](https://…)` or a
+  bare `https://` address) once you leave the field. Links must start with
+  http:// or https://; anything else stays text. The Grid and downloads keep the
+  text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
@@ -90,6 +163,35 @@ Jira. The [README](../README.md) has the short tour.
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
   off in *Settings*; saved reports stay and come back when it is turned on.
 
+## Following another plan
+
+An external item can stand for an item in another plan. In its editor,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
+read each time the plan opens, and you can't change them here; *Stop
+following* makes it an ordinary external again. If the item is deleted, or
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
+
+## Inbox and watching
+
+Behind a sign-in, the **Inbox** in the sidebar (the bell) shows what happened
+to work you follow, with a count of what you haven't read:
+
+- **Watch** a whole plan with *More > Watch this plan*, or one item with
+  *Watch* above its comments. When someone saves a change to it, you get an
+  entry; a run of saves by one person is one entry until you read it.
+- **Comments** on what you watch, and any comment that **@mentions** you by
+  name or sign-in id, wherever it is.
+- **Assignments**: a task whose owner is set to you (picked from the people
+  list).
+
+Click an entry to open its plan and item; it's marked read. *Mark all read*
+clears the count. Nothing is sent by email or anywhere else: the page checks
+for new entries every half minute. You only ever see entries for plans you can
+open, and the server keeps your newest 200 for 90 days.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
@@ -110,6 +212,91 @@ can type in.
   included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
+
+## Story map
+
+*Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
+the features across the top as user activities, grouped under their
+objectives, and the releases down the side, with a last row for work in no
+release. Each cell holds that feature's tasks in that release.
+
+- **Move a card** by dragging it to another cell, or focus it and press
+  Shift with an arrow key: left and right change its feature, up and down its
+  release. One Undo puts it back.
+- **+** in a cell adds a task to that feature and release.
+- Click a card or a feature to open it.
+
+A task that follows its feature's release keeps doing so when it moves into
+that release; moved anywhere else it names its own.
+
+## Queries and saved filters
+
+The search box and every view's *Filter* share one query language.
+
+- **Words** match names, IDs, keys, owners, teams, labels and notes, in any
+  case. **Filters**: `type:task`, `status:blocked` (or a status's name),
+  `owner:jo`, `label:backend`, `sprint:"Sprint 4"`, `pi:"PI 2"`,
+  `release:R2`, `plan:"Data platform"` (search only), `late`, `at-risk`.
+- **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`,
+  `start>=2027-01-01` (*Start by*), `done<=2027-02-01`, `sp>=5`, and `due:none` for items
+  without one.
+- **AND, OR, NOT** (in capitals) and **parentheses**: `label:backend AND
+  (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
+  by AND.
+- In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
+  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  items that match; objectives and features stay while anything under them
+  shows. A saved Grid view keeps its own query in its *Filter*.
+- **Saved filters:** type a name under the query and *Save*. Tick *Share* to
+  keep it in the plan for everyone who opens it; otherwise it stays in this
+  browser. Click a saved filter to apply it, again to clear it.
+
+## Statuses
+
+A plan starts with four task statuses: *Not started*, *In progress*,
+*Blocked* and *Done*. You can rename them, add your own (such as *In review*
+or *Ready for QA*) and change their order under *Statuses…*, in a Board
+column's ⋯ menu or the Grid's *Columns* menu.
+
+- Each status belongs to one of four categories: *To do*, *In progress*,
+  *Blocked* or *Done*. The category decides what the status means for steps,
+  dates, links, progress and lateness, so *In review* counts as in progress
+  everywhere. Every category keeps at least one status.
+- The Board has a column per status, in the list's order, and WIP limits per
+  status. The editor, the Grid, the right-click menu and bulk *Status* list
+  them, and the colour of a status is its category's.
+- With statuses of your own, the toolbar's *Filter* and the Grid's *Filter*
+  get a *Status* list of them.
+- Reordering statuses moves no task. Changing a status's category moves its
+  tasks with it (an *In review* made *Blocked* blocks them). Removing a status
+  moves its tasks to the first status of its category. *Use the defaults* goes
+  back to the four.
+- Import and live sync with Jira pick the status with the same name as the
+  issue's Jira status, when the plan has one in the matching category. *Send*
+  moves an issue to the Jira status with the task's status name when its
+  workflow allows it.
+- Plans made before this keep the four defaults and store nothing new.
+
+## Labels
+
+Any item can carry **labels**, short free-form tags such as `backend` or
+`needs-design`, under its name in the editor. Type one and press Enter or a
+comma; the box suggests labels the plan already uses. Each label keeps one
+colour from the palette, picked from its name, so it looks the same
+everywhere.
+
+- The Grid has a *Labels* column you can type in (labels separated by
+  commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
+  each one; an item with several labels goes under its first.
+- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+  Board show only the tasks with the labels you tick (*No label* finds the
+  tasks without one).
+- Search takes `label:backend`. The Board shows labels on its cards and has
+  *Label* swimlanes.
+- Import reads a *Labels* column (Jira repeats it once per label). Live sync
+  with Jira keeps them in step with the issue's labels, Jira's winning. The
+  CSV download has a *Labels* column, and the Jira download writes them as
+  Jira labels (spaces become dashes, since Jira labels can't hold one).
 
 ## Board
 
@@ -135,6 +322,51 @@ Objectives, features, milestones and external items aren't cards.
   with the plan for everyone, like the open view, without a new version.
 - Under 900px the columns scroll sideways, and each one names its column.
 
+## Backlog
+
+*Backlog*, the sixth view tab (or G then K), lists the plan's unfinished tasks
+in priority order, for grooming. Ranked tasks come first, in the order of the
+plan's priority list (the one *Priority* rows show on the map), then the rest.
+
+- **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
+  then any other sprint a task names, then *Unplanned* for tasks without one.
+  A section's header shows its story points against what the team has
+  available in that sprint on the Calendar's *Capacity* tab; it turns orange
+  when the sprint is over capacity.
+- **Rank and plan**: drag a row up or down to rank it, or into another section
+  to put it in that sprint (*Unplanned* clears the sprint). With the task's
+  name focused, Shift+Up and Shift+Down move it one place, into the section
+  before or after at either end. Each move is one Undo step.
+- **Add** a task at the top with the field above the list: it goes into the
+  feature of the item you have selected (else the plan's last feature),
+  ranked first, unplanned.
+- **Edit in the row**: story points, owner and sprint. Click the name to open
+  the task.
+- **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
+  release, dates, delete).
+- The *Filter* (status, owner, team, My work) applies here too.
+
+## Metrics
+
+*Metrics*, the seventh view tab (or G then I), shows how work has flowed through
+the plan's tasks. It's worked out from the plan's History, so it covers what
+happened since History began.
+
+- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team** narrows it to the tasks of
+  one team, using each task's *Team* field. The plan's *Filter* (status,
+  owner, My work) doesn't apply here: Metrics always counts every task.
+- **Cumulative flow** shows how many tasks were in each status at the end of
+  each day.
+- **Cycle time** shows a dot for each task finished in the range, with how
+  many days it took from first *In progress* to *Done*. **Lead time** counts
+  from when the task was created instead. Dashed lines mark the 50th, 85th
+  and 95th percentiles. A task that skipped *In progress*, or that existed
+  before History began, has no dot. Tasks the plan was created or imported
+  with have no creation time, so they have no lead time.
+- **Throughput** shows how many tasks were finished each whole week, from
+  the first Monday in the range.
+
 ## Custom fields
 
 A plan can add its own fields to every item, such as *Acceptance criteria* or
@@ -158,6 +390,38 @@ a list you set.
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
 
+## Audit log
+
+Behind a sign-in, admins see *Settings > Audit log*: who turned a module or one
+of its options on or off, changed an integration, changed someone's role or
+team, added, renamed, mapped or deleted a team, or changed a plan's access or
+team or deleted it, and when. It names what changed but holds nothing from
+inside a plan. The server keeps the newest 5000 changes.
+
+## Prioritisation score
+
+*Plan settings* > *Prioritisation score* gives every task a score to rank by.
+Pick a model:
+
+- **RICE**: Reach × Impact × Confidence (in %) ÷ Effort.
+- **WSJF**: (Business value + Time criticality + Risk reduction) ÷ Job size,
+  the cost of delay over the size of the job.
+- **Weighted fields**: each number custom field times the weight you give it,
+  added up. A negative weight counts against.
+
+Each factor reads a *number* custom field (or, for Effort and Job size, the
+task's story points). Fields named like the factor are picked for you, and
+*Add number fields for the rest* makes the missing ones. Fill them in the
+task editor or the Grid.
+
+The score is worked out as you go, never typed in: it shows in the Grid's
+*Score* column (only while a model is on), and you can sort by it. A task
+missing a factor, or with an effort of 0, has no score.
+
+**Rank by score** puts the unfinished tasks that have a score at the top of
+the priority list, highest first; the rest keep their order below. It's one
+step, so Undo takes it back, and you can still reorder by hand afterwards.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps
@@ -165,6 +429,17 @@ a list you set.
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors").
+- CSV exports from Azure DevOps, Trello, Asana, Monday and Shortcut are
+  recognised by their columns and mapped for you (the preview says which):
+  - Azure DevOps: Epics become objectives and Features features, placed by
+    *Parent*; *Tags* are labels and the last part of *Iteration Path* the sprint.
+  - Trello: each card is a task, its list its status; label colours are dropped
+    and archived cards are done.
+  - Asana: *Section/Column* is the status, a completed task is done, *Blocked By*
+    links, and a subtask joins its parent's feature.
+  - Monday: *Status*, *Person*, *Tags*, and *Timeline* as start and due.
+  - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
+  A status whose name matches one of the plan's own statuses keeps it.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
   ones saved before it was renamed from Planner.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,
@@ -294,6 +569,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   externals again.
 - Feature and objective status: worked out from their tasks.
 
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
+
 ## Objectives
 
 With the *Objectives* module on (Settings > Modules; it needs the Calendar),
@@ -320,6 +605,10 @@ each objective's planned BV. At the end of the period the PM types each
 objective's actual BV straight into its row (Enter saves, Esc puts it back),
 and its status shows *Met*, *Partly met* or *Missed*. Click an objective's
 title to see or edit its details; click a linked item to open it in its plan.
+**Key results** are optional measures under an objective: in its details,
+*Add key result* takes a name, the current value and the target. The table
+shows, under the objective's title, how many it has and their average
+progress; hover it for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -361,3 +650,84 @@ Settings) opens the retro boards.
 - **Finish retro** keeps the board, read-only, under *Finished*, listed by
   team. The team's next retro shows the actions that aren't done yet at the
   top.
+
+## Standup
+
+*Standup* in the sidebar (signed in, when an admin has the module on in
+Settings) shows your team's check-ins for the day.
+
+- **Check in**: what you did yesterday, what you'll do today, what's in your
+  way, and how you feel (optional). Do it before the meeting or live in it;
+  everyone's check-ins show up within a few seconds. Change it any time that
+  day, or up to a week back with the day picker.
+- **Who's missing**: the team members who haven't checked in yet are listed
+  above the check-ins.
+- **Blockers**: type `#` in a blocker to link an item of the plan you have
+  open. *Raise as issue* on anyone's blocker adds it as an open issue to the
+  Risks & issues of a plan you can edit, linked to those items.
+- **History**: click a name to see that person's last 30 days, or *Team
+  history* for the whole team's.
+
+## Health check
+
+*Health check* in the sidebar shows your team's pulse survey. It is off until
+an admin turns it on in *Settings* > *Modules*.
+
+- **Start a round** for one of your team's sprints (when the Calendar is on)
+  or under any name. A team has one round open at a time.
+- **Answer**: score each statement from 1 (not at all) to 5 (completely). You
+  can change your answer until the round is closed. Answers are anonymous:
+  while a round is open the team sees only how many answered, and once it is
+  closed only the averages (and only when at least 3 people answered). An
+  admin's backup of the team data does contain each person's answers.
+- **Close** the round when everyone has answered (whoever started it, the
+  team's PM or an admin can).
+- **Trend**: closed rounds show as a chart, for all questions or one, or as a
+  table of each question's average per round.
+- **Questions**: the team's PM (or an admin) changes them with *Questions*;
+  the change applies from the next round.
+
+## Ideas
+
+*Ideas* in the sidebar (signed in, when an admin has the module on in
+Settings) collects the team's ideas.
+
+- **Add one** with a title, a description and who asked for it (you, unless
+  you name someone). It's for your team, or for anyone signed in.
+- **Vote** with the arrow; the list shows the most votes first. Click again to
+  take your vote back.
+- **Status**: who added it, the team's PM or an admin sets it to *New*,
+  *Considering*, *Planned* or *Declined*. The buttons above the list filter by
+  status.
+- **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
+  feature or a feature under an objective, with the idea in its notes. The
+  idea turns *Planned* and its button opens the new item.
+- **Score** (optional): who can change the idea gives it a RICE or WSJF score
+  from its factors, the same formulas as a plan's tasks. *Highest score*
+  above the list puts the scored ideas first.
+- **Views**: *List*, *Now · next · later* (a board with a column for ideas
+  not sorted yet) and *Value · effort* (a matrix of quick wins, big bets,
+  fill-ins and time sinks, with the ideas not scored yet under it). Who may
+  change an idea moves it with the pickers on its card: when it's for, or its
+  value and effort from 1 to 5 (3 and up counts as high). The page remembers
+  the view in this browser.
+- **Value and effort, or a score?** Use the matrix's 1 to 5 value and effort
+  for quick triage: a fast guess to sort a pile of ideas. Use the Prioritisation
+  score (RICE or WSJF) when an idea needs the detailed model; the two are kept
+  apart on purpose.
+
+## Dashboard
+
+Behind a sign-in, *Dashboard* (in the sidebar) is a page of charts your team
+pins: the team's velocity, and for any plan you can view its sprint burndown,
+cumulative flow over the last 4 weeks, or progress (tasks by status, with how
+many are blocked or late). The charts are the same ones Capacity, Metrics and
+the plan summary draw, worked out fresh each time you open the page.
+
+- The team's PM or an admin uses **Pin a chart**, picks the chart and its
+  plan, and can move a chart earlier or unpin it. Everyone on the team sees
+  the dashboard; someone on several teams picks one.
+- Velocity and the burndown need the Calendar's sprints; the burndown shows
+  the team's sprint running today.
+- A chart of a plan you can't view isn't shown to you, and stays when you
+  change the dashboard.

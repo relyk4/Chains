@@ -10,12 +10,16 @@ export const K = {
   clickOpens: 'planner.clickopens',
   /** '0': single-key shortcuts off (#256, WCAG 2.1.4); Ctrl/Cmd keys, Esc, Enter, Delete and the arrows stay. */
   keys: 'planner.keys',
+  /** The Ideas page's view (#422): 'board' (now/next/later) or 'matrix' (value/effort); absent: the list. */
+  ideasView: 'planner.ideasview',
+  /** The Portfolio page's saved set of plan ids (#379), JSON; absent: every plan. */
+  portfolio: 'planner.portfolio',
   /** Quick find's recent picks and searches (JSON {picks, qs}). */
   recent: 'planner.recent',
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */
   sizes: ['planner.lbw', 'planner.gnw', 'planner.stepw', 'planner.tlh', 'planner.mapzoom', 'planner.drw', 'planner.hpw'],
   /** Per plan: the status filter, the map's Rows switch, and the dismissed sample note. */
-  flt: (id: string) => 'planner.flt.' + id, rows: (id: string) => 'planner.rows.' + id, notex: (id: string) => 'planner.notex.' + id,
+  flt: (id: string) => 'planner.flt.' + id, qf: (id: string) => 'planner.qf.' + id, rows: (id: string) => 'planner.rows.' + id, notex: (id: string) => 'planner.notex.' + id,
   /** Per plan: the Gantt's collapsed rows (JSON ids, #244). */
   gcol: (id: string) => 'planner.gcol.' + id,
   /** Per plan: the time of the last live sync pull this browser applied. */

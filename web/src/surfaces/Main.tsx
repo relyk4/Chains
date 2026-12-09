@@ -1,6 +1,7 @@
 // The main column: app bar, plan summary, sample note, toolbar (view tabs, Rows, Filter, View, Add, Undo, zoom,
 // Legend, full screen), filter summary and the four view panels. Ported from index.html's <main>, map.js renderStats,
 // views.js renderView, wiring.js renderFlt and the toolbar handlers in handlers.js.
+import { setWatch, watching } from '../state/inbox';
 import { kl } from '../state/platform';
 import { KEY, withKey } from '../state/shortcuts';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -9,8 +10,12 @@ import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
 import { useGridView } from '../state/gridViews';
 import { FieldsHost } from './CustomFields';
+import { StatusesHost } from './Statuses';
 import { Releases } from './Releases';
+import { Backlog } from './Backlog';
+import { Story } from './Story';
 import { Board } from './Board';
+import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
@@ -24,6 +29,7 @@ import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
+import { ScenarioBar, ScenariosDialog } from './Scenarios';
 import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -45,9 +51,26 @@ export function AppBarStart() {
     <IconButton icon="menu" id="rail-tg" label="Show plans" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;
 }
+/** Who else has the plan open (#418): their initials, the first few, then how many more; names in the tip. */
+const EMPTY: { id: number; name: string }[] = [];
+const SHOW = 4;
+function Presence() {
+  const vs = useStore(s => s.plans.find(p => p.id === s.cur?.id)?.viewers ?? EMPTY);
+  if (!vs.length) return null;
+  const names = vs.map(v => v.name).join(', '), tip = `Also here now: ${names}`;
+  return <Tip tip={tip}><span className="pres" id="pres" role="img" aria-label={tip}>
+    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{v.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>)}
+    {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
+  </span></Tip>;
+}
+/** Watch the whole plan (#384), behind a sign-in. */
+function WatchPlan() {
+  const w = watching.use();
+  return w ? <Check id="watch-plan" checked={w.whole} onSelect={() => void setWatch(!w.whole)}>Watch this plan</Check> : null;
+}
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
-  const manage = useStore(canManage), [acc, setAcc] = useState(false);
+  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
@@ -57,13 +80,16 @@ function AppBar() {
     <ViewOnlyBadge />
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
+    <Presence />
     <SearchBox />
     <SaveDot />
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
     <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
       <Item data-m="plan" onSelect={() => { openPlanSettings(); requestAnimationFrame(() => setTimeout(() => document.getElementById('c-ids')?.focus())) }}><Ico n="settings" />Plan settings</Item>
-      {cur?.manage ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
+      {cur?.manage && !cur.scenario ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
+      <WatchPlan />
       <Item data-m="dup" onSelect={duplicatePlan}><Ico n="copy" />Duplicate plan</Item>
+      {cur?.scenario ? null : <Item data-m="scn" onSelect={() => setScn(true)}><Ico n="copy" />Scenarios…</Item>}
       <p className="fh" aria-hidden="true">Download</p>
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
       <Item data-m="csv" aria-label="Download CSV" onSelect={() => dl('.csv', csv(S, C), 'text/csv')}><Ico n="download" />CSV</Item>
@@ -77,6 +103,7 @@ function AppBar() {
       {manage ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
     </Menu>
     {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
+    {scn ? <ScenariosDialog onClose={() => setScn(false)} /> : null}
   </header>;
 }
 /** Plan settings open in the editor drawer (the drawer surface renders them). */
@@ -127,9 +154,9 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 }
 
 // ------------------------------------------------------------------ toolbar
-const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board']];
-const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board' } as const;
-const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv' };
+const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'storymap', 'Story map'], ['metrics', 'chart', 'Metrics']];
+const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
+const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
 function Tabs({ view }: { view: View }) {
   const ref = useRef<HTMLDivElement>(null);
   // A click on the Grid tab hands focus to the grid; arrow keys keep it on the tabs.
@@ -151,7 +178,7 @@ function Filter({ C }: { C: Computed }) {
   const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
-  const rv = view === 'rel' || view === 'grid';
+  const rv = view === 'rel' || view === 'grid' || view === 'metrics';
   return <Pop id="flt" className="menu fl" label="Filter"
     trigger={<Tip tip="Show or hide tasks by status or owner"><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
@@ -170,7 +197,7 @@ function Legend({ view }: { view: View }) {
   // Swatches use the classes the views draw with, so they can't drift. data-v lists the views an entry applies to.
   return <Pop id="lgd" className="lgd" labelledBy="lgd-h" data={{ 'data-view': view === 'map' || view === 'gantt' ? view : 'list' }} open={open} onOpenChange={setOpen}
     trigger={<IconButton icon="info" className="quiet" id="lgd-btn" aria-haspopup="dialog" label="Legend" tip="Legend: what each colour, shape and tag means" />}>
-        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
+        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board', backlog: 'Backlog', metrics: 'Metrics', story: 'Story map' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
         {/* Static markup, no plan data, so React needn't build it node by node. */}
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- legend.html is static, no plan data (hard rule 6) */}
         <div className="lgd-bd" dangerouslySetInnerHTML={{ __html: legendHtml }} />
@@ -187,14 +214,14 @@ function Toolbar({ C }: { C: Computed }) {
   const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
   const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
   const edit = useCanEdit();
-  const rv = v.view === 'rel' || v.view === 'board', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
+  const rv = v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics' || v.view === 'story', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
   return <div className="toolbar" role="toolbar" aria-label="Plan tools">
     <Tabs view={v.view} />
     <span className="tsep" id="rows-sep" hidden={!map}></span>
     <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
-    <span className="tsep" id="flt-sep" hidden={v.view === 'rel'}></span>
+    <span className="tsep" id="flt-sep" hidden={v.view === 'rel' || v.view === 'metrics'}></span>
     <Filter C={C} />
     <Menu id="vwl" label="View options" trigger={<Tip tip="View options: lines, tags, rows and what to show"><button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button></Tip>}>
       <p className="fh" aria-hidden="true">Rows</p>
@@ -251,11 +278,13 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   if (flt.owners?.length) p.push('owned by ' + flt.owners.map(o => o || 'no one').join(', '));
   const tn = who && flt.teams?.length ? flt.teams.map(id => teams?.find(t => t.id === id)?.name).filter(Boolean) : [];
   if (tn.length) p.push('in ' + tn.join(', '));
+  if (flt.q?.trim()) p.push(`matching ${flt.q.trim()}`);
+  if (flt.labels?.length) p.push('labelled ' + flt.labels.map(l => l || 'nothing').join(', '));
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
   const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
-  const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
+  const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
     <div className="content">
@@ -263,7 +292,8 @@ export function Main() {
       <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
-      <BaselineBar hidden={rv || view === 'board'} />
+      <ScenarioBar />
+      <BaselineBar hidden={rv || view === 'board' || view === 'backlog' || view === 'story'} />
       {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>
@@ -272,8 +302,12 @@ export function Main() {
         <Gantt />
         <Releases />
         <Board />
+        <Backlog />
+        <Story />
+        <Metrics />
       </div>
     </div>
     <FieldsHost S={S} />
+    <StatusesHost S={S} />
   </main>;
 }

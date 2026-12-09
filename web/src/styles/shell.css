@@ -321,6 +321,14 @@
 .fo .fc{margin-left:var(--s3);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .fq{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2)}
 .fn{max-width:var(--w-pop);margin:var(--s3) var(--s2) var(--s1);font-size:var(--t-xs);color:var(--mute);line-height:1.4}
+.sfl{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2) var(--s3);max-width:var(--w-pop)}
+.sfl .fn{margin:0}
+.sfl-saved{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.sfl-row{display:flex;align-items:center;gap:var(--s2)}
+.sfl-row .lnk{flex:1;justify-content:flex-start;min-height:var(--ctl-sm)}
+.sfl-row .lnk.on{font-weight:var(--w-bold)}
+.sfl-save{display:flex;align-items:center;gap:var(--s2)}
+.sfl-save input{flex:1;min-width:0}
 /* My work without a sign-in (#333): whose work, picked from the plan's owners. */
 .fw-pick{margin:0 var(--s3) var(--s1)}
 /* "Showing X of Y tasks" under the toolbar while a filter is on (decision 18). */
@@ -384,6 +392,11 @@
 /* Baseline compare's summary bar (#335): one line under the toolbar while a version is compared. */
 .cmpbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin:0;padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--line);border-radius:var(--r-2);background:var(--pane);font-size:var(--t-sm)}
 .cmpbar[hidden]{display:none}
+.sc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin:0;padding:var(--s2) var(--s2) var(--s2) var(--s4);border:1px solid var(--accent-line);border-radius:var(--r-2);background:var(--pane);font-size:var(--t-sm)}
+.sc-bar>.ico{color:var(--accent)}
+.sc-bar p{margin:0}
+.sc-list{margin:0 0 var(--s3);padding-left:var(--s4)}
+.dlg.sc-dlg{width:min(520px,100%)}
 .cmpbar .nti{color:var(--accent);font-size:var(--ico-md)}
 .cmpbar p{flex:1 1 16em;min-width:0;margin:0}
 .cmpgone{min-width:var(--w-pop);max-width:var(--w-pop-max);padding:var(--s2) var(--s3)}
@@ -414,3 +427,20 @@
 .otp>input{width:var(--ctl);padding:0;text-align:center;font-family:var(--mono);font-size:var(--t-lg);text-transform:uppercase}
 .otp-sep{display:grid;color:var(--mute)}
 @media(max-width:360px){.otp{gap:var(--s1)}.otp>input{width:var(--ctl-sm)}}
+
+/* Presence (#418): others with the plan open, as overlapping initials in the app bar. */
+.pres{display:inline-flex;align-items:center}
+.pres-a{margin-left:calc(-1*var(--s2));border:2px solid var(--bg)}
+.pres-a:first-child{margin-left:0}
+.pres-n{background:var(--pane);color:var(--mute)}
+/* The inbox (#384): the sidebar's bell opens the newest entries, unread ones marked. */
+.menu.inbox{width:min(360px,calc(100vw - 2*var(--s4)));max-height:70vh;overflow:auto;padding:var(--s2)}
+.inbox-hd{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:0 var(--s2)}
+.inbox-l{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
+.inbox-e{display:grid;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);border:0;border-left:var(--s1) solid transparent;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.inbox-e:hover{background:var(--pane)}
+.inbox-e.unread{border-left-color:var(--accent);font-weight:var(--w-medium)}
+.inbox-c{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inbox-m{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.icm-watch{display:flex;justify-content:flex-end;margin-bottom:var(--s2)}
+.icm-watch .muted{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--t-sm)}

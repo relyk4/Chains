@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { Person } from "./access";
 import { CFG } from "./config";
 import { tx } from "./db";
+import { audit } from "./audit";
 import { addPerson, display, passwordDenied, personById, setPassword, signIn } from "./people";
 import { err, type Reply } from "./routes";
 import { head, lower, now, strftime, strip, type Dict } from "./compat";
@@ -216,6 +217,7 @@ async function setup(b: Dict, c: AuthCtx, ipKey: [string, number]): Promise<Auth
     con.query("UPDATE people SET role='admin', name=CASE WHEN ?='' THEN name ELSE ? END, pw_hash=?, pw_temp=0, rev=rev+1 WHERE id=?")
       .run(name, name, hash, p.id);
     const admin = personById(con, p.id)!;
+    audit(con, admin, "setup", display(admin), "", "First admin, by the setup code");
     return { token: newSession(con, admin), user: display(admin) };
   });
   if (!made) return { reply: err(409, "Setup is done: sign in instead") };
