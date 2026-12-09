@@ -133,11 +133,14 @@
 .setp-ttl:focus{outline:0}
 .setp-col{width:min(var(--set-col),100%);margin:0 auto;padding:var(--s6) var(--s6) var(--s7)}
 .setp-col[hidden]{display:none}
+/* People & teams holds tables, so its page is wider than the Settings column. */
+.setp-col.wide{width:min(var(--set-wide),100%)}
 /* The section index sits in the left margin from 1200px, sticky under the app bar; narrower screens leave it out. */
 .setp-idx{display:none}
 @media (min-width:1200px){
  .setp-wrap{display:grid;grid-template-columns:minmax(0,1fr) var(--set-col) minmax(0,1fr)}
  .setp-wrap>.setp-col{grid-column:2;width:100%}
+ .setp-wrap>.setp-col.wide{grid-column:1/-1;width:min(var(--set-wide),100%)}
  .setp-idx{display:flex;flex-direction:column;gap:1px;position:sticky;top:calc(var(--ab,0px) + var(--s6));align-self:start;justify-self:end;width:var(--set-idx);margin-top:var(--s6);padding-right:var(--s5)}
  .setp-idx>.rli{grid-template-columns:minmax(0,1fr) auto;color:var(--mute);background:none;border:0;text-align:left;cursor:pointer}
  .setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}
@@ -214,22 +217,27 @@
 .pt-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-2)}
 .pt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:var(--s2) var(--s3)}
 .pt-row+.pt-row{border-top:1px solid var(--line)}
-.pt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
-.pt-q{flex:1 1 var(--w-grow)}
+.pt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+.pt-tools :where(input,.sel){--fh:var(--ctl-sm)}
+.pt-q{flex:0 1 var(--w-pop);min-width:var(--w-field-sm)}
 .pt-q input{width:100%}
 .pt-grp-by{display:inline-flex;white-space:nowrap;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-sm)}
-.pt-grp-by .sel{--fh:var(--ctl-sm)}
-.pt-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
-.pt-chips>.ico{color:var(--mute)}
-.pt-chip{display:inline-flex;align-items:center;min-height:var(--ctl-xs);border:1px dashed var(--hair);border-radius:var(--r-full);color:var(--mute);font-size:var(--t-sm)}
-.pt-chip:hover{background:var(--hover)}
-.pt-chip.on{border-style:solid;border-color:var(--pick-line);background:var(--pick);color:var(--accent)}
-.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:var(--ctl-xs);padding:0 var(--s2) 0 var(--s3);border:0;border-radius:var(--r-full);background:none;color:inherit;font:inherit;font-weight:var(--w-medium);cursor:pointer}
-.pt-chip .pt-chip-x{width:var(--ctl-xs);min-height:var(--ctl-xs);height:var(--ctl-xs);margin-left:calc(-1*var(--s1));border-radius:var(--r-full);color:inherit}
+/* Filter chips: quiet pills the height of the toolbar's fields; a picked one takes the soft accent and an ×. */
+.pt-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.pt-chip{display:inline-flex;align-items:center;min-height:var(--ctl-sm);border:1px solid var(--hair);border-radius:var(--r-full);background:var(--bg);color:var(--ink);font-size:var(--t-sm);transition:background var(--dur),border-color var(--dur)}
+.pt-chip:hover{border-color:var(--edge)}
+.pt-chip .ico{color:var(--mute)}
+.pt-chip.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
+.pt-chip.on .ico{color:inherit}
+.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);border:0;border-radius:var(--r-full);background:none;color:inherit;font:inherit;font-weight:var(--w-medium);cursor:pointer}
+.pt-chip.on .pt-chip-b{padding-right:var(--s1)}
+.pt-chip .pt-chip-x{width:var(--ctl-xs);min-height:var(--ctl-xs);height:var(--ctl-xs);margin-right:var(--s1);border-radius:var(--r-full);color:inherit}
 .pt-tbl{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:var(--r-2);font-size:var(--t-sm)}
-.pt-tbl th{padding:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);text-align:left;text-transform:uppercase;letter-spacing:.04em}
+.pt-tbl th{padding:var(--s2) var(--s3);background:var(--chrome);color:var(--mute);font-weight:var(--w-medium);text-align:left;white-space:nowrap}
+.pt-tbl thead th:first-child{border-top-left-radius:var(--r-2)}
+.pt-tbl thead th:last-child{border-top-right-radius:var(--r-2)}
 .pt-tbl td{padding:var(--s2) var(--s3);border-top:1px solid var(--line);vertical-align:middle}
-.pt-tbl tr.pt-gh th{padding-top:var(--s3);border-top:1px solid var(--line);background:var(--chrome);color:var(--ink);font-size:var(--t-sm);text-transform:none;letter-spacing:0}
+.pt-tbl tr.pt-gh th{padding-top:var(--s3);border-top:1px solid var(--line);background:var(--pane);color:var(--ink)}
 .pt-gh .cnt{margin-left:var(--s2)}
 .pt-tbl .pt-c-act{width:var(--ctl-sm);padding-block:0;text-align:right}
 .pt-click{cursor:pointer}
@@ -237,29 +245,33 @@
 .pt-who{display:flex;align-items:center;gap:var(--s3);min-width:0}
 .pt-tbl td.pt-who{display:table-cell}
 .pt-tbl td.pt-who>*{vertical-align:middle}
-.pt-av{display:inline-grid;place-items:center;width:var(--ctl-xs);height:var(--ctl-xs);margin-right:var(--s3);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold)}
-.pt-nm{display:inline-flex;flex-direction:column;min-width:0;max-width:calc(100% - var(--ctl-xs) - var(--s3))}
+/* Initials on the person's Calendar colour (whoColor), mixed into the ground so the ink reads in both themes. */
+.pt-av{display:inline-grid;place-items:center;width:var(--ctl-sm);height:var(--ctl-sm);margin-right:var(--s3);border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold)}
+.pt-nm{display:inline-flex;flex-direction:column;min-width:0;max-width:calc(100% - var(--ctl-sm) - var(--s3))}
 .pt-name{font-size:var(--t-md);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-meta{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-ro{color:var(--mute);font-size:var(--t-sm)}
-.chip.pt-role{border-color:var(--line);font-size:var(--t-xs)}
+.pt-self{color:var(--mute);font-weight:var(--w-regular)}
+/* Role: admins in the soft accent, PMs a neutral chip, members plain text, so the rarer roles stand out. */
+.chip.pt-role{border-color:var(--hair);background:var(--pane);color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .chip.pt-role.admin{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
-.chip.pt-role.pm{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.pt-role.member{color:var(--mute)}
 .chip.pt-follow{margin-left:var(--s2);font-size:var(--t-xs)}
 .pt-c-grp code{font-family:var(--mono);font-size:var(--t-xs)}
-.pt-capchip{margin-left:var(--s2);padding:0 var(--s1);border:1px solid var(--line);border-radius:var(--r-1);color:var(--ink)}
+.pt-capchip{margin-left:var(--s2);color:var(--mute);font-variant-numeric:tabular-nums}
 .pt-add{display:flex;gap:var(--s2)}
 .pt-add input{flex:1}
 .pt-add .btn{flex:none}
 .pt-newt{flex:1 1 var(--w-grow)}
 .pt-pager{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);margin-top:var(--s2)}
-.pt-inact .numf{margin-top:var(--s2)}
+.pt-sec .numf{width:var(--w-field-sm)}
 /* People & teams' dialogs: Add person, Edit, a password, a team. */
 .pt-dlg{width:min(var(--w-auth),calc(100vw - 2*var(--s4)))}
 .pt-form{display:flex;flex-direction:column;gap:var(--s3);margin-top:var(--s3)}
 .pt-form .field>:is(input,.sel,.numf,.seg){display:flex;margin-top:var(--s1)}
 .pt-form .field>input{width:100%}
 .pt-form .seg{max-width:100%;flex-wrap:wrap}
+.pt-form .numf{max-width:var(--w-field-sm)}
 .pt-dlg .btns{margin-top:var(--s4)}
 .pt-dlg .btns>.hint{margin:0}
 /* Recent changes (#135): one line each, what happened and when. */

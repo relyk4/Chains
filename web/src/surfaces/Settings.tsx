@@ -199,7 +199,7 @@ export function Settings({ sec }: { sec: string }) {
       <div className="setp-col" hidden={!!page}>
         {list.map(e => <Section key={e.k} k={e.k} title={e.title} scope={e.scope} help={e.help}>{e.body}</Section>)}
       </div>
-      {page ? <div className="setp-col" id="ap-ppl"><PeopleTeams onDraft={onDraft} warn={teamWarn} /></div> : null}
+      {page ? <div className="setp-col wide" id="ap-ppl"><PeopleTeams onDraft={onDraft} warn={teamWarn} /></div> : null}
     </div>
   </main>;
 }

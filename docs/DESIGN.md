@@ -73,7 +73,7 @@ them.
 | PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
 | Velocity | `--vel-w` the chart's most width, `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
-| Settings | `--set-col` the column, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
+| Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |

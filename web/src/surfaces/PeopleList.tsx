@@ -1,14 +1,15 @@
-// People & teams > People (#428): a search, filter chips, Group by and Add person over one table of people. The team
-// filter and the search run on the server a page at a time (#212); role, password sign-in, last seen and grouping
-// aren't server filters, so while one is on the page loads every page of the team filter and search, then filters,
-// groups and pages here. Each row's ⋯ menu holds what its viewer may change; the details sit in dialogs.
-import { useEffect, useState, type ReactNode } from 'react';
+// People & teams > People (#428): one toolbar (search, filter chips, Group by, Add person) over one table of people.
+// The team filter and the search run on the server a page at a time (#212); role, password sign-in, last seen and
+// grouping aren't server filters, so while one is on the page loads every page of the team filter and search, then
+// filters, groups and pages here. A row its viewer may change opens Edit; its ⋯ menu holds the rest.
+import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { ago, toast } from '../state/store';
 import { editPerson, peopleAll, peoplePage, ROLE_LABEL, type People as P, type PeopleFilter, type Person, type Role } from '../state/team';
-import { IconButton } from '../ui/controls';
+import { Count, IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
+import { whoColor } from './OooMonth';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
 
@@ -36,7 +37,7 @@ function Chip<K extends string>({ id, label, value, choices, onPick }: { id: str
   const on = choices.find(c => c.v === value);
   return <span className={'pt-chip' + (on ? ' on' : '')}>
     <Menu id={'pt-f-' + id} label={label} trigger={<button className="pt-chip-b" id={'pt-fb-' + id} aria-haspopup="menu">{on ? `${label}: ${on.l}` : label}<Ico n="chev-down" /></button>}>
-      {choices.map(c => <Check key={c.v} id={`pt-fo-${id}-${c.v}`} checked={c.v === value} onSelect={() => onPick(c.v === value ? '' : c.v)}>{c.n != null ? `${c.l} (${c.n})` : c.l}</Check>)}
+      {choices.map(c => <Check key={c.v} id={`pt-fo-${id}-${c.v}`} checked={c.v === value} onSelect={() => onPick(c.v === value ? '' : c.v)}>{c.l}{c.n != null ? <Count n={c.n} /> : null}</Check>)}
     </Menu>
     {on ? <IconButton icon="x" className="pt-chip-x" data-clear={id} label={`Remove filter ${label}: ${on.l}`} onClick={() => onPick('')} /> : null}
   </span>;
@@ -49,10 +50,13 @@ function PersonRow({ p, data }: { p: Person; data: P }) {
   const join = me.role === 'pm' && me.team_id !== null && p.team_id === null && may('team');
   const edit = may('name') || may('role') || may('capacity') || may('team'), pwd = may('password');
   const team = data.teams.find(t => t.id === p.team_id)?.name, who = p.name || p.login;
-  return <tr className="pt-person" data-person={p.id}>
-    <td className="pt-who"><span className="pt-av" aria-hidden="true">{initials(p)}</span>
-      <span className="pt-nm"><span className="pt-name">{`${who}${p.id === me.id ? ' (you)' : ''}`}</span><span className="pt-meta">{p.login}</span></span></td>
-    <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
+  // The row opens Edit, as a team's row opens its dialog. Its own buttons keep their clicks, and so do the menu and
+  // dialogs: React passes their clicks up through the portal, but they aren't inside the row's DOM.
+  const open = (e: MouseEvent<HTMLTableRowElement>) => { const t = e.target as Element; if (!dlg && e.currentTarget.contains(t) && !t.closest('button')) setDlg('edit') };
+  return <tr className={'pt-person' + (edit ? ' pt-click' : '')} data-person={p.id} onClick={edit ? open : undefined}>
+    <td className="pt-who"><span className="pt-av" aria-hidden="true" style={{ '--who': whoColor(p.id) } as CSSProperties}>{initials(p)}</span>
+      <span className="pt-nm"><span className="pt-name">{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
+    <td className="pt-c-role"><span className={'pt-role ' + p.role + (p.role === 'member' ? '' : ' chip')}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>
     <td className={'pt-c-team' + (team ? '' : ' pt-ro')}>{team ?? 'No team'}</td>
     <td className="pt-c-seen pt-ro">{p.last_seen ? ago(p.last_seen) : 'Never signed in'}</td>
@@ -109,16 +113,17 @@ export function PeopleList({ data }: { data: P }) {
   return <>
     <div className="pt-tools">
       <label className="srch pt-q"><Ico n="search" /><input id="pt-q" type="search" placeholder="Search by name or username" aria-label="Search people" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); setOffset(0) }} /></label>
+      <div className="pt-chips" role="group" aria-label="Filters">
+        <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
+          choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
+        <Chip id="role" label="Role" value={f.role} onPick={v => set({ role: v })} choices={ROLES.map(r => ({ v: r, l: ROLE_LABEL[r] }))} />
+        {pwd ? <Chip id="pwd" label="Password sign-in" value={f.pwd} onPick={v => set({ pwd: v })} choices={[{ v: 'on', l: 'On' }, { v: 'off', l: 'Off' }]} /> : null}
+        <Chip id="seen" label="Last seen" value={f.seen} onPick={v => set({ seen: v })} choices={(Object.keys(SEEN) as Seen[]).map(s => ({ v: s, l: SEEN[s] }))} />
+        {filtered ? <button className="btn sm quiet" id="pt-clear" onClick={() => set(NONE)}>Clear filters</button> : null}
+      </div>
+      <span className="grow"></span>
       <label className="pt-grp-by">Group by<Select id="pt-group" aria-label="Group by" value={group} onChange={v => { setGroup(v as Group); setOffset(0) }} options={[{ v: 'none', l: 'None' }, { v: 'team', l: 'Team' }, { v: 'role', l: 'Role' }]} /></label>
       {data.canAddPerson ? <AddPerson data={data} /> : null}
-    </div>
-    <div className="pt-chips" role="group" aria-label="Filters">
-      <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
-        choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
-      <Chip id="role" label="Role" value={f.role} onPick={v => set({ role: v })} choices={ROLES.map(r => ({ v: r, l: ROLE_LABEL[r] }))} />
-      {pwd ? <Chip id="pwd" label="Password sign-in" value={f.pwd} onPick={v => set({ pwd: v })} choices={[{ v: 'on', l: 'On' }, { v: 'off', l: 'Off' }]} /> : null}
-      <Chip id="seen" label="Last seen" value={f.seen} onPick={v => set({ seen: v })} choices={(Object.keys(SEEN) as Seen[]).map(s => ({ v: s, l: SEEN[s] }))} />
-      {filtered ? <button className="btn sm quiet" id="pt-clear" onClick={() => set(NONE)}>Clear filters</button> : null}
     </div>
     {!got ? <p className="hint">Loading…</p> : shown.length ? <table className="pt-tbl" id="pt-people">
       <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>

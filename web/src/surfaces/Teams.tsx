@@ -71,7 +71,7 @@ export function TeamsTab({ data, onDraft, warn }: { data: P; onDraft: (name: str
   const groups = data.settings.groups, cur = data.teams.find(t => t.id === open);
   const editable = (t: Team) => t.can.includes('rename') || t.can.includes('delete') || ((groups || t.source === 'group') && t.can.includes('map'));
   return <>
-    {data.canCreateTeam ? <div className="pt-tools"><span className="grow"></span><NewTeam onDraft={onDraft} warn={warn} /></div> : null}
+    <div className="pt-tools"><span className="pt-meta" id="pt-tcount">{`${data.teams.length} ${data.teams.length === 1 ? 'team' : 'teams'}`}</span><span className="grow"></span>{data.canCreateTeam ? <NewTeam onDraft={onDraft} warn={warn} /> : null}</div>
     {data.teams.length ? <table className="pt-tbl pt-teams" id="pt-teams">
       <thead><tr><th scope="col">Team</th><th scope="col">People</th><th scope="col">PMs</th><th scope="col">Sign-in group</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
       <tbody>{data.teams.map(t => {

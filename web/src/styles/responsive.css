@@ -16,7 +16,9 @@
  .pt-tbl td{padding:0;border:0}
  .pt-tbl td.pt-who{flex:0 0 calc(100% - var(--ctl-sm) - var(--s2));min-width:0;order:1;overflow:hidden}
  .pt-tbl .pt-c-act{order:2;width:var(--ctl-sm)}
- .pt-person>td:nth-child(2){margin-left:calc(var(--ctl-xs) + var(--s3))}
+ .pt-person>td:nth-child(2){margin-left:calc(var(--ctl-sm) + var(--s3))}
+ .pt-q{flex-basis:100%}
+ .pt-tools>.grow{display:none}
  .pt-tbl td:not(.pt-who,.pt-c-act){order:3;color:var(--mute);font-size:var(--t-sm)}
  .pt-tbl td:not(.pt-who,.pt-c-act)+td:not(.pt-c-act)::before{content:'·';margin-right:var(--s2)}
  .pt-tbl tr.pt-gh{display:block}

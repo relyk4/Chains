@@ -101,7 +101,7 @@ try {
   ok(!$('#pt-edit'), 'Cancel closes the Edit dialog');
   // filters, grouping, search and paging (#212, #428)
   $('#pt-fb-team').click(); await settle();
-  ok($('#pt-fo-team-none')?.textContent === 'No team (1)', 'the Team filter offers each team and No team, with its count');
+  ok($('#pt-fo-team-none')?.textContent === 'No team1', 'the Team filter offers each team and No team, with its count');
   $('#pt-fo-team-none').click(); await settle();
   ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[NIA]}"]`) && $('#pt-fb-team').textContent === 'Team: No team', 'Team: No team lists the one person with no team');
   ok($('.pt-chips [data-clear=team]'), 'an active filter shows as a chip with its ×');
