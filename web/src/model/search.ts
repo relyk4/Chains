@@ -51,7 +51,7 @@ export function rankHits<T extends { name: string; code: string; f: Fields }>(al
 /** The notes snippet a hit shows: only when a word matched there and not elsewhere. */
 export const hitSnippet = (h: PlanHit, q: Query) => snippet(h.notes, h.f.hay, q.words);
 
-const isItem = (r: Row): r is Item => r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph';
+const isItem = (r: Row): r is Item => r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph' && r.type !== 'lane';
 /** The items a view draws once its collapsed rows open: those the Filter keeps (on the Grid, its view's filters), and on
  * the Gantt only dated ones while Dated items only is on. */
 export function drawable(S: Plan, C: Computed, view: string, prioRows: boolean, gv: GridView): Set<string> {
