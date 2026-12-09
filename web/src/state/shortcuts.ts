@@ -14,14 +14,14 @@ export function setSingleKeys(on: boolean) { LS.set(K.keys, on ? '1' : '0'); sin
 export const KEY = {
   find: kl('Mod K'), sheet: '?', undo: kl('Mod Z'), selAll: kl('Mod A'), onMap: kl('Mod Enter'),
   newTask: 'N', edit: 'E', del: 'Del', link: 'L', lines: 'L', tags: 'T',
-  map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', cal: 'G C', poker: 'G P', settings: 'G S',
+  map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', cal: 'G C', poker: 'G P', settings: 'G S',
   today: 'T', prev: '[', next: ']', week: 'W', month: 'M', year: 'Y',
 } as const;
 
 /** A tooltip with its key: "Undo (Ctrl+Z)", "Undo (⌘Z)". */
 export const withKey = (tip: string, k: keyof typeof KEY) => `${tip} (${KEY[k]})`;
 
-type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Board' | 'Calendar' | 'Poker';
+type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Board' | 'Backlog' | 'Calendar' | 'Poker';
 /** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys; each goes through kl(). */
 export const SHEET: [Group, [string, string][]][] = [
   ['General', [
@@ -32,11 +32,11 @@ export const SHEET: [Group, [string, string][]][] = [
     ['?', 'This list of keyboard shortcuts'],
     ['Mod + Z', 'Undo the last change (outside text fields)'],
     ['Esc', 'Close a dialog, menu or the editor; clear the selection; cancel a drag; leave full screen'],
-    ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases and Board'],
+    ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board and Backlog'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
   ]],
   ['Go to', [
-    ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'],
+    ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'],
     ['G then C', 'Calendar (signed in, when it is on)'], ['G then P', 'Scrum poker (signed in, when it is on)'], ['G then S', 'Settings'],
   ]],
   ['Items', [
@@ -71,6 +71,10 @@ export const SHEET: [Group, [string, string][]][] = [
     ['↑ ↓ ← →', 'Move between cards'],
     ['Shift + ← →', 'Move the card to the column before or after: its status changes'],
     ['Enter', 'Open the card'],
+  ]],
+  ['Backlog', [
+    ['↑ ↓', 'Move between tasks'],
+    ['Shift + ↑ ↓', 'Move the task up or down the ranking; past a sprint\'s first or last task, into the sprint before or after'],
   ]],
   ['Calendar', [
     ['T', 'Today'], ['[, ]', 'Previous and next'], ['W', 'Week'], ['M', 'Month'], ['Y', 'Year'],
