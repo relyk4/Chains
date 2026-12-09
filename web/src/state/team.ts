@@ -12,7 +12,9 @@ export interface Person { id: number; login: string; name: string; team_id: numb
   /** Built-in sign-in (#395): they can sign in with a password. */
   has_password?: boolean;
   /** Default capacity in percent (#204); only for the team's PM and admins (with 'capacity' in can). */
-  capacity_pct?: number }
+  capacity_pct?: number;
+  /** Their last sign-in, in seconds; null: never. */
+  last_seen?: number | null }
 /** A team; group and pm_group: its sign-in groups (#212); follows: its people come from its group at each sign-in. */
 export interface Team { id: number; name: string; size: number; rev: number; group: string | null; pm_group: string | null; source: 'chains' | 'group'; follows: boolean; can: ('rename' | 'delete' | 'map')[] }
 /** Who People & teams lists (#212); groups: the server reads sign-in groups, so teams can follow them. */
@@ -70,7 +72,7 @@ export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
 export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
 /** Built-in sign-in (#395): an admin or PM adds someone with a temporary password; a PM's join the PM's team. */
-export const addPerson = (b: { login: string; name: string; password: string; team_id: number | null }) => change('POST', '/api/people', b, 'the people');
+export const addPerson = (b: { login: string; name: string; password: string; team_id: number | null; role?: Role }) => change('POST', '/api/people', b, 'the people');
 /** A temporary password they must change at their next sign-in; their sessions end. */
 export const setTempPassword = (p: Person, password: string) => change('PUT', `/api/people/${p.id}/password`, { password }, p.name);
 /** Password sign-in off for them; their sessions end. */
@@ -83,10 +85,18 @@ export async function setListSettings(patch: Partial<Omit<ListSettings, 'groups'
   await loadPeople();
 }
 /** One page of the people list: a filter, a search and where the page starts. */
-export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number): Promise<PeoplePage> {
-  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit) });
+export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number): Promise<PeoplePage> {
+  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) } });
   return api<PeoplePage>('GET', '/api/people?' + s.toString());
 }
+/** Every page of a filter and search, for filters and grouping the server doesn't do (#428). */
+export async function peopleAll(filter: PeopleFilter, q: string, team?: number): Promise<Person[]> {
+  const out: Person[] = [];
+  for (let total = 1; out.length < total;) { const r = await peoplePage(filter, q, out.length, 200, team); out.push(...r.people); total = r.people.length ? r.total : 0 }
+  return out;
+}
+/** Everyone listed (GET /api/people without a limit), for the Teams tab's PMs. */
+export const listedPeople = () => api<Person[]>('GET', '/api/people');
 /** An admin turns a module on or off; everyone's page follows on its next poll. */
 export async function setModule(id: string, on: boolean): Promise<void> {
   await api('PATCH', '/api/modules/' + id, { on });

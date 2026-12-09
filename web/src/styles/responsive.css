@@ -9,6 +9,18 @@
  .appbar{padding:var(--s3) var(--s4)}
  .appbar>.demo-bar{margin:calc(-1*var(--s3)) calc(-1*var(--s4)) 0}
  .content{padding:var(--s3) var(--s4) var(--s6)}
+ /* People & teams (#428): each row stacks, the name line with its ⋯, then a meta line. */
+ .pt-tbl thead{display:none}
+ .pt-tbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2);padding:var(--s2) var(--s3);border-top:1px solid var(--line)}
+ .pt-tbl tbody>tr:first-child{border-top:0}
+ .pt-tbl td{padding:0;border:0}
+ .pt-tbl td.pt-who{flex:0 0 calc(100% - var(--ctl-sm) - var(--s2));min-width:0;order:1;overflow:hidden}
+ .pt-tbl .pt-c-act{order:2;width:var(--ctl-sm)}
+ .pt-person>td:nth-child(2){margin-left:calc(var(--ctl-sm) + var(--s3))}
+ .pt-q{flex-basis:100%}
+ .pt-tbl td:not(.pt-who,.pt-c-act){order:3;color:var(--mute);font-size:var(--t-sm)}
+ .pt-tbl td:not(.pt-who,.pt-c-act)+td:not(.pt-c-act)::before{content:'·';margin-right:var(--s2)}
+ .pt-tbl tr.pt-gh{display:block}
 }
 /* The map's Rows switch is icon-only below 1440px so the toolbar still fits a laptop screen; the words stay for screen readers and in the tooltip. */
 @media(max-width:1440px){
@@ -32,7 +44,6 @@
  .aprow-c{justify-content:flex-end}
  .aprow:has(.seg,input) .aprow-c{justify-content:flex-start}
  .aprow.aprow-go{grid-template-columns:minmax(0,1fr) auto auto}
- .pt-person{grid-template-columns:minmax(0,1fr) var(--ctl-sm)}.pt-person>:is(.pt-sel,.pt-join){grid-row:2;grid-column:1/-1}
  .grid.lbn .lr .nm{min-width:2.5em}
  .grid.lbn .lr:has([data-oo]) .nm{min-width:0}
  .rr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rn{grid-column:1/-1}.rr .rf{white-space:normal}

@@ -93,18 +93,35 @@ try {
   ok($('#ap-people').tagName === 'BUTTON' && /^Manage\d+ people · \d+ teams?$/.test($('#ap-people').textContent), 'the People & teams row is one button with a people and teams summary');
   $('#ap-people').click(); await settle();
   ok(A.w.location.hash === '#settings/people' && $('#aph').textContent === 'People & teams' && $('#ap-x').getAttribute('aria-label') === 'Back to Settings', 'People & teams opens on its own page, #settings/people');
-  ok(/^You are a member in Data platform/.test($('#pt-you')?.textContent ?? '') && $$('#pt-people [data-person]').length === 4, 'People & teams lists my team and says who you are');
-  ok(!$('#pt-people .pt-sel[role=combobox]') && !$('#pt-log'), 'a member can\'t change teams or roles and sees no change log');
-  ok(!$('#pt-people [data-cap]'), 'a member sees no one\'s capacity %');
-  $(`#pt-people [data-person="${ids[MO]}"] .pt-mo`)?.click(); await settle();
-  ok($(`#pt-people [data-person="${ids[MO]}"] .pt-more input[aria-label="Display name for ${MO}"]`) && !$('#pt-people .pt-more [data-cap]') && !$(`#pt-people [data-person="${ids[SAM]}"] .pt-mo`), 'a member renames themself from their own row\'s details, and has none on others\' rows');
-  // search, filters and paging (#212)
-  ok($$('#pt-filter button').map(b => b.textContent).join() === 'This team4,No team1,All5' && $$('#pt-filter .cnt').length === 3, 'the filters count This team, No team and All');
-  $('#pt-filter [data-pf=none]').click(); await settle();
-  ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[NIA]}"]`), 'No team lists the one person with no team');
-  $('#pt-filter [data-pf=all]').click(); await settle();
+  ok(/^You are a member in Data platform/.test($('#pt-you')?.textContent ?? '') && $$('#pt-people [data-person]').length === 5, 'People & teams lists everyone and says who you are');
+  ok($$('[role=tablist] [role=tab]').map(b => b.textContent).join() === 'People,Teams' && $('#pt-tab-people').getAttribute('aria-selected') === 'true', 'People & teams has People and Teams tabs, and no Activity for a member');
+  ok(!$('#pt-log') && !$('#pt-add-open'), 'a member sees no change log and no Add person');
+  ok(!$('#pt-people [data-capchip]'), 'a member sees no one\'s capacity %');
+  ok($(`#pt-people [data-person="${ids[MO]}"] .pt-mo`) && !$(`#pt-people [data-person="${ids[SAM]}"] .pt-mo`), 'a member has a ⋯ on their own row only');
+  $(`#pt-people [data-person="${ids[MO]}"] .pt-mo`).click(); await settle();
+  $(`#pt-pm-${ids[MO]} [data-pe=edit]`)?.click(); await settle();
+  ok($(`#pt-edit input[aria-label="Display name for ${MO}"]`) && !$('#pt-edit [data-cap]') && !$('#pt-edit [aria-label^="Role for"]'), '⋯ > Edit opens a dialog with only the fields a member may change: their display name');
+  [...$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle();
+  ok(!$('#pt-edit'), 'Cancel closes the Edit dialog');
+  // filters, grouping, search and paging (#212, #428)
+  $('#pt-fb-team').click(); await settle();
+  ok($('#pt-fo-team-none')?.textContent === 'No team1', 'the Team filter offers each team and No team, with its count');
+  $('#pt-fo-team-none').click(); await settle();
+  ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[NIA]}"]`) && $('#pt-fb-team').textContent === 'Team: No team', 'Team: No team lists the one person with no team');
+  ok($('.pt-chips [data-clear=team]'), 'an active filter shows as a chip with its ×');
+  $('.pt-chips [data-clear=team]').click(); await settle();
+  ok($$('#pt-people [data-person]').length === 5 && !$('[data-clear]'), 'its × removes the filter: everyone is listed again');
+  $('#pt-fb-role').click(); await settle(); $('#pt-fo-role-member').click(); await settle();
+  ok($$('#pt-people [data-person]').length > 0 && $$('#pt-people .pt-role').every(c => c.textContent === 'Member'), 'the Role filter lists only members');
+  $('.pt-chips [data-clear=role]').click(); await settle();
+  await A.pick($('#pt-group'), 'role');
+  {const hs = $$('#pt-people .pt-gh'); ok(hs.length >= 2 && hs.every(h => /^(Admin|PM|Member)\d+$/.test(h.textContent)) && $$('#pt-people [data-person]').length === 5, 'Group by Role puts a header with its count over each role')}
+  await A.pick($('#pt-group'), 'none');
   A.typeTo($('#pt-q'), 'sam'); await settle();
   ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[SAM]}"]`) && !$('#pt-pager'), 'the search finds people by name, with no pages for a short list');
+  $('#pt-tab-people').dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await settle();
+  ok($('#pt-tab-teams').getAttribute('aria-selected') === 'true' && $('#pt-teams [data-team]') && !$('#pt-people') && !$('#pt-new-open'), 'ArrowRight moves to the Teams tab, a table of teams; a member can\'t add one');
+  $('#pt-tab-people').click(); await settle();
   $('#ap-x').click(); await settle();
   ok(A.w.location.hash === '#settings' && $('#ap-gen') && !$('#pt-people'), 'Back on People & teams returns to the main Settings page');
   ok(A.w.document.activeElement === $('#ap-people'), 'Back from People & teams focuses the row that opened it');
@@ -654,8 +671,17 @@ try {
   {C.$('#app-set').click(); await settle();
     C.$('#ap-people').click(); await settle();
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-mo`).click(); await settle();
-    const pd = C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-more`);
-    ok(pd?.querySelector('[aria-label="Role for Sam Member"][role=combobox]') && pd.querySelector(`[data-cap="${ids[SAM]}"]`), 'an admin finds a person\'s role and capacity % in their row\'s panel');
+    C.$(`#pt-pm-${ids[SAM]} [data-pe=edit]`).click(); await settle();
+    const pd = C.$('#pt-edit');
+    ok(pd?.querySelector('[aria-label="Role for Sam Member"][role=combobox]') && pd.querySelector('[aria-label="Team for Sam Member"][role=combobox]') && pd.querySelector(`[data-cap="${ids[SAM]}"]`), 'an admin finds a person\'s role, team and capacity % in their Edit dialog');
+    [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle();
+    C.$('#pt-tab-activity').click(); await settle();
+    ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
+    C.$('#pt-tab-teams').click(); await settle();
+    ok(C.$('#pt-new-open') && C.$$('#pt-teams [data-team] .pt-mo').length === C.$$('#pt-teams [data-team]').length, 'an admin can add a team and open every team');
+    C.$('#pt-teams [data-team] .pt-mo').click(); await settle();
+    ok(C.$('#pt-team-dlg [aria-label^="Team name,"]') && C.$('#pt-del-ask'), 'a team\'s dialog holds its rename and Delete team');
+    C.$('#pt-team-close').click(); await settle();
     C.$('#ap-x').click(); await settle()}
   C.$('#cal-btn').click(); await settle(); await december(C);
   await C.more('hol-btn');

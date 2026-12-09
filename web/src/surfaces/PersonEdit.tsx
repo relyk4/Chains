@@ -1,0 +1,44 @@
+// A person's Edit dialog (#428), from their ⋯ menu in People & teams: display name, role, team and capacity %, each
+// only when it's in the person's `can`. Save sends what changed in one edit and closes once it's taken.
+import { useState } from 'react';
+import { editPerson, ROLE_LABEL, type People as P, type Person, type Role } from '../state/team';
+import { DialogShell } from '../ui/Dialog';
+import { NumberField, Select } from '../ui/fields';
+import { Tip } from '../ui/Tip';
+
+export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: () => void }) {
+  const may = (k: Person['can'][number]) => p.can.includes(k);
+  const [name, setName] = useState(p.name), [role, setRole] = useState<Role>(p.role), [team, setTeam] = useState(String(p.team_id ?? ''));
+  const [cap, setCap] = useState(String(p.capacity_pct ?? 100)), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const roles: Role[] = data.me.role === 'admin' ? ['admin', 'pm', 'member'] : ['pm', 'member'];
+  // An admin puts people in any team, a PM only theirs; a team that follows its group takes no one by hand.
+  const teams = (data.me.role === 'admin' ? data.teams : data.teams.filter(t => t.id === data.me.team_id || t.id === p.team_id)).filter(t => !t.follows || t.id === p.team_id);
+  const patch: Parameters<typeof editPerson>[1] = {};
+  if (may('name') && name.trim() !== p.name) patch.name = name.trim();
+  if (may('role') && role !== p.role) patch.role = role;
+  if (may('team') && team !== String(p.team_id ?? '')) patch.team_id = team ? +team : null;
+  const n = Number(cap), capOk = Number.isInteger(n) && n >= 1 && n <= 100;
+  if (may('capacity') && capOk && n !== (p.capacity_pct ?? 100)) patch.capacity_pct = n;
+  const dirty = Object.keys(patch).length > 0;
+  const save = () => {
+    if (may('capacity') && !capOk) { setErr('Capacity is a whole percent from 1 to 100.'); return }
+    if (!dirty) { onClose(); return }
+    setBusy(true);
+    editPerson(p, patch).then(onClose, (e: Error) => { setErr(e.message); setBusy(false) });
+  };
+  const who = p.name || p.login;
+  return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-edit" labelledBy="pt-edit-h" dismiss="form" dirty={dirty}>
+    <h2 id="pt-edit-h">{`Edit ${who}`}</h2>
+    <p className="hint">{`Username: ${p.login}`}</p>
+    <form className="pt-form" onSubmit={e => { e.preventDefault(); save() }}>
+      {may('name') ? <label className="field">Display name<input aria-label={`Display name for ${p.login}`} value={name} placeholder={p.login} autoComplete="off" onChange={e => { setName(e.target.value); setErr('') }} /></label> : null}
+      {may('role') ? <div className="field">Role<Select aria-label={`Role for ${p.name}`} value={role} onChange={v => setRole(v as Role)} options={roles.map(r => ({ v: r, l: ROLE_LABEL[r] }))} /></div> : null}
+      {may('team') ? <div className="field">Team<Select aria-label={`Team for ${p.name}`} value={team} onChange={setTeam}
+        options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div> : null}
+      {may('capacity') ? <div className="field"><Tip tip="The share of each working day this person spends on the team's sprints"><span>Capacity %</span></Tip>
+        <NumberField value={cap} min={1} max={100} step={5} aria-label={`Capacity % for ${p.name}`} data-cap={p.id} onInput={v => { setCap(v); setErr('') }} /></div> : null}
+      {err ? <p className="ferr" role="alert">{err}</p> : null}
+      <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn pri" id="pt-edit-save" disabled={busy}>Save</button></div>
+    </form>
+  </DialogShell>;
+}
