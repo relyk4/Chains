@@ -1,7 +1,7 @@
 // Tasks whose owner is out (#200): which tasks of a plan to flag, from the server's GET /api/ooo/out. Pure, no DOM.
 import { outIn, ownerOf, taskSpan, type OutRun } from '../../../shared/ownerout';
 import { dn, fr } from './core';
-import type { Item, Plan } from './types';
+import type { Plan } from './types';
 
 export interface OutPerson { id: number; name: string; login: string }
 /** GET /api/ooo/out: on, the admin's switch; the people the user may see; their runs of days out from today. */
