@@ -10,6 +10,8 @@ export const K = {
   clickOpens: 'planner.clickopens',
   /** '0': single-key shortcuts off (#256, WCAG 2.1.4); Ctrl/Cmd keys, Esc, Enter, Delete and the arrows stay. */
   keys: 'planner.keys',
+  /** The Portfolio page's saved set of plan ids (#379), JSON; absent: every plan. */
+  portfolio: 'planner.portfolio',
   /** Quick find's recent picks and searches (JSON {picks, qs}). */
   recent: 'planner.recent',
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */

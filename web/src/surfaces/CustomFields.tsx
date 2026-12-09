@@ -1,6 +1,7 @@
 // Custom fields (#360): an item's values in the editor's Custom fields section, and the dialog that adds, renames,
 // retypes and removes the plan's fields. Values change through mutate() (soft() while typing), the fields list in one
 // mutate() on Save, so Undo, versions and History see both.
+import { normScore } from '../model/score';
 import { useState } from 'react';
 import { CF_NAME, CF_TYPES, cfOpts, cfParse, cfText, MAX_FIELDS, setCustom } from '../model/fields';
 import { nid } from '../model/core';
@@ -57,6 +58,8 @@ function saveFields(next: CField[]) {
       for (const [id, v] of Object.entries(it.custom)) { const f = by.get(id), x = f ? cfParse(f, v) : ''; setCustom(it, id, x === null ? '' : x) }
     }
     if (next.length) S.fields = next; else delete S.fields;
+    // A score source or weight whose field went or stopped being a number goes with it (#388).
+    if (S.score) { const sc = normScore(S.score, next, String); if (sc) S.score = sc; else delete S.score }
   });
 }
 

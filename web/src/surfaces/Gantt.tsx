@@ -1,6 +1,7 @@
 // The Gantt view (views.js renderGantt): the timeline at full height, scrolling sideways with the page's scrollbar.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rowsVisible } from '../model/compute';
+import { ganttLanes } from '../model/timeline';
 import { usePlan, useStore } from '../state/hooks';
 import { Hsb, hsFit, hsSet, useHScroll } from '../state/hscroll';
 import { ganttLW } from '../state/sizes';
@@ -24,7 +25,9 @@ export function Gantt() {
   const { S, C } = usePlan(), on = useStore(s => s.v.view) === 'gantt', gCol = useStore(s => s.v.gCol), bw = useBoxWidth('ganttv', on);
   const W = bw || 1000, LW = ganttLW(W);
   // Its own collapsed rows (#244), never the map's.
-  const rows = useMemo(() => on ? rowsVisible(S, C, { col: new Set(gCol) }) : [], [on, S, C, gCol]);
+  // Swimlanes (#399) open every group, so a lane holds all of its tasks; the sections keep their collapse.
+  const lanes = S.tl.lanes;
+  const rows = useMemo(() => !on ? [] : lanes ? ganttLanes(rowsVisible(S, C, { col: new Set(gCol.filter(id => id.startsWith('__'))) }), lanes) : rowsVisible(S, C, { col: new Set(gCol) }), [on, S, C, gCol, lanes]);
   useHScroll('gantt');
   const was = useRef(false);
   // Opening the view puts today in the middle of the dates; after that a redraw keeps the sideways place.
@@ -36,7 +39,7 @@ export function Gantt() {
     if (bw && tl.reset && document.querySelector('#ganttv .tlb')) { hsSet('gantt', tlLayout(S, C, rows, W, LW, true).tx - LW - (W - LW) / 2); tl.reset = false }
   });
   return <div id="ganttv" className="ganttv" hidden={!on} role="tabpanel" aria-labelledby="tab-gantt">
-    {on ? <Timeline rows={rows} W={W} LW={LW} full /> : null}
+    {on ? <Timeline rows={rows} W={W} LW={LW} full flat={!!lanes} /> : null}
     <Hsb />
   </div>;
 }
