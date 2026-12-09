@@ -75,7 +75,7 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
   </div>;
 }
 
-/** An item's comment count in the Grid (nothing when it has none, or without a sign-in). */
+/** An item's comment count in the Grid, before its name so a cut-off name keeps it in view (nothing when it has none, or without a sign-in). */
 export function CommentBadge({ id }: { id: string }) {
   const n = useCommentCount(id);
   return n ? <span className="icm-n" data-cmts={id} data-tip={`${n} ${n === 1 ? 'comment' : 'comments'}`}><Ico n="message" /><Count n={n} label={`${n} ${n === 1 ? 'comment' : 'comments'}`} /></span> : null;

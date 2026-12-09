@@ -196,5 +196,5 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .icm-b{margin:var(--s1) 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .icm-ed,.icm-add{display:flex;flex-direction:column;gap:var(--s2)}
 .icm-acts{display:flex;justify-content:flex-end;gap:var(--s2)}
-.icm-n{display:inline-flex;align-items:center;margin-left:var(--s2);color:var(--mute);vertical-align:middle}
+.icm-n{display:inline-flex;align-items:center;margin-right:var(--s2);color:var(--mute);vertical-align:middle}
 .icm-n .cnt{margin-left:var(--s1)}
