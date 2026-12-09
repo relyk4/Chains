@@ -4,7 +4,6 @@
 import { dn, fd, days } from './core';
 import { today } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
-import { ownerOf } from './ownerout';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';

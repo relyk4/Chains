@@ -7,7 +7,8 @@ import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput, type FlowCounts, type FlowTask } from '../model/flow';
-import { usePlanHistory } from '../state/burndown';
+import type { Item } from '../model/types';
+import { usePlanHistory, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { Axis, FRAME, scale } from '../ui/chartAxis';
@@ -74,6 +75,17 @@ function Body() {
   </section>;
 }
 
+/** A plan's cumulative flow over the last 4 weeks, as pinned to a dashboard (#410). */
+export function PinnedFlow({ of, items }: { of: PlanRef; items: Item[] }) {
+  const log = usePlanHistory(0, 'the dashboard', of), [start, end] = rangeOf(4, today());
+  const m = useMemo(() => {
+    if (!log) return null;
+    const days = dayRange(start, end);
+    return { days, cfd: cumulativeFlow(items, log.rows, days, localStart, () => true, log.base) };
+  }, [log, items, start, end]);
+  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <p className="muted">Loading the plan's history…</p>;
+}
+
 /** The page's own day of an epoch second. */
 const localDay = (ts: number) => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
 
@@ -104,7 +116,7 @@ function Cfd({ days, cfd }: { days: string[]; cfd: FlowCounts[] }) {
   });
   const last = cfd[cfd.length - 1];
   return <figure className="vel-fig" ref={fig}>
-    <svg className="vel-svg" id="met-cfd-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img"
+    <svg className="vel-svg met-cfd-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img"
       aria-label={last ? `Tasks by status at the end of each day; on the last day ${BCOLS.map(k => `${last[k]} ${BCOL_NAME[k].toLowerCase()}`).join(', ')}` : 'No days in the range'}>
       <Axis w={w} ticks={ticks} y={y} labels={dayLabels(days, x, w)} />
       {bands.map(b => <path key={b.k} className={'met-' + b.k} d={b.d} data-k={b.k}><title>{BCOL_NAME[b.k]}</title></path>)}
