@@ -35,6 +35,7 @@ export const goCalendar = () => press('cal-btn');
 export const goPoker = () => press('pk-btn');
 export const goRetros = () => press('rt-btn');
 export const goStandup = () => press('su-btn');
+export const goHealth = () => press('hc-btn');
 export const goSettings = () => openSettings();
 
 export function newTask() {
@@ -109,6 +110,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
   { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
   { id: 'go-standup', name: 'Go to Standup', icon: 'coffee', on: () => !!document.getElementById('su-btn'), run: goStandup },
+  { id: 'go-health', name: 'Go to Health check', icon: 'status', on: () => !!document.getElementById('hc-btn'), run: goHealth },
   { id: 'go-objectives', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
   { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
   { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
