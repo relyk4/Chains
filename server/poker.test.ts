@@ -76,3 +76,10 @@ test("consensus on T-shirt sizes saves their points, or nothing with size_points
   expect(consensus(["L", "XL", "XL"], DECKS.tshirt, "near", on)).toBe(8);
   expect(consensus(["M", "M"], DECKS.tshirt, "same", off)).toBeNull();
 });
+
+test("near on a team deck means next to each other in points, not in the deck's order (#403)", () => {
+  const deck = ["8", "1", "3", "Day"], sp = [8, 1, 3, 5];
+  expect(consensus(["3", "Day"], deck, "near", sp)).toBe(5);
+  expect(consensus(["3", "8"], deck, "near", sp)).toBeNull();
+  expect(consensus(["Day", "Day"], deck, "same", [8, 1, 3, null])).toBeNull();
+});
