@@ -98,6 +98,7 @@ export function go(id: string, from?: string) {
 export function reveal(id: string) {
   const view = store.get().v.view, q = (s: string) => document.querySelector(s);
   if (view === 'board') { q(`#kanv .kn-card[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return }
+  if (view === 'backlog') { q(`#bkv .bk-row[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }); return }
   const k = view === 'grid' || view === 'gantt' ? view : 'map';
   const el = k === 'grid' ? q(`#gridv td[data-id="${id}"]`) : k === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : q(`#grid .b[data-id="${id}"],#grid .mk[data-id="${id}"],#grid .xk[data-id="${id}"]`) || q(`#grid .lr[data-id="${id}"]`);
   if (el) { el.scrollIntoView({ block: 'nearest' }); hsReveal?.(k, el) }

@@ -239,6 +239,7 @@
 .rt-sws .sw2[data-tone="6"]{background:var(--rt-tone-6)}
 .rt-ch{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm)}
 .rt-ch .pk-h{flex:1;min-width:0;overflow:hidden;color:var(--ink);text-overflow:ellipsis;white-space:nowrap}
+.rt-prompt{margin:0;font-style:italic}
 .rt-left .pk-dot{background:var(--accent)}
 .rt-cn{flex:1;min-width:0}
 .rt-newcol{flex:none;align-self:start}

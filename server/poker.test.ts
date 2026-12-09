@@ -98,3 +98,30 @@ test("a round left open reveals at its time, not when everyone here has voted, a
     clock.now = real;
   }
 });
+
+test("a due open round reveals and auto-points on the sweep, with nobody opening it; a revealed round can't be left open (#404)", () => {
+  const db = new Database(":memory:");
+  db.run(POKER_SCHEMA);
+  const mo = person(31, "Mo"), nia = person(32, "Nia");
+  let t = 3_000_000;
+  const real = clock.now;
+  clock.now = () => t;
+  const go = (me: Person, method: string, path: string, b: Dict = {}) => routePoker(method, ["poker", ...path.split("/").filter(Boolean)], new Map(), b, db, me, me.name)!;
+  try {
+    const id = (go(mo, "POST", "", { name: "Sweep" })[0] as Dict).id as string;
+    const cur = (go(mo, "POST", `${id}/stories`, { stories: [{ title: "T" }] })[0] as Dict).current;
+    go(mo, "POST", `${id}/options`, { reveal_at: t + 86400, auto_point: "same", timer: 60 });
+    expect((go(mo, "GET", id)[0] as Dict).ends_in).toBeNull();
+    go(mo, "POST", `${id}/vote`, { card: "5", story: cur });
+    go(nia, "POST", `${id}/vote`, { card: "5", story: cur });
+    t += 86400 + 13 * 3600;
+    // Only the list is asked: the sweep reveals the round, saves the agreed 5 and keeps the session.
+    const list = go(nia, "GET", "")[0] as { sessions: Dict[] };
+    expect(list.sessions.find(x => x.id === id)?.reveal_at).toBeNull();
+    const s = sessions.get(id)!;
+    expect([s.revealed, s.stories[0]!.sp]).toEqual([true, 5]);
+    expect(go(mo, "POST", `${id}/options`, { reveal_at: t + 3600 })).toEqual([{ error: "Leave a round open while it's being voted on" }, 409]);
+  } finally {
+    clock.now = real;
+  }
+});

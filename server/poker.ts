@@ -53,6 +53,8 @@ interface Session {
   stories: Story[]; current: string | null; started: number; revealed: boolean;
   votes: Map<number, string>; people: Map<number, Seat>; hereKey: string;
   opts: Options; ends: number | null; auto: Auto | null;
+  /** Who left the round open (#404): a reveal at its time with nobody's request behind it saves under their name. */
+  openBy?: string;
 }
 /** A session that ended: what it estimated, read-only. ended and created are Unix seconds. */
 interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
@@ -79,8 +81,10 @@ function keep(con: Database, s: Session) {
 /** Read the archive, and the sessions with a round left open, at start. */
 export function loadPokerArchive(con: Database) {
   for (const r of con.query("SELECT data FROM poker_open").all() as { data: string }[]) {
-    const d = loads(r.data) as Session & { votes: [number, string][]; people: Seat[] };
-    sessions.set(d.id, { ...d, votes: new Map(d.votes), people: new Map(d.people.map(p => [p.id, p])) });
+    // A row that isn't a session as keep() writes it is skipped, not fatal at start.
+    const s = loads(r.data) as (Omit<Session, "votes" | "people"> & { votes: [number, string][]; people: Seat[] }) | null;
+    if (!isDict(s) || typeof s.id !== "string" || !isDict(s.opts) || !Array.isArray(s.votes) || !Array.isArray(s.people) || !Array.isArray(s.stories)) continue;
+    sessions.set(s.id, { ...s, votes: new Map(s.votes), people: new Map(s.people.map(p => [p.id, p])) });
   }
   const rows = con.query("SELECT id, name, created, ended, stories FROM poker_archive ORDER BY ended DESC LIMIT ?").all(ARCHIVE_MAX) as
     { id: string; name: string; created: number; ended: number; stories: string }[];
@@ -110,6 +114,15 @@ function close(con: Database, s: Session, t: number) {
 function sweep(con: Database, t: number) {
   // An open round's session waits for its reveal time before the idle clock starts.
   for (const s of sessions.values()) {
+    // An open round that's due reveals (and auto-points) first, so nobody has to open it, and the lobby never shows
+    // a time gone by; the session then stays for the idle span from now, for people to see the result.
+    if (s.opts.reveal_at !== null && t >= s.opts.reveal_at) {
+      if (s.current && !s.revealed) doReveal(con, s.openBy ?? "", s);
+      s.opts.reveal_at = null;
+      s.seen = t;
+      s.rev++;
+      keep(con, s);
+    }
     if (t - Math.max(s.seen, s.opts.reveal_at ?? 0) <= IDLE_S) continue;
     if (s.stories.length) close(con, s, s.seen); else sessions.delete(s.id);
     keep(con, s);
@@ -395,12 +408,18 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   if (act === "options" && method === "POST") {
     const o = optionsArg(b, s.opts, t);
     if (Array.isArray(o)) return o;
+    // reveal_at belongs to a round still being voted on; setting it stops the vote timer, which it replaces.
+    if (b.reveal_at !== undefined && b.reveal_at !== null) {
+      if (s.revealed || !s.current) return err(409, "Leave a round open while it's being voted on");
+      s.ends = null;
+      s.openBy = user;
+    }
     const deck = o.deck !== s.opts.deck, timer = o.timer !== s.opts.timer;
     s.opts = o;
     // Another deck's cards don't match the votes: the round starts over. A timer set mid-round runs from now.
     // After a reveal too, unless auto-point saved from it (Undo needs that round).
     if (deck && !s.auto) newRound(s, t);
-    else if (timer && !s.revealed) s.ends = o.timer && s.current ? t + o.timer : null;
+    else if (timer && !s.revealed && o.reveal_at === null) s.ends = o.timer && s.current ? t + o.timer : null;
     return changed();
   }
   if (act === "stories" && method === "POST") {
