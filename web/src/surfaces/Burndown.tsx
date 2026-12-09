@@ -8,7 +8,7 @@ import type { LogRow } from '../model/history';
 import type { Item } from '../model/types';
 import { niceStep, round1 } from '../model/velocity';
 import { monDay } from '../../../shared/dates';
-import { historySince } from '../state/burndown';
+import { historySince, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { toast } from '../state/store';
 import { Segmented } from '../ui/controls';
@@ -22,8 +22,9 @@ type SprintSpan = { name: string; start: string; end: string };
 
 /** The open plan's burndown of `sprint` (null: none), loaded again whenever the plan is saved: undefined while the
  * history loads, null with no plan open or a sprint not started. */
-export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit): Burn | null | undefined {
-  const plan = useStore(s => s.cur?.id), rev = useStore(s => s.cur?.rev), { S } = usePlan();
+export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit, of?: PlanRef & { items: Item[] }): Burn | null | undefined {
+  const curId = useStore(s => s.cur?.id), curRev = useStore(s => s.cur?.rev), open = usePlan().S.items;
+  const plan = of ? of.id : curId, rev = of ? of.rev : curRev, items = of ? of.items : open;
   const [got, setGot] = useState<{ key: string; rows: LogRow[]; base: Item[] } | null>(null);
   const start = sprint && sprint.start <= today ? sprint.start : null, at = `${plan ?? ''}:${start ?? ''}:`, key = at + String(rev ?? 0);
   useEffect(() => {
@@ -34,7 +35,7 @@ export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit
     return () => { live = false };
   }, [plan, key, start]);
   const fresh = got?.key.startsWith(at) ? got : null;
-  const b = useMemo(() => (fresh && sprint ? burndown(sprint, S.items, fresh.rows, today, unit, fresh.base) : null), [fresh, sprint, S.items, today, unit]);
+  const b = useMemo(() => (fresh && sprint ? burndown(sprint, items, fresh.rows, today, unit, fresh.base) : null), [fresh, sprint, items, today, unit]);
   return !plan || !start ? null : b ?? undefined;
 }
 

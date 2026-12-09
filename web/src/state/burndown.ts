@@ -65,10 +65,13 @@ export async function historySince(plan: string, from: number): Promise<{ rows: 
   return { rows, base: base?.items ?? [] };
 }
 
-/** The open plan's change log back to epoch second `from` (0: all of it), loaded again whenever the plan is saved;
- * null while it loads. what: the view asking, for the error. */
-export function usePlanHistory(from: number, what: string): { rows: LogRow[]; base: Plan['items'] } | null {
-  const plan = useStore(s => s.cur?.id), rev = useStore(s => s.cur?.rev);
+/** A plan other than the open one, by id and the rev it was read at (a dashboard's pin, #410). */
+export interface PlanRef { id: string; rev: number }
+
+/** The open plan's (or `of`'s) change log back to epoch second `from` (0: all of it), loaded again whenever the plan is
+ * saved; null while it loads. what: the view asking, for the error. */
+export function usePlanHistory(from: number, what: string, of?: PlanRef): { rows: LogRow[]; base: Plan['items'] } | null {
+  const curId = useStore(s => s.cur?.id), curRev = useStore(s => s.cur?.rev), plan = of ? of.id : curId, rev = of ? of.rev : curRev;
   const [got, setGot] = useState<{ key: string; rows: LogRow[]; base: Plan['items'] } | null>(null), at = `${plan ?? ''}:${from}:`, key = at + String(rev ?? 0);
   useEffect(() => {
     if (!plan) return;

@@ -547,3 +547,19 @@ Settings) collects the team's ideas.
 - **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
+
+## Dashboard
+
+Behind a sign-in, *Dashboard* (in the sidebar) is a page of charts your team
+pins: the team's velocity, and for any plan you can view its sprint burndown,
+cumulative flow over the last 4 weeks, or progress (tasks by status, with how
+many are blocked or late). The charts are the same ones Capacity, Metrics and
+the plan summary draw, worked out fresh each time you open the page.
+
+- The team's PM or an admin uses **Pin a chart**, picks the chart and its
+  plan, and can move a chart earlier or unpin it. Everyone on the team sees
+  the dashboard; someone on several teams picks one.
+- Velocity and the burndown need the Calendar's sprints; the burndown shows
+  the team's sprint running today.
+- A chart of a plan you can't view isn't shown to you, and stays when you
+  change the dashboard.
