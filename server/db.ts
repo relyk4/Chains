@@ -21,6 +21,7 @@ import { PULSE_SCHEMA } from "./pulse";
 import { IDEAS_SCHEMA } from "./ideas";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
+import { INBOX_SCHEMA } from "./inbox";
 import { FILES_SCHEMA } from "./attachments";
 import { dumps, truthy, type Dict } from "./compat";
 
@@ -196,6 +197,7 @@ export function initDb(): boolean {
     c.run(IDEAS_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
+    c.run(INBOX_SCHEMA);
     c.run(FILES_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
@@ -208,6 +210,9 @@ export function initDb(): boolean {
     // Field locks (#421): the item field groups only a plan's managers may change; NULL is none.
     addColumn(c, "plans", "locks", "TEXT");
     addColumn(c, "plans", "creator_id", "INTEGER REFERENCES people(id) ON DELETE SET NULL");
+    // A scenario (#409) is a plan of its own forked from another: which, and that plan's rev when it was forked.
+    addColumn(c, "plans", "scenario_of", "TEXT REFERENCES plans(id) ON DELETE CASCADE");
+    addColumn(c, "plans", "scenario_rev", "INTEGER");
     // Each shared record's revision (#135): a stale update gets 409.
     addColumn(c, "people", "rev", "INTEGER NOT NULL DEFAULT 1");
     addColumn(c, "teams", "rev", "INTEGER NOT NULL DEFAULT 1");

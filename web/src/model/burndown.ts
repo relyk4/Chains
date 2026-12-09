@@ -7,6 +7,8 @@ import { statesAt, type ItemState, type LogRow } from './history';
 import type { Item } from './types';
 
 export type BurnUnit = 'sp' | 'count';
+/** How a unit reads after a number. */
+export const UNIT_NAME: Record<BurnUnit, string> = { sp: 'SP', count: 'tasks' };
 
 /** One moment: the end of working day `day`. */
 export interface BurnPoint { day: string; scope: number; done: number; remaining: number }

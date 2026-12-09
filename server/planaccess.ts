@@ -98,7 +98,8 @@ export function needFields(me: Person | null, r: LockRow, old: unknown, nw: unkn
 
 /** needLevel() for a plan named by id (cross-plan features); a missing plan is 404 too. */
 export function needPlan(con: Database, me: Person | null, pid: string, need: Exclude<Level, "none">): Reply | null {
-  const r = con.query("SELECT access, creator_id, team_id FROM plans WHERE id=?").get(pid) as AccessRow | null;
+  // A scenario (#409) is only reached through its own plan's paths: to every other lookup it isn't there.
+  const r = con.query("SELECT access, creator_id, team_id FROM plans WHERE id=? AND scenario_of IS NULL").get(pid) as AccessRow | null;
   return r ? needLevel(me, r, need) : err(404, NOT_FOUND);
 }
 

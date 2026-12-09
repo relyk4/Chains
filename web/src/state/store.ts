@@ -66,6 +66,8 @@ export interface ViewState extends ViewCtx {
   bdSprint: string | null;
 }
 interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean; locks?: string[];
+  /** Set when the plan is a scenario (#409): the live plan's id. */
+  scenario?: { of: string };
   /** The open plan's links into other plans (#380), by external item id, as the server read them. */
   xrefs?: Record<string, XrefInfo> }
 export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
@@ -378,7 +380,7 @@ export async function openPlan(id: string) {
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });

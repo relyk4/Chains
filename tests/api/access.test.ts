@@ -189,6 +189,12 @@ describe("PlanAccessTest", () => {
       // A stale save gets the conflict, not the lock.
       expect((await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev - 1 }))[0]).toBe(409);
       expect((await as(NIA, "GET", "/api/plans")).find((x: Json) => x.id === p.id).locks).toEqual(["dates", "status"]);
+      // A scenario (#409) may try a locked change out, but an editor can't apply it.
+      const sc = await as(NIA, "POST", `/api/plans/${p.id}/scenarios`, { name: "Later" });
+      const scd = await as(NIA, "GET", `/api/plans/${sc.id}`);
+      await as(NIA, "PUT", `/api/plans/${sc.id}`, { data: { ...scd.data, items: scd.data.items.map((i: Json) => i.id === "t1" ? { ...i, due: "2030-01-01" } : i) }, base_rev: scd.rev });
+      expect(await call(NIA, "POST", `/api/plans/${sc.id}/apply`, { base_rev: cur.rev }))
+        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
       const ok = await as(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ name: "Renamed task" }), base_rev: cur.rev });
       expect((await as(MO, "PUT", `/api/plans/${p.id}`, { data: edit({ status: "done" }), base_rev: ok.rev })).rev).toBe(ok.rev + 1);
     },
