@@ -59,7 +59,7 @@ export function backlogPlace(S: Plan, C: Computed, list: readonly Item[], id: st
   const head = [...sec.slice(0, k), id], inHead = new Set(head);
   const p = p0;
   // Where the moved run goes: where its first ranked task was, else before the next ranked task of the section, else last.
-  const anchor = head.find(x => x !== id && C.rank[x]) ?? (sec[k] !== undefined && C.rank[sec[k]!] ? sec[k] : undefined);
+  const anchor = head.find(x => x !== id && C.rank[x]) ?? (sec[k] !== undefined && C.rank[sec[k]] ? sec[k] : undefined);
   const at = anchor === undefined ? p.length : p.indexOf(anchor);
   const rest = p.filter(x => !inHead.has(x)), cut = p.slice(0, at).filter(x => !inHead.has(x)).length;
   rest.splice(cut, 0, ...head);
