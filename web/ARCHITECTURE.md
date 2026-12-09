@@ -37,6 +37,7 @@ web/
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
       labels.ts         labels on items (#382): stored shape, colour by name, matching
       statuses.ts       a plan's own task statuses (#389), each in a fixed category; a task's status within its category
+      query.ts          the query language on the open plan (#387): an item's searchable fields, a query as a filter, saved filters
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
@@ -54,6 +55,7 @@ web/
       retro.ts          retrospective boards (#329)
       objectives.ts     Objectives and the confidence vote, live; the page's team and period (#331, #357, #370)
       gridViews.ts      which Grid view shows and its unsaved changes (#187)
+      savedFilters.ts   saved filters (#387): this browser's per plan, the plan's shared ones
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)
