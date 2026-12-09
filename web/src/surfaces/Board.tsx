@@ -11,7 +11,7 @@ import type { Computed, Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
-import { editView, setView, store, toast } from '../state/store';
+import { canEdit, editView, setView, store, toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -38,6 +38,7 @@ const drag = cell<{ id: string; to: BCol } | null>(null);
 
 /** Moves a card to another column (one Undo step), says so, and keeps focus on it in its new place. */
 export function moveCard(id: string, to: BCol) {
+  if (!canEdit(store.get())) return; // a viewer's Board doesn't move cards (#375)
   const C = store.get().plan.C, n = C.map[id];
   if (!n || n.status === to) return;
   // The card's neighbours, for focus when the filter hides the column it moves to.
@@ -169,6 +170,7 @@ function cardKey(e: KeyboardEvent<HTMLButtonElement>) {
  * the pointer is the drop, shown by drag; near the board's edge it scrolls sideways. Letting go moves the card there;
  * Escape, a cancelled pointer or a right-click menu opening leaves it. */
 function cardDown(e: RPointerEvent<HTMLButtonElement>) {
+  if (!canEdit(store.get())) return;
   if (e.button !== 0) return;
   const el = e.currentTarget, id = el.dataset.id!, from = el.dataset.col as BCol, row = el.closest<HTMLElement>('.kn-row')!, sc = el.closest<HTMLElement>('.kn-scroll')!;
   const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === 'touch', s0 = sc.scrollLeft;

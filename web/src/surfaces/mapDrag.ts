@@ -12,7 +12,7 @@ import { hsBusyWhen, hsGet, hsSet } from '../state/hscroll';
 import { edLk, go, moveGate, moveRelGate, moveTo, placeItem } from '../state/items';
 import { relShow } from '../state/releases';
 import { setLbW, setStDef, setStLive, setTlH, sizes, stMin } from '../state/sizes';
-import { clearFlt, editView, mutate, pollBusyWhen, setView, store, toast, zClamp } from '../state/store';
+import { canEdit, clearFlt, editView, mutate, pollBusyWhen, setView, store, toast, zClamp } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { zoomTo } from '../state/actions';
@@ -148,6 +148,7 @@ interface K { x: MapCtx; board: HTMLElement; on: <E extends Event>(t: EventTarge
 function barDrags(kx: K) {
   const { x, board, on, geo, grid, hdrBottom } = kx;
   on(board, 'pointerdown', (e: PointerEvent) => {
+    if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const t0 = e.target as Element;
     const rk = t0.closest<HTMLElement>('.rmk');
     if (rk) { const { C } = st(), r = e.button === 0 && C.rel.find(x => x.r.id === rk.dataset.rmk); if (r && r.land) drag = { id: r.r.id, rel: true, el: rk, gt: true, l0: parseFloat(rk.style.left) || 0, t0: 0, x0: e.clientX, y0: e.clientY, sx: hsGet('map'), sy: scrollY, on: false, from: r.at, min: r.land, pid: e.pointerId, tgt: r.at, raf: 0 }; return }
@@ -212,6 +213,7 @@ function barDrags(kx: K) {
 function rowReorder(kx: K) {
   const { x, board, on, geo, grid, hdrBottom } = kx, RH = () => geo().RH;
   on(board, 'pointerdown', (e: PointerEvent) => {
+    if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const t = e.target as Element; if (e.button !== 0 || !t.isConnected) return;
     const el = t.closest<HTMLElement>('.labels>.lr[data-id]'), { C } = st(); if (!el || !C.map[el.dataset.id!] || vw().prioRows && C.map[el.dataset.id!]!.type !== 'task') return;
     rowMv = { id: el.dataset.id!, el, lab: el.parentNode as HTMLElement, y0: e.clientY, cx: e.clientX, cy: e.clientY, pid: e.pointerId, on: false, raf: 0 };
@@ -272,6 +274,7 @@ function linkDraw(kx: K) {
     return { id, side, type: (ld!.side + side) as LinkType, x: side === 'S' ? p.l : p.r, y: p.y, h: p.h, why: lkWhy(st().C, ld!.id, id) };
   }
   on(board, 'pointerdown', (e: PointerEvent) => {
+    if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const h = (e.target as Element).closest<HTMLElement>('.lkh'); if (!h || e.button !== 0 || !lkHov) return; const p = geo().pt[lkHov.id], s = h.dataset.side!; if (!p) return;
     e.preventDefault(); lkHov.els.forEach(el => { if (el !== h) el.remove() });
     ld = { id: lkHov.id, side: s, el: h, x0: e.clientX, y0: e.clientY, sx: s === 'S' ? p.l : p.r, sy: p.y, on: false, hit: null }; lkHov = null;
@@ -361,6 +364,7 @@ function lineNudge(kx: K) {
     }
   }
   on(board, 'pointerdown', (e: PointerEvent) => {
+    if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const tt = e.target as Element; if (e.button !== 0 || !tt.isConnected) return;
     const h = tt.closest<SVGLineElement>('.lnh'), g = h && geo().lines[+h.dataset.li!]; if (!h || !g) return;
     e.preventDefault(); lkHide();
@@ -442,7 +446,7 @@ function sizing(kx: K) {
     }
     const h = t.closest<HTMLElement>('.stw');
     if (h) {
-      e.stopPropagation(); if (e.button !== 0 || drag || tdActive() || ld) return; e.preventDefault();
+      e.stopPropagation(); if (e.button !== 0 || drag || tdActive() || ld || !canEdit(store.get())) return; e.preventDefault();
       const ci = +h.dataset.ci!, k = G.vs[ci]!, all = e.shiftKey, at = () => geo().LW + geo().X0 + geo().ex[ci]! - hsGet('map'), S = st().S, stOwn = (s: number) => Math.max(0, +(S.stepW?.[s] ?? 0) || 0);
       const tp = stTap, dbl = tp && e.timeStamp - tp.ts < 500 && Math.abs(e.clientX - tp.x) < 6; stTap = dbl ? null : { ts: e.timeStamp, x: e.clientX };
       if (dbl) { if (all) stSet(null, ci, at()); else stPut(String(k), null) }

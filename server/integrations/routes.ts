@@ -9,6 +9,7 @@ import { err, type Reply } from "../routes";
 import { ADMIN_WINDOW, adminCheck } from "../security";
 import { capitalize, dumps, get, hkey, isDict, loads, now, or, str, strip, truthy, BadValue, type Dict, type JsonVal } from "../compat";
 import type { Person } from "../access";
+import { needLevel, type AccessRow } from "../planaccess";
 import type { Provider } from "./common";
 import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
@@ -111,8 +112,11 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   }
   // /plans/{id}/sync and /plans/{id}/push: the plan's link is its optional `sync` field {int, scope}.
   const pid = p[1]!;
-  const r = tx(con => con.query("SELECT data,rev,archived FROM plans WHERE id=?").get(pid)) as { data: string; rev: number; archived: number } | null;
+  const r = tx(con => con.query("SELECT data,rev,archived,access,creator_id,team_id FROM plans WHERE id=?").get(pid)) as ({ data: string; rev: number; archived: number } & AccessRow) | null;
   if (!r) return err(404, "Plan not found");
+  // Per-plan access (#375): reading the sync state is a viewer's, pulling and pushing an editor's.
+  const no = needLevel(me, r, method === "GET" ? "view" : "edit");
+  if (no) return no;
   const link = get(loads(r.data), "sync");
   const kind = isDict(link) ? hkey(get(link, "int")) : null;
   const scope: string = isDict(link) && typeof get(link, "scope") === "string" ? (link.scope as string) : "";

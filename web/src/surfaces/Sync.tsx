@@ -9,7 +9,7 @@ import { api, ApiError } from '../state/api';
 import { cell } from '../state/cell';
 import { usePlan, useStore } from '../state/hooks';
 import { K, LS, SS } from '../state/prefs';
-import { ago, flush, isConflicted, mutate, store, toast } from '../state/store';
+import { ago, canEdit, flush, isConflicted, mutate, store, toast } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -32,7 +32,7 @@ async function intLoad() {
   intg.set(v); return v;
 }
 const syncUrl = (id: string, p = 'sync') => `/api/plans/${encodeURIComponent(id)}/${p}`;
-const syncOn = () => { const S = store.get().plan.S, i = intg.get(); return !!(store.get().cur && S.sync?.int && i?.enabled) };
+const syncOn = () => { const S = store.get().plan.S, i = intg.get(); return !!(store.get().cur && S.sync?.int && i?.enabled && canEdit(store.get())) };
 /** Only a pull of the plan's current integration and scope: one fetched before the scope changed is dropped. */
 const syncFor = (st: SyncState) => { const s = store.get().plan.S.sync; return st.int === s?.int && st.scope === s?.scope };
 /** Someone typing in a field outside a dialog: applying would change the plan under them. */
@@ -47,6 +47,7 @@ function syncRun(st: SyncState, manual: boolean) {
   if (JSON.stringify(T) === before) { if (manual) toast(`Up to date with ${st.label}.${gs}${say}`); return }
   const old = new Map(S.items.map(i => [i.id, JSON.stringify(i)]));
   const x = mutate(S => syncApply(S, p));
+  if (!x) return;
   const now = store.get().plan.S, upd = now.items.filter(i => old.has(i.id) && old.get(i.id) !== JSON.stringify(i)).length, add = x.add.filter(i => i.key).length;
   toast(`From ${st.label}: ${add} added, ${upd} updated. Undo puts it back.${gs}${say}`);
 }

@@ -16,6 +16,7 @@ import { head, loads, now, strip, type Dict } from "./compat";
 import { display, stale } from "./people";
 import { piById } from "./pis";
 import { err, type Reply } from "./routes";
+import { needPlan, planLevel, type AccessRow } from "./planaccess";
 import { sprintById, sprintTitle } from "./sprints";
 
 export const OBJECTIVES_SCHEMA = `
@@ -148,12 +149,14 @@ export function insertObjective(con: Database, me: Person | null, s: ObjSet, f: 
 export const objRec = (o: ObjectiveRow, s: ObjSet): Dict =>
   ({ id: o.id, pi: s.name, ...(s.pi_id === null ? { period: s.period } : {}), title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items: refs(o), rev: o.rev });
 
-/** Each linked item with its plan's and its own name, looked up once per plan; null names when either is gone. */
-function itemsJson(con: Database, objs: ObjectiveRow[]): Map<number, Dict[]> {
+/** Each linked item with its plan's and its own name, looked up once per plan; null names when either is gone, or the
+ * plan is one `me` can't view (#375). */
+function itemsJson(con: Database, objs: ObjectiveRow[], me: Person): Map<number, Dict[]> {
   const plans = new Map<string, { name: string; items: Map<string, Dict> } | null>();
   const plan = (id: string) => {
     if (!plans.has(id)) {
-      const r = con.query("SELECT name, data FROM plans WHERE id=?").get(id) as { name: string; data: string } | null;
+      const row = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=?").get(id) as ({ name: string; data: string } & AccessRow) | null;
+      const r = row && planLevel(me, row) !== "none" ? row : null;
       const d = r ? loads(r.data) as Dict : null, list = Array.isArray(d?.items) ? (d.items as Dict[]) : [];
       plans.set(id, r ? { name: r.name, items: new Map(list.filter(i => i && typeof i === "object").map(i => [String(i.id), i])) } : null);
     }
@@ -168,7 +171,7 @@ function itemsJson(con: Database, objs: ObjectiveRow[]): Map<number, Dict[]> {
 /** A PI objective keeps its original shape (pi_id); one at another level names its period instead. */
 const objJson = (o: ObjectiveRow, items: Dict[]): Dict =>
   ({ id: o.id, ...(o.pi_id !== undefined ? { pi_id: o.pi_id } : { period: o.period }), team_id: o.team_id, title: o.title, stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv, items, rev: o.rev });
-const oneJson = (con: Database, id: number) => { const o = objById(con, id)!; return objJson(o, itemsJson(con, [o]).get(id)!) };
+const oneJson = (con: Database, id: number, me: Person) => { const o = objById(con, id)!; return objJson(o, itemsJson(con, [o], me).get(id)!) };
 
 const canVote = (me: Person, s: ObjSet) => me.team_id === s.team_id;
 /** Who the section was built for: it differs per person, role and team, so a cached one is only reused by the same. */
@@ -178,7 +181,7 @@ const viewer = (me: Person) => `${me.id}:${me.role}:${me.team_id ?? ""}`;
  * only (anyone else sees their own). Asked by period key (`keyed`), it also names the period and its level; asked
  * by ?pi= it keeps its original shape. */
 export function setSection(con: Database, me: Person, s: ObjSet, keyed: boolean): Dict {
-  const objs = setObjectives(con, s), items = itemsJson(con, objs), v = voteRow(con, s), edit = can(me, "team", { team_id: s.team_id });
+  const objs = setObjectives(con, s), items = itemsJson(con, objs, me), v = voteRow(con, s), edit = can(me, "team", { team_id: s.team_id });
   const k = s.store.key.map(c => `b.${c}=?`).join(" AND ");
   const ballots = con.query(`SELECT b.person_id, b.value, b.reason, p.login, p.name, p.proxy_name FROM ${s.store.ballots} b JOIN people p ON p.id=b.person_id WHERE ${k} ORDER BY b.value, p.id`)
     .all(...s.keyVals) as { person_id: number; value: number; reason: string | null; login: string; name: string | null; proxy_name: string | null }[];
@@ -198,7 +201,7 @@ export function setSection(con: Database, me: Person, s: ObjSet, keyed: boolean)
 const intIn = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
 /** The objective's fields from the body, each falling back to `was`. */
-function fields(con: Database, b: Dict, was: ObjectiveRow | null): Fields | Reply {
+function fields(con: Database, b: Dict, was: ObjectiveRow | null, me: Person | null): Fields | Reply {
   const f: Fields = { title: was?.title ?? "", stretch: !!was?.stretch, planned_bv: was?.planned_bv ?? 0, actual_bv: was?.actual_bv ?? null, items: was ? refs(was) : [] };
   if (Object.hasOwn(b, "title") || !was) {
     if (typeof b.title !== "string" || !strip(b.title)) return err(400, "An objective needs a title");
@@ -217,7 +220,7 @@ function fields(con: Database, b: Dict, was: ObjectiveRow | null): Fields | Repl
     f.actual_bv = b.actual_bv as number | null;
   }
   if (Object.hasOwn(b, "items")) {
-    const r = itemRefs(con, b.items, f.items);
+    const r = itemRefs(con, b.items, f.items, me);
     if (!Array.isArray(r)) return err(400, r);
     f.items = r;
   }
@@ -226,13 +229,14 @@ function fields(con: Database, b: Dict, was: ObjectiveRow | null): Fields | Repl
 
 /** Linked items from a body or a restore file: each {plan, item} once, in a plan that exists unless it is one of
  * `kept` (already stored: a link whose plan was deleted since stays until someone unlinks it); or why not. */
-export function itemRefs(con: Database, v: unknown, kept: ItemRef[] = []): ItemRef[] | string {
+/** me: a plan they can't view reads as not found (#375); null for a restore, which keeps whatever exists. */
+export function itemRefs(con: Database, v: unknown, kept: ItemRef[] = [], me: Person | null = null): ItemRef[] | string {
   if (!Array.isArray(v) || v.length > MAX_ITEMS) return `items must be a list of at most ${MAX_ITEMS} {plan, item}`;
   const out: ItemRef[] = [], seen = new Set<string>();
   for (const x of v as unknown[]) {
     const r = x && typeof x === "object" ? x as Dict : {};
     if (typeof r.plan !== "string" || typeof r.item !== "string" || !ID.test(r.item)) return "Each item needs a plan id and an item id";
-    if (!kept.some(k => k.plan === r.plan && k.item === r.item) && !con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)) return `Plan ${head(r.plan, 64)} not found`;
+    if (!kept.some(k => k.plan === r.plan && k.item === r.item) && (me ? needPlan(con, me, r.plan, "view") !== null : !con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan))) return `Plan ${head(r.plan, 64)} not found`;
     const k = r.plan + "\n" + r.item;
     if (!seen.has(k)) { seen.add(k); out.push({ plan: r.plan, item: r.item }) }
   }
@@ -296,20 +300,20 @@ export function routeObjectives(method: string, p: string[], q: Map<string, stri
     const s = a.set;
     if (!can(me, "team", { team_id: s.team_id })) return err(403, NOT_ALLOWED);
     if (setObjectives(con, s).length >= MAX_OBJECTIVES) return err(400, s.pi_id !== null ? `A PI has at most ${MAX_OBJECTIVES} objectives` : `A period has at most ${MAX_OBJECTIVES} objectives`);
-    const f = fields(con, b, null);
+    const f = fields(con, b, null, me);
     if (Array.isArray(f)) return f;
     const o = insertObjective(con, me, s, f, now());
-    return [objJson(o, itemsJson(con, [o]).get(o.id)!), 201];
+    return [objJson(o, itemsJson(con, [o], me).get(o.id)!), 201];
   }
   if (p.length === 2 && p[1] === "vote") return routeVote(method, b, con, me);
   if (p.length === 2 && p[1] === "level") return routeLevel(method, q, b, con, me);
   if (p.length !== 2) return err(404, "Unknown endpoint");
   const o = /^\d+$/.test(p[1]!) ? objById(con, Number(p[1])) : null;
   if (!o || !canSee(me, { team_id: o.team_id })) return err(404, "Objective not found");
-  if (method === "GET") return [oneJson(con, o.id), 200];
+  if (method === "GET") return [oneJson(con, o.id, me), 200];
   if (method !== "PATCH" && method !== "DELETE") return err(404, "Unknown endpoint");
   if (!can(me, "team", { team_id: o.team_id })) return err(403, NOT_ALLOWED);
-  const conflict = stale(con, b, "objective", o.rev, o.id, () => oneJson(con, o.id));
+  const conflict = stale(con, b, "objective", o.rev, o.id, () => oneJson(con, o.id, me));
   if (conflict) return conflict;
   const s = rowSet(con, o), ts = now(), was = objRec(o, s);
   if (method === "DELETE") {
@@ -318,7 +322,7 @@ export function routeObjectives(method: string, p: string[], q: Map<string, stri
     logTeamChange(con, me, "objective", o.id, o.team_id, was, null, ts);
     return [{ deleted: o.id }, 200];
   }
-  const f = fields(con, b, o);
+  const f = fields(con, b, o, me);
   if (Array.isArray(f)) return f;
   con.query(`UPDATE ${s.store.obj} SET title=?, stretch=?, planned_bv=?, actual_bv=?, items=? WHERE id=?`)
     .run(f.title, f.stretch ? 1 : 0, f.planned_bv, f.actual_bv, JSON.stringify(f.items), o.id);
@@ -328,7 +332,7 @@ export function routeObjectives(method: string, p: string[], q: Map<string, stri
     bumpSet(con, s);
     logTeamChange(con, me, "objective", o.id, o.team_id, was, objRec(objById(con, o.id)!, s), ts);
   }
-  return [oneJson(con, o.id), 200];
+  return [oneJson(con, o.id, me), 200];
 }
 
 /** Record a vote: `value` 1 to 5 by `who`, a reason only on a 1 or 2; `keep` leaves an existing ballot alone (a

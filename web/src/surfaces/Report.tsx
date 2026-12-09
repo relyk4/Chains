@@ -9,7 +9,7 @@ import { buildReport, defaultSince, RAGS, type Rag, type ReportData, type Report
 import type { Computed, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
@@ -82,6 +82,7 @@ function RagChip({ rag }: { rag: Rag }) { return <i className={'chip rag ' + rag
 
 /** A new report: pick the version to compare with, the RAG and the summary on the left; the preview on the right follows the plan. */
 function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number | null; onSaved: (m: SavedMeta) => void; saves: ReactNode }) {
+  const edit = useCanEdit();
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
   const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [pick, setPick] = useState<number | null>(null), [bad, setBad] = useState<number[]>([]);
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
@@ -133,7 +134,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
           <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
         <label className="field">Summary
           <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={setSummary} /></label>
-        <div className="rpt-act"><button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button>
+        <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
           <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
       </section>
       {saves}

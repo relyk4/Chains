@@ -7,7 +7,7 @@ import { beginEdit, mutate, setView, soft } from '../state/store';
 import { useStore } from '../state/hooks';
 import { CheckRow, PanelHeader } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { act, Arm, DateIn, FeatDot, ItemChip, J, RelSay } from './edparts';
+import { EditOnly, act, Arm, DateIn, FeatDot, ItemChip, J, RelSay } from './edparts';
 import { delRel, relLeft } from '../state/releases';
 import { closeEditor } from './Editor';
 import { Tip } from '../ui/Tip';
@@ -28,6 +28,7 @@ export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
   const chips = (ids: string[], all = true) => ids.map(d => <ItemChip key={d} C={C} d={d} all={all} />);
   return <>
     <PanelHeader title="Release" close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
+    <EditOnly>
     <div className={'info' + (rx.ts.length && !lp.length ? ' ready' : '')}>{!rx.ts.length ? J(<b>No tasks yet</b>, '. Assign a feature or task to this release to see what is left.')
       : lp.length ? J(<b>Left to release:</b>, ' ', lp.map((p, i) => [i ? ' · ' : '', <button className="lnk rlp" id={'rl-' + p.k} data-rl={p.k} aria-expanded={p.k === lk} onClick={() => setLst(p.k === lk ? null : p.k)}>{p.t}</button>]))
       : r.status === 'released' ? J(<b>Released</b>, '. Every task in it is done.') : J(<b>Ready to release</b>, '. Every task in it is done and nothing it waits on is still open.')}</div>
@@ -43,5 +44,6 @@ export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
     {rx.xt.length ? <><h3>{'Waiting on external teams '}<span>{rx.xt.length}</span></h3><div className="ilist">{chips(rx.xt, false)}</div></> : null}
     <label className="field">Notes<textarea id="f-notes" data-rf="notes" placeholder="Scope, release criteria, links" value={r.notes} onFocus={beginEdit} onChange={e => setR('notes', e.target.value)} /></label>
     <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" icon="trash" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
+    </EditOnly>
   </>;
 }

@@ -17,17 +17,40 @@ whose `Origin` is `null` or matches neither its `Host` nor those names gets
 403. Malformed plan data (for example `items` that isn't a list) or a
 non-integer `base_rev` gets 400.
 
+**Per-plan access** (#375, decision 120). Behind a sign-in, a plan is open (the
+default, and every plan made before) or restricted to a list of grants. Your
+level on a plan is `view`, `edit` or `manage`: everyone has `manage` on an
+open plan; on a restricted one admins and its creator have `manage`, others the
+highest of the grants naming them or their team, else nothing. A plan you
+can't view answers **404** *Plan not found* on every path under
+`/api/plans/{id}` (and *Plan to copy not found* for `copy_from`), and is left
+out of `/api/plans`, `/api/search`, `/api/export`, Objectives' linked items
+(their names come back `null`, as for a deleted plan) and Scrum poker stories,
+so its existence doesn't leak. Below `edit`, every write under the plan
+(save, named version, restore, reports, sync and push, a poker story or
+retro task in it; item comments need only view) gets **403** *You can only view this plan; ask one of its
+managers for edit access*; below `manage`, rename, archive, team and delete
+get **403** *Only the plan's managers can do that*. A save that changes the plan's `title` from
+someone below `manage` gets **403** *Only a manager can rename this plan*.
+A Scrum poker story or retro action task from a plan you can't view comes
+back without the plan's words (the story titled *A task in a plan you can't
+view*, `plan` null; the task's `plan_name` and `status` null), and linking
+such a plan to an objective answers *Plan {id} not found*. Without a sign-in there
+is no identity, so access control is off and every plan is open.
+
 ## Endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | Server check: `{ok, version, timezone, today}` (`today` is `YYYY-MM-DD` in the server's `--timezone`), plus `signin: true` and `user` (the signed-in name, or `null`) with `--trust-user-header` or `--demo-users`; with `--demo-users` also `demo: {team, people, seeded}` |
-| GET | `/api/plans?archived=1` | List plans (archived ones with the flag) |
+| GET | `/api/plans?archived=1` | List plans (archived ones with the flag), only those you can view. Behind a sign-in each also has `access` (`open` or `restricted`), `my_access` (`view`, `edit` or `manage`) and `manage_access` (whether you may change its access); so do the plan replies below |
 | POST | `/api/plans` | Create `{name, data}` or copy `{copy_from}` |
 | GET | `/api/plans/{id}` | Plan with data and `rev` |
 | PUT | `/api/plans/{id}` | Save `{data, base_rev}`; 409 `{rev, updated, updated_by}` if someone saved first. If only view state changed (tab, collapsed rows, timeline, Board swimlanes and WIP limits), it is kept without a new rev or version and the reply is `{rev, updated, unchanged: true}`, where `rev` is your `base_rev`. 400 for a bad plan shape, such as `decisions` or `raid` that isn't a list of objects with an `id` |
 | PATCH | `/api/plans/{id}` | `{name}`, `{archived: true/false}` or, behind a sign-in, `{team: id or null}` |
 | DELETE | `/api/plans/{id}` | Delete an archived plan for good |
+| GET | `/api/plans/{id}/access` | Who can open the plan (#375): `{restricted, creator: {id, name} or null, grants, my_access, can_change}`, each grant `{person, name, level}` or `{team, name, level}`, `level` `view`, `edit` or `manage` |
+| PUT | `/api/plans/{id}/access` | Change it: `{restricted: false}` opens it to everyone; `{restricted: true, grants: [{person or team: id, level}]}` (at most 200) restricts it. On a restricted plan only its managers may; on an open one an admin, its creator or the PM of its team. Whoever restricts a plan and wouldn't manage it otherwise is added with `manage`. Logged in the change log as *Access*. 200 with the GET reply; 400 *Plan access needs a sign-in proxy (--trust-user-header)*, *restricted must be true or false*, *grants must be a list*, *Each grant needs a level: view, edit or manage*, *Each grant names one person or one team*, *A grant's person or team must be an id*, *Each person or team can be granted once* or *You can't take away your own manage access*; 403 *Only the plan's managers can change who has access*; 404 *Person not found* or *Team not found* |
 | GET | `/api/plans/{id}/versions` | Version list |
 | POST | `/api/plans/{id}/versions` | Named version `{note, base_rev}`; 409 if `base_rev` is given and stale |
 | GET | `/api/plans/{id}/versions/{vid}` | One version's data |
@@ -44,7 +67,7 @@ non-integer `base_rev` gets 400.
 | GET | `/api/export` | Every plan, for backup `{exported, version, plans}`; for an admin behind a sign-in also `team_data` (people with their own floating holiday allowance, teams, OOO with its type and `days`, holiday changes, everyone's floating holiday allowance, sprints and capacity, objectives and confidence votes at every level, and retrospectives (by id; a restore only adds missing boards), named by team name, sign-in id and sprint dates) when there is any |
 | GET | `/api/me` | Behind a sign-in: `{signin: true, person, team, can_create_team, modules}`; without one `{signin: false, person: null, team: null, locked}`, `locked` the module ids `--modules-off` turns off (#330) |
 | GET / PATCH | `/api/modules`, `/api/modules/{id}` | Behind a sign-in: each module `{id, name, description, on, locked}` (`needs`: the module it builds on, off while that one is: Objectives needs `calendar`), the Calendar with `options: {half_day_pto}`. Admins: `{on}` turns a module on or off; `{half_day_pto}` on `calendar` allows half-day PTO (#202, off until set) `decisions` (#330) owns no paths: off, the page hides the Decision log and Search leaves decisions out; `raid` (#328) likewise for Risks & issues; `reports` (#332) hides the Status report and its `/api/plans/{id}/reports` paths answer 404, the saved reports kept |
-| GET | `/api/search?q=&limit=&exclude=` | Search: `{plans, items, items_total, people}`; plans by name, items, releases, decisions (`type` `dec`, while the Decision log is on) and RAID entries (`type` `raid`, while Risks & issues is on; archived decisions and entries are left out) in every live plan (up to `limit`, default 50, at most 500; `exclude` skips one plan id) each `{plan, plan_name, id, type, name, …, snippet}`, and behind a sign-in the people you may see `{id, name, team_id}`; 400 when the query is too long |
+| GET | `/api/search?q=&limit=&exclude=` | Search: `{plans, items, items_total, people}`; plans by name, items, releases, decisions (`type` `dec`, while the Decision log is on) and RAID entries (`type` `raid`, while Risks & issues is on; archived decisions and entries are left out) in every live plan you can view (up to `limit`, default 50, at most 500; `exclude` skips one plan id) each `{plan, plan_name, id, type, name, …, snippet}`, and behind a sign-in the people you may see `{id, name, team_id}`; 400 when the query is too long |
 | GET | `/api/people?limit=&offset=&filter=&team=&q=` | Behind a sign-in: everyone listed (the admin's list settings may hide inactive or unmapped people), `{id, login, name, team_id, role, ext_id, created, rev, last_seen, can}`, plus `capacity_pct` for those who may change it; `can` lists what you may change (`name`, `team`, `role`, `capacity`). With `limit` (at most 200), one page `{people, total, offset, limit, team, counts}`, `filter` `team`, `none` or `all` and `q` matching name or sign-in id. 404 without a sign-in |
 | PATCH | `/api/people/{id}` | `{name, team_id, role, capacity_pct, rev}` (any of them; `capacity_pct` 1 to 100, or null for 100); 403 when your role doesn't allow it, or to move someone in or out of a team that follows its group; 409 `{error: "conflict", rev, updated_by, current}` when `rev` is not the stored one |
 | GET / POST | `/api/teams` | Behind a sign-in: teams `{id, name, size, ext_id, created, rev, group, pm_group, source, follows, can}` (`can`: `rename`, `delete`, `map`; `follows`: its members come from its group) / add one `{name}` (admins, 201) |

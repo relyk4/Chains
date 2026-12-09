@@ -15,7 +15,7 @@ import { mutate, setView, store } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { inFlow } from '../ui/menus';
-import { DateIn } from './edparts';
+import { EditOnly, DateIn } from './edparts';
 import { edBack } from './Editor';
 import { F, itm, OwnerF, relName, relOpts, setStatus, SpField } from './ItemEditor';
 import { bestSide, GAP, inView, PAD, type Side } from './qePlace';
@@ -91,7 +91,7 @@ export function QuickEdit() {
           <IconButton icon="panel" id="qe-full" label="Open in panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
           <IconButton icon="x" id="qe-x" label="Close quick edit" tip="Close" onClick={close} /></div>
         <Placer id={it.id} set={setPlaced} />
-        {min ? null : <QuickFields S={S} C={C} it={it} />}
+        {min ? null : <EditOnly><QuickFields S={S} C={C} it={it} /></EditOnly>}
       </PO.Content> : null}
     </PO.Portal>
   </PO.Root>;

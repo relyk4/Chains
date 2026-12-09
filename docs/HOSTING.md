@@ -214,6 +214,21 @@ teams, with how many people each has, and everyone's team and role.
 - **Members** can change their own display name. The display name is shown
   everywhere, History included, instead of the sign-in id.
 
+**Who can open a plan.** A plan starts open: everyone signed in can open,
+edit, rename and delete it, as before. Its creator, an admin or the PM of its
+team can restrict it under *More > Access…* to the people and teams listed,
+each with *Can view*, *Can edit* or *Can manage* (edit, plus change access,
+rename, archive and delete). Admins and the plan's creator can always manage
+it. Anyone else doesn't see it at all: it is left out of their plan list,
+search and export, and its address answers *Plan not found*. A team grant
+follows the person's team in *People & teams*, so with `--groups-header` it
+follows the Keycloak group mapped to that team (see [KEYCLOAK.md](KEYCLOAK.md)):
+move someone to another group and their access moves with them at their next
+sign-in. A person's own grant stays until a manager removes it. Without a
+sign-in proxy nobody has an identity, so access control is off and every plan
+is open to everyone who can reach the server; start the server with a
+sign-in proxy before relying on it.
+
 Changes made by others show up within about ten seconds, without reloading. If
 two people change the same person or team at once, the second is told who got
 there first and sees their version instead of overwriting it. Admins see every

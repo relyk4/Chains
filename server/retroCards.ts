@@ -5,6 +5,7 @@ import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
 import { planById, savePlan } from "./plans";
+import { needLevel } from "./planaccess";
 import { err, type Reply } from "./routes";
 
 export const COLS = [["well", "Went well"], ["improve", "To improve"], ["actions", "Actions"]] as const;
@@ -64,11 +65,13 @@ export function taskNow(con: Database, ref: TaskRef): Dict | undefined {
 }
 
 /** Make the action card a task under the feature, through the normal plan save. */
-function toTask(con: Database, user: string, b: Board, c: Card, body: Dict): Reply | null {
+function toTask(con: Database, user: string, b: Board, c: Card, body: Dict, me: Person): Reply | null {
   if (c.col !== "actions") return err(400, "Only an action can become a task");
   if (c.task && taskNow(con, c.task)) return err(409, "That action is already a task");
   const r = typeof body.plan === "string" ? planById(con, body.plan) : null;
   if (!r) return err(404, "Plan not found");
+  const no = needLevel(me, r, "edit");
+  if (no) return no;
   const data = loads(r.data) as Dict, items = get(data, "items", []) as Dict[];
   const feat = items.find(x => isDict(x) && x.id === body.feature && x.type === "feat");
   if (!feat) return err(404, "Feature not found in that plan");
@@ -84,11 +87,13 @@ function toTask(con: Database, user: string, b: Board, c: Card, body: Dict): Rep
 }
 
 /** Take the task back out of its plan (Undo), with any links to it; a task changed since stays. */
-function untask(con: Database, user: string, b: Board, c: Card): Reply | null {
+function untask(con: Database, user: string, b: Board, c: Card, me: Person): Reply | null {
   const ref = c.task;
   if (!ref) return err(409, "That action isn't a task");
   const r = planById(con, ref.plan);
   if (r) {
+    const no = needLevel(me, r, "edit");
+    if (no) return no;
     const data = loads(r.data) as Dict, items = get(data, "items", []) as Dict[];
     const it = items.find(x => isDict(x) && x.id === ref.item);
     if (it) {
@@ -226,7 +231,7 @@ export function cardAct(con: Database, user: string, b: Board, me: Person, metho
   }
   if (act === "task" && method === "DELETE") {
     if (c.by !== me.id && !fac) return err(403, "Only who wrote the action or the facilitator can undo its task");
-    return untask(con, user, b, c);
+    return untask(con, user, b, c, me);
   }
   if (rest[1] === "comments" && rest.length === 3 && method === "DELETE") {
     const cm = c.comments?.find(x => x.id === rest[2]);
@@ -262,6 +267,6 @@ export function cardAct(con: Database, user: string, b: Board, me: Person, metho
   }
   if (act === "group") return group(con, b, c, me, body.into, hiddenToMe);
   // No task while any card is hidden: the dialog would show what the reveal hasn't.
-  if (act === "task") return waiting ? err(409, HIDDEN) : toTask(con, user, b, c, body);
+  if (act === "task") return waiting ? err(409, HIDDEN) : toTask(con, user, b, c, body, me);
   return err(404, "Unknown endpoint");
 }

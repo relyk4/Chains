@@ -7,7 +7,7 @@ import { linksText } from '../model/textLinks';
 import { today } from '../../../shared/dates';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
 import { GNMIN, gnMax, gnWidth, gridPad, setGnW, sizes, useSizes } from '../state/sizes';
 import { editView, mutate, pollBusyWhen, store, toast } from '../state/store';
@@ -82,7 +82,8 @@ function NameEdge({ w, W }: { w: number; W: number }) {
   return <div data-tip="Drag to resize the Name column. Double-click to reset it" className="gnw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Name column width" aria-valuemin={GNMIN} aria-valuemax={gnMax(W)} aria-valuenow={w} onPointerDown={down} onKeyDown={key} onClick={e => e.stopPropagation()}></div>;
 }
 // A custom field (#360) is editable on every kind of item.
-const canEdit = (it: Item | undefined, k: string) => !!(it && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
+/** ro: the plan is view only for you (#375), so no cell is. */
+const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!(it && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
 // Reads and writes an item's text fields by column id.
 const fld = (it: Item) => it as Item & Record<string, string>;
@@ -336,8 +337,8 @@ function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string;
   </PO.Root>;
 }
 
-type BodyArgs = { S: Plan; C: Computed; cols: Col[]; rows: GRow[]; flat: boolean; shut: ReadonlySet<string>; gsel: Sel | null; ed: Ed | null; msel: string[]; gwrap: boolean; done: (s: Sel) => (mv: [number, number] | null) => void };
-function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }: BodyArgs) {
+type BodyArgs = { S: Plan; C: Computed; cols: Col[]; rows: GRow[]; flat: boolean; shut: ReadonlySet<string>; gsel: Sel | null; ed: Ed | null; msel: string[]; gwrap: boolean; done: (s: Sel) => (mv: [number, number] | null) => void; ro: boolean };
+function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, ro }: BodyArgs) {
   let n = 0;
   // Rows without values still get a cell per column, so the column lines (#176) run through them; a lane's Add link
   // takes Ticket and Type, wide enough for it.
@@ -349,7 +350,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
     if (r.type === 'nph') return <tr key={r.id} className="lane np"><td className="rn"></td><td className="nmc"><span className="gcar"></span>Not prioritized</td>{blank(1)}</tr>;
     n++; const it = r as Item, lvl = flat ? 0 : lvlOf(C, it);
     return <tr key={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip="Open in editor" className="rn" data-open={it.id}>{n}</td>{cols.map((c, ci) => {
-      const can = canEdit(it, c.k), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
+      const can = cellEditable(it, c.k, ro), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span><CommentBadge id={it.id} />{it.name || <span className="muted">Untitled</span>}</>}</td>;
@@ -359,7 +360,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
 }
 
 export function Grid() {
-  const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel);
+  const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), ro = !useCanEdit();
   const [gsel, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
   // A view may still list a custom field the plan has since removed: its column is skipped.
   const { V } = useGridView(), cmpOn = !!compared.use(), vcols: Col[] = V.cols.flatMap(c => { const g = gcol(S, c.k); return g ? [{ ...g, cw: c.w }] : [] }), cols = cmpOn ? [vcols[0]!, CHG, ...vcols.slice(1)] : vcols;
@@ -382,7 +383,7 @@ export function Grid() {
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
   const { move, tab } = useGridMove(items, cols, gsel, setGsel);
-  const edit = (s: Sel | null, initial?: string) => { if (s && canEdit(C.map[s.id], s.k)) setEd({ ...s, initial }) };
+  const edit = (s: Sel | null, initial?: string) => { if (s && cellEditable(C.map[s.id], s.k, ro)) setEd({ ...s, initial }) };
   const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
   const add = (type: ItemType, parent?: string) => {
     const it = addRow(type, parent);
@@ -425,14 +426,14 @@ export function Grid() {
     else if (k === 'Tab') { if (tab(e.shiftKey ? -1 : 1)) e.preventDefault() }
     else if (k === 'Enter' || k === 'F2') { e.preventDefault(); edit(gsel) }
     else if (k === 'Escape') setGsel(null);
-    else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (canEdit(C.map[gsel.id], gsel.k) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
-    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { const col = cols.find(c => c.k === gsel.k); if (col && !col.d && !['status', 'rel'].includes(gsel.k) && cfOfKey(S, gsel.k)?.type !== 'select' && canEdit(C.map[gsel.id], gsel.k)) { e.preventDefault(); edit(gsel, k) } }
+    else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
+    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { const col = cols.find(c => c.k === gsel.k); if (col && !col.d && !['status', 'rel'].includes(gsel.k) && cfOfKey(S, gsel.k)?.type !== 'select' && cellEditable(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k) } }
   };
 
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" tabIndex={0} style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onPointerDown={gtDown} onDragStart={e => e.preventDefault()}>
     {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
-      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done })}</tbody></table> : null}
+      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, ro })}</tbody></table> : null}
     <Hsb />
   </div>;
 }

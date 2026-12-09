@@ -11,7 +11,7 @@ import { LiveSync } from './Sync';
 import { CheckRow, PanelHeader } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { NumberField, Select } from '../ui/fields';
-import { CommitInput, J } from './edparts';
+import { EditOnly, CommitInput, J } from './edparts';
 import { closeEditor } from './Editor';
 
 /** The plan's optional team (#102), behind a sign-in only. Saved at once on the server, not in the plan JSON. */
@@ -45,6 +45,7 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
   const set = (fn: (S: Plan) => void) => mutate(fn);
   return <>
     <PanelHeader title="Plan settings" close={{ label: 'Close plan settings', 'data-act': 'close', onClick: closeEditor }} />
+    <EditOnly>
     <p className="dsay scope"><Ico n="info" /><span>{'These settings apply to everyone who uses this plan. Your name, theme and map preferences are in '}<button className="lnk inl" data-appset="" onClick={openSettings}>Settings</button>{' at the bottom of the sidebar.'}</span></p>
     <p className="dsay">Late starts, overdue work and risks are worked out as of the status date.</p>
     <DateField label={<>Status date{S.cal.asof ? null : <span className="muted">{` · blank, so it uses today (${fd(dn(today())!)})`}</span>}</>} id="c-asof" data-cf="asof" value={S.cal.asof} placeholder="Today" onCommit={v => set(S => { S.cal.asof = okd(v) })} />
@@ -64,5 +65,6 @@ export function PlanSettings({ S, openSettings }: { S: Plan; openSettings: () =>
     <div className="field">Step widths</div><p className="hint">{`${n ? `${n} ${n === 1 ? 'step has its' : 'steps have their'} own width. ` : 'Every step uses the default width. '}Drag a step's right edge on the map to resize just that step, or ${keyKl('Shift drag')} to resize all of them.`}</p>
     <div className="btns"><button className="btn" data-act="st-reset" disabled={!n} onClick={() => set(S => { S.stepW = {} })}><Ico n="reset" />Reset step widths</button></div>
     <LiveSync />
+    </EditOnly>
   </>;
 }
