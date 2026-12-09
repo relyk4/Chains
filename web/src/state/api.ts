@@ -34,7 +34,9 @@ export interface PlanMeta { id: string; name: string; created?: number; updated:
 export type PlanLevel = 'view' | 'edit' | 'manage';
 /** A sample person of demo sign-in (GET /api/health with --demo-users). */
 export interface DemoPerson { id: string; name: string; role: string; team: string | null }
-export interface PlanDoc extends PlanMeta { data: unknown }
+/** What the page shows of an external's link into another plan (#380): the followed item, or why it can't. */
+export type XrefInfo = { state: 'ok'; plan_name: string; name: string } | { state: 'unavailable' };
+export interface PlanDoc extends PlanMeta { data: unknown; xrefs?: Record<string, XrefInfo> }
 interface Saved { rev: number; updated?: number; unchanged?: boolean }
 
 export const db = {
@@ -47,6 +49,14 @@ export const db = {
   exportAll: () => api('GET', '/api/export'),
 };
 
+/** A GET whose reply is a file (#417): its bytes, with the same headers as api(). */
+export async function apiBlob(url: string): Promise<Blob> {
+  let r: Response;
+  try { r = await fetch(url, { headers: { 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}) }, cache: 'no-store' }) }
+  catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  if (!r.ok) { let j: Record<string, unknown> = {}; try { j = await r.json() as Record<string, unknown> } catch { /* not JSON */ } throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j) }
+  return await r.blob();
+}
 /** A browser download of text or a blob, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
 export function download(name: string, text: string | Blob, type?: string) {
   const body = typeof text === 'string' && /csv/.test(type || '') ? '\ufeff' + text : text;

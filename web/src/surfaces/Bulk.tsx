@@ -56,7 +56,7 @@ export const bulkStatus = (ids: string[], v: string) => mutate((S, C) => {
 });
 export const setRelAll = (ids: string[], r: string) => each(ids, it => { if (it.type === 'task') it.rel = r });
 function shiftAll(ids: string[], n: number) {
-  each(ids, it => { for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
+  each(ids, it => { if (it.xref) return; for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
 }
 /** Links each picked item to the one before it (finish to start), in the order picked; a link that would close a loop is skipped. */
 export function chainAll(ids: string[]) {

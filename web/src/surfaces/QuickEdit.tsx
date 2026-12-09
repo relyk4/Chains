@@ -17,6 +17,7 @@ import { Select } from '../ui/fields';
 import { inFlow } from '../ui/menus';
 import { EditOnly, DateIn } from './edparts';
 import { edBack } from './Editor';
+import { XrefFacts } from './Xref';
 import { F, itm, OwnerF, relName, relOpts, setStatus, SpField } from './ItemEditor';
 import { statuses, stOf } from '../model/statuses';
 import { bestSide, GAP, inView, PAD, type Side } from './qePlace';
@@ -129,7 +130,7 @@ function QuickFields({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {date('due', 'Due date')}
       <p className="hint">{`Gate after step ${C.step[id]}`}</p>
     </> : <>
-      <div className="two">{status('Status', XS)}{date('due', 'Expected date')}</div>
+      {it.xref ? <XrefFacts it={it} /> : <div className="two">{status('Status', XS)}{date('due', 'Expected date')}</div>}
       {owner}
     </>}
   </>;
