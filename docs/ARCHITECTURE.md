@@ -516,6 +516,11 @@ those semantics.
   now to each end of a working day (the first day's end is the baseline); `burndown()` sums the tasks whose sprint
   names the sprint. Shown under the Capacity table, and in a Status report
   when *Sprint burndown* is ticked (frozen in its `burn`).
+- **Sprint report and Complete sprint** (#381, decision 129;
+  `model/sprintReport.ts`, `surfaces/SprintReport.tsx`): `versionBefore()`
+  loads the versions at the sprint's start and end; `sprintReport()` compares
+  them with `comparePlans()`; `completeSprint()` runs inside `mutate()`. The
+  sprint's optional `goal` is a column on `sprints`, like `label`.
 - **PIs and the Team tab's plan** (#227, decision 90; `server/pis.ts`,
   `model/plan.ts`, `state/plan.ts`, `surfaces/Plan.tsx`): `pis(id, team_id,
   name, ext_id, ip_sprint_id, created, updated, rev)` and a nullable `sprints.pi_id`. A PI's
