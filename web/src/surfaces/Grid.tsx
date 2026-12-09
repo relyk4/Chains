@@ -2,7 +2,7 @@
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
-import { clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
+import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { today } from '../../../shared/dates';
 import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
@@ -93,7 +93,7 @@ const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); ret
 const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
 const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
 /** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
+const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'check' ? checkTxt(it) : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item) {
   if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status];
@@ -143,6 +143,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
+    case 'check': return <>{checkTxt(it)}</>;
     case 'flags': return <Flags C={C} it={it} />;
     case 'notes': {
       // Wrapped, the whole note shows; otherwise its first line, and a marker counts the lines it hides.

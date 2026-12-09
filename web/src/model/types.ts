@@ -39,7 +39,10 @@ export interface Item {
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
   synced?: { notes?: string; custom?: Record<string, string> };
+  /** A checklist (#400): steps inside the item, never plan rows; they don't affect scheduling. Absent when empty. */
+  check?: CheckItem[];
 }
+export interface CheckItem { id: string; t: string; done?: true }
 
 export type RelStatus = 'planned' | 'active' | 'released';
 export interface Release { id: string; name: string; target: string; status: RelStatus; notes: string;

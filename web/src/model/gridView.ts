@@ -78,6 +78,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'step': return it.type === 'task' || it.type === 'ms' || it.type === 'ext' ? C.step[it.id] : null;
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
     case 'sp': return it.type === 'task' ? it.sp : null;
+    case 'check': return it.check?.length ? it.check.filter(c => c.done).length / it.check.length : null;
     case 'flags': return flagKeys(C, it).length || null;
     case 'notes': return linksText(it.notes, S, C).trim().toLowerCase();
   }
