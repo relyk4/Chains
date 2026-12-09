@@ -5,7 +5,7 @@ import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
 import { planById, savePlan } from "./plans";
-import { needLevel } from "./planaccess";
+import { needLevel, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 
 export const COLS = [["well", "Went well"], ["improve", "To improve"], ["actions", "Actions"]] as const;
@@ -81,6 +81,8 @@ function toTask(con: Database, user: string, b: Board, c: Card, body: Dict, me: 
   const made = { parent: feat.id, name: head(c.text, 200), owner, status: "todo", notes: `From the retro "${b.name}" (Retrospectives).` };
   items.push({ id: item, type: "task", ...made, deps: [] });
   data.items = items;
+  const lk = needFields(me, r, loads(r.data), data);
+  if (lk) return lk;
   savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`, false, me);
   c.task = { plan: r.id, plan_name: r.name, item, feature: txt(feat.name, 200), made };
   c.owner = owner;
@@ -103,6 +105,8 @@ function untask(con: Database, user: string, b: Board, c: Card, me: Person): Rep
         && !(Array.isArray(it.deps) && it.deps.length) && !items.some(x => isDict(x) && (x.parent === ref.item || (Array.isArray(x.deps) && x.deps.some(d => isDict(d) && d.id === ref.item))));
       if (!same) return err(409, "That task has changed since; remove it in the plan");
       data.items = items.filter(x => x !== it);
+      const lk = needFields(me, r, loads(r.data), data);
+      if (lk) return lk;
       savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`, false, me);
     }
   }

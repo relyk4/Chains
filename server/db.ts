@@ -209,6 +209,8 @@ export function initDb(): boolean {
     addColumn(c, "plans", "team_id", "INTEGER REFERENCES teams(id) ON DELETE SET NULL");
     // Per-plan access (#375): NULL is open, as every plan was before; else the grant list. Who made the plan, when known.
     addColumn(c, "plans", "access", "TEXT");
+    // Field locks (#421): the item field groups only a plan's managers may change; NULL is none.
+    addColumn(c, "plans", "locks", "TEXT");
     addColumn(c, "plans", "creator_id", "INTEGER REFERENCES people(id) ON DELETE SET NULL");
     // A scenario (#409) is a plan of its own forked from another: which, and that plan's rev when it was forked.
     addColumn(c, "plans", "scenario_of", "TEXT REFERENCES plans(id) ON DELETE CASCADE");

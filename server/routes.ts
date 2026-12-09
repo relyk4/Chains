@@ -31,8 +31,9 @@ import { liveOnly, routeScenarios } from "./scenarios";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { personById, planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, needLevel, ownerArg, planLevel } from "./planaccess";
+import { accessArg, accessJson, canChangeAccess, needFields, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
+import { LOCK_KEYS, normLocks } from "../shared/locks";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
@@ -69,7 +70,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
-    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? AND scenario_of IS NULL ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
+    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id,locks FROM plans WHERE archived=? AND scenario_of IS NULL ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
     const vis = rows.filter(r => planLevel(me, r) !== "none"), at = now(), shown = q.get("open");
     // The poll names the plan its page shows (#418); presence only behind a sign-in and only on plans you can view.
     if (me && CFG.user_header && shown && vis.some(r => r.id === shown)) present(shown, me, at);
@@ -135,6 +136,10 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           return [{ rev: base, updated: r.updated, unchanged: true }, 200];
         }
         if (base !== r.rev && !truthy(get(b, "force"))) return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
+        // Field locks (#421), after the conflict check: a stale save gets the conflict dialog, not a 403 it can't escape.
+        // A scenario (#409) is a draft: its locks are checked when it is applied to the live plan.
+        const lk = r.scenario_of ? null : needFields(me, r, stored, data);
+        if (lk) return lk;
         const [nrev, ts, n] = savePlan(con, pid, data, user, note, false, me);
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
@@ -179,6 +184,20 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         audit(con, me ?? user, "plan_delete", r.name, "Archived", "Deleted", pid);
         forget(pid);
         return [{ deleted: pid }, 200];
+      }
+    }
+    if (restIs("locks")) {
+      if (method === "GET") return [{ locks: normLocks(loads(r.locks ?? "[]")) }, 200];
+      if (method === "PUT") {
+        const lo = liveOnly(r, "field locks");
+        if (lo) return lo;
+        if (!canChangeAccess(me, r)) return err(403, "Only the plan's managers can lock fields");
+        const v = get(b, "locks");
+        if (!Array.isArray(v) || v.some(k => !LOCK_KEYS.includes(k as string))) return err(400, `locks must be a list of: ${LOCK_KEYS.join(", ")}`);
+        const next = normLocks(v), was = normLocks(loads(r.locks ?? "[]"));
+        con.query("UPDATE plans SET locks=? WHERE id=?").run(next.length ? JSON.stringify(next) : null, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Field locks", was.join(", "), next.join(", ")]);
+        return [{ locks: next }, 200];
       }
     }
     if (restIs("access") || restIs("owner")) {
@@ -257,6 +276,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (typeof vid !== "number" || !Number.isInteger(vid)) return err(400, "version_id must be a whole number");
       const v = con.query("SELECT * FROM versions WHERE plan_id=? AND id=?").get(pid, vid) as { ts: number; data: string } | null;
       if (!v) return err(404, "Version not found");
+      const lk = needFields(me, r, loads(r.data), loads(v.data));
+      if (lk) return lk;
       const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
       const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];
