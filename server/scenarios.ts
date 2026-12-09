@@ -7,7 +7,7 @@
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { audit } from "./audit";
-import { needLevel } from "./planaccess";
+import { needFields, needLevel } from "./planaccess";
 import { createPlan, planById, planRow, rev, savePlan, text, type PlanRow } from "./plans";
 import { forget } from "./presence";
 import { get, head, loads, strip, type Dict } from "./compat";
@@ -50,6 +50,9 @@ export function routeScenarios(method: string, rest: string[], r: PlanRow, b: Di
     const data = loads(r.data) as Dict, was = loads(live.data) as Dict;
     data.title = was.title ?? live.name;
     if (was.sync === undefined) delete data.sync; else data.sync = was.sync;
+    // Field locks (#421): applying is saving the live plan, so an editor can't bring in a change to a locked field.
+    const lk = needFields(me, live, was, data);
+    if (lk) return lk;
     const [nrev, ts, n] = savePlan(con, live.id, data, user, `Applied scenario "${r.name}"`, false, me);
     con.query("DELETE FROM plans WHERE id=?").run(r.id);
     forget(r.id);

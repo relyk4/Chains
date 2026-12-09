@@ -19,6 +19,11 @@ Jira. The [README](../README.md) has the short tour.
   has the plan open show at the top, next to Search; hover for their names.
   They update with the page's regular check, every 10 seconds or so, and someone
   drops off about half a minute after closing it.
+- **Field locks** (a restricted plan): under *Only managers can change* in
+  *Access…*, a manager ticks field groups (planned dates, status, owner,
+  release, estimates, PI and sprint, dependencies, or adding, removing and
+  moving items). People who can edit still change everything else; an edit to
+  a locked field is refused with a message, in the page and by the server.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.

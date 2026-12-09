@@ -12,9 +12,11 @@
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
-import { display } from "./people";
+import { lockedChange, normLocks } from "../shared/locks";
+import { CFG } from "./config";
+import { display, personById } from "./people";
 import { planById, savePlan } from "./plans";
-import { needLevel, needPlan } from "./planaccess";
+import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
@@ -55,6 +57,8 @@ const TIMER_MIN = 10, TIMER_MAX = 3600;
 const OPEN_MAX_S = 14 * 86400;
 
 interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
+/** Who added each plan story (a person id), for auto-point's field-lock check (#421); kept off the story the API returns. */
+const addedBy = new WeakMap<PlanRef, number>();
 interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
 interface Seat { id: number; name: string; seen: number; watching: boolean }
 /** size_points (#402): T-shirt sizes count as story points (SIZE_SP). reveal_at (#404): the round stays open for votes
@@ -295,12 +299,14 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
     const parent = byId.get(it.parent);
     const deps = (Array.isArray(it.deps) ? it.deps : []).filter(isDict).map(d => byId.get(d.id))
       .filter((x): x is Dict => !!x).map(x => txt(x.key, 40) || txt(x.name, 80));
-    return {
+    const out = {
       ...base, title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(it.notes, 2000),
       // The plan's numbering and steps are computed by the page, which sends them along to show.
       plan: { id: r.id, name: r.name, item: String(it.id), code: txt(b.code, 20), feature: parent?.type === "feat" ? txt(parent.name, 200) : "",
         owner: txt(it.owner, 80), step: txt(b.step, 20), deps: deps.slice(0, 20) },
     };
+    if (me) addedBy.set(out.plan, me.id);
+    return out;
   }
   const key = txt(b.key, 40), title = txt(b.title, 200) || key;
   if (!title) return err(400, "A story needs a title or a Jira key");
@@ -328,6 +334,11 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   if ((it.sp ?? null) === sp) return null;
   if (sp === null) delete it.sp;
   else it.sp = sp;
+  // Auto-point saves as whoever added the story, so their field locks (#421) apply.
+  // Not known (the server restarted since): a locked estimate is left for someone to save by hand.
+  const by = addedBy.get(st.plan), who = me ?? (by !== undefined ? personById(con, by) : null);
+  const lk = who ? needFields(who, r, loads(r.data), data) : CFG.user_header && lockedChange(loads(r.data), data, normLocks(loads(r.locks ?? "[]"))) ? err(403, "locked") : null;
+  if (lk) return lk;
   const note = `Scrum poker: ${s.name}`;
   // "Mo via Scrum poker": the name the plan's other pages show in their update toast and History.
   savePlan(con, r.id, data, head(`${user} via Scrum poker${how ? " " + how : ""}`, 200), how ? `${note} (${how})` : note, false, me);
