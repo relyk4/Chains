@@ -425,3 +425,20 @@ Settings) opens the retro boards.
 - **Finish retro** keeps the board, read-only, under *Finished*, listed by
   team. The team's next retro shows the actions that aren't done yet at the
   top.
+
+## Standup
+
+*Standup* in the sidebar (signed in, when an admin has the module on in
+Settings) shows your team's check-ins for the day.
+
+- **Check in**: what you did yesterday, what you'll do today, what's in your
+  way, and how you feel (optional). Do it before the meeting or live in it;
+  everyone's check-ins show up within a few seconds. Change it any time that
+  day, or up to a week back with the day picker.
+- **Who's missing**: the team members who haven't checked in yet are listed
+  above the check-ins.
+- **Blockers**: type `#` in a blocker to link an item of the plan you have
+  open. *Raise as issue* on anyone's blocker adds it as an open issue to the
+  Risks & issues of a plan you can edit, linked to those items.
+- **History**: click a name to see that person's last 30 days, or *Team
+  history* for the whole team's.
