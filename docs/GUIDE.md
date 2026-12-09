@@ -25,6 +25,13 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access. Files on an item that was
+  deleted still count toward the plan's 50 MB: *Plan settings* lists them under
+  *Files on removed items*, to download or delete.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
@@ -119,6 +126,17 @@ Jira. The [README](../README.md) has the short tour.
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
   off in *Settings*; saved reports stay and come back when it is turned on.
 
+## Following another plan
+
+An external item can stand for an item in another plan. In its editor,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
+read each time the plan opens, and you can't change them here; *Stop
+following* makes it an ordinary external again. If the item is deleted, or
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
@@ -208,6 +226,27 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
+
+## Metrics
+
+*Metrics*, the seventh view tab (or G then I), shows how work has flowed through
+the plan's tasks. It's worked out from the plan's History, so it covers what
+happened since History began.
+
+- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team** narrows it to the tasks of
+  one team, using each task's *Team* field. The plan's *Filter* (status,
+  owner, My work) doesn't apply here: Metrics always counts every task.
+- **Cumulative flow** shows how many tasks were in each status at the end of
+  each day.
+- **Cycle time** shows a dot for each task finished in the range, with how
+  many days it took from first *In progress* to *Done*. **Lead time** counts
+  from when the task was created instead. Dashed lines mark the 50th, 85th
+  and 95th percentiles. A task that skipped *In progress*, or that existed
+  before History began, has no dot. Tasks the plan was created or imported
+  with have no creation time, so they have no lead time.
+- **Throughput** shows how many tasks were finished each whole week, from
+  the first Monday in the range.
 
 ## Custom fields
 
@@ -368,6 +407,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   externals again.
 - Feature and objective status: worked out from their tasks.
 
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
+
 ## Objectives
 
 With the *Objectives* module on (Settings > Modules; it needs the Calendar),
@@ -435,3 +484,20 @@ Settings) opens the retro boards.
 - **Finish retro** keeps the board, read-only, under *Finished*, listed by
   team. The team's next retro shows the actions that aren't done yet at the
   top.
+
+## Standup
+
+*Standup* in the sidebar (signed in, when an admin has the module on in
+Settings) shows your team's check-ins for the day.
+
+- **Check in**: what you did yesterday, what you'll do today, what's in your
+  way, and how you feel (optional). Do it before the meeting or live in it;
+  everyone's check-ins show up within a few seconds. Change it any time that
+  day, or up to a week back with the day picker.
+- **Who's missing**: the team members who haven't checked in yet are listed
+  above the check-ins.
+- **Blockers**: type `#` in a blocker to link an item of the plan you have
+  open. *Raise as issue* on anyone's blocker adds it as an open issue to the
+  Risks & issues of a plan you can edit, linked to those items.
+- **History**: click a name to see that person's last 30 days, or *Team
+  history* for the whole team's.
