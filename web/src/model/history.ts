@@ -9,12 +9,12 @@ import type { Item, ItemType } from './types';
 export interface LogRow { id: number; ts: number; item_id: string; item_type: string; item_name: string; field: string; old: string; new: string }
 
 /** What an item was at one moment. */
-export interface ItemState { id: string; type: ItemType; name: string; status: string; sp?: number; sprint: string }
+export interface ItemState { id: string; type: ItemType; name: string; status: string; sp?: number; sprint: string; team: string }
 
 const STATUS_KEY: Record<string, string> = Object.fromEntries(Object.entries(BCOL_NAME).map(([k, v]) => [v, k]));
 const TYPE_KEY: Record<string, ItemType> = { objective: 'obj', feature: 'feat', task: 'task', milestone: 'ms', external: 'ext' };
 
-const of = (n: Item): ItemState => ({ id: n.id, type: n.type, name: n.name, status: n.status, sp: n.sp, sprint: n.sprint ?? '' });
+const of = (n: Item): ItemState => ({ id: n.id, type: n.type, name: n.name, status: n.status, sp: n.sp, sprint: n.sprint ?? '', team: n.team });
 
 /** Puts one row's value (its old or new text) on a state; false for a field the replay doesn't follow. */
 function put(s: ItemState, field: string, v: string): boolean {
@@ -22,6 +22,7 @@ function put(s: ItemState, field: string, v: string): boolean {
   else if (field === 'Story points') s.sp = v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v);
   else if (field === 'Sprint') s.sprint = v;
   else if (field === 'Name') s.name = v;
+  else if (field === 'Team') s.team = v;
   else return false;
   return true;
 }
@@ -29,7 +30,7 @@ function put(s: ItemState, field: string, v: string): boolean {
 /** Each deleted item as it was when deleted: the baseline's copy, then every later row's new value, oldest first. */
 function atDeletion(rows: readonly LogRow[], base: readonly Item[]): Map<string, ItemState> {
   const gone = new Map<string, ItemState>(), was = new Map(base.map(n => [n.id, n]));
-  for (const r of rows) if (r.field === 'Deleted') gone.set(r.item_id, { id: r.item_id, type: TYPE_KEY[r.item_type] ?? 'task', name: r.item_name, status: 'todo', sprint: '' });
+  for (const r of rows) if (r.field === 'Deleted') gone.set(r.item_id, { id: r.item_id, type: TYPE_KEY[r.item_type] ?? 'task', name: r.item_name, status: 'todo', sprint: '', team: '' });
   if (!gone.size) return gone;
   for (const [id, s] of gone) { const b = was.get(id); if (b) gone.set(id, { ...of(b), name: s.name }) }
   // rows come newest first; a deletion row seen marks the rows after it (older) as the item's own history.
@@ -58,6 +59,8 @@ export function statesAt(items: readonly Item[], rows: readonly LogRow[], at: re
     for (; r < rows.length && rows[r]!.ts >= at[k]!; r++) {
       const row = rows[r]!;
       if (row.field === 'Created') cur.delete(row.item_id);
+      // Items a plan was made or imported with have no Created row of their own.
+      else if (row.field === 'Plan created') cur.clear();
       else if (row.field === 'Deleted') { const g = gone.get(row.item_id); if (g) cur.set(g.id, { ...g }) }
       else { const s = cur.get(row.item_id); if (s) { const c = { ...s }; if (put(c, row.field, row.old)) cur.set(c.id, c) } }
     }
