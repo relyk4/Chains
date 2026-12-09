@@ -50,12 +50,16 @@ export function tlUnits(L: { z: { top: string; bot: string }; lo: number; hi: nu
  * Team field) A to Z, the unassigned last, each over its tasks in plan order. rows: rowsVisible() with every group
  * open, so collapsing a feature doesn't hide its tasks from their lane. */
 export function ganttLanes(rows: readonly Row[], by: TlLanes): Row[] {
-  const out: Row[] = [], lanes = new Map<string, Item[]>();
+  // One lane per person picked (ownerId), else per text, matched without case or spaces around; named by its first task.
+  const out: Row[] = [], lanes = new Map<string, { name: string; ts: Item[] }>();
   for (const r of rows) {
-    if (isHead(r) || r.type === 'ms' || r.type === 'ext') out.push(r);
-    else if (r.type === 'task') { const k = (by === 'owner' ? r.owner : r.team).trim(); const l = lanes.get(k); if (l) l.push(r); else lanes.set(k, [r]) }
+    if (isHead(r) || r.type === 'ms' || r.type === 'ext') { out.push(r); continue }
+    if (r.type !== 'task') continue;
+    const name = (by === 'owner' ? r.owner : r.team).trim();
+    const k = by === 'owner' && r.ownerId !== undefined ? 'person-' + r.ownerId : name.toLowerCase(), l = lanes.get(k);
+    if (l) l.ts.push(r); else lanes.set(k, { name, ts: [r] });
   }
-  const keys = [...lanes.keys()].sort((a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b)));
-  for (const k of keys) out.push({ id: '__lane:' + k, type: 'lane', name: k || (by === 'owner' ? 'No owner' : 'No team') }, ...lanes.get(k)!);
+  const all = [...lanes].sort(([, a], [, b]) => (!a.name ? 1 : !b.name ? -1 : a.name.localeCompare(b.name)));
+  for (const [k, l] of all) out.push({ id: '__lane:' + k, type: 'lane', name: l.name || (by === 'owner' ? 'No owner' : 'No team') }, ...l.ts);
   return out;
 }
