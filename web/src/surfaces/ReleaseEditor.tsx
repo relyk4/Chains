@@ -11,6 +11,7 @@ import { EditOnly, act, Arm, DateIn, FeatDot, ItemChip, J, RelSay } from './edpa
 import { delRel, relLeft } from '../state/releases';
 import { closeEditor } from './Editor';
 import { Tip } from '../ui/Tip';
+import { sumTxt, timeSum } from '../model/time';
 import { Ico } from '../ui/Icon';
 
 function RelGateRow({ C, x }: { C: Computed; x: RelStat }) {
@@ -37,7 +38,7 @@ export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
     <label className="field">Name{rf('name', 'f-name')}</label>
     <div className="two"><label className="field">Target{rf('target', 'f-target', { placeholder: 'e.g. end of PI or a date' })}</label><label className="field">Status<Select id="f-rstatus" data-rf="status" value={r.status} onChange={v => { const val = v as RelStatus; mutate(S => { const x = S.releases.find(x => x.id === rid); if (x) x.status = val }) }} options={Object.entries(RST).map(([v, l]) => ({ v, l }))} /></label></div>
     <DateIn label="Due date" id="f-rdue" data-rf="due" value={r.due || ''} set={(S, val) => { const x = S.releases.find(x => x.id === rid); if (x) x.due = val }} />{rx.land ? <RelGateRow C={C} x={rx} /> : null}<RelSay C={C} x={rx} />
-    <div className="info">{J(<b>{`${rx.done} of ${rx.ts.length} tasks done (${pct}%)`}</b>, rx.land ? [<br />, `Last task lands after step ${rx.land}.`] : null, rx.blk ? [<br />, `${rx.blk} blocked or held up by a blocker.`] : null)}</div>
+    <div className="info">{J(<b>{`${rx.done} of ${rx.ts.length} tasks done (${pct}%)`}</b>, rx.land ? [<br />, `Last task lands after step ${rx.land}.`] : null, rx.blk ? [<br />, `${rx.blk} blocked or held up by a blocker.`] : null, (s => s ? [<br />, `Time: ${s}.`] : null)(sumTxt(timeSum(rx.ts))))}</div>
     <h3>{'Features '}<span>{rx.feats.length}</span></h3><div className="ilist">{rx.feats.length ? rx.feats.map(d => <ItemChip key={d} C={C} d={d} pre={<FeatDot C={C} f={C.map[d]!} />} />) : <p className="muted">Assign a feature from its editor.</p>}</div>
     <h3>{'Tasks '}<span>{rx.ts.length}</span></h3><div className="ilist">{rx.ts.length ? chips(rx.ts.map(t => t.id)) : <p className="muted">No tasks yet.</p>}</div>
     <h3>{'Needed from outside '}<span>{rx.up.length}</span></h3><div className="ilist">{rx.up.length ? chips(rx.up) : <p className="muted">This release depends only on its own work.</p>}</div>

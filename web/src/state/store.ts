@@ -16,6 +16,8 @@ import { VIEW_KEYS } from '../../../shared/plan';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
+/** A team page that fills the main area instead of the plan (#386). */
+export type TeamTool = 'standup';
 export interface ViewState extends ViewCtx {
   /** The map's Rows switch: Priority instead of Breakdown (#73). Per viewer and plan. */
   prioRows: boolean;
@@ -47,6 +49,8 @@ export interface ViewState extends ViewCtx {
   poker: boolean;
   /** Retrospectives (#329) fill the main area the same way. */
   retro: boolean;
+  /** A team tool (#386 Standup) fills the main area the same way; null: none. */
+  tool: TeamTool | null;
   /** The open plan's Decision log fills the main area instead (#330), with selDec in its details panel. */
   decisions: boolean; selDec: string | null;
   /** The open plan's Risks & issues log, the same way (#328), with selRaid in its details panel. */
@@ -97,7 +101,7 @@ export interface AppState {
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
   prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
-  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false,
+  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
@@ -149,11 +153,18 @@ function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
 export const VIEW_ONLY = 'You can only view this plan. Ask one of its managers for edit access.';
 /** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only. */
+/** Follow-on edits a change implies (#413), in the same Undo step: f reads the plan before each mutate() and returns
+ * what to run on it after, so it acts only on what this edit changed. */
+type AfterEdit = (before: Plan) => (after: Plan) => void;
+const afterEdits: AfterEdit[] = [];
+export const afterEdit = (f: AfterEdit) => { afterEdits.push(f) };
 export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   if (!canEdit(state)) { toast(VIEW_ONLY); return undefined }
   const S = state.plan.S;
   histPush(JSON.stringify(S));
+  const then = afterEdits.map(f => f(S));
   const r = fn(S, state.plan.C);
+  for (const f of then) f(S);
   S.sample = false;
   commit(S);
   return r;
@@ -350,7 +361,7 @@ export async function openPlan(id: string) {
   conflicted = false; hist = []; behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
   set({
     cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, xrefs: p.xrefs }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),

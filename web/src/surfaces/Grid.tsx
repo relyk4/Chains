@@ -2,7 +2,7 @@
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
-import { clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
+import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { today } from '../../../shared/dates';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
@@ -25,7 +25,8 @@ import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
-import { setSp } from './ItemEditor';
+import { setHrs, setSp } from './ItemEditor';
+import { hrs, isTime, rollup, timeOf } from '../model/time';
 import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
@@ -40,7 +41,7 @@ import { CommentBadge } from './ItemComments';
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
 
-const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'sp', 'notes'], ms: ['name', 'owner', 'status', 'due', 'pi', 'sprint', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
+const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'sp', 'est', 'logged', 'left', 'notes'], ms: ['name', 'owner', 'status', 'due', 'pi', 'sprint', 'deps', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
 let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
@@ -94,7 +95,7 @@ const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); ret
 const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
 const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
 /** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
+const cellVal = (C: Computed, it: Item, k: string) => k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'check' ? checkTxt(it) : isTime(k) ? String(it[k] ?? '') : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item) {
   if (it.type === 'task') return ({ todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' } as Record<string, string>)[it.status];
@@ -145,6 +146,13 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
+    case 'check': return <>{checkTxt(it)}</>;
+    case 'est': case 'logged': case 'left': {
+      // Features and objectives show their tasks' totals (#401), muted as a worked-out value.
+      if (it.type === 'task') { const n = timeOf(it, k); return n === undefined ? null : it[k] === undefined ? <span className="muted">{hrs(n)}</span> : <>{hrs(n)}</> }
+      if (it.type !== 'feat' && it.type !== 'obj') return null;
+      const s = rollup(C, it); return s.n ? <span className="muted">{hrs(s[k])}</span> : null;
+    }
     case 'flags': return <Flags C={C} it={it} />;
     case 'notes': {
       // Wrapped, the whole note shows; otherwise its first line, and a marker counts the lines it hides.
@@ -206,6 +214,7 @@ function setCell(id: string, k: string, v: string) {
     mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
   }
   if (k === 'sp') return setSp(id, v);
+  if (isTime(k)) return setHrs(id, k, v);
   if (k.startsWith(CF)) {
     const f = cfOfKey(store.get().plan.S, k); if (!f) return false;
     const x = cfParse(f, v);
@@ -276,7 +285,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
-  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
+  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a

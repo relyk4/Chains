@@ -16,7 +16,7 @@ import { escHistory } from './History';
 import { clearHits } from '../state/search';
 import { mselAll, mselClear } from './Bulk';
 
-const GO: Record<string, () => void> = { m: () => goView('map'), g: () => goView('grid'), t: () => goView('gantt'), r: () => goView('rel'), b: () => goView('board'), c: goCalendar, p: goPoker, s: goSettings };
+const GO: Record<string, () => void> = { m: () => goView('map'), g: () => goView('grid'), t: () => goView('gantt'), r: () => goView('rel'), b: () => goView('board'), k: () => goView('backlog'), i: () => goView('metrics'), c: goCalendar, p: goPoker, s: goSettings };
 /** G was pressed: the next key, within a moment, picks where to go. */
 let gAt = 0;
 const G_WAIT = 1500;

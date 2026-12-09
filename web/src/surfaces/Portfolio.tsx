@@ -19,7 +19,7 @@ import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
 
 function showPortfolio() {
-  setView({ portfolio: true, calendar: false, poker: false, retro: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ portfolio: true, tool: null, calendar: false, poker: false, retro: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
 }
 
 /** The sidebar's Portfolio button. */

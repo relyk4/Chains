@@ -381,6 +381,17 @@ describe("ServerTest", () => {
       expect([code2, ch.length]).toEqual([200, 1]);
     },
 
+    async test_versions_before_a_time() {
+      // #378: the newest version saved before a moment, however many came after it.
+      const p = await newPlan();
+      const [, all] = await call("GET", `/api/plans/${p.id}/versions`);
+      const first = all[all.length - 1];
+      await call("POST", `/api/plans/${p.id}/versions`, { note: "later" });
+      const [code, vs] = await call("GET", `/api/plans/${p.id}/versions?before_ts=${first.ts + 0.0001}&limit=1`);
+      expect([code, vs.map((v: Json) => v.id)]).toEqual([200, [first.id]]);
+      expect(await call("GET", `/api/plans/${p.id}/versions?before_ts=soon`)).toEqual([400, { error: "before_ts must be a number" }]);
+    },
+
     async test_duplicate_with_null_name_gets_copy_of() {
       const p = await newPlan("Original");
       const [code, c] = await call("POST", "/api/plans", { copy_from: p.id, name: null });
