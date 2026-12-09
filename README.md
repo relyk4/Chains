@@ -67,6 +67,8 @@ these appear too:
   straight onto the plan's tasks.
 - **Retrospectives**: a live board per team and sprint; actions become plan
   tasks, and finished retros are kept.
+- **Standup**: a daily check-in per person (yesterday, today, blockers, mood)
+  seen by the team; blockers can become issues on a plan.
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and

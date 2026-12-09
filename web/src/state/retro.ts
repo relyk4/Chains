@@ -83,7 +83,7 @@ async function act(path: string, body: unknown = {}, method = 'POST'): Promise<b
 }
 
 export function showRetros() {
-  setView({ retro: true, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ retro: true, tool: null, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
   void poll();
 }
 export async function openRetro(id: string) {

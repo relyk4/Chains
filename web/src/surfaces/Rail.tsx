@@ -24,6 +24,7 @@ import { showRaid, useRaidOn } from '../state/raid';
 import { showReport, useRepOn } from '../state/report';
 import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
+import { StandupButton } from './Standup';
 import { ObjectivesButton } from './ObjectivesPage';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
@@ -62,6 +63,11 @@ function RetroEntry() {
   const rtOn = moduleOn(people.use(), 'retros'), rt = useStore(s => s.v.retro), setOn = useSettingsRoute() !== null;
   return rtOn ? <RetroButton on={rt && !setOn} /> : null;
 }
+/** The Standup button, under Retrospectives': behind a sign-in only and while its module is on (#386). */
+function StandupEntry() {
+  const on = moduleOn(people.use(), 'standup'), shown = useStore(s => s.v.tool === 'standup'), setOn = useSettingsRoute() !== null;
+  return on ? <StandupButton on={shown && !setOn} /> : null;
+}
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
 function RailRow({ on, dot, name, trail, extra, tip, ...rest }: { on?: boolean; dot?: string; name: string; trail?: string; extra?: ReactNode; tip?: string } & Record<string, unknown>) {
@@ -85,13 +91,13 @@ function NoTeam() {
 }
 
 function Plans() {
-  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker || s.v.retro || s.v.pio);
+  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker || s.v.retro || s.v.pio || s.v.tool !== null);
   const myTeam = people.use()?.me.team_id ?? null, setOn = useSettingsRoute() !== null;
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
-  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, pio: false, decisions: false, raid: false, report: false }) };
+  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false }) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
   const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && !calOn && !setOn} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.id) } }}
@@ -171,6 +177,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
       <ObjectivesButton />
       <PokerEntry />
       <RetroEntry />
+      <StandupEntry />
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>

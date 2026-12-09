@@ -1,0 +1,173 @@
+// Standup (#386): a team's daily check-ins, shown in the main area instead of the plan (view state `tool`), behind a
+// sign-in and while its module is on. Your own check-in on top, then everyone's who has checked in and who hasn't
+// yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
+// open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
+import { useEffect, useState, type FormEvent } from 'react';
+import { freezeLinks, hasLinks } from '../model/textLinks';
+import { useStore } from '../state/hooks';
+import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, saveCheckIn, showStandup, standupAt, standupDay, standupHistory, type Blocker, type Entry } from '../state/standup';
+import { people } from '../state/team';
+import { toast } from '../state/store';
+import { useRaidOn } from '../state/raid';
+import { DialogShell } from '../ui/Dialog';
+import { DateField } from '../ui/DateField';
+import { Select } from '../ui/fields';
+import { Ico } from '../ui/Icon';
+import { Segmented } from '../ui/controls';
+import { Tip } from '../ui/Tip';
+import { LinkText, LinkTextArea } from './LinkText';
+import { AppBarStart } from './Main';
+import { SearchBox } from './Search';
+import { when } from './Retro';
+
+/** The sidebar's Standup button, under Retrospectives'. */
+export function StandupButton({ on }: { on: boolean }) {
+  return <Tip tip="Your team's daily check-ins" side="right"><button className={'rli rail-cal rail-pk' + (on ? ' on' : '')} id="su-btn" aria-current={on ? 'page' : undefined} onClick={showStandup}>
+    <Ico n="coffee" /><span className="rln">Standup</span><span className="rlt"></span>
+  </button></Tip>;
+}
+
+export function Standup() {
+  const d = standupDay.use(), at = standupAt.use(), p = people.use(), [hist, setHist] = useState<{ person: number | null; name: string } | null>(null);
+  const day = d?.day ?? at.day, isToday = !!d && d.day === d.today;
+  const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
+  const shift = (n: number) => { if (!d) return; const t = new Date(d.day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); const s = t.toISOString().slice(0, 10); pickStandup(at.team, s >= d.today ? null : s) };
+  const mineHere = !!d && (d.team_id ?? null) === (p?.me.team_id ?? null);
+  return <main className="main su" id="standup">
+    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="coffee" />Standup</h2><span className="grow"></span><SearchBox /></header>
+    <div className="content pk-lobby su-page">
+      <div className="su-bar">
+        <Select id="su-team" aria-label="Team" value={at.team || String(p?.me.team_id ?? 'none')} onChange={v => pickStandup(v === String(p?.me.team_id ?? 'none') ? '' : v, at.day)}
+          options={[...teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team' }]} />
+        <button className="btn sm" id="su-prev" aria-label="Day before" onClick={() => shift(-1)}><Ico n="chev-left" /></button>
+        <DateField id="su-day" aria-label="Day" value={day ?? ''} max={d?.today} clearable={false} onChange={v => { if (v) pickStandup(at.team, d && v >= d.today ? null : v) }} />
+        <button className="btn sm" id="su-next" aria-label="Day after" disabled={isToday} onClick={() => shift(1)}><Ico n="chev-right" /></button>
+        {isToday ? null : <button className="btn sm" id="su-today" onClick={() => pickStandup(at.team, null)}>Today</button>}
+        <span className="grow"></span>
+        <button className="btn sm" id="su-team-hist" onClick={() => setHist({ person: null, name: d?.team ?? 'No team' })}><Ico n="history" />Team history</button>
+      </div>
+      {!d ? <div className="pk-wait" aria-busy="true" /> : <>
+        {mineHere ? <MyCheckIn key={d.day} day={d.day} entry={d.entries.find(e => e.mine) ?? null} /> : null}
+        {d.waiting.length ? <p className="su-wait" id="su-waiting"><Ico n="clock" />{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</p> : null}
+        {d.entries.length ? <ul className="su-list" id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</ul>
+          : <p className="pk-none" id="su-none"><Ico n="users" />No check-ins for this day yet.</p>}
+      </>}
+    </div>
+    <History who={hist} onClose={() => setHist(null)} />
+  </main>;
+}
+
+interface Draft { id?: string; key: string; text: string; plan: string | null; links: Record<string, string> }
+let keyN = 0;
+const draftOf = (b: Blocker): Draft => ({ id: b.id, key: b.id, text: b.text, plan: b.plan, links: b.links });
+
+/** Your check-in for the day: yesterday, today, blockers (`#` links items of the open plan) and a mood. */
+function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
+  const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), cur = useStore(s => s.cur);
+  const [y, setY] = useState(entry?.yesterday ?? ''), [t, setT] = useState(entry?.today ?? ''), [mood, setMood] = useState(String(entry?.mood ?? 0));
+  const [bl, setBl] = useState<Draft[]>(() => entry?.blockers.map(draftOf) ?? []), [busy, setBusy] = useState(false);
+  const setB = (key: string, text: string) => setBl(xs => xs.map(x => x.key === key ? { ...x, text } : x));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    // Links freeze with the plan they point into now; a blocker left as it was keeps the plan it had.
+    const blockers = bl.filter(b => b.text.trim()).map(b => {
+      const same = entry?.blockers.find(o => o.id === b.id && o.text === b.text);
+      if (same) return { id: same.id, text: same.text, plan: same.plan, links: same.links };
+      const linked = hasLinks(b.text) && cur ? { plan: cur.id, links: freezeLinks(b.text, S, C) } : { plan: null, links: {} };
+      return { ...(b.id ? { id: b.id } : {}), text: b.text, ...linked };
+    });
+    void saveCheckIn(day, { yesterday: y, today: t, mood: Number(mood) || null, blockers }).then(ok => { setBusy(false); if (ok) toast('Check-in saved.') });
+  };
+  return <form className="su-mine" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
+    <h3 className="pk-h" id="su-mine-h">{entry ? 'Your check-in' : 'Check in'}</h3>
+    <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
+    <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
+    <div className="field su-col"><span>Blockers{cur ? <span className="hint">{` · # links items of ${cur.name}`}</span> : null}</span>
+      {bl.map((b, i) => <div className="su-brow" key={b.key}>
+        <LinkTextArea id={`su-b-${i}`} aria-label={`Blocker ${i + 1}`} rows={1} maxLength={500} value={b.text} onType={v => setB(b.key, v)} />
+        <button type="button" className="btn sm" aria-label={`Remove blocker ${i + 1}`} onClick={() => setBl(xs => xs.filter(x => x.key !== b.key))}><Ico n="x" /></button>
+      </div>)}
+      {bl.length < 10 ? <button type="button" className="btn sm su-addb" id="su-add-b" onClick={() => setBl(xs => [...xs, { key: 'n' + ++keyN, text: '', plan: null, links: {} }])}><Ico n="plus" />Add a blocker</button> : null}
+    </div>
+    <div className="field su-col"><span id="su-mood-l">Mood</span>
+      <Segmented aria-labelledby="su-mood-l" id="su-mood" attr="data-mood" value={mood} onPick={setMood}
+        choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />
+    </div>
+    <div className="btns">
+      <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>
+      {entry ? <button className="btn" type="button" id="su-del" onClick={() => void deleteCheckIn(day)}><Ico n="trash" />Delete</button> : null}
+    </div>
+  </form>;
+}
+
+function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
+  const [raise, setRaise] = useState<Blocker | null>(null), raidOn = useRaidOn();
+  return <article className="su-card" data-entry={e.id}>
+    <header className="su-ch">
+      {onName ? <button className="pk-fold su-name" data-person={e.person_id} onClick={onName}>{e.name}</button> : <span className="su-name">{e.name}</span>}
+      {e.mood ? <span className="chip su-mood" data-mood={e.mood}>{MOODS[e.mood - 1]}</span> : null}
+    </header>
+    {e.yesterday ? <p className="su-p"><b>Yesterday</b>{e.yesterday}</p> : null}
+    {e.today ? <p className="su-p"><b>Today</b>{e.today}</p> : null}
+    {e.blockers.length ? <ul className="su-blockers">{e.blockers.map(b => <li key={b.id} data-blocker={b.id}>
+      <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} /></span>
+      {b.raid && !b.raid.gone ? <span className="chip" data-raised={b.raid.id}>{b.raid.plan_name ? `Issue in ${b.raid.plan_name}` : 'Raised as an issue'}</span>
+        : raidOn ? <button className="btn sm" data-raise={b.id} onClick={() => setRaise(b)}><Ico n="flag" />Raise as issue</button> : null}
+    </li>)}</ul> : null}
+    <RaiseDialog entry={e.id} blocker={raise} onClose={() => setRaise(null)} />
+  </article>;
+}
+
+/** Pick a plan you can edit to add the blocker to as an issue. */
+function RaiseDialog({ entry, blocker, onClose }: { entry: string; blocker: Blocker | null; onClose: () => void }) {
+  const plans = useStore(s => s.plans).filter(p => p.my_access !== 'view'), cur = useStore(s => s.cur?.id);
+  const first = blocker?.plan && plans.some(p => p.id === blocker.plan) ? blocker.plan : cur && plans.some(p => p.id === cur) ? cur : plans[0]?.id ?? '';
+  const [plan, setPlan] = useState(first), [busy, setBusy] = useState(false), pick = plans.some(p => p.id === plan) ? plan : first;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || !blocker || !pick) return;
+    setBusy(true);
+    void raiseBlocker(entry, blocker.id, pick, plans.find(p => p.id === pick)?.name ?? 'the plan').then(ok => { setBusy(false); if (ok) onClose() });
+  };
+  return <DialogShell open={!!blocker} onClose={onClose} dismiss="backdrop" labelledBy="su-raise-h" id="su-raise">
+    <form onSubmit={submit}>
+      <h2 id="su-raise-h">Raise as an issue</h2>
+      {blocker ? <p><LinkText text={blocker.text} frozen={blocker.links} /></p> : null}
+      <label className="field">Plan
+        {plans.length ? <Select id="su-raise-plan" value={pick} options={plans.map(p => ({ v: p.id, l: p.name }))} onChange={setPlan} />
+          : <span className="hint">There's no plan you can edit.</span>}
+      </label>
+      <div className="btns">
+        <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !pick}><Ico n="flag" />Add issue</button>
+        <button className="btn" type="button" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  </DialogShell>;
+}
+
+/** A person's or the team's last 30 days, newest first. */
+function History({ who, onClose }: { who: { person: number | null; name: string } | null; onClose: () => void }) {
+  return <DialogShell open={!!who} onClose={onClose} dismiss="backdrop" labelledBy="su-hist-h" id="su-hist" className="su-histdlg">
+    {who ? <HistoryList key={String(who.person)} who={who} onClose={onClose} /> : null}
+  </DialogShell>;
+}
+function HistoryList({ who, onClose }: { who: { person: number | null; name: string }; onClose: () => void }) {
+  const [list, setList] = useState<Entry[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast('Couldn\'t load the history: ' + e.message); setList([]) } });
+    return () => { live = false };
+  }, [who.person]);
+  const days = [...new Set((list ?? []).map(e => e.day))];
+  return <>
+    <h2 id="su-hist-h">{`${who.name}: last 30 days`}</h2>
+    {!list ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
+      : <div className="su-hist">{days.map(d => <section key={d} className="pk-sec">
+        <h3 className="pk-h">{when(Date.parse(d + 'T12:00:00Z') / 1000)}</h3>
+        {list.filter(e => e.day === d).map(e => <EntryCard key={e.id} e={e} />)}
+      </section>)}</div>}
+    <div className="btns"><button className="btn" type="button" onClick={onClose}>Close</button></div>
+  </>;
+}

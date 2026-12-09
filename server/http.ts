@@ -160,7 +160,7 @@ function target(url: string): string {
 }
 
 export function makeHandler(files: StaticFiles) {
-  /** Replies the log skips: Scrum poker and Retrospectives polls with nothing new. */
+  /** Replies the log skips: Scrum poker, Retrospectives and Standup polls with nothing new. */
   const quiet = new WeakSet<Response>();
 
   return async function handle(req: Request, server: Server<unknown>): Promise<Response> {
@@ -247,7 +247,7 @@ export function makeHandler(files: StaticFiles) {
       }
     }
     const out = sendJson(res[0], res[1]);
-    if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
+    if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros" || parts[1] === "standups") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
     return out;
   }
 }

@@ -1,0 +1,21 @@
+/* Team tools that fill the main area like Retrospectives (#386 Standup): they reuse poker's lobby (.pk-lobby, .pk-h,
+   .pk-sec) and add only their own parts here. */
+.su-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.su-mine,.su-card{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.su-brow{display:flex;align-items:flex-start;gap:var(--s2)}
+.su-brow>:first-child{flex:1}
+.su-addb{align-self:flex-start}
+.su-wait{display:flex;align-items:center;gap:var(--s2);margin:0;color:var(--mute)}
+.su-list{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+.su-ch{display:flex;align-items:center;gap:var(--s2)}
+.su-name{font-weight:var(--w-medium)}
+.su-p{display:flex;flex-direction:column;gap:var(--s1);margin:0;white-space:pre-wrap}
+.su-p>b{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.su-blockers{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+.su-blockers>li{display:flex;align-items:center;gap:var(--s2)}
+.su-blockers>li>.ico{color:var(--late)}
+.su-hist{display:flex;flex-direction:column;gap:var(--s4);max-height:60vh;overflow:auto}
+.su-bar>.sel{width:auto;min-width:var(--pk-tile)}
+.su-mine .field{margin-top:0}
+.su-col{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}
+.su-col>.su-brow{align-self:stretch}
