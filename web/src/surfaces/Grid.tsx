@@ -34,6 +34,7 @@ import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
 import { compared } from '../state/baseline';
 import { ChangeCell } from './Baseline';
+import { CommentBadge } from './ItemComments';
 
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
@@ -351,7 +352,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done }:
       const can = canEdit(it, c.k), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
-        <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}</>}</td>;
+        <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span>{it.name || <span className="muted">Untitled</span>}<CommentBadge id={it.id} /></>}</td>;
       return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
     })}</tr>;
   });

@@ -1,0 +1,73 @@
+// CommentsTest: comments on plan items (#376): kept apart from the plan (no rev), counts per plan, edit and delete only
+// your own (a PM or admin deletes any), caps on length and number, and a sign-in needed.
+import { describe, expect, test } from "bun:test";
+import { ADA, demoServer, inOrder, MO, PAT, plan, SAM, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
+
+describe("CommentsTest", () => {
+  const { call, as } = demoServer();
+  let pid = "", rev = 0, first: Json;
+  const thread = (item = "t1") => `/api/plans/${pid}/items/${item}/comments`;
+
+  inOrder({
+    async test_1_add_list_and_count_without_a_plan_rev() {
+      const p = await as(MO, "POST", "/api/plans", { name: "Commented", data: plan() });
+      pid = p.id; rev = p.rev;
+      expect(await as(MO, "GET", thread())).toMatchObject({ comments: [] });
+      const [code, c] = await call(MO, "POST", thread(), { body: "  Waiting on [[item:f1]]  " });
+      expect(code).toBe(201);
+      first = c;
+      expect(c).toMatchObject({ item: "t1", by_name: "Mo Member", body: "Waiting on [[item:f1]]", edited: null, mine: true, can_delete: true });
+      await as(SAM, "POST", thread(), { body: "Second" });
+      const t = await as(SAM, "GET", thread());
+      expect(t.comments.map((x: Json) => [x.body, x.mine, x.can_delete])).toEqual([["Waiting on [[item:f1]]", false, false], ["Second", true, true]]);
+      expect(await as(SAM, "GET", `${thread()}?rev=${t.rev}`)).toEqual({ rev: t.rev, unchanged: true });
+      const n = await as(MO, "GET", `/api/plans/${pid}/comments`);
+      expect(n.counts).toEqual({ t1: 2 });
+      expect(await as(MO, "GET", `/api/plans/${pid}/comments?rev=${n.rev}`)).toEqual({ rev: n.rev, unchanged: true });
+      // Not plan data: no new rev, no change-log row.
+      expect((await as(MO, "GET", `/api/plans/${pid}`)).rev).toBe(rev);
+      expect((await as(MO, "GET", `/api/plans/${pid}/changes?item=t1`)).filter((x: Json) => x.field !== "Created")).toEqual([]);
+    },
+
+    async test_2_only_your_own_are_edited_a_pm_or_admin_deletes_any() {
+      const url = `/api/plans/${pid}/comments/${first.id}`;
+      expect(await call(SAM, "PATCH", url, { body: "Hijack" })).toEqual([403, { error: "You can only edit your own comments" }]);
+      expect(await call(ADA, "PATCH", url, { body: "Hijack" })).toEqual([403, { error: "You can only edit your own comments" }]);
+      expect(await call(SAM, "DELETE", url)).toEqual([403, { error: "Only who wrote a comment, a PM or an admin can delete it" }]);
+      const ed = await as(MO, "PATCH", url, { body: "Edited" });
+      expect([ed.body, typeof ed.edited]).toEqual(["Edited", "number"]);
+      expect((await as(PAT, "GET", thread())).comments.map((x: Json) => x.can_delete)).toEqual([true, true]);
+      expect(await as(PAT, "DELETE", url)).toEqual({ deleted: first.id });
+      expect(await call(MO, "PATCH", url, { body: "Back" })).toEqual([404, { error: "Comment not found" }]);
+      const t = await as(ADA, "GET", thread());
+      expect(t.comments.map((x: Json) => x.body)).toEqual(["Second"]);
+      expect(await as(ADA, "DELETE", `/api/plans/${pid}/comments/${t.comments[0].id}`)).toEqual({ deleted: t.comments[0].id });
+      expect((await as(MO, "GET", `/api/plans/${pid}/comments`)).counts).toEqual({});
+    },
+
+    async test_3_limits() {
+      expect(await call(MO, "POST", thread(), { body: " " })).toEqual([400, { error: "A comment needs some words" }]);
+      expect(await call(MO, "POST", thread(), { body: 5 })).toEqual([400, { error: "A comment needs some words" }]);
+      expect(await call(MO, "POST", thread(), { body: "x".repeat(2001) })).toEqual([400, { error: "A comment is up to 2000 characters" }]);
+      expect((await call(MO, "POST", thread(), { body: "x".repeat(2000) }))[0]).toBe(201);
+      expect(await call(MO, "POST", thread("bad id!"), { body: "x" })).toEqual([400, { error: "Item id must be 1 to 64 letters, digits, - or _" }]);
+      expect(await call(MO, "POST", "/api/plans/nope/items/t1/comments", { body: "x" })).toEqual([404, { error: "Plan not found" }]);
+      for (let i = 1; i < 500; i++) await as(MO, "POST", thread("f1"), { body: `c${i}` });
+      expect((await call(MO, "POST", thread("f1"), { body: "c500" }))[0]).toBe(201);
+      expect(await call(MO, "POST", thread("f1"), { body: "one more" })).toEqual([409, { error: "An item holds up to 500 comments" }]);
+    },
+  }, test);
+
+  test("comments_need_a_sign_in", async () => {
+    const plain = tempDir();
+    const a = await startServer(plain);
+    try {
+      const [, p] = await request(a.port, "POST", "/api/plans", { name: "P", data: plan() }, { "X-User": "kim" });
+      expect(await request(a.port, "GET", `/api/plans/${p.id}/comments`, undefined, { "X-User": "kim" })).toEqual([404, { error: "Comments need a sign-in proxy (--trust-user-header)" }]);
+      expect(await request(a.port, "POST", `/api/plans/${p.id}/items/t1/comments`, { body: "x" }, { "X-User": "kim" })).toEqual([404, { error: "Comments need a sign-in proxy (--trust-user-header)" }]);
+    } finally {
+      await stopServer(a);
+      removeDir(plain);
+    }
+  });
+});

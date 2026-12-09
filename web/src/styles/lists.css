@@ -186,3 +186,15 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .hitbar-off2{display:none;color:var(--mute)}
 @media(max-width:600px){.hitbar-off{display:none}.hitbar-off2{display:inline}}
 .hitbar>.hitbar-q{flex:0 1 auto;min-width:0;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
+/* Item comments (#376): the editor's thread and the Grid's count. */
+.icm{display:flex;flex-direction:column;gap:var(--s3)}
+.icm-list{display:flex;flex-direction:column;max-height:var(--icm-h);overflow-y:auto;margin:0;padding:0;list-style:none}
+.icm-c{padding:var(--s3) 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
+.icm-h{display:flex;align-items:center;gap:var(--s2)}
+.icm-w{display:flex;flex:1;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2);min-width:0;font-size:var(--t-sm)}
+.icm-a{font-weight:var(--w-medium)}
+.icm-b{margin:var(--s1) 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.icm-ed,.icm-add{display:flex;flex-direction:column;gap:var(--s2)}
+.icm-acts{display:flex;justify-content:flex-end;gap:var(--s2)}
+.icm-n{display:inline-flex;align-items:center;margin-left:var(--s2);color:var(--mute);vertical-align:middle}
+.icm-n .cnt{margin-left:var(--s1)}
