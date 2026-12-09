@@ -12,6 +12,7 @@ import { Ico } from '../ui/Icon';
 import { Flags, StatusCell } from './Grid';
 import { FeatDot, ItemChip, RelSay } from './edparts';
 import { tl } from './Timeline';
+import { ReleaseForecast } from './ReleaseForecast';
 
 const RelFlag = ({ x }: { x: RelStat }) => <LateFlag od={x.od} rk={x.rk} tips={{ rk: 'Work due after the release date' }} />;
 const when = (x: RelStat) => `${x.r.target || 'No target set'}${x.due != null ? ` · due ${fd(x.due)}` : ''}`;
@@ -48,6 +49,7 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
     <p className="muted">{when(x)}</p>
     <div className="kpis relp-k">{k(`${x.done}/${x.ts.length}`, 'tasks done')}{k(pct + '%', 'complete')}{x.land ? k('Step ' + x.land, 'last task lands') : null}{k(x.blk, 'blocked or held up', x.blk ? 'bad' : '')}{k(x.up.length, 'needed from outside')}{x.xt.length ? k(x.xt.length, 'external, not delivered') : null}</div>
     <div data-tip={`${pct}% of tasks done`} className="pg" role="img" aria-label={`${pct}% of tasks done`}><i style={{ width: pct + '%' }}></i></div><RelSay C={C} x={x} />
+    <ReleaseForecast C={C} x={x} />
     <h3>Tasks <span>{x.ts.length}</span></h3>
     {x.ts.length ? <div className="relp-tw"><table className="relp-t"><thead><tr><th>Code</th><th>Task</th><th>Owner</th><th>Status</th><th>Step</th><th>Due</th><th>Flags</th></tr></thead><tbody>
       {x.ts.map(t => <tr key={t.id}><td className="gcd">{C.lbl[t.id]}</td><td><button data-tip={t.name} className="lnk" data-go={t.id}>{t.name}</button></td><td>{t.owner}</td><td><StatusCell C={C} it={t} /></td><td>{C.step[t.id]}</td><td>{t.due ? fd(dn(t.due)!) : ''}</td><td><Flags C={C} it={t} /></td></tr>)}
