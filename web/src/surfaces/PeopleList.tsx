@@ -76,14 +76,15 @@ function Rows({ list, data, group, counts }: { list: Person[]; data: P; group: G
   const out: ReactNode[] = [];
   let last: string | null = null;
   for (const p of list) {
-    const k = groupKey(p, group);
+    const k = groupKey(p, group, data);
     if (group !== 'none' && k !== last) out.push(<tr key={'g' + k} className="pt-gh" data-group={k}><th colSpan={5} scope="colgroup">{groupLabel(k, group, data)}<span className="cnt">{counts.get(k) ?? 0}</span></th></tr>);
     last = k;
     out.push(<PersonRow key={p.id} p={p} data={data} />);
   }
   return <>{out}</>;
 }
-const groupKey = (p: Person, g: Group) => g === 'team' ? String(p.team_id ?? '') : g === 'role' ? p.role : '';
+/** A team the list doesn't know (one you can't see) groups under No team, with those on none. */
+const groupKey = (p: Person, g: Group, data: P) => g === 'team' ? (data.teams.some(t => t.id === p.team_id) ? String(p.team_id) : '') : g === 'role' ? p.role : '';
 const groupLabel = (k: string, g: Group, data: P) => g === 'role' ? ROLE_LABEL[k as Role] : data.teams.find(t => String(t.id) === k)?.name ?? 'No team';
 
 export function PeopleList({ data }: { data: P }) {
@@ -103,8 +104,8 @@ export function PeopleList({ data }: { data: P }) {
   // Filtered, then sorted by group (stable, so names stay in order inside each), then this page of it.
   const rows = got?.all ? got.people.filter(p => (!f.role || p.role === f.role) && (!f.pwd || !!p.has_password === (f.pwd === 'on')) && (!f.seen || seenIn(p.last_seen, f.seen))) : got?.people ?? [];
   const order = group === 'team' ? data.teams.map(t => String(t.id)).concat('') : ROLES as string[];
-  const sorted = group === 'none' ? rows : [...rows].sort((a, b) => order.indexOf(groupKey(a, group)) - order.indexOf(groupKey(b, group)));
-  const counts = new Map<string, number>(); for (const p of sorted) { const k = groupKey(p, group); counts.set(k, (counts.get(k) ?? 0) + 1) }
+  const sorted = group === 'none' ? rows : [...rows].sort((a, b) => order.indexOf(groupKey(a, group, data)) - order.indexOf(groupKey(b, group, data)));
+  const counts = new Map<string, number>(); for (const p of sorted) { const k = groupKey(p, group, data); counts.set(k, (counts.get(k) ?? 0) + 1) }
   const total = got ? (got.all ? sorted.length : got.total) : 0, shown = got?.all ? sorted.slice(offset, offset + PAGE) : sorted;
   // The list shrank below this page (someone was moved or hidden): back to the last page there is.
   if (got && total > 0 && offset >= total && (got.all || got.people.length === 0)) setOffset(Math.floor((total - 1) / PAGE) * PAGE);

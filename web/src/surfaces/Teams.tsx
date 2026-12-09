@@ -75,7 +75,9 @@ export function TeamsTab({ data, onDraft, warn }: { data: P; onDraft: (name: str
     {data.teams.length ? <table className="pt-tbl pt-teams" id="pt-teams">
       <thead><tr><th scope="col">Team</th><th scope="col">People</th><th scope="col">PMs</th><th scope="col">Sign-in group</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
       <tbody>{data.teams.map(t => {
-        const pms = everyone?.filter(p => p.team_id === t.id && p.role === 'pm').map(p => p.name || p.login).join(', ');
+        // Some of the team isn't listed for you (the admin's list settings): its PMs may be among them, so say nothing.
+        const mine = everyone?.filter(p => p.team_id === t.id), partial = !!mine && mine.length < t.size;
+        const pms = partial ? '—' : mine?.filter(p => p.role === 'pm').map(p => p.name || p.login).join(', ');
         return <tr key={t.id} data-team={t.id} className={editable(t) ? 'pt-click' : undefined} onClick={editable(t) ? () => setOpen(t.id) : undefined}>
           <td className="pt-who"><span className="pt-name">{t.name}</span></td>
           <td className="pt-c-size">{`${t.size} ${t.size === 1 ? 'person' : 'people'}`}</td>
