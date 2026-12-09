@@ -19,6 +19,7 @@ import { REPORTS_SCHEMA } from "./reports";
 import { STANDUP_SCHEMA } from "./standup";
 import { PULSE_SCHEMA } from "./pulse";
 import { IDEAS_SCHEMA } from "./ideas";
+import { DASHBOARD_SCHEMA } from "./dashboard";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
 import { INBOX_SCHEMA } from "./inbox";
@@ -195,6 +196,7 @@ export function initDb(): boolean {
     c.run(STANDUP_SCHEMA);
     c.run(PULSE_SCHEMA);
     c.run(IDEAS_SCHEMA);
+    c.run(DASHBOARD_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
     c.run(INBOX_SCHEMA);

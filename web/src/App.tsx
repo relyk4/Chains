@@ -16,6 +16,7 @@ import { Retro } from './surfaces/Retro';
 import { Standup } from './surfaces/Standup';
 import { Health } from './surfaces/Health';
 import { Ideas } from './surfaces/Ideas';
+import { Dashboard } from './surfaces/Dashboard';
 import { ObjectivesPage } from './surfaces/ObjectivesPage';
 import { Portfolio } from './surfaces/Portfolio';
 import { Editor } from './surfaces/Editor';
@@ -61,7 +62,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : tool === 'standup' && suOn ? <Standup /> : tool === 'health' && hcOn ? <Health /> : tool === 'ideas' && idOn ? <Ideas /> : pio && pioOn ? <ObjectivesPage /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : portfolio ? <Portfolio /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : tool === 'standup' && suOn ? <Standup /> : tool === 'health' && hcOn ? <Health /> : tool === 'ideas' && idOn ? <Ideas /> : tool === 'dashboard' && p ? <Dashboard /> : pio && pioOn ? <ObjectivesPage /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : portfolio ? <Portfolio /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
