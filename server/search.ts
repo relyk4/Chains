@@ -4,7 +4,7 @@
 // states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
 // matches.
 import type { Database } from "bun:sqlite";
-import { isEmpty, matches, parseQuery, snippet, tooLong, TOO_LONG, type Fields } from "../shared/search";
+import { isEmpty, itemOnly, matches, MAX_Q, parseQuery, snippet, tooLong, TOO_LONG, type Fields } from "../shared/search";
 import { canSee, type Person } from "./access";
 import { isDict, loads, toInt, type Dict } from "./compat";
 import { BY_NAME, display } from "./people";
@@ -30,13 +30,16 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
   const d = (row ? loads(row.data) : {}) as Dict, pn = name.toLowerCase();
   const items = (Array.isArray(d.items) ? d.items : []).filter(isDict), rels = (Array.isArray(d.releases) ? d.releases : []).filter(isDict);
   const relName = new Map(rels.map(x => [str(x.id), str(x.name)])), byId = new Map(items.map(i => [str(i.id), i]));
+  // A plan's own task statuses (#389): a task is found by its status's name too; without st, by its category's first.
+  const sts = (Array.isArray(d.statuses) ? d.statuses : []).filter(isDict), stName = (i: Dict) => low((sts.find(x => x.id === i.st && x.cat === i.status) ?? sts.find(x => x.cat === i.status))?.name);
   // A task without its own release is in its feature's (the page's relOf); '-' opts it out.
   const relOf = (i: Dict): string => { for (let x: Dict | undefined = i, n = 0; x && n < 50; x = byId.get(str(x.parent)), n++) { const v = str(x.rel); if (v) return v === "-" ? "" : relName.get(v) ?? "" } return "" };
   const entries: Entry[] = items.map(i => {
     const key = str(i.type === "ext" ? i.ref : i.key), rel = relOf(i), labels = (Array.isArray(i.labels) ? i.labels : []).map(low);
     return { id: str(i.id), type: str(i.type), name: str(i.name), notes: str(i.notes), extra: { key, owner: str(i.owner), status: str(i.status) }, f: {
-      type: str(i.type), status: [low(i.status)], owner: low(i.owner), release: rel.toLowerCase(), plan: pn,
-      hay: [i.name, i.id, key, i.owner, i.team, i.status, rel, ...labels].map(low).join("\n"), notes: low(i.notes), labels } };
+      type: str(i.type), status: [low(i.status), ...(i.type === "task" && sts.length ? [stName(i)] : [])].filter(Boolean), owner: low(i.owner), release: rel.toLowerCase(), plan: pn,
+      hay: [i.name, i.id, key, i.owner, i.team, i.status, rel, ...labels].map(low).join("\n"), notes: low(i.notes), labels,
+      sprint: str(i.sprint), pi: str(i.pi), due: str(i.due), start: str(i.startBy), done: str(i.doneOn), ...(typeof i.sp === "number" ? { sp: i.sp } : {}) } };
   });
   for (const x of rels) entries.push({ id: str(x.id), type: "rel", name: str(x.name), notes: str(x.notes), extra: { key: "", owner: "", status: str(x.status) }, f: {
     type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn, hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes) } });
@@ -60,7 +63,9 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
 
 export function routeSearch(method: string, p: string[], q: Map<string, string>, con: Database, me: Person | null): Reply | null {
   if (!(p.length === 1 && p[0] === "search" && method === "GET")) return null;
-  const raw = q.get("q") ?? "", query = parseQuery(raw), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
+  const raw = q.get("q") ?? "";
+  if (raw.length > MAX_Q) return err(400, TOO_LONG);
+  const query = parseQuery(raw), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
   if (tooLong(raw, query)) return err(400, TOO_LONG);
   const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
   if (isEmpty(query)) return [out, 200];
@@ -69,12 +74,12 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
   // Plans they can't view (#375) are left out, names included; the cache still keeps them for those who can.
   const rows = all.filter(r => planLevel(me, r) !== "none");
   for (const id of prepared.keys()) if (!live.has(id)) prepared.delete(id);
-  const itemOnly = !!(query.f.type || query.f.status || query.f.owner || query.f.release || query.late || query.risk);
+  const only = itemOnly(query);
   // Without a sign-in only the server's lock (--modules-off) turns the Decision log or Risks & issues off.
   const on = (m: string) => me ? moduleOn(con, m) : !CFG.modules_off.has(m), decOn = on("decisions"), raidOn = on("raid");
   for (const r of rows) {
     const pn = r.name.toLowerCase();
-    if (!itemOnly && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });
+    if (!only && (!query.f.plan || pn.includes(query.f.plan)) && query.words.every(w => pn.includes(w))) out.plans.push({ id: r.id, name: r.name });
     if (r.id === skip || query.late || query.risk || (query.f.plan && !pn.includes(query.f.plan))) continue;
     for (const e of prepare(con, r.id, r.rev, r.name)) {
       if ((e.type === "dec" && !decOn) || (e.type === "raid" && !raidOn) || !matches(e.f, query)) continue;
@@ -82,7 +87,7 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
       out.items_total++;
     }
   }
-  if (me && !itemOnly && !query.f.plan) {
+  if (me && !only && !query.f.plan) {
     const ppl = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(listedFilter(con, me));
     for (const x of ppl) {
       const nm = display(x), hay = (nm + "\n" + x.login).toLowerCase();

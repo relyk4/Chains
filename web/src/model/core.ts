@@ -12,6 +12,7 @@ import { normBoard } from './board';
 import { normScore } from './score';
 import { normLabels } from './labels';
 import { DEF_ST, normStatuses, tidySt } from './statuses';
+import { normFilters } from './query';
 import { okHrs, roundHrs, TIME_KEYS } from './time';
 const isObj = (v: unknown): v is object => !!v && typeof v === 'object';
 
@@ -181,6 +182,7 @@ function normView(v: any, sid: (x: unknown) => string): GridView | null {
   if (filt.due === 'range') { if (ISO.test(String(f.from))) filt.from = f.from; if (ISO.test(String(f.to))) filt.to = f.to }
   const fl = strs(f.flags).filter(s => FLAGS.some(x => x[0] === s)); if (fl.length) filt.flags = fl;
   const tx = STR(f.text, 200).trim(); if (tx) filt.text = tx;
+  const qx = STR(f.q, 200).trim(); if (qx) filt.q = qx;
   const o: GridView = { id: sid(v.id), name: STR(v.name, 80).trim() || 'Untitled view', cols, sort, filt, group: GROUPS.some(g => g[0] === v.group) ? v.group : 'tree' };
   if (typeof v.wrap === 'boolean') o.wrap = v.wrap; if (v.dense === true) o.dense = true;
   return o;
@@ -277,7 +279,7 @@ export function norm(s: any): Plan | null {
  // Custom values (#360) are keyed by field id, renamed as the field's own id is; values for fields gone are dropped.
  const board = normBoard(s.board);
  // Custom statuses (#389): ids renamed as items' are; a task's st only when it names one of its category.
- const statuses = normStatuses(s.statuses, sid), SL = statuses ?? DEF_ST;
+ const statuses = normStatuses(s.statuses, sid), SL = statuses ?? DEF_ST, filters = normFilters(s.filters, sid);
  for (const i of items) if (i.st !== undefined) { i.st = sid(i.st); tidySt(SL, i) }
  const fields = normFields(s.fields, sid), score = normScore(s.score, fields, sid), fid = (v: unknown) => v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [sid(k), x])) : undefined;
  for (const i of items) {
@@ -289,5 +291,5 @@ export function norm(s: any): Plan | null {
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];
  const sync: Plan['sync'] = sy && sf.length ? { ...sy, fields: Object.fromEntries(sf) } : sy;
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(statuses ? { statuses } : {}), ...(score ? { score } : {}) };
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(statuses ? { statuses } : {}), ...(filters.length ? { filters } : {}), ...(score ? { score } : {}) };
 }
