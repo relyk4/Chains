@@ -188,16 +188,6 @@ describe("ModuleAccessTest", () => {
       expect((await as(MO, "GET", "/api/search?q=bespoke")).items_total).toBe(0);
       expect((await as(PAT, "GET", "/api/search?q=bespoke")).items_total).toBe(1);
       expect((await as(MO, "GET", `/api/plans/${pid}`)).data.decisions).toHaveLength(1);
-      // The newer team tools the same way, each by the path it owns
-      for (const [id, path, name] of [["standup", "/api/standups", "Standup"], ["ideas", "/api/ideas", "Ideas"], ["health", "/api/pulse", "Health check"]]) {
-        await as(ADA, "PATCH", `/api/modules/${id}`, { ...(id === "health" ? { on: true } : {}) , access: "pm" });
-        if (id === "health") await as(ADA, "PATCH", "/api/modules/health", { on: true });
-        expect(await call(MO, "GET", path)).toEqual([403, { error: `Only PMs and admins can use the ${name}` }]);
-        expect((await call(PAT, "GET", path))[0]).not.toBe(403);
-        await as(ADA, "PATCH", `/api/modules/${id}`, { access: "all" });
-      }
-      const au = (await as(ADA, "GET", "/api/audit?action=module_access")).entries;
-      expect(au[0]).toMatchObject({ action: "module_access", target: "Health check", before: "pm", after: "all" });
     },
 
     async test_4_everyone_lets_members_change() {
@@ -219,6 +209,18 @@ describe("ModuleAccessTest", () => {
       // What the member's own tabs use stays open.
       for (const path of ["/api/sprints", "/api/ooo"]) expect([path, (await call(MO, "GET", path))[0]]).toEqual([path, 200]);
       expect((await call(PAT, "GET", "/api/timeoff"))[0]).toBe(200);
+    },
+
+    async test_7_the_newer_team_tools_the_same_way() {
+      await as(ADA, "PATCH", "/api/modules/health", { on: true });
+      for (const [id, path, name] of [["standup", "/api/standups", "Standup"], ["ideas", "/api/ideas", "Ideas"], ["health", "/api/pulse", "Health check"]] as const) {
+        await as(ADA, "PATCH", `/api/modules/${id}`, { access: "pm" });
+        expect(await call(MO, "GET", path)).toEqual([403, { error: `Only PMs and admins can use the ${name}` }]);
+        expect((await call(PAT, "GET", path))[0]).not.toBe(403);
+        await as(ADA, "PATCH", `/api/modules/${id}`, { access: "all" });
+      }
+      // admins see who changed it in the audit log too
+      expect((await as(ADA, "GET", "/api/audit?action=module_access")).entries[0]).toMatchObject({ action: "module_access", target: "Health check", before: "pm", after: "all" });
     },
   }, test);
 });

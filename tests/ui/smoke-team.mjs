@@ -621,7 +621,7 @@ try {
     B.$('#to-next').click(); await settle();
     B.$('#cal-tab-team').click(); await settle()}
   // Time off and Capacity are the PM's and admins' (#429): a member gets four tabs; booking PTO shows the balance on that day
-  {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year' && B.$$('.cal-tabs [role=tab]').length === 6, 'a member gets the Team, Week, Month and Year tabs; the PM all six');
+  {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year,Workload' && B.$$('.cal-tabs [role=tab]').length === 7, 'a member gets every tab but Time off and Capacity; the PM all seven');
     $('#ooo-add').click(); await settle();
     const d = days[days.indexOf(mon) + 15]; A.commit($('#ooo-start'), d); A.commit($('#ooo-end'), d); await settle(); await settle();
     ok(/^\S+ on \w+ \d+: [\d.]+ h − 8 h → -?[\d.]+ h \d+% left/.test($('#ooo-pto')?.textContent), 'booking PTO shows the projected balance on that day: ' + $('#ooo-pto')?.textContent);
