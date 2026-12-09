@@ -146,7 +146,46 @@ describe("PlanAccessTest", () => {
       const [c] = await call(MO, "GET", `/api/plans/${q.id}`);
       expect(c).toBe(404);
     },
+
+    async test_8_only_an_admin_or_the_owner_transfers_a_plan_and_ownership_moves_manage() {
+      const q = (await as(MO, "POST", "/api/plans", { name: "Handover" })).id;
+      await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[SAM], level: "view" }] });
+      expect((await as(MO, "GET", `/api/plans/${q}/access`)).can_transfer).toBe(true);
+      // a viewer, or someone who can't see it, can't
+      expect(await call(SAM, "PUT", `/api/plans/${q}/owner`, { person: id[SAM] })).toEqual([403, { error: "Only an admin or the plan's owner can transfer it" }]);
+      expect(await call(NIA, "PUT", `/api/plans/${q}/owner`, { person: id[NIA] })).toEqual([404, { error: "Plan not found" }]);
+      expect(await call(MO, "PUT", `/api/plans/${q}/owner`, { person: "x" })).toEqual([400, { error: "person must be an id" }]);
+      expect(await call(MO, "PUT", `/api/plans/${q}/owner`, { person: 99999 })).toEqual([404, { error: "Person not found" }]);
+      // the owner hands it to Sam: Sam manages it, Mo keeps nothing on a restricted plan
+      const r = await as(MO, "PUT", `/api/plans/${q}/owner`, { person: id[SAM] });
+      // left with no access, the reply says only who owns it now
+      expect(r).toEqual({ creator: { id: id[SAM], name: "Sam Member" }, my_access: "none", can_transfer: false, can_change: false });
+      expect((await as(SAM, "GET", `/api/plans/${q}`)).my_access).toBe("manage");
+      expect((await call(MO, "GET", `/api/plans/${q}`))[0]).toBe(404);
+      const log = await as(SAM, "GET", `/api/plans/${q}/changes`);
+      expect([log[0].field, log[0].old, log[0].new]).toEqual(["Owner", "Mo Member", "Sam Member"]);
+      const au = (await as(ADA, "GET", "/api/audit?action=plan_owner")).entries[0];
+      expect([au.who, au.target, au.before, au.after, au.plan.id]).toEqual(["Mo Member", "Handover", "Mo Member", "Sam Member", q]);
+      // an admin can move any plan
+      expect((await as(ADA, "PUT", `/api/plans/${q}/owner`, { person: id[PAT] })).creator.name).toBe("Pat Manager");
+    },
   }, test);
+
+  test("presence: the plan list names who else has a plan open, only on plans you can view", async () => {
+    const q = (await as(MO, "POST", "/api/plans", { name: "Busy" })).id;
+    await as(MO, "GET", `/api/plans?open=${q}`);
+    await as(SAM, "GET", `/api/plans?open=${q}`);
+    const row = async (who: string) => (await as(who, "GET", "/api/plans")).find((x: Json) => x.id === q);
+    // each sees the others, never themselves
+    expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
+    expect((await row(SAM)).viewers).toEqual([{ id: id[MO], name: "Mo Member" }]);
+    expect((await row(PAT)).viewers.map((v: Json) => v.name)).toEqual(["Mo Member", "Sam Member"]);
+    // once restricted, someone who can't view it neither sees it nor shows up on it
+    await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[SAM], level: "view" }] });
+    expect(await row(NIA)).toBeUndefined();
+    await as(NIA, "GET", `/api/plans?open=${q}`);
+    expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
+  });
 });
 
 describe("PlanAccessWithoutSignInTest", () => {

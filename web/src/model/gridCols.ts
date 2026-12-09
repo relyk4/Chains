@@ -8,7 +8,7 @@ export interface GCol { k: string; l: string; w: number; d?: 1 }
 export const GCOLS: GCol[] = [
   { k: 'name', l: 'Name', w: 0 }, { k: 'key', l: 'Ticket', w: 110 }, { k: 'kind', l: 'Type', w: 120 }, { k: 'owner', l: 'Owner', w: 130 },
   { k: 'status', l: 'Status', w: 150 }, { k: 'startBy', l: 'Start by', w: 112, d: 1 }, { k: 'due', l: 'Due', w: 112, d: 1 }, { k: 'startedOn', l: 'Started', w: 112, d: 1 }, { k: 'doneOn', l: 'Done', w: 112, d: 1 },
-  { k: 'rel', l: 'Release', w: 150 }, { k: 'pi', l: 'PI', w: 110 }, { k: 'sprint', l: 'Sprint', w: 130 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'sp', l: 'Story points', w: 96 }, { k: 'est', l: 'Estimate', w: 90 }, { k: 'logged', l: 'Logged', w: 90 }, { k: 'left', l: 'Remaining', w: 100 }, { k: 'check', l: 'Checklist', w: 96 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
+  { k: 'rel', l: 'Release', w: 150 }, { k: 'pi', l: 'PI', w: 110 }, { k: 'sprint', l: 'Sprint', w: 130 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'score', l: 'Score', w: 84 }, { k: 'sp', l: 'Story points', w: 96 }, { k: 'est', l: 'Estimate', w: 90 }, { k: 'logged', l: 'Logged', w: 90 }, { k: 'left', l: 'Remaining', w: 100 }, { k: 'check', l: 'Checklist', w: 96 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
 /** Null prototype: a stored key like 'toString' or '__proto__' finds nothing. */
 export const GCOL: Record<string, GCol> = Object.assign(Object.create(null) as Record<string, GCol>, Object.fromEntries(GCOLS.map(c => [c.k, c])));
 /** A column's width limits when dragged; the Name column keeps its own (#91). */
@@ -26,9 +26,9 @@ export const DEFAULT_VIEW: GridView = { id: DEFAULT_ID, name: 'Default', cols: G
 /** A custom field's column (#360): its name as the header, dates in a date picker. */
 const cfCol = (f: CField): GCol => ({ k: CF + f.id, l: f.name, w: f.type === 'text' ? 200 : 130, ...(f.type === 'date' ? { d: 1 as const } : {}) });
 /** A column by key: a Grid column, or a custom field the plan has; undefined for a field since removed. */
-export function gcol(S: Plan, k: string): GCol | undefined { if (GCOL[k]) return GCOL[k]; const f = cfOfKey(S, k); return f && cfCol(f) }
-/** Every column the plan can show: the Grid's, then its custom fields'. */
-export const allCols = (S: Plan): GCol[] => S.fields?.length ? [...GCOLS, ...S.fields.map(cfCol)] : GCOLS;
+export function gcol(S: Plan, k: string): GCol | undefined { if (GCOL[k]) return k === 'score' && !S.score ? undefined : GCOL[k]; const f = cfOfKey(S, k); return f && cfCol(f) }
+/** Every column the plan can show: the Grid's (Score only with a scoring model, #388), then its custom fields'. */
+export function allCols(S: Plan): GCol[] { const g = S.score ? GCOLS : GCOLS.filter(c => c.k !== 'score'); return S.fields?.length ? [...g, ...S.fields.map(cfCol)] : g }
 // Keyed by the fields list itself: every change to the fields replaces the list (CustomFields.tsx, sync), never edits it.
 const defs = new WeakMap<CField[], GridView>();
 /** Default for this plan: every column, its custom fields last. The same object while the fields list is. */

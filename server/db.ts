@@ -17,6 +17,8 @@ import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
 import { REPORTS_SCHEMA } from "./reports";
 import { STANDUP_SCHEMA } from "./standup";
+import { PULSE_SCHEMA } from "./pulse";
+import { IDEAS_SCHEMA } from "./ideas";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
 import { INBOX_SCHEMA } from "./inbox";
@@ -41,6 +43,10 @@ CREATE TABLE IF NOT EXISTS changes(
   item_name TEXT, field TEXT, old TEXT, new TEXT);
 CREATE INDEX IF NOT EXISTS ix_changes_plan ON changes(plan_id, id);
 CREATE INDEX IF NOT EXISTS ix_changes_item ON changes(plan_id, item_id, id);
+-- The admin audit log (#420): server-wide settings, integrations, roles, teams and plan access; capped (audit.ts).
+CREATE TABLE IF NOT EXISTS audit_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, person_id INTEGER, who TEXT NOT NULL, action TEXT NOT NULL,
+  target TEXT NOT NULL, plan_id TEXT, before TEXT NOT NULL DEFAULT '', after TEXT NOT NULL DEFAULT '');
 `;
 
 const INT_SCHEMA = `
@@ -187,6 +193,8 @@ export function initDb(): boolean {
     c.run(RETRO_SCHEMA);
     c.run(REPORTS_SCHEMA);
     c.run(STANDUP_SCHEMA);
+    c.run(PULSE_SCHEMA);
+    c.run(IDEAS_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
     c.run(INBOX_SCHEMA);
@@ -210,6 +218,8 @@ export function initDb(): boolean {
     // The cadence slot a repeating sprint was made for (#203); null on a sprint added by hand or edited since.
     addColumn(c, "sprints", "cadence_start", "TEXT");
     addColumn(c, "teams", "obj_level", "TEXT"); // the team's objectives level (#370); NULL is a PI
+    // An objective's key results (#407), JSON [{name, target, current}].
+    for (const t of ["pi_objectives", "period_objectives"]) addColumn(c, t, "key_results", "TEXT NOT NULL DEFAULT '[]'");
     // The PI a sprint belongs to (#227); null: none.
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.

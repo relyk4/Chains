@@ -370,3 +370,11 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .md code{font-family:var(--mono);font-size:var(--t-sm);background:var(--pane);border-radius:var(--r-1);padding:0 var(--s1)}
 .md .md-pre{white-space:pre;overflow-x:auto;padding:var(--s2) var(--s3)}
 .md a{color:var(--accent)}
+/* Settings > Audit log (#420): a plain table of changes, newest first. */
+.aud-t{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
+.aud-t th,.aud-t td{padding:var(--s1) var(--s3);border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.aud-t th{color:var(--mute);font-weight:var(--w-medium)}
+.aud-t td:first-child{white-space:nowrap;color:var(--mute)}
+.acc-own{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3)}
+.acc-own .ico{color:var(--mute)}
+.acc-own .btn{margin-left:auto}

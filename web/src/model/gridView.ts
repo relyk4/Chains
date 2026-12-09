@@ -7,6 +7,7 @@ import { filtCount, ST_KEYS, TYPE_KEYS } from './gridCols';
 import { dn, KIND, LBL, uStart, XSL } from './core';
 import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
+import { scoreOf } from './score';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 import { rollup, timeOf } from './time';
 
@@ -79,6 +80,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'step': return it.type === 'task' || it.type === 'ms' || it.type === 'ext' ? C.step[it.id] : null;
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
     case 'sp': return it.type === 'task' ? it.sp : null;
+    case 'score': return scoreOf(S, it);
     case 'check': return it.check?.length ? it.check.filter(c => c.done).length / it.check.length : null;
     case 'est': case 'logged': case 'left': return it.type === 'task' ? timeOf(it, k) : it.type === 'feat' || it.type === 'obj' ? (s => s.n ? s[k] : null)(rollup(C, it)) : null;
     case 'flags': return flagKeys(C, it).length || null;

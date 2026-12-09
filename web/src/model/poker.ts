@@ -70,3 +70,6 @@ export function timerText(s: number) {
   const m = Math.floor(s / 60), r = s % 60;
   return !m ? `${r} s` : r ? `${m} min ${r} s` : `${m} min`;
 }
+
+/** When an open round reveals (#404), as people read it: "Thu 10 Dec, 14:00". */
+export const revealText = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
