@@ -32,6 +32,8 @@ export function Standup() {
   const day = d?.day ?? at.day, isToday = !!d && d.day === d.today;
   const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
   const shift = (n: number) => { if (!d) return; const t = new Date(d.day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); const s = t.toISOString().slice(0, 10); pickStandup(at.team, s >= d.today ? null : s) };
+  // Keyed on your saved check-in, so a save (which gives new blockers their ids) refreshes the drafts.
+  const mine = d?.entries.find(e => e.mine);
   const mineHere = !!d && (d.team_id ?? null) === (p?.me.team_id ?? null);
   return <main className="main su" id="standup">
     <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="coffee" />Standup</h2><span className="grow"></span><SearchBox /></header>
@@ -47,7 +49,7 @@ export function Standup() {
         <button className="btn sm" id="su-team-hist" onClick={() => setHist({ person: null, name: d?.team ?? 'No team' })}><Ico n="history" />Team history</button>
       </div>
       {!d ? <div className="pk-wait" aria-busy="true" /> : <>
-        {mineHere ? <MyCheckIn key={d.day} day={d.day} entry={d.entries.find(e => e.mine) ?? null} /> : null}
+        {mineHere ? <MyCheckIn key={`${d.day}:${mine?.id ?? ''}:${mine?.updated ?? ''}`} day={d.day} entry={mine ?? null} /> : null}
         {d.waiting.length ? <p className="su-wait" id="su-waiting"><Ico n="clock" />{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</p> : null}
         {d.entries.length ? <ul className="su-list" id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</ul>
           : <p className="pk-none" id="su-none"><Ico n="users" />No check-ins for this day yet.</p>}
@@ -120,31 +122,34 @@ function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
   </article>;
 }
 
-/** Pick a plan you can edit to add the blocker to as an issue. */
+/** Pick a plan you can edit to add the blocker to as an issue. Keyed on the blocker, so each opens fresh. */
 function RaiseDialog({ entry, blocker, onClose }: { entry: string; blocker: Blocker | null; onClose: () => void }) {
+  return <DialogShell open={!!blocker} onClose={onClose} dismiss="backdrop" labelledBy="su-raise-h" id="su-raise">
+    {blocker ? <RaiseForm key={blocker.id} entry={entry} blocker={blocker} onClose={onClose} /> : null}
+  </DialogShell>;
+}
+function RaiseForm({ entry, blocker, onClose }: { entry: string; blocker: Blocker; onClose: () => void }) {
   const plans = useStore(s => s.plans).filter(p => p.my_access !== 'view'), cur = useStore(s => s.cur?.id);
-  const first = blocker?.plan && plans.some(p => p.id === blocker.plan) ? blocker.plan : cur && plans.some(p => p.id === cur) ? cur : plans[0]?.id ?? '';
+  const first = blocker.plan && plans.some(p => p.id === blocker.plan) ? blocker.plan : cur && plans.some(p => p.id === cur) ? cur : plans[0]?.id ?? '';
   const [plan, setPlan] = useState(first), [busy, setBusy] = useState(false), pick = plans.some(p => p.id === plan) ? plan : first;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !blocker || !pick) return;
+    if (busy || !pick) return;
     setBusy(true);
     void raiseBlocker(entry, blocker.id, pick, plans.find(p => p.id === pick)?.name ?? 'the plan').then(ok => { setBusy(false); if (ok) onClose() });
   };
-  return <DialogShell open={!!blocker} onClose={onClose} dismiss="backdrop" labelledBy="su-raise-h" id="su-raise">
-    <form onSubmit={submit}>
-      <h2 id="su-raise-h">Raise as an issue</h2>
-      {blocker ? <p><LinkText text={blocker.text} frozen={blocker.links} /></p> : null}
-      <label className="field">Plan
-        {plans.length ? <Select id="su-raise-plan" value={pick} options={plans.map(p => ({ v: p.id, l: p.name }))} onChange={setPlan} />
-          : <span className="hint">There's no plan you can edit.</span>}
-      </label>
-      <div className="btns">
-        <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !pick}><Ico n="flag" />Add issue</button>
-        <button className="btn" type="button" onClick={onClose}>Cancel</button>
-      </div>
-    </form>
-  </DialogShell>;
+  return <form onSubmit={submit}>
+    <h2 id="su-raise-h">Raise as an issue</h2>
+    <p><LinkText text={blocker.text} frozen={blocker.links} /></p>
+    <label className="field">Plan
+      {plans.length ? <Select id="su-raise-plan" value={pick} options={plans.map(p => ({ v: p.id, l: p.name }))} onChange={setPlan} />
+        : <span className="hint">There's no plan you can edit.</span>}
+    </label>
+    <div className="btns">
+      <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !pick}><Ico n="flag" />Add issue</button>
+      <button className="btn" type="button" onClick={onClose}>Cancel</button>
+    </div>
+  </form>;
 }
 
 /** A person's or the team's last 30 days, newest first. */
@@ -154,12 +159,13 @@ function History({ who, onClose }: { who: { person: number | null; name: string 
   </DialogShell>;
 }
 function HistoryList({ who, onClose }: { who: { person: number | null; name: string }; onClose: () => void }) {
-  const [list, setList] = useState<Entry[] | null>(null);
+  // Asked again whenever the day's check-ins change (a raise from here included), so the list stays current.
+  const [list, setList] = useState<Entry[] | null>(null), rev = standupDay.use()?.rev;
   useEffect(() => {
     let live = true;
     standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast('Couldn\'t load the history: ' + e.message); setList([]) } });
     return () => { live = false };
-  }, [who.person]);
+  }, [who.person, rev]);
   const days = [...new Set((list ?? []).map(e => e.day))];
   return <>
     <h2 id="su-hist-h">{`${who.name}: last 30 days`}</h2>
