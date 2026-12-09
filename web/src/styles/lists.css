@@ -30,6 +30,8 @@
 .relp>.pg{margin-top:var(--s4)}
 .relp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--w-pop),1fr));gap:0 var(--s6)}
 .relp-tw{overflow-x:auto}
+.dlg.sched-dlg{width:min(720px,100%)}
+.sched-tw{max-height:50vh;overflow:auto;margin-bottom:var(--s3)}
 .relp-t{width:100%;border-collapse:collapse;font-size:var(--t-md)}
 .relp-t th{text-align:left;font-size:var(--t-sm);color:var(--mute);font-weight:var(--w-medium);padding:var(--s2) var(--s3);border-bottom:1px solid var(--hair);white-space:nowrap}
 .relp-t td{padding:0 var(--s3);height:var(--ctl);border-bottom:1px solid var(--line);white-space:nowrap}
@@ -197,9 +199,19 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .kn-f{display:inline-flex;align-items:center;gap:var(--s3);color:var(--mute);font-size:var(--t-sm);white-space:nowrap}
 .kn-f>span{flex:none}
 .kn-f .sel{width:auto;min-width:10em}
+/* Metrics (#383): the range bar, then one card per chart, the charts drawn like Velocity's. */
+.metv{display:flex;flex-direction:column}
+.met-bar{max-width:var(--vel-w)}
+.met-card{margin-top:var(--s4)}
+.met-todo{fill:var(--todo)}
+.met-doing{fill:var(--doing)}
+.met-blocked{fill:var(--red)}
+.met-done{fill:var(--ok)}
+.met-pct{stroke:var(--mute);stroke-dasharray:4 4}
+.met-dot{fill:var(--accent);fill-opacity:.7;stroke:var(--bg)}
 .kn-n{margin-left:auto;font-size:var(--t-sm)}
 .kn-scroll{position:relative;display:flex;flex-direction:column;gap:var(--s3);overflow-x:auto;padding-bottom:var(--s2);scroll-snap-type:x proximity;scroll-padding:0 var(--s2)}
-.kn-head,.kn-row{display:grid;grid-template-columns:repeat(4,minmax(var(--kn-col-w),1fr));gap:var(--s3)}
+.kn-head,.kn-row{display:grid;grid-template-columns:repeat(var(--kn-cols,4),minmax(var(--kn-col-w),1fr));gap:var(--s3)}
 .kn-ch{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:0 var(--s2) 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-3);background:var(--chrome);scroll-snap-align:start}
 .kn-ch .dot{margin:0}
 .kn-ch h3{flex:1;min-width:0;margin:0;overflow:hidden;font-size:var(--t-md);text-overflow:ellipsis;white-space:nowrap}
@@ -239,3 +251,48 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .icm-acts{display:flex;justify-content:flex-end;gap:var(--s2)}
 .icm-n{display:inline-flex;align-items:center;margin-right:var(--s2);color:var(--mute);vertical-align:middle}
 .icm-n .cnt{margin-left:var(--s1)}
+/* A following external's status and dates in the Grid (#380): read only, marked with the link icon. */
+.gxref{display:inline-flex;align-items:center;gap:var(--s2);color:var(--mute)}
+
+/* The Backlog (#377): a section per upcoming sprint and Unplanned, a row per unfinished task, ranked. */
+.bkv{display:flex;flex-direction:column;gap:var(--s4)}
+.bk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5)}
+.bk-add{display:flex;align-items:center;gap:var(--s2);flex:1 1 20em;max-width:36em}
+.bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
+.bk-n{margin-left:auto;font-size:var(--t-sm)}
+.bk-sec{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--kn-cell)}
+.bk-sec.over{border-color:var(--accent-line);background:var(--accent-soft)}
+.bk-sh{display:flex;align-items:center;gap:var(--s2);margin:0;padding:0 var(--s2);font-size:var(--t-md)}
+.bk-sh .cnt{margin-left:0}
+.bk-st{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-cap{margin-left:auto;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium);font-variant-numeric:tabular-nums}
+.bk-cap.over{color:var(--late);font-weight:var(--w-bold)}
+.bk-list{display:flex;flex-direction:column;gap:var(--s1);margin:0;padding:0;list-style:none}
+.bk-row{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl);padding:var(--s1) var(--s2);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--raised);content-visibility:auto;contain-intrinsic-size:auto var(--ctl)}
+.bk-row[draggable=true]{cursor:grab}
+.bk-row.lift{opacity:.5}
+.bk-grip{display:inline-flex;color:var(--mute)}
+.bk-rk{flex:none;min-width:3em;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.bk-name{flex:1;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.bk-key{margin-right:var(--s2);color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.bk-row :where(input,.sel,.numf){--fh:var(--ctl-sm)}
+.bk-row .bk-sp{flex:none;width:7.5em}
+.bk-row .bk-ow,.bk-row .bk-spr{flex:none;width:10em}
+.bk-mark{height:var(--s1);border-radius:var(--r-1);background:var(--accent)}
+.bk-empty{padding:var(--s2);font-size:var(--t-sm)}
+@media(max-width:900px){.bk-row{flex-wrap:wrap}.bk-name{flex-basis:100%;order:-1}}
+
+/* The Story map (#406): a release-row label column, then a column per feature (activity) under its objective. */
+.smv{padding-top:var(--s3)}
+.sm-scroll{display:grid;grid-template-columns:var(--sm-rh) repeat(var(--sm-cols),minmax(var(--sm-col),1fr));overflow:auto;border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane)}
+.sm-row{display:contents}
+.sm-rh,.sm-obj,.sm-feat,.sm-cell{padding:var(--s2) var(--s3);border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.sm-rh{position:sticky;left:0;z-index:var(--z-lift);background:var(--chrome);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.sm-obj{background:var(--plan-head);color:var(--plan-head-ink);font-weight:var(--w-bold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-feat{border-top:0;border-left:0;background:var(--accent-soft);color:var(--ink);font:inherit;font-weight:var(--w-medium);text-align:left;cursor:pointer}
+.sm-cell{display:flex;flex-direction:column;gap:var(--s2);min-height:var(--ctl);background:var(--bg)}
+.sm-cell.over{background:var(--accent-soft);outline:2px dashed var(--accent-line);outline-offset:-2px}
+.sm-card{display:block;width:100%;padding:var(--s2) var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--raised);box-shadow:var(--e1);color:var(--ink);font:inherit;font-size:var(--t-sm);text-align:left;cursor:grab}
+.sm-card.done{color:var(--mute);text-decoration:line-through}
+.sm-lbl{margin-right:var(--s2);color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.sm-add{align-self:flex-start}

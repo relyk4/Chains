@@ -61,6 +61,23 @@ describe("PlanAccessTest", () => {
       expect(s.plans).toEqual([]);
       expect((await as(NIA, "GET", "/api/search?q=secret")).items).toEqual([]);
       expect((await as(SAM, "GET", "/api/search?q=hush")).plans).toEqual([{ id: pid, name: "Hush" }]);
+      // an external following an item in it shows only that it is unavailable: no name, no dates (#380)
+      const h = await as(MO, "GET", `/api/plans/${pid}`), hd = data("Hush");
+      hd.items[2].due = "2031-01-15"; hd.items[2].status = "doing";
+      await as(MO, "PUT", `/api/plans/${pid}`, { data: hd, base_rev: h.rev });
+      const fd = { ...plan(), items: [...plan().items, { id: "x1", type: "ext", parent: null, name: "Their work", status: "committed", due: "2030-01-01", deps: [], xref: { plan: pid, item: "t1" } }] };
+      const mine = await as(NIA, "POST", "/api/plans", { name: "Follower", data: fd });
+      const seen = await as(NIA, "GET", `/api/plans/${mine.id}`);
+      // the same state as a plan that doesn't exist, so it tells nothing of which plan ids do
+      expect(seen.xrefs).toEqual({ x1: { state: "unavailable" } });
+      expect([seen.data.items[3].status, seen.data.items[3].due]).toEqual(["pending", ""]);
+      expect(JSON.stringify(seen).includes("Hush") || JSON.stringify(seen).includes("2031-01-15")).toBe(false);
+      const sam = await as(SAM, "GET", `/api/plans/${mine.id}`);
+      expect([sam.xrefs, sam.data.items[3].status, sam.data.items[3].due]).toEqual([{ x1: { state: "ok", plan_name: "Hush", name: "Task" } }, "committed", "2031-01-15"]);
+      // the Portfolio neither lists nor counts it, asked for by id or not (#379)
+      expect(await as(NIA, "GET", `/api/portfolio?plans=${pid}`)).toEqual({ plans: [] });
+      expect((await as(NIA, "GET", "/api/portfolio")).plans.some((x: Json) => x.id === pid)).toBe(false);
+      expect((await as(SAM, "GET", `/api/portfolio?plans=${pid}`)).plans.map((x: Json) => x.name)).toEqual(["Hush"]);
       expect((await as(NIA, "GET", "/api/export")).plans.some((x: Json) => x.id === pid)).toBe(false);
       expect((await as(ADA, "GET", "/api/export")).plans.some((x: Json) => x.id === pid)).toBe(true);
     },
@@ -129,7 +146,75 @@ describe("PlanAccessTest", () => {
       const [c] = await call(MO, "GET", `/api/plans/${q.id}`);
       expect(c).toBe(404);
     },
+
+    async test_8_only_an_admin_or_the_owner_transfers_a_plan_and_ownership_moves_manage() {
+      const q = (await as(MO, "POST", "/api/plans", { name: "Handover" })).id;
+      await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[SAM], level: "view" }] });
+      expect((await as(MO, "GET", `/api/plans/${q}/access`)).can_transfer).toBe(true);
+      // a viewer, or someone who can't see it, can't
+      expect(await call(SAM, "PUT", `/api/plans/${q}/owner`, { person: id[SAM] })).toEqual([403, { error: "Only an admin or the plan's owner can transfer it" }]);
+      expect(await call(NIA, "PUT", `/api/plans/${q}/owner`, { person: id[NIA] })).toEqual([404, { error: "Plan not found" }]);
+      expect(await call(MO, "PUT", `/api/plans/${q}/owner`, { person: "x" })).toEqual([400, { error: "person must be an id" }]);
+      expect(await call(MO, "PUT", `/api/plans/${q}/owner`, { person: 99999 })).toEqual([404, { error: "Person not found" }]);
+      // the owner hands it to Sam: Sam manages it, Mo keeps nothing on a restricted plan
+      const r = await as(MO, "PUT", `/api/plans/${q}/owner`, { person: id[SAM] });
+      // left with no access, the reply says only who owns it now
+      expect(r).toEqual({ creator: { id: id[SAM], name: "Sam Member" }, my_access: "none", can_transfer: false, can_change: false });
+      expect((await as(SAM, "GET", `/api/plans/${q}`)).my_access).toBe("manage");
+      expect((await call(MO, "GET", `/api/plans/${q}`))[0]).toBe(404);
+      const log = await as(SAM, "GET", `/api/plans/${q}/changes`);
+      expect([log[0].field, log[0].old, log[0].new]).toEqual(["Owner", "Mo Member", "Sam Member"]);
+      const au = (await as(ADA, "GET", "/api/audit?action=plan_owner")).entries[0];
+      expect([au.who, au.target, au.before, au.after, au.plan.id]).toEqual(["Mo Member", "Handover", "Mo Member", "Sam Member", q]);
+      // an admin can move any plan
+      expect((await as(ADA, "PUT", `/api/plans/${q}/owner`, { person: id[PAT] })).creator.name).toBe("Pat Manager");
+    },
+
+    async test_9_field_locks_bind_editors_not_managers() {
+      const p = await as(MO, "POST", "/api/plans", { name: "Locked", data: data("Locked") });
+      await as(MO, "PUT", `/api/plans/${p.id}/access`, { restricted: true, grants: [{ person: id[NIA], level: "edit" }] });
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}/locks`, { locks: ["dates"] })).toEqual([403, { error: "Only the plan's managers can lock fields" }]);
+      expect((await call(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["nope"] }))[0]).toBe(400);
+      expect(await as(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["status", "dates"] })).toEqual({ locks: ["dates", "status"] });
+      const cur = await as(NIA, "GET", `/api/plans/${p.id}`);
+      expect(cur.locks).toEqual(["dates", "status"]);
+      const edit = (f: Json) => ({ ...cur.data, items: cur.data.items.map((i: Json) => i.id === "t1" ? { ...i, ...f } : i) });
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev }))
+        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+      // A removed task added back with a new date is still a locked change; two items sharing an id can't be checked.
+      const readd = { ...cur.data, items: [...cur.data.items.filter((i: Json) => i.id !== "t1"), { ...cur.data.items.find((i: Json) => i.id === "t1"), due: "2030-01-01" }] };
+      expect((await call(NIA, "PUT", `/api/plans/${p.id}`, { data: readd, base_rev: cur.rev }))[0]).toBe(403);
+      expect(await call(NIA, "PUT", `/api/plans/${p.id}`, { data: { ...cur.data, items: [...cur.data.items, cur.data.items[2]] }, base_rev: cur.rev }))
+        .toEqual([400, { error: "Each item needs its own id" }]);
+      // A stale save gets the conflict, not the lock.
+      expect((await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev - 1 }))[0]).toBe(409);
+      expect((await as(NIA, "GET", "/api/plans")).find((x: Json) => x.id === p.id).locks).toEqual(["dates", "status"]);
+      // A scenario (#409) may try a locked change out, but an editor can't apply it.
+      const sc = await as(NIA, "POST", `/api/plans/${p.id}/scenarios`, { name: "Later" });
+      const scd = await as(NIA, "GET", `/api/plans/${sc.id}`);
+      await as(NIA, "PUT", `/api/plans/${sc.id}`, { data: { ...scd.data, items: scd.data.items.map((i: Json) => i.id === "t1" ? { ...i, due: "2030-01-01" } : i) }, base_rev: scd.rev });
+      expect(await call(NIA, "POST", `/api/plans/${sc.id}/apply`, { base_rev: cur.rev }))
+        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+      const ok = await as(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ name: "Renamed task" }), base_rev: cur.rev });
+      expect((await as(MO, "PUT", `/api/plans/${p.id}`, { data: edit({ status: "done" }), base_rev: ok.rev })).rev).toBe(ok.rev + 1);
+    },
   }, test);
+
+  test("presence: the plan list names who else has a plan open, only on plans you can view", async () => {
+    const q = (await as(MO, "POST", "/api/plans", { name: "Busy" })).id;
+    await as(MO, "GET", `/api/plans?open=${q}`);
+    await as(SAM, "GET", `/api/plans?open=${q}`);
+    const row = async (who: string) => (await as(who, "GET", "/api/plans")).find((x: Json) => x.id === q);
+    // each sees the others, never themselves
+    expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
+    expect((await row(SAM)).viewers).toEqual([{ id: id[MO], name: "Mo Member" }]);
+    expect((await row(PAT)).viewers.map((v: Json) => v.name)).toEqual(["Mo Member", "Sam Member"]);
+    // once restricted, someone who can't view it neither sees it nor shows up on it
+    await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[SAM], level: "view" }] });
+    expect(await row(NIA)).toBeUndefined();
+    await as(NIA, "GET", `/api/plans?open=${q}`);
+    expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
+  });
 });
 
 describe("PlanAccessWithoutSignInTest", () => {

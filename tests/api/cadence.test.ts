@@ -44,6 +44,11 @@ describe("CadenceTest", () => {
       expect(await call(PAT, "PATCH", `/api/sprints/${s40.id}`, { label: 5, rev: s40.rev })).toEqual([400, { error: "label must be text or null" }]);
       const s = await as(PAT, "PATCH", `/api/sprints/${s40.id}`, { label: "  Payments ", rev: s40.rev });
       expect([s.name, s.label, s.repeats, s.rev]).toEqual(["Sprint 40", "Payments", true, s40.rev + 1]);
+      // A goal (#381) is kept the same way, and logged.
+      expect(await call(PAT, "PATCH", `/api/sprints/${s40.id}`, { goal: 5, rev: s.rev })).toEqual([400, { error: "goal must be text or null" }]);
+      const g = await as(PAT, "PATCH", `/api/sprints/${s40.id}`, { goal: " Ship search ", rev: s.rev });
+      expect([g.goal, g.label, g.repeats]).toEqual(["Ship search", "Payments", true]);
+      expect((await as(PAT, "GET", `/api/team/history?team=${g.team_id}&limit=1`))[0].summary).toBe('Pat Manager set Sprint 40\'s goal to "Ship search"');
       // A retro for the sprint is named, and shows its sprint, with the label.
       const retro = await as(MO, "POST", "/api/retros", { sprint_id: s40.id });
       expect([retro.name, retro.sprint]).toEqual(["Sprint 40 · Payments", "Sprint 40 · Payments"]);

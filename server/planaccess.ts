@@ -7,7 +7,9 @@ import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
 import { signinOn } from "./config";
+import { lockedChange, lockedSay, normLocks, dupIds } from "../shared/locks";
 import { err, type Reply } from "./routes";
+import { listedFilter } from "./groups";
 
 export type Level = "none" | "view" | "edit" | "manage";
 export const LEVELS: readonly Level[] = ["none", "view", "edit", "manage"];
@@ -17,6 +19,8 @@ const MAX_GRANTS = 200;
 export interface Grant { person?: number; team?: number; level: Exclude<Level, "none"> }
 /** The columns planLevel() reads; a full PlanRow has them. */
 export interface AccessRow { access: string | null; creator_id: number | null; team_id: number | null }
+/** A plan row with its field locks (#421). */
+export type LockRow = AccessRow & { locks: string | null };
 
 export const VIEW_ONLY = "You can only view this plan; ask one of its managers for edit access";
 export const NOT_FOUND = "Plan not found";
@@ -54,6 +58,26 @@ export function canChangeAccess(me: Person | null, r: AccessRow): boolean {
   return me.role === "admin" || r.creator_id === me.id || (r.team_id !== null && can(me, "team", { team_id: r.team_id }));
 }
 
+/** Who may hand the plan to another owner (#419): an admin or its current owner; with no owner recorded (a plan from
+ * before #375), anyone who may change its access. */
+export function canTransfer(me: Person | null, r: AccessRow): boolean {
+  return signinOn() && !!me && (me.role === "admin" || r.creator_id === me.id || (r.creator_id === null && canChangeAccess(me, r)));
+}
+
+/** PUT /api/plans/<id>/owner {person}: the new owner's id and their name and the old one's, for the change log, or an
+ * error reply. The owner always manages the plan; the old owner keeps only what a grant or their role gives them. */
+export function ownerArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { id: number; name: string; old: string } {
+  if (!signinOn() || !me) return err(400, "Plan owners need a sign-in proxy (--trust-user-header)");
+  if (!canTransfer(me, r)) return err(403, "Only an admin or the plan's owner can transfer it");
+  const id = b.person;
+  if (typeof id !== "number" || !Number.isInteger(id)) return err(400, "person must be an id");
+  // The same people the grant picker offers: an existing person the admin's list settings don't hide.
+  const p = con.query("SELECT * FROM people WHERE id=?").get(id) as Person | null;
+  const name = p && listedFilter(con, me)(p) ? nameOf(con, "people", id) : null;
+  if (name === null) return err(404, "Person not found");
+  return { id, name, old: r.creator_id === null ? "" : nameOf(con, "people", r.creator_id) ?? "" };
+}
+
 /** At least `need`, else the reply to send: 404 for a plan they can't see, 403 for one they see but can't change. */
 export function needLevel(me: Person | null, r: AccessRow, need: Exclude<Level, "none">): Reply | null {
   const l = planLevel(me, r);
@@ -62,9 +86,20 @@ export function needLevel(me: Person | null, r: AccessRow, need: Exclude<Level, 
   return err(403, need === "manage" ? "Only the plan's managers can do that" : VIEW_ONLY);
 }
 
+/** Field locks (#421): the 403 for a save from `old` to `nw` that changes a locked field group, unless `me` manages the
+ * plan; null when it may. Every route that saves plan data for an editor asks it. */
+export function needFields(me: Person | null, r: LockRow, old: unknown, nw: unknown): Reply | null {
+  if (planLevel(me, r) === "manage") return null;
+  const locks = normLocks(loads(r.locks ?? "[]"));
+  if (locks.length && dupIds(nw)) return err(400, "Each item needs its own id");
+  const n = lockedChange(old, nw, locks);
+  return n ? err(403, lockedSay(n)) : null;
+}
+
 /** needLevel() for a plan named by id (cross-plan features); a missing plan is 404 too. */
 export function needPlan(con: Database, me: Person | null, pid: string, need: Exclude<Level, "none">): Reply | null {
-  const r = con.query("SELECT access, creator_id, team_id FROM plans WHERE id=?").get(pid) as AccessRow | null;
+  // A scenario (#409) is only reached through its own plan's paths: to every other lookup it isn't there.
+  const r = con.query("SELECT access, creator_id, team_id FROM plans WHERE id=? AND scenario_of IS NULL").get(pid) as AccessRow | null;
   return r ? needLevel(me, r, need) : err(404, NOT_FOUND);
 }
 
@@ -84,6 +119,7 @@ export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict
       : { team: g.team, name: nameOf(con, "teams", g.team!), level: g.level })),
     my_access: planLevel(me, r),
     can_change: canChangeAccess(me, r),
+    can_transfer: canTransfer(me, r),
   };
 }
 

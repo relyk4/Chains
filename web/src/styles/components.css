@@ -137,8 +137,13 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Chip: a small rounded label. Modifiers: .rel (a release or team on a map row), .dir (Upstream/Downstream/Needed on the
    selected chain; .fdn filled, .rpre dashed), .late (overdue, late start; .rk dashed for at risk, .bad red), .st (a
    release's status; .active, .released), .ok. Map chips scale with --z. .alert (summary problems) is styled with the summary. */
-.chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-full);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
+.chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-1);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
 .chip.rel{max-width:7em}
+.labs{display:inline-flex;flex-wrap:wrap;gap:var(--s1);min-width:0;max-width:100%;overflow:hidden}
+.chip.lab{max-width:12em;border-color:var(--lc);color:var(--lc)}
+.labed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.labed .chip.lab{display:inline-flex;align-items:center;gap:var(--s1)}
+.labed input{flex:1;min-width:8em}
 .chip.dir{font-weight:var(--w-bold)}
 .chip.dir.fdn{background:var(--mark);color:var(--bg)}
 .chip.dir.rpre{border-style:dashed}
@@ -151,7 +156,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .chip.ok{color:var(--ok);border-color:var(--ok)}
 
 /* Count badge (ui/controls.tsx Count): a pill after a label in place of "(3)"; .late for a count of problems. */
-.cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
+.cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-1);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
 .cnt.late{background:var(--late);color:var(--onfill)}
 /* inv: a coloured container's ink as the ground and its ground as the text; it sets --cnt-ink and --cnt-ground. */
 .cnt.inv{background:var(--cnt-ink,var(--accent));color:var(--cnt-ground,var(--bg))}
@@ -362,3 +367,19 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .acc-list li{display:flex;align-items:center;gap:var(--s2)}
 .acc-list .acc-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acc-list .acc-lv{flex:none;width:auto;min-width:9em}
+/* Markdown in notes (#416, MdText in LinkText.tsx): blocks a little apart, code on the pane ground. */
+.md>*{display:block;margin:0}
+.md>*+*{margin-top:var(--s3)}
+.md :is(ul,ol){padding-left:var(--s6);white-space:normal}
+.md li{white-space:pre-wrap}
+.md code{font-family:var(--mono);font-size:var(--t-sm);background:var(--pane);border-radius:var(--r-1);padding:0 var(--s1)}
+.md .md-pre{white-space:pre;overflow-x:auto;padding:var(--s2) var(--s3)}
+.md a{color:var(--accent)}
+/* Settings > Audit log (#420): a plain table of changes, newest first. */
+.aud-t{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
+.aud-t th,.aud-t td{padding:var(--s1) var(--s3);border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.aud-t th{color:var(--mute);font-weight:var(--w-medium)}
+.aud-t td:first-child{white-space:nowrap;color:var(--mute)}
+.acc-own{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3)}
+.acc-own .ico{color:var(--mute)}
+.acc-own .btn{margin-left:auto}

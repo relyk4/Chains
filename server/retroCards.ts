@@ -5,7 +5,7 @@ import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
 import { planById, savePlan } from "./plans";
-import { needLevel } from "./planaccess";
+import { needLevel, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 
 export const COLS = [["well", "Went well"], ["improve", "To improve"], ["actions", "Actions"]] as const;
@@ -33,7 +33,8 @@ export interface Board {
   cards: Card[]; carried: Carried[]; rev: number;
 }
 /** tone is absent until someone picks a colour (#368). */
-export interface Col { id: ColId; name: string; tone?: number }
+/** prompt: a line under the name, from a template (#385). */
+export interface Col { id: ColId; name: string; tone?: number; prompt?: string }
 export interface Row { id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; created_by: number; finished: number | null; archived: number | null; rev: number; data: string }
 /** What the data column holds: the board's parts that change. */
 export type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "ends" | "cards" | "carried">;
@@ -80,7 +81,9 @@ function toTask(con: Database, user: string, b: Board, c: Card, body: Dict, me: 
   const made = { parent: feat.id, name: head(c.text, 200), owner, status: "todo", notes: `From the retro "${b.name}" (Retrospectives).` };
   items.push({ id: item, type: "task", ...made, deps: [] });
   data.items = items;
-  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`);
+  const lk = needFields(me, r, loads(r.data), data);
+  if (lk) return lk;
+  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`, false, me);
   c.task = { plan: r.id, plan_name: r.name, item, feature: txt(feat.name, 200), made };
   c.owner = owner;
   return null;
@@ -102,7 +105,9 @@ function untask(con: Database, user: string, b: Board, c: Card, me: Person): Rep
         && !(Array.isArray(it.deps) && it.deps.length) && !items.some(x => isDict(x) && (x.parent === ref.item || (Array.isArray(x.deps) && x.deps.some(d => isDict(d) && d.id === ref.item))));
       if (!same) return err(409, "That task has changed since; remove it in the plan");
       data.items = items.filter(x => x !== it);
-      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`);
+      const lk = needFields(me, r, loads(r.data), data);
+      if (lk) return lk;
+      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`, false, me);
     }
   }
   c.task = null;
@@ -185,6 +190,8 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
   if (body.name !== undefined) {
     const name = txt(body.name, 60);
     if (!name) return err(400, "Name the column");
+    // A template's prompt asks about the old name: a new name drops it.
+    if (name !== c.name) delete c.prompt;
     c.name = name;
   }
   if (body.tone !== undefined) c.tone = body.tone as number;

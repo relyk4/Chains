@@ -130,6 +130,8 @@ const KINDS: Record<string, Kind> = {
     const parts: string[] = [];
     if (a.name !== b.name) parts.push(`renamed ${String(b.name)} to ${String(a.name)}`);
     if (a.start !== b.start || a.end !== b.end) parts.push(`moved ${String(a.name)} to ${span({ start: a.start, end: a.end })}`);
+    // Goals (#381): older rows have none.
+    if ((a.goal ?? null) !== (b.goal ?? null)) parts.push(a.goal ? `set ${String(a.name)}'s goal to "${typeof a.goal === "string" ? a.goal : ""}"` : `cleared ${String(a.name)}'s goal`);
     return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
   } },
   // "Pat set 2-week sprints from Jan 5, 2027, named Sprint {n}, 3 ahead"; "Pat stopped repeating sprints"

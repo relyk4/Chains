@@ -1,15 +1,17 @@
 // Integration endpoints: settings (admin token), test, and a plan's sync and push. Provider calls run between
 // transactions, so other requests carry on while a tracker answers.
+import { FOLLOWED_KEYS, xrefOf } from "../../shared/xref";
 import type { Database } from "bun:sqlite";
+import { audit } from "../audit";
 import { CFG } from "../config";
 import { secretToken, setSecretToken, tx } from "../db";
 import { clip, KIND, lookup, s, STATUS } from "../diff";
-import { logChange, text } from "../plans";
+import { logChange, planById, text } from "../plans";
 import { err, type Reply } from "../routes";
 import { ADMIN_WINDOW, adminCheck } from "../security";
 import { capitalize, dumps, get, hkey, isDict, loads, now, or, str, strip, truthy, BadValue, type Dict, type JsonVal } from "../compat";
 import type { Person } from "../access";
-import { needLevel, type AccessRow } from "../planaccess";
+import { needLevel } from "../planaccess";
 import type { Provider } from "./common";
 import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
@@ -17,6 +19,7 @@ import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
 import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
 import { fieldMapOf } from "./fieldmap";
 import { calAdminPublic, putCalAdmin, routeCalendar } from "./calendar";
+import { hookPublic, putHook, testHook } from "./webhook";
 
 const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
@@ -37,7 +40,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
     const st = adminState();
     // admin_from says where whoever runs the server set the token, so a wrong one can be checked there.
     return [{ enabled: CFG.integrations, admin: !!CFG.admin_token, admin_ok: st === "ok", admin_locked: st === "locked",
-      admin_from: CFG.admin_from, items, ...(CFG.integrations ? { calendar: tx(calAdminPublic) } : {}) }, 200];
+      admin_from: CFG.admin_from, items, ...(CFG.integrations ? { calendar: tx(calAdminPublic), webhook: tx(hookPublic) } : {}) }, 200];
   }
   if (!CFG.integrations) return err(403, "Integrations are off on this server. Start it with --integrations to turn them on.");
   if (p[0] === "integrations") {
@@ -50,7 +53,16 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
       }
       if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
-      return [tx(con => putCalAdmin(con, b)), 200];
+      return [tx(con => { const out = putCalAdmin(con, b); audit(con, me ?? user, "integration", "Calendar sync", "", "Settings saved"); return out }), 200];
+    }
+    // Chat and webhook posts (#415): the admin's address and switch, and a test message.
+    if (p[1] === "webhook" && (p.length === 2 && method === "PUT" || p.length === 3 && p[2] === "test" && method === "POST")) {
+      const st = adminState();
+      if (st === "locked") {
+        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
+      }
+      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      return p.length === 2 ? [tx(con => putHook(con, b)), 200] : [await testHook(), 200];
     }
     const prov = p.length > 1 ? INT_KINDS.get(p[1]!) : undefined;
     if (!prov || p.length > 3) return err(404, "Unknown integration");
@@ -86,6 +98,8 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         // Boards first: a bad one throws, rolling back the row, before the token is written outside the transaction.
         if (kind === "jira" && Object.hasOwn(b, "boards")) setJiraBoards(con, b.boards);
         setSecretToken(kind, token);
+        audit(con, me ?? user, "integration", prov.label, r ? (r.enabled ? "On" : "Off") : "Not set up",
+          `${on ? "On" : "Off"}${tok !== null ? ", token changed" : token ? "" : ", no token"}${moved ? ", address changed" : ""}`);
         return withBoards(con, kind, intPublic(kind, intRow(con, kind)));
       }), 200];
     }
@@ -112,11 +126,13 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   }
   // /plans/{id}/sync and /plans/{id}/push: the plan's link is its optional `sync` field {int, scope}.
   const pid = p[1]!;
-  const r = tx(con => con.query("SELECT data,rev,archived,access,creator_id,team_id FROM plans WHERE id=?").get(pid)) as ({ data: string; rev: number; archived: number } & AccessRow) | null;
+  const r = tx(con => planById(con, pid));
   if (!r) return err(404, "Plan not found");
   // Per-plan access (#375): reading the sync state is a viewer's, pulling and pushing an editor's.
   const no = needLevel(me, r, method === "GET" ? "view" : "edit");
   if (no) return no;
+  // A scenario (#409) is a draft: only its live plan pulls from or pushes to a tracker.
+  if (r.scenario_of) return err(400, "A scenario doesn't sync with a tracker; apply it to the live plan first");
   const link = get(loads(r.data), "sync");
   const kind = isDict(link) ? hkey(get(link, "int")) : null;
   const scope: string = isDict(link) && typeof get(link, "scope") === "string" ? (link.scope as string) : "";
@@ -182,9 +198,10 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
     if (!old) throw new BadValue(`${keyOf(it) || "That item"} is not an issue this plan's last sync returned`);
     if (!prov.key_ok(cfg, old.key as string)) throw new BadValue(`${str(old.key)} is outside the projects an admin allows now`);
     const ch: Dict = {};
-    for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k)) ch[k] = v;
+    // A following external's status and dates are another plan's (#380): never pushed from here.
+    for (const [k, v] of Object.entries(chIn)) if (["status", "status_name", "assignee", "due", "blocks"].includes(k) && !(xrefOf(it) && FOLLOWED_KEYS.includes(k === "status_name" ? "status" : k))) ch[k] = v;
     ch.key = old.key;
-    for (const k of ["status", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
+    for (const k of ["status", "status_name", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
     if (Object.hasOwn(chIn, "custom")) {
       // Mapped fields (#360), by plan field name: only those an admin lets plans write back.
       const cu = chIn.custom, writable = new Set(fieldMapOf(cfg).filter(m => m.write).map(m => m.name));
@@ -225,7 +242,7 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
           log.push([it, `Sent to ${prov.label}: ${name}`, s(get(or(get(old, "custom"), {}), name, "")), s(get(ch.custom, name, ""))]);
           continue;
         }
-        const nw: JsonVal = f !== "blocks" ? (f === "status" ? lookup(STATUS, ch[f], ch[f]) : get(ch, f)) : "blocks " + field.slice(field.indexOf(" ") + 1);
+        const nw: JsonVal = f !== "blocks" ? (f === "status" ? (truthy(ch.status_name) ? ch.status_name : lookup(STATUS, ch[f], ch[f])) : get(ch, f)) : "blocks " + field.slice(field.indexOf(" ") + 1);
         log.push([it, `Sent to ${prov.label}: ${capitalize(f)}`, f !== "blocks" ? s(get(old, WAS[f]!, "")) : "", s(nw)]);
       }
     }

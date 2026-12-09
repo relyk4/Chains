@@ -244,8 +244,8 @@ describe('downloads match actions.js', () => {
     const plan = mkPlan(), old = classicExport();
     put(old, 'S', clone(plan)); old.Core.recalc();
     const S = clone(plan), C = cm.recalc(S, { ...base, relPage: null }).C;
-    // PI and Sprint (#336) are two columns the classic CSV doesn't have, empty in these plans.
-    expect(ex.csv(S, C).replace(/(,PI,Sprint|,,)$/gm, '')).toBe(old.__x.csv());
+    // PI and Sprint (#336) and Labels (#382) are columns the classic CSV doesn't have, empty in these plans.
+    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels|,,,)$/gm, '')).toBe(old.__x.csv());
     expect(ex.jiraCsv(S, C)).toBe(old.__x.jiraCsv());
     expect(ex.exportText(S)).toBe(old.__x.exportText());
   });

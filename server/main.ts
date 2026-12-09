@@ -81,6 +81,7 @@ async function main(): Promise<void> {
   const host = hostname();
   CFG.allowed = new Set([...extra, host.toLowerCase(), (await getfqdn(host)).toLowerCase()]);
   CFG.backups = a.backups;
+  CFG.files_max = Math.max(0, a.files_max_mb) * 1024 * 1024;
   const files = embedded ? embeddedFiles(embedded) : diskFiles(join(ROOT, "web", "dist"));
   CFG.csp = inlineScriptCsp(files.read("index.html"));
   CFG.integrations = a.integrations;

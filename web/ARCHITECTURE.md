@@ -24,6 +24,7 @@ web/
       export.ts         exportText, csv, jiraCsv, csvQ, csvText
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)
+      importTools.ts    other tools' CSV exports (Azure DevOps, Trello, Asana, Monday, Shortcut) as column presets (#391)
       importPick.ts     Import's preview: the file's rows as a tree of the items they make, and the tick rules
       sync.ts           Live sync's pull apply and gone list (sync.js syncApply)
       velocity.ts       the velocity section's numbers from sprint totals: last-3 average, the chart's scale
@@ -35,6 +36,12 @@ web/
       poker.ts          scrum poker's decks and what a reveal shows (#157)
       search.ts         the open plan's side of search and its ranking (#242)
       board.ts          the Board's cards: which tasks, their columns and swimlanes, its stored settings (#374)
+      backlog.ts        the Backlog's ranked list: which tasks, its sprint sections, where a move puts a task (#377)
+      labels.ts         labels on items (#382): stored shape, colour by name, matching
+      statuses.ts       a plan's own task statuses (#389), each in a fixed category; a task's status within its category
+      query.ts          the query language on the open plan (#387): an item's searchable fields, a query as a filter, saved filters
+      rules.ts          automation rules (#414): stored shape, triggers on what an edit changed, their actions
+      score.ts          prioritisation scores: the plan's model (RICE, WSJF, weighted), a task's score, Rank by score (#388)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
@@ -52,14 +59,16 @@ web/
       retro.ts          retrospective boards (#329)
       objectives.ts     Objectives and the confidence vote, live; the page's team and period (#331, #357, #370)
       gridViews.ts      which Grid view shows and its unsaved changes (#187)
+      savedFilters.ts   saved filters (#387): this browser's per plan, the plan's shared ones
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)
+      rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
     ui/                 Dialog (the modal shell), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
-                        qePlace), Timeline, Grid (+ gridNav, GridViews), Gantt, Releases, Board, Editor (+ ItemEditor,
+                        qePlace), Timeline, Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog, Editor (+ ItemEditor,
                         ReleaseEditor, PlanSettings, edparts), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
@@ -70,7 +79,7 @@ web/
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
                         (radix.css is generated, the palette); placement.test.ts (milestone and external rows, #175);
-                        addAt.test.ts, board.test.ts, export.test.ts, gridView.test.ts, keys.test.ts, ownerout.test.ts, plan.test.ts,
+                        addAt.test.ts, backlog.test.ts, board.test.ts, export.test.ts, gridView.test.ts, keys.test.ts, ownerout.test.ts, plan.test.ts, score.test.ts,
                         poker.test.ts, search.test.ts, velocity.test.ts (the model modules they name)
 ```
 
@@ -87,6 +96,7 @@ classic page had:
 | Gantt | `#ganttv` | `v.view === 'gantt'` |
 | Releases | `#relv` | `v.view === 'rel'` (`v.relPage`: a release's page, null the list) |
 | Board | `#kanv` | `v.view === 'board'` (`v.bdSprint`: the sprint picked, null the current one) |
+| Backlog | `#bkv` | `v.view === 'backlog'` |
 | Editor drawer, Plan settings | `aside#dr` (App.tsx) | `v.sel`, `v.selRel` or `v.calOpen` |
 | History | `aside#hp` | `v.histOpen` |
 | Import dialog | new `Dialog` in App.tsx, overlay `#impd` | `v.importOpen` |
@@ -188,7 +198,7 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
   - Import and Live sync key lookups by names from the file or tracker (objectives, features, releases, rows) in `Map`s.
     Classic `import.js` uses plain `{}`, so a row named `__proto__` writes onto `Object.prototype`
     (`test/import.test.ts`, "never touch Object.prototype"). Keep any lookup keyed by outside data a `Map`.
-- Behaviour: add the check to `tests/ui/smoke.mjs`, or `smoke-team.mjs` for team features (it runs with
+- Behaviour: add the check to `tests/ui/smoke.mjs` or `smoke-more.mjs` (by area), or `smoke-team.mjs` for team features (it runs with
   `--demo-users`). Use `typeTo()`/`commit()` for controlled fields, `press()` for page keys, `!$('#id')` for closed
   popovers, and `await settle()` after each action (`saved()` before reading what the autosave wrote; never a fixed
   sleep). No globals: drive the DOM, read results through the DOM or `/api`.

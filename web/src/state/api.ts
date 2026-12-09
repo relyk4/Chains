@@ -36,18 +36,27 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
 /** A plan in the list (GET /api/plans). team: its team's id, only behind a sign-in (#102). */
 export interface PlanMeta { id: string; name: string; created?: number; updated: number; updated_by?: string; rev: number; archived?: boolean; team?: number | null;
   /** Per-plan access (#375), behind a sign-in only: open or restricted, what you may do, and whether you may change it. */
-  access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean }
+  access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean;
+  /** Field locks (#421): the item field groups only the plan's managers may change. */
+  locks?: string[];
+  /** A scenario (#409): the live plan it was forked from, and that plan's rev then. */
+  scenario_of?: string; scenario_rev?: number;
+  /** Presence (#418): the others who have it open now, behind a sign-in only; absent when nobody else does. */
+  viewers?: { id: number; name: string }[] }
 export type PlanLevel = 'view' | 'edit' | 'manage';
 /** A sample person of demo sign-in (GET /api/health with --demo-users). */
 export interface DemoPerson { id: string; name: string; role: string; team: string | null }
-export interface PlanDoc extends PlanMeta { data: unknown }
+/** What the page shows of an external's link into another plan (#380): the followed item, or why it can't. */
+export type XrefInfo = { state: 'ok'; plan_name: string; name: string } | { state: 'unavailable' };
+export interface PlanDoc extends PlanMeta { data: unknown; xrefs?: Record<string, XrefInfo> }
 /** Built-in sign-in's state (GET /api/health with --local-accounts). via: how this browser is signed in. */
 export interface LocalSignin { setup: boolean; via: 'local' | 'proxy' | null; must_change: boolean }
 interface Saved { rev: number; updated?: number; unchanged?: boolean }
 
 export const db = {
   async health() { return api<{ ok: boolean; version?: string; signin?: boolean; user?: string | null; sign_out?: string; local?: LocalSignin; demo?: { team: string; people: DemoPerson[] } }>('GET', '/api/health') },
-  list: (arch?: boolean) => api<PlanMeta[]>('GET', '/api/plans' + (arch ? '?archived=1' : '')),
+  /** open: the plan this page shows, which counts it as there for presence (#418). */
+  list: (arch?: boolean, open?: string) => api<PlanMeta[]>('GET', '/api/plans' + (arch ? '?archived=1' : open ? '?open=' + encodeURIComponent(open) : '')),
   get: (id: string) => api<PlanDoc>('GET', '/api/plans/' + encodeURIComponent(id)),
   create: (name: string | null, data: Plan | null, copyFrom?: string) => api<PlanDoc>('POST', '/api/plans', { name, data, copy_from: copyFrom }),
   save: (id: string, data: Plan, rev: number, force: boolean) => api<Saved>('PUT', '/api/plans/' + encodeURIComponent(id), { data, base_rev: rev, force }),
@@ -63,6 +72,14 @@ export const auth = {
   password: (current: string, password: string) => api('POST', '/api/auth/password', { current, password }),
 };
 
+/** A GET whose reply is a file (#417): its bytes, with the same headers as api(). */
+export async function apiBlob(url: string): Promise<Blob> {
+  let r: Response;
+  try { r = await fetch(url, { headers: { 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}) }, cache: 'no-store' }) }
+  catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  if (!r.ok) { let j: Record<string, unknown> = {}; try { j = await r.json() as Record<string, unknown> } catch { /* not JSON */ } throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j) }
+  return await r.blob();
+}
 /** A browser download of text or a blob, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
 export function download(name: string, text: string | Blob, type?: string) {
   const body = typeof text === 'string' && /csv/.test(type || '') ? '\ufeff' + text : text;

@@ -67,7 +67,7 @@ them.
 | Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground, `--note` the sample-plan note's band, `--demo-ink` the demo banner's text | |
 | Feature colours | `--pal-1`, `--pal-2`, `--pal-3`, `--pal-4`, `--pal-5`, `--pal-6`, `--pal-7`, `--pal-8`, `--pal-9`, `--pal-10` | `PAL` as CSS, for the legend and the custom-colour wheel |
 | Person colours | `--who-1`, `--who-2`, `--who-3`, `--who-4`, `--who-5`, `--who-6`, `--who-7`, `--who-8`, `--who-9` | A person's dot in the Calendar, by person id (`whoColor`); feature palette hues without Slate, the same in both themes |
-| Time off types | `--tt-pto`, `--tt-hol`, `--tt-ooo`, `--on-tt`; `--tt-pto-soft`, `--tt-hol-soft`, `--tt-ooo-soft` and `--tt-pto-ink`, `--tt-hol-ink`, `--tt-ooo-ink` | PTO (blue) and Holiday (pink) day blocks with white labels, part-day OOO a dashed violet pill; the soft ground and ink for chips; the same in every calendar view |
+| Time off types | `--tt-pto`, `--tt-hol`, `--tt-ooo`, `--on-tt`; `--tt-pto-soft`, `--tt-hol-soft`, `--tt-ooo-soft` and `--tt-pto-ink`, `--tt-hol-ink`, `--tt-ooo-ink` | PTO (blue) and Holiday (pink) day blocks with white labels, part-day OOO a dashed violet tag; the soft ground and ink for chips; the same in every calendar view |
 | Holiday bank | `--hb-fed`, `--hb-left`; `--pay` | The bank's pips (#208): a federal date booked (amber) and a day left; Holiday on another day uses `--tt-hol`. `--pay` is a PTO payout figure (Amber 12) |
 | Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
 | PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
@@ -82,7 +82,7 @@ them.
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
-| Radius | `--r-hair` 1px tiny bars, `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots and pills | corners |
+| Radius | `--r-hair` 1px tiny bars, `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots, avatars, switches and swatches, never a label: a chip, count or badge is a rounded square (`--r-1`), a control `--r-2` (#432) | corners |
 | Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` | font sizes |
 | Weights | `--w-regular` 400 text, `--w-medium` 600 labels, headings, controls, `--w-bold` 700 numbers and state words | font weights; no others |
 | Controls | `--ctl` 36px, `--ctl-sm` 30px, `--ctl-xs` 24px | button heights; table rows in the Grid and on a release page; summary problems |
@@ -175,7 +175,7 @@ a brown flood), an at-risk chip is solid on that tint instead of dashed
 (`--demo-ink`), the sample note is a plain band (`--note`), and the rail turns
 neutral Slate 1 with a hairline edge instead of navy. Solid fills stay on step 9
 for the main action only. In the Calendar, time off types keep their colours in both themes (white
-labels reach 4.5:1 on each), the OOO pill's ground and holidays take a stronger
+labels reach 4.5:1 on each), the OOO tag's ground and holidays take a stronger
 step; weekends are Slate 5, and the balance's numbers are `--fl-num` ink.
 
 Menus, the legend, dialogs and side panels redefine `--bg`, `--pane` and
@@ -508,7 +508,7 @@ fill, days outside `min`/`max` are off. Day cells are `--ctl-sm`, `--ctl` on
 touch screens.
 
 ### Count badge `.cnt`
-`<Count n tone? label? id?>` from `ui/controls.tsx`: a small pill after the words
+`<Count n tone? label? id?>` from `ui/controls.tsx`: a small tag after the words
 it counts, in place of a count in brackets ("Filter (2)", "Removed (3)", "Team (4)").
 Used on toolbar buttons (Filter, Removed), segmented choices (People's This team,
 No team, All), menu items (Remove estimated stories), headings (the Status report's
@@ -618,6 +618,18 @@ since a board may hold thousands. Dragging lifts the card (`.lift`,
 `--accent-line` border, as a retro column does. Under 900px each cell names its
 column above its cards.
 
+### Backlog `.bkv` (`lists.css`, #377)
+The Backlog view: a bar (`.bk-bar`: the quick-add field and button, the task and
+SP count), then a section per sprint (`.bk-sec`, `--kn-cell` like a Board cell)
+headed by its name, a `Count` and its SP against the team's available SP
+(`.bk-cap`, `--late` and bold when over). Rows (`.bk-row`) sit on `--raised`:
+the bulk checkbox and a grip, the rank (`#n`, muted), the ID and name as a
+button that opens the task, then the SP `NumberField`, owner field and sprint
+`Select` (free text without a Calendar). A dragged row fades, the section it
+would land in takes `--accent-soft` with an `--accent-line` border, and an
+`--accent` bar (`.bk-mark`) shows where. Under 900px the name takes its own line
+above the fields.
+
 ### Text with links `LinkTextArea` / `.lt` (#353)
 `LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at
 the start of a word opens the picker (`.menu.lt-pop`, a Radix popover) just
@@ -707,7 +719,7 @@ wide), one column per day (`--cal-day` at least) that scrolls sideways under
 the names when the window is narrow. Weekends are `--cal-wk`, holidays
 `--cal-hol`, hatched so they differ from weekends by more than hue, with the
 date in `--cal-holink`; both take a step more in dark. Today's date is a solid
-accent pill and a column ruled in `--cal-tdy`. An OOO block (`.ooo-b`) is the soft accent box spanning its
+accent tag and a column ruled in `--cal-tdy`. An OOO block (`.ooo-b`) is the soft accent box spanning its
 days (`.ro` when you can't change it); a drag in progress tints its days
 `--accent-soft`. A holiday's cells carry `data-tip`, so its name shows on hover
 in every row. The sidebar's Calendar button is a `.rli` (`.rail-cal`) on its

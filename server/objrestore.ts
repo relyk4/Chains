@@ -6,7 +6,7 @@
 import type { Database } from "bun:sqlite";
 import { BV_MAX, BV_MIN } from "../shared/objectives";
 import { head, strip, type Dict } from "./compat";
-import { bumpSet, insertObjective, itemRefs, MAX_OBJECTIVES, putBallot, setObjectives, setOf, type ObjSet } from "./objectives";
+import { bumpSet, insertObjective, itemRefs, keyResults, MAX_OBJECTIVES, putBallot, setObjectives, setOf, type ObjSet } from "./objectives";
 import type { Restore } from "./teamdata";
 
 const list = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter((x): x is Dict => !!x && typeof x === "object" && !Array.isArray(x)) : []);
@@ -45,7 +45,9 @@ export function restoreObjectives(ctx: Restore): void {
       if (have.length >= MAX_OBJECTIVES) { ctx.skip(); continue }
       const items = itemRefs(con, list(x.items).filter(r => typeof r.plan === "string" && con.query("SELECT 1 FROM plans WHERE id=?").get(r.plan)));
       if (!Array.isArray(items)) { ctx.skip(); continue }
-      insertObjective(con, me, s, { title, stretch: x.stretch === true, planned_bv: planned, actual_bv: actual, items }, ts);
+      // An older file has no key results; a bad list is dropped, not the objective.
+      const krs = x.key_results === undefined ? [] : keyResults(x.key_results);
+      insertObjective(con, me, s, { title, stretch: x.stretch === true, planned_bv: planned, actual_bv: actual, items, key_results: typeof krs === "string" ? [] : krs }, ts);
       bump("objectives", true);
     }
   }

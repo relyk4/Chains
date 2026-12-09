@@ -1,10 +1,14 @@
 // Plans and their versions: validation, storage, autosave coalescing and view-only saves.
+import { hookChanged } from "./integrations/webhook";
 import type { Database } from "bun:sqlite";
 import { CFG, signinOn } from "./config";
 import type { Person } from "./access";
 import { canChangeAccess, planLevel } from "./planaccess";
+import { xrefStrip } from "./xref";
 import { VIEW_KEYS } from "../shared/plan";
+import { normLocks } from "../shared/locks";
 import { clip, diff } from "./diff";
+import { notifySave } from "./inbox";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
 
 const scalar = (v: unknown) => v === null || v === undefined || typeof v === "string" || typeof v === "number";
@@ -58,7 +62,8 @@ export function rev(v: unknown): number {
   return v;
 }
 
-export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null }
+export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null; locks: string | null;
+  scenario_of?: string | null; scenario_rev?: number | null; live_archived?: number }
 
 export function planRow(r: PlanRow, withData = false, me: Person | null = null): Dict {
   const p: Dict = { id: r.id, name: r.name, created: r.created, updated: r.updated, updated_by: r.updated_by, rev: r.rev,
@@ -70,12 +75,22 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
     p.access = r.access === null ? "open" : "restricted";
     p.my_access = planLevel(me, r);
     p.manage_access = canChangeAccess(me, r);
+    p.locks = normLocks(loads(r.locks ?? "[]"));
   }
+  // A scenario (#409): the plan it was forked from and that plan's rev then.
+  if (r.scenario_of) { p.scenario_of = r.scenario_of; p.scenario_rev = r.scenario_rev ?? 0 }
   if (withData) p.data = loads(r.data);
   return p;
 }
 
-export const planById = (con: Database, pid: string) => con.query("SELECT * FROM plans WHERE id=?").get(pid) as PlanRow | null;
+/** A plan's row. A scenario (#409) takes its access, team, creator and field locks (#421) from its live plan, here only, so every gate
+ * that reads them sees the live plan's; live_archived says whether that plan is archived. */
+export const planById = (con: Database, pid: string) => con.query(`SELECT
+  p.id, p.name, p.created, p.updated, p.updated_by, p.rev, p.archived, p.data, p.scenario_of, p.scenario_rev,
+  CASE WHEN l.id IS NULL THEN p.access ELSE l.access END AS access, CASE WHEN l.id IS NULL THEN p.team_id ELSE l.team_id END AS team_id,
+  CASE WHEN l.id IS NULL THEN p.creator_id ELSE l.creator_id END AS creator_id, CASE WHEN l.id IS NULL THEN p.locks ELSE l.locks END AS locks,
+  COALESCE(l.archived, 0) AS live_archived
+  FROM plans p LEFT JOIN plans l ON l.id = p.scenario_of WHERE p.id=?`).get(pid) as PlanRow | null;
 
 const CHANGE_SQL = "INSERT INTO changes(plan_id,rev,ts,user,item_id,item_type,item_name,field,old,new) VALUES(?,?,?,?,?,?,?,?,?,?)";
 
@@ -88,6 +103,7 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
   const ts = now();
   const data: Dict = isDict(dataIn) ? dataIn : {};
   data.title = head(or(name, or(get(data, "title"), "Untitled plan")), 200);
+  xrefStrip(data);
   const blob = dumps(data, { compact: true });
   con.query("INSERT INTO plans(id,name,created,updated,updated_by,rev,archived,data,creator_id) VALUES(?,?,?,?,?,1,0,?,?)")
     .run(pid, data.title as string, ts, ts, user, blob, creator);
@@ -100,7 +116,7 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
 interface VersionRow { id: number; user: string; note: string | null; created: number | null; ts: number }
 
 export function savePlan(con: Database, pid: string, data: Dict, user: string, note: string | null = null,
-  forceVersion = false): [number, number, number] {
+  forceVersion = false, by: Person | null = null): [number, number, number] {
   const r = planById(con, pid)!;
   const old = loads(r.data) as Dict;
   const nrev = r.rev + 1;
@@ -123,6 +139,14 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
     con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
       .run(pid, nrev, ts, user, note, changes.length, blob, ts);
   }
+  // Watchers and new owners hear of it (#384), in the same transaction.
+  const items = new Set([old, data].flatMap(d => (Array.isArray(d.items) ? d.items : []).filter(isDict).map(i => String(i.id))));
+  const ids = changes.map(c => String(c[0])).filter(id => items.has(id));
+  // A scenario is a draft: its saves notify nobody (#409).
+  if (!r.scenario_of) notifySave(con, { ...r, name }, ids, changes.some(c => !items.has(String(c[0]))), old, data, user, by?.id ?? null);
+  // Chat and webhook posts (#415): every writer of plan data saves here, so every saved change is posted; a scenario's
+  // draft isn't.
+  if (CFG.integrations && changes.length && !r.scenario_of) hookChanged(pid);
   return [nrev, ts, changes.length];
 }
 
