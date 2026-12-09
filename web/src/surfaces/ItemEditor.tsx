@@ -201,6 +201,7 @@ function TkSay({ S, it }: { S: Plan; it: Item }) {
 // ------------------------------------------------------------------ item editor
 /** Sets a status on an item in a plan edit, stamping the started and done dates (handlers.js). */
 export function stampStatus(it: Item, v: string) {
+  if (it.xref) return;
   const td = today(); it.status = v; if (v === 'done') it.blocker = '';
   if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
   if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }

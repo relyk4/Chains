@@ -26,5 +26,10 @@ export function followed(t: { type?: unknown; status?: unknown; due?: unknown; d
   return { status, due: str(t.due), doneOn: str(t.doneOn) };
 }
 
+/** The fields a following external takes from the item it follows: read only wherever they show. */
+export const FOLLOWED_KEYS: readonly string[] = ["status", "due", "doneOn"];
+/** The hint beside them. */
+export const FOLLOWED_HINT = "Follows an item in another plan: its status and dates come from there";
+
 /** What a following external keeps in the stored plan: none of the followed values. */
 export const UNFOLLOWED: Followed = { status: "pending", due: "", doneOn: "" };
