@@ -19,7 +19,7 @@ describe("PokerTest", () => {
       expect(r).toMatchObject({ name: "Sprint 15 refinement", here: 1, revealed: false, current: null, stories: [] });
       expect(r.people).toEqual([{ id: expect.any(Number), name: "Mo Member", watching: false, voted: false, me: true }]);
       // Someone on no team sees and joins it too.
-      expect(await as(NIA, "GET", "/api/poker")).toEqual({ live: 1, sessions: [{ id: sid, name: "Sprint 15 refinement", here: 1, stories: 0, done: 0 }], archived: [] });
+      expect(await as(NIA, "GET", "/api/poker")).toEqual({ live: 1, sessions: [{ id: sid, name: "Sprint 15 refinement", here: 1, stories: 0, done: 0, reveal_at: null }], archived: [] });
       expect((await as(NIA, "POST", url("/join"))).here).toBe(2);
       expect(await call(MO, "GET", "/api/poker/nope")).toEqual([404, { error: "Session not found" }]);
     },
@@ -100,7 +100,7 @@ describe("PokerTest", () => {
     async test_6_options_auto_reveal_and_auto_point_with_undo() {
       const [, r] = await call(MO, "POST", "/api/poker", { name: "Options" });
       sid = r.id;
-      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" });
+      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", reveal_at: null });
       expect(await call(MO, "POST", url("/options"), { timer: 5 })).toEqual([400, { error: "timer must be 0 (off) or whole seconds from 10 to 3600" }]);
       expect(await call(MO, "POST", url("/options"), { deck: "tshirt" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2" }]);
       // A name every object has is not a deck.
@@ -110,7 +110,7 @@ describe("PokerTest", () => {
       await as(NIA, "POST", url("/join"));
       // Anyone in the session may change the options.
       s = await as(NIA, "POST", url("/options"), { auto_reveal: true, auto_point: "same" });
-      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same" });
+      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same", reveal_at: null });
       s = await as(MO, "POST", url("/stories"), { stories: [{ plan: p2, item: "t1", code: "1.1.1" }, { title: "Near" }] });
       await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
       // Everyone present has voted: the cards turn over, and the unanimous 5 is saved to the task.
@@ -189,11 +189,22 @@ describe("PokerTest", () => {
       await as("POST", `/api/poker/${id}/stories`, { stories: [{ title: "Spike" }] });
       await as("POST", `/api/poker/${id}/end`);
       const before = await as("GET", `/api/poker/archive/${id}`);
+      // A round left open (#404) survives a restart with its votes; no auto-reveal while it waits for everyone.
+      const open = (await as("POST", "/api/poker", { name: "Async" })).id;
+      const cur = (await as("POST", `/api/poker/${open}/stories`, { stories: [{ title: "Later" }] })).current;
+      expect((await request(srv.port, "POST", `/api/poker/${open}/options`, { reveal_at: 1 }, { "X-Demo-User": MO }))[0]).toBe(400);
+      const at = Math.floor(Date.now() / 1000) + 3 * 86400;
+      expect((await as("POST", `/api/poker/${open}/options`, { reveal_at: at, auto_reveal: true })).options.reveal_at).toBe(at);
+      expect((await as("POST", `/api/poker/${open}/vote`, { card: "5", story: cur })).revealed).toBe(false);
       await stopServer(srv);
       srv = await startServer(dir, ["--demo-users"]);
       const list = await as("GET", "/api/poker");
-      expect([list.live, list.archived.map((a: Json) => [a.id, a.name, a.stories])]).toEqual([0, [[id, "Kept", 1]]]);
+      // The open session is back, with Mo, who was in it seconds ago, still counted here.
+      expect([list.live, list.archived.map((a: Json) => [a.id, a.name, a.stories])]).toEqual([1, [[id, "Kept", 1]]]);
       expect(await as("GET", `/api/poker/archive/${id}`)).toEqual(before);
+      expect(list.sessions.map((x: Json) => [x.id, x.reveal_at])).toEqual([[open, at]]);
+      const back = await as("POST", `/api/poker/${open}/reveal`, { story: cur });
+      expect([back.revealed, back.options.reveal_at, back.people.find((x: Json) => x.me).card]).toEqual([true, null, "5"]);
     } finally {
       await stopServer(srv);
       removeDir(dir);

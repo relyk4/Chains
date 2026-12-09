@@ -3,7 +3,7 @@
 // here, the deck, Copy invite link, the options popover and the Session menu), the story list on the left, and the
 // current story, the table and your deck (PokerRound.tsx).
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { DECKS, spText, timerText } from '../model/poker';
+import { DECKS, revealText, spText, timerText } from '../model/poker';
 import { copyInvite, endSession, leaveSession, moveStories, pickStory, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
 import { toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
@@ -90,6 +90,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
 }
 
 const TIMERS = [0, 30, 60, 120, 300];
+const OPEN_DAYS = [1, 2, 3, 7];
 const AUTO = [{ v: 'off', label: 'Off' }, { v: 'same', label: 'Same' }, { v: 'near', label: 'Within 1 card' }] as const;
 
 /** The session options anyone in it may change (decision 96); the button shows the timer when one is set. */
@@ -105,6 +106,9 @@ function OptionsPop({ o }: { o: Options }) {
     if (sec >= 10 && sec <= 3600) opt({ timer: sec }, `Vote timer set to ${timerText(sec)}.`);
     else toast('A timer runs from 10 seconds to 60 minutes.');
   };
+  // An open round (#404): people vote when they can; it reveals at the set time, or when anyone reveals it.
+  const openOpts = [{ v: '0', l: 'Off: vote now' }, ...(o.reveal_at !== null ? [{ v: 'set', l: `Until ${revealText(o.reveal_at)}` }] : []),
+    ...OPEN_DAYS.map(d => ({ v: String(d), l: d === 7 ? 'For a week' : `For ${d} ${d === 1 ? 'day' : 'days'}` }))];
   return <Pop id="pk-opts-pop" className="menu pk-opts" labelledBy="pk-opts-h" trigger={<Tip tip="Session options: deck, vote timer and who can reveal"><button className="btn pk-optb" id="pk-opts" aria-label={`Session options${o.timer ? `, vote timer ${timerText(o.timer)}` : ''}`}>
     <Ico n="settings" />{o.timer ? <span id="pk-opts-timer">{timerText(o.timer)}</span> : null}</button></Tip>}>
     <h3 id="pk-opts-h">Session options</h3>
@@ -117,6 +121,13 @@ function OptionsPop({ o }: { o: Options }) {
       <input id="pk-timer-min" type="number" min="0.5" max="60" step="0.5" aria-label="Minutes" value={mins} onChange={e => setMins(e.target.value)} /><span>min</span>
       <button className="btn sm" id="pk-timer-set" type="submit"><Ico n="check" />Set</button>
     </form> : null}
+    <label className="field">Leave the round open
+      <Select id="pk-open-sel" value={o.reveal_at === null ? '0' : 'set'} options={openOpts} onChange={v => {
+        if (v === 'set') return;
+        const at = Number(v) ? Math.floor(Date.now() / 1000) + Number(v) * 86400 : null;
+        opt({ reveal_at: at }, at ? `The round stays open for votes until ${revealText(at)}.` : 'The round is live again.');
+      }} />
+    </label>
     <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => opt({ auto_reveal: v }, v ? 'Cards reveal when everyone has voted.' : 'Auto-reveal off.')} />Reveal when everyone has voted</label>
     <label className="field">Deck
       <Select id="pk-deck" value={o.deck} options={DECKS.map(d => ({ v: d.v, l: d.label }))} onChange={v => opt({ deck: v as Options['deck'] }, `Deck changed to ${DECKS.find(d => d.v === v)?.label ?? v}. The round starts over.`)} />

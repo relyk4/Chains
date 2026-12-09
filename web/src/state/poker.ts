@@ -13,7 +13,8 @@ export interface Story { id: string; title: string; key: string; desc: string; s
 /** A seat at the table. card: only your own before the reveal, everyone's after. */
 export interface Seat { id: number; name: string; watching: boolean; voted: boolean; me: boolean; card?: string }
 /** Session options (decision 96): timer in seconds (0 off), auto_point off, same (unanimous) or near (one card apart). */
-export interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: 'off' | 'same' | 'near' }
+/** reveal_at (#404): Unix seconds the open round reveals at, null for a live round. */
+export interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: 'off' | 'same' | 'near'; reveal_at: number | null }
 /** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
  * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored. */
 export interface Session {
@@ -23,7 +24,7 @@ export interface Session {
 /** An ended session in the archive (decision 98): created and ended are Unix seconds; points sums the agreed ones. */
 export interface ArchivedSummary { id: string; name: string; created: number; ended: number; stories: number; done: number; points: number }
 export interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
-interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number }[]; archived: ArchivedSummary[] }
+interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number; reveal_at: number | null }[]; archived: ArchivedSummary[] }
 /** A story to add: typed, a Jira key, or a task from a plan (with its number and step to show). */
 export type NewStory = { title: string; desc?: string } | { key: string } | { plan: string; item: string; code: string; step: string };
 

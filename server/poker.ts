@@ -37,11 +37,15 @@ const IDLE_S = 12 * 3600;
 const MAX_SESSIONS = 100, MAX_STORIES = 200, ARCHIVE_MAX = 50;
 /** A vote timer runs from 10 seconds to an hour. */
 const TIMER_MIN = 10, TIMER_MAX = 3600;
+/** An open round (#404) stays open for up to 14 days. */
+const OPEN_MAX_S = 14 * 86400;
 
 interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
 interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
 interface Seat { id: number; name: string; seen: number; watching: boolean }
-interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint }
+/** reveal_at (#404): the round stays open for votes until then (Unix seconds), whoever is here, and reveals at that
+ * time unless someone reveals it first; null for a live round. */
+interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint; reveal_at: number | null }
 /** The estimate auto-point saved this round, and what the story (and its plan task) had before, for Undo. */
 interface Auto { story: string; sp: number; prev: number | null; taskPrev: number | null | undefined }
 interface Session {
@@ -61,10 +65,23 @@ const archive: Archived[] = [];
 export const POKER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS poker_archive(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL, ended REAL NOT NULL, stories TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS poker_open(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 `;
 
-/** Read the archive at start. */
+/** A session with a round left open (#404) is written to poker_open on every change, so a restart doesn't lose the
+ * votes of a round that runs for days; once the round reveals (or the session goes) the row goes. */
+function keep(con: Database, s: Session) {
+  if (sessions.has(s.id) && s.opts.reveal_at !== null) {
+    con.run("INSERT OR REPLACE INTO poker_open(id, data) VALUES (?, ?)", [s.id, JSON.stringify({ ...s, votes: [...s.votes], people: [...s.people.values()] })]);
+  } else con.run("DELETE FROM poker_open WHERE id=?", [s.id]);
+}
+
+/** Read the archive, and the sessions with a round left open, at start. */
 export function loadPokerArchive(con: Database) {
+  for (const r of con.query("SELECT data FROM poker_open").all() as { data: string }[]) {
+    const d = loads(r.data) as Session & { votes: [number, string][]; people: Seat[] };
+    sessions.set(d.id, { ...d, votes: new Map(d.votes), people: new Map(d.people.map(p => [p.id, p])) });
+  }
   const rows = con.query("SELECT id, name, created, ended, stories FROM poker_archive ORDER BY ended DESC LIMIT ?").all(ARCHIVE_MAX) as
     { id: string; name: string; created: number; ended: number; stories: string }[];
   archive.length = 0;
@@ -91,7 +108,12 @@ function close(con: Database, s: Session, t: number) {
 /** Drop sessions nobody has been in for IDLE_S, keeping the ones with stories in the archive. Runs on every poker
  * request, which is the only way to see them. */
 function sweep(con: Database, t: number) {
-  for (const s of sessions.values()) if (t - s.seen > IDLE_S) { if (s.stories.length) close(con, s, s.seen); else sessions.delete(s.id) }
+  // An open round's session waits for its reveal time before the idle clock starts.
+  for (const s of sessions.values()) {
+    if (t - Math.max(s.seen, s.opts.reveal_at ?? 0) <= IDLE_S) continue;
+    if (s.stories.length) close(con, s, s.seen); else sessions.delete(s.id);
+    keep(con, s);
+  }
 }
 
 const present = (s: Session, t: number) => [...s.people.values()].filter(p => t - p.seen <= HERE_S);
@@ -183,6 +205,7 @@ export function consensus(cards: string[], deck: readonly string[], rule: AutoPo
 function doReveal(con: Database, user: string, s: Session) {
   s.revealed = true;
   s.ends = null;
+  s.opts.reveal_at = null;
   const cur = s.stories.find(x => x.id === s.current);
   const sp = cur ? consensus([...s.votes.values()], DECKS[s.opts.deck], s.opts.auto_point) : null;
   if (!cur || sp === null) return;
@@ -197,8 +220,9 @@ function doReveal(con: Database, user: string, s: Session) {
 function tick(con: Database, user: string, s: Session, t: number): boolean {
   if (s.revealed || !s.current) return false;
   const voters = present(s, t).filter(p => !p.watching);
-  const all = s.opts.auto_reveal && voters.length > 0 && voters.every(p => s.votes.has(p.id));
-  if (!all && !(s.ends !== null && t >= s.ends)) return false;
+  // An open round waits for everyone, not just who is here now: no auto-reveal.
+  const all = s.opts.auto_reveal && s.opts.reveal_at === null && voters.length > 0 && voters.every(p => s.votes.has(p.id));
+  if (!all && !(s.ends !== null && t >= s.ends) && !(s.opts.reveal_at !== null && t >= s.opts.reveal_at)) return false;
   doReveal(con, user, s);
   s.rev++;
   return true;
@@ -212,7 +236,8 @@ const listJson = (t: number) => {
   return {
     // The badge counts sessions someone is in, not ones left open until the 12-hour sweep.
     live: live.filter(s => present(s, t).length).length,
-    sessions: live.map(s => ({ id: s.id, name: s.name, here: present(s, t).length, stories: s.stories.length, done: s.stories.filter(x => x.sp !== null).length })),
+    sessions: live.map(s => ({ id: s.id, name: s.name, here: present(s, t).length, stories: s.stories.length, done: s.stories.filter(x => x.sp !== null).length,
+      reveal_at: s.opts.reveal_at })),
     // Ended sessions (decision 98): points is the sum of the agreed estimates.
     archived: archive.map(a => ({ id: a.id, name: a.name, created: a.created, ended: a.ended, stories: a.stories.length,
       done: a.stories.filter(x => x.sp !== null).length, points: a.stories.reduce((n, x) => n + (x.sp ?? 0), 0) })),
@@ -276,7 +301,7 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
 }
 
 /** Options from the body, over the current ones; a Reply when one is wrong. */
-function optionsArg(b: Dict, o: Options): Options | Reply {
+function optionsArg(b: Dict, o: Options, t: number): Options | Reply {
   const n = { ...o };
   if (b.timer !== undefined) {
     if (b.timer !== 0 && (typeof b.timer !== "number" || !Number.isInteger(b.timer) || b.timer < TIMER_MIN || b.timer > TIMER_MAX)) {
@@ -296,6 +321,11 @@ function optionsArg(b: Dict, o: Options): Options | Reply {
     if (!AUTO_POINT.includes(b.auto_point as AutoPoint)) return err(400, `auto_point must be one of ${AUTO_POINT.join(", ")}`);
     n.auto_point = b.auto_point as AutoPoint;
   }
+  if (b.reveal_at !== undefined) {
+    const v = b.reveal_at;
+    if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v <= t || v > t + OPEN_MAX_S)) return err(400, "reveal_at must be null or a time within the next 14 days");
+    n.reveal_at = v;
+  }
   return n;
 }
 
@@ -311,7 +341,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
     const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
-      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off" }, ends: null, auto: null };
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", reveal_at: null }, ends: null, auto: null };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(con, s, me, t), 201];
@@ -322,6 +352,14 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
   }
   const s = sessions.get(p[1] ?? "");
   if (!s) return err(404, "Session not found");
+  const rev = s.rev, open = s.opts.reveal_at !== null;
+  const out = sessionAct(method, p, q, b, con, me, user, s, t);
+  if (open || s.opts.reveal_at !== null) { if (s.rev !== rev || !sessions.has(s.id)) keep(con, s) }
+  return out;
+}
+
+/** /api/poker/<id>…, on a session that exists. */
+function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person, user: string, s: Session, t: number): Reply {
   const act = p.slice(2).join("/");
   if (act === "" && method === "GET") {
     touch(s, me, t);
@@ -355,7 +393,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     return changed();
   }
   if (act === "options" && method === "POST") {
-    const o = optionsArg(b, s.opts);
+    const o = optionsArg(b, s.opts, t);
     if (Array.isArray(o)) return o;
     const deck = o.deck !== s.opts.deck, timer = o.timer !== s.opts.timer;
     s.opts = o;
