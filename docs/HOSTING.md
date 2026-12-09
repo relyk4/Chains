@@ -71,6 +71,7 @@ variable too. `--help` lists them.
 | `--host` | `PLANNER_HOST` | `127.0.0.1` | `0.0.0.0` lets other machines connect |
 | `--data` | `PLANNER_DATA` | `data` next to the program | Folder that holds `planner.db` |
 | `--coalesce` | `PLANNER_COALESCE_SECONDS` | `120` | Autosaves from one person within this many seconds of the version's first save are grouped into one version |
+| `--files-max-mb` | `PLANNER_FILES_MAX_MB` | `1024` | Most megabytes of item attachments the whole server keeps, across all plans (each file is up to 5 MB, each plan up to 50 MB); `0` turns uploads off. Attachments live in `planner.db`, so every backup grows with them |
 | `--backups` | `PLANNER_BACKUPS` | `14` | Daily copies of `planner.db` to keep in `<data>/backups/` (`planner-YYYY-MM-DD.db`); `0` turns them off |
 | `--allowed-hosts` | `PLANNER_ALLOWED_HOSTS` | *(none)* | Comma list of extra host names the server answers to, such as the name a reverse proxy serves it under. IP addresses, `localhost` and this machine's own name always work; `*` turns the host check off |
 | `--open` | | off | Open the app in the default browser |
@@ -126,6 +127,10 @@ startup and then hourly if today's copy is missing, keeping the newest 14
 (`--backups`). To make one by hand, copy `planner.db` while the server is
 stopped, or use *Settings* > *Plans and storage* > *Back up every plan* while it runs. In Docker:
 `docker cp relyk-chains:/data/planner.db ./relyk-chains-backup.db`.
+Item attachments are stored inside `planner.db`, so each daily copy holds them
+too: with the default caps, uploads can add up to `--files-max-mb` (1 GB) to
+`planner.db` and to each of the backups kept. Lower `--files-max-mb` or
+`--backups` if disk space is tight.
 Integration tokens are not in `planner.db` or its backups but in
 `<data>/secrets.json`; copy that too when moving the data folder.
 

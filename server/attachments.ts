@@ -7,6 +7,7 @@ import type { Database } from "bun:sqlite";
 import { loads, now, type Dict } from "./compat";
 import type { PlanRow } from "./plans";
 import { err, type Reply } from "./routes";
+import { CFG } from "./config";
 
 export const FILES_SCHEMA = `
 CREATE TABLE IF NOT EXISTS item_files(
@@ -16,9 +17,11 @@ CREATE TABLE IF NOT EXISTS item_files(
 CREATE INDEX IF NOT EXISTS ix_item_files ON item_files(plan_id, item_id, id);
 `;
 
-/** Largest file; most bytes across one plan's files; most files on one item. */
-export const FILE_MAX = 5 * 1024 * 1024, PLAN_FILES_MAX = 50 * 1024 * 1024, FILES_PER_ITEM = 50;
-const MB = (n: number) => `${n / 1024 / 1024} MB`;
+// The API tests set smaller caps through these, so a cap is reached without pushing megabytes; not for production use.
+const envBytes = (k: string, def: number) => { const n = Number(process.env[k]); return Number.isInteger(n) && n > 0 ? n : def };
+/** Largest file; most bytes across one plan's files; most files on one item. The server-wide cap is CFG.files_max. */
+export const FILE_MAX = envBytes("PLANNER_TEST_FILE_MAX", 5 * 1024 * 1024), PLAN_FILES_MAX = envBytes("PLANNER_TEST_PLAN_FILES_MAX", 50 * 1024 * 1024), FILES_PER_ITEM = 50;
+const MB = (n: number) => n >= 1024 * 1024 ? `${n / 1024 / 1024} MB` : `${n} bytes`;
 
 const ITEM_RE = /^[\w-]{1,64}$/;
 
@@ -33,7 +36,6 @@ const used = (con: Database, pid: string) => (con.query("SELECT COALESCE(SUM(siz
 /** A stored file name: the last path part, no control characters, at most 200 characters; null when nothing is left. */
 export function fileName(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  // eslint-disable-next-line no-control-regex -- control characters are exactly what is stripped
   const s = (v.split(/[/\\]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 200);
   return s && s !== "." && s !== ".." ? s : null;
 }
@@ -58,6 +60,8 @@ export function routeFiles(method: string, rest: string[], plan: PlanRow, b: Dic
     if (!data.length) return err(400, "The file is empty");
     if (data.length > FILE_MAX) return err(413, `A file is up to ${MB(FILE_MAX)}`);
     if (used(con, pid) + data.length > PLAN_FILES_MAX) return err(413, `This plan's files are up to ${MB(PLAN_FILES_MAX)} in all; delete some first`);
+    const all = (con.query("SELECT COALESCE(SUM(size),0) AS n FROM item_files").get() as { n: number }).n;
+    if (all + data.length > CFG.files_max) return err(413, "The server has no room for more files; ask its admin");
     const n = (con.query("SELECT COUNT(*) AS n FROM item_files WHERE plan_id=? AND item_id=?").get(pid, item) as { n: number }).n;
     if (n >= FILES_PER_ITEM) return err(409, `An item holds up to ${FILES_PER_ITEM} files`);
     const id = con.query("INSERT INTO item_files(plan_id, item_id, name, size, data, by_name, created) VALUES (?,?,?,?,?,?,?)")
@@ -65,6 +69,11 @@ export function routeFiles(method: string, rest: string[], plan: PlanRow, b: Dic
     return [view(con.query(`SELECT ${COLS} FROM item_files WHERE id=?`).get(id) as Row), 201];
   }
   if (rest[0] !== "files") return null;
+  // Every file of the plan, for Plan settings' list of those on items no longer in it.
+  if (rest.length === 1 && method === "GET") {
+    const rows = con.query(`SELECT ${COLS} FROM item_files WHERE plan_id=? ORDER BY id`).all(pid) as Row[];
+    return [{ files: rows.map(view), used: used(con, pid), cap: PLAN_FILES_MAX }, 200];
+  }
   if (rest.length !== 2 || (method !== "GET" && method !== "DELETE")) return err(404, "Unknown endpoint");
   const fid = /^\d{1,15}$/.test(rest[1]!) ? Number(rest[1]) : 0;
   if (method === "DELETE") {
