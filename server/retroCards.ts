@@ -81,7 +81,7 @@ function toTask(con: Database, user: string, b: Board, c: Card, body: Dict, me: 
   const made = { parent: feat.id, name: head(c.text, 200), owner, status: "todo", notes: `From the retro "${b.name}" (Retrospectives).` };
   items.push({ id: item, type: "task", ...made, deps: [] });
   data.items = items;
-  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`);
+  savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name}`, false, me);
   c.task = { plan: r.id, plan_name: r.name, item, feature: txt(feat.name, 200), made };
   c.owner = owner;
   return null;
@@ -103,7 +103,7 @@ function untask(con: Database, user: string, b: Board, c: Card, me: Person): Rep
         && !(Array.isArray(it.deps) && it.deps.length) && !items.some(x => isDict(x) && (x.parent === ref.item || (Array.isArray(x.deps) && x.deps.some(d => isDict(d) && d.id === ref.item))));
       if (!same) return err(409, "That task has changed since; remove it in the plan");
       data.items = items.filter(x => x !== it);
-      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`);
+      savePlan(con, r.id, data, head(`${user} via Retrospectives`, 200), `Retrospectives: ${b.name} (undo)`, false, me);
     }
   }
   c.task = null;
