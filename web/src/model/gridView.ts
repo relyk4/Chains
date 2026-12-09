@@ -9,6 +9,7 @@ import { linksText } from './textLinks';
 import { cfOfKey } from './fields';
 import { scoreOf } from './score';
 import { hasLabel, labKey } from './labels';
+import { statuses, stOf } from './statuses';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 import { rollup, timeOf } from './time';
 
@@ -42,6 +43,7 @@ function passes(S: Plan, C: Computed, f: GVFilt, it: Item): boolean {
   if (f.pi && !f.pi.includes(it.pi || '')) return false;
   if (f.sprint && !f.sprint.includes(it.sprint || '')) return false;
   if (f.label && !hasLabel(it, new Set(f.label.map(labKey)))) return false;
+  if (f.st && !(it.type === 'task' && f.st.includes(stOf(statuses(S), it).id))) return false;
   if (f.under) { let p: Item | undefined = it, hit = false; while (p && !hit) { hit = f.under.includes(p.id); p = p.parent ? C.map[p.parent] : undefined } if (!hit) return false }
   if (f.flags) { const k = flagKeys(C, it); if (!f.flags.some(x => k.includes(x))) return false }
   if (f.due) {

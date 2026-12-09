@@ -211,6 +211,32 @@ release. Each cell holds that feature's tasks in that release.
 A task that follows its feature's release keeps doing so when it moves into
 that release; moved anywhere else it names its own.
 
+## Statuses
+
+A plan starts with four task statuses: *Not started*, *In progress*,
+*Blocked* and *Done*. You can rename them, add your own (such as *In review*
+or *Ready for QA*) and change their order under *Statuses…*, in a Board
+column's ⋯ menu or the Grid's *Columns* menu.
+
+- Each status belongs to one of four categories: *To do*, *In progress*,
+  *Blocked* or *Done*. The category decides what the status means for steps,
+  dates, links, progress and lateness, so *In review* counts as in progress
+  everywhere. Every category keeps at least one status.
+- The Board has a column per status, in the list's order, and WIP limits per
+  status. The editor, the Grid, the right-click menu and bulk *Status* list
+  them, and the colour of a status is its category's.
+- With statuses of your own, the toolbar's *Filter* and the Grid's *Filter*
+  get a *Status* list of them.
+- Reordering statuses moves no task. Changing a status's category moves its
+  tasks with it (an *In review* made *Blocked* blocks them). Removing a status
+  moves its tasks to the first status of its category. *Use the defaults* goes
+  back to the four.
+- Import and live sync with Jira pick the status with the same name as the
+  issue's Jira status, when the plan has one in the matching category. *Send*
+  moves an issue to the Jira status with the task's status name when its
+  workflow allows it.
+- Plans made before this keep the four defaults and store nothing new.
+
 ## Labels
 
 Any item can carry **labels**, short free-form tags such as `backend` or

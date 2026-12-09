@@ -4,7 +4,7 @@
 // SVG (no chart library, AGENTS.md rule 1).
 import { useMemo, useState, type ReactNode } from 'react';
 import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
-import { BCOL_NAME, BCOLS, type BCol } from '../model/board';
+import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput, type FlowCounts, type FlowTask } from '../model/flow';
 import type { Item } from '../model/types';
@@ -103,7 +103,7 @@ function dayLabels(days: readonly string[], x: (i: number) => number, w: number)
   return days.flatMap((d, i) => (days.length - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), anchor: i === days.length - 1 ? 'end' as const : undefined }] : []);
 }
 
-const ORDER: BCol[] = ['done', 'blocked', 'doing', 'todo'];
+const ORDER: BCat[] = ['done', 'blocked', 'doing', 'todo'];
 
 function Cfd({ days, cfd }: { days: string[]; cfd: FlowCounts[] }) {
   const [fig, w] = useChartWidth(W, LEFT * 8), n = days.length;

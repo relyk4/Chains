@@ -2,7 +2,8 @@
 // view, which share the status filter (decision 101).
 import { ownKey } from '../model/compute';
 import { labKey, planLabels } from '../model/labels';
-import type { Computed, Flt } from '../model/types';
+import { stOf } from '../model/statuses';
+import type { Computed, Flt, Plan } from '../model/types';
 import { useStore } from '../state/hooks';
 import { setFlt } from '../state/store';
 import { people } from '../state/team';
@@ -11,10 +12,12 @@ import { Select } from '../ui/fields';
 
 const tog = (a: readonly number[] | undefined, x: number, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
 /** The filter without the parts that are off, so a saved filter stays small. */
-const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {} });
+const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {} });
+/** The plan's status ids still in it (#389): a status removed since drops out of the filter. */
+const liveSts = (S: Plan, ids: readonly string[] | undefined) => (ids ?? []).filter(id => S.statuses?.some(s => s.id === id));
 
 export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
-  const who = useStore(s => s.who), teams = people.use()?.teams;
+  const S = useStore(s => s.plan.S), who = useStore(s => s.who), teams = people.use()?.teams;
   // Owners as the filter matches them (ownKey), each shown as first written; saved ones gone from the plan stay, at 0,
   // so they can be unticked.
   const oc = new Map<string, number>(), nm = new Map<string, string>();
@@ -43,6 +46,10 @@ export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
         inner={<><span className="fl1">{o || 'No owner'}</span><span className="fc">{oc.get(ownKey(o)) || 0}</span></>} />)}</> : null}
     {ts.length ? <><p className="fh">Team</p>
       {ts.map(t => <CheckRow key={t.id} cls="fo" data-ft={t.id} checked={!!flt.teams?.includes(t.id)} onChange={on => put({ ...flt, teams: tog(flt.teams, t.id, on) })} inner={<span className="fl1">{t.name}</span>} />)}</> : null}
+    {/* A plan's own statuses (#389), only when it has them: the state list above covers the four defaults. */}
+    {S.statuses ? <><p className="fh">Status</p>
+      {S.statuses.map(s => <CheckRow key={s.id} cls="fo" data-fst={s.id} checked={!!flt.sts?.includes(s.id)} onChange={on => put({ ...flt, sts: on ? [...liveSts(S, flt.sts), s.id] : liveSts(S, flt.sts).filter(x => x !== s.id) })}
+        inner={<><span className={'dot ' + s.cat}></span><span className="fl1">{s.name}</span><span className="fc">{C.order.filter(t => stOf(S.statuses!, t).id === s.id).length}</span></>} />)}</> : null}
     {labs.length ? <><p className="fh">Label</p>
       {[...labs, { l: '', n: noLab }].map(x => <CheckRow key={x.l || '-'} cls="fo" data-flb={x.l} checked={lp.has(labKey(x.l))} onChange={on => put({ ...flt, labels: on ? [...unLab(x.l), x.l] : unLab(x.l) })}
         inner={<><span className="fl1">{x.l || 'No label'}</span><span className="fc">{x.n}</span></>} />)}</> : null}
