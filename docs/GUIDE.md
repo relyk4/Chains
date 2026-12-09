@@ -449,7 +449,8 @@ an admin turns it on in *Settings* > *Modules*.
 - **Answer**: score each statement from 1 (not at all) to 5 (completely). You
   can change your answer until the round is closed. Answers are anonymous:
   while a round is open the team sees only how many answered, and once it is
-  closed only the averages.
+  closed only the averages (and only when at least 3 people answered). An
+  admin's backup of the team data does contain each person's answers.
 - **Close** the round when everyone has answered (whoever started it, the
   team's PM or an admin can).
 - **Trend**: closed rounds show as a chart, for all questions or one, or as a

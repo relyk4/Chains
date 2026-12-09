@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS pulse_answers(round_id TEXT NOT NULL, person_id INTEG
 export const DEFAULT_QUESTIONS = ["We deliver work we're proud of", "Our pace is sustainable", "We're learning and getting better",
   "We help each other", "We enjoy working together"];
 export const MAX_QUESTIONS = 8, QUESTION_LEN = 120, ROUNDS_MAX = 50;
+/** Fewest answers a round shows averages for. */
+export const MIN_ANSWERS = 3;
 const ID = /^[\w-]{1,64}$/;
 
 interface Round { id: string; team_id: number; sprint_id: number | null; name: string; created: number; created_by: number; closed: number | null; questions: string }
@@ -62,8 +64,8 @@ function roundJson(con: Database, r: Round, me: Person): Dict {
   const res = results(con, r), by = con.query("SELECT login, name, proxy_name FROM people WHERE id=?").get(r.created_by) as { login: string; name: string | null; proxy_name: string | null } | null;
   return { id: r.id, name: r.name, sprint_id: r.sprint_id, sprint: sprintName(con, r.sprint_id), created: r.created, closed: r.closed, by_name: by ? display(by) : "",
     questions: loads(r.questions), answers: res.answers, mine: mine ? loads(mine.scores) : null,
-    // Averages only once closed: while open, the first few answers would give people away.
-    scores: r.closed === null ? null : res.scores, can_close: r.created_by === me.id || can(me, "team", { team_id: r.team_id }) };
+    // Averages only once closed and with at least MIN_ANSWERS answers: fewer would give people away.
+    scores: r.closed === null || res.answers < MIN_ANSWERS ? null : res.scores, can_close: r.created_by === me.id || can(me, "team", { team_id: r.team_id }) };
 }
 
 /** ?team=<id>, else your own; someone who can't see the team gets 404. */
