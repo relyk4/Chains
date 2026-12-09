@@ -2,10 +2,10 @@
 // (no second history store), and when it finishes at its recent pace: the work it completed over its last whole weeks.
 // Pure, so the numbers are tested without a page.
 import { dayNum, isoDay, weekday } from '../../../shared/dates';
+import type { BurnUnit } from './burndown';
 import { statesAt, type LogRow } from './history';
 import type { Item } from './types';
 
-export type FcUnit = 'sp' | 'count';
 /** Whole weeks the chart shows before this one, and how many of the latest the pace is taken over. */
 export const FC_WEEKS = 12, PACE_WEEKS = 6;
 /** The furthest a projection is drawn: past this the pace is too slow to call it a date. */
@@ -14,7 +14,7 @@ const MAX_WEEKS = 104;
 /** One moment: the end of the week starting `week` (the last: today), with the release's remaining and done work. */
 export interface FcPoint { week: string; at: string; remaining: number; done: number }
 export interface Forecast {
-  unit: FcUnit; points: FcPoint[];
+  unit: BurnUnit; points: FcPoint[];
   /** Work completed per week over the last PACE_WEEKS whole weeks; 0 when none was. */
   pace: number;
   /** The projected finish day (YYYY-MM-DD): today when nothing is left, null when the pace can't reach it. */
@@ -23,7 +23,7 @@ export interface Forecast {
 
 /** The forecast for the tasks `ids` as of `today` (YYYY-MM-DD). rows: the change log back to the first week shown;
  * base: a version's items from before then. dayStart: when a day starts (tests pass UTC). */
-export function forecast(ids: ReadonlySet<string>, items: readonly Item[], rows: readonly LogRow[], today: string, unit: FcUnit,
+export function forecast(ids: ReadonlySet<string>, items: readonly Item[], rows: readonly LogRow[], today: string, unit: BurnUnit,
   dayStart: (day: string) => number, base: readonly Item[] = []): Forecast {
   const t = dayNum(today)!, mon = t - weekday(t);
   // The ends of the last FC_WEEKS whole weeks (next Monday's start), then the end of today.
@@ -46,4 +46,4 @@ export function forecast(ids: ReadonlySet<string>, items: readonly Item[], rows:
 }
 
 /** The unit a release is best counted in: story points once any of its tasks has some, else tasks. */
-export const fcUnit = (ts: readonly Item[]): FcUnit => (ts.some(t => (t.sp ?? 0) > 0) ? 'sp' : 'count');
+export const burnUnit = (ts: readonly Item[]): BurnUnit => (ts.some(t => (t.sp ?? 0) > 0) ? 'sp' : 'count');

@@ -22,7 +22,7 @@ export function xrefFollow(con: Database, data: Dict, me: Person | null): Dict |
   const out: Dict = {}, plans = new Map<string, { name: string; byId: Map<string, Dict> } | null>();
   const plan = (id: string) => {
     if (!plans.has(id)) {
-      const r = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=?").get(id) as ({ name: string; data: string } & AccessRow) | null;
+      const r = con.query("SELECT name, data, access, creator_id, team_id FROM plans WHERE id=? AND scenario_of IS NULL").get(id) as ({ name: string; data: string } & AccessRow) | null;
       plans.set(id, !r || planLevel(me, r) === "none" ? null : { name: r.name, byId: new Map(items(loads(r.data) as Dict).map(i => [String(i.id), i])) });
     }
     return plans.get(id)!;

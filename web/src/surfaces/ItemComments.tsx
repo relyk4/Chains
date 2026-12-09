@@ -1,6 +1,7 @@
 // An item's comment thread in its editor (#376, decision 121): newest last, scrolled to the end; your own comments can be
 // edited or deleted, and a PM or admin can delete anyone's. Comments live on the server, not in the plan, so nothing
 // here goes through mutate(). Keyed by item id by its caller, so a new item starts a new thread.
+import { setWatch, watching } from '../state/inbox';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { COMMENT_MAX, COMMENTS_PER_ITEM, deleteComment, editComment, loadThread, postComment, refreshCounts, useCommentCount, type ItemComment } from '../state/comments';
 import { ago, dtFmt, POLL_MS, store, toast } from '../state/store';
@@ -59,6 +60,7 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
 
   if (!list) return <p className="muted" data-icm-state={id}>{failed || 'Loading…'}</p>;
   return <div className="icm" data-icm={id}>
+    <WatchItem id={id} />
     {failed ? <p className="ferr">{failed}</p> : null}
     {list.length ? <ul className="icm-list" ref={box}>{list.map(c => <li key={c.id} className="icm-c" data-comment={c.id}>
       <div className="icm-h"><span className="icm-w"><span className="icm-a">{c.by_name}</span><span className="muted" data-tip={dtFmt(c.created)}>{ago(c.created)}</span>
@@ -79,6 +81,14 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
 }
 
 /** An item's comment count in the Grid, before its name so a cut-off name keeps it in view (nothing when it has none, or without a sign-in). */
+/** Watch this item (#384): its changes and comments, and mentions of you, come to your inbox. */
+function WatchItem({ id }: { id: string }) {
+  const w = watching.use(), on = !!w?.items.includes(id);
+  if (!w) return null;
+  return <div className="icm-watch">{w.whole ? <span className="muted"><Ico n="eye" />You watch this whole plan</span>
+    : <button type="button" className="btn sm quiet" id="watch-item" aria-pressed={on} onClick={() => void setWatch(!on, id)}><Ico n="eye" />{on ? 'Watching' : 'Watch'}</button>}</div>;
+}
+
 export function CommentBadge({ id }: { id: string }) {
   const n = useCommentCount(id);
   return n ? <span className="icm-n" data-cmts={id} data-tip={`${n} ${n === 1 ? 'comment' : 'comments'}`}><Ico n="message" /><Count n={n} label={`${n} ${n === 1 ? 'comment' : 'comments'}`} /></span> : null;

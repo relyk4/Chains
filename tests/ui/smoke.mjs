@@ -37,7 +37,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // More holds only this plan; app-scoped actions sit in Settings > Plans (decision 36)
   $('#more-btn').click(); await settle();
-  ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, downloads, map export, archive');
+  ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,scn,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, scenarios, downloads, map export, archive');
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
   $('#app-set').click(); await settle();

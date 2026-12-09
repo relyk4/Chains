@@ -69,7 +69,7 @@ export function routeSearch(method: string, p: string[], q: Map<string, string>,
   if (tooLong(raw, query)) return err(400, TOO_LONG);
   const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
   if (isEmpty(query)) return [out, 200];
-  const all = con.query("SELECT id,name,rev,access,creator_id,team_id FROM plans WHERE archived=0 ORDER BY updated DESC").all() as ({ id: string; name: string; rev: number } & AccessRow)[];
+  const all = con.query("SELECT id,name,rev,access,creator_id,team_id FROM plans WHERE archived=0 AND scenario_of IS NULL ORDER BY updated DESC").all() as ({ id: string; name: string; rev: number } & AccessRow)[];
   const live = new Set(all.map(r => r.id));
   // Plans they can't view (#375) are left out, names included; the cache still keeps them for those who can.
   const rows = all.filter(r => planLevel(me, r) !== "none");
