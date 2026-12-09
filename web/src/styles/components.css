@@ -362,3 +362,11 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .acc-list li{display:flex;align-items:center;gap:var(--s2)}
 .acc-list .acc-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acc-list .acc-lv{flex:none;width:auto;min-width:9em}
+/* Markdown in notes (#416, MdText in LinkText.tsx): blocks a little apart, code on the pane ground. */
+.md>*{display:block;margin:0}
+.md>*+*{margin-top:var(--s3)}
+.md :is(ul,ol){padding-left:var(--s6);white-space:normal}
+.md li{white-space:pre-wrap}
+.md code{font-family:var(--mono);font-size:var(--t-sm);background:var(--pane);border-radius:var(--r-1);padding:0 var(--s1)}
+.md .md-pre{white-space:pre;overflow-x:auto;padding:var(--s2) var(--s3)}
+.md a{color:var(--accent)}
