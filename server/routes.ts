@@ -1,8 +1,9 @@
 // The plan endpoints under /api. Each runs inside one transaction; the caller sends the reply after commit.
 import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
-import { CFG, VERSION } from "./config";
+import { CFG, signinOn, VERSION } from "./config";
 import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
+import { setupCode, setupOpen } from "./accounts";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
 import { offPath, routeModules } from "./modules";
@@ -35,13 +36,21 @@ export const dateArg = (v: unknown, what: string): string | Reply => dateOrNull(
 
 const listArgs = (q: Map<string, string>, k: string, def: number, max: number) => Math.max(1, Math.min(toInt(q.get(k) ?? def), max));
 
-/** Return [body, status] for /api/<p…>. */
-export function route(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, who: string | null, me: Person | null = null): Reply {
+/** Return [body, status] for /api/<p…>. local: with --local-accounts, how this request signed in (#395). */
+export function route(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, who: string | null, me: Person | null = null,
+  local: { via: "local" | "proxy" | null; must_change: boolean } | null = null): Reply {
   const is = (...want: string[]) => p.length === want.length && want.every((w, i) => p[i] === w);
   if (is("health")) {
     const base = { ok: true, version: VERSION, timezone: CFG.timezone, today: today(CFG.timezone) };
     // The page shows this name, read only, instead of the one typed in Your name.
-    if (!CFG.user_header) return [base, 200];
+    if (!signinOn()) return [base, 200];
+    if (local) {
+      // setup: nobody has a password yet, so the page offers the first-run form (and the server prints a code for it).
+      const setup = setupOpen(con);
+      if (setup) setupCode(con);
+      const out = local.via === "proxy" && CFG.sign_out ? { sign_out: CFG.sign_out } : {};
+      return [{ ...base, signin: true, user: who, local: { setup, ...local }, ...out }, 200];
+    }
     if (!CFG.demo) return [{ ...base, signin: true, user: who, ...(CFG.sign_out ? { sign_out: CFG.sign_out } : {}) }, 200];
     // Demo sign-in: the page builds its switcher from this list.
     const seeded = con.query("SELECT step, ts FROM demo_seed ORDER BY rowid").all();

@@ -13,7 +13,8 @@ const locked = cell<readonly string[]>([]);
 let asked = false;
 store.subscribe(() => {
   const s = store.get();
-  if (asked || !s.server.up || s.signin !== null) return;
+  // While built-in sign-in's form stands in for the app (#395), the server answers nothing but health.
+  if (asked || !s.server.up || s.signin !== null || s.gate !== null) return;
   asked = true;
   api<{ locked?: string[] }>('GET', '/api/me').then(me => { locked.set(me.locked ?? []) })
     .catch((e: Error) => toast('Couldn\'t ask the server which modules are on: ' + e.message));

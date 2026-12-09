@@ -12,6 +12,7 @@ import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { CommitInput } from './edparts';
+import { AddPerson, PasswordActions } from './PeopleAuth';
 
 /** Run a change; its error, if any, goes to a toast. */
 const run = (p: Promise<void>) => { p.catch((e: Error) => toast(e.message)) };
@@ -80,18 +81,19 @@ function PersonRow({ p, data }: { p: Person; data: P }) {
   return <li className="pt-row pt-person" data-person={p.id}>
     <span className="pt-who">
       <span className="pt-name">{p.name || p.login}</span>
-      <span className="pt-meta">{`${p.login} · ${ROLE_LABEL[p.role]}${p.id === me.id ? ' (you)' : ''}`}{may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <Tip tip={`Works ${p.capacity_pct}% of a full week, which scales their capacity`}><span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span></Tip> : null}</span>
+      <span className="pt-meta">{`${p.login} · ${ROLE_LABEL[p.role]}${p.id === me.id ? ' (you)' : ''}${p.has_password ? ' · Password' : ''}`}{may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <Tip tip={`Works ${p.capacity_pct}% of a full week, which scales their capacity`}><span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span></Tip> : null}</span>
     </span>
     {add ? <button className="btn sm pt-join" data-add={p.id} aria-label={`Add ${p.name} to ${data.team?.name ?? 'your team'}`} onClick={() => run(editPerson(p, { team_id: me.team_id }))}><Ico n="plus" />Add to team</button>
       : may('team') ? <Select className="pt-sel" aria-label={`Team for ${p.name}`} value={String(p.team_id ?? '')} onChange={v => run(editPerson(p, { team_id: v ? +v : null }))}
         options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /> : <span className="pt-sel pt-ro">{teamName}</span>}
-    {may('name') || may('role') || may('capacity') ? <More label={`Details for ${p.name}`} open={open} panel={panel} onToggle={() => setOpen(!open)} /> : <span />}
+    {may('name') || may('role') || may('capacity') || may('password') ? <More label={`Details for ${p.name}`} open={open} panel={panel} onToggle={() => setOpen(!open)} /> : <span />}
     {open ? <div className="pt-more" id={panel}>
       {may('name') ? <label className="field">Display name<CommitInput aria-label={`Display name for ${p.login}`} value={p.name} placeholder={p.login} onCommit={v => { if (v.trim() !== p.name) run(editPerson(p, { name: v })) }} /></label> : null}
       {may('role') ? <div className="field">Role<Select className="pt-sel" aria-label={`Role for ${p.name}`} value={p.role} onChange={v => run(editPerson(p, { role: v as Role }))}
         options={roles.map(r => ({ v: r, l: ROLE_LABEL[r] }))} /></div> : null}
       {may('capacity') ? <div className="field"><Tip tip="The share of each working day this person spends on the team's sprints"><span>Capacity %</span></Tip><NumberField className="pt-cap" value={String(p.capacity_pct ?? 100)} min={1} max={100} step={5} aria-label={`Capacity % for ${p.name}`} data-cap={p.id}
         onCommit={v => { const n = Number(v); if (Number.isInteger(n) && n >= 1 && n <= 100 && n !== p.capacity_pct) run(editPerson(p, { capacity_pct: n })); else if (!(Number.isInteger(n) && n >= 1 && n <= 100)) toast('Capacity is a whole percent from 1 to 100.') }} /></div> : null}
+      {may('password') ? <PasswordActions p={p} /> : null}
     </div> : null}
   </li>;
 }
@@ -171,6 +173,7 @@ export function PeopleTeams({ onDraft, warn }: { onDraft: (name: string) => void
     {data.canCreateTeam ? <NewTeam onDraft={onDraft} warn={warn} /> : null}
     <h4 className="pt-h">People</h4>
     <PeopleList data={data} />
+    {data.canAddPerson ? <AddPerson data={data} /> : null}
     {admin ? <Listed data={data} /> : null}
     <Recent data={data} />
   </>;

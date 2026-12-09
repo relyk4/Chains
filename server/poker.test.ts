@@ -4,7 +4,7 @@ import type { Person } from "./access";
 import type { Dict } from "./compat";
 import { clock, consensus, DECKS, routePoker, sessions } from "./poker";
 
-const person = (id: number, name: string): Person => ({ id, login: name.toLowerCase(), name, proxy_name: "", team_id: null, role: "member", ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, last_seen: null, groups: null });
+const person = (id: number, name: string): Person => ({ id, login: name.toLowerCase(), name, proxy_name: "", team_id: null, role: "member", ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, last_seen: null, groups: null, pw_hash: null, pw_temp: 0 });
 // Typed and pasted stories never touch the database.
 const con = {} as Database;
 const call = (me: Person, method: string, path: string, b: Dict = {}) => routePoker(method, ["poker", ...path.split("/").filter(Boolean)], new Map(), b, con, me, me.name)!;

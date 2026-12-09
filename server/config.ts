@@ -38,7 +38,14 @@ export const CFG = {
   timezone: "UTC",
   /** --modules-off: module ids (server/modules.ts) locked off; Settings can't turn them on. */
   modules_off: new Set<string>(),
+  /** --local-accounts (#395): people sign in with a name and password kept by Chains. */
+  local: false,
+  /** --trusted-proxies: addresses whose user header is believed; empty believes any (the header-only setup). */
+  proxies: new Set<string>(),
 };
+
+/** Is anyone signed in: behind a sign-in proxy, demo sign-in or built-in accounts. */
+export const signinOn = () => !!CFG.user_header || CFG.local;
 
 interface Args {
   host: string;
@@ -62,6 +69,8 @@ interface Args {
   admins: string;
   timezone: string;
   modules_off: string;
+  local_accounts: boolean;
+  trusted_proxies: string;
 }
 
 interface Opt { flag: string; key: keyof Args | "help"; kind: "str" | "int" | "bool" | "help"; def: string | boolean; help?: string }
@@ -123,6 +132,12 @@ function options(root: string): Opt[] {
     { flag: "--modules-off", key: "modules_off", kind: "str", def: env("PLANNER_MODULES_OFF", ""),
       help: "Comma list of modules to lock off, e.g. calendar: they are hidden for everyone and an admin can't turn "
         + "them on in Settings. Their data is kept" },
+    { flag: "--local-accounts", key: "local_accounts", kind: "bool", def: process.env.PLANNER_LOCAL_ACCOUNTS === "1",
+      help: "Let people sign in with a name and password kept by Chains. Works alone or beside --trust-user-header "
+        + "(then --trusted-proxies is needed too). On a new server, the first admin is made with a setup code it prints" },
+    { flag: "--trusted-proxies", key: "trusted_proxies", kind: "str", def: env("PLANNER_TRUSTED_PROXIES", ""),
+      help: "Comma list of addresses of the sign-in proxy, e.g. 127.0.0.1: its user header is believed only from them. "
+        + "Required with both --local-accounts and --trust-user-header" },
   ];
 }
 

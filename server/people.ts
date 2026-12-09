@@ -1,12 +1,12 @@
 // People and teams (#102): who is signed in, which team they are in and their role. Only used behind a sign-in proxy
-// (--trust-user-header) or demo sign-in; without one the tables stay empty and the endpoints answer 404. They are the
+// (--trust-user-header), built-in accounts (--local-accounts) or demo sign-in; without one the tables stay empty and the endpoints answer 404. They are the
 // first shared team data (#135): each row has a rev, a stale update gets 409 with the current row, and every change
 // is logged in team_changes in the request's transaction.
 import type { Database } from "bun:sqlite";
 import { can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
-import { CFG } from "./config";
+import { CFG, signinOn } from "./config";
 import { dumps, head, lower, now, strip, toInt, type Dict } from "./compat";
 import { groupArg, groupsOn, listedFilter, routeListSettings, type Source } from "./groups";
 import { err, type Reply } from "./routes";
@@ -116,12 +116,14 @@ function personCan(me: Person, p: Person, follow: Set<number>): string[] {
   if (teamOk && !followed && into) out.push("team");
   if ((!followed || me.role === "admin") && !isListedAdmin(p.login) && (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("role");
   if (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id }))) out.push("capacity");
+  // Built-in accounts (#395): an admin sets anyone's temporary password, a PM those on their team (never an admin's).
+  if (CFG.local && (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("password");
   return out;
 }
 
 function personJson(me: Person, p: Person, follow: Set<number>): Dict {
   const j = { id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, ext_id: p.ext_id, created: p.created, rev: p.rev,
-    last_seen: p.last_seen, can: personCan(me, p, follow) };
+    last_seen: p.last_seen, can: personCan(me, p, follow), ...(CFG.local ? { has_password: p.pw_hash !== null } : {}) };
   // Default capacity (#204) is for the PM and admins only.
   return j.can.includes("capacity") ? { ...j, capacity_pct: p.capacity_pct ?? 100 } : j;
 }
@@ -156,7 +158,7 @@ function teamArg(con: Database, v: unknown): number | null | Reply {
 /** Set a plan's optional team (PATCH /api/plans/<id> {"team": id or null}), now `from`. Returns an error reply or the
  * team's name. */
 export function planTeamArg(con: Database, v: unknown, me: Person | null, from: number | null): { team: number | null; name: string } | Reply {
-  if (!CFG.user_header || !me) return err(400, "Plan teams need a sign-in proxy (--trust-user-header)");
+  if (!signinOn() || !me) return err(400, "Plan teams need a sign-in proxy (--trust-user-header)");
   const t = teamArg(con, v);
   if (Array.isArray(t)) return t;
   if (t !== from && !canSetPlanTeam(me, from, t)) return err(403, "Only an admin, or the PM of both teams, can move a plan to another team");
@@ -170,7 +172,8 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     // locked: modules --modules-off turns off, which apply to plan data without a sign-in too (the Decision log, #330).
     if (!me) return [{ signin: false, person: null, team: null, locked: [...CFG.modules_off] }, 200];
     const t = me.team_id === null ? null : teamById(con, me.team_id);
-    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin", modules: modulesJson(con) }, 200];
+    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin",
+      ...(CFG.local ? { can_add_person: canAddPerson(me) } : {}), modules: modulesJson(con) }, 200];
   }
   if (!me) return err(404, "People and teams need a sign-in proxy (--trust-user-header)");
   const changes = routeChanges(method, p, q, con, me, pid => { const x = personById(con, pid); return x ? display(x) : "someone"; });
@@ -292,6 +295,55 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     return [personJson(after.id === me.id ? after : me, after, follow), 200];
   }
   return err(404, "Unknown endpoint");
+}
+
+// ------------------------------------------------------------------ built-in accounts (#395)
+
+/** An admin adds anyone; a PM with a team adds people to it. */
+const canAddPerson = (me: Person) => me.role === "admin" || (me.role === "pm" && me.team_id !== null);
+
+/** Add someone with a temporary password (POST /api/people). login and the password's hash are already checked. A PM's
+ * new person joins the PM's team as a member; an admin may give a team (or none) and a role. */
+export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string): Reply {
+  if (!canAddPerson(me)) return err(403, "Only an admin or a team's PM can add people");
+  const name = b.name === undefined || b.name === null ? "" : nameArg(b.name, "Name", true);
+  if (typeof name !== "string") return name;
+  let team = me.role === "admin" ? null : me.team_id, role: Role = "member";
+  if (me.role === "admin" && b.team_id !== undefined) {
+    const t = teamArg(con, b.team_id);
+    if (Array.isArray(t)) return t;
+    team = t;
+  }
+  if (me.role === "admin" && b.role !== undefined) {
+    if (!ROLES.includes(b.role as Role)) return err(400, "role must be admin, pm or member");
+    role = b.role as Role;
+  }
+  if (isListedAdmin(login)) role = "admin";
+  if (con.query("SELECT 1 FROM people WHERE login=?").get(login)) return err(400, "Someone with that sign-in name already exists");
+  const follow = followingTeams(con);
+  if (team !== null && follow.has(team)) return err(403, `${teamById(con, team)!.name} follows its sign-in group: change the group instead`);
+  const ts = now();
+  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp) VALUES (?, ?, ?, ?, ?, ?, 1)")
+    .run(login, name, team, role, ts, hash).lastInsertRowid);
+  const p = personById(con, id)!;
+  logTeamChange(con, me, "person", id, team, null, personRec(p), ts);
+  return [personJson(me, p, follow), 201];
+}
+
+/** 404 or 403 when `me` may not set this person's password, else null. */
+export function passwordDenied(con: Database, me: Person, id: number): Reply | null {
+  const x = Number.isInteger(id) ? personById(con, id) : null;
+  if (!x) return err(404, "Person not found");
+  return personCan(me, x, followingTeams(con)).includes("password") ? null : err(403, "Only an admin or the person's PM can set their password");
+}
+
+/** Set a temporary password (hash) or turn password sign-in off (null) for someone; their sessions end either way. */
+export function setPassword(con: Database, me: Person, id: number, hash: string | null): Reply {
+  const denied = passwordDenied(con, me, id);
+  if (denied) return denied;
+  con.query("UPDATE people SET pw_hash=?, pw_temp=? WHERE id=?").run(hash, hash === null ? 0 : 1, id);
+  con.query("DELETE FROM sessions WHERE person_id=?").run(id);
+  return [personJson(me, personById(con, id)!, followingTeams(con)), 200];
 }
 
 /** One page of the people list (#212): ?filter=team|none|all (team: ?team=<id>, else your own), ?q= matching a name

@@ -15,7 +15,8 @@ const shellSplit = s => [...s.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m
 
 /** Starts the server from source (after building web/dist) or PLANNER_SERVER_CMD, on a throwaway data folder. The free
  *  port is released before the server binds it, so another process can take it first: the server then exits with
- *  EADDRINUSE and we try a new port. Its own "running at …:<port>" line (printed even with PLANNER_QUIET) says it's ours. */
+ *  EADDRINUSE and we try a new port. Its own "running at …:<port>" line (printed even with PLANNER_QUIET) says it's ours. Returns
+ *  {origin, data, stop}: data is the throwaway data folder. */
 export async function startServer(prefix, args = []) {
   // Memory-backed when there is one: SQLite commits fsync, and a slow disk makes every save slow.
   const data = mkdtempSync(join(existsSync('/dev/shm') ? '/dev/shm' : tmpdir(), prefix));
@@ -39,7 +40,7 @@ export async function startServer(prefix, args = []) {
     let up;
     try {up = await until(() => want.test(out) ? 'up' : exited && 'exited', 'the server to start', 20000)}
     catch (e) {srv.kill(); drop(); throw new Error(`${e.message}\n${err}`)}
-    if (up === 'up') {out = ''; return {origin: `http://127.0.0.1:${port}/`, stop: () => {srv.kill(); drop()}}}
+    if (up === 'up') {out = ''; return {origin: `http://127.0.0.1:${port}/`, data, stop: () => {srv.kill(); drop()}}}
     // Let stderr finish arriving after the exit.
     await new Promise(r => srv.stderr.readableEnded ? r() : srv.stderr.once('end', r));
     if (attempt < 4 && err.includes('EADDRINUSE')) continue;

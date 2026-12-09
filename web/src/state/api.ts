@@ -14,6 +14,9 @@ export const setSignin = (who: string | null) => { signinWho = who };
 /** With demo sign-in (--demo-users) the chosen sample person's id, sent as X-Demo-User; null otherwise. */
 let demoId: string | null = null;
 export const setDemoId = (id: string | null) => { demoId = id };
+/** Built-in sign-in (--local-accounts) is on: a 401 then means the session ended, so the page reloads to its form. */
+let localOn = false;
+export const setLocal = (on: boolean) => { localOn = on };
 export const user = () => signinWho ?? ((LS.get(K.user) || '').trim() || 'me');
 
 export async function api<T = Record<string, unknown>>(method: string, url: string, body?: unknown, hdr?: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -23,6 +26,9 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
   } catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
   let j: Record<string, unknown> = {};
   try { j = await r.json() as Record<string, unknown> } catch { /* empty or non-JSON body */ }
+  // The session ended, or a temporary password must be changed first: reload to the sign-in surface, nothing to toast.
+  // Only once the app was running signed in (signinWho set), so a call made before then can't reload in a loop.
+  if (localOn && signinWho !== null && ((r.status === 401 && !url.startsWith('/api/auth/')) || (r.status === 403 && j.must_change === true))) { location.reload(); return new Promise<T>(() => {}) }
   if (!r.ok) throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j);
   return j as T;
 }
@@ -35,16 +41,26 @@ export type PlanLevel = 'view' | 'edit' | 'manage';
 /** A sample person of demo sign-in (GET /api/health with --demo-users). */
 export interface DemoPerson { id: string; name: string; role: string; team: string | null }
 export interface PlanDoc extends PlanMeta { data: unknown }
+/** Built-in sign-in's state (GET /api/health with --local-accounts). via: how this browser is signed in. */
+export interface LocalSignin { setup: boolean; via: 'local' | 'proxy' | null; must_change: boolean }
 interface Saved { rev: number; updated?: number; unchanged?: boolean }
 
 export const db = {
-  async health() { return api<{ ok: boolean; version?: string; signin?: boolean; user?: string | null; sign_out?: string; demo?: { team: string; people: DemoPerson[] } }>('GET', '/api/health') },
+  async health() { return api<{ ok: boolean; version?: string; signin?: boolean; user?: string | null; sign_out?: string; local?: LocalSignin; demo?: { team: string; people: DemoPerson[] } }>('GET', '/api/health') },
   list: (arch?: boolean) => api<PlanMeta[]>('GET', '/api/plans' + (arch ? '?archived=1' : '')),
   get: (id: string) => api<PlanDoc>('GET', '/api/plans/' + encodeURIComponent(id)),
   create: (name: string | null, data: Plan | null, copyFrom?: string) => api<PlanDoc>('POST', '/api/plans', { name, data, copy_from: copyFrom }),
   save: (id: string, data: Plan, rev: number, force: boolean) => api<Saved>('PUT', '/api/plans/' + encodeURIComponent(id), { data, base_rev: rev, force }),
   patch: (id: string, b: { archived?: boolean; team?: number | null }) => api<PlanMeta>('PATCH', '/api/plans/' + encodeURIComponent(id), b),
   exportAll: () => api('GET', '/api/export'),
+};
+
+/** Built-in sign-in (#395). Errors come back as ApiError with the server's message. */
+export const auth = {
+  login: (login: string, password: string) => api<{ user: string; must_change: boolean }>('POST', '/api/auth/login', { login, password }),
+  logout: () => api('POST', '/api/auth/logout', {}),
+  setup: (b: { code: string; login: string; name: string; password: string }) => api<{ user: string }>('POST', '/api/auth/setup', b),
+  password: (current: string, password: string) => api('POST', '/api/auth/password', { current, password }),
 };
 
 /** A browser download of text or a blob, confirmed with a toast (CSV gets a UTF-8 BOM so Excel reads non-ASCII names correctly). */
