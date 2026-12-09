@@ -1,7 +1,7 @@
 // Scrum poker with no session open (#157): a start row, the live sessions as cards with Join and Copy invite
 // link, and under them the archive of ended sessions (decision 98), each opening read-only.
 import { useState, type FormEvent } from 'react';
-import { spText } from '../model/poker';
+import { revealText, spText } from '../model/poker';
 import { copyInvite, getArchived, joinSession, newSession, pokerList, type Archived, type ArchivedSummary } from '../state/poker';
 import { toast } from '../state/store';
 import { IconButton } from '../ui/controls';
@@ -27,6 +27,7 @@ export function Lobby() {
           {list.sessions.map(x => <li key={x.id} className="pk-tile">
             <span className="pk-sn">{x.name}</span>
             <span className="pk-sm"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.stories ? `${x.done} of ${stories(x.stories)} done` : 'No stories yet'}`}</span>
+            {x.reveal_at !== null ? <span className="pk-sm" data-open={x.id}><Ico n="clock" />{`Open for votes until ${revealText(x.reveal_at)}`}</span> : null}
             <span className="pk-tacts">
               <button className="btn sm" data-join={x.id} aria-label={`Join ${x.name}`} onClick={() => void joinSession(x.id)}><Ico n="log-in" />Join</button>
               <IconButton icon="link" className="sm" data-invite={x.id} label={`Copy invite link to ${x.name}`} tip="Copy invite link" onClick={() => copyInvite(x.id)} />

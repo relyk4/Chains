@@ -2,6 +2,7 @@
 // transactions, so other requests carry on while a tracker answers.
 import { FOLLOWED_KEYS, xrefOf } from "../../shared/xref";
 import type { Database } from "bun:sqlite";
+import { audit } from "../audit";
 import { CFG } from "../config";
 import { secretToken, setSecretToken, tx } from "../db";
 import { clip, KIND, lookup, s, STATUS } from "../diff";
@@ -51,7 +52,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
       }
       if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
-      return [tx(con => putCalAdmin(con, b)), 200];
+      return [tx(con => { const out = putCalAdmin(con, b); audit(con, me ?? user, "integration", "Calendar sync", "", "Settings saved"); return out }), 200];
     }
     const prov = p.length > 1 ? INT_KINDS.get(p[1]!) : undefined;
     if (!prov || p.length > 3) return err(404, "Unknown integration");
@@ -87,6 +88,8 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         // Boards first: a bad one throws, rolling back the row, before the token is written outside the transaction.
         if (kind === "jira" && Object.hasOwn(b, "boards")) setJiraBoards(con, b.boards);
         setSecretToken(kind, token);
+        audit(con, me ?? user, "integration", prov.label, r ? (r.enabled ? "On" : "Off") : "Not set up",
+          `${on ? "On" : "Off"}${tok !== null ? ", token changed" : token ? "" : ", no token"}${moved ? ", address changed" : ""}`);
         return withBoards(con, kind, intPublic(kind, intRow(con, kind)));
       }), 200];
     }

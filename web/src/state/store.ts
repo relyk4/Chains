@@ -17,8 +17,8 @@ import { lockedChange, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
-/** A team page that fills the main area instead of the plan (#386). */
-export type TeamTool = 'standup';
+/** A team page that fills the main area instead of the plan (#386 Standup, #405 Health check, #390 Ideas). */
+export type TeamTool = 'standup' | 'health' | 'ideas';
 export interface ViewState extends ViewCtx {
   /** The map's Rows switch: Priority instead of Breakdown (#73). Per viewer and plan. */
   prioRows: boolean;
@@ -420,7 +420,7 @@ export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
 const busy = () => !!savingP || conflicted || goneId === state.cur?.id || edited() || typing() || dragging.some(f => f());
 async function pollRun() {
   if (!state.server.up) return;
-  const [list, arch] = await Promise.all([db.list(false), state.showArch ? db.list(true) : null]);
+  const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);
   const cur = state.cur, S = state.plan.S;
   set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
   if (!cur) return;
