@@ -6,7 +6,7 @@
 // deleted.
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { timerText } from '../model/poker';
-import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, setRetroOptions, type Board, type Card } from '../state/retro';
+import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, saveTemplate, setRetroOptions, type Board, type Card } from '../state/retro';
 import { toast } from '../state/store';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -33,7 +33,7 @@ const VOTE_TIP = 'Vote on the cards that matter most: everyone gets a few dots, 
 interface ColDrag { id: string; to: number }
 
 export function BoardView({ b, at }: { b: Board; at: number }) {
-  const ro = b.finished !== null, [menu, setMenu] = useState(false), [ending, setEnding] = useState(false), [del, setDel] = useState(false), [task, setTask] = useState<Card | null>(null);
+  const ro = b.finished !== null, [menu, setMenu] = useState(false), [ending, setEnding] = useState(false), [del, setDel] = useState(false), [task, setTask] = useState<Card | null>(null), [tpl, setTpl] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false), [cd, setCd] = useState<ColDrag | null>(null), colsRef = useRef<HTMLDivElement>(null);
   const waiting = b.hidden && !b.revealed && !ro, voted = b.dots_left < b.dots || b.downs_left < b.downs;
   // No mark where the column already is: dropping there changes nothing.
@@ -63,6 +63,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
           <Sep />
         </> : null}
         {ro ? null : <><Item id="rt-clear" disabled={!voted} tip={voted ? undefined : 'You have no votes on this board'} onSelect={() => setClearing(true)}><Ico n="x" />Clear my votes…</Item><Sep /></>}
+        {b.can_facilitate ? <Item id="rt-savetpl" onSelect={() => setTpl('')}><Ico n="copy" />Save columns as template…</Item> : null}
         <Item id="rt-leave" onSelect={() => { void leaveRetro() }}><Ico n="log-out" />{ro ? 'Back to retros' : 'Leave retro'}</Item>
         {!ro && b.can_facilitate ? <Item id="rt-finish" className="danger" onSelect={() => setEnding(true)}><Ico n="check" />Finish retro</Item> : null}
         {ro && b.can_facilitate ? <>
@@ -97,6 +98,14 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
       <h2 id="rt-end-h">Finish {b.name}?</h2>
       <p>The board is kept, read-only, under Finished. Its actions show at the top of the team's next retro.</p>
       <div className="btns"><button className="btn pri" id="rt-end-ok" onClick={() => { void finishRetro().then(() => setEnding(false)) }}><Ico n="check" />Finish retro</button><button className="btn" onClick={() => setEnding(false)}>Cancel</button></div>
+    </DialogShell>
+    <DialogShell open={tpl !== null} onClose={() => setTpl(null)} dismiss="backdrop" labelledBy="rt-tpl-h" className="sm">
+      <h2 id="rt-tpl-h">Save columns as a template</h2>
+      <p>{`${b.team ?? 'Anyone signed in'} can start a retro with these columns, their colours and prompts. The same name replaces that template.`}</p>
+      <form onSubmit={e => { e.preventDefault(); const n = tpl?.trim(); if (n) void saveTemplate(n).then(ok => { if (ok) setTpl(null) }) }}>
+        <input id="rt-tpl-name" className="field" aria-label="Template name" maxLength={60} autoFocus placeholder="Template name" value={tpl ?? ''} onChange={e => setTpl(e.target.value)} />
+        <div className="btns"><button className="btn pri" id="rt-tpl-ok" type="submit" disabled={!tpl?.trim()}><Ico n="check" />Save template</button><button className="btn" type="button" onClick={() => setTpl(null)}>Cancel</button></div>
+      </form>
     </DialogShell>
     <DialogShell open={del} onClose={() => setDel(false)} dismiss="backdrop" labelledBy="rt-del-h" className="sm">
       <h2 id="rt-del-h">Delete {b.name}?</h2>
@@ -195,6 +204,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
         </Menu>
         : <IconButton icon="pencil" className="sm" data-rename={col.id} label={`Rename ${col.name}`} onClick={() => setNaming(col.name)} />}
     </div>
+    {col.prompt ? <p className="hint rt-prompt">{col.prompt}</p> : null}
     <ul className="rt-cards">{roots.map(c => <li key={c.id}>
       <CardView b={b} c={c} ro={ro} onTask={onTask} />
       {b.cards.some(x => x.group === c.id) ? <ul className="rt-group">{b.cards.filter(x => x.group === c.id).map(x => <li key={x.id}><CardView b={b} c={x} ro={ro} onTask={onTask} /></li>)}</ul> : null}
