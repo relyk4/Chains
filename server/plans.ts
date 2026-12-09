@@ -4,6 +4,7 @@ import { CFG } from "./config";
 import type { Person } from "./access";
 import { canChangeAccess, planLevel } from "./planaccess";
 import { VIEW_KEYS } from "../shared/plan";
+import { normLocks } from "../shared/locks";
 import { clip, diff } from "./diff";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
 
@@ -58,7 +59,7 @@ export function rev(v: unknown): number {
   return v;
 }
 
-export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null }
+export interface PlanRow { id: string; name: string; created: number; updated: number; updated_by: string; rev: number; archived: number; data: string; team_id: number | null; access: string | null; creator_id: number | null; locks: string | null }
 
 export function planRow(r: PlanRow, withData = false, me: Person | null = null): Dict {
   const p: Dict = { id: r.id, name: r.name, created: r.created, updated: r.updated, updated_by: r.updated_by, rev: r.rev,
@@ -70,6 +71,7 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
     p.access = r.access === null ? "open" : "restricted";
     p.my_access = planLevel(me, r);
     p.manage_access = canChangeAccess(me, r);
+    p.locks = normLocks(loads(r.locks ?? "[]"));
   }
   if (withData) p.data = loads(r.data);
   return p;

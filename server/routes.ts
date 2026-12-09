@@ -11,6 +11,7 @@ import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
 import { routeRetros } from "./retro";
+import { routeStandups } from "./standup";
 import { routeTimeoff } from "./timeoff";
 import { routeSprints } from "./sprints";
 import { routeObjectives } from "./objectives";
@@ -18,9 +19,11 @@ import { routePis } from "./pis";
 import { routeSearch } from "./search";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
+import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
+import { accessArg, accessJson, canChangeAccess, needFields, needLevel, planLevel } from "./planaccess";
+import { LOCK_KEYS, normLocks } from "../shared/locks";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
@@ -53,11 +56,11 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me);
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
-    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
+    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id,locks FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
     return [rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, false, me)), 200];
   }
   if (is("plans") && method === "POST") {
@@ -112,6 +115,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           return [{ rev: base, updated: r.updated, unchanged: true }, 200];
         }
         if (base !== r.rev && !truthy(get(b, "force"))) return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
+        // Field locks (#421), after the conflict check: a stale save gets the conflict dialog, not a 403 it can't escape.
+        const lk = needFields(me, r, stored, data);
+        if (lk) return lk;
         const [nrev, ts, n] = savePlan(con, pid, data, user, note);
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
@@ -150,6 +156,18 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         return [{ deleted: pid }, 200];
       }
     }
+    if (restIs("locks")) {
+      if (method === "GET") return [{ locks: normLocks(loads(r.locks ?? "[]")) }, 200];
+      if (method === "PUT") {
+        if (!canChangeAccess(me, r)) return err(403, "Only the plan's managers can lock fields");
+        const v = get(b, "locks");
+        if (!Array.isArray(v) || v.some(k => !LOCK_KEYS.includes(k as string))) return err(400, `locks must be a list of: ${LOCK_KEYS.join(", ")}`);
+        const next = normLocks(v), was = normLocks(loads(r.locks ?? "[]"));
+        con.query("UPDATE plans SET locks=? WHERE id=?").run(next.length ? JSON.stringify(next) : null, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Field locks", was.join(", "), next.join(", ")]);
+        return [{ locks: next }, 200];
+      }
+    }
     if (restIs("access")) {
       if (method === "GET") return [accessJson(con, me, r), 200];
       if (method === "PUT") {
@@ -171,9 +189,15 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     if (rep) return rep;
     const cm = routeComments(method, rest, r, q, b, con, me);
     if (cm) return cm;
+    const fl = routeFiles(method, rest, r, b, con, user);
+    if (fl) return fl;
     if (restIs("versions") && method === "GET") {
       const lim = listArgs(q, "limit", 200, 2000);
-      return [con.query("SELECT id,rev,ts,user,note,nchanges FROM versions WHERE plan_id=? ORDER BY id DESC LIMIT ?").all(pid, lim), 200];
+      // before_ts (#378): only versions saved before that moment (epoch seconds), newest first.
+      const bt = q.get("before_ts") || null;
+      if (bt !== null && !Number.isFinite(Number(bt))) return err(400, "before_ts must be a number");
+      return [con.query(`SELECT id,rev,ts,user,note,nchanges FROM versions WHERE plan_id=?${bt === null ? "" : " AND ts<?"} ORDER BY id DESC LIMIT ?`)
+        .all(...(bt === null ? [pid, lim] : [pid, Number(bt), lim])), 200];
     }
     if (restIs("versions") && method === "POST") {
       // Snapshotting the stored copy is only right if the client is looking at it.
@@ -197,6 +221,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (typeof vid !== "number" || !Number.isInteger(vid)) return err(400, "version_id must be a whole number");
       const v = con.query("SELECT * FROM versions WHERE plan_id=? AND id=?").get(pid, vid) as { ts: number; data: string } | null;
       if (!v) return err(404, "Version not found");
+      const lk = needFields(me, r, loads(r.data), loads(v.data));
+      if (lk) return lk;
       const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
       const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];

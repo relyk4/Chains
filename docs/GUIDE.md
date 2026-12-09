@@ -11,6 +11,11 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Field locks** (a restricted plan): under *Only managers can change* in
+  *Access…*, a manager ticks field groups (planned dates, status, owner,
+  release, estimates, PI and sprint, dependencies, or adding, removing and
+  moving items). People who can edit still change everything else; an edit to
+  a locked field is refused with a message, in the page and by the server.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -25,6 +30,13 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access. Files on an item that was
+  deleted still count toward the plan's 50 MB: *Plan settings* lists them under
+  *Files on removed items*, to download or delete.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
@@ -444,3 +456,20 @@ Settings) opens the retro boards.
 - **Finish retro** keeps the board, read-only, under *Finished*, listed by
   team. The team's next retro shows the actions that aren't done yet at the
   top.
+
+## Standup
+
+*Standup* in the sidebar (signed in, when an admin has the module on in
+Settings) shows your team's check-ins for the day.
+
+- **Check in**: what you did yesterday, what you'll do today, what's in your
+  way, and how you feel (optional). Do it before the meeting or live in it;
+  everyone's check-ins show up within a few seconds. Change it any time that
+  day, or up to a week back with the day picker.
+- **Who's missing**: the team members who haven't checked in yet are listed
+  above the check-ins.
+- **Blockers**: type `#` in a blocker to link an item of the plan you have
+  open. *Raise as issue* on anyone's blocker adds it as an open issue to the
+  Risks & issues of a plan you can edit, linked to those items.
+- **History**: click a name to see that person's last 30 days, or *Team
+  history* for the whole team's.

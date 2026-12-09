@@ -48,6 +48,8 @@ export const MODULES: Module[] = [
   // Plan data (#332) with its own table: off, the page hides the report and /api/plans/<id>/reports answers 404; the saved reports stay.
   { id: "reports", name: "Status report", description: "A one-page report per plan of what finished, slipped and is at risk since an earlier version, to save, print or send.",
     paths: [], kinds: [], options: [] },
+  { id: "standup", name: "Standup", description: "A daily check-in per person: yesterday, today, blockers and mood, seen by the team; blockers can become issues.",
+    paths: ["standups"], kinds: [], options: [] },
 ];
 
 const key = (id: string) => "module." + id;

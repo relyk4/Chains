@@ -12,9 +12,9 @@
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
-import { display } from "./people";
+import { display, personById } from "./people";
 import { planById, savePlan } from "./plans";
-import { needLevel, needPlan } from "./planaccess";
+import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
@@ -52,7 +52,7 @@ const MAX_SESSIONS = 100, MAX_STORIES = 200, ARCHIVE_MAX = 50;
 /** A vote timer runs from 10 seconds to an hour. */
 const TIMER_MIN = 10, TIMER_MAX = 3600;
 
-interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
+interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[]; by?: number }
 interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
 interface Seat { id: number; name: string; seen: number; watching: boolean }
 /** size_points (#402): T-shirt sizes count as story points (SIZE_SP). */
@@ -261,7 +261,7 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
       ...base, title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(it.notes, 2000),
       // The plan's numbering and steps are computed by the page, which sends them along to show.
       plan: { id: r.id, name: r.name, item: String(it.id), code: txt(b.code, 20), feature: parent?.type === "feat" ? txt(parent.name, 200) : "",
-        owner: txt(it.owner, 80), step: txt(b.step, 20), deps: deps.slice(0, 20) },
+        owner: txt(it.owner, 80), step: txt(b.step, 20), deps: deps.slice(0, 20), ...me ? { by: me.id } : {} },
     };
   }
   const key = txt(b.key, 40), title = txt(b.title, 200) || key;
@@ -290,6 +290,10 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   if ((it.sp ?? null) === sp) return null;
   if (sp === null) delete it.sp;
   else it.sp = sp;
+  // Auto-point saves as whoever added the story, so their field locks (#421) apply.
+  const who = me ?? (st.plan.by !== undefined ? personById(con, st.plan.by) : null);
+  const lk = who && needFields(who, r, loads(r.data), data);
+  if (lk) return lk;
   const note = `Scrum poker: ${s.name}`;
   // "Mo via Scrum poker": the name the plan's other pages show in their update toast and History.
   savePlan(con, r.id, data, head(`${user} via Scrum poker${how ? " " + how : ""}`, 200), how ? `${note} (${how})` : note);
