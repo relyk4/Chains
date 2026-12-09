@@ -1,6 +1,7 @@
 // The Calendar (#101): shown in the main area instead of the plan when the sidebar's Calendar button is picked
 // (view state `calendar`, never plan data); picking a plan switches back. Behind a sign-in only. Tabs (#209): Team
 // (#103), Week, Month (#191), Year (#223), Time off (#210), Capacity (#105) and Workload (#411); the last one used is remembered per person in this browser.
+// Time off and Capacity are PMs' and admins' (#429): members get the rest, and the server refuses them those two.
 import type { KeyboardEvent } from 'react';
 import { calendar, calPick, showView } from '../state/ooo';
 import { sprints } from '../state/sprints';
@@ -17,10 +18,11 @@ import { Workload } from './Workload';
 import { EMPTY, outLines } from './WhosOut';
 import { SearchBox } from './Search';
 
-const TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity'], ['work', 'Workload']] as const;
+const ALL_TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity'], ['work', 'Workload']] as const;
+const MEMBER_TABS = ALL_TABS.filter(t => t[0] !== 'timeoff' && t[0] !== 'cap');
 
 export function Calendar() {
-  const tab = calPick.use().view;
+  const tab = calPick.use().view, TABS = people.use()?.me.role === 'member' ? MEMBER_TABS : ALL_TABS;
   // Left and Right move between the tabs, as in the plan's view tabs.
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

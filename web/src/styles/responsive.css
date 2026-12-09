@@ -29,6 +29,8 @@
 }
 /* Phones: the plan title gets its own line under the buttons; the zoom group stops pinning itself over the view tabs. */
 @media(max-width:600px){
+ /* Modules (#429): the access column takes only its words on a phone, so the name keeps room. */
+ .apmod-acc{width:auto}
  .appbar{flex-wrap:wrap;row-gap:var(--s2)}
  .ttl{order:9;flex:1 0 100%;max-width:none;font-size:var(--t-lg)}
  .appbar .asof,.imex{display:none}

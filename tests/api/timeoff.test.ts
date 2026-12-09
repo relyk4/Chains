@@ -22,10 +22,9 @@ describe("TimeOffTest", () => {
       const pm = await as(PAT, "GET", "/api/timeoff");
       expect(pm.rows.map((r: Json) => r.person_id).sort()).toEqual([id[ADA], id[MO], id[PAT], id[SAM]].sort());
       expect([pm.can_edit, pm.settings.rate, pm.settings.carry, pm.paydays.total, typeof pm.totals.balance]).toEqual([true, 6.67, 80, 24, "number"]);
-      // A member gets their own row only, no totals and no banner.
-      const me = await as(MO, "GET", "/api/timeoff");
-      expect([me.rows.map((r: Json) => r.person_id), me.totals, me.banner, me.can_edit]).toEqual([[id[MO]], null, null, false]);
-      expect(me.rows[0].holiday).toMatchObject({ size: expect.any(Number), left: expect.any(Number) });
+      expect(pm.rows.find((r: Json) => r.person_id === id[MO]).holiday).toMatchObject({ size: expect.any(Number), left: expect.any(Number) });
+      // The Time off tab is the PM's and admins' (#429).
+      expect(await refused(MO, "GET", "/api/timeoff", undefined, 403)).toBe("Only PMs and admins can see time off balances");
       // Only an admin may name another team.
       const web = (await as(ADA, "POST", "/api/teams", { name: "Web" })).id;
       expect(await refused(PAT, "GET", `/api/timeoff?team=${web}`, undefined, 403)).toContain("your own team");
@@ -48,6 +47,9 @@ describe("TimeOffTest", () => {
     },
 
     async test_3_year_end_pays_out_over_80_and_carries_the_rest_once() {
+      // Time off is the PM's and admins' (#429): Nia, made a PM without a team, sees her own row.
+      const n = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === NIA);
+      await as(ADA, "PATCH", `/api/people/${n.id}`, { role: "pm", rev: n.rev });
       const nia = async (year: number) => (await as(NIA, "GET", `/api/timeoff?year=${year}`)).rows[0];
       // Viewing a past year never closes it.
       expect((await nia(P - 1)).closed).toBe(false);

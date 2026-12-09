@@ -11,7 +11,7 @@ describe("HalfDayTest", () => {
   const half = (day: string, h: string) => ({ start: day, end: day, days: [{ day, type: "pto", half: h }] });
   const cap = async () => (await as(PAT, "GET", `/api/capacity?sprint=${sprint}`)).rows.find((r: Json) => r.person_id === id[MO]);
   /** Mo's PTO hours in 2027, taken and booked. */
-  const ptoHours = async () => { const r = (await as(MO, "GET", "/api/timeoff?year=2027")).rows[0]; return [r.taken + r.booked, r.taken_days + r.booked_days] };
+  const ptoHours = async () => { const r = (await as(PAT, "GET", "/api/timeoff?year=2027")).rows.find((x: Json) => x.person_id === id[MO]); return [r.taken + r.booked, r.taken_days + r.booked_days] };
 
   inOrder({
     async test_1_off_by_default_and_refused() {

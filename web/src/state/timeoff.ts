@@ -28,7 +28,9 @@ export const toYear = cell<number | null>(null);
 let asked = 0;
 export async function loadTimeOff(): Promise<void> {
   const pick = calPick.get();
-  if (pick.view !== 'timeoff' || !moduleOn(people.get(), 'calendar')) return;
+  const me = people.get();
+  // The Time off tab is PMs' and admins' (#429).
+  if (pick.view !== 'timeoff' || !moduleOn(me, 'calendar') || me?.me.role === 'member') return;
   const n = ++asked, y = toYear.get(), t = pick.team === undefined || pick.team === null ? '' : '&team=' + pick.team;
   const r = await api<TimeOff>('GET', `/api/timeoff?${y === null ? '' : 'year=' + y}${t}`);
   if (n === asked) timeOff.set(r);
