@@ -5,7 +5,7 @@
 import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { newItem } from '../model/addAt';
 import { smMove, storyMap, type StoryMap } from '../model/storymap';
-import type { Item } from '../model/types';
+import type { Computed, Item } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, store, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
@@ -47,20 +47,20 @@ function Body() {
   const drop = (e: DragEvent, feat: string, rel: string) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('application/x-chains-task'); if (id) move(id, feat, rel) };
   return <div className="sm-scroll" role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}>
     <div className="sm-row sm-objs" role="row"><span className="sm-rh" role="columnheader">Activities</span>
-      {M.groups.map(g => <span key={g.obj?.id ?? ''} className="sm-obj" role="columnheader" style={{ gridColumn: `span ${g.n}` }}>{g.obj?.name || 'Untitled'}</span>)}</div>
+      {M.groups.map(g => <span key={g.obj?.id ?? ''} className="sm-obj" role="columnheader" style={{ gridColumn: `span ${g.n}` }}>{g.obj ? g.obj.name || 'Untitled' : 'Other features'}</span>)}</div>
     <div className="sm-row sm-feats" role="row"><span className="sm-rh" role="columnheader">Releases</span>
       {M.cols.map(c => <button key={c.feat.id} className="sm-feat" role="columnheader" data-id={c.feat.id} onClick={() => openItem(c.feat.id, { full: true })}>{c.feat.name || 'Untitled'}</button>)}</div>
     {M.rows.map((r, ri) => <div key={r.id} className="sm-row" role="row" data-rel={r.id}>
       <span className="sm-rh" role="rowheader">{r.name}</span>
-      {M.cols.map((c, ci) => <Cell key={c.feat.id} M={M} feat={c.feat.id} rel={r.id} edit={edit} over={over === c.feat.id + '\n' + r.id}
+      {M.cols.map((c, ci) => <Cell key={c.feat.id} M={M} C={C} feat={c.feat.id} rel={r.id} edit={edit} over={over === c.feat.id + '\n' + r.id}
         onOver={() => setOver(c.feat.id + '\n' + r.id)} onDrop={e => drop(e, c.feat.id, r.id)} onKey={(e, t) => key(e, t, ci, ri)} />)}
     </div>)}
   </div>;
 }
 
-function Cell({ M, feat, rel, edit, over, onOver, onDrop, onKey }: { M: StoryMap; feat: string; rel: string; edit: boolean; over: boolean; onOver: () => void;
+function Cell({ M, C, feat, rel, edit, over, onOver, onDrop, onKey }: { M: StoryMap; C: Computed; feat: string; rel: string; edit: boolean; over: boolean; onOver: () => void;
   onDrop: (e: DragEvent) => void; onKey: (e: KeyboardEvent, t: Item) => void }) {
-  const ts = M.cell(feat, rel), C = useStore(s => s.plan.C);
+  const ts = M.cell(feat, rel);
   return <div className={'sm-cell' + (over ? ' over' : '')} role="cell" data-feat={feat} data-rel={rel}
     onDragOver={edit ? e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over) onOver() } : undefined} onDrop={edit ? onDrop : undefined}>
     {ts.map(t => <button key={t.id} className={'sm-card' + (C.done(t.id) ? ' done' : '')} data-id={t.id} draggable={edit}

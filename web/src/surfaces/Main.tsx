@@ -143,7 +143,7 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 }
 
 // ------------------------------------------------------------------ toolbar
-const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'grid', 'Story map'], ['metrics', 'chart', 'Metrics']];
+const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'storymap', 'Story map'], ['metrics', 'chart', 'Metrics']];
 const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
 const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
 function Tabs({ view }: { view: View }) {

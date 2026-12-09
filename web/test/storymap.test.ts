@@ -18,6 +18,14 @@ test('features across under their objective, releases down, tasks in their cell'
   expect([M.cell('f1', 'r1'), M.cell('f1', 'r2'), M.cell('f2', '')].map(l => l.map(t => t.id))).toEqual([['a'], ['b'], ['c']]);
 });
 
+test('features with no objective above them go under Other features, after the objectives', () => {
+  const B = S(), P = norm({ ...B, items: [...B.items, mk('f3', 'feat', null, 'Loose'), mk('d', 'task', 'f3', 'Orphan')] })!;
+  const C = planCalc(P), M = storyMap(P, C);
+  expect(M.cols.map(c => [c.feat.id, c.obj?.id ?? null])).toEqual([['f1', 'o'], ['f2', 'o'], ['f3', null]]);
+  expect(M.groups.map(g => [g.obj?.id ?? null, g.n])).toEqual([['o', 2], [null, 1]]);
+  expect(M.cell('f3', '').map(t => t.id)).toEqual(['d']);
+});
+
 test('a move sets the feature and writes the release only where it differs from the feature\'s', () => {
   const P = S(), it = (id: string) => P.items.find(i => i.id === id)!;
   smMove(P, it('c'), 'f1', 'r1'); expect([it('c').parent, it('c').rel]).toEqual(['f1', '']);
