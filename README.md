@@ -46,13 +46,16 @@ A plan has six views of the same data. Switch between them at the top.
 - **Dependency map**: the main view. Work is laid out in *steps* (what can
   happen first, second, third) with arrows for what waits on what.
 - **Grid**: every item as a row, like a spreadsheet, to edit many at once.
-- **Gantt**: items as bars on a calendar, for the dates.
+- **Gantt**: items as bars on a calendar, for the dates. *By owner* or *By team*
+  puts the tasks in a swimlane per owner or team.
 - **Releases**: what ships in each release, and whether it is on track.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole
   plan; drag a card to change its status.
 - **Backlog**: the unfinished tasks as one ranked list, a section per upcoming
   sprint plus *Unplanned*; drag to rank and plan, edit points, owner and sprint in
   the row.
+- **Metrics**: cumulative flow, cycle and lead time, and throughput per week,
+  worked out from the plan's history.
 
 When your team signs in (see [Signing in and teams](#signing-in-and-teams)),
 these appear too:

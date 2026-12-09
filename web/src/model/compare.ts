@@ -79,10 +79,12 @@ export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Co
     const d: ItemDiff = { ...base, kind: 'changed', linksAdded: [], linksRemoved: [] };
     const s0 = CB.step[n.id], s1 = CN.step[n.id];
     if (s0 !== undefined && s1 !== undefined && s0 !== s1) { d.step = { from: s0, to: s1, delta: s1 - s0 }; if (s1 > s0) T.later++; else T.earlier++ }
-    for (const k of DATE_KEYS) { const c = fc(b[k], n[k]); if (c && dn(c.from) !== dn(c.to)) (d.dates ??= {})[k] = c }
+    // A following external's status and dates are another plan's, filled in on open (#380): not this plan's change.
+    const fw = !!(b.xref || n.xref);
+    for (const k of DATE_KEYS) { const c = fw ? undefined : fc(b[k], n[k]); if (c && dn(c.from) !== dn(c.to)) (d.dates ??= {})[k] = c }
     if (d.dates) T.dates++;
     d.owner = fc(b.owner, n.owner); if (d.owner) T.owner++; else delete d.owner;
-    d.status = fc(b.status, n.status); if (d.status) T.status++; else delete d.status;
+    d.status = fw ? undefined : fc(b.status, n.status); if (d.status) T.status++; else delete d.status;
     if ((b.parent || '') !== (n.parent || '')) { d.parent = { from: b.parent ? CB.lbl[b.parent] ?? '' : '', to: n.parent ? CN.lbl[n.parent] ?? '' : '' }; T.parent++ }
     if (b.type !== n.type) { d.itemType = { from: b.type, to: n.type }; T.itemType++ }
     const s0s = span(CB, b), s1s = span(CN, n);
