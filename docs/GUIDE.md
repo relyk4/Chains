@@ -604,6 +604,19 @@ Settings) collects the team's ideas.
 - **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
+- **Score** (optional): who can change the idea gives it a RICE or WSJF score
+  from its factors, the same formulas as a plan's tasks. *Highest score*
+  above the list puts the scored ideas first.
+- **Views**: *List*, *Now · next · later* (a board with a column for ideas
+  not sorted yet) and *Value · effort* (a matrix of quick wins, big bets,
+  fill-ins and time sinks, with the ideas not scored yet under it). Who may
+  change an idea moves it with the pickers on its card: when it's for, or its
+  value and effort from 1 to 5 (3 and up counts as high). The page remembers
+  the view in this browser.
+- **Value and effort, or a score?** Use the matrix's 1 to 5 value and effort
+  for quick triage: a fast guess to sort a pile of ideas. Use the Prioritisation
+  score (RICE or WSJF) when an idea needs the detailed model; the two are kept
+  apart on purpose.
 
 ## Dashboard
 

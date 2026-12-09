@@ -3,7 +3,8 @@
 import { Fragment } from 'react';
 import { nid } from '../model/core';
 import { MAX_FIELDS } from '../model/fields';
-import { FACTORS, MAX_WEIGHT, MODELS, numFields, rankByScore, scoredCount, scoreStart, SP_SRC, type ScoreCfg, type ScoreModel } from '../model/score';
+import { MAX_WEIGHT, MODELS, numFields, rankByScore, scoredCount, scoreStart, SP_SRC, type ScoreCfg, type ScoreModel } from '../model/score';
+import { FACTORS } from '../../../shared/score';
 import type { Plan } from '../model/types';
 import { mutate, toast } from '../state/store';
 import { NumberField, Select } from '../ui/fields';
