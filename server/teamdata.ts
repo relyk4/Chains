@@ -21,6 +21,7 @@ import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
+import { exportStandups, restoreStandups } from "./standup";
 import { hoursOk, rateOk } from "./timeoff";
 
 /** The format of `team_data`; a later change adds fields, so a reader takes what it knows. */
@@ -74,15 +75,17 @@ export function exportTeamData(con: Database): Dict | null {
       .map(v => ({ team: v.team, period: v.period, sprint_start: v.sprint_start, closed: !!v.closed, ballots: periodBallots.all(v.team_id, v.period) })),
     // Retrospectives (#329); an older reader ignores them, an older file has none.
     retros: exportRetros(con),
+    // Standup check-ins (#386); likewise.
+    standups: exportStandups(con),
   };
 }
 
-type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "objectives" | "votes" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros", { added: number; updated: number }>;
+type Count = Record<"teams" | "people" | "ooo" | "holidays" | "sprints" | "pis" | "objectives" | "votes" | "capacity" | "acks" | "floating" | "worked" | "pto" | "retros" | "standups", { added: number; updated: number }>;
 const LABELS: [keyof Count, string, string][] = [
   ["people", "person", "people"], ["teams", "team", "teams"], ["ooo", "OOO entry", "OOO entries"], ["holidays", "holiday change", "holiday changes"],
   ["sprints", "sprint", "sprints"], ["pis", "PI", "PIs"], ["objectives", "objective", "objectives"], ["votes", "confidence vote", "confidence votes"], ["capacity", "capacity row", "capacity rows"], ["acks", "kept flag", "kept flags"],
   ["floating", "floating holiday allowance", "floating holiday allowances"], ["worked", "federal holiday worked", "federal holidays worked"],
-  ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"],
+  ["pto", "PTO record", "PTO records"], ["retros", "retro", "retros"], ["standups", "check-in", "check-ins"],
 ];
 
 const list = (v: unknown): Dict[] => (Array.isArray(v) ? v.filter((x): x is Dict => !!x && typeof x === "object" && !Array.isArray(x)) : []);
@@ -358,6 +361,7 @@ function restoreCapacity(ctx: Restore): void {
 /** Retrospectives (#329), after the teams, people and sprints they name: only boards not here yet. */
 function restoreRetroBoards(ctx: Restore): void {
   ctx.n.retros.added += restoreRetros(ctx.con, ctx.td.retros, ctx);
+  ctx.n.standups.added += restoreStandups(ctx.con, ctx.td.standups, ctx);
 }
 
 /** Restore `td` (an export's team_data) into this server, matching instead of duplicating. Records that can't be

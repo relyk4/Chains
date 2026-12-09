@@ -25,10 +25,42 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Files**: each item's editor has a *Files* section. *Attach files* uploads
+  files of up to 5 MB each, 50 MB per plan; click a name to download it. Files
+  live on the server, in its database and so in its daily backups, but not in
+  plan downloads, copies or imports. Anyone who can view the plan can download
+  them; adding or deleting needs edit access. Files on an item that was
+  deleted still count toward the plan's 50 MB: *Plan settings* lists them under
+  *Files on removed items*, to download or delete.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
+  every 2 weeks, every month or every sprint. When the task is marked done
+  (anywhere: editor, Grid, Board, right-click or several at once), a copy is
+  added right after it, not started, with its start-by and due dates moved on
+  one period and, for *every sprint*, the next sprint on the team's Calendar
+  (or the same name with its number one up). Dates move on from the task's own
+  dates, not from the day it was done, so a task finished late can give a copy
+  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
+  February and back to the 31st in March). The copy depends on the same items
+  as the original; items that depended on the original still do. Only marking
+  it done in this page makes a copy: one already done in a loaded, imported or
+  restored plan, or done by another tab or a sync, doesn't. The copy carries
+  the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Time tracking**: a task's editor has a *Time* section for its original
+  estimate, the hours logged and the hours remaining. Left blank, remaining is
+  the estimate less what's logged; a done task has none left. The Grid has
+  *Estimate*, *Logged* and *Remaining* columns (typed into for tasks; features
+  and objectives show their tasks' totals), and a feature's and a release's
+  editor sum their tasks' time.
+- **Formatting in notes**: an item's notes and a release's notes show
+  `**bold**`, `*italic*`, `` `code` ``, lists (lines starting with `- ` or
+  `1. `), code blocks between ` ``` ` lines and links (`[text](https://…)` or a
+  bare `https://` address) once you leave the field. Links must start with
+  http:// or https://; anything else stays text. The Grid and downloads keep the
+  text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
@@ -389,3 +421,20 @@ Settings) opens the retro boards.
 - **Finish retro** keeps the board, read-only, under *Finished*, listed by
   team. The team's next retro shows the actions that aren't done yet at the
   top.
+
+## Standup
+
+*Standup* in the sidebar (signed in, when an admin has the module on in
+Settings) shows your team's check-ins for the day.
+
+- **Check in**: what you did yesterday, what you'll do today, what's in your
+  way, and how you feel (optional). Do it before the meeting or live in it;
+  everyone's check-ins show up within a few seconds. Change it any time that
+  day, or up to a week back with the day picker.
+- **Who's missing**: the team members who haven't checked in yet are listed
+  above the check-ins.
+- **Blockers**: type `#` in a blocker to link an item of the plan you have
+  open. *Raise as issue* on anyone's blocker adds it as an open issue to the
+  Risks & issues of a plan you can edit, linked to those items.
+- **History**: click a name to see that person's last 30 days, or *Team
+  history* for the whole team's.

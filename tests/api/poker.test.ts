@@ -100,9 +100,10 @@ describe("PokerTest", () => {
     async test_6_options_auto_reveal_and_auto_point_with_undo() {
       const [, r] = await call(MO, "POST", "/api/poker", { name: "Options" });
       sid = r.id;
-      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", reveal_at: null });
+      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null });
       expect(await call(MO, "POST", url("/options"), { timer: 5 })).toEqual([400, { error: "timer must be 0 (off) or whole seconds from 10 to 3600" }]);
-      expect(await call(MO, "POST", url("/options"), { deck: "tshirt" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2" }]);
+      expect(await call(MO, "POST", url("/options"), { deck: "tarot" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2, tshirt, or a team deck's id" }]);
+      expect(await call(MO, "POST", url("/options"), { size_points: "yes" })).toEqual([400, { error: "size_points must be true or false" }]);
       // A name every object has is not a deck.
       expect((await call(MO, "POST", url("/options"), { deck: "toString" }))[0]).toBe(400);
       expect(await call(MO, "POST", url("/options"), { auto_point: "most" })).toEqual([400, { error: "auto_point must be one of off, same, near" }]);
@@ -110,7 +111,7 @@ describe("PokerTest", () => {
       await as(NIA, "POST", url("/join"));
       // Anyone in the session may change the options.
       s = await as(NIA, "POST", url("/options"), { auto_reveal: true, auto_point: "same" });
-      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same", reveal_at: null });
+      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same", size_points: true, reveal_at: null });
       s = await as(MO, "POST", url("/stories"), { stories: [{ plan: p2, item: "t1", code: "1.1.1" }, { title: "Near" }] });
       await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
       // Everyone present has voted: the cards turn over, and the unanimous 5 is saved to the task.
@@ -167,6 +168,11 @@ describe("PokerTest", () => {
       s = await as(MO, "POST", url("/options"), { deck: "pow2", auto_reveal: false });
       expect([s.deck, s.people.some((x: Json) => x.voted)]).toEqual([["0", "1", "2", "4", "8", "16", "32", "?", "coffee"], false]);
       expect((await call(MO, "POST", url("/vote"), { card: "5", story: s.current }))[0]).toBe(400);
+      // T-shirt sizes (#402): the cards are sizes, each worth its mapped points; with size_points off, none.
+      s = await as(MO, "POST", url("/options"), { deck: "tshirt" });
+      expect([s.deck, s.deck_sp]).toEqual([["XS", "S", "M", "L", "XL", "XXL", "?", "coffee"], [1, 2, 3, 5, 8, 13, null, null]]);
+      expect((await as(MO, "POST", url("/options"), { size_points: false })).deck_sp).toEqual([null, null, null, null, null, null, null, null]);
+      s = await as(MO, "POST", url("/options"), { deck: "pow2", size_points: true });
       // Several stories go at once.
       const n = s.stories.length;
       s = await as(MO, "POST", url("/stories"), { stories: [{ title: "A" }, { title: "B" }] });
@@ -176,6 +182,41 @@ describe("PokerTest", () => {
       expect(await as(MO, "POST", url("/end"))).toEqual({ ended: sid });
     },
   }, test);
+
+  test("a_team_defines_its_own_deck_and_a_session_keeps_a_copy", async () => {
+    expect(await call(MO, "POST", "/api/poker/decks", { name: "X", cards: ["1"] })).toEqual([400, { error: "cards must list 2 to 20 values" }]);
+    expect(await call(MO, "POST", "/api/poker/decks", { name: "X", cards: ["1", "1"] })).toEqual([400, { error: "Each card appears once" }]);
+    expect(await call(MO, "POST", "/api/poker/decks", { name: "X", cards: ["1", "?"] })).toEqual([400, { error: "? and coffee are on every deck already" }]);
+    expect(await call(MO, "POST", "/api/poker/decks", { name: " ", cards: ["1", "2"] })).toEqual([400, { error: "Name the deck" }]);
+    // A number card stands for itself; another card for nothing unless sp says so.
+    const [code, d] = await call(MO, "POST", "/api/poker/decks", { name: "Hours", cards: ["1", "4", "Day", "Week"] });
+    expect([code, d.cards, d.sp, d.team]).toEqual([201, ["1", "4", "Day", "Week"], [1, 4, null, null], "Data platform"]);
+    expect((await as(NIA, "GET", "/api/poker/decks")).decks).toEqual([]);
+    expect((await as(PAT, "GET", "/api/poker/decks")).decks.map((x: Json) => x.id)).toContain(d.id);
+    const sid = (await as(MO, "POST", "/api/poker", { name: "Own deck" })).id, u = (r: string) => `/api/poker/${sid}${r}`;
+    // Someone who can't see the team can't pick its deck.
+    await as(NIA, "POST", u("/join"));
+    expect((await call(NIA, "POST", u("/options"), { deck: d.id }))[0]).toBe(400);
+    let s = await as(MO, "POST", u("/options"), { deck: d.id, auto_point: "same" });
+    expect([s.options.deck, s.deck_name, s.deck, s.deck_sp]).toEqual([d.id, "Hours", ["1", "4", "Day", "Week", "?", "coffee"], [1, 4, null, null, null, null]]);
+    // Edited later: the session keeps its copy until the deck is picked again; deleted, it keeps it too.
+    const e = await as(MO, "PUT", `/api/poker/decks/${d.id}`, { cards: ["S", "M", "L"], sp: [1, 3, 5] });
+    expect([e.cards, e.sp]).toEqual([["S", "M", "L"], [1, 3, 5]]);
+    expect(await call(MO, "PUT", `/api/poker/decks/${d.id}`, { cards: ["S", "M"], sp: [1] })).toEqual([400, { error: "sp must list one value (or null) per card" }]);
+    s = await as(MO, "POST", u("/stories"), { stories: [{ title: "Story" }] });
+    expect(s.deck).toEqual(["1", "4", "Day", "Week", "?", "coffee"]);
+    s = await as(MO, "POST", u("/options"), { deck: d.id });
+    expect(s.deck).toEqual(["S", "M", "L", "?", "coffee"]);
+    // Auto-point saves the agreed card's points.
+    await as(MO, "POST", u("/vote"), { card: "M", story: s.current });
+    s = await as(NIA, "POST", u("/vote"), { card: "M", story: s.current });
+    s = await as(MO, "POST", u("/reveal"), { story: s.current });
+    expect(s.auto).toEqual({ sp: 3 });
+    expect(await call(NIA, "DELETE", `/api/poker/decks/${d.id}`)).toEqual([404, { error: "Deck not found" }]);
+    expect(await as(PAT, "DELETE", `/api/poker/decks/${d.id}`)).toEqual({ deleted: d.id });
+    expect((await as(MO, "GET", u(""))).deck_name).toBe("Hours");
+    await as(MO, "POST", u("/end"));
+  });
 
   test("the_archive_survives_a_restart_and_an_empty_session_is_not_archived", async () => {
     const dir = tempDir();
