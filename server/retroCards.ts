@@ -33,7 +33,8 @@ export interface Board {
   cards: Card[]; carried: Carried[]; rev: number;
 }
 /** tone is absent until someone picks a colour (#368). */
-export interface Col { id: ColId; name: string; tone?: number }
+/** prompt: a line under the name, from a template (#385). */
+export interface Col { id: ColId; name: string; tone?: number; prompt?: string }
 export interface Row { id: string; name: string; team_id: number | null; sprint_id: number | null; created: number; created_by: number; finished: number | null; archived: number | null; rev: number; data: string }
 /** What the data column holds: the board's parts that change. */
 export type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "ends" | "cards" | "carried">;
@@ -185,6 +186,8 @@ export function columnAct(con: Database, b: Board, fac: boolean, method: string,
   if (body.name !== undefined) {
     const name = txt(body.name, 60);
     if (!name) return err(400, "Name the column");
+    // A template's prompt asks about the old name: a new name drops it.
+    if (name !== c.name) delete c.prompt;
     c.name = name;
   }
   if (body.tone !== undefined) c.tone = body.tone as number;

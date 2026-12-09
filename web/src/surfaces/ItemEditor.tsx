@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, tkKey, tkUrl, TYPES, XS } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
 import { today } from '../../../shared/dates';
@@ -31,6 +31,9 @@ import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
 import { useCommentCount } from '../state/comments';
+import { REPEATS, repeatTxt } from '../model/repeat';
+import { Checklist } from './Checklist';
+import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -79,6 +82,19 @@ export function setSp(id: string, text: string) {
 }
 export function SpField({ it, id }: { it: Item; id: string }) {
   return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
+}
+/** Writes one of a task's hours (#401) from typed text; blank unsets it. false when the text isn't hours in range. */
+export function setHrs(id: string, k: TimeKey, text: string) {
+  const n = parseHrs(text);
+  if (n === null) { toast(`${TIME_LBL[k]} is a number of hours from 0 to ${MAX_HRS}, or blank for none.`); return false }
+  if ((n === '' ? undefined : n) === itm(store.get().plan.S, id)?.[k]) return true;
+  mutate(S => { const it = itm(S, id)!; if (n === '') delete it[k]; else it[k] = n });
+  return true;
+}
+function TimeFields({ it }: { it: Item }) {
+  const l = leftOf(it);
+  return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5}
+    value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => setHrs(it.id, k, v)} /></label>)}</div>;
 }
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
@@ -230,18 +246,22 @@ function taskParts({ S, C, it, id, owner, key, kk, status, due, date, crit }: Pa
       <div className="two">{date('startBy', 'Start by')}{due('Due')}</div><DateSay C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
         onCommit={val => { const t = val.trim(), n = Math.floor(+t), r = C.rank[id] || null; if (t ? !(n > 0) || n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>
         <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label></div>
       <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>
-      <div className="two"><SpField it={it} id="f-sp" /></div>
+      <div className="two"><SpField it={it} id="f-sp" /><label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label></div>
+      {it.repeat ? <p className="hint">When it's marked done, a copy is added for the next one, its dates moved on.</p> : null}
       {psRow(it)}
     </EdBox>);
     side.push(<EdBox key="step" k="step" title="Step and dates" say={['step ' + s, it.startedOn && 'started ' + fd(dn(it.startedOn)!), it.doneOn && 'done ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}>
       <MoveRow C={C} it={it} /><div className="two">{date('startedOn', 'Started')}{date('doneOn', 'Done')}</div><p className="hint">Filled in when the status changes.</p></EdBox>);
+    const lf = leftOf(it);
+    side.push(<EdBox key="time" k="time" title="Time" say={[it.est !== undefined && hrs(it.est) + ' estimated', it.logged !== undefined && hrs(it.logged) + ' logged', lf !== undefined && hrs(lf) + ' remaining'].filter(Boolean).join(', ')}>
+      <TimeFields it={it} /><p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p></EdBox>);
   return [body, side];
 }
 function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
@@ -280,7 +300,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     const over = ts.filter(t => t.rel).length, pc = palNow(it.color);
     const body = <>
       <div className="two">{owner}<label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label></div>{over ? <p className="hint">{`${over} ${over === 1 ? 'task sets' : 'tasks set'} its own release.`}</p> : null}
-      <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '')}</div>
+      <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '', (s => s ? [<br />, `Time: ${s}.`] : null)(sumTxt(timeSum(ts))))}</div>
       <div className="btns"><button className="btn sm" data-act="add-task" onClick={() => addItem('task', id)}><Ico n="plus" />Add task</button></div>
       <DepBlock C={C} it={it} title="Feature depends on" say="Every task in it waits on these." />
     </>;
@@ -325,7 +345,8 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
     {body}
     <div className="edsecs">{side}
-      <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>
+      <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>
+      <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>
       <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
