@@ -120,6 +120,8 @@
  --kn-cell:light-dark(var(--slate-3),var(--slate-2));--kn-col-w:240px;--kn-stripe:3px;--kn-card-h:80px;
  --rt-col-w:260px;--rt-col-max:440px;--rt-hole-w:2px;--rt-hole:var(--red);--rt-stripe:3px;--rt-timer-t:28px;
  --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
+ /* Item comments (#376): the thread's height before it scrolls. */
+ --icm-h:360px;
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;
  /* The lobby: its column, a live-session tile's least width, the hero's icon and heading. */

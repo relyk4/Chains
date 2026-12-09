@@ -15,7 +15,7 @@ import { K, LS } from '../state/prefs';
 import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { addItem } from '../state/actions';
-import { CheckRow, IconButton, PanelHeader } from '../ui/controls';
+import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { act, Arm, DateIn, DateSay, FeatDot, heldBy, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
@@ -29,20 +29,22 @@ import { useRaidOn } from '../state/raid';
 import { ItemRaid } from './raidparts';
 import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
+import { ItemComments } from './ItemComments';
+import { useCommentCount } from '../state/comments';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
 const edSecs = () => { if (!edSec) { try { edSec = JSON.parse(LS.get(K.edsec) || '{}') as Record<string, boolean> || {} } catch { edSec = {} } } return edSec };
 const edOpen = (k: string) => k === 'more' ? LS.get(K.edmore) === '1' : !!edSecs()[k];
 /** A collapsed section, open or closed per viewer; its summary names what is set inside. */
-function EdBox({ k, title, say, children }: { k: string; title: string; say?: string | false | 0; children: ReactNode }) {
+function EdBox({ k, title, say, n, children }: { k: string; title: string; say?: string | false | 0; n?: number; children: ReactNode }) {
   const [open, setOpen] = useState(() => edOpen(k));
   const toggle = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
     const o = e.currentTarget.open; if (o === open) return; setOpen(o);
     if (k === 'more') LS.set(K.edmore, o ? '1' : '0'); else { edSecs()[k] = o; LS.set(K.edsec, JSON.stringify(edSec)) }
   };
   return <details className="more" data-sec={k} id={k === 'more' ? 'ed-more' : undefined} open={open} onToggle={toggle}>
-    <summary><Ico n="chev-right" c="cv" /><span className="edl">{title}</span>{say ? <>{' '}<span className="muted">{'· ' + say}</span></> : null}</summary>{children}
+    <summary><Ico n="chev-right" c="cv" /><span className="edl">{title}</span>{n ? <Count n={n} label={`${n} ${n === 1 ? 'comment' : 'comments'}`} /> : null}{say ? <>{' '}<span className="muted">{'· ' + say}</span></> : null}</summary>{children}
   </details>;
 }
 
@@ -327,10 +329,16 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
       <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>
   </>;
+}
+/** Comments (#376): only behind a sign-in, since they say who wrote them. */
+function Comments({ id }: { id: string }) {
+  const pid = useStore(s => (s.signin !== null ? s.cur?.id : null)), n = useCommentCount(id);
+  return pid ? <EdBox k="comments" title="Comments" n={n}><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
 }
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }

@@ -40,9 +40,15 @@ const drag = cell<{ id: string; to: BCol } | null>(null);
 export function moveCard(id: string, to: BCol) {
   const C = store.get().plan.C, n = C.map[id];
   if (!n || n.status === to) return;
+  // The card's neighbours, for focus when the filter hides the column it moves to.
+  const el = document.querySelector<HTMLElement>(`#kanv .kn-card[data-id="${id}"]`)?.closest('li');
+  const near = [el?.nextElementSibling, el?.previousElementSibling].map(x => x?.querySelector<HTMLElement>('.kn-card')?.dataset.id);
   setStatus(id, to);
   toast(`${C.lbl[id]} ${n.name || 'Untitled'} moved to ${BCOL_NAME[to]}`);
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`#kanv .kn-card[data-id="${id}"]`)?.focus());
+  requestAnimationFrame(() => {
+    const q = (i: string | undefined) => i ? document.querySelector<HTMLElement>(`#kanv .kn-card[data-id="${i}"]`) : null;
+    (q(id) ?? q(near[0]) ?? q(near[1]) ?? document.querySelector<HTMLElement>('#kanv .kn-scroll'))?.focus();
+  });
 }
 
 export function Board() {
@@ -169,6 +175,9 @@ function cardDown(e: RPointerEvent<HTMLButtonElement>) {
   let to: BCol | null = null, held = !touch;
   const hold = touch ? setTimeout(() => { held = true; to = from; drag.set({ id, to }) }, HOLD_MS) : undefined;
   el.setPointerCapture(e.pointerId);
+  // The card stays within its lane's row, up and down.
+  const rr = row.getBoundingClientRect(), cr = el.getBoundingClientRect(), dyMin = rr.top - cr.top, dyMax = rr.bottom - cr.bottom;
+  let done = false;
   const noScroll = (t: TouchEvent) => { if (held) t.preventDefault() };
   const move = (m: PointerEvent) => {
     const far = Math.hypot(m.clientX - x0, m.clientY - y0) >= 6;
@@ -177,15 +186,18 @@ function cardDown(e: RPointerEvent<HTMLButtonElement>) {
     if (document.getElementById('cm')) { end(false); return }
     const r = sc.getBoundingClientRect();
     if (m.clientX > r.right - EDGE) sc.scrollLeft += NUDGE; else if (m.clientX < r.left + EDGE) sc.scrollLeft -= NUDGE;
-    el.style.transform = `translate(${m.clientX - x0 + sc.scrollLeft - s0}px, ${m.clientY - y0}px)`;
+    el.style.transform = `translate(${m.clientX - x0 + sc.scrollLeft - s0}px, ${Math.min(dyMax, Math.max(dyMin, m.clientY - y0))}px)`;
     const cells = [...row.querySelectorAll<HTMLElement>(':scope > .kn-cell')], hit = cells.find(c => { const b = c.getBoundingClientRect(); return m.clientX >= b.left && m.clientX < b.right });
     const was = to;
     to = (hit?.dataset.col as BCol | undefined) ?? to ?? from;
     if (to !== was) drag.set({ id, to });
   };
   function end(go: boolean) {
+    if (done) return;
+    done = true;
     clearTimeout(hold);
-    el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true);
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true);
+    el.removeEventListener('lostpointercapture', cancel);
     el.removeEventListener('touchmove', noScroll);
     el.style.transform = '';
     if (to !== null) dragged = true;
@@ -196,6 +208,8 @@ function cardDown(e: RPointerEvent<HTMLButtonElement>) {
   }
   const up = () => end(true), cancel = () => end(false);
   const key = (k: globalThis.KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end(false) } };
-  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); addEventListener('keydown', key, true);
+  // On the window, so a card removed mid-drag (someone else's save) still ends it; losing the capture ends it too.
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); addEventListener('keydown', key, true);
+  el.addEventListener('lostpointercapture', cancel);
   if (touch) el.addEventListener('touchmove', noScroll, { passive: false });
 }

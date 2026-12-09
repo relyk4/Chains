@@ -20,6 +20,15 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Comments** (signed in only): each item's editor has a *Comments* section,
+  a thread with the newest at the end. Type `#` to link an item, as in Notes.
+  Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
+  copied plan starts with no comments. A
+  comment holds up to 2000 characters, an item up to 500 comments. The Grid
+  shows a count by the name of an item that has any. Comments aren't part of
+  the plan: they make no version, aren't in the change log, Undo or a plan
+  download, and never cause a conflict. The server's daily backups keep them.
+  Comments on a deleted item stay hidden, and come back if you undo the delete.
 - **Names**: set *Your name* in the account menu (the round button at the foot
   of the sidebar) or in *Settings*. It is sent with each save and shown in history.
 - **Decision log**: under the releases in the sidebar, each plan's decisions:

@@ -1498,6 +1498,10 @@ try {
     await submit('smoke-admin-token');
     ok($('#ap-lock') && !$('#ap-adm'), 'the right token unlocks');
     ok(card() && chip() === 'Off' && !card().querySelector('[data-ik]') && card().querySelector('[data-ion][role=switch]'), 'an off Jira card is only its head and switch');
+    {const cal = () => $('#ap-intb [data-int=calendar]'), s = () => cal().querySelector('[data-ion]');
+      ok(cal().classList.contains('off') && !$('#cal-hosts') && s(), 'the Calendar sync card is folded to its head and switch while off');
+      s().click(); await settle();
+      ok($('#cal-hosts') && isOn(s()) && /Fill in the settings/.test(cal().textContent), 'its switch opens the settings until Save turns it on')}
     await flip(true);
     ok(card().querySelector('[data-idep]') && /Fill in the settings below, then Save/.test(card().textContent) && chip() === 'Not saved yet', 'switching a never set up Jira on opens its settings to fill in and says it is not saved yet');
     // Not carried from smoke.mjs as written: it set Sync.intOn from outside; a Jira card switched on and never saved is the same state.

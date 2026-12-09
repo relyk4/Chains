@@ -62,7 +62,7 @@ export function boardLanes(C: Computed, ts: readonly Item[], by: BLanes): BLane[
     if (by === 'none') lane = none ??= mkLane('all', '');
     else if (!key) lane = none ??= mkLane('-', NONE_NAME[by]);
     else {
-      const id = (by === 'owner' ? 'o:' : '') + key;
+      const id = (by === 'owner' ? 'o:' : 'g:') + key;
       lane = lanes.get(id) ?? mkLane(id, by === 'owner' ? key : `${C.lbl[g!.id] ?? ''} ${g!.name || 'Untitled'}`.trim());
       lanes.set(id, lane);
     }
