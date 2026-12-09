@@ -13,7 +13,7 @@ Jira. The [README](../README.md) has the short tour.
   your list or in search. Without a sign-in, every plan is open to everyone.
 - **Field locks** (a restricted plan): under *Only managers can change* in
   *Access…*, a manager ticks field groups (planned dates, status, owner,
-  release, story points, PI and sprint, dependencies, or adding, removing and
+  release, estimates, PI and sprint, dependencies, or adding, removing and
   moving items). People who can edit still change everything else; an edit to
   a locked field is refused with a message, in the page and by the server.
 - **Versions**: every save. One person's autosaves within two minutes merge into

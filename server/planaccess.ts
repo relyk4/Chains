@@ -7,7 +7,7 @@ import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
 import { CFG } from "./config";
-import { lockedChange, lockedSay, normLocks } from "../shared/locks";
+import { lockedChange, lockedSay, normLocks, dupIds } from "../shared/locks";
 import { err, type Reply } from "./routes";
 
 export type Level = "none" | "view" | "edit" | "manage";
@@ -69,7 +69,9 @@ export function needLevel(me: Person | null, r: AccessRow, need: Exclude<Level, 
  * plan; null when it may. Every route that saves plan data for an editor asks it. */
 export function needFields(me: Person | null, r: LockRow, old: unknown, nw: unknown): Reply | null {
   if (planLevel(me, r) === "manage") return null;
-  const n = lockedChange(old, nw, normLocks(loads(r.locks ?? "[]")));
+  const locks = normLocks(loads(r.locks ?? "[]"));
+  if (locks.length && dupIds(nw)) return err(400, "Each item needs its own id");
+  const n = lockedChange(old, nw, locks);
   return n ? err(403, lockedSay(n)) : null;
 }
 

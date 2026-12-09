@@ -5,14 +5,14 @@
 /** Each lockable group: its key, its name, and the item fields it covers. "structure" covers adding, removing and
  * moving items. */
 export const LOCKS = [
-  ["dates", "Planned dates", ["startBy", "due", "earliest", "gate"]],
+  ["dates", "Planned dates", ["startBy", "due", "earliest", "gate", "target", "repeat", "repeatDay"]],
   ["status", "Status", ["status"]],
   ["owner", "Owner", ["owner", "ownerId", "team"]],
   ["release", "Release", ["rel"]],
-  ["estimate", "Story points", ["sp"]],
+  ["estimate", "Estimates", ["sp", "est", "left"]],
   ["sprint", "PI and sprint", ["pi", "sprint"]],
   ["links", "Dependencies", ["deps"]],
-  ["structure", "Adding, removing and moving items", ["parent"]],
+  ["structure", "Adding, removing and moving items", ["parent", "type", "after"]],
 ] as const;
 export type LockKey = (typeof LOCKS)[number][0];
 export const LOCK_KEYS: readonly string[] = LOCKS.map(l => l[0]);
@@ -24,15 +24,22 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (!a && !b);
 
-/** The first locked group the change from `old` to `nw` touches (its name), or null when it touches none. */
+const list = (p: unknown) => (isObj(p) && Array.isArray(p.items) ? p.items : []).filter(isObj);
+/** Whether a plan names one item id twice: a lock compares items by id, so such a save can't be checked. */
+export const dupIds = (p: unknown) => { const ids = list(p).map(i => String(i.id)); return new Set(ids).size !== ids.length };
+/** What a new item counts as having: nothing, and the status it starts in. */
+const blank = (i: Obj): Obj => ({ status: i.type === "ext" ? "pending" : i.type === "task" || i.type === "ms" ? "todo" : i.status, type: i.type });
+
+/** The first locked group the change from `old` to `nw` touches (its name), or null when it touches none. A new item is
+ * compared with a blank one, so removing an item and adding it back can't carry a locked value in. */
 export function lockedChange(old: unknown, nw: unknown, locks: readonly string[]): string | null {
   if (!locks.length) return null;
-  const items = (p: unknown) => new Map((isObj(p) && Array.isArray(p.items) ? p.items : []).filter(isObj).map(i => [String(i.id), i]));
-  const a = items(old), b = items(nw);
+  const al = list(old), bl = list(nw), a = new Map(al.map(i => [String(i.id), i])), b = new Map(bl.map(i => [String(i.id), i]));
   for (const [key, name, fields] of LOCKS) {
     if (!locks.includes(key)) continue;
-    if (key === "structure" && (a.size !== b.size || [...a.keys()].some(id => !b.has(id)))) return name;
-    for (const [id, x] of b) { const y = a.get(id); if (y && fields.some(f => !same(x[f], y[f]))) return name }
+    // Structure: the same items, in the same order.
+    if (key === "structure" && (al.length !== bl.length || al.some((x, n) => String(x.id) !== String(bl[n]!.id)))) return name;
+    for (const [id, x] of b) { const y = a.get(id) ?? blank(x); if (fields.some(f => !same(x[f], y[f]))) return name }
   }
   return null;
 }

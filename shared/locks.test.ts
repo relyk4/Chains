@@ -21,6 +21,9 @@ describe("field locks (#421)", () => {
     expect(lockedChange(a, plan([t(), t({ id: "t2" })]), ["structure"])).toBe("Adding, removing and moving items");
     expect(lockedChange(a, plan([]), ["structure"])).toBe("Adding, removing and moving items");
     expect(lockedChange(a, plan([t({ parent: "f2" })]), ["structure"])).toBe("Adding, removing and moving items");
-    expect(lockedChange(a, plan([t(), t({ id: "t2", due: "2030-01-01" })]), ["dates"])).toBeNull();
+    expect(lockedChange(a, plan([t(), t({ id: "t2", due: "2030-01-01" })]), ["dates"])).toBe("Planned dates");
+    expect(lockedChange(a, plan([t(), t({ id: "t2" })]), ["dates", "status"])).toBeNull();
+    expect(lockedChange(plan([t(), t({ id: "t2" })]), plan([t({ id: "t2" }), t()]), ["structure"])).toBe("Adding, removing and moving items");
+    expect(lockedChange(a, plan([t({ type: "ms" })]), ["structure"])).toBe("Adding, removing and moving items");
   });
 });

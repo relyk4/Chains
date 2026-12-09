@@ -60,7 +60,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
-    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
+    const rows = con.query("SELECT id,name,created,updated,updated_by,rev,archived,team_id,access,creator_id,locks FROM plans WHERE archived=? ORDER BY updated DESC").all(arch ? 1 : 0) as PlanRow[];
     return [rows.filter(r => planLevel(me, r) !== "none").map(r => planRow(r, false, me)), 200];
   }
   if (is("plans") && method === "POST") {
@@ -108,9 +108,6 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const stored = loads(r.data) as Dict;
         // The title is the plan's name: an editor who isn't a manager can't change it through a save either (#375).
         if ((get(data, "title") ?? null) !== (get(stored, "title") ?? null) && planLevel(me, r) !== "manage") return err(403, "Only a manager can rename this plan");
-        // Field locks (#421): an editor who isn't a manager can't change a locked field group.
-        const lk = needFields(me, r, stored, data);
-        if (lk) return lk;
         if (!note && eq(viewStrip(stored), viewStrip(data))) {
           const blob = dumps(viewMerge(stored, data), { compact: true });
           con.query("UPDATE plans SET data=? WHERE id=?").run(blob, pid);
@@ -118,6 +115,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           return [{ rev: base, updated: r.updated, unchanged: true }, 200];
         }
         if (base !== r.rev && !truthy(get(b, "force"))) return err(409, "conflict", { rev: r.rev, updated: r.updated, updated_by: r.updated_by });
+        // Field locks (#421), after the conflict check: a stale save gets the conflict dialog, not a 403 it can't escape.
+        const lk = needFields(me, r, stored, data);
+        if (lk) return lk;
         const [nrev, ts, n] = savePlan(con, pid, data, user, note);
         return [{ rev: nrev, updated: ts, changes: n }, 200];
       }
