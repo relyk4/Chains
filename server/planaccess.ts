@@ -54,6 +54,23 @@ export function canChangeAccess(me: Person | null, r: AccessRow): boolean {
   return me.role === "admin" || r.creator_id === me.id || (r.team_id !== null && can(me, "team", { team_id: r.team_id }));
 }
 
+/** Who may hand the plan to another owner (#419): an admin or its current owner. */
+export function canTransfer(me: Person | null, r: AccessRow): boolean {
+  return !!CFG.user_header && !!me && (me.role === "admin" || r.creator_id === me.id);
+}
+
+/** PUT /api/plans/<id>/owner {person}: the new owner's id and their name and the old one's, for the change log, or an
+ * error reply. The owner always manages the plan; the old owner keeps only what a grant or their role gives them. */
+export function ownerArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { id: number; name: string; old: string } {
+  if (!CFG.user_header || !me) return err(400, "Plan owners need a sign-in proxy (--trust-user-header)");
+  if (!canTransfer(me, r)) return err(403, "Only an admin or the plan's owner can transfer it");
+  const id = b.person;
+  if (typeof id !== "number" || !Number.isInteger(id)) return err(400, "person must be an id");
+  const name = nameOf(con, "people", id);
+  if (name === null) return err(404, "Person not found");
+  return { id, name, old: r.creator_id === null ? "" : nameOf(con, "people", r.creator_id) ?? "" };
+}
+
 /** At least `need`, else the reply to send: 404 for a plan they can't see, 403 for one they see but can't change. */
 export function needLevel(me: Person | null, r: AccessRow, need: Exclude<Level, "none">): Reply | null {
   const l = planLevel(me, r);
@@ -84,6 +101,7 @@ export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict
       : { team: g.team, name: nameOf(con, "teams", g.team!), level: g.level })),
     my_access: planLevel(me, r),
     can_change: canChangeAccess(me, r),
+    can_transfer: canTransfer(me, r),
   };
 }
 

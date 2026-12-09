@@ -362,3 +362,6 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .acc-list li{display:flex;align-items:center;gap:var(--s2)}
 .acc-list .acc-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acc-list .acc-lv{flex:none;width:auto;min-width:9em}
+.acc-own{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3)}
+.acc-own .ico{color:var(--mute)}
+.acc-own .btn{margin-left:auto}

@@ -9,9 +9,10 @@ import { DialogShell } from '../ui/Dialog';
 import { IconButton, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Arm } from './edparts';
 
 interface Grant { person?: number; team?: number; name: string | null; level: PlanLevel }
-interface Access { restricted: boolean; creator: { id: number; name: string | null } | null; grants: Grant[]; can_change: boolean }
+interface Access { restricted: boolean; creator: { id: number; name: string | null } | null; grants: Grant[]; can_change: boolean; can_transfer: boolean; my_access: PlanLevel | 'none' }
 
 const LEVELS = [{ v: 'view', l: 'Can view' }, { v: 'edit', l: 'Can edit' }, { v: 'manage', l: 'Can manage' }] as const;
 const url = (id: string) => `/api/plans/${encodeURIComponent(id)}/access`;
@@ -20,7 +21,7 @@ const key = (g: Grant) => (g.person !== undefined ? 'p' + g.person : 't' + g.tea
 export function AccessDialog({ onClose }: { onClose: () => void }) {
   const id = useStore(s => s.cur?.id), teams = people.use()?.teams ?? [];
   const [a, setA] = useState<Access | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
-  const [q, setQ] = useState(''), [found, setFound] = useState<Person[]>([]);
+  const [q, setQ] = useState(''), [found, setFound] = useState<Person[]>([]), [xfer, setXfer] = useState(false);
   useEffect(() => {
     if (!id) return;
     let live = true;
@@ -44,11 +45,32 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
       onClose(); toast(a.restricted ? 'Access saved. Only the people and teams listed can open this plan.' : 'This plan is open to everyone again.');
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
+  /** Hands the plan to p (#419) at once, apart from the grants being edited. */
+  const transfer = async (p: Person) => {
+    if (!id) return;
+    setBusy(true); setErr('');
+    try {
+      const x = await api<Access>('PUT', `/api/plans/${encodeURIComponent(id)}/owner`, { person: p.id });
+      setA(y => y && { ...y, creator: x.creator, can_transfer: x.can_transfer, can_change: x.can_change });
+      setXfer(false); setQ(''); setFound([]);
+      await accessChanged();
+      toast(x.my_access === 'none' ? `${p.name} now owns this plan. You no longer have access to it.` : `${p.name} now owns this plan.`);
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  };
   const left = teams.filter(t => !a?.grants.some(g => g.team === t.id));
   return <DialogShell open onClose={onClose} className="acc-dlg" id="acc-dlg" labelledBy="acc-h" dismiss="form" dirty={dirty}>
     <h2 id="acc-h">Who can open this plan</h2>
     {!a && !err ? <p className="hint">Loading…</p> : null}
     {a ? <>
+      <p className="acc-own" id="acc-own"><Ico n="user" /><span>{'Owner: '}<b>{a.creator ? a.creator.name ?? '(removed)' : 'Not recorded'}</b></span>
+        {a.can_transfer ? <button type="button" className="btn sm quiet" id="acc-xfer" aria-pressed={xfer} onClick={() => { setXfer(x => !x); setQ(''); setFound([]) }}>{xfer ? 'Cancel transfer' : 'Transfer…'}</button> : null}</p>
+      {xfer ? <>
+        <label className="field">New owner<input id="acc-oq" value={q} placeholder="Search by name" onChange={e => { setQ(e.target.value); if (!e.target.value.trim()) setFound([]) }} /></label>
+        <p className="hint">The owner always manages the plan. You keep only what your role or the list below gives you.</p>
+        {q.trim() && found.length ? <ul className="acc-found">{found.filter(p => p.id !== a.creator?.id).map(p => <li key={p.id}>
+          <Arm className="btn quiet" icon="user" label={`Make ${p.name} the owner`} armed={`Hand to ${p.name}?`} onFire={() => void transfer(p)} />
+        </li>)}</ul> : null}
+      </> : null}
       <Segmented attr="data-acc" aria-label="Access" value={a.restricted ? 'r' : 'o'} onPick={v => edit(x => ({ ...x, restricted: v === 'r' }))}
         choices={[{ v: 'o', label: <><Ico n="unlock" />Everyone</> }, { v: 'r', label: <><Ico n="lock" />Only those listed</> }]} />
       {a.restricted ? <>
@@ -61,8 +83,8 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
           </li>)}
           {!a.grants.length ? <li className="hint">Nobody listed yet.</li> : null}
         </ul>
-        <label className="field">Add a person<input id="acc-q" value={q} placeholder="Search by name" onChange={e => { setQ(e.target.value); if (!e.target.value.trim()) setFound([]) }} /></label>
-        {q.trim() && found.length ? <ul className="acc-found">{found.map(p => <li key={p.id}>
+        {xfer ? null : <label className="field">Add a person<input id="acc-q" value={q} placeholder="Search by name" onChange={e => { setQ(e.target.value); if (!e.target.value.trim()) setFound([]) }} /></label>}
+        {!xfer && q.trim() && found.length ? <ul className="acc-found">{found.map(p => <li key={p.id}>
           <button type="button" className="btn quiet" onClick={() => { add({ person: p.id, name: p.name, level: 'view' }); setQ(''); setFound([]) }}><Ico n="plus" />{p.name}</button>
         </li>)}</ul> : null}
         {left.length ? <label className="field">Add a team<Select id="acc-team" value="" options={[{ v: '', l: 'Pick a team' }, ...left.map(t => ({ v: String(t.id), l: t.name }))]}

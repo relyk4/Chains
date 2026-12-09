@@ -20,7 +20,7 @@ import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
+import { accessArg, accessJson, needLevel, ownerArg, planLevel } from "./planaccess";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
@@ -159,6 +159,15 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
+    }
+    if (restIs("owner") && method === "PUT") {
+      const o = ownerArg(con, me, r, b);
+      if (Array.isArray(o)) return o;
+      if (o.id !== r.creator_id) {
+        con.query("UPDATE plans SET creator_id=? WHERE id=?").run(o.id, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Owner", o.old, o.name]);
+      }
+      return [accessJson(con, me, planById(con, pid)!), 200];
     }
     // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
     // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.
