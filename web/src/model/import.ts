@@ -6,6 +6,7 @@ import { isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
 import type { CField, Item, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
+import { normLabels } from './labels';
 
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
@@ -266,6 +267,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
   const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
   rows.forEach((r, ri) => {
     const it = rowItem[ri]; if (!it) return;
+    const ls = normLabels(vals(r, 'labels').flatMap(v => v.split(',')).filter(l => !/^relyk-(milestone|external)$/i.test(l.trim()))); if (ls.length) it.labels = ls;
     for (const [f, c] of cfc) { const raw = String(r[c] ?? '').trim(), x = cfParse(f, f.type === 'date' ? pdate(raw) || raw : raw); if (x !== '' && x !== null) setCustom(it, f.id, x) }
   });
   // Every row's item is made, so a picked row lands where it would in a whole import; then only the picked rows' items,
@@ -319,6 +321,7 @@ export function impApply(P: Plan, b: Built): Matched {
     for (const f of ['owner', 'notes', 'due', 'startBy', 'startedOn', 'doneOn', 'key', 'rel'] as const) if (it[f]) e[f] = it[f];
     for (const [k, v] of Object.entries(it.custom ?? {})) setCustom(e, k, v);
     if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
+    if (it.labels) e.labels = it.labels;
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
     if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) e.status = it.status;
     for (const l of it.deps) if (l.id !== e.id && !e.deps.some(d => d.id === l.id)) e.deps.push(l);

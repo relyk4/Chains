@@ -217,7 +217,7 @@ describe("JiraTest", () => {
       checkRecords(st.records);
       expect(b.fake.reqs.length).toBe(3); // five issues, two a page
       expect(b.fake.reqs[0]!.path).toContain("/rest/api/2/search?jql=project");
-      expect(st.owns).toEqual(["name", "status", "owner", "due", "startBy", "sprint"]);
+      expect(st.owns).toEqual(["name", "status", "owner", "due", "labels", "startBy", "sprint"]);
       expect(st.can_write).toBeFalsy();
       // The cached pull is what every browser reads, without another call out.
       b.fake.reqs.length = 0;

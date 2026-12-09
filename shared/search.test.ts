@@ -18,6 +18,9 @@ describe("matches", () => {
     expect(matches(item(), parseQuery("type:feature orders"))).toBe(false);
     expect(matches(item(), parseQuery("type:tasks owner:jo release:r2 status:to"))).toBe(true);
     expect(matches(item(), parseQuery("plan:other"))).toBe(false);
+    expect(matches(item({ labels: ["backend", "quality"] }), parseQuery("label:qual"))).toBe(true);
+    expect(matches(item({ labels: ["backend"] }), parseQuery("label:design"))).toBe(false);
+    expect(matches(item(), parseQuery("label:backend"))).toBe(false);
     expect(matches(item(), parseQuery("late"))).toBe(false);
     expect(matches(item({ late: true }), parseQuery("late"))).toBe(true);
   });

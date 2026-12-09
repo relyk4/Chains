@@ -33,10 +33,10 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
   // A task without its own release is in its feature's (the page's relOf); '-' opts it out.
   const relOf = (i: Dict): string => { for (let x: Dict | undefined = i, n = 0; x && n < 50; x = byId.get(str(x.parent)), n++) { const v = str(x.rel); if (v) return v === "-" ? "" : relName.get(v) ?? "" } return "" };
   const entries: Entry[] = items.map(i => {
-    const key = str(i.type === "ext" ? i.ref : i.key), rel = relOf(i);
+    const key = str(i.type === "ext" ? i.ref : i.key), rel = relOf(i), labels = (Array.isArray(i.labels) ? i.labels : []).map(low);
     return { id: str(i.id), type: str(i.type), name: str(i.name), notes: str(i.notes), extra: { key, owner: str(i.owner), status: str(i.status) }, f: {
       type: str(i.type), status: [low(i.status)], owner: low(i.owner), release: rel.toLowerCase(), plan: pn,
-      hay: [i.name, i.id, key, i.owner, i.team, i.status, rel].map(low).join("\n"), notes: low(i.notes) } };
+      hay: [i.name, i.id, key, i.owner, i.team, i.status, rel, ...labels].map(low).join("\n"), notes: low(i.notes), labels } };
   });
   for (const x of rels) entries.push({ id: str(x.id), type: "rel", name: str(x.name), notes: str(x.notes), extra: { key: "", owner: "", status: str(x.status) }, f: {
     type: "rel", status: [low(x.status)], owner: "", release: low(x.name), plan: pn, hay: [x.name, "release", x.target, x.status].map(low).join("\n"), notes: low(x.notes) } });

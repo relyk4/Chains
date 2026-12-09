@@ -25,10 +25,11 @@ function classic() {
 }
 const put = (ctx: any, name: string, v: unknown) => { ctx.__v = v; vm.runInContext(name + '=__v', ctx) };
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-/** JSON with every id from these lists (in order) renamed to its position. */
+/** JSON with every id from these lists (in order) renamed to its position. Items' labels (#382) are left out: the
+ * classic scripts have none (labels.test.ts covers them). */
 function canon(v: unknown, ...lists: { id: string }[][]) {
   const m = new Map<string, string>(); lists.forEach((l, k) => l.forEach((x, n) => { if (!m.has(x.id)) m.set(x.id, `#${k}.${n}`) }));
-  return JSON.parse(JSON.stringify(v, (_k, x) => typeof x === 'string' && m.has(x) ? m.get(x) : x));
+  return JSON.parse(JSON.stringify(v, (k, x) => k === 'labels' && Array.isArray(x) ? undefined : typeof x === 'string' && m.has(x) ? m.get(x) : x));
 }
 // objName is the classic import.js's; the port takes place.
 // PI and Sprint (#336) stay unmapped here: import.js doesn't have them (pisprint.test.ts covers them).

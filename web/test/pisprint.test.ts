@@ -78,7 +78,7 @@ describe('Grid views and CSV', () => {
   });
   test('the CSV carries PI and Sprint', () => {
     const lines = csv(S, C).split('\n');
-    expect(lines[0]!.endsWith(',PI,Sprint')).toBe(true);
-    expect(lines.find(l => l.includes(',A,'))!.endsWith(',PI 2,Sprint 10')).toBe(true);
+    expect(lines[0]!.endsWith(',PI,Sprint,Labels')).toBe(true);
+    expect(lines.find(l => l.includes(',A,'))!.endsWith(',PI 2,Sprint 10,')).toBe(true);
   });
 });

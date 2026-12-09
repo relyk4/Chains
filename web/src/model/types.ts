@@ -35,6 +35,8 @@ export interface Item {
   /** The PI and sprint (#336) of a task, feature or milestone: the name as shown, so the plan stays portable (decision
    * 110). Picked from the plan team's Calendar when it has one, else typed; absent when unset. */
   pi?: string; sprint?: string;
+  /** Labels (#382): free-form tags, normLabels()'d; absent when none. */
+  labels?: string[];
   /** Custom field values (#360) by the plan field's id: text, a number or a YYYY-MM-DD date; absent when none is set. */
   custom?: Record<string, CValue>;
   /** Hashes (shared/hash.ts) of what the last live sync pulled (#360): the description and mapped values by field id.
@@ -125,10 +127,10 @@ export interface Decision {
   status: DecStatus; items: string[]; supersededBy?: string; archived?: true;
 }
 
-export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'pi' | 'sprint';
+export type GVGroup = 'tree' | 'none' | 'owner' | 'status' | 'rel' | 'step' | 'pi' | 'sprint' | 'label';
 /** A Grid view's filters (#187); each one set narrows the rows, and they combine. */
 export interface GVFilt {
-  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[];
+  status?: string[]; type?: ItemType[]; owner?: string[]; rel?: string[]; under?: string[]; pi?: string[]; sprint?: string[]; label?: string[];
   due?: 'overdue' | 'week' | '2w' | 'range' | 'none'; from?: string; to?: string; flags?: string[]; text?: string;
 }
 /** A saved Grid view (model/gridView.ts): the columns shown in order (Name first) with any width, up to three sort keys. */
@@ -170,9 +172,9 @@ export interface Computed {
 
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */
 /** owner: only tasks whose owner is out (#200). owners: only tasks with these owners ('' is no owner); teams: only
- * tasks whose owner is in these teams (#333). mine, My work (#333): true, the signed-in person's items; text, the
+ * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). mine, My work (#333): true, the signed-in person's items; text, the
  * owner picked without a sign-in. Either way their predecessors show too. */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string }
+export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[] }
 /** A person from People & teams, for the owner, team and My work filters (#333). */
 export interface WhoP { id: number; name: string; login: string; team_id: number | null }
 /** Everyone People & teams lists, and the signed-in person; null without a sign-in. */

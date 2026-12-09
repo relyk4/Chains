@@ -25,7 +25,9 @@ export type SyncState = { int?: string; scope?: string; label: string; ts?: numb
 function syncRows(st: SyncState & { records: SyncRec[] }, mapped: readonly (readonly [SyncField, CField])[], fields: readonly CField[]): ImportSrc {
   const cat = new Map([['todo', 'To Do'], ['doing', 'In Progress'], ['done', 'Done']]), m: FieldMap = Object.fromEntries(IFIELDS.map(([f]) => [f, -1]));
   Object.assign(m, { key: 0, name: 1, type: 2, parent: 3, status: 4, cat: 5, owner: 6, startBy: 7, due: 8, doneOn: 9, blocks: 10, labels: 11, rel: 12, sprint: 13, notes: 14 });
-  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), (r.labels || []).join(','), r.release, r.sprint, r.notes, ...mapped.map(([s]) => r.custom?.[s.name])].map(v => String(v ?? '')));
+  // Labels follow only a tracker that owns them (Jira, #382); otherwise only the Jira download's type markers are read.
+  const ownL = (st.owns || []).includes('labels'), labs = (r: SyncRec) => (r.labels || []).filter(l => ownL || /^relyk-(milestone|external)$/i.test(l));
+  const rows = st.records.map(r => [r.key, r.title, r.type, r.parent_key, r.status, cat.get(r.status_category ?? '') || '', r.assignee, r.start, r.due, r.done, (r.blocks || []).join(','), labs(r).join(','), r.release, r.sprint, r.notes, ...mapped.map(([s]) => r.custom?.[s.name])].map(v => String(v ?? '')));
   return { head: ['Issue key', 'Summary', 'Issue Type', 'Parent', 'Status', 'Status Category', 'Assignee', 'Start date', 'Due date', 'Resolved', 'Outward issue link (Blocks)', 'Labels', 'Fix Version/s', 'Sprint', 'Description', ...mapped.map(([, f]) => f.name)], rows, m, fields, place: { feat: { name: 'Ungrouped' }, obj: { name: 'From ' + st.label } } };
 }
 /** The plan field a mapping fills: the one it was linked to (S.sync.fields, so a renamed field stays linked), else the
@@ -82,6 +84,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   for (const [e, it] of x.upd) { const r = rec(e); if (!r) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
     // Back in the backlog: a blank sprint clears it (#336).
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
+    if (own.has('labels')) { if (it.labels) e.labels = it.labels; else delete e.labels }
     follow(e, r) }
   for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }

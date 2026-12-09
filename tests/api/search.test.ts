@@ -12,7 +12,7 @@ describe("SearchTest", () => {
       { id: "o1", type: "obj", parent: null, name: "Orders", deps: [] },
       { id: "f1", type: "feat", parent: "o1", name: "Checkout", rel: "r1", deps: [] },
       { id: "t1", type: "task", parent: "f1", name: "Load orders", owner: "Jo Smith", status: "blocked", key: "UDM-7", notes: "Waits on the vendor's nightly export", deps: [] },
-      { id: "t2", type: "task", parent: "f1", name: "Ship labels", owner: "Kim", status: "todo", deps: [] },
+      { id: "t2", type: "task", parent: "f1", name: "Ship labels", owner: "Kim", status: "todo", labels: ["Backend"], deps: [] },
     ],
   });
   let a = "", b = "";
@@ -27,12 +27,13 @@ describe("SearchTest", () => {
     expect((await q(MO, "udm-7")).items[0].snippet).toBe("");
   });
 
-  test("filters: type, status, owner, release (a task in its feature's), plan", async () => {
+  test("filters: type, status, owner, release (a task in its feature's), plan, label", async () => {
     const ids = async (s: string) => (await q(MO, s)).items.map((x: Json) => `${x.plan_name}/${x.id}`).sort();
     expect(await ids("type:task owner:jo")).toEqual(["Data platform/t1", "Web shop/t1"]);
     expect(await ids('status:todo plan:"web shop"')).toEqual(["Web shop/t2"]);
     expect(await ids("release:r2 type:task plan:data")).toEqual(["Data platform/t1", "Data platform/t2"]);
     expect(await ids("type:release")).toEqual(["Data platform/r1", "Web shop/r1"]);
+    expect(await ids("label:back plan:web")).toEqual(["Web shop/t2"]);
     // late and at-risk need computed dates, which only the open plan has
     expect(await ids("late")).toEqual([]);
   });

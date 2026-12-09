@@ -31,6 +31,7 @@ import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
 import { XrefFacts, XrefPicker } from './Xref';
+import { LabelsField } from './Labels';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
 import { REPEATS, repeatTxt } from '../model/repeat';
@@ -347,6 +348,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
     <EditOnly>
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
+    <LabelsField key={it.id} S={S} it={it} />
     {body}
     <div className="edsecs">{side}
       <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>

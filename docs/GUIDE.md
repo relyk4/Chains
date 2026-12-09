@@ -211,6 +211,27 @@ release. Each cell holds that feature's tasks in that release.
 A task that follows its feature's release keeps doing so when it moves into
 that release; moved anywhere else it names its own.
 
+## Labels
+
+Any item can carry **labels**, short free-form tags such as `backend` or
+`needs-design`, under its name in the editor. Type one and press Enter or a
+comma; the box suggests labels the plan already uses. Each label keeps one
+colour from the palette, picked from its name, so it looks the same
+everywhere.
+
+- The Grid has a *Labels* column you can type in (labels separated by
+  commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
+  each one; an item with several labels goes under its first.
+- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+  Board show only the tasks with the labels you tick (*No label* finds the
+  tasks without one).
+- Search takes `label:backend`. The Board shows labels on its cards and has
+  *Label* swimlanes.
+- Import reads a *Labels* column (Jira repeats it once per label). Live sync
+  with Jira keeps them in step with the issue's labels, Jira's winning. The
+  CSV download has a *Labels* column, and the Jira download writes them as
+  Jira labels (spaces become dashes, since Jira labels can't hold one).
+
 ## Board
 
 *Board*, the fifth view tab (or G then B), shows the plan's tasks as cards in
