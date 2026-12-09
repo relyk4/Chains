@@ -679,3 +679,4 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-kri .pio-krn{flex:1;min-width:0}
 .pio-kri input.pio-krn{height:var(--ctl-sm)}
 .pio-krs .btn{margin-top:var(--s2)}
+.pio-kri .pio-in{width:var(--obj-it)}
