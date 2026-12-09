@@ -234,6 +234,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
         logTeamChange(con, me, "person", x.id, t.id, personRec(x), personRec(personById(con, x.id)!), ts);
       }
       con.query("DELETE FROM retro_templates WHERE team_id=?").run(t.id);
+      con.query("DELETE FROM dashboards WHERE team_id=?").run(t.id);
       con.query("DELETE FROM teams WHERE id=?").run(t.id);
       logTeamChange(con, me, "team", t.id, t.id, teamRec(t), null, ts);
       return [{ deleted: t.id }, 200];
