@@ -25,6 +25,8 @@ import { showReport, useRepOn } from '../state/report';
 import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
 import { StandupButton } from './Standup';
+import { HealthButton } from './Health';
+import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
 
@@ -68,6 +70,16 @@ function RetroEntry() {
 function StandupEntry() {
   const on = moduleOn(people.use(), 'standup'), shown = useStore(s => s.v.tool === 'standup'), setOn = useSettingsRoute() !== null;
   return on ? <StandupButton on={shown && !setOn} /> : null;
+}
+/** The Health check button, under Standup's: behind a sign-in only and while its module is on (#405). */
+function HealthEntry() {
+  const on = moduleOn(people.use(), 'health'), shown = useStore(s => s.v.tool === 'health'), setOn = useSettingsRoute() !== null;
+  return on ? <HealthButton on={shown && !setOn} /> : null;
+}
+/** The Ideas button, under Health check's: behind a sign-in only and while its module is on (#390). */
+function IdeasEntry() {
+  const on = moduleOn(people.use(), 'ideas'), shown = useStore(s => s.v.tool === 'ideas'), setOn = useSettingsRoute() !== null;
+  return on ? <IdeasButton on={shown && !setOn} /> : null;
 }
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
@@ -129,7 +141,7 @@ function Releases() {
 /** The account button: initials and name, or a person icon and "Add your name" (with a nudge dot) while none is set. */
 function Account({ openSettings }: { openSettings: () => void }) {
   const me = useStore(s => s.me), si = useStore(s => s.signin) !== null, theme = useStore(s => s.theme), out = useStore(s => s.signOut), [open, setOpen] = useState(false);
-  const n = me.trim(), ini = n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
+  const n = me.trim(), ini = n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
   return <Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
     trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true" aria-label={tip}><span className="avi" id="avi">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
     <label className="field">Your name<NameInput id="me" placeholder="Shown next to your changes in History" /></label>
@@ -180,6 +192,8 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
       <PokerEntry />
       <RetroEntry />
       <StandupEntry />
+      <HealthEntry />
+      <IdeasEntry />
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>
