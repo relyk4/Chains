@@ -206,15 +206,21 @@ export function makeHandler(files: StaticFiles) {
       if (got.name.endsWith(".html")) refreshCsp(got.data);
       return sendBytes(200, got.data, contentType(got.name), "no-cache", clientClose);
     }
-    const ip0 = server.requestIP(req)?.address ?? "", ip = ip0.startsWith("::ffff:") ? ip0.slice(7) : ip0;
-    const who = userOf(req.headers, ip);
+    const ip0 = server.requestIP(req)?.address ?? "", peer = ip0.startsWith("::ffff:") ? ip0.slice(7) : ip0;
+    const who = userOf(req.headers, peer);
+    // Behind a trusted proxy every request comes from the proxy: the client is the last address it added to
+    // X-Forwarded-For, so sign-in limits count per person's computer rather than all at once. Anyone else's header is
+    // ignored, since a client could write any address there.
+    const fwd = CFG.proxies.has(peer) ? strip((req.headers.get("x-forwarded-for") ?? "").split(",").pop() ?? "") : "";
+    const ip = fwd ? lower(fwd.startsWith("::ffff:") ? fwd.slice(7) : fwd) : peer;
     // Behind a sign-in, the person is looked up (and added on their first request) before anything else, and named
     // by their display name (decision 62). Without the proxy's header, built-in accounts (#395) go by the session cookie.
     let me: Person | null = null, user = who, via: AuthCtx["via"] = null, renew: string | null = null;
     const token = CFG.local ? tokenOf(req.headers) : null;
-    const secure = req.url.startsWith("https:") || lower(req.headers.get("x-forwarded-proto") ?? "") === "https";
+    // Behind --trusted-proxies the cookie is Secure whatever the proxy says: such a proxy is expected to serve https.
+    const secure = req.url.startsWith("https:") || CFG.proxies.size > 0 || lower(req.headers.get("x-forwarded-proto") ?? "") === "https";
     if (CFG.user_header && who !== null) {
-      const p = tx(con => signIn(con, who, proxyNameOf(req.headers), groupsOf(req.headers, who)));
+      const p = tx(con => signIn(con, who, proxyNameOf(req.headers), groupsOf(req.headers, who), "proxy"));
       me = p;
       user = head(display(p), 80);
       via = "proxy";

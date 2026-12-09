@@ -223,20 +223,32 @@ Relyk Chains' own sign-in page with a username and a password.
 3. **Forgotten passwords.** An admin or their PM opens the person's details and
    sets a new temporary password; *Turn off password sign-in* takes it away.
    Either signs them out everywhere. People change their own password from the
-   menu under their name.
+   menu under their name. A PM may do this only for the members of their team:
+   never for an admin, another PM, someone `--admins` lists or someone who signs
+   in through the proxy; only an admin may. Likewise only an admin can add an
+   account whose username `--admins` lists. Usernames are matched without case.
+   Turning off the last password on the server reopens setup: the server makes
+   a new setup code, so whoever reads its console or data folder can make an admin.
 
 Passwords are stored only as argon2id hashes in `planner.db`; sessions last 30
-days from their last use and live in an HttpOnly cookie; after 10 wrong
-passwords for one name, or 30 from one address, sign-in waits 15 minutes.
-Serve it over TLS (the reverse proxy's `X-Forwarded-Proto: https` marks the
-cookie Secure), since a password crosses the network at each sign-in.
+days from their last use, and never more than 90 days from sign-in, and live in
+an HttpOnly cookie; after 10 wrong passwords for one name, or 30 from one
+address, sign-in waits 15 minutes. The per-name wait doesn't apply to an address
+that signed in to that name in the last week, so someone guessing can't lock its
+owner out. Serve it over TLS (the reverse proxy's `X-Forwarded-Proto: https`
+marks the cookie Secure; with `--trusted-proxies` it is always Secure), since a
+password crosses the network at each sign-in. Behind `--trusted-proxies` the
+address counted is the last one the proxy adds to `X-Forwarded-For`.
 
 **Beside a sign-in proxy.** With both `--trust-user-header` and
 `--local-accounts`, name the proxy's addresses in `--trusted-proxies` (such as
 `127.0.0.1` when it runs on the same machine). Requests through the proxy are
 signed in by its header as before; anyone who reaches the server directly, for
 example while Keycloak is down, gets the sign-in page instead. A person is the
-same in both ways when their username matches their Keycloak sign-in id. The server refuses to start
+same in both ways when their username matches their Keycloak sign-in id. The
+first time the proxy signs in a name that was made here with a password, that
+password is turned off and its sessions end, so only the proxy signs them in;
+an admin can still give them one. The server refuses to start
 with both and no `--trusted-proxies`, since anyone reaching it directly could
 otherwise send the header.
 
