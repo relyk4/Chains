@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS sprint_cadence_skip_slot(
   team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, start TEXT NOT NULL, "end" TEXT NOT NULL, PRIMARY KEY(team_id, start, "end"));
 `;
 
-export interface SprintRow { id: number; team_id: number; name: string; label: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null; pi_id: number | null }
+export interface SprintRow { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null; pi_id: number | null }
 /** "Sprint 4 · Payments": the name, then the optional label (#359). */
 export const sprintTitle = (s: Pick<SprintRow, "name" | "label">) => (s.label ? `${s.name} · ${s.label}` : s.name);
 interface CadenceRow extends Cadence { team_id: number; updated_by: number | null; updated: number; rev: number }
@@ -64,9 +64,9 @@ export const capRow = (con: Database, s: number, p: number) => con.query("SELECT
 /** The sprint's working days: Mon–Fri minus the team's holidays. */
 const sprintDays = (con: Database, s: SprintRow) => workdays(s.start, s.end, teamHolidays(con, s.start, s.end));
 const sprintJson = (con: Database, s: SprintRow): Dict =>
-  ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id });
+  ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id });
 // What the change log keeps.
-export const sprintRec = (s: SprintRow): Dict => ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev });
+export const sprintRec = (s: SprintRow): Dict => ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev });
 const capRec = (s: SprintRow, p: Person, c: CapRow | null): Dict =>
   ({ sprint_id: s.id, sprint: s.name, person_id: p.id, name: display(p), team_id: s.team_id, planned_sp: c?.planned_sp ?? null, base_sp: c?.base_sp ?? null, completed_sp: c?.completed_sp ?? null, ext_id: c?.ext_id ?? null, rev: c?.rev ?? 0 });
 
@@ -88,7 +88,7 @@ function extArg(v: unknown, what: string): string | null | Reply {
   return typeof v === "string" && v.length <= 64 ? strip(v) || null : err(400, `${what} must be text, at most 64 characters`);
 }
 
-interface SprintFields { name: string; label: string | null; start: string; end: string; ext_id: string | null; board_id: string | null }
+interface SprintFields { name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null }
 
 /** The sprint's fields from the body, each falling back to `was` (an edit sends only what changed). */
 function sprintFields(b: Dict, was: SprintRow | null): SprintFields | Reply {
@@ -102,6 +102,11 @@ function sprintFields(b: Dict, was: SprintRow | null): SprintFields | Reply {
     if (typeof b.label !== "string") return err(400, "label must be text or null");
     label = head(strip(b.label), 60) || null;
   } else if (Object.hasOwn(b, "label")) label = null;
+  let goal = was?.goal ?? null;
+  if (Object.hasOwn(b, "goal") && b.goal !== null) {
+    if (typeof b.goal !== "string") return err(400, "goal must be text or null");
+    goal = head(strip(b.goal), 200) || null;
+  } else if (Object.hasOwn(b, "goal")) goal = null;
   const start = Object.hasOwn(b, "start") || !was ? dateArg(b.start, "start") : was.start;
   if (typeof start !== "string") return start;
   const end = Object.hasOwn(b, "end") || !was ? dateArg(b.end, "end") : was.end;
@@ -112,7 +117,7 @@ function sprintFields(b: Dict, was: SprintRow | null): SprintFields | Reply {
   if (Array.isArray(ext)) return ext;
   const board = Object.hasOwn(b, "board_id") ? extArg(b.board_id, "board_id") : was?.board_id ?? null;
   if (Array.isArray(board)) return board;
-  return { name, label, start, end, ext_id: ext, board_id: board };
+  return { name, label, goal, start, end, ext_id: ext, board_id: board };
 }
 
 /** 400 when another of the team's sprints shares a day with this one. */
@@ -242,8 +247,8 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
       const clash = overlap(con, team, f.start, f.end, 0);
       if (clash) return clash;
       const ts = now();
-      const id = Number(con.query('INSERT INTO sprints(team_id, name, label, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(team, f.name, f.label, f.start, f.end, f.ext_id, f.board_id, ts, ts).lastInsertRowid);
+      const id = Number(con.query('INSERT INTO sprints(team_id, name, label, goal, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(team, f.name, f.label, f.goal, f.start, f.end, f.ext_id, f.board_id, ts, ts).lastInsertRowid);
       const s = sprintById(con, id)!;
       logTeamChange(con, me, "sprint", id, team, null, sprintRec(s), ts);
       return [sprintJson(con, s), 201];
@@ -270,11 +275,11 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
       if (clash) return clash;
       // An edited repeating sprint is the PM's now: the cadence neither changes it nor makes its slot again.
       skipSlot(con, s);
-      con.query('UPDATE sprints SET name=?, label=?, start=?, "end"=?, ext_id=?, board_id=?, cadence_start=NULL, updated=?, rev=rev+1 WHERE id=?').run(f.name, f.label, f.start, f.end, f.ext_id, f.board_id, ts, s.id);
+      con.query('UPDATE sprints SET name=?, label=?, goal=?, start=?, "end"=?, ext_id=?, board_id=?, cadence_start=NULL, updated=?, rev=rev+1 WHERE id=?').run(f.name, f.label, f.goal, f.start, f.end, f.ext_id, f.board_id, ts, s.id);
       logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
-    } else if (f.label !== (s.label ?? null)) {
-      // Only the label: a repeating sprint stays the cadence's, so a cadence change keeps the label on its slot.
-      con.query("UPDATE sprints SET label=?, updated=?, rev=rev+1 WHERE id=?").run(f.label, ts, s.id);
+    } else if (f.label !== (s.label ?? null) || f.goal !== (s.goal ?? null)) {
+      // Only the label or goal: a repeating sprint stays the cadence's, so a cadence change keeps the label on its slot.
+      con.query("UPDATE sprints SET label=?, goal=?, updated=?, rev=rev+1 WHERE id=?").run(f.label, f.goal, ts, s.id);
       logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
     }
     return [sprintJson(con, sprintById(con, s.id)!), 200];

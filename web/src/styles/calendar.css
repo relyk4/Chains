@@ -187,6 +187,9 @@
    of the name, a small Short chip and planned → available in the late colour mark it, with the actions. One the PM kept
    anyway is quiet. The sprint line's count of flagged people is late too. */
 .cap-sum{margin:var(--s1) 0 0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
+.cap-goal{display:flex;align-items:center;gap:var(--s1);margin:var(--s1) 0 0;font-size:var(--t-sm);font-weight:var(--w-regular)}
+.sprep-t :is(td,th):last-child{text-align:start}
+.sprep .vel-h4{margin-top:var(--s3)}
 .cap-ttl h3{margin:0;font-size:inherit}
 .cap-flagged{color:var(--late);font-weight:var(--w-medium)}
 .cap-t tr.cap-open .cap-who{box-shadow:var(--sel-bar-late)}
