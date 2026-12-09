@@ -181,7 +181,7 @@ function gridRows(C: Computed, vr: ViewRows): GRow[] {
   res.push({ add: 'obj', lvl: 0 });
   return res;
 }
-const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph';
+const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph' && r.type !== 'lane';
 
 function applyStatus(it: Item, v: string) {
   if (it.xref) return;
