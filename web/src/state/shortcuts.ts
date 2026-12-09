@@ -14,7 +14,7 @@ export function setSingleKeys(on: boolean) { LS.set(K.keys, on ? '1' : '0'); sin
 export const KEY = {
   find: kl('Mod K'), sheet: '?', undo: kl('Mod Z'), selAll: kl('Mod A'), onMap: kl('Mod Enter'),
   newTask: 'N', edit: 'E', del: 'Del', link: 'L', lines: 'L', tags: 'T',
-  map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', cal: 'G C', poker: 'G P', settings: 'G S',
+  map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', metrics: 'G I', cal: 'G C', poker: 'G P', settings: 'G S',
   today: 'T', prev: '[', next: ']', week: 'W', month: 'M', year: 'Y',
 } as const;
 
@@ -32,11 +32,11 @@ export const SHEET: [Group, [string, string][]][] = [
     ['?', 'This list of keyboard shortcuts'],
     ['Mod + Z', 'Undo the last change (outside text fields)'],
     ['Esc', 'Close a dialog, menu or the editor; clear the selection; cancel a drag; leave full screen'],
-    ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board and Backlog'],
+    ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board, Backlog and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
   ]],
   ['Go to', [
-    ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'],
+    ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'], ['G then I', 'Metrics'],
     ['G then C', 'Calendar (signed in, when it is on)'], ['G then P', 'Scrum poker (signed in, when it is on)'], ['G then S', 'Settings'],
   ]],
   ['Items', [

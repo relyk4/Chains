@@ -237,6 +237,54 @@ describe("ServerTest", () => {
       expect(ex.plans.map((x: Json) => x.id)).toContain(c.id);
     },
 
+    async test_an_external_follows_an_item_in_another_plan() {
+      const target = await newPlan("Their plan");
+      const td = { ...plan(), title: "Their plan" }; td.items[2].due = "2030-05-01";
+      td.items.push({ id: "e1", type: "ext", parent: null, name: "Their external", status: "committed", due: "2030-06-01", deps: [] });
+      await call("PUT", "/api/plans/" + target.id, { data: td, base_rev: target.rev });
+      const ext = (id: string, xref: Json) => ({ id, type: "ext", parent: null, name: id, status: "atrisk", due: "2029-01-01", doneOn: "2029-01-02", deps: [], xref });
+      const [, f] = await call("POST", "/api/plans", { name: "Follower", data: { ...plan(), items: [...plan().items,
+        ext("x1", { plan: target.id, item: "t1" }), ext("x2", { plan: target.id, item: "gone" }), ext("x3", { plan: "nope", item: "t1" }), ext("x4", { plan: target.id }), ext("x5", { plan: target.id, item: "e1" })] } });
+      let [, r] = await call("GET", "/api/plans/" + f.id);
+      expect(r.xrefs).toEqual({ x1: { state: "ok", plan_name: "Their plan", name: "Task" }, x2: { state: "unavailable" }, x3: { state: "unavailable" }, x5: { state: "unavailable" } });
+      const at = (id: string) => r.data.items.find((i: Json) => i.id === id);
+      expect([at("x1").status, at("x1").due, at("x1").doneOn]).toEqual(["pending", "2030-05-01", ""]);
+      expect([at("x2").status, at("x2").due]).toEqual(["pending", ""]);
+      // another plan's external isn't followed: chains aren't resolved
+      expect([at("x5").status, at("x5").due]).toEqual(["pending", ""]);
+      // a malformed link is an old-style external: its own values stay
+      expect([at("x4").status, at("x4").due]).toEqual(["atrisk", "2029-01-01"]);
+      // the followed values are never stored, so a save of them is view-only and the next open reads the item again
+      const [, saved] = await call("PUT", "/api/plans/" + f.id, { data: r.data, base_rev: r.rev });
+      expect(saved.unchanged).toBe(true);
+      td.items[2].status = "done"; td.items[2].doneOn = "2030-04-28";
+      const [, t2] = await call("GET", "/api/plans/" + target.id);
+      await call("PUT", "/api/plans/" + target.id, { data: td, base_rev: t2.rev });
+      [, r] = await call("GET", "/api/plans/" + f.id);
+      expect([at("x1").status, at("x1").due, at("x1").doneOn]).toEqual(["delivered", "2030-05-01", "2030-04-28"]);
+      const [, v] = await call("GET", "/api/plans/" + target.id);
+      expect(Object.hasOwn(v, "xrefs")).toBe(false);
+    },
+
+    async test_portfolio_returns_live_plans_in_the_asked_order() {
+      const a = await newPlan("Port A"), b = await newPlan("Port B"), gone = await newPlan("Port gone");
+      await call("PATCH", "/api/plans/" + gone.id, { archived: true });
+      const [code, r] = await call("GET", `/api/portfolio?plans=${b.id},nope,${gone.id},${a.id},${b.id}`);
+      expect(code).toBe(200);
+      expect(r.plans.map((x: Json) => [x.id, x.name, x.data.items[0].name])).toEqual([[b.id, "Port B", "Obj"], [a.id, "Port A", "Obj"]]);
+      expect(Object.keys(r.plans[0]).sort()).toEqual(["data", "id", "name", "rev", "updated"]);
+      // an external following another plan's item shows that item's status and date there too (#380)
+      const td = { ...plan(), title: "Port A" }; td.items[2].due = "2030-07-01"; td.items[2].status = "doing";
+      await call("PUT", "/api/plans/" + a.id, { data: td, base_rev: a.rev });
+      const [, f] = await call("POST", "/api/plans", { name: "Port F", data: { ...plan(), items: [...plan().items, { id: "x1", type: "ext", parent: null, name: "X", deps: [], xref: { plan: a.id, item: "t1" } }] } });
+      const [, pf] = await call("GET", `/api/portfolio?plans=${f.id}`);
+      const x = pf.plans[0].data.items.find((i: Json) => i.id === "x1");
+      expect([x.status, x.due]).toEqual(["committed", "2030-07-01"]);
+      const [, all] = await call("GET", "/api/portfolio");
+      expect(all.plans.map((x: Json) => x.id)).toEqual(expect.arrayContaining([a.id, b.id]));
+      expect(all.plans.some((x: Json) => x.id === gone.id)).toBe(false);
+    },
+
     async test_bad_json_is_400() {
       const r = await http(port, "POST", "/api/plans", { body: "{nope", headers: { "Content-Type": "application/json" } });
       expect(r.status).toBe(400);
@@ -331,6 +379,17 @@ describe("ServerTest", () => {
       expect([code, vs.length]).toEqual([200, 1]);
       const [code2, ch] = await call("GET", `/api/plans/${p.id}/changes?limit=-1`);
       expect([code2, ch.length]).toEqual([200, 1]);
+    },
+
+    async test_versions_before_a_time() {
+      // #378: the newest version saved before a moment, however many came after it.
+      const p = await newPlan();
+      const [, all] = await call("GET", `/api/plans/${p.id}/versions`);
+      const first = all[all.length - 1];
+      await call("POST", `/api/plans/${p.id}/versions`, { note: "later" });
+      const [code, vs] = await call("GET", `/api/plans/${p.id}/versions?before_ts=${first.ts + 0.0001}&limit=1`);
+      expect([code, vs.map((v: Json) => v.id)]).toEqual([200, [first.id]]);
+      expect(await call("GET", `/api/plans/${p.id}/versions?before_ts=soon`)).toEqual([400, { error: "before_ts must be a number" }]);
     },
 
     async test_duplicate_with_null_name_gets_copy_of() {

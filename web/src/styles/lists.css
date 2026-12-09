@@ -197,6 +197,16 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .kn-f{display:inline-flex;align-items:center;gap:var(--s3);color:var(--mute);font-size:var(--t-sm);white-space:nowrap}
 .kn-f>span{flex:none}
 .kn-f .sel{width:auto;min-width:10em}
+/* Metrics (#383): the range bar, then one card per chart, the charts drawn like Velocity's. */
+.metv{display:flex;flex-direction:column}
+.met-bar{max-width:var(--vel-w)}
+.met-card{margin-top:var(--s4)}
+.met-todo{fill:var(--todo)}
+.met-doing{fill:var(--doing)}
+.met-blocked{fill:var(--red)}
+.met-done{fill:var(--ok)}
+.met-pct{stroke:var(--mute);stroke-dasharray:4 4}
+.met-dot{fill:var(--accent);fill-opacity:.7;stroke:var(--bg)}
 .kn-n{margin-left:auto;font-size:var(--t-sm)}
 .kn-scroll{position:relative;display:flex;flex-direction:column;gap:var(--s3);overflow-x:auto;padding-bottom:var(--s2);scroll-snap-type:x proximity;scroll-padding:0 var(--s2)}
 .kn-head,.kn-row{display:grid;grid-template-columns:repeat(var(--kn-cols,4),minmax(var(--kn-col-w),1fr));gap:var(--s3)}
@@ -239,6 +249,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .icm-acts{display:flex;justify-content:flex-end;gap:var(--s2)}
 .icm-n{display:inline-flex;align-items:center;margin-right:var(--s2);color:var(--mute);vertical-align:middle}
 .icm-n .cnt{margin-left:var(--s1)}
+/* A following external's status and dates in the Grid (#380): read only, marked with the link icon. */
+.gxref{display:inline-flex;align-items:center;gap:var(--s2);color:var(--mute)}
 
 /* The Backlog (#377): a section per upcoming sprint and Unplanned, a row per unfinished task, ranked. */
 .bkv{display:flex;flex-direction:column;gap:var(--s4)}
