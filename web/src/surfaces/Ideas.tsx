@@ -8,6 +8,7 @@ import { api, type PlanDoc } from '../state/api';
 import { useStore } from '../state/hooks';
 import { addIdea, deleteIdea, editIdea, ideas, promoteIdea, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
 import { go } from '../state/items';
+import { K, LS } from '../state/prefs';
 import { openPlan, toast } from '../state/store';
 import { people } from '../state/team';
 import { Segmented } from '../ui/controls';
@@ -15,11 +16,13 @@ import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
+import { Board, Matrix } from './Discovery';
 import { AppBarStart } from './Main';
-import { SearchBox } from './Search';
 import { when } from './Retro';
+import { SearchBox } from './Search';
 
 const STATUSES = Object.keys(STATUS_LABEL) as IdeaStatus[];
+type IdeasView = 'list' | 'board' | 'matrix';
 
 /** The sidebar's Ideas button, under Health check's. */
 export function IdeasButton({ on }: { on: boolean }) {
@@ -32,6 +35,8 @@ export function Ideas() {
   const l = ideas.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null), [scoring, setScoring] = useState<Idea | null>(null);
   const [by, setBy] = useState<'votes' | 'score'>('votes');
   // By score: scored ideas highest first, then the rest as listed (most votes first).
+  const [view, setV] = useState<IdeasView>(() => { const v = LS.get(K.ideasView); return v === 'board' || v === 'matrix' ? v : 'list' });
+  const pickView = (v: IdeasView) => { setV(v); if (v === 'list') LS.del(K.ideasView); else LS.set(K.ideasView, v) };
   const list = (l?.ideas.filter(i => f === 'all' || i.status === f) ?? []).map((i, n) => ({ i, n, s: i.score?.value ?? null }))
     .sort((a, b) => by === 'votes' ? a.n - b.n : (b.s ?? -Infinity) - (a.s ?? -Infinity) || a.n - b.n).map(x => x.i);
   const n = (s: IdeaStatus) => l?.ideas.filter(i => i.status === s).length ?? 0;
@@ -39,11 +44,16 @@ export function Ideas() {
     <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="help" />Ideas</h2><span className="grow"></span><SearchBox /></header>
     <div className="content pk-lobby su-page">
       <NewIdea />
-      <Segmented id="id-filter" aria-label="Show" attr="data-f" value={f} onPick={setF}
-        choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
-      <Segmented id="id-sort" aria-label="Order" attr="data-by" value={by} onPick={setBy} choices={[{ v: 'votes', label: 'Most votes' }, { v: 'score', label: 'Highest score' }]} />
-      {!l ? <div className="pk-wait" aria-busy="true" /> : list.length ? <ul className="su-list" id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</ul>
-        : <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one.'}</p>}
+      <div className="id-bar">
+        <Segmented id="id-view" aria-label="View" attr="data-v" value={view} onPick={pickView}
+          choices={[{ v: 'list', label: 'List' }, { v: 'board', label: 'Now · next · later', tip: 'When each idea is meant for' }, { v: 'matrix', label: 'Value · effort', tip: 'Quick wins, big bets, fill-ins and time sinks' }]} />
+        <Segmented id="id-filter" aria-label="Show" attr="data-f" value={f} onPick={setF}
+          choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
+        {view === 'list' ? <Segmented id="id-sort" aria-label="Order" attr="data-by" value={by} onPick={setBy} choices={[{ v: 'votes', label: 'Most votes' }, { v: 'score', label: 'Highest score' }]} /> : null}
+      </div>
+      {!l ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one.'}</p>
+        : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
+        : <ul className="su-list" id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</ul>}
     </div>
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />
     <ScoreDialog idea={scoring} onClose={() => setScoring(null)} />
