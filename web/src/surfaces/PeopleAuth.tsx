@@ -1,22 +1,23 @@
 // People & teams with built-in sign-in (#395): an admin or PM adds someone with a temporary password, and sets a new
-// temporary one or turns password sign-in off from a person's details panel. The server decides who may (`can`).
+// temporary one or turns password sign-in off from a person's ⋯ menu (#428). The server decides who may (`can`).
 import * as Form from '@radix-ui/react-form';
 import { useState, type FormEvent } from 'react';
 import { toast } from '../state/store';
 import { addPerson, dropPassword, setTempPassword, type People as P, type Person } from '../state/team';
 import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, Text, useSend, val } from '../ui/authForm';
+import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 
 const TEMP_HINT = 'They choose their own at their first sign-in.';
 
-/** Add person: username, display name, temporary password and, for an admin, a team (a PM's join theirs). */
+/** Add person: the toolbar's button and its dialog with username, display name, temporary password and, for an admin,
+ * a team (a PM's join theirs). */
 export function AddPerson({ data }: { data: P }) {
   const { me, team } = data, admin = me.role === 'admin';
-  const [open, setOpen] = useState(false), [teamId, setTeamId] = useState(admin ? '' : String(me.team_id ?? ''));
+  const [open, setOpen] = useState(false), [dirty, setDirty] = useState(false), [teamId, setTeamId] = useState(admin ? '' : String(me.team_id ?? ''));
   const { busy, errs, setErrs, send, clear } = useSend();
-  const close = () => { setErrs({}); setOpen(false) };
-  if (!open) return <button className="btn sm quiet" id="pt-add-open" onClick={() => setOpen(true)}><Ico n="plus" />Add person</button>;
+  const close = () => { setErrs({}); setDirty(false); setOpen(false) };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget), login = val(fd, 'login').trim();
@@ -24,42 +25,47 @@ export function AddPerson({ data }: { data: P }) {
       () => { close(); toast(`Added ${login}. Give them their temporary password.`) });
   };
   const teams = data.teams.filter(t => !t.follows);
-  return <Form.Root className="pt-addp" id="pt-addp" onSubmit={submit} onChange={clear}>
-    <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
-    <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" /></Field>
-    <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
-    {admin ? <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={setTeamId} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>
-      : <p className="hint">{`They join ${team?.name ?? 'your team'} as a member.`}</p>}
-    <FormError err={errs.form} />
-    <div className="btns"><Form.Submit className="btn pri" id="pt-addp-go" disabled={busy}><Ico n="plus" />Add person</Form.Submit><button type="button" className="btn quiet" onClick={close}>Cancel</button></div>
-  </Form.Root>;
+  return <>
+    <button className="btn sm pri" id="pt-add-open" onClick={() => setOpen(true)}><Ico n="plus" />Add person</button>
+    <DialogShell open={open} onClose={close} className="pt-dlg" id="pt-add-dlg" labelledBy="pt-add-h" dismiss="form" dirty={dirty}>
+      <h2 id="pt-add-h">Add person</h2>
+      <Form.Root className="pt-addp" id="pt-addp" onSubmit={submit} onChange={() => { clear(); setDirty(true) }}>
+        <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
+        <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" /></Field>
+        <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+        {admin ? <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={v => { setTeamId(v); setDirty(true) }} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>
+          : <p className="hint">{`They join ${team?.name ?? 'your team'} as a member.`}</p>}
+        <FormError err={errs.form} />
+        <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button><Form.Submit className="btn pri" id="pt-addp-go" disabled={busy}><Ico n="plus" />Add person</Form.Submit></div>
+      </Form.Root>
+    </DialogShell>
+  </>;
 }
 
-/** In a person's details panel: a new temporary password, and turning password sign-in off (asked twice). */
-export function PasswordActions({ p }: { p: Person }) {
-  const [mode, setMode] = useState<'' | 'set' | 'off'>('');
+/** From a person's ⋯ menu: a new temporary password ('set'), or password sign-in off ('off'). */
+export function PasswordDialog({ p, mode, onClose }: { p: Person; mode: 'set' | 'off'; onClose: () => void }) {
   const { busy, errs, setErrs, send, clear } = useSend();
-  const close = () => { setErrs({}); setMode('') };
+  const close = () => { setErrs({}); onClose() };
   const who = p.name || p.login;
   if (mode === 'set') {
     const submit = (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       send(() => setTempPassword(p, val(new FormData(e.currentTarget), 'password')), () => { close(); toast(`${who} has a new temporary password. Their sign-ins were ended.`) });
     };
-    return <Form.Root className="pt-wide" data-pwd={p.id} onSubmit={submit} onChange={clear}>
-      <Field name="password" label={`Temporary password for ${who}`} err={errs.password} hint={TEMP_HINT}><Password autoFocus minLength={NEW_MIN} /><NewPasswordMessages /></Field>
-      <FormError err={errs.form} />
-      <div className="btns"><Form.Submit className="btn sm pri" disabled={busy}>Set password</Form.Submit><button type="button" className="btn sm quiet" onClick={close}>Cancel</button></div>
-    </Form.Root>;
+    return <DialogShell open onClose={close} className="pt-dlg" id="pt-pwd-dlg" labelledBy="pt-pwd-h" dismiss="backdrop">
+      <h2 id="pt-pwd-h">Set temporary password</h2>
+      <Form.Root data-pwd={p.id} onSubmit={submit} onChange={clear}>
+        <Field name="password" label={`Temporary password for ${who}`} err={errs.password} hint={TEMP_HINT}><Password autoFocus minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+        <FormError err={errs.form} />
+        <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button><Form.Submit className="btn pri" disabled={busy}>Set password</Form.Submit></div>
+      </Form.Root>
+    </DialogShell>;
   }
-  if (mode === 'off') return <div className="pt-wide" role="group" aria-label={`Turn off password sign-in for ${who}`}>
-    <p className="hint">{`${who} won't be able to sign in with a password, and their sign-ins end now.`}</p>
+  return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" dismiss="backdrop">
+    <h2 id="pt-off-h">Turn off password sign-in</h2>
+    <p>{`${who} won't be able to sign in with a password, and their sign-ins end now.`}</p>
     <FormError err={errs.form} />
-    <div className="btns"><button className="btn sm danger" data-pwd-off-yes={p.id} autoFocus disabled={busy} onClick={() => send(() => dropPassword(p), () => { close(); toast(`Password sign-in is off for ${who}.`) })}>Turn off</button>
-      <button className="btn sm quiet" onClick={close}>Cancel</button></div>
-  </div>;
-  return <div className="pt-wide btns">
-    <button className="btn sm" data-pwd-set={p.id} onClick={() => setMode('set')}><Ico n="lock" />Set temporary password</button>
-    {p.has_password ? <button className="btn sm quiet" data-pwd-off={p.id} onClick={() => setMode('off')}><Ico n="unlock" />Turn off password sign-in</button> : null}
-  </div>;
+    <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Cancel</button>
+      <button className="btn danger" data-pwd-off-yes={p.id} autoFocus disabled={busy} onClick={() => send(() => dropPassword(p), () => { close(); toast(`Password sign-in is off for ${who}.`) })}>Turn off</button></div>
+  </DialogShell>;
 }

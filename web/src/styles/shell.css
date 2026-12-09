@@ -137,7 +137,7 @@
 .setp-idx{display:none}
 @media (min-width:1200px){
  .setp-wrap{display:grid;grid-template-columns:minmax(0,1fr) var(--set-col) minmax(0,1fr)}
- .setp-wrap>.setp-col{grid-column:2;width:auto}
+ .setp-wrap>.setp-col{grid-column:2;width:100%}
  .setp-idx{display:flex;flex-direction:column;gap:1px;position:sticky;top:calc(var(--ab,0px) + var(--s6));align-self:start;justify-self:end;width:var(--set-idx);margin-top:var(--s6);padding-right:var(--s5)}
  .setp-idx>.rli{grid-template-columns:minmax(0,1fr) auto;color:var(--mute);background:none;border:0;text-align:left;cursor:pointer}
  .setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}
@@ -205,41 +205,63 @@
 .ck.tgl[data-state=checked]::before{background:var(--onfill);transform:translateX(14px)}
 .chip>.ico{margin-right:var(--s1);vertical-align:-2px}
 .ckf .vkb{margin-left:var(--s2)}
-/* Settings > People & teams (#102, #251): one list of teams and one of people. A row shows a name and its team; the rest
-   sits in a details panel under the row, opened by the row's more button. */
+/* Settings > People & teams (#102, #428): tabs for People, Teams and Activity. People is a toolbar (search, Group by,
+   Add person), filter chips and one members table; Teams a table of teams. A row shows a name and a few facts; what
+   changes it sits in dialogs from its ⋯ (#251). Under 900px each row stacks: the name line, a meta line and the ⋯. */
+.pt-tabs{margin:var(--s3) 0 var(--s4)}
 .pt-h{margin:var(--s5) 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-bold)}
+.pt-sec:first-child .pt-h{margin-top:0}
 .pt-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-2)}
 .pt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:var(--s2) var(--s3)}
 .pt-row+.pt-row{border-top:1px solid var(--line)}
-.pt-person{grid-template-columns:minmax(0,1fr) var(--w-field-sm) var(--ctl-sm)}
-.pt-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w-field-sm),1fr));gap:0 var(--s3);padding-bottom:var(--s2)}
-.pt-more .field{margin-top:var(--s2)}
-.pt-more .field>:is(input,.sel,.numf,.seg){display:flex;margin-top:var(--s1)}
-.pt-more .field>input{width:100%}
-.pt-wide{grid-column:1/-1}
-.pt-mo[aria-expanded=true]{background:var(--hover)}
-.pt-capchip{margin-left:var(--s2);padding:0 var(--s1);border:1px solid var(--line);border-radius:var(--r-1);color:var(--ink)}
-.pt-wide>.hint{display:block;margin-top:var(--s1);font-weight:var(--w-regular)}
-.pt-team input.pt-name{--fh:var(--ctl-sm)}
-.pt-wide>.btn{margin-top:var(--s3)}
-.pt-new-open{margin:var(--s2) 0 0 calc(-1*var(--s3))}
-.pt-who{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
-.pt-name{font-size:var(--t-md);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pt-meta{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pt-row .sel.pt-sel{--fh:var(--ctl-sm)}
-.pt-ro{color:var(--mute);font-size:var(--t-sm)}
-.pt-add{display:flex;gap:var(--s2);margin-top:var(--s3)}
-.pt-add input{flex:1}
-.pt-add .btn{flex:none}
-/* People & teams at scale (#212): a search and filter above the list, pages below it, an admin's group mapping under
-   each team, and the PM's one-click add. */
 .pt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
 .pt-q{flex:1 1 var(--w-grow)}
 .pt-q input{width:100%}
+.pt-grp-by{display:inline-flex;white-space:nowrap;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-sm)}
+.pt-grp-by .sel{--fh:var(--ctl-sm)}
+.pt-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+.pt-chips>.ico{color:var(--mute)}
+.pt-chip{display:inline-flex;align-items:center;min-height:var(--ctl-xs);border:1px dashed var(--hair);border-radius:var(--r-full);color:var(--mute);font-size:var(--t-sm)}
+.pt-chip:hover{background:var(--hover)}
+.pt-chip.on{border-style:solid;border-color:var(--pick-line);background:var(--pick);color:var(--accent)}
+.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:var(--ctl-xs);padding:0 var(--s2) 0 var(--s3);border:0;border-radius:var(--r-full);background:none;color:inherit;font:inherit;font-weight:var(--w-medium);cursor:pointer}
+.pt-chip .pt-chip-x{width:var(--ctl-xs);min-height:var(--ctl-xs);height:var(--ctl-xs);margin-left:calc(-1*var(--s1));border-radius:var(--r-full);color:inherit}
+.pt-tbl{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:var(--r-2);font-size:var(--t-sm)}
+.pt-tbl th{padding:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);text-align:left;text-transform:uppercase;letter-spacing:.04em}
+.pt-tbl td{padding:var(--s2) var(--s3);border-top:1px solid var(--line);vertical-align:middle}
+.pt-tbl tr.pt-gh th{padding-top:var(--s3);border-top:1px solid var(--line);background:var(--chrome);color:var(--ink);font-size:var(--t-sm);text-transform:none;letter-spacing:0}
+.pt-gh .cnt{margin-left:var(--s2)}
+.pt-tbl .pt-c-act{width:var(--ctl-sm);padding-block:0;text-align:right}
+.pt-click{cursor:pointer}
+.pt-click:hover>td{background:var(--hover)}
+.pt-who{display:flex;align-items:center;gap:var(--s3);min-width:0}
+.pt-tbl td.pt-who{display:table-cell}
+.pt-tbl td.pt-who>*{vertical-align:middle}
+.pt-av{display:inline-grid;place-items:center;width:var(--ctl-xs);height:var(--ctl-xs);margin-right:var(--s3);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold)}
+.pt-nm{display:inline-flex;flex-direction:column;min-width:0;max-width:calc(100% - var(--ctl-xs) - var(--s3))}
+.pt-name{font-size:var(--t-md);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-meta{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-ro{color:var(--mute);font-size:var(--t-sm)}
+.chip.pt-role{border-color:var(--line);font-size:var(--t-xs)}
+.chip.pt-role.admin{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
+.chip.pt-role.pm{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.chip.pt-follow{margin-left:var(--s2);font-size:var(--t-xs)}
+.pt-c-grp code{font-family:var(--mono);font-size:var(--t-xs)}
+.pt-capchip{margin-left:var(--s2);padding:0 var(--s1);border:1px solid var(--line);border-radius:var(--r-1);color:var(--ink)}
+.pt-add{display:flex;gap:var(--s2)}
+.pt-add input{flex:1}
+.pt-add .btn{flex:none}
+.pt-newt{flex:1 1 var(--w-grow)}
 .pt-pager{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);margin-top:var(--s2)}
-.pt-more .seg{max-width:100%;flex-wrap:wrap}
-.pt-join{justify-self:start}
 .pt-inact .numf{margin-top:var(--s2)}
+/* People & teams' dialogs: Add person, Edit, a password, a team. */
+.pt-dlg{width:min(var(--w-auth),calc(100vw - 2*var(--s4)))}
+.pt-form{display:flex;flex-direction:column;gap:var(--s3);margin-top:var(--s3)}
+.pt-form .field>:is(input,.sel,.numf,.seg){display:flex;margin-top:var(--s1)}
+.pt-form .field>input{width:100%}
+.pt-form .seg{max-width:100%;flex-wrap:wrap}
+.pt-dlg .btns{margin-top:var(--s4)}
+.pt-dlg .btns>.hint{margin:0}
 /* Recent changes (#135): one line each, what happened and when. */
 .pt-log .pt-row{grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .pt-say{font-size:var(--t-sm)}
@@ -377,6 +399,4 @@
 .otp{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
 .otp>input{width:var(--ctl);padding:0;text-align:center;font-family:var(--mono);font-size:var(--t-lg);text-transform:uppercase}
 .otp-sep{display:grid;color:var(--mute)}
-.pt-addp{margin-top:var(--s3);max-width:var(--w-auth)}
-.pt-addp .btns,.pt-wide .btns{margin-top:var(--s3)}
 @media(max-width:360px){.otp{gap:var(--s1)}.otp>input{width:var(--ctl-sm)}}

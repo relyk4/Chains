@@ -1,0 +1,133 @@
+// People & teams > People (#428): a search, filter chips, Group by and Add person over one table of people. The team
+// filter and the search run on the server a page at a time (#212); role, password sign-in, last seen and grouping
+// aren't server filters, so while one is on the page loads every page of the team filter and search, then filters,
+// groups and pages here. Each row's ⋯ menu holds what its viewer may change; the details sit in dialogs.
+import { useEffect, useState, type ReactNode } from 'react';
+import { ago, toast } from '../state/store';
+import { editPerson, peopleAll, peoplePage, ROLE_LABEL, type People as P, type PeopleFilter, type Person, type Role } from '../state/team';
+import { IconButton } from '../ui/controls';
+import { Select } from '../ui/fields';
+import { Ico } from '../ui/Icon';
+import { Check, Item, Menu, Sep } from '../ui/menus';
+import { AddPerson, PasswordDialog } from './PeopleAuth';
+import { PersonEdit } from './PersonEdit';
+
+/** People per page of the list. */
+const PAGE = 25;
+type Seen = 'today' | 'week' | 'old' | 'never';
+type Group = 'none' | 'team' | 'role';
+interface Filters { team: '' | 'none' | number; role: '' | Role; pwd: '' | 'on' | 'off'; seen: '' | Seen }
+const NONE: Filters = { team: '', role: '', pwd: '', seen: '' };
+const SEEN: Record<Seen, string> = { today: 'Today', week: 'This week', old: '30+ days ago', never: 'Never' };
+const ROLES: Role[] = ['admin', 'pm', 'member'];
+const DAY = 86400;
+
+/** Which Last seen choices a sign-in time falls in: today is since midnight, this week the last 7 days. */
+function seenIn(ts: number | null | undefined, s: Seen) {
+  if (ts == null) return s === 'never';
+  const now = Date.now() / 1000, midnight = new Date().setHours(0, 0, 0, 0) / 1000;
+  return s === 'today' ? ts >= midnight : s === 'week' ? ts >= now - 7 * DAY : s === 'old' ? ts < now - 30 * DAY : false;
+}
+const initials = (p: Person) => (p.name || p.login).trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
+
+/** One filter chip: a button naming the filter (and its pick) that opens its choices; once picked, an × beside it
+ * removes it. Picking the current choice again also clears it. */
+function Chip<K extends string>({ id, label, value, choices, onPick }: { id: string; label: string; value: K | ''; choices: { v: K; l: string; n?: number | null }[]; onPick: (v: K | '') => void }) {
+  const on = choices.find(c => c.v === value);
+  return <span className={'pt-chip' + (on ? ' on' : '')}>
+    <Menu id={'pt-f-' + id} label={label} trigger={<button className="pt-chip-b" id={'pt-fb-' + id} aria-haspopup="menu">{on ? `${label}: ${on.l}` : label}<Ico n="chev-down" /></button>}>
+      {choices.map(c => <Check key={c.v} id={`pt-fo-${id}-${c.v}`} checked={c.v === value} onSelect={() => onPick(c.v === value ? '' : c.v)}>{c.n != null ? `${c.l} (${c.n})` : c.l}</Check>)}
+    </Menu>
+    {on ? <IconButton icon="x" className="pt-chip-x" data-clear={id} label={`Remove filter ${label}: ${on.l}`} onClick={() => onPick('')} /> : null}
+  </span>;
+}
+
+function PersonRow({ p, data }: { p: Person; data: P }) {
+  const [dlg, setDlg] = useState<'' | 'edit' | 'set' | 'off'>('');
+  const may = (k: Person['can'][number]) => p.can.includes(k), { me } = data;
+  // A PM adds someone with no team to their own team in one click.
+  const join = me.role === 'pm' && me.team_id !== null && p.team_id === null && may('team');
+  const edit = may('name') || may('role') || may('capacity') || may('team'), pwd = may('password');
+  const team = data.teams.find(t => t.id === p.team_id)?.name, who = p.name || p.login;
+  return <tr className="pt-person" data-person={p.id}>
+    <td className="pt-who"><span className="pt-av" aria-hidden="true">{initials(p)}</span>
+      <span className="pt-nm"><span className="pt-name">{`${who}${p.id === me.id ? ' (you)' : ''}`}</span><span className="pt-meta">{p.login}</span></span></td>
+    <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
+      {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>
+    <td className={'pt-c-team' + (team ? '' : ' pt-ro')}>{team ?? 'No team'}</td>
+    <td className="pt-c-seen pt-ro">{p.last_seen ? ago(p.last_seen) : 'Never signed in'}</td>
+    <td className="pt-c-act">{edit || pwd || join ? <Menu id={'pt-pm-' + p.id} label={`Actions for ${who}`} trigger={<IconButton icon="more" className="sm quiet pt-mo" label={`Actions for ${who}`} aria-haspopup="menu" />}>
+      {edit ? <Item data-pe="edit" onSelect={() => setDlg('edit')}><Ico n="pencil" />Edit…</Item> : null}
+      {join ? <Item data-add={String(p.id)} onSelect={() => { editPerson(p, { team_id: me.team_id }).catch((e: Error) => toast(e.message)) }}><Ico n="plus" />{`Add to ${data.team?.name ?? 'your team'}`}</Item> : null}
+      {pwd && (edit || join) ? <Sep /> : null}
+      {pwd ? <Item data-pwd-set={String(p.id)} onSelect={() => setDlg('set')}><Ico n="lock" />Set temporary password…</Item> : null}
+      {pwd && p.has_password ? <Item data-pwd-off={String(p.id)} onSelect={() => setDlg('off')}><Ico n="unlock" />Turn off password sign-in…</Item> : null}
+    </Menu> : null}
+      {dlg === 'edit' ? <PersonEdit p={p} data={data} onClose={() => setDlg('')} /> : dlg ? <PasswordDialog p={p} mode={dlg} onClose={() => setDlg('')} /> : null}</td>
+  </tr>;
+}
+
+/** Rows, under a header per group (with its count across every page) when grouped. */
+function Rows({ list, data, group, counts }: { list: Person[]; data: P; group: Group; counts: Map<string, number> }) {
+  const out: ReactNode[] = [];
+  let last: string | null = null;
+  for (const p of list) {
+    const k = groupKey(p, group);
+    if (group !== 'none' && k !== last) out.push(<tr key={'g' + k} className="pt-gh" data-group={k}><th colSpan={5} scope="colgroup">{groupLabel(k, group, data)}<span className="cnt">{counts.get(k) ?? 0}</span></th></tr>);
+    last = k;
+    out.push(<PersonRow key={p.id} p={p} data={data} />);
+  }
+  return <>{out}</>;
+}
+const groupKey = (p: Person, g: Group) => g === 'team' ? String(p.team_id ?? '') : g === 'role' ? p.role : '';
+const groupLabel = (k: string, g: Group, data: P) => g === 'role' ? ROLE_LABEL[k as Role] : data.teams.find(t => String(t.id) === k)?.name ?? 'No team';
+
+export function PeopleList({ data }: { data: P }) {
+  const [f, setF] = useState<Filters>(NONE), [group, setGroup] = useState<Group>('none'), [q, setQ] = useState(''), [offset, setOffset] = useState(0);
+  const [got, setGot] = useState<{ people: Person[]; total: number; all: boolean; none: number | null } | null>(null);
+  const local = !!(f.role || f.pwd || f.seen || group !== 'none');
+  const filter: PeopleFilter = f.team === '' ? 'all' : f.team === 'none' ? 'none' : 'team', team = typeof f.team === 'number' ? f.team : undefined;
+  // Reloads when the lists change (data is a new object then).
+  useEffect(() => {
+    let live = true;
+    (local ? peopleAll(filter, q, team).then(people => ({ people, total: people.length, all: true, none: null }))
+      : peoplePage(filter, q, offset, PAGE, team).then(r => ({ people: r.people, total: r.total, all: false, none: r.counts.none })))
+      .then(r => { if (live) setGot(r) }).catch((e: Error) => toast('Couldn\'t load people: ' + e.message));
+    return () => { live = false };
+  }, [filter, team, q, offset, local, data]);
+  const set = (patch: Partial<Filters>) => { setF({ ...f, ...patch }); setOffset(0) };
+  // Filtered, then sorted by group (stable, so names stay in order inside each), then this page of it.
+  const rows = got?.all ? got.people.filter(p => (!f.role || p.role === f.role) && (!f.pwd || !!p.has_password === (f.pwd === 'on')) && (!f.seen || seenIn(p.last_seen, f.seen))) : got?.people ?? [];
+  const order = group === 'team' ? data.teams.map(t => String(t.id)).concat('') : ROLES as string[];
+  const sorted = group === 'none' ? rows : [...rows].sort((a, b) => order.indexOf(groupKey(a, group)) - order.indexOf(groupKey(b, group)));
+  const counts = new Map<string, number>(); for (const p of sorted) { const k = groupKey(p, group); counts.set(k, (counts.get(k) ?? 0) + 1) }
+  const total = got ? (got.all ? sorted.length : got.total) : 0, shown = got?.all ? sorted.slice(offset, offset + PAGE) : sorted;
+  // The list shrank below this page (someone was moved or hidden): back to the last page there is.
+  if (got && total > 0 && offset >= total && (got.all || got.people.length === 0)) setOffset(Math.floor((total - 1) / PAGE) * PAGE);
+  const end = Math.min(offset + shown.length, total), pwd = data.me.has_password !== undefined;
+  const filtered = !!(f.team !== '' || f.role || f.pwd || f.seen);
+  return <>
+    <div className="pt-tools">
+      <label className="srch pt-q"><Ico n="search" /><input id="pt-q" type="search" placeholder="Search by name or username" aria-label="Search people" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); setOffset(0) }} /></label>
+      <label className="pt-grp-by">Group by<Select id="pt-group" aria-label="Group by" value={group} onChange={v => { setGroup(v as Group); setOffset(0) }} options={[{ v: 'none', l: 'None' }, { v: 'team', l: 'Team' }, { v: 'role', l: 'Role' }]} /></label>
+      {data.canAddPerson ? <AddPerson data={data} /> : null}
+    </div>
+    <div className="pt-chips" role="group" aria-label="Filters">
+      <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
+        choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
+      <Chip id="role" label="Role" value={f.role} onPick={v => set({ role: v })} choices={ROLES.map(r => ({ v: r, l: ROLE_LABEL[r] }))} />
+      {pwd ? <Chip id="pwd" label="Password sign-in" value={f.pwd} onPick={v => set({ pwd: v })} choices={[{ v: 'on', l: 'On' }, { v: 'off', l: 'Off' }]} /> : null}
+      <Chip id="seen" label="Last seen" value={f.seen} onPick={v => set({ seen: v })} choices={(Object.keys(SEEN) as Seen[]).map(s => ({ v: s, l: SEEN[s] }))} />
+      {filtered ? <button className="btn sm quiet" id="pt-clear" onClick={() => set(NONE)}>Clear filters</button> : null}
+    </div>
+    {!got ? <p className="hint">Loading…</p> : shown.length ? <table className="pt-tbl" id="pt-people">
+      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
+      <tbody><Rows list={shown} data={data} group={group} counts={counts} /></tbody>
+    </table> : <p className="hint" id="pt-none">{q.trim() || filtered ? 'Nobody matches.' : 'Nobody here.'}</p>}
+    {got && total > PAGE ? <div className="pt-pager" id="pt-pager">
+      <span className="pt-meta">{`${offset + 1}–${end} of ${total}`}</span>
+      <button className="btn sm" id="pt-prev" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}><Ico n="chev-left" />Previous</button>
+      <button className="btn sm" id="pt-next" disabled={end >= total} onClick={() => setOffset(offset + PAGE)}>Next<Ico n="chev-right" /></button>
+    </div> : null}
+  </>;
+}
