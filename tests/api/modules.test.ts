@@ -60,6 +60,23 @@ describe("ModulesTest", () => {
       const log = (await as(ADA, "GET", "/api/team/history?limit=2")).map((c: Json) => [c.kind, c.summary]);
       expect(log).toEqual([["module", "Ada Admin turned on the Calendar"], ["module", "Ada Admin turned off the Calendar"]]);
     },
+
+    async test_5_the_admin_audit_log_lists_settings_and_access_changes_for_admins_only() {
+      const pid = (await as(ADA, "POST", "/api/plans", { name: "Audited" })).id;
+      await as(ADA, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [] });
+      const a = await as(ADA, "GET", "/api/audit?limit=3");
+      expect(a.entries.map((e: Json) => [e.who, e.action, e.target, e.before, e.after, e.plan?.id ?? null])).toEqual([
+        ["Ada Admin", "plan_access", "Audited", "Open to everyone", "Restricted to 0 grants", pid],
+        ["Ada Admin", "module", "Calendar", "Off", "On", null],
+        ["Ada Admin", "module", "Calendar", "On", "Off", null]]);
+      expect([a.total, a.offset, a.limit]).toEqual([3, 0, 3]);
+      expect((await as(ADA, "GET", "/api/audit?action=module")).total).toBe(2);
+      for (const who of [PAT, MO]) expect(await call(who, "GET", "/api/audit")).toEqual([403, { error: "Only an admin can see the audit log" }]);
+      await as(ADA, "PATCH", "/api/teams/settings", { inactive_days: 30 });
+      const l = (await as(ADA, "GET", "/api/audit?action=list_settings")).entries[0];
+      expect([l.who, l.target, l.before, l.after]).toEqual(["Ada Admin", "Who People & teams lists", "Hide inactive after never; everyone", "Hide inactive after 30 days; everyone"]);
+      await as(ADA, "PATCH", "/api/teams/settings", { inactive_days: 0 });
+    },
   }, test);
 
   test("modules_off_locks_a_module_off", async () => {
