@@ -37,7 +37,7 @@ const FACTOR_MAX = 1e9;
 function scoreArg(v: unknown): Score | null | undefined {
   if (v === null) return null;
   if (!isDict(v) || (v.model !== "rice" && v.model !== "wsjf") || (v.v !== undefined && !isDict(v.v))) return undefined;
-  const model: FactorModel = v.model, out: Record<string, number> = {}, src = (v.v ?? {}) as Dict;
+  const model: FactorModel = v.model, out: Record<string, number> = {}, src = (v.v ?? {});
   for (const k of SCORE_KEYS[model]) {
     const n = src[k];
     if (n === undefined || n === null) continue;
