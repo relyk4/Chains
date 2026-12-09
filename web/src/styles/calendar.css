@@ -48,7 +48,7 @@
 .ooo-g .wk{background:var(--cal-wk)}
 .ooo-g .hol{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cal-holink) 22%,transparent) 0 1px,transparent 1px 6px) var(--cal-hol)}
 .ooo-g thead .hol,.ooo-g thead .hol .ooo-dn{color:var(--cal-holink)}
-.ooo-g thead .tdy .ooo-dn{display:inline-block;min-width:2.2em;border-radius:var(--r-full);background:var(--accent);color:var(--onfill)}
+.ooo-g thead .tdy .ooo-dn{display:inline-block;min-width:2.2em;border-radius:var(--r-1);background:var(--accent);color:var(--onfill)}
 .ooo-g td.tdy{box-shadow:inset 1px 0 var(--cal-tdy),inset -1px 0 var(--cal-tdy)}
 .ooo-g tr.can td:not(.ooo-c){cursor:cell}
 .ooo-g tr.can td:not(.ooo-c):hover{background:var(--hover)}
@@ -70,7 +70,7 @@
 .tt-seg.pto.half-am,.tt-seg.pto.half-pm{background:var(--tt-pto-soft) no-repeat bottom/100% calc(var(--s2) + var(--s1));color:var(--tt-pto-ink);box-shadow:inset 0 0 0 1px var(--tt-pto)}
 .tt-seg.pto.half-am{background-image:linear-gradient(to right,var(--tt-pto) 50%,transparent 50%)}
 .tt-seg.pto.half-pm{background-image:linear-gradient(to right,transparent 50%,var(--tt-pto) 50%)}
-.tt-seg.ooo{border:1px dashed var(--tt-ooo);border-radius:var(--r-full);background:var(--tt-ooo-soft);color:var(--tt-ooo-ink)}
+.tt-seg.ooo{border:1px dashed var(--tt-ooo);border-radius:var(--r-1);background:var(--tt-ooo-soft);color:var(--tt-ooo-ink)}
 .tt-seg.ooo.dot{justify-self:center;justify-content:center;width:calc(var(--ctl) - 2*var(--s2));margin:0;padding:0}
 .tt-seg .ico{flex:none;width:12px;height:12px}
 .tt-seg .who-dot{width:var(--dot);height:var(--dot);border-radius:var(--r-full);box-shadow:0 0 0 1px var(--on-tt)}
@@ -89,10 +89,10 @@
 .tt-sw{display:inline-block;flex:none;width:12px;height:12px;border-radius:var(--r-1);font-style:normal}
 .tt-sw.pto{background:var(--tt-pto)}
 .tt-sw.holiday{background:var(--tt-hol)}
-.tt-sw.ooo{border:1px dashed var(--tt-ooo);border-radius:var(--r-full);background:var(--tt-ooo-soft)}
+.tt-sw.ooo{border:1px dashed var(--tt-ooo);border-radius:var(--r-1);background:var(--tt-ooo-soft)}
 .tt-sw.fed,.om-sw.hol{border:1px solid var(--line);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cal-holink) 30%,transparent) 0 1px,transparent 1px 4px) var(--cal-hol)}
-.tt-sw.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-full)}
-.tt-chip{display:inline-flex;align-items:center;gap:var(--s1);margin-left:var(--s1);padding:0 var(--s2);border-radius:var(--r-full);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.6}
+.tt-sw.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-1)}
+.tt-chip{display:inline-flex;align-items:center;gap:var(--s1);margin-left:var(--s1);padding:0 var(--s2);border-radius:var(--r-1);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.6}
 .tt-chip.pto{background:var(--tt-pto-soft);color:var(--tt-pto-ink)}
 .tt-chip.holiday{background:var(--tt-hol-soft);color:var(--tt-hol-ink)}
 .tt-chip.ooo{background:var(--tt-ooo-soft);color:var(--tt-ooo-ink)}
@@ -323,7 +323,7 @@
   .ooo:not(.filt-open) .om-side{display:none}
   .om-side{order:-1}
   .om-people{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 0 var(--s3)}
-  .om-p{width:auto;padding:var(--s1) var(--s3);border:1px solid var(--line);border-radius:var(--r-full)}
+  .om-p{width:auto;padding:var(--s1) var(--s3);border:1px solid var(--line);border-radius:var(--r-2)}
   .om-shows{display:flex;flex-wrap:wrap;gap:var(--s4)}
 }
 @media(max-width:600px){
@@ -344,7 +344,7 @@
 .ooo-g td.fed{padding:0 var(--s1)}
 .hb-c{display:block;width:100%;height:calc(var(--ctl) - 2*var(--s2));padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--cal-holink);font:inherit;font-size:var(--t-xs);font-weight:var(--w-bold);cursor:pointer;overflow:hidden}
 .hb-c:hover,.hb-c[data-state=open]{box-shadow:inset 0 0 0 1px var(--cal-holink)}
-.hb-c.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-full);font-weight:var(--w-medium)}
+.hb-c.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-1);font-weight:var(--w-medium)}
 .hb-c.worked.off{border-color:var(--mute);color:var(--mute)}
 .hb-pop{width:min(300px,calc(100vw - 16px));padding:var(--s4)}
 .hb-h{margin:0 0 var(--s2);font-weight:var(--w-bold)}
@@ -474,7 +474,7 @@
 .to-hbsum b{color:var(--ink)}
 .to-hbk{flex:none;min-width:calc(var(--s6) * 4);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .to-chips{display:flex;flex:1;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
-.to-chip{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-full);background:var(--raised);color:var(--ink);font-size:var(--t-xs);white-space:nowrap}
+.to-chip{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--raised);color:var(--ink);font-size:var(--t-xs);white-space:nowrap}
 .to-chip .ico{color:var(--ok)}
 .to-chip.neg{border-color:var(--late);color:var(--late)}
 /* On a phone each row of a .cal-stack table becomes a block of labelled figures (the cell's data-l), so it never scrolls

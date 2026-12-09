@@ -3,7 +3,7 @@
    beside the round (.pk-round), which is one quiet column: story, table, deck or results, no boxes. Cards are
    .pk-card in the deck and .pk-face on the table (face down a striped solid, thinking and watching dashed, face up ink
    with the highest late and the lowest in progress blue). */
-.pk-badge{display:inline-block;padding:0 var(--s3);border-radius:var(--r-full);background:var(--brand);color:var(--railstrong);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1.6}
+.pk-badge{display:inline-block;padding:0 var(--s3);border-radius:var(--r-1);background:var(--brand);color:var(--railstrong);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1.6}
 .rail-pk .rlt:has(.pk-badge){display:flex;align-items:center}
 .pk-h{margin:0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .pk-sp{flex:1}
@@ -41,7 +41,7 @@
 .pk-bar{gap:var(--s2)}
 .pk-head{display:flex;flex:1 1 0;align-items:center;min-width:8em}
 .pk-ttl{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-lg);font-weight:var(--w-bold)}
-.pk-pill{display:inline-flex;flex:none;align-items:center;gap:var(--s2);margin-left:var(--s3);padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-full);color:var(--mute);font-size:var(--t-sm);line-height:1.6}
+.pk-pill{display:inline-flex;flex:none;align-items:center;gap:var(--s2);margin-left:var(--s3);padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-1);color:var(--mute);font-size:var(--t-sm);line-height:1.6}
 .pk-pill.live{border-color:var(--ok);color:var(--ok)}
 .pk-pill+.pk-pill{margin-left:var(--s2)}
 .pk-dot{width:var(--s3);height:var(--s3);border-radius:var(--r-full);background:var(--ok)}
@@ -255,7 +255,7 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-by{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-task{align-self:start;max-width:16em}
 .rt-task.gone{border-color:var(--late);color:var(--late)}
-.rt-vote{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-full);background:var(--bg);color:var(--mute);font:inherit;font-size:var(--t-sm);font-weight:var(--w-bold);cursor:pointer}
+.rt-vote{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--mute);font:inherit;font-size:var(--t-sm);font-weight:var(--w-bold);cursor:pointer}
 .rt-vote .pk-dot{background:var(--todo)}
 .rt-vote.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .rt-vote.up.on .pk-dot{background:var(--accent)}
