@@ -2,9 +2,9 @@
 // sign-in and while its module is on. Without a session: the lobby (PokerLobby.tsx). In one: the bar (name, who's
 // here, the deck, Copy invite link, the options popover and the Session menu), the story list on the left, and the
 // current story, the table and your deck (PokerRound.tsx).
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { DECKS, spText, timerText } from '../model/poker';
-import { copyInvite, endSession, leaveSession, moveStories, pickStory, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
+import { copyInvite, endSession, leaveSession, loadDecks, moveStories, pickStory, pokerDecks, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
 import { toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -14,6 +14,7 @@ import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
 import { AddStories, type AddTab } from './PokerAdd';
+import { DecksDialog } from './PokerDecks';
 import { Lobby } from './PokerLobby';
 import { Round } from './PokerRound';
 import { SearchBox } from './Search';
@@ -42,7 +43,7 @@ async function remove(ids: string[]) {
 }
 
 function SessionView({ s, at }: { s: Session; at: number }) {
-  const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false);
+  const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false), [decks, setDecks] = useState(false);
   const me = s.people.find(p => p.me), estimated = s.stories.filter(x => x.sp !== null).map(x => x.id);
   const end = () => { void endSession().then(() => setEnding(false)) };
   return <>
@@ -52,11 +53,11 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <div className="pk-head">
         <h2 className="pk-ttl" id="pk-ttl">{s.name}</h2>
         <span className="pk-pill live" id="pk-here" aria-label={`Live, ${s.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${s.here} here`}</span><span className="pk-narrow-only">{String(s.here)}</span></span>
-        <span className="pk-pill pk-deckpill" id="pk-deckname">{DECKS.find(d => d.v === s.options.deck)?.label}</span>
+        <span className="pk-pill pk-deckpill" id="pk-deckname">{s.deck_name}</span>
       </div>
       <SearchBox />
       <button className="btn pk-inv" id="pk-invite" aria-label="Copy invite link" onClick={() => copyInvite(s.id)}><Ico n="link" /><span>Copy invite link</span></button>
-      <OptionsPop o={s.options} />
+      <OptionsPop o={s.options} deckName={s.deck_name} onDecks={() => setDecks(true)} />
       <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<Tip tip="Session: add stories, end or clear the session"><button className="btn pk-sess" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button></Tip>}>
         <Item id="pk-m-plan" onSelect={() => setAdd('plan')}><Ico n="map" />Add from plan…</Item>
         <Item id="pk-m-keys" onSelect={() => setAdd('keys')}><Ico n="link" />Paste Jira keys…</Item>
@@ -76,6 +77,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <Round s={s} at={at} onAdd={() => setAdd('plan')} />
     </div>
     <AddStories tab={add} onTab={setAdd} s={s} />
+    <DecksDialog open={decks} onClose={() => setDecks(false)} />
     <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="pk-clr-h" className="sm">
       <h2 id="pk-clr-h">{`Remove ${plural(estimated.length)} with points?`}</h2>
       <p>They leave this session's list. Points saved to plan tasks stay on the tasks.</p>
@@ -93,7 +95,12 @@ const TIMERS = [0, 30, 60, 120, 300];
 const AUTO = [{ v: 'off', label: 'Off' }, { v: 'same', label: 'Same' }, { v: 'near', label: 'Within 1 card' }] as const;
 
 /** The session options anyone in it may change (decision 96); the button shows the timer when one is set. */
-function OptionsPop({ o }: { o: Options }) {
+function OptionsPop({ o, deckName, onDecks }: { o: Options; deckName: string; onDecks: () => void }) {
+  const team = pokerDecks.use();
+  useEffect(() => { void loadDecks() }, []);
+  // The built-in decks, the team's (#403), and the session's own when it's a deck you can't see or one deleted since.
+  const deckOpts = [...DECKS.map(d => ({ v: d.v, l: d.label })), ...(team ?? []).map(d => ({ v: d.id, l: `${d.name} (${d.team ?? 'Anyone'})` }))];
+  if (!deckOpts.some(d => d.v === o.deck)) deckOpts.push({ v: o.deck, l: deckName });
   // own: the minutes field is open. The picker shows the timer as it is, set here or by anyone else; a change from
   // anyone closes the field.
   const custom = !TIMERS.includes(o.timer), [mins, setMins] = useState(''), [own, setOwn] = useState(false), [was, setWas] = useState(o.timer);
@@ -119,8 +126,10 @@ function OptionsPop({ o }: { o: Options }) {
     </form> : null}
     <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => opt({ auto_reveal: v }, v ? 'Cards reveal when everyone has voted.' : 'Auto-reveal off.')} />Reveal when everyone has voted</label>
     <label className="field">Deck
-      <Select id="pk-deck" value={o.deck} options={DECKS.map(d => ({ v: d.v, l: d.label }))} onChange={v => opt({ deck: v as Options['deck'] }, `Deck changed to ${DECKS.find(d => d.v === v)?.label ?? v}. The round starts over.`)} />
+      <Select id="pk-deck" value={o.deck} options={deckOpts} onChange={v => opt({ deck: v }, `Deck changed to ${deckOpts.find(d => d.v === v)?.l ?? v}. The round starts over.`)} />
     </label>
+    <button className="btn sm quiet" id="pk-decks-open" type="button" onClick={onDecks}><Ico n="cards" />Team decks…</button>
+    {o.deck === 'tshirt' ? <label className="pk-ck"><Checkbox id="pk-sizepts" checked={o.size_points} onChange={v => opt({ size_points: v }, v ? 'Sizes count as story points: XS 1, S 2, M 3, L 5, XL 8, XXL 13.' : 'Sizes no longer count as points; pick the points by hand.')} />Sizes count as points (XS 1 … XXL 13)</label> : null}
     <span className="field" id="pk-ap-l">Auto-point on agreement</span>
     <Segmented choices={AUTO} value={o.auto_point} onPick={v => opt({ auto_point: v }, AP_SAY[v])} attr="data-autopoint" aria-labelledby="pk-ap-l" />
     <p className="hint">Saves the agreed points to the task, with Undo.</p>

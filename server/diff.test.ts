@@ -38,6 +38,14 @@ describe("diff", () => {
     ]);
   });
 
+  test("a checklist (#400) logs as its progress and steps", () => {
+    const a = plan(), b = plan();
+    (a.items as Dict[])[1]!.check = [{ id: "x", t: "One" }, { id: "y", t: "Two" }];
+    (b.items as Dict[])[1]!.check = [{ id: "x", t: "One", done: true }, { id: "y", t: "Two" }];
+    expect(rows(a, b)).toEqual([["t1", "Checklist", "0 of 2 done: One, Two", "1 of 2 done: One, Two"]]);
+    expect(rows(plan(), a)).toEqual([["t1", "Checklist", "", "0 of 2 done: One, Two"]]);
+  });
+
   test("a blank that becomes another blank is not a change, and a new plan logs only its items", () => {
     const b = plan();
     (b.items as Dict[])[1]!.owner = null;

@@ -39,7 +39,7 @@ export function mselRange(order: string[], id: string) {
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
 /** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. */
 export function mselAll() {
-  const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv [data-open]', gantt: '#ganttv .tll[data-id]' } as Record<string, string>)[v.view];
+  const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv [data-open]', gantt: '#ganttv .tll[data-id]', backlog: '#bkv .bk-row[data-id]' } as Record<string, string>)[v.view];
   if (!sel) return false;
   const ids = [...new Set([...document.querySelectorAll<HTMLElement>(sel)].map(e => e.dataset.id ?? e.dataset.open!))].filter(pickable);
   setView({ msel: ids }); return true;
