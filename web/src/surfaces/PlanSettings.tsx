@@ -23,7 +23,8 @@ function PlanTeam() {
   if (!data || !cur) return null;
   // The server's rule (decision 63): an admin anywhere; a PM between their own team and none; members can't.
   const { me } = data, mine = (id: number | null) => id === null || id === me.team_id;
-  const may = me.role === 'admin' || (me.role === 'pm' && me.team_id !== null && mine(team));
+  // A scenario's team is its live plan's (#409): shown, not picked here.
+  const may = !cur.scenario && (me.role === 'admin' || (me.role === 'pm' && me.team_id !== null && mine(team)));
   const name = data.teams.find(t => t.id === team)?.name ?? 'No team';
   const choices = data.teams.filter(t => me.role === 'admin' || mine(t.id));
   return <>

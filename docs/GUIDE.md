@@ -31,6 +31,17 @@ Jira. The [README](../README.md) has the short tour.
   toolbar counts what moved later or earlier, what was added and removed (the
   *Removed* button lists them), and *Stop comparing* turns it off. The choice
   is kept for that plan in this browser only.
+- **Scenarios**: *More* (⋯) > *Scenarios…* makes a draft copy of the plan
+  under a name to try a what-if (move dates, change owners, add work) without
+  touching the live plan. A scenario saves and keeps versions like any plan;
+  who may see and edit it is always the live plan's access. It stays out of
+  the plan list and never syncs with a tracker; open it
+  again from the same dialog. A bar at the top says whose draft it is.
+  *Compare with live plan* shows the differences as a baseline compare;
+  *Apply to live plan* then puts the scenario's items, links and releases on
+  the live plan as one version (restorable from its History) and deletes the
+  scenario. If someone edited the live plan since you compared, you are asked
+  to look at the comparison again first. *Discard*, open to anyone who can edit the plan, deletes the scenario.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
 - **Files**: each item's editor has a *Files* section. *Attach files* uploads
