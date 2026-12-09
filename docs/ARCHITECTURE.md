@@ -507,6 +507,15 @@ those semantics.
   from `GET /api/velocity` (`can(me, "team", …)`), loaded with the sprints
   only when `can_edit`. Completed SP is `capacity.completed_sp`, so it
   shares that row's `ext_id` for a tracker.
+- **Sprint burndown** (#378, decision 128; `web/src/model/history.ts`,
+  `model/burndown.ts`, `state/burndown.ts`, `surfaces/Burndown.tsx`):
+  `historySince()` pages `GET /api/plans/{id}/changes` back to the sprint's
+  first morning, keeps the log per plan and later fetches only newer rows;
+  `versionBefore()` asks `versions?before_ts=&limit=1` once per moment; `statesAt()`
+  undoes Status, Story points, Sprint, Created and Deleted rows from the plan
+  now to each end of a working day (the first day's end is the baseline); `burndown()` sums the tasks whose sprint
+  names the sprint. Shown under the Capacity table, and in a Status report
+  when *Sprint burndown* is ticked (frozen in its `burn`).
 - **PIs and the Team tab's plan** (#227, decision 90; `server/pis.ts`,
   `model/plan.ts`, `state/plan.ts`, `surfaces/Plan.tsx`): `pis(id, team_id,
   name, ext_id, ip_sprint_id, created, updated, rev)` and a nullable `sprints.pi_id`. A PI's
