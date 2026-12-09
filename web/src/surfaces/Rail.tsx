@@ -26,6 +26,7 @@ import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
 import { StandupButton } from './Standup';
 import { ObjectivesButton } from './ObjectivesPage';
+import { InboxEntryButton } from './Inbox';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
 function CalendarEntry() {
@@ -173,6 +174,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     {/* The Calendar, Objectives, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}
     <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
+      <InboxEntryButton />
       <CalendarEntry />
       <ObjectivesButton />
       <PokerEntry />

@@ -1,0 +1,48 @@
+// The inbox (#384): a bell in the sidebar with the unread count; it opens the newest entries, each opening its plan and
+// item and marking it read. Behind a sign-in only.
+import { useState } from 'react';
+import { go } from '../state/items';
+import { inboxN, loadInbox, markRead, type InboxEntry } from '../state/inbox';
+import { leaveSettings } from '../state/route';
+import { ago, openPlan, setView, store, toast } from '../state/store';
+import { Count } from '../ui/controls';
+import { Ico } from '../ui/Icon';
+import { Pop } from '../ui/menus';
+
+const WHAT: Record<InboxEntry['kind'], string> = { change: 'changed', comment: 'commented on', mention: 'mentioned you on', assign: 'gave you' };
+
+/** "Mo Member changed Load test and 2 more in Ingest": who, what, which items and plan. */
+function says(e: InboxEntry) {
+  const named = e.items.map(i => i.name ?? 'a deleted item'), more = e.n - named.slice(0, 1).length;
+  const what = named.length ? `${named[0]}${more > 0 ? ` and ${more} more` : ''}` : 'the plan';
+  return `${e.by} ${WHAT[e.kind]} ${what}`;
+}
+
+export function InboxEntryButton() {
+  const n = inboxN.use(), [open, setOpen] = useState(false), [list, setList] = useState<InboxEntry[] | null>(null);
+  if (n === null) return null;
+  const toggle = (o: boolean) => {
+    setOpen(o);
+    if (o) loadInbox().then(r => { setList(r.entries); inboxN.set(r.unread) }).catch((e: Error) => { setList([]); toast('Couldn\'t load your inbox: ' + e.message) });
+  };
+  const pick = async (e: InboxEntry) => {
+    setOpen(false);
+    if (!e.read) void markRead([e.id]);
+    if (!leaveSettings()) return;
+    if (store.get().cur?.id !== e.plan.id) await openPlan(e.plan.id);
+    setView({ calendar: false, poker: false, retro: false, tool: null, pio: false, railOpen: false });
+    const it = e.items.find(i => i.name !== null);
+    if (it) go(it.id);
+  };
+  const label = n ? `Inbox, ${n} unread` : 'Inbox';
+  return <Pop id="inbox" className="menu inbox" label="Inbox" open={open} onOpenChange={toggle}
+    trigger={<button className="rli rail-cal" id="inbox-btn" aria-label={label}><Ico n="bell" /><span className="rln">Inbox</span><span className="rlt">{n ? <Count n={n} label={`${n} unread`} /> : null}</span></button>}>
+    <div className="inbox-hd"><p className="fh">Inbox</p>{list?.some(e => !e.read) ? <button className="btn sm quiet" id="inbox-all" onClick={() => { void markRead(); setList(l => l && l.map(e => ({ ...e, read: true }))) }}>Mark all read</button> : null}</div>
+    {!list ? <p className="hint">Loading…</p> : !list.length ? <p className="hint" id="inbox-none">Nothing yet. Watch a plan or an item to hear of its changes here.</p>
+      : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)}>
+        <span className="inbox-t">{says(e)}</span>
+        {e.comment ? <span className="inbox-c">{e.comment}</span> : null}
+        <span className="inbox-m">{`${e.plan.name} · ${ago(e.at)}`}</span>
+      </button></li>)}</ul>}
+  </Pop>;
+}

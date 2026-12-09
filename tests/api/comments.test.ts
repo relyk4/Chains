@@ -59,6 +59,37 @@ describe("CommentsTest", () => {
       expect((await call(MO, "POST", thread("f1"), { body: "c500" }))[0]).toBe(201);
       expect(await call(MO, "POST", thread("f1"), { body: "one more" })).toEqual([409, { error: "An item holds up to 500 comments" }]);
     },
+
+    async test_4_watchers_mentions_and_new_owners_get_inbox_entries_while_they_can_view_the_plan() {
+      const id: Record<string, number> = {};
+      for (const x of await as(ADA, "GET", "/api/people")) id[x.login] = x.id;
+      const q = (await as(MO, "POST", "/api/plans", { name: "Watched", data: plan() })).id;
+      expect(await call(SAM, "PUT", `/api/plans/${q}/watch`, {})).toEqual([400, { error: "on must be true or false" }]);
+      expect(await as(SAM, "PUT", `/api/plans/${q}/watch`, { on: true })).toEqual({ plan: true, items: [] });
+      expect(await as(PAT, "PUT", `/api/plans/${q}/watch`, { item: "t1", on: true })).toEqual({ plan: false, items: ["t1"] });
+      const save = async (f: (d: Json) => void) => { const p = await as(MO, "GET", `/api/plans/${q}`); f(p.data); await as(MO, "PUT", `/api/plans/${q}`, { data: p.data, base_rev: p.rev }) };
+      await save(d => { d.items[2].name = "Renamed" });
+      // the next save by the same person adds to the same unread entry
+      await save(d => { d.items[1].name = "Feature 2" });
+      const sam = await as(SAM, "GET", "/api/inbox");
+      expect(sam.entries.map((e: Json) => [e.kind, e.by, e.plan.name, e.items.map((i: Json) => i.name).sort(), e.read])).toEqual([["change", "Mo Member", "Watched", ["Feature 2", "Renamed"], false]]);
+      // PAT watches t1 only; Mo hears nothing of his own changes
+      expect((await as(PAT, "GET", "/api/inbox")).entries.map((e: Json) => e.items.map((i: Json) => i.id))).toEqual([["t1"]]);
+      expect((await as(MO, "GET", "/api/inbox")).entries).toEqual([]);
+      // a mention reaches who is named, as a mention; other watchers get the comment
+      await as(MO, "POST", `/api/plans/${q}/items/t1/comments`, { body: "@Pat Manager can you check?" });
+      expect((await as(PAT, "GET", "/api/inbox")).entries[0]).toMatchObject({ kind: "mention", comment: "@Pat Manager can you check?", items: [{ id: "t1", name: "Renamed" }] });
+      expect((await as(SAM, "GET", "/api/inbox")).entries[0].kind).toBe("comment");
+      // a task made Sam's
+      await save(d => { d.items[2].ownerId = id[SAM]; d.items[2].owner = "Sam Member" });
+      expect((await as(SAM, "GET", "/api/inbox")).entries[0]).toMatchObject({ kind: "assign", items: [{ id: "t1" }] });
+      expect(await as(SAM, "GET", "/api/inbox/count")).toEqual({ unread: 3 });
+      expect(await as(SAM, "POST", "/api/inbox/read", { all: true })).toEqual({ unread: 0 });
+      // losing view hides the plan's entries
+      await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[PAT], level: "view" }] });
+      expect((await as(SAM, "GET", "/api/inbox")).entries).toEqual([]);
+      expect(await as(PAT, "GET", "/api/inbox/count")).toEqual({ unread: 3 });
+    },
   }, test);
 
   test("a_pm_deletes_only_on_their_teams_plans", async () => {
