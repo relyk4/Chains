@@ -12,6 +12,7 @@ import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { FieldMap, readFieldMap, type FieldMapRow } from './IntFieldMap';
 import { CalHosts, type CalAdmin } from './IntCalendar';
+import { HookCard, type HookAdmin } from './IntWebhook';
 
 export interface IntItem {
   kind: string; label: string; enabled: boolean; can_write: boolean; can_create: boolean;
@@ -24,7 +25,7 @@ export interface IntItem {
   field_map?: FieldMapRow[];
   [k: string]: unknown;
 }
-export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[]; calendar?: CalAdmin }
+export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[]; calendar?: CalAdmin; webhook?: HookAdmin }
 /** The line under a card's buttons: a message (bad: an error), or with no message the last test's result. */
 interface Say { text: string; bad?: boolean }
 
@@ -205,7 +206,8 @@ export function Integrations({ api: a }: { api: IntApi }) {
     const locked = g.admin && !g.admin_ok;
     body = <>{g.admin ? <Lock locked={locked} a={a} /> : null}
       {g.items.map(p => <Card key={p.kind + ':' + (a.gen[p.kind] || 0)} p={p} locked={locked} a={a} />)}
-      {g.calendar ? <CalHosts key={'calendar:' + (a.gen.calendar || 0)} c={g.calendar} locked={locked} a={a} /> : null}</>;
+      {g.calendar ? <CalHosts key={'calendar:' + (a.gen.calendar || 0)} c={g.calendar} locked={locked} a={a} /> : null}
+      {g.webhook ? <HookCard key={'webhook:' + (a.gen.webhook || 0)} c={g.webhook} locked={locked} a={a} /> : null}</>;
   }
   return <div id="ap-intb">{body}</div>;
 }

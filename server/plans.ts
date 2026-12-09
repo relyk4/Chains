@@ -1,4 +1,5 @@
 // Plans and their versions: validation, storage, autosave coalescing and view-only saves.
+import { hookChanged } from "./integrations/webhook";
 import type { Database } from "bun:sqlite";
 import { CFG } from "./config";
 import type { Person } from "./access";
@@ -143,6 +144,9 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
   const ids = changes.map(c => String(c[0])).filter(id => items.has(id));
   // A scenario is a draft: its saves notify nobody (#409).
   if (!r.scenario_of) notifySave(con, { ...r, name }, ids, changes.some(c => !items.has(String(c[0]))), old, data, user, by?.id ?? null);
+  // Chat and webhook posts (#415): every writer of plan data saves here, so every saved change is posted; a scenario's
+  // draft isn't.
+  if (CFG.integrations && changes.length && !r.scenario_of) hookChanged(pid);
   return [nrev, ts, changes.length];
 }
 
