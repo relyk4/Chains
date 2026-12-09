@@ -33,7 +33,9 @@ export function spawnRepeats(S: Plan, sprints: readonly string[] | null, open: R
   for (let i = 0; i < S.items.length; i++) {
     const it = S.items[i]!; if (it.type !== 'task' || !it.repeat || it.status !== 'done' || !open.has(it.id)) continue;
     const r = it.repeat, c: Item = { ...structuredClone(it), id: nid(), status: 'todo', startedOn: '', doneOn: '', blocker: '', key: '', url: '', earliest: null, collapsed: false };
-    delete c.synced;
+    // A fresh occurrence: its checklist unticked, no time logged or left (the estimate stays).
+    delete c.synced; delete c.logged; delete c.left;
+    if (c.check) c.check = c.check.map(x => ({ id: x.id, t: x.t }));
     // A monthly series keeps the day it started on (the due date's, else the start-by's) through shorter months.
     const day = r === 'month' ? it.repeatDay ?? (+(it.due || it.startBy).slice(8, 10) || undefined) : undefined;
     c.startBy = it.startBy && nextDate(it.startBy, r, it.due ? undefined : day); c.due = it.due && nextDate(it.due, r, day);

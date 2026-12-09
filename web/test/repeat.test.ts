@@ -26,6 +26,13 @@ describe('recurring tasks', () => {
     expect(spawnRepeats(S, null, doneBefore(S))).toEqual([]);
     expect(S.items.length).toBe(3);
   });
+  test('the copy starts fresh: checklist unticked, no time logged or left, the estimate kept', () => {
+    const S = plan({ repeat: 'week', est: 4, logged: 3, left: 1, check: [{ id: 'a', t: 'Agenda', done: true }] }), open = doneBefore(S);
+    S.items[1]!.status = 'done';
+    const [c] = spawnRepeats(S, null, open);
+    expect([c!.est, c!.logged, c!.left, c!.check]).toEqual([4, undefined, undefined, [{ id: 'a', t: 'Agenda' }]]);
+    expect(S.items[1]!.check![0]!.done).toBe(true);
+  });
   test('a monthly series keeps its day through short months', () => {
     const S = plan({ repeat: 'month', startBy: '', due: '2027-01-31' });
     let open = doneBefore(S); S.items[1]!.status = 'done';
