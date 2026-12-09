@@ -3,7 +3,7 @@
 // task or a feature; a promoted idea links to its item. Most votes first.
 import { useEffect, useState, type FormEvent } from 'react';
 import { norm } from '../model/core';
-import { FACTORS } from '../model/score';
+import { FACTORS } from '../../../shared/score';
 import { api, type PlanDoc } from '../state/api';
 import { useStore } from '../state/hooks';
 import { addIdea, deleteIdea, editIdea, ideas, promoteIdea, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';

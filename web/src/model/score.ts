@@ -1,8 +1,9 @@
 // Prioritisation scores (#388): a per-plan scoring model, RICE, WSJF or a weighted sum, over the plan's number custom
 // fields (and story points for effort or job size). A task's score is computed, never stored; *Rank by score* seeds the
-// priority list (S.prio) from it. Imports only types, so core.ts (norm) can use it.
+// priority list (S.prio) from it. The factors and formulas are shared/score.ts's, which the server uses for ideas too;
+// it imports nothing of the page, so core.ts (norm) can use this file.
 import type { CField, Item, Plan } from './types';
-import { scoreFrom } from '../../../shared/score';
+import { FACTORS, scoreFrom } from '../../../shared/score';
 
 export type ScoreModel = 'rice' | 'wsjf' | 'custom';
 /** Story points as a factor's source, in place of a custom field. */
@@ -11,21 +12,6 @@ export const SP_SRC = 'sp';
  * each number field's weight (absent or 0: not counted). */
 export interface ScoreCfg { model: ScoreModel; f?: Record<string, string>; w?: Record<string, number> }
 
-/** A model's factors in formula order: key, name (also the name of the field Add fields makes) and what it means. */
-export const FACTORS: Record<Exclude<ScoreModel, 'custom'>, { k: string; l: string; hint: string }[]> = {
-  rice: [
-    { k: 'reach', l: 'Reach', hint: 'People or events it affects in a period' },
-    { k: 'impact', l: 'Impact', hint: 'How much each one gains, e.g. 0.25 to 3' },
-    { k: 'confidence', l: 'Confidence', hint: 'How sure you are of the others, in %' },
-    { k: 'effort', l: 'Effort', hint: 'The work it takes' },
-  ],
-  wsjf: [
-    { k: 'value', l: 'Business value', hint: 'Value to users or the business' },
-    { k: 'time', l: 'Time criticality', hint: 'How much waiting costs' },
-    { k: 'risk', l: 'Risk reduction', hint: 'Risk it removes or opportunity it opens' },
-    { k: 'size', l: 'Job size', hint: 'The work it takes' },
-  ],
-};
 export const MODELS: [ScoreModel, string][] = [['rice', 'RICE'], ['wsjf', 'WSJF'], ['custom', 'Weighted fields']];
 export const MAX_WEIGHT = 1000;
 

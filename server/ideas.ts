@@ -26,9 +26,9 @@ const ID = /^[\w-]{1,64}$/;
 
 /** What the plan item it became was, when made: a task under a feature or a feature under an objective. */
 export interface Promoted { plan: string; plan_name: string; item: string; type: "task" | "feat" }
-/** The data column: the parts that change besides title and status. by_name: who added it, as shown then. */
 /** An idea's optional score (#388): a model and the factor values set so far, by SCORE_KEYS key. */
 export interface Score { model: FactorModel; v: Record<string, number> }
+/** The data column: the parts that change besides title and status. by_name: who added it, as shown then. */
 export interface Data { description: string; asked_by: string; by_name: string; votes: number[]; promoted: Promoted | null; score?: Score | null }
 
 /** Largest factor value. */
