@@ -3,6 +3,7 @@
 // plan, the computed results and the view state it needs. test/golden.test.ts checks them against core.js.
 import { dn, fd, days } from './core';
 import { today } from '../../../shared/dates';
+import { ownerOf } from '../../../shared/ownerout';
 import { ownerOf } from './ownerout';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';

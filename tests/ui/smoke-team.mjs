@@ -82,6 +82,7 @@ try {
 
   // switching people and the People & teams page (#102)
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
+  ok($('#inbox-btn'), 'signed in, the sidebar has the inbox (#384)');
   await A.pick($('#demo-as'), SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
   await A.pick($('#demo-as'), MO);
