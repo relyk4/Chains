@@ -164,6 +164,8 @@ describe("PlanAccessTest", () => {
       expect((await call(MO, "GET", `/api/plans/${q}`))[0]).toBe(404);
       const log = await as(SAM, "GET", `/api/plans/${q}/changes`);
       expect([log[0].field, log[0].old, log[0].new]).toEqual(["Owner", "Mo Member", "Sam Member"]);
+      const au = (await as(ADA, "GET", "/api/audit?action=plan_owner")).entries[0];
+      expect([au.who, au.target, au.before, au.after, au.plan.id]).toEqual(["Mo Member", "Handover", "Mo Member", "Sam Member", q]);
       // an admin can move any plan
       expect((await as(ADA, "PUT", `/api/plans/${q}/owner`, { person: id[PAT] })).creator.name).toBe("Pat Manager");
     },
