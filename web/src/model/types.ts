@@ -39,6 +39,9 @@ export interface Item {
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
   synced?: { notes?: string; custom?: Record<string, string> };
+  /** Time tracking (#401), tasks only, in hours: original estimate, logged so far, and remaining when set by hand
+   * (absent: the estimate less what's logged). Each absent when unset. */
+  est?: number; logged?: number; left?: number;
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';
