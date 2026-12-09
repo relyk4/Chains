@@ -4,6 +4,7 @@ import type { Server } from "bun";
 import { CFG, MAX_BODY, VERSION, WRITE_METHODS } from "./config";
 import { tx } from "./db";
 import { display, personById, signIn } from "./people";
+import { cookie, routeAuth, sessionOf, tokenOf, type AuthCtx } from "./accounts";
 import { parseGroups } from "./groups";
 import { DEMO_PEOPLE } from "./demo";
 import type { Person } from "./access";
@@ -49,11 +50,13 @@ function groupsOf(h: Headers, login: string): string[] | null {
 }
 
 /** Who is asking. With --trust-user-header, the sign-in id from the proxy's header, or null when the request doesn't
- * carry exactly one; X-User is ignored. With --demo-users the same, from the page's X-Demo-User (a sample person's id).
- * Else the name typed in the page, from X-User. */
-function userOf(h: Headers): string | null {
+ * carry exactly one or (with --trusted-proxies) comes from elsewhere; X-User is ignored. With --demo-users the same, from
+ * the page's X-Demo-User (a sample person's id). With only --local-accounts, null: the session cookie says who. Else
+ * the name typed in the page, from X-User. */
+function userOf(h: Headers, ip: string): string | null {
   const name = CFG.user_header;
-  if (!name) return head(strip(unquote(h.get("x-user") ?? "")) || "unknown", 80);
+  if (!name) return CFG.local ? null : head(strip(unquote(h.get("x-user") ?? "")) || "unknown", 80);
+  if (CFG.proxies.size && !CFG.proxies.has(ip)) return null;
   // Bun joins repeated headers with ", ", so two copies (the proxy passed on one the client sent instead of replacing
   // it) show as a comma; trust neither. A single value with ", " in it is refused too: sign-in names don't have one.
   const raw = h.get(name);
@@ -203,20 +206,42 @@ export function makeHandler(files: StaticFiles) {
       if (got.name.endsWith(".html")) refreshCsp(got.data);
       return sendBytes(200, got.data, contentType(got.name), "no-cache", clientClose);
     }
-    const who = userOf(req.headers);
+    const ip0 = server.requestIP(req)?.address ?? "", peer = ip0.startsWith("::ffff:") ? ip0.slice(7) : ip0;
+    const who = userOf(req.headers, peer);
+    // Behind a trusted proxy every request comes from the proxy: the client is the last address it added to
+    // X-Forwarded-For, so sign-in limits count per person's computer rather than all at once. Anyone else's header is
+    // ignored, since a client could write any address there.
+    const fwd = CFG.proxies.has(peer) ? strip((req.headers.get("x-forwarded-for") ?? "").split(",").pop() ?? "") : "";
+    const ip = fwd ? lower(fwd.startsWith("::ffff:") ? fwd.slice(7) : fwd) : peer;
     // Behind a sign-in, the person is looked up (and added on their first request) before anything else, and named
-    // by their display name (decision 62).
-    let me: Person | null = null, user = who;
+    // by their display name (decision 62). Without the proxy's header, built-in accounts (#395) go by the session cookie.
+    let me: Person | null = null, user = who, via: AuthCtx["via"] = null, renew: string | null = null;
+    const token = CFG.local ? tokenOf(req.headers) : null;
+    // Behind --trusted-proxies the cookie is Secure whatever the proxy says: such a proxy is expected to serve https.
+    const secure = req.url.startsWith("https:") || CFG.proxies.size > 0 || lower(req.headers.get("x-forwarded-proto") ?? "") === "https";
     if (CFG.user_header && who !== null) {
-      const p = tx(con => signIn(con, who, proxyNameOf(req.headers), groupsOf(req.headers, who)));
+      const p = tx(con => signIn(con, who, proxyNameOf(req.headers), groupsOf(req.headers, who), "proxy"));
       me = p;
       user = head(display(p), 80);
+      via = "proxy";
+    } else if (CFG.local) {
+      const s = tx(con => sessionOf(con, token));
+      if (s) {
+        me = s.person;
+        user = head(display(s.person), 80);
+        via = "local";
+        if (s.renew) renew = cookie(token, secure);
+      }
     }
+    const health = parts.length === 2 && parts[1] === "health", auth = CFG.local && parts[1] === "auth";
     // Health stays open so container health checks and the page's first probe work without a sign-in.
-    if (user === null && !(parts.length === 2 && parts[1] === "health")) {
+    if (user === null && !health && !auth) {
+      if (CFG.local) return fail(401, "Not signed in", true);
       return fail(401, `Not signed in: this server takes your name from the sign-in proxy's ${CFG.user_header} header, `
         + "and this request has no single one", true);
     }
+    const mustChange = via === "local" && me?.pw_temp === 1;
+    if (mustChange && !health && !auth) return sendJson({ error: "Change your temporary password first", must_change: true }, 403, true);
     // Read the body before touching the database, and answer after, so one slow client can't stall everyone.
     let b: Dict = {};
     if (WRITE_METHODS.includes(method)) {
@@ -229,15 +254,18 @@ export function makeHandler(files: StaticFiles) {
         throw e;
       }
     }
-    let res: Reply;
+    let res: Reply, setCookie = renew;
     try {
-      // Integration calls wait on outside servers, so they run their own short transactions between calls.
-      if (parts[1] === "integrations" || (parts.length === 4 && parts[1] === "plans" && (parts[3] === "sync" || parts[3] === "push"))) {
-        const ip = server.requestIP(req)?.address ?? "";
-        res = await routeInt(method, parts.slice(1), b, user ?? "", ip.startsWith("::ffff:") ? ip.slice(7) : ip, req.headers.get("x-admin-token") ?? "", me, q);
+      const out = CFG.local ? await routeAuth(method, parts.slice(1), b, { ip, token, me, via, secure }) : null;
+      if (out) {
+        res = out.reply;
+        if (out.cookie) setCookie = out.cookie;
+      } else if (parts[1] === "integrations" || (parts.length === 4 && parts[1] === "plans" && (parts[3] === "sync" || parts[3] === "push"))) {
+        // Integration calls wait on outside servers, so they run their own short transactions between calls.
+        res = await routeInt(method, parts.slice(1), b, user ?? "", ip, req.headers.get("x-admin-token") ?? "", me, q);
       } else {
         // The person again inside the transaction, so a role or team changed since the lookup above counts at once.
-        res = tx(con => route(method, parts.slice(1), q, b, con, user, me && personById(con, me.id)));
+        res = tx(con => route(method, parts.slice(1), q, b, con, user, me && personById(con, me.id), CFG.local ? { via, must_change: mustChange } : null));
       }
     } catch (e) {
       // A stored blob that doesn't parse is a 400 with the parse error, as before.
@@ -254,6 +282,7 @@ export function makeHandler(files: StaticFiles) {
       return out;
     }
     const out = sendJson(res[0], res[1]);
+    if (setCookie) out.headers.append("Set-Cookie", setCookie);
     if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros" || parts[1] === "standups" || parts[1] === "pulse" || parts[1] === "ideas") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
     return out;
   }

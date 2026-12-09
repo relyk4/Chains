@@ -4,7 +4,7 @@ import type { Person, Role } from "./access";
 import { CFG } from "./config";
 import { canTransfer } from "./planaccess";
 
-const person = (id: number, role: Role, team_id: number | null): Person => ({ id, login: `p${id}`, name: "", proxy_name: "", team_id, role, ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, last_seen: null, groups: null });
+const person = (id: number, role: Role, team_id: number | null): Person => ({ id, login: `p${id}`, name: "", proxy_name: "", team_id, role, ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, last_seen: null, groups: null, pw_hash: null, pw_temp: 0 });
 
 describe("canTransfer", () => {
   const was = CFG.user_header;

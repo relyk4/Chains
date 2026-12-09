@@ -121,3 +121,38 @@ export function adminCheck(client: string, got: string, at = Date.now() / 1000):
 
 /** For tests: forget every failure. */
 export const adminReset = () => ADMIN_FAILS.clear();
+
+// ------------------------------------------------------------------ sign-in throttle (#395)
+
+// key ("ip:…" or "login:…") -> [time of its first failure in the window, failures since]
+const FAILS = new Map<string, [number, number]>();
+
+/** Has any of these [key, most failures allowed] pairs used up its tries in the last ADMIN_WINDOW seconds? */
+export function limited(keys: [string, number][], at = Date.now() / 1000): boolean {
+  return keys.some(([k, max]) => {
+    const f = FAILS.get(k);
+    if (f && at - f[0] >= ADMIN_WINDOW) FAILS.delete(k);
+    else if (f && f[1] >= max) return true;
+    return false;
+  });
+}
+
+/** Count a failure against each key. */
+export function noteFail(keys: [string, number][], at = Date.now() / 1000): void {
+  if (FAILS.size > 10000) {
+    for (const [k, v] of FAILS) if (at - v[0] >= ADMIN_WINDOW) FAILS.delete(k);
+  }
+  for (const [k] of keys) {
+    const f = FAILS.get(k);
+    if (f) f[1]++;
+    else FAILS.set(k, [at, 1]);
+  }
+}
+
+/** A success forgets the failures of this key (the account's, not the address's). */
+export const clearFails = (key: string) => FAILS.delete(key);
+
+/** Take back one counted try (it turned out right), for keys counted before the check. */
+export function forgive(keys: [string, number][]): void {
+  for (const [k] of keys) { const f = FAILS.get(k); if (f && --f[1] <= 0) FAILS.delete(k) }
+}

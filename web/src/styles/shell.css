@@ -366,6 +366,34 @@
 .cmpgone{min-width:var(--w-pop);max-width:var(--w-pop-max);padding:var(--s2) var(--s3)}
 .cmpgone ul{max-height:50vh;overflow:auto;margin:0;padding:0;list-style:none;font-size:var(--t-sm)}
 .cmpgone li{padding:var(--s1) 0}
+
+/* Built-in sign-in (#395): the page standing in for the app (sign in, first-run setup, a new password), the password
+   field's show/hide eye and the setup code's two groups of four cells. */
+.auth{min-height:100dvh;display:grid;place-items:center;padding:var(--s6) var(--s4);background:var(--chrome);color:var(--ink)}
+.auth-card{width:min(var(--w-auth),100%);padding:var(--s6);background:var(--bg);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e2)}
+.auth-brand{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s5)}
+.auth-brand .logo{width:var(--ctl);height:var(--ctl)}
+.auth-brand h1{margin:0;font-size:var(--t-xl);font-weight:var(--w-bold)}
+.auth h2{margin:0;font-size:var(--t-lg)}
+.au-go{width:100%;margin-top:var(--s5)}
+.au-go+.au-go{margin-top:var(--s2)}
+.au-err{margin:var(--s4) 0 0}
+.au-dlg{width:min(var(--w-auth),100%)}
+.au-dlg .btns{margin-top:var(--s5)}
+.fmsg{display:block;margin-top:var(--s1);font-size:var(--t-sm)}
+.fmsg.hint{font-weight:var(--w-regular)}
+.pwf{position:relative;margin-top:var(--s2)}
+.pwf>input{padding-right:var(--ctl)}
+.pwf-t{position:absolute;top:0;right:0;bottom:0;width:var(--ctl);display:grid;place-items:center;padding:0;border:0;border-radius:var(--r-2);background:none;color:var(--mute);cursor:pointer}
+.pwf-t:hover{color:var(--ink)}
+.pwf-t:focus-visible{outline:var(--focus);outline-offset:-2px}
+.otp{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
+.otp>input{width:var(--ctl);padding:0;text-align:center;font-family:var(--mono);font-size:var(--t-lg);text-transform:uppercase}
+.otp-sep{display:grid;color:var(--mute)}
+.pt-addp{margin-top:var(--s3);max-width:var(--w-auth)}
+.pt-addp .btns,.pt-wide .btns{margin-top:var(--s3)}
+@media(max-width:360px){.otp{gap:var(--s1)}.otp>input{width:var(--ctl-sm)}}
+
 /* Presence (#418): others with the plan open, as overlapping initials in the app bar. */
 .pres{display:inline-flex;align-items:center}
 .pres-a{margin-left:calc(-1*var(--s2));border:2px solid var(--bg)}

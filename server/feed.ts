@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { dayNum, holidays, isoDay, today } from "../shared/dates";
 import { hoursOf, type DaySpec } from "../shared/timeoff";
 import type { Person } from "./access";
-import { CFG } from "./config";
+import { CFG, signinOn } from "./config";
 import { moduleOn } from "./modules";
 import { overrides } from "./holidays";
 import { daysOf, type OooRow } from "./ooo";
@@ -61,7 +61,7 @@ export function routeFeed(method: string, p: string[], con: Database, me: Person
 
 /** The feed's text for GET /feed/<file>, or null for 404: no sign-in proxy, a token nobody has, or the Calendar off. */
 export function feedFor(con: Database, file: string): string | null {
-  if (!CFG.user_header || !file.endsWith(".ics")) return null;
+  if (!signinOn() || !file.endsWith(".ics")) return null;
   const token = file.slice(0, -4);
   if (!TOKEN.test(token) || !moduleOn(con, "calendar")) return null;
   const me = con.query("SELECT people.* FROM feed_tokens JOIN people ON people.id=feed_tokens.person_id WHERE token=?").get(sha(token)) as Person | null;

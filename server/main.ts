@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { lookup, lookupService } from "node:dns/promises";
 import { readFileSync, statSync } from "node:fs";
+import { isIP } from "node:net";
 import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { today } from "../shared/dates";
@@ -25,6 +26,7 @@ import { MODULES } from "./modules";
 import { pollLoop } from "./integrations/sync";
 import { calLoop } from "./integrations/calendar";
 import { isDict, loads, lower, repr, strip } from "./compat";
+import { setupCode } from "./accounts";
 import { inlineScriptCsp } from "./security";
 import { diskFiles, embeddedFiles } from "./static";
 
@@ -126,8 +128,20 @@ async function main(): Promise<void> {
     CFG.groups_header = DEMO_GROUPS_HEADER;
     for (const p of DEMO_PEOPLE) CFG.users.set(lower(p.id), p.name);
   }
+  // Built-in accounts (#395), alone or beside a sign-in proxy whose header is then believed only from its addresses.
+  CFG.local = a.local_accounts;
+  if (CFG.local && a.demo_users) exit("--local-accounts can't be used with --demo-users: demo sign-in lets anyone act as anyone.");
+  const proxies = a.trusted_proxies.split(",").map(x => lower(strip(x))).filter(x => x);
+  const notIp = proxies.find(x => !isIP(x));
+  if (notIp !== undefined) exit(`--trusted-proxies needs IP addresses, such as 127.0.0.1, not ${repr(notIp)}.`);
+  if (proxies.length && !hdr) exit("--trusted-proxies says where the sign-in proxy's header may come from, so it needs --trust-user-header too.");
+  if (CFG.local && hdr && !proxies.length) {
+    exit("With both --local-accounts and --trust-user-header, give --trusted-proxies (the sign-in proxy's addresses, "
+      + "e.g. 127.0.0.1): otherwise anyone who reaches the server directly could send the header and be anyone.");
+  }
+  CFG.proxies = new Set(proxies);
   const admins = a.admins.split(",").map(x => lower(strip(x))).filter(x => x);
-  if (admins.length && !CFG.user_header) exit("--admins names people by their sign-in id, so it needs --trust-user-header (or --demo-users).");
+  if (admins.length && !CFG.user_header && !CFG.local) exit("--admins names people by their sign-in id, so it needs --trust-user-header (or --local-accounts, or --demo-users).");
   CFG.admins = new Set(admins);
   const off = a.modules_off.split(",").map(x => lower(strip(x))).filter(x => x);
   const unknown = off.filter(x => !MODULES.some(m => m.id === x));
@@ -172,6 +186,7 @@ async function main(): Promise<void> {
   if (a.integrations && Array.from(CFG.admin_token).length < 8) exit(short);
   const used = initDb();
   if (CFG.demo) seedDemo(db());
+  if (CFG.local) setupCode(db());
   if (a.integrations && Array.from(CFG.admin_token).length < 16) {
     // Tokens of 8 to 15 characters were allowed before; an install that already used integrations keeps the
     // one it had (remembered by hash), but a new or changed token must be 16 or more.
@@ -208,6 +223,7 @@ async function main(): Promise<void> {
     const from = [a.users && `from ${a.users}`, nameHdr && `from its ${nameHdr} header`].filter(x => x).join(", then ");
     process.stdout.write(`Names in History come from the sign-in proxy's ${hdr} header${from ? ` (display names ${from})` : ""}.\n`);
   }
+  if (CFG.local) process.stdout.write("Built-in sign-in is on: people sign in with a username and password (--local-accounts).\n");
   process.stdout.write("Press Ctrl+C to stop.\n");
   if (a.open) openBrowser(`http://${shown}:${a.port}/`);
 }

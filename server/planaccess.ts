@@ -6,7 +6,7 @@
 import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
 import { isDict, loads, type Dict } from "./compat";
-import { CFG } from "./config";
+import { signinOn } from "./config";
 import { lockedChange, lockedSay, normLocks, dupIds } from "../shared/locks";
 import { err, type Reply } from "./routes";
 import { listedFilter } from "./groups";
@@ -36,7 +36,7 @@ const max = (a: Level, b: Level) => (rank(a) >= rank(b) ? a : b);
 
 /** What `me` may do with the plan. */
 export function planLevel(me: Person | null, r: AccessRow): Level {
-  if (!CFG.user_header) return "manage";
+  if (!signinOn()) return "manage";
   // Signed in but no person row (removed mid-request): nobody to grant anything to.
   if (!me) return "none";
   if (me.role === "admin") return "manage";
@@ -53,7 +53,7 @@ export function planLevel(me: Person | null, r: AccessRow): Level {
 /** Who may change a plan's access: its managers once restricted; while open, an admin, its creator or the PM of its
  * team (anyone else could lock the rest out of a plan they all share). */
 export function canChangeAccess(me: Person | null, r: AccessRow): boolean {
-  if (!CFG.user_header || !me) return false;
+  if (!signinOn() || !me) return false;
   if (r.access !== null) return planLevel(me, r) === "manage";
   return me.role === "admin" || r.creator_id === me.id || (r.team_id !== null && can(me, "team", { team_id: r.team_id }));
 }
@@ -61,13 +61,13 @@ export function canChangeAccess(me: Person | null, r: AccessRow): boolean {
 /** Who may hand the plan to another owner (#419): an admin or its current owner; with no owner recorded (a plan from
  * before #375), anyone who may change its access. */
 export function canTransfer(me: Person | null, r: AccessRow): boolean {
-  return !!CFG.user_header && !!me && (me.role === "admin" || r.creator_id === me.id || (r.creator_id === null && canChangeAccess(me, r)));
+  return signinOn() && !!me && (me.role === "admin" || r.creator_id === me.id || (r.creator_id === null && canChangeAccess(me, r)));
 }
 
 /** PUT /api/plans/<id>/owner {person}: the new owner's id and their name and the old one's, for the change log, or an
  * error reply. The owner always manages the plan; the old owner keeps only what a grant or their role gives them. */
 export function ownerArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { id: number; name: string; old: string } {
-  if (!CFG.user_header || !me) return err(400, "Plan owners need a sign-in proxy (--trust-user-header)");
+  if (!signinOn() || !me) return err(400, "Plan owners need a sign-in proxy (--trust-user-header)");
   if (!canTransfer(me, r)) return err(403, "Only an admin or the plan's owner can transfer it");
   const id = b.person;
   if (typeof id !== "number" || !Number.isInteger(id)) return err(400, "person must be an id");
@@ -126,7 +126,7 @@ export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict
 /** PUT /api/plans/<id>/access {restricted, grants}. Returns an error reply, or the new stored value and a line for the
  * change log. */
 export function accessArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { access: string | null; summary: string } {
-  if (!CFG.user_header || !me) return err(400, "Plan access needs a sign-in proxy (--trust-user-header)");
+  if (!signinOn() || !me) return err(400, "Plan access needs a sign-in proxy (--trust-user-header)");
   if (!canChangeAccess(me, r)) return err(403, "Only the plan's managers can change who has access");
   if (typeof b.restricted !== "boolean") return err(400, "restricted must be true or false");
   if (!b.restricted) return { access: null, summary: "Open to everyone" };

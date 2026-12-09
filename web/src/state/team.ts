@@ -8,7 +8,9 @@ import { cell } from './cell';
 import { POLL_MS, setView, store, toast } from './store';
 
 export type Role = 'admin' | 'pm' | 'member';
-export interface Person { id: number; login: string; name: string; team_id: number | null; role: Role; rev: number; can: ('name' | 'team' | 'role' | 'capacity')[];
+export interface Person { id: number; login: string; name: string; team_id: number | null; role: Role; rev: number; can: ('name' | 'team' | 'role' | 'capacity' | 'password')[];
+  /** Built-in sign-in (#395): they can sign in with a password. */
+  has_password?: boolean;
   /** Default capacity in percent (#204); only for the team's PM and admins (with 'capacity' in can). */
   capacity_pct?: number }
 /** A team; group and pm_group: its sign-in groups (#212); follows: its people come from its group at each sign-in. */
@@ -19,13 +21,13 @@ export interface ListSettings { inactive_days: number; mapped_only: boolean; gro
  * settings within it an admin switches (#200, #202). */
 /** needs (#331): the module this one builds on; it's off while that one is. */
 export interface Module { id: string; name: string; description: string; on: boolean; locked: boolean; options: { id: string; name: string; on: boolean }[]; needs?: string }
-export interface People { me: Person; team: Team | null; canCreateTeam: boolean; teams: Team[]; modules: Module[]; settings: ListSettings }
+export interface People { me: Person; team: Team | null; canCreateTeam: boolean; canAddPerson: boolean; teams: Team[]; modules: Module[]; settings: ListSettings }
 /** One page of GET /api/people?limit= (#212). counts are before the search. */
 export interface PeoplePage { people: Person[]; total: number; offset: number; limit: number; counts: { team: number; none: number; all: number } }
 export type PeopleFilter = 'team' | 'none' | 'all';
 /** One line of a team's history (GET /api/team/history). */
 export interface Change { seq: number; at: number; by: string | null; kind: string; summary: string }
-interface Me { signin: boolean; person: Person | null; team: Team | null; can_create_team?: boolean; modules: Module[] }
+interface Me { signin: boolean; person: Person | null; team: Team | null; can_create_team?: boolean; can_add_person?: boolean; modules: Module[] }
 
 export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', pm: 'PM', member: 'Member' };
 export const people = cell<People | null>(null);
@@ -41,7 +43,7 @@ export async function loadPeople(): Promise<void> {
   if (store.get().signin === null) { people.set(null); return }
   const [me, ts, st] = await Promise.all([api<Me>('GET', '/api/me'), api<Team[]>('GET', '/api/teams'), api<ListSettings>('GET', '/api/teams/settings')]);
   if (n !== asked || !me.person) return;
-  const next = { me: me.person, team: me.team, canCreateTeam: !!me.can_create_team, teams: ts, modules: me.modules, settings: st };
+  const next = { me: me.person, team: me.team, canCreateTeam: !!me.can_create_team, canAddPerson: !!me.can_add_person, teams: ts, modules: me.modules, settings: st };
   people.set(next);
   // The Calendar was turned off while open here: back to the plan.
   if (store.get().v.calendar && !moduleOn(next, 'calendar')) { setView({ calendar: false }); toast('The Calendar was turned off.') }
@@ -67,6 +69,12 @@ export const addTeam = (name: string) => change('POST', '/api/teams', { name }, 
 export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams/' + t.id, { name, rev: t.rev }, t.name);
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
 export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
+/** Built-in sign-in (#395): an admin or PM adds someone with a temporary password; a PM's join the PM's team. */
+export const addPerson = (b: { login: string; name: string; password: string; team_id: number | null }) => change('POST', '/api/people', b, 'the people');
+/** A temporary password they must change at their next sign-in; their sessions end. */
+export const setTempPassword = (p: Person, password: string) => change('PUT', `/api/people/${p.id}/password`, { password }, p.name);
+/** Password sign-in off for them; their sessions end. */
+export const dropPassword = (p: Person) => change('DELETE', `/api/people/${p.id}/password`, {}, p.name);
 /** An admin maps a team to its sign-in groups, or switches whether it follows them (#212). */
 export const mapTeam = (t: Team, patch: { group?: string | null; pm_group?: string | null; source?: Team['source'] }) => change('PATCH', '/api/teams/' + t.id, { ...patch, rev: t.rev }, t.name);
 /** An admin changes who People & teams lists (#212). */

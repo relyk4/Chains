@@ -22,6 +22,7 @@ import { IDEAS_SCHEMA } from "./ideas";
 import { DASHBOARD_SCHEMA } from "./dashboard";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
+import { SESSIONS_SCHEMA } from "./accounts";
 import { INBOX_SCHEMA } from "./inbox";
 import { FILES_SCHEMA } from "./attachments";
 import { dumps, truthy, type Dict } from "./compat";
@@ -199,6 +200,7 @@ export function initDb(): boolean {
     c.run(DASHBOARD_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
+    c.run(SESSIONS_SCHEMA);
     c.run(INBOX_SCHEMA);
     c.run(FILES_SCHEMA);
     hashOldTokens(c);
@@ -259,6 +261,11 @@ export function initDb(): boolean {
     // Calendar sync (#358): where an OOO entry came from ("calendar"; null: typed in) and the event it came from.
     addColumn(c, "ooo", "source", "TEXT");
     addColumn(c, "ooo", "uid", "TEXT");
+    // Built-in accounts (#395): a person's password hash and whether it is a temporary one.
+    addColumn(c, "people", "pw_hash", "TEXT");
+    addColumn(c, "people", "pw_temp", "INTEGER NOT NULL DEFAULT 0");
+    // How they first signed in: "proxy" or "local" (null: before this was kept). A proxy person's password is an admin's to set.
+    addColumn(c, "people", "signin_via", "TEXT");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

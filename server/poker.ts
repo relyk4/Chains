@@ -13,7 +13,7 @@ import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { lockedChange, normLocks } from "../shared/locks";
-import { CFG } from "./config";
+import { signinOn } from "./config";
 import { display, personById } from "./people";
 import { planById, savePlan } from "./plans";
 import { needLevel, needPlan, needFields } from "./planaccess";
@@ -337,7 +337,7 @@ function saveToPlan(con: Database, user: string, s: Session, st: Story, sp: numb
   // Auto-point saves as whoever added the story, so their field locks (#421) apply.
   // Not known (the server restarted since): a locked estimate is left for someone to save by hand.
   const by = addedBy.get(st.plan), who = me ?? (by !== undefined ? personById(con, by) : null);
-  const lk = who ? needFields(who, r, loads(r.data), data) : CFG.user_header && lockedChange(loads(r.data), data, normLocks(loads(r.locks ?? "[]"))) ? err(403, "locked") : null;
+  const lk = who ? needFields(who, r, loads(r.data), data) : signinOn() && lockedChange(loads(r.data), data, normLocks(loads(r.locks ?? "[]"))) ? err(403, "locked") : null;
   if (lk) return lk;
   const note = `Scrum poker: ${s.name}`;
   // "Mo via Scrum poker": the name the plan's other pages show in their update toast and History.

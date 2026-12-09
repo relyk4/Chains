@@ -1,7 +1,7 @@
 // Plans and their versions: validation, storage, autosave coalescing and view-only saves.
 import { hookChanged } from "./integrations/webhook";
 import type { Database } from "bun:sqlite";
-import { CFG } from "./config";
+import { CFG, signinOn } from "./config";
 import type { Person } from "./access";
 import { canChangeAccess, planLevel } from "./planaccess";
 import { xrefStrip } from "./xref";
@@ -69,7 +69,7 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
   const p: Dict = { id: r.id, name: r.name, created: r.created, updated: r.updated, updated_by: r.updated_by, rev: r.rev,
     archived: !!r.archived };
   // A plan's optional team (#102, decision 63) only exists behind a sign-in.
-  if (CFG.user_header) {
+  if (signinOn()) {
     p.team = r.team_id;
     // Per-plan access (#375): the page turns to read-only below edit and offers Access… on manage_access.
     p.access = r.access === null ? "open" : "restricted";

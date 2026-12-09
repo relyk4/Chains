@@ -10,7 +10,7 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
-import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
+import { ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { lockedChange, lockedSay } from '../../../shared/locks';
@@ -85,6 +85,10 @@ export interface AppState {
   server: { up: boolean; ver: string };
   /** The sign-in proxy's name for this browser (store.js db.signin/who), or null without one. */
   signin: string | null;
+  /** Built-in sign-in (--local-accounts, #395): how this browser is signed in, or null without it. */
+  localVia: 'local' | 'proxy' | null;
+  /** Built-in sign-in needs a form before the app: first-run setup, sign in, or changing a temporary password. */
+  gate: 'setup' | 'signin' | 'change' | null;
   /** --sign-out-url: where Sign out goes, or null when the server has none. */
   signOut: string | null;
   /** Demo sign-in (--demo-users): the sample people and the chosen one's id; null without it. */
@@ -131,7 +135,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, signin: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -501,7 +505,11 @@ export async function boot() {
       const ps = h.demo.people, p = ps.find(x => x.id === LS.get(K.demo)) ?? ps[0]!;
       setDemoId(p.id); who = p.name; demo = { people: ps, id: p.id };
     }
-    setSignin(who); set({ server: { up: !!h.ok, ver: h.version || '' }, signin: who, signOut: h.sign_out || null, demo, ...(who !== null ? { me: who } : {}) });
+    const l = h.local, gate: AppState['gate'] = !l ? null : l.setup ? 'setup' : h.user == null ? 'signin' : l.must_change ? 'change' : null;
+    setLocal(!!l);
+    // Nothing else loads until the form is done: every other call would be refused.
+    if (gate) { set({ server: { up: !!h.ok, ver: h.version || '' }, gate }); return }
+    setSignin(who); set({ server: { up: !!h.ok, ver: h.version || '' }, signin: who, signOut: h.sign_out || null, localVia: l?.via ?? null, demo, ...(who !== null ? { me: who } : {}) });
   } catch { set({ server: { up: false, ver: '' } }) }
   if (state.signin === null && !LS.get(K.user) && !LS.get(K.namehint) && state.server.up) setTimeout(() => { LS.set(K.namehint, '1'); toast('Add your name at the foot of the sidebar so history shows who changed what.') }, 600);
   // Seed only a list that loaded and is empty: a failed load must not add another sample plan to the server.

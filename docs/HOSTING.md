@@ -87,6 +87,8 @@ variable too. `--help` lists them.
 | `--groups-header` | `PLANNER_GROUPS_HEADER` | *(none)* | With `--trust-user-header`: a header from the same proxy with each person's groups, such as `X-Forwarded-Groups`, so an admin can map a group to a team in *People & teams*. The proxy must replace any copy a browser sends |
 | `--name-header` | `PLANNER_NAME_HEADER` | *(none)* | With `--trust-user-header`: a header from the same proxy with each person's display name, such as `X-Forwarded-Name`, used unless a name is set in *People & teams* |
 | `--admins` | `PLANNER_ADMINS` | *(none)* | With a sign-in: comma list of sign-in ids that are always admins of people and teams, such as `alice@agency.mil,bob@agency.mil`. See *People and teams* |
+| `--local-accounts` | `PLANNER_LOCAL_ACCOUNTS=1` | off | Built-in sign-in with a name and password, alone or beside a sign-in proxy. See *Built-in sign-in* |
+| `--trusted-proxies` | `PLANNER_TRUSTED_PROXIES` | *(none)* | With `--trust-user-header`: comma list of the proxy's IP addresses; the header is believed only from them. Required with both `--trust-user-header` and `--local-accounts` |
 | `--demo-users` | `PLANNER_DEMO_USERS=1` | off | For review and tests only: switch between sample people without a sign-in proxy. See *Demo sign-in* |
 | `--modules-off` | `PLANNER_MODULES_OFF` | *(none)* | Comma list of modules to lock off, such as `calendar`. A locked module is hidden for everyone and an admin can't turn it on in *Settings > Modules*; its data is kept. Without the flag every module is on until an admin turns it off there |
 
@@ -145,9 +147,9 @@ if someone else saved first, you choose to load their copy or keep yours (both
 stay in history). To share it:
 
 1. Run with `--host 0.0.0.0` (or change the compose port to `"8080:8080"`).
-2. Put it behind your usual reverse proxy for TLS and sign-in. Relyk Chains has
-   no login of its own; without the next section it trusts the name each person
-   enters. Start the server with `--allowed-hosts <the name people type>` (for
+2. Put it behind your usual reverse proxy for TLS, and give people a sign-in:
+   a sign-in proxy (next sections) or *Built-in sign-in*. Without either it
+   trusts the name each person enters. Start the server with `--allowed-hosts <the name people type>` (for
    example `--allowed-hosts planner.corp`), or it will refuse requests that
    arrive under that name.
 
@@ -203,6 +205,52 @@ Or let the proxy send names: with `--name-header X-Forwarded-Name` (or
 they sign in, and follows changes there. A name set in *People & teams* (or in
 `--users`) wins over it. [Show people by their name from Keycloak](KEYCLOAK.md#show-people-by-their-name-from-keycloak-optional)
  shows the oauth2-proxy settings for Keycloak.
+
+### Built-in sign-in
+
+When there is no sign-in proxy, or Keycloak may be down, start the server with
+`--local-accounts` (or `PLANNER_LOCAL_ACCOUNTS=1`). People then sign in on
+Relyk Chains' own sign-in page with a username and a password.
+
+1. **First admin.** On a new server nobody has a password yet. The server
+   prints a setup code such as `K7QM-3XPA` when it starts and keeps it in
+   `setup-code.txt` in its data folder; a restart keeps the same code. Open the
+   page, enter the code, your username, your name and a password: you are the
+   first admin. The code then stops working and the file is deleted.
+2. **Everyone else.** In *Settings > People & teams*, an admin (or a team's PM,
+   for their own team) uses *Add person* with a temporary password and tells
+   them it. At their first sign-in they pick their own.
+3. **Forgotten passwords.** An admin or their PM opens the person's details and
+   sets a new temporary password; *Turn off password sign-in* takes it away.
+   Either signs them out everywhere. People change their own password from the
+   menu under their name. A PM may do this only for the members of their team:
+   never for an admin, another PM, someone `--admins` lists or someone who signs
+   in through the proxy; only an admin may. Likewise only an admin can add an
+   account whose username `--admins` lists. Usernames are matched without case.
+   Turning off the last password on the server reopens setup: the server makes
+   a new setup code, so whoever reads its console or data folder can make an admin.
+
+Passwords are stored only as argon2id hashes in `planner.db`; sessions last 30
+days from their last use, and never more than 90 days from sign-in, and live in
+an HttpOnly cookie; after 10 wrong passwords for one name, or 30 from one
+address, sign-in waits 15 minutes. The per-name wait doesn't apply to an address
+that signed in to that name in the last week, so someone guessing can't lock its
+owner out. Serve it over TLS (the reverse proxy's `X-Forwarded-Proto: https`
+marks the cookie Secure; with `--trusted-proxies` it is always Secure), since a
+password crosses the network at each sign-in. Behind `--trusted-proxies` the
+address counted is the last one the proxy adds to `X-Forwarded-For`.
+
+**Beside a sign-in proxy.** With both `--trust-user-header` and
+`--local-accounts`, name the proxy's addresses in `--trusted-proxies` (such as
+`127.0.0.1` when it runs on the same machine). Requests through the proxy are
+signed in by its header as before; anyone who reaches the server directly, for
+example while Keycloak is down, gets the sign-in page instead. A person is the
+same in both ways when their username matches their Keycloak sign-in id. The
+first time the proxy signs in a name that was made here with a password, that
+password is turned off and its sessions end, so only the proxy signs them in;
+an admin can still give them one. The server refuses to start
+with both and no `--trusted-proxies`, since anyone reaching it directly could
+otherwise send the header.
 
 ### People and teams
 

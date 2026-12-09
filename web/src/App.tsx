@@ -27,6 +27,7 @@ import { Main } from './surfaces/Main';
 import { PanelEdge } from './surfaces/PanelEdge';
 import { Rail } from './surfaces/Rail';
 import { Settings } from './surfaces/Settings';
+import { SignIn } from './surfaces/SignIn';
 import { Shortcuts } from './surfaces/Find';
 import { HitBar, QuickFind } from './surfaces/Search';
 import { History, SaveVersion } from './surfaces/History';
@@ -53,9 +54,12 @@ function Toast() {
 }
 
 export function App() {
+  const gated = useStore(s => s.gate !== null);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn(), report = useStore(s => s.v.report ? s.cur?.id ?? null : null), repOn = useRepOn();
   const portfolio = useStore(s => s.v.portfolio);
   const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros'), tool = useStore(s => s.v.tool), suOn = moduleOn(p, 'standup'), hcOn = moduleOn(p, 'health'), idOn = moduleOn(p, 'ideas'), pio = useStore(s => s.v.pio), pioOn = calOn && moduleOn(p, 'objectives');
+  // Built-in sign-in (#395): its form stands in for the whole app until it's done.
+  if (gated) return <SignIn />;
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
     <a className="skip" href="#views">Skip to the plan</a>

@@ -5,13 +5,14 @@ import { withKey } from '../state/shortcuts';
 import { useState, type ReactNode } from 'react';
 import { blank, live } from '../model/core';
 import { openRel } from '../state/actions';
-import type { PlanMeta } from '../state/api';
+import { auth, type PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
-import { ago, newPlan, openPlan, restorePlan, setTheme, setView, switchDemo, toggleArchived } from '../state/store';
+import { ago, newPlan, openPlan, restorePlan, setTheme, setView, switchDemo, toast, toggleArchived } from '../state/store';
 import { Select } from '../ui/fields';
 import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
+import { Logo } from '../ui/Logo';
 import { Pop } from '../ui/menus';
 import { Conn, MeHint, NameInput, ThemeSeg } from './shared';
 import { Tip } from '../ui/Tip';
@@ -22,6 +23,7 @@ import { CalendarButton } from './Calendar';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { showRaid, useRaidOn } from '../state/raid';
 import { showReport, useRepOn } from '../state/report';
+import { ChangePassword } from './Password';
 import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
 import { StandupButton } from './Standup';
@@ -146,11 +148,14 @@ function Releases() {
   </RailSec>;
 }
 
+/** Built-in sign-in's Sign out (#395): end the session, then the page reloads to the sign-in form. */
+const signOut = () => { auth.logout().then(() => location.reload(), (e: Error) => toast('Couldn\'t sign out: ' + e.message)) };
+
 /** The account button: initials and name, or a person icon and "Add your name" (with a nudge dot) while none is set. */
 function Account({ openSettings }: { openSettings: () => void }) {
-  const me = useStore(s => s.me), si = useStore(s => s.signin) !== null, theme = useStore(s => s.theme), out = useStore(s => s.signOut), [open, setOpen] = useState(false);
+  const me = useStore(s => s.me), si = useStore(s => s.signin) !== null, theme = useStore(s => s.theme), out = useStore(s => s.signOut), local = useStore(s => s.localVia === 'local'), [open, setOpen] = useState(false), [pwd, setPwd] = useState(false);
   const n = me.trim(), ini = n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase(), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
-  return <Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
+  return <><Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
     trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true" aria-label={tip}><span className="avi" id="avi">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
     <label className="field">Your name<NameInput id="me" placeholder="Shown next to your changes in History" /></label>
     <MeHint id="me-h" />
@@ -158,8 +163,10 @@ function Account({ openSettings }: { openSettings: () => void }) {
     <ThemeSeg labelledBy="thm-l" theme={theme} onPick={setTheme} />
     <hr /><Conn id="conn" />
     <button className="btn sm acct-all" id="acct-set" onClick={() => { setOpen(false); openSettings() }}><Ico n="settings" />All settings</button>
-    {out && <a className="btn sm quiet acct-out" id="acct-out" href={out}><Ico n="log-out" />Sign out</a>}
-  </Pop>;
+    {local ? <button className="btn sm quiet acct-all" id="acct-pwd" onClick={() => { setOpen(false); setPwd(true) }}><Ico n="lock" />Change password</button> : null}
+    {local ? <button className="btn sm quiet acct-out" id="acct-out" onClick={signOut}><Ico n="log-out" />Sign out</button>
+      : out && <a className="btn sm quiet acct-out" id="acct-out" href={out}><Ico n="log-out" />Sign out</a>}
+  </Pop><ChangePassword open={pwd} onClose={() => setPwd(false)} /></>;
 }
 
 /** The gear: goes to the Settings page, and shows it is the page you are on. */
@@ -179,7 +186,7 @@ function DemoSwitch() {
 
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
   return <aside className="rail" id="rail" aria-label="Plans, releases and settings">
-    <div className="brand"><svg className="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" style={{ fill: 'var(--logo)' }} /><g style={{ fill: 'var(--on-solid)' }}><rect x="10" y="10" width="7" height="7" rx="1" /><rect x="10" y="31" width="7" height="7" rx="1" /><rect x="29" y="10" width="6" height="28" rx="1" /></g><path d="M13.5 13.5L30 24L13.5 34.5" fill="none" style={{ stroke: 'var(--on-solid)' }} strokeWidth="3.5" /><path d="M32 18.5L37.5 24L32 29.5L26.5 24Z" style={{ fill: 'var(--on-solid)', stroke: 'var(--logo)' }} strokeWidth="2" /></svg><h1>Relyk Chains</h1></div>
+    <div className="brand"><Logo /><h1>Relyk Chains</h1></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={async () => { if (!leaveSettings()) return; await newPlan(blank(), 'Untitled plan'); const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
