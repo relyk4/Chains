@@ -11,6 +11,10 @@ Jira. The [README](../README.md) has the short tour.
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
   your list or in search. Without a sign-in, every plan is open to everyone.
+- **Owner** (behind a sign-in): whoever made a plan owns it and can always
+  manage it. The same dialog shows the owner; the owner or an admin can
+  *Transfer…* it to someone else. The old owner keeps only what their role or a
+  grant gives them, so on a restricted plan they may lose access.
 - **Who else is here** (behind a sign-in): the initials of anyone else who
   has the plan open show at the top, next to Search; hover for their names.
   They update with the page's regular check, every 10 seconds or so, and someone
@@ -512,3 +516,38 @@ Settings) shows your team's check-ins for the day.
   Risks & issues of a plan you can edit, linked to those items.
 - **History**: click a name to see that person's last 30 days, or *Team
   history* for the whole team's.
+
+## Health check
+
+*Health check* in the sidebar shows your team's pulse survey. It is off until
+an admin turns it on in *Settings* > *Modules*.
+
+- **Start a round** for one of your team's sprints (when the Calendar is on)
+  or under any name. A team has one round open at a time.
+- **Answer**: score each statement from 1 (not at all) to 5 (completely). You
+  can change your answer until the round is closed. Answers are anonymous:
+  while a round is open the team sees only how many answered, and once it is
+  closed only the averages (and only when at least 3 people answered). An
+  admin's backup of the team data does contain each person's answers.
+- **Close** the round when everyone has answered (whoever started it, the
+  team's PM or an admin can).
+- **Trend**: closed rounds show as a chart, for all questions or one, or as a
+  table of each question's average per round.
+- **Questions**: the team's PM (or an admin) changes them with *Questions*;
+  the change applies from the next round.
+
+## Ideas
+
+*Ideas* in the sidebar (signed in, when an admin has the module on in
+Settings) collects the team's ideas.
+
+- **Add one** with a title, a description and who asked for it (you, unless
+  you name someone). It's for your team, or for anyone signed in.
+- **Vote** with the arrow; the list shows the most votes first. Click again to
+  take your vote back.
+- **Status**: who added it, the team's PM or an admin sets it to *New*,
+  *Considering*, *Planned* or *Declined*. The buttons above the list filter by
+  status.
+- **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
+  feature or a feature under an objective, with the idea in its notes. The
+  idea turns *Planned* and its button opens the new item.

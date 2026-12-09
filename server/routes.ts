@@ -13,6 +13,8 @@ import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
 import { routeRetros } from "./retro";
 import { routeStandups } from "./standup";
+import { routePulse } from "./pulse";
+import { routeIdeas } from "./ideas";
 import { routeTimeoff } from "./timeoff";
 import { routeSprints } from "./sprints";
 import { routeObjectives } from "./objectives";
@@ -24,7 +26,7 @@ import { routeComments } from "./comments";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { personById, planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
+import { accessArg, accessJson, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
@@ -58,7 +60,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me);
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
@@ -176,6 +178,18 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
+    }
+    if (restIs("owner") && method === "PUT") {
+      const o = ownerArg(con, me, r, b);
+      if (Array.isArray(o)) return o;
+      if (o.id !== r.creator_id) {
+        con.query("UPDATE plans SET creator_id=? WHERE id=?").run(o.id, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Owner", o.old, o.name]);
+      }
+      const nr = planById(con, pid)!;
+      // Handed away with nothing left: say only that, not the grants they can no longer see.
+      if (planLevel(me, nr) === "none") return [{ creator: { id: o.id, name: o.name }, my_access: "none", can_transfer: false, can_change: false }, 200];
+      return [accessJson(con, me, nr), 200];
     }
     // Reading is a viewer's; anything that writes is an editor's, except item comments (#376/#424): a viewer may
     // comment, since giving feedback is what view access is for; who may change a comment is the comments' own rule.
