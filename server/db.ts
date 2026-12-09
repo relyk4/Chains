@@ -208,6 +208,8 @@ export function initDb(): boolean {
     addColumn(c, "sprints", "pi_id", "INTEGER REFERENCES pis(id) ON DELETE SET NULL");
     // A sprint's optional label (#359), shown after its name: "Sprint 4 · Payments". A cadence change keeps it.
     addColumn(c, "sprints", "label", "TEXT");
+    // A sprint's optional goal (#381), one sentence shown with it; kept like the label.
+    addColumn(c, "sprints", "goal", "TEXT");
     // When a finished retro was archived (#359); null: listed under Finished.
     addColumn(c, "retros", "archived", "REAL");
     // A person's default capacity in percent (#204); null is 100.
