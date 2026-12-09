@@ -1,0 +1,52 @@
+// The Backlog view (#377): the plan's unfinished tasks as one ranked list, in a section per upcoming sprint and one for
+// tasks without a sprint. The rank is the plan's priority list (S.prio, decision 27): ranked tasks first in its order,
+// then the rest in plan order. Moving a task here edits S.prio and the task's sprint, nothing else.
+import type { Computed, Item, Plan } from './types';
+
+/** The section for tasks without a sprint. */
+export const UNPLANNED = '';
+
+/** A section: its sprint (UNPLANNED for none), its tasks in rank order, their story points, and the team's available
+ * SP for the sprint from Capacity (null when unknown). */
+export interface BkSection { sprint: string; tasks: Item[]; sp: number; cap: number | null }
+
+/** The sprints the Backlog lays out and what each can take: the team Calendar's that haven't ended, in date order, and
+ * their available SP. */
+export interface BkCal { upcoming: readonly string[]; avail: Readonly<Record<string, number>> }
+
+/** The tasks it lists: not done, in the plan's filter (C.fs), ranked ones first by rank, then the rest in plan order. */
+export function backlogTasks(C: Computed): Item[] {
+  const ts = C.order.filter(t => t.type === 'task' && t.status !== 'done' && (!C.fs || C.fs.has(t.id)));
+  return [...ts.filter(t => C.rank[t.id]).sort((a, b) => C.rank[a.id]! - C.rank[b.id]!), ...ts.filter(t => !C.rank[t.id])];
+}
+
+/** The tasks in sections: each upcoming Calendar sprint (empty ones too, so there is somewhere to drag to), then any
+ * other sprint a task names, in rank order of its first task, then Unplanned. */
+export function backlogSections(tasks: readonly Item[], cal: BkCal | null): BkSection[] {
+  const out = new Map<string, BkSection>();
+  const sec = (s: string) => { let x = out.get(s); if (!x) { x = { sprint: s, tasks: [], sp: 0, cap: cal?.avail[s] ?? null }; out.set(s, x) } return x };
+  for (const s of cal?.upcoming ?? []) sec(s);
+  const none: BkSection = { sprint: UNPLANNED, tasks: [], sp: 0, cap: null };
+  for (const t of tasks) { const x = t.sprint ? sec(t.sprint) : none; x.tasks.push(t); x.sp += t.sp ?? 0 }
+  return [...out.values(), none];
+}
+
+/** Puts task id in sprint `to` (UNPLANNED: none) just before task `before` of that section, or at its end when null,
+ * as the list shows it (`list`: backlogTasks before the move). The tasks above it in the section are ranked too, if
+ * they weren't, so it lands where it was dropped. Edits S in place; call inside mutate(). */
+export function backlogPlace(S: Plan, C: Computed, list: readonly Item[], id: string, to: string, before: string | null) {
+  const t = S.items.find(i => i.id === id);
+  if (!t || t.type !== 'task') return;
+  if (to) t.sprint = to; else delete t.sprint;
+  const sec = list.filter(x => x.id !== id && (x.sprint || UNPLANNED) === to).map(x => x.id);
+  let k = before === null ? sec.length : sec.indexOf(before);
+  if (k < 0) k = sec.length;
+  const head = [...sec.slice(0, k), id], inHead = new Set(head);
+  const p = S.prio.filter(x => x !== id && C.rank[x]);
+  // Where the moved run goes: where its first ranked task was, else before the next ranked task of the section, else last.
+  const anchor = head.find(x => x !== id && C.rank[x]) ?? (sec[k] !== undefined && C.rank[sec[k]!] ? sec[k] : undefined);
+  const at = anchor === undefined ? p.length : p.indexOf(anchor);
+  const rest = p.filter(x => !inHead.has(x)), cut = p.slice(0, at).filter(x => !inHead.has(x)).length;
+  rest.splice(cut, 0, ...head);
+  S.prio = rest;
+}
