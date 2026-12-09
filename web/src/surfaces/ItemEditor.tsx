@@ -325,7 +325,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
     {body}
     <div className="edsecs">{side}
-      <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>
+      <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>
       <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}

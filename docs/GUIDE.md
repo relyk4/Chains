@@ -25,6 +25,12 @@ Jira. The [README](../README.md) has the short tour.
   is kept for that plan in this browser only.
 - **Change log**: one line per changed field, with who and when. Each item's
   editor has its own *Change history*.
+- **Formatting in notes**: an item's notes and a release's notes show
+  `**bold**`, `*italic*`, `` `code` ``, lists (lines starting with `- ` or
+  `1. `), code blocks between ` ``` ` lines and links (`[text](https://…)` or a
+  bare `https://` address) once you leave the field. Links must start with
+  http:// or https://; anything else stays text. The Grid and downloads keep the
+  text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
