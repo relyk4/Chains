@@ -4,7 +4,7 @@
 // a sign-in never holds the database while it hashes.
 import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Person } from "./access";
 import { CFG } from "./config";
@@ -42,11 +42,15 @@ let code: string | null = null;
 export const setupOpen = (con: Database) => !con.query("SELECT 1 FROM people WHERE pw_hash IS NOT NULL LIMIT 1").get();
 
 /** While no account has a password: make a setup code if there is none, print it and keep it in setup-code.txt in the
- * data folder (readable only by the server's account), for servers whose console nobody watches. */
+ * data folder (readable only by the server's account), for servers whose console nobody watches. A restart keeps the
+ * code in that file, so one already handed out still works. */
 export function setupCode(con: Database): void {
   if (!setupOpen(con) || code !== null) return;
-  code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-  const shown = `${code.slice(0, 4)}-${code.slice(4)}`, file = join(CFG.data, "setup-code.txt");
+  const file = join(CFG.data, "setup-code.txt");
+  const kept = existsSync(file) ? readFileSync(file, "utf8").trim().replace("-", "") : "";
+  code = kept.length === 8 && [...kept].every(ch => ALPHABET.includes(ch)) ? kept
+    : Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+  const shown = `${code.slice(0, 4)}-${code.slice(4)}`;
   writeFileSync(file, shown + "\n", { mode: 0o600 });
   process.stdout.write(`No one can sign in yet: open the page and make the first admin with setup code ${shown} (also in ${file}).\n`);
 }

@@ -205,13 +205,13 @@ they sign in, and follows changes there. A name set in *People & teams* (or in
 
 When there is no sign-in proxy, or Keycloak may be down, start the server with
 `--local-accounts` (or `PLANNER_LOCAL_ACCOUNTS=1`). People then sign in on
-Relyk Chains' own sign-in page with a name and a password.
+Relyk Chains' own sign-in page with a username and a password.
 
 1. **First admin.** On a new server nobody has a password yet. The server
    prints a setup code such as `K7QM-3XPA` when it starts and keeps it in
-   `setup-code.txt` in its data folder. Open the page, enter the code, your
-   username, your name and a password: you are the first admin. The code
-   then stops working and the file is deleted.
+   `setup-code.txt` in its data folder; a restart keeps the same code. Open the
+   page, enter the code, your username, your name and a password: you are the
+   first admin. The code then stops working and the file is deleted.
 2. **Everyone else.** In *Settings > People & teams*, an admin (or a team's PM,
    for their own team) uses *Add person* with a temporary password and tells
    them it. At their first sign-in they pick their own.

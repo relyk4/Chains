@@ -36,7 +36,7 @@ function SetupForm() {
     send(() => auth.setup({ code, login: val(fd, 'login').trim(), name: val(fd, 'name').trim(), password: val(fd, 'password') }), reload);
   };
   return <Form.Root id="au-setup" onSubmit={submit} onChange={clear}>
-    <h2>Set up Relyk Chains</h2>
+    <h2>Create the first admin</h2>
     <p className="hint">Nobody can sign in yet. Make the first account; it will be an admin who can add everyone else.</p>
     <Form.Field name="code" className="field" serverInvalid={!!errs.code}>
       <span id="au-code-l">Setup code</span>

@@ -40,6 +40,13 @@ describe("AccountsTest", () => {
     expect(readFileSync(join(tmp, "setup-code.txt"), "utf8")).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}\n$/);
   });
 
+  test("a restart before setup keeps the setup code already handed out", async () => {
+    const before = readFileSync(join(tmp, "setup-code.txt"), "utf8");
+    await stopServer(srv);
+    srv = await startServer(tmp, ["--local-accounts"]);
+    expect(readFileSync(join(tmp, "setup-code.txt"), "utf8")).toBe(before);
+  });
+
   test("the setup code makes the first admin, once", async () => {
     const code = readFileSync(join(tmp, "setup-code.txt"), "utf8").trim();
     const body = { code: "AAAA-AAAA", login: "root@agency.mil", name: "Root Admin", password: "correct horse" };

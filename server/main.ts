@@ -222,7 +222,7 @@ async function main(): Promise<void> {
     const from = [a.users && `from ${a.users}`, nameHdr && `from its ${nameHdr} header`].filter(x => x).join(", then ");
     process.stdout.write(`Names in History come from the sign-in proxy's ${hdr} header${from ? ` (display names ${from})` : ""}.\n`);
   }
-  if (CFG.local) process.stdout.write("Built-in sign-in is on: people sign in with a name and password (--local-accounts).\n");
+  if (CFG.local) process.stdout.write("Built-in sign-in is on: people sign in with a username and password (--local-accounts).\n");
   process.stdout.write("Press Ctrl+C to stop.\n");
   if (a.open) openBrowser(`http://${shown}:${a.port}/`);
 }
