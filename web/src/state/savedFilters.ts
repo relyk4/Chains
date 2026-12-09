@@ -25,7 +25,7 @@ export function saveFilter(name: string, q: string, share: boolean) {
   const n = name.trim(), x = q.trim(); if (!n || !x) return;
   const other = (f: SFilter) => f.name.toLowerCase() !== n.toLowerCase();
   if (share) {
-    if ((store.get().plan.S.filters?.length ?? 0) >= MAX_SF) { toast(`A plan keeps at most ${MAX_SF} shared filters.`); return }
+    if ((store.get().plan.S.filters ?? []).filter(other).length >= MAX_SF) { toast(`A plan keeps at most ${MAX_SF} shared filters.`); return }
     mutate(S => { S.filters = [...(S.filters ?? []).filter(other), { id: nid(), name: n, q: x }] });
   } else {
     const l = mine.get().list.filter(other); if (l.length >= MAX_SF) { toast(`At most ${MAX_SF} saved filters.`); return }

@@ -41,6 +41,7 @@ describe("AND, OR, NOT, parentheses and comparisons (#387)", () => {
     expect([m("due<2027-01-15"), m("due>2027-01-15"), m("due:2027-01-10"), m("start>=2027-01-02"), m("sp>=5"), m("sp>5")]).toEqual([true, false, true, true, true, false]);
     expect([m("due:none"), m("due:none", item()), m("sp<3", item())]).toEqual([false, true, false]);
     expect(parseQuery("due<soon").err).toContain("due<soon");
+    expect(parseQuery("(".repeat(500))).toMatchObject({ expr: null, err: "A search can be at most 200 characters and 10 words" });
   });
   test("sprint: and pi: match part of the name; adv marks a query with operators or comparisons", () => {
     expect([m('sprint:"sprint 4"'), m("pi:3")]).toEqual([true, false]);

@@ -120,7 +120,7 @@ The search box and every view's *Filter* share one query language.
   `owner:jo`, `label:backend`, `sprint:"Sprint 4"`, `pi:"PI 2"`,
   `release:R2`, `plan:"Data platform"` (search only), `late`, `at-risk`.
 - **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`,
-  `start>=2027-01-01`, `done<=2027-02-01`, `sp>=5`, and `due:none` for items
+  `start>=2027-01-01` (*Start by*), `done<=2027-02-01`, `sp>=5`, and `due:none` for items
   without one.
 - **AND, OR, NOT** (in capitals) and **parentheses**: `label:backend AND
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined

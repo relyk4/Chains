@@ -4,7 +4,7 @@
 // states, so `exclude` leaves it out. late and at-risk need computed dates, so with either, no other plan's item
 // matches.
 import type { Database } from "bun:sqlite";
-import { isEmpty, itemOnly, matches, parseQuery, snippet, tooLong, TOO_LONG, type Fields } from "../shared/search";
+import { isEmpty, itemOnly, matches, MAX_Q, parseQuery, snippet, tooLong, TOO_LONG, type Fields } from "../shared/search";
 import { canSee, type Person } from "./access";
 import { isDict, loads, toInt, type Dict } from "./compat";
 import { BY_NAME, display } from "./people";
@@ -63,7 +63,9 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
 
 export function routeSearch(method: string, p: string[], q: Map<string, string>, con: Database, me: Person | null): Reply | null {
   if (!(p.length === 1 && p[0] === "search" && method === "GET")) return null;
-  const raw = q.get("q") ?? "", query = parseQuery(raw), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
+  const raw = q.get("q") ?? "";
+  if (raw.length > MAX_Q) return err(400, TOO_LONG);
+  const query = parseQuery(raw), limit = Math.max(1, Math.min(toInt(q.get("limit") ?? 50), 500)), skip = q.get("exclude") ?? "";
   if (tooLong(raw, query)) return err(400, TOO_LONG);
   const out = { plans: [] as Dict[], items: [] as Dict[], items_total: 0, people: [] as Dict[] };
   if (isEmpty(query)) return [out, 200];

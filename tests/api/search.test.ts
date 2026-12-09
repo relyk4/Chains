@@ -38,6 +38,9 @@ describe("SearchTest", () => {
     expect(await ids('plan:web (owner:jo OR label:backend) AND NOT status:blocked')).toEqual(["Web shop/t2"]);
     expect(await ids("plan:data due<2030-01-01")).toEqual(["Data platform/t1"]);
     expect((await q(MO, "owner:jo OR data")).plans).toEqual([]);
+    // A long run of brackets is refused or read, never a 500.
+    expect((await call(MO, "GET", "/api/search?q=" + encodeURIComponent("(".repeat(5000))))[0]).toBe(400);
+    expect((await call(MO, "GET", "/api/search?q=" + encodeURIComponent("(".repeat(200))))[0]).toBe(200);
     // late and at-risk need computed dates, which only the open plan has
     expect(await ids("late")).toEqual([]);
   });

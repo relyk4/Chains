@@ -11,6 +11,9 @@ export type FilterKey = (typeof FILTER_KEYS)[number];
 export const CMP_KEYS = ["due", "start", "done", "sp"] as const;
 export type CmpKey = (typeof CMP_KEYS)[number];
 export type Op = "<" | "<=" | ">" | ">=" | "=";
+/** The longest search, in characters and in terms (words, filters and comparisons); the server refuses longer ones and the page says so. */
+export const MAX_Q = 200;
+const MAX_WORDS = 10;
 export type Node =
   | { t: "and" | "or"; a: Node[] } | { t: "not"; a: Node } | { t: "w"; w: string } | { t: "f"; k: FilterKey; v: string }
   | { t: "cmp"; k: CmpKey; op: Op; v: string } | { t: "late" } | { t: "risk" };
@@ -88,6 +91,8 @@ function parse(ts: Tok[]): Node | null {
 
 /** Reads a query. An unknown key is a word; a date or SP comparison that isn't one is left out and named in err. */
 export function parseQuery(s: string): Query {
+  // A query past the limit isn't read at all (tooLong() says so), so a long one costs nothing.
+  if (s.length > MAX_Q) return { words: [], f: {}, late: false, risk: false, expr: null, adv: false, err: TOO_LONG };
   const bad: string[] = [], expr = parse(lex(s, bad));
   const q: Query = { words: [], f: {}, late: false, risk: false, expr, adv: false, err: bad.length ? `Not understood: ${bad.join(", ")}. Dates are YYYY-MM-DD; sp takes a number.` : "" };
   const walk = (n: Node, neg: boolean) => {
@@ -103,8 +108,8 @@ export function parseQuery(s: string): Query {
 
 /** The terms in a query, for its length limit. */
 const terms = (n: Node | null): number => !n ? 0 : n.t === "and" || n.t === "or" ? n.a.reduce((s, x) => s + terms(x), 0) : n.t === "not" ? terms(n.a) : 1;
-/** The longest search, in characters and in terms (words, filters and comparisons); the server refuses longer ones and the page says so. */
-const MAX_Q = 200, MAX_WORDS = 10;
+/** Whether a query has a word anywhere (under NOT too): only then are notes worth reading. */
+export const hasWords = (n: Node | null): boolean => !!n && (n.t === "w" || (n.t === "and" || n.t === "or" ? n.a.some(hasWords) : n.t === "not" && hasWords(n.a)));
 export const tooLong = (raw: string, q: Query) => raw.length > MAX_Q || terms(q.expr) > MAX_WORDS;
 export const TOO_LONG = `A search can be at most ${MAX_Q} characters and ${MAX_WORDS} words`;
 
