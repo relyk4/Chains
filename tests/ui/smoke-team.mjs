@@ -109,8 +109,8 @@ try {
 
   // the Calendar button (#103)
   const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
-  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.findIndex(k => k.contains($('#acct-btn'))),
-    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329), directly above your name');
+  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.indexOf($('#su-btn')) && kids.indexOf(cal) + 5 === kids.findIndex(k => k.contains($('#acct-btn'))),
+    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329) and Standup (#386), directly above your name');
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -1008,6 +1008,10 @@ try {
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();
     await until(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board');
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
+    // Standup (#386): Mo checks in from the sidebar; Sam, on the same team, sees it.
+    P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
+    P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
+    ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
     P.close(); Q.close()}
 
   // per-plan access (#375): a viewer gets the plan read-only; someone not granted it doesn't see it
