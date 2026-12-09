@@ -12,8 +12,9 @@ export interface Story { id: string; title: string; key: string; desc: string; s
 /** A seat at the table. card: only your own before the reveal, everyone's after. */
 export interface Seat { id: number; name: string; watching: boolean; voted: boolean; me: boolean; card?: string }
 /** Session options (decision 96): timer in seconds (0 off), auto_point off, same (unanimous) or near (one card apart). */
-/** size_points (#402): T-shirt sizes count as story points. */
-export interface Options { timer: number; auto_reveal: boolean; deck: string; auto_point: 'off' | 'same' | 'near'; size_points: boolean }
+/** size_points (#402): T-shirt sizes count as story points. reveal_at (#404): Unix seconds the open round reveals at,
+ * null for a live round. */
+export interface Options { timer: number; auto_reveal: boolean; deck: string; auto_point: 'off' | 'same' | 'near'; size_points: boolean; reveal_at: number | null }
 /** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
  * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored; deck_sp: each
  * card's story points, null for one that carries none. */
@@ -24,7 +25,7 @@ export interface Session {
 /** An ended session in the archive (decision 98): created and ended are Unix seconds; points sums the agreed ones. */
 export interface ArchivedSummary { id: string; name: string; created: number; ended: number; stories: number; done: number; points: number }
 export interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
-interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number }[]; archived: ArchivedSummary[] }
+interface Live { live: number; sessions: { id: string; name: string; here: number; stories: number; done: number; reveal_at: number | null }[]; archived: ArchivedSummary[] }
 /** A story to add: typed, a Jira key, or a task from a plan (with its number and step to show). */
 export type NewStory = { title: string; desc?: string } | { key: string } | { plan: string; item: string; code: string; step: string };
 
@@ -81,7 +82,7 @@ async function act(path: string, body?: unknown, method = 'POST'): Promise<boole
 }
 
 export function showPoker() {
-  setView({ poker: true, calendar: false, retro: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ poker: true, calendar: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
   void poll();
 }
 export async function joinSession(id: string) {

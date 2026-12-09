@@ -53,6 +53,8 @@ A plan has six views of the same data. Switch between them at the top.
 - **Backlog**: the unfinished tasks as one ranked list, a section per upcoming
   sprint plus *Unplanned*; drag to rank and plan, edit points, owner and sprint in
   the row.
+- **Metrics**: cumulative flow, cycle and lead time, and throughput per week,
+  worked out from the plan's history.
 
 When your team signs in (see [Signing in and teams](#signing-in-and-teams)),
 these appear too:
@@ -70,6 +72,8 @@ these appear too:
   straight onto the plan's tasks.
 - **Retrospectives**: a live board per team and sprint; actions become plan
   tasks, and finished retros are kept.
+- **Standup**: a daily check-in per person (yesterday, today, blockers, mood)
+  seen by the team; blockers can become issues on a plan.
 
 Every change is saved on its own. *History* lists every version and who
 changed what; any version can be brought back. *Import* reads Excel, CSV and

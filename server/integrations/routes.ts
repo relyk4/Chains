@@ -1,5 +1,6 @@
 // Integration endpoints: settings (admin token), test, and a plan's sync and push. Provider calls run between
 // transactions, so other requests carry on while a tracker answers.
+import { FOLLOWED_KEYS, xrefOf } from "../../shared/xref";
 import type { Database } from "bun:sqlite";
 import { CFG } from "../config";
 import { secretToken, setSecretToken, tx } from "../db";
@@ -182,7 +183,8 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
     if (!old) throw new BadValue(`${keyOf(it) || "That item"} is not an issue this plan's last sync returned`);
     if (!prov.key_ok(cfg, old.key as string)) throw new BadValue(`${str(old.key)} is outside the projects an admin allows now`);
     const ch: Dict = {};
-    for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k)) ch[k] = v;
+    // A following external's status and dates are another plan's (#380): never pushed from here.
+    for (const [k, v] of Object.entries(chIn)) if (["status", "assignee", "due", "blocks"].includes(k) && !(xrefOf(it) && FOLLOWED_KEYS.includes(k))) ch[k] = v;
     ch.key = old.key;
     for (const k of ["status", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
     if (Object.hasOwn(chIn, "custom")) {

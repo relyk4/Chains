@@ -30,7 +30,9 @@ import { ItemRaid } from './raidparts';
 import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
+import { XrefFacts, XrefPicker } from './Xref';
 import { useCommentCount } from '../state/comments';
+import { ItemFiles } from './ItemFiles';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
@@ -216,6 +218,7 @@ function TkSay({ S, it }: { S: Plan; it: Item }) {
 // ------------------------------------------------------------------ item editor
 /** Sets a status on an item in a plan edit, stamping the started and done dates (handlers.js). */
 export function stampStatus(it: Item, v: string) {
+  if (it.xref) return;
   const td = today(); it.status = v; if (v === 'done') it.blocker = '';
   if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
   if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
@@ -281,14 +284,15 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
   const side: ReactNode[] = [];
     const ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
     const body = <>
-      <div className="two">{status('Status', XS)}{due('Expected date')}</div>
+      {it.xref ? <XrefFacts it={it} /> : <div className="two">{status('Status', XS)}{due('Expected date')}</div>}
       <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
         f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
         ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
       <div className="two"><label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Platform team" /></label>{owner}</div>
       <DepBlock C={C} it={it} title="Needs from us first" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{date('doneOn', 'Delivered on')}</div></EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
+    side.push(<EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>);
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
 }
@@ -351,6 +355,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
@@ -363,5 +368,10 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
 function Comments({ id }: { id: string }) {
   const pid = useStore(s => (s.signin !== null ? s.cur?.id : null)), n = useCommentCount(id);
   return pid ? <EdBox k="comments" title="Comments" n={n}><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
+}
+/** Files (#417): on the server, so only for a plan stored there. */
+function Files({ id }: { id: string }) {
+  const pid = useStore(s => s.cur?.id);
+  return pid ? <EdBox k="files" title="Files"><ItemFiles key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
 }
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }

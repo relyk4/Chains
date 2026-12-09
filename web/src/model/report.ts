@@ -8,6 +8,7 @@ import { linksText } from './textLinks';
 import { flagT, lateHeld, planCalc } from './compute';
 import { comparePlans, stepTxt, type ItemDiff } from './compare';
 import type { Computed, Item, ItemType, Plan } from './types';
+import type { Burn } from './burndown';
 
 export type Rag = 'red' | 'amber' | 'green';
 export const RAGS: Record<Rag, string> = { red: 'Red', amber: 'Amber', green: 'Green' };
@@ -32,6 +33,8 @@ export interface ReportData {
   raid?: { open: number; added: number; overdue: number; rows: ReportRow[] };
   /** Present while the Decision log is on: decisions decided since. */
   decisions?: ReportRow[];
+  /** Present when the report includes the sprint burndown (#378), as it was when made. */
+  burn?: Burn;
 }
 
 const leaf = (n: Item) => n.type === 'task' || n.type === 'ms' || n.type === 'ext';
