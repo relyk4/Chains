@@ -4,9 +4,8 @@
 // sprint are edited in the row; a new task is added at the top. Each sprint's SP total is held to the team's
 // available SP from Capacity. The row checkboxes pick tasks for the bulk bar (Bulk.tsx).
 import { useMemo, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { backlogPlace, backlogSections, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
+import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
 import { newItem } from '../model/addAt';
-import { okSp } from '../model/core';
 import type { Computed, Item } from '../model/types';
 import { addHome } from '../state/actions';
 import { cell } from '../state/cell';
@@ -18,7 +17,7 @@ import { Checkbox, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { mselToggle } from './Bulk';
-import { OwnerF } from './ItemEditor';
+import { OwnerF, setSp } from './ItemEditor';
 import { openItem } from './QuickEdit';
 
 /** Where a dragged row would land: its section and the row it goes before (null: the section's end). */
@@ -27,6 +26,7 @@ const drop = cell<{ id: string; to: string; before: string | null } | null>(null
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it. */
 export function bkMove(id: string, to: string, before: string | null) {
   const C = store.get().plan.C, list = backlogTasks(C);
+  if (backlogSame(list, id, to, before)) return;
   mutate((S, C) => backlogPlace(S, C, list, id, to, before));
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus());
 }
@@ -59,7 +59,8 @@ function QuickAdd({ C }: { C: Computed }) {
     const it = newItem('task'); it.name = n.slice(0, 500); it.parent = home.id;
     mutate(S => { S.items.push(it); S.prio = [it.id, ...S.prio] });
     setName('');
-    toast(`${n} added to ${home.name || 'Untitled'}, at the top of the backlog`);
+    const fs = store.get().plan.C.fs;
+    toast(fs && !fs.has(it.id) ? `${n} added to ${home.name || 'Untitled'}, but the filter hides it. Clear the filter to see it.` : `${n} added to ${home.name || 'Untitled'}, at the top of the backlog`);
   };
   return <form className="bk-add" onSubmit={add}>
     <Tip tip={home ? `Adds a task to ${C.lbl[home.id]} ${home.name || 'Untitled'}, ranked first` : 'Add a feature first'}>
@@ -119,24 +120,17 @@ function Row({ t, C, cal, secs, edit, picked, lifted, mark }: RowP) {
       <button type="button" className="bk-name" onClick={e => openItem(t.id, { el: e.currentTarget })} onKeyDown={key}>
         <span className="bk-key">{C.lbl[t.id]}</span>{t.name || 'Untitled'}
       </button>
-      <NumberField className="bk-sp" aria-label={`Story points of ${label}`} value={t.sp === undefined ? '' : String(t.sp)} min={0} step={0.5} disabled={!edit} placeholder="SP" onCommit={v => setSp(t.id, v)} />
+      <NumberField className="bk-sp" aria-label={`Story points of ${label}`} value={t.sp === undefined ? '' : String(t.sp)} min={0} step={0.5} disabled={!edit} placeholder="SP" onCommit={v => { setSp(t.id, v) }} />
       <OwnerF it={t} id={'bk-ow-' + t.id} className="bk-ow" aria-label={`Owner of ${label}`} placeholder="Owner" disabled={!edit} />
       <SprintF t={t} cal={cal} label={label} edit={edit} />
     </li>
   </>;
 }
 
-function setSp(id: string, v: string) {
-  const n = v.trim() === '' ? undefined : Number(v);
-  if (n !== undefined && !okSp(n)) { toast('Story points go from 0 to 999, in halves.'); return }
-  if (store.get().plan.C.map[id]?.sp === n) return;
-  mutate((_, C) => { const o = C.map[id]; if (!o) return; if (n === undefined) delete o.sp; else o.sp = n });
-}
-
 /** The row's sprint: a pick from the team's Calendar, or free text kept when it is left. */
 function SprintF({ t, cal, label, edit }: { t: Item; cal: CalNames | null; label: string; edit: boolean }) {
   const names = psNames(cal, 'sprint'), v = t.sprint || '';
-  const set = (x: string) => { const s = x.trim().slice(0, 120); if (s !== v) bkMove(t.id, s, null) };
+  const set = (x: string) => { const s = x.trim().slice(0, 120); if (s !== v) mutate((_, C) => { const o = C.map[t.id]; if (!o) return; if (s) o.sprint = s; else delete o.sprint }) };
   return names
     ? <Select className="bk-spr" aria-label={`Sprint of ${label}`} value={v} disabled={!edit} options={psOpts(names, v, cal?.titles)} onChange={set} />
     : <input key={v} className="bk-spr" aria-label={`Sprint of ${label}`} defaultValue={v} maxLength={120} placeholder="Sprint" disabled={!edit}

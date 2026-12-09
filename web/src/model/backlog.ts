@@ -31,18 +31,33 @@ export function backlogSections(tasks: readonly Item[], cal: BkCal | null): BkSe
   return [...out.values(), none];
 }
 
-/** Puts task id in sprint `to` (UNPLANNED: none) just before task `before` of that section, or at its end when null,
- * as the list shows it (`list`: backlogTasks before the move). The tasks above it in the section are ranked too, if
- * they weren't, so it lands where it was dropped. Edits S in place; call inside mutate(). */
+/** Whether putting task id in section `to` before task `before` (null: its end) would leave the list as it is. */
+export function backlogSame(list: readonly Item[], id: string, to: string, before: string | null): boolean {
+  const t = list.find(x => x.id === id);
+  if (!t || (t.sprint || UNPLANNED) !== to) return false;
+  const sec = list.filter(x => (x.sprint || UNPLANNED) === to).map(x => x.id), i = sec.indexOf(id);
+  return before === null ? i === sec.length - 1 : sec[i + 1] === before;
+}
+
+/** Puts task id in sprint `to` (UNPLANNED: none) just before task `before` of that section, as the list shows it
+ * (`list`: backlogTasks before the move); the tasks above it in the section are ranked too, if they weren't, so it
+ * lands where it was dropped. At the section's end (before null) only it is ranked, after the section's last ranked
+ * task. Edits S in place; call inside mutate(). */
 export function backlogPlace(S: Plan, C: Computed, list: readonly Item[], id: string, to: string, before: string | null) {
   const t = S.items.find(i => i.id === id);
   if (!t || t.type !== 'task') return;
   if (to) t.sprint = to; else delete t.sprint;
   const sec = list.filter(x => x.id !== id && (x.sprint || UNPLANNED) === to).map(x => x.id);
-  let k = before === null ? sec.length : sec.indexOf(before);
-  if (k < 0) k = sec.length;
+  const p0 = S.prio.filter(x => x !== id && C.rank[x]);
+  if (before === null || !sec.includes(before)) {
+    const last = sec.findLast(x => C.rank[x]);
+    p0.splice(last === undefined ? p0.length : p0.indexOf(last) + 1, 0, id);
+    S.prio = p0;
+    return;
+  }
+  const k = sec.indexOf(before);
   const head = [...sec.slice(0, k), id], inHead = new Set(head);
-  const p = S.prio.filter(x => x !== id && C.rank[x]);
+  const p = p0;
   // Where the moved run goes: where its first ranked task was, else before the next ranked task of the section, else last.
   const anchor = head.find(x => x !== id && C.rank[x]) ?? (sec[k] !== undefined && C.rank[sec[k]!] ? sec[k] : undefined);
   const at = anchor === undefined ? p.length : p.indexOf(anchor);

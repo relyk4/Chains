@@ -1,6 +1,6 @@
 // The Backlog view (#377): which tasks it lists, its sections, and where a move puts a task (model/backlog.ts).
 import { describe, expect, test } from 'bun:test';
-import { backlogPlace, backlogSections, backlogTasks, UNPLANNED } from '../src/model/backlog';
+import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED } from '../src/model/backlog';
 import { recalc } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import type { Plan, ViewCtx } from '../src/model/types';
@@ -42,7 +42,20 @@ describe('backlogPlace', () => {
     expect(S.prio).toEqual(['c', 'b', 'a']);
     const T = place('e', UNPLANNED, null);
     expect(T.items.find(i => i.id === 'e')!.sprint).toBeUndefined();
-    expect(T.prio).toEqual(['c', 'a', 'b', 'e']);
+    expect(T.prio).toEqual(['c', 'a', 'e']);
+  });
+  test('to a section\'s end: only the moved task is ranked, after the section\'s last ranked one', () => {
+    const S = place('e', 'S1', null);
+    expect(S.items.find(i => i.id === 'e')!.sprint).toBe('S1');
+    expect(S.prio).toEqual(['c', 'a', 'e']);
+    expect(place('b', 'Old', null).prio).toEqual(['c', 'a', 'b']);
+  });
+  test('a drop where it already is changes nothing', () => {
+    const list = backlogTasks(C(plan()));
+    expect(backlogSame(list, 'c', 'S1', 'a')).toBe(true);
+    expect(backlogSame(list, 'a', 'S1', null)).toBe(true);
+    expect(backlogSame(list, 'a', 'S1', 'c')).toBe(false);
+    expect(backlogSame(list, 'b', 'S1', null)).toBe(false);
   });
   test('to the top of a section with no ranked tasks: ranked last of all', () => {
     expect(place('a', UNPLANNED, 'b').prio).toEqual(['c', 'a']);
