@@ -29,6 +29,25 @@ Jira. The [README](../README.md) has the short tour.
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
+  every 2 weeks, every month or every sprint. When the task is marked done
+  (anywhere: editor, Grid, Board, right-click or several at once), a copy is
+  added right after it, not started, with its start-by and due dates moved on
+  one period and, for *every sprint*, the next sprint on the team's Calendar
+  (or the same name with its number one up). Dates move on from the task's own
+  dates, not from the day it was done, so a task finished late can give a copy
+  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
+  February and back to the 31st in March). The copy depends on the same items
+  as the original; items that depended on the original still do. Only marking
+  it done in this page makes a copy: one already done in a loaded, imported or
+  restored plan, or done by another tab or a sync, doesn't. The copy carries
+  the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
+- **Time tracking**: a task's editor has a *Time* section for its original
+  estimate, the hours logged and the hours remaining. Left blank, remaining is
+  the estimate less what's logged; a done task has none left. The Grid has
+  *Estimate*, *Logged* and *Remaining* columns (typed into for tasks; features
+  and objectives show their tasks' totals), and a feature's and a release's
+  editor sum their tasks' time.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
   a thread with the newest at the end. Type `#` to link an item, as in Notes.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
