@@ -84,7 +84,7 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
  * first linked past the cap gets none until another is dropped by every plan. */
 export function intLinks(con: Database): Map<string, string[]> {
   const out = new Map<string, Set<string>>();
-  for (const r of con.query("SELECT data FROM plans WHERE archived=0").all() as { data: string }[]) {
+  for (const r of con.query("SELECT data FROM plans WHERE archived=0 AND scenario_of IS NULL").all() as { data: string }[]) {
     let s: unknown;
     try {
       const d = loads(r.data);

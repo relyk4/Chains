@@ -7,15 +7,15 @@ import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput, type FlowCounts, type FlowTask } from '../model/flow';
-import { niceStep } from '../model/velocity';
 import { usePlanHistory } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
+import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 
-const H = 200, LEFT = 36, BOTTOM = 28, TOP = 16, RIGHT = 12, W = 720;
+const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';
 const WEEKS = [4, 12, 26] as const;
 const PCTS = [50, 85, 95] as const;
@@ -85,24 +85,10 @@ function Card({ id, title, note, tools, children }: { id: string; title: string;
   </section>;
 }
 
-/** Gridlines and the scale for 0 to `max`; returns the top and the y of a value. */
-function scale(max: number) {
-  const step = niceStep(Math.max(1, max)), top = Math.ceil(Math.max(1, max) / step) * step, ticks: number[] = [];
-  for (let t = 0; t <= top; t += step) ticks.push(t);
-  return { ticks, y: (v: number) => TOP + (H - TOP - BOTTOM) * (1 - v / top) };
-}
-
-function Axis({ w, ticks, y, labels }: { w: number; ticks: number[]; y: (v: number) => number; labels: { x: number; t: string; end?: boolean }[] }) {
-  return <>
-    {ticks.map(t => <g key={t}><line className="vel-grid" x1={LEFT} x2={w - RIGHT} y1={y(t)} y2={y(t)} /><text className="vel-ax" x={LEFT - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text></g>)}
-    {labels.map(l => <text key={l.t} className="vel-ax" x={l.x} y={H - 8} textAnchor={l.end ? 'end' : 'middle'}>{l.t}</text>)}
-  </>;
-}
-
 /** Day labels every so often, so each has room. */
 function dayLabels(days: readonly string[], x: (i: number) => number, w: number) {
   const every = Math.max(1, Math.ceil(64 / ((w - LEFT - RIGHT) / Math.max(1, days.length))));
-  return days.flatMap((d, i) => (days.length - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), end: i === days.length - 1 }] : []);
+  return days.flatMap((d, i) => (days.length - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), anchor: i === days.length - 1 ? 'end' as const : undefined }] : []);
 }
 
 const ORDER: BCat[] = ['done', 'blocked', 'doing', 'todo'];
@@ -138,7 +124,7 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
   return <figure className="vel-fig" ref={fig}>
     <p className="vel-sum" id="met-ct-sum">{ps.map(p => `${p.p}% within ${p.v} days`).join(' · ') + ` (${pts.length} ${pts.length === 1 ? 'task' : 'tasks'})`}</p>
     <svg className="vel-svg" id="met-ct-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`${time === 'cycle' ? 'Cycle' : 'Lead'} time in days per finished task`}>
-      <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start) }, { x: w - RIGHT, t: monDay(end), end: true }]} />
+      <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start) }, { x: w - RIGHT, t: monDay(end), anchor: 'end' }]} />
       {lines.map(([v, l]) => <g key={v}><line className="met-pct" x1={LEFT} x2={w - RIGHT} y1={y(v)} y2={y(v)} /><text className="vel-ax" x={w - RIGHT} y={y(v) - 3} textAnchor="end">{l}</text></g>)}
       {pts.map(p => <circle key={p.t.id} className="met-dot" cx={x(p.t.done)} cy={y(p.d)} r="4" data-id={p.t.id}><title>{`${p.t.name}: ${p.d} days, done ${monDay(localDay(p.t.done))}`}</title></circle>)}
     </svg>

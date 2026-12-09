@@ -30,6 +30,8 @@
 .relp>.pg{margin-top:var(--s4)}
 .relp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--w-pop),1fr));gap:0 var(--s6)}
 .relp-tw{overflow-x:auto}
+.dlg.sched-dlg{width:min(720px,100%)}
+.sched-tw{max-height:50vh;overflow:auto;margin-bottom:var(--s3)}
 .relp-t{width:100%;border-collapse:collapse;font-size:var(--t-md)}
 .relp-t th{text-align:left;font-size:var(--t-sm);color:var(--mute);font-weight:var(--w-medium);padding:var(--s2) var(--s3);border-bottom:1px solid var(--hair);white-space:nowrap}
 .relp-t td{padding:0 var(--s3);height:var(--ctl);border-bottom:1px solid var(--line);white-space:nowrap}

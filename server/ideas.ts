@@ -129,7 +129,7 @@ function promote(con: Database, me: Person, user: string, r: Row, d: Data, b: Di
   const item = "idea-" + newId(), notes = `From the idea "${r.title}" (Ideas), asked by ${d.asked_by || d.by_name}.${d.description ? "\n\n" + d.description : ""}`;
   items.push({ id: item, type, parent: parent.id, name: head(r.title, 200), notes: head(notes, 10000), deps: [], ...(type === "task" ? { status: "todo" } : {}) });
   data.items = items;
-  savePlan(con, pid, data, head(`${user} via Ideas`, 200), `Ideas: ${r.title}`);
+  savePlan(con, pid, data, head(`${user} via Ideas`, 200), `Ideas: ${r.title}`, false, me);
   d.promoted = { plan: pid, plan_name: p.name, item, type };
   if (r.status !== "planned") r.status = "planned";
   store(con, r, d, t);
