@@ -2,7 +2,8 @@
 // sprint, done and not done at its end, and those added after it started or removed, from versions
 // (model/sprintReport.ts). Complete sprint moves the unfinished ones to a later sprint or out of any, as one Undo step.
 import { useEffect, useMemo, useState } from 'react';
-import { localStart } from '../model/burndown';
+import { inSprint, localStart } from '../model/burndown';
+import { planCalc } from '../model/compute';
 import { pl } from '../model/core';
 import { completeSprint, sprintReport, type SprintRow } from '../model/sprintReport';
 import type { Plan } from '../model/types';
@@ -20,8 +21,8 @@ const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
 
 /** The report of `sprint` (started by `today`); later: the team's sprints after it, for Complete sprint. */
 export function SprintReportView({ sprint, later, today }: { sprint: Sprint; later: Sprint[]; today: string }) {
-  const plan = useStore(s => s.cur?.id), rev = useStore(s => s.cur?.rev), { S, C } = usePlan(), edit = useCanEdit();
-  const ended = sprint.end < today, at = `${plan ?? ''}:${sprint.id}:`, key = at + (ended ? '' : String(rev ?? 0));
+  const plan = useStore(s => s.cur?.id), { S, C } = usePlan(), edit = useCanEdit();
+  const ended = sprint.end < today, at = `${plan ?? ''}:${sprint.id}:`, key = at + (ended ? 'ended' : 'running');
   const [got, setGot] = useState<{ key: string; B: Plan | null; E: Plan | null } | null>(null), [done, setDone] = useState(false);
   useEffect(() => {
     if (!plan) return;
@@ -32,9 +33,12 @@ export function SprintReportView({ sprint, later, today }: { sprint: Sprint; lat
     return () => { live = false };
   }, [plan, key, ended, sprint.start, sprint.end]);
   const fresh = got?.key.startsWith(at) ? got : null;
-  const r = useMemo(() => (fresh ? sprintReport(sprint.name, fresh.B, fresh.E ?? S, undefined, fresh.E ? undefined : C) : null), [fresh, sprint.name, S, C]);
+  // The versions don't change, so neither do their computed plans: only the plan now recomputes as it's edited.
+  const fB = fresh?.B ?? null, fE = fresh?.E ?? null;
+  const calcs = useMemo(() => ({ B: fB && planCalc(fB), E: fE && planCalc(fE) }), [fB, fE]);
+  const r = useMemo(() => (fresh ? sprintReport(sprint.name, fresh.B, fresh.E ?? S, calcs.B ?? undefined, calcs.E ?? C) : null), [fresh, calcs, sprint.name, S, C]);
   // What Complete sprint moves is what's unfinished in the plan now, whatever the report's end version says.
-  const open = S.items.filter(n => n.sprint === sprint.name && (n.type === 'task' || n.type === 'ms') && !C.done(n.id)).length;
+  const open = S.items.filter(n => inSprint(n, sprint.name) && !C.done(n.id)).length;
   if (!plan) return null;
   return <section className="vel sprep" aria-labelledby="sprep-h">
     <div className="vel-hd">
