@@ -18,10 +18,11 @@ import { needLevel, needPlan } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
+import { FIB } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
 export const DECKS = {
-  fib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "21"],
+  fib: FIB,
   modfib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100"],
   pow2: ["0", "1", "2", "4", "8", "16", "32"],
   tshirt: ["XS", "S", "M", "L", "XL", "XXL"],
@@ -187,13 +188,15 @@ function setCurrent(s: Session, id: string | null, t: number) {
  * deckSp; numbers by default. */
 export function consensus(cards: string[], deck: readonly string[], rule: AutoPoint, sp: readonly (number | null)[] = deck.map(Number)): number | null {
   if (rule === "off" || cards.includes("?")) return null;
-  const nums = cards.filter(c => deck.includes(c));
-  if (nums.length < 2) return null;
-  const at = nums.map(c => deck.indexOf(c)), lo = Math.min(...at), hi = Math.max(...at);
-  if (lo === hi) return sp[lo] ?? null;
+  const vals = cards.filter(c => deck.includes(c)).map(c => sp[deck.indexOf(c)] ?? null);
+  if (vals.length < 2 || vals.some(v => v === null)) return null;
+  // Side by side means next to each other in points, whatever order the deck lists its cards in (#403).
+  const order = [...new Set(sp.filter((v): v is number => v !== null))].sort((a, b) => a - b);
+  const at = vals.map(v => order.indexOf(v!)), lo = Math.min(...at), hi = Math.max(...at);
+  if (lo === hi) return order[lo]!;
   if (rule !== "near" || hi - lo > 1) return null;
   const nLo = at.filter(i => i === lo).length;
-  return sp[nLo > nums.length - nLo ? lo : hi] ?? null;
+  return order[nLo > vals.length - nLo ? lo : hi]!;
 }
 
 /** Turn the cards over; with auto-point on and consensus, save the agreed value (a story whose plan is gone falls back
