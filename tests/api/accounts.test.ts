@@ -111,8 +111,9 @@ describe("AccountsTest", () => {
     expect((await call(srv.port, "POST", "/api/auth/login", { login: "nobody", password: "whatever1" }))[0]).toBe(401);
   });
 
-  test("per-plan access works for password sign-ins: a restricted plan is hidden from others", async () => {
-    await call(srv.port, "POST", "/api/people", { login: "cy@agency.mil", password: "temporary3" }, admin);
+  test("per-plan access works for password sign-ins: a restricted plan is hidden from others, a PM too", async () => {
+    // An admin picks the role as they add someone.
+    expect((await call(srv.port, "POST", "/api/people", { login: "cy@agency.mil", password: "temporary3", role: "pm" }, admin))[1].role).toBe("pm");
     const [, , cy] = await call(srv.port, "POST", "/api/auth/login", { login: "cy@agency.mil", password: "temporary3" });
     await call(srv.port, "POST", "/api/auth/password", { current: "", password: "cys own pass" }, cy);
     const [, pl] = await call(srv.port, "POST", "/api/plans", { name: "Secret", data: {} }, admin);
