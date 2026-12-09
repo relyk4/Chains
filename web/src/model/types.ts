@@ -1,5 +1,6 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { Xref } from '../../../shared/xref';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -39,6 +40,8 @@ export interface Item {
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
   synced?: { notes?: string; custom?: Record<string, string> };
+  /** Externals only (#380): the item in another plan this one follows; its date and status come from there. */
+  xref?: Xref;
 }
 
 export type RelStatus = 'planned' | 'active' | 'released';

@@ -237,6 +237,32 @@ describe("ServerTest", () => {
       expect(ex.plans.map((x: Json) => x.id)).toContain(c.id);
     },
 
+    async test_an_external_follows_an_item_in_another_plan() {
+      const target = await newPlan("Their plan");
+      const td = { ...plan(), title: "Their plan" }; td.items[2].due = "2030-05-01";
+      await call("PUT", "/api/plans/" + target.id, { data: td, base_rev: target.rev });
+      const ext = (id: string, xref: Json) => ({ id, type: "ext", parent: null, name: id, status: "atrisk", due: "2029-01-01", doneOn: "2029-01-02", deps: [], xref });
+      const [, f] = await call("POST", "/api/plans", { name: "Follower", data: { ...plan(), items: [...plan().items,
+        ext("x1", { plan: target.id, item: "t1" }), ext("x2", { plan: target.id, item: "gone" }), ext("x3", { plan: "nope", item: "t1" }), ext("x4", { plan: target.id })] } });
+      let [, r] = await call("GET", "/api/plans/" + f.id);
+      expect(r.xrefs).toEqual({ x1: { state: "ok", plan_name: "Their plan", name: "Task" }, x2: { state: "missing" }, x3: { state: "missing" } });
+      const at = (id: string) => r.data.items.find((i: Json) => i.id === id);
+      expect([at("x1").status, at("x1").due, at("x1").doneOn]).toEqual(["pending", "2030-05-01", ""]);
+      expect([at("x2").status, at("x2").due]).toEqual(["pending", ""]);
+      // a malformed link is an old-style external: its own values stay
+      expect([at("x4").status, at("x4").due]).toEqual(["atrisk", "2029-01-01"]);
+      // the followed values are never stored, so a save of them is view-only and the next open reads the item again
+      const [, saved] = await call("PUT", "/api/plans/" + f.id, { data: r.data, base_rev: r.rev });
+      expect(saved.unchanged).toBe(true);
+      td.items[2].status = "done"; td.items[2].doneOn = "2030-04-28";
+      const [, t2] = await call("GET", "/api/plans/" + target.id);
+      await call("PUT", "/api/plans/" + target.id, { data: td, base_rev: t2.rev });
+      [, r] = await call("GET", "/api/plans/" + f.id);
+      expect([at("x1").status, at("x1").due, at("x1").doneOn]).toEqual(["delivered", "2030-05-01", "2030-04-28"]);
+      const [, v] = await call("GET", "/api/plans/" + target.id);
+      expect(Object.hasOwn(v, "xrefs")).toBe(false);
+    },
+
     async test_bad_json_is_400() {
       const r = await http(port, "POST", "/api/plans", { body: "{nope", headers: { "Content-Type": "application/json" } });
       expect(r.status).toBe(400);

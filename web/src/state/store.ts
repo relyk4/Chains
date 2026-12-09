@@ -10,7 +10,7 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
-import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta } from './api';
+import { ApiError, db, setDemoId, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 
@@ -58,7 +58,9 @@ export interface ViewState extends ViewCtx {
   /** The Board's sprint pick (#374): a sprint's name, ALL or NO_SPRINT (model/board.ts); null: the current sprint. */
   bdSprint: string | null;
 }
-interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean }
+interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean;
+  /** The open plan's links into other plans (#380), by external item id, as the server read them. */
+  xrefs?: Record<string, XrefInfo> }
 export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
 export interface AppState {
   /** S and C together, replaced on every commit so hooks see a new object. S itself is edited in place by mutate(). */
@@ -329,6 +331,12 @@ function setAccess(r: PlanMeta) {
   toast('This plan is now view only for you, so your unsaved changes can\'t be saved. Export it from the menu to keep them, or ask one of its managers for edit access.');
 }
 /** Save version: take the new rev only if nothing else saved in between, or the next autosave would conflict. */
+/** What the page shows of one external's link (#380) once it is linked here; null once unlinked. */
+export function setXref(id: string, x: XrefInfo | null) {
+  if (!state.cur) return;
+  const xs = { ...state.cur.xrefs }; if (x) xs[id] = x; else delete xs[id];
+  set({ cur: { ...state.cur, xrefs: xs } });
+}
 export function versionSaved(rev: number) { if (state.cur && rev === state.cur.rev + 1) set({ cur: { ...state.cur, rev } }) }
 /** A 409 waits on the conflict dialog: autosave and live sync hold. */
 export const isConflicted = () => conflicted;
@@ -342,7 +350,7 @@ export async function openPlan(id: string) {
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, xrefs: p.xrefs }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
@@ -413,7 +421,7 @@ function pullIn(p: PlanDoc) {
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
   lastSaved = theirs; hist = []; behind = false;
-  set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
+  set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
   const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));

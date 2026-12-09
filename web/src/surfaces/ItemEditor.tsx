@@ -30,6 +30,7 @@ import { ItemRaid } from './raidparts';
 import { fieldsSay, ItemFields } from './CustomFields';
 import { LinkTextArea } from './LinkText';
 import { ItemComments } from './ItemComments';
+import { XrefFacts, XrefPicker } from './Xref';
 import { useCommentCount } from '../state/comments';
 
 // ------------------------------------------------------------------ sections (decision 40)
@@ -261,14 +262,15 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
   const side: ReactNode[] = [];
     const ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
     const body = <>
-      <div className="two">{status('Status', XS)}{due('Expected date')}</div>
+      {it.xref ? <XrefFacts it={it} /> : <div className="two">{status('Status', XS)}{due('Expected date')}</div>}
       <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
         f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
         ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
       <div className="two"><label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Platform team" /></label>{owner}</div>
       <DepBlock C={C} it={it} title="Needs from us first" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{date('doneOn', 'Delivered on')}</div></EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
+    side.push(<EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>);
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
 }
