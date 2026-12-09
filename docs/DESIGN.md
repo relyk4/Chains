@@ -600,6 +600,24 @@ Colour: Decided `--ok`, Superseded and Closed `--mute`, RAID types
 blue (each with `-ink` for text, step 12 in light where step 11 is under 4.5:1, and
 `-soft`), overdue `.chip.late.bad`. A status chip is `.chip.log-st`.
 
+### Board `.kanv` (`lists.css`, #374)
+The Board view: a bar (`.kn-bar`: the sprint `Select`, the swimlanes
+`Segmented`, the task count), then one grid of four equal columns, at least
+`--kn-col-w` wide, that scrolls sideways past what fits, snapping to a column.
+Column heads (`.kn-ch`, on `--chrome`) carry the status glyph, the name, a
+`Count` (`late` past the WIP limit, with `/ n` beside it) and a quiet ⋯
+`IconButton` whose popover holds the WIP `NumberField`. Each swimlane is a muted
+bold heading with its `Count`, over a row of cells (`.kn-cell`, `--kn-cell`, a
+step off the page in both themes). A card (`.kn-card`) is a button on
+`--raised` with `--e1`, its feature's colour as a `--kn-stripe` left edge:
+the ID or key and an SP chip, the name, then the owner and flags (late chips as
+`LateFlag` draws them; a link mark, `--mute` for waiting and `--red` for held
+up; a red alert for a blocked reason). Card hints use `data-tip`, not `Tip`,
+since a board may hold thousands. Dragging lifts the card (`.lift`,
+`--z-lift`, `--e2`) and the cell it would land in takes `--accent-soft` with an
+`--accent-line` border, as a retro column does. Under 900px each cell names its
+column above its cards.
+
 ### Text with links `LinkTextArea` / `.lt` (#353)
 `LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at
 the start of a word opens the picker (`.menu.lt-pop`, a Radix popover) just

@@ -186,6 +186,47 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .hitbar-off2{display:none;color:var(--mute)}
 @media(max-width:600px){.hitbar-off{display:none}.hitbar-off2{display:inline}}
 .hitbar>.hitbar-q{flex:0 1 auto;min-width:0;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
+
+/* ======================================================================= Board (#374)
+   The bar (sprint, swimlanes), then one row of column heads and a row of cells per swimlane, on one grid of four equal
+   columns. Past what fits (under 900px, a phone) the board scrolls sideways, snapping to a column. A card is a button:
+   its feature's colour as its left edge, key and SP, the name, then owner and flags. Dragged, it follows the pointer and
+   the cell it would land in takes the accent. */
+.kanv{display:flex;flex-direction:column;gap:var(--s3)}
+.kn-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5)}
+.kn-f{display:inline-flex;align-items:center;gap:var(--s3);color:var(--mute);font-size:var(--t-sm);white-space:nowrap}
+.kn-f>span{flex:none}
+.kn-f .sel{width:auto;min-width:10em}
+.kn-n{margin-left:auto;font-size:var(--t-sm)}
+.kn-scroll{position:relative;display:flex;flex-direction:column;gap:var(--s3);overflow-x:auto;padding-bottom:var(--s2);scroll-snap-type:x proximity;scroll-padding:0 var(--s2)}
+.kn-head,.kn-row{display:grid;grid-template-columns:repeat(4,minmax(var(--kn-col-w),1fr));gap:var(--s3)}
+.kn-ch{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:0 var(--s2) 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-3);background:var(--chrome);scroll-snap-align:start}
+.kn-ch .dot{margin:0}
+.kn-ch h3{flex:1;min-width:0;margin:0;overflow:hidden;font-size:var(--t-md);text-overflow:ellipsis;white-space:nowrap}
+.kn-ch .cnt{margin-left:0}
+.kn-wip{color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.kn-wip.over{color:var(--late);font-weight:var(--w-bold)}
+.kn-wipm{display:flex;flex-direction:column;gap:var(--s2);max-width:18em;padding:var(--s3)}
+.kn-wipm .fn{margin:0}
+.kn-lane{display:flex;flex-direction:column;gap:var(--s2)}
+.kn-lh{display:flex;align-items:center;gap:var(--s2);margin:var(--s3) 0 0;font-size:var(--t-sm);font-weight:var(--w-bold);color:var(--mute)}
+.kn-lh .cnt{margin-left:0}
+.kn-cell{display:flex;flex-direction:column;gap:var(--s2);min-height:var(--ctl);margin:0;padding:var(--s2);list-style:none;border:1px solid var(--hair);border-radius:var(--r-3);background:var(--kn-cell)}
+.kn-cell>li{content-visibility:auto;contain-intrinsic-size:auto var(--kn-card-h)}
+.kn-cell.over{border-color:var(--accent-line);background:var(--accent-soft)}
+.kn-card{display:flex;flex-direction:column;align-items:stretch;gap:var(--s2);width:100%;padding:var(--s3);border:1px solid var(--hair);border-left:var(--kn-stripe) solid var(--line);border-radius:var(--r-2);background:var(--raised);box-shadow:var(--e1);color:var(--ink);font:inherit;text-align:left;cursor:grab;touch-action:pan-x pan-y;user-select:none;-webkit-touch-callout:none}
+.kn-card:hover{border-color:var(--rim)}
+.kn-card.lift{position:relative;z-index:var(--z-lift);opacity:.85;box-shadow:var(--e2);cursor:grabbing}
+.kn-top,.kn-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.kn-key{flex:1;min-width:0;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.kn-name{overflow-wrap:anywhere}
+.kn-own{display:inline-flex;align-items:center;gap:var(--s1);min-width:0;margin-right:auto;font-size:var(--t-sm)}
+.kn-own .ico{flex:none;color:var(--mute)}
+.kn-held{display:inline-flex;color:var(--red)}
+.kn-held.wait{color:var(--mute)}
+.kn-empty{margin:var(--s3) 0}
+/* Narrow: the column heads scroll away above long lanes, so each cell after the first lane names its column. */
+@media(max-width:900px){.kn-lane+.kn-lane .kn-cell::before{content:attr(data-name);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-bold)}}
 /* Item comments (#376): the editor's thread and the Grid's count. */
 .icm{display:flex;flex-direction:column;gap:var(--s3)}
 .icm-list{display:flex;flex-direction:column;max-height:var(--icm-h);overflow-y:auto;margin:0;padding:0;list-style:none}
