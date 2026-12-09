@@ -9,7 +9,7 @@ const ITEM_FIELDS: [string, string][] = [
   ["startBy", "Start by"], ["due", "Due"], ["startedOn", "Started"],
   ["doneOn", "Done"], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
-  ["color", "Color"], ["sp", "Story points"], ["pi", "PI"], ["sprint", "Sprint"], ["notes", "Notes"],
+  ["color", "Color"], ["sp", "Story points"], ["check", "Checklist"], ["est", "Estimate (hours)"], ["logged", "Logged (hours)"], ["left", "Remaining (hours)"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["notes", "Notes"],
 ];
 const REL_FIELDS: [string, string][] = [["name", "Name"], ["target", "Target"], ["status", "Status"],
   ["due", "Due"], ["gate", "Pinned gate"], ["notes", "Notes"]];
@@ -18,6 +18,7 @@ export const STATUS: Record<string, string> = {
   pending: "Not delivered", committed: "Committed", atrisk: "At risk", delivered: "Delivered",
   planned: "Planned", active: "In progress", released: "Released",
 };
+const REPEAT: Record<string, string> = { week: "Every week", "2weeks": "Every 2 weeks", month: "Every month", sprint: "Every sprint" };
 export const KIND: Record<string, string> = { obj: "objective", feat: "feature", task: "task", ms: "milestone", ext: "external" };
 
 /** dict.get on a plain lookup table: the key must be hashable, and only own string keys match. */
@@ -64,6 +65,9 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
   const show = (field: string, v: unknown): string => {
     if (field === "status") return lookup(STATUS, v, s(v));
     if (field === "parent") return truthy(v) ? (names.has(hkey(v)) ? (names.get(v) as string) : "") : "";
+    if (field === "repeat") return lookup(REPEAT, v, s(v));
+    // A checklist (#400) reads as its progress and steps, not its JSON.
+    if (field === "check") return Array.isArray(v) && v.length ? `${v.filter(x => (x as Dict | null)?.done === true).length} of ${v.length} done: ${v.map(x => str((x as Dict | null)?.t ?? "")).join(", ")}` : "";
     if (field === "rel") return v === "-" ? "None" : truthy(v) ? (rels.has(hkey(v)) ? (rels.get(v) as string) : "") : "";
     return s(v);
   };

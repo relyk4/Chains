@@ -34,7 +34,7 @@ export const objPick = cell<{ team: number | null; period: string | null }>({ te
 /** The Objectives page in the main area; at a team and period when given (the Team tab's link), else where it was. */
 export function showObjectives(at?: SetKey) {
   if (at) objPick.set(at);
-  setView({ pio: true, calendar: false, poker: false, retro: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ pio: true, calendar: false, poker: false, retro: false, tool: null, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
 }
 
 const POLL_MS = 1000;

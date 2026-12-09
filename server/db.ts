@@ -16,8 +16,10 @@ import { PIS_SCHEMA } from "./pis";
 import { loadPokerArchive, POKER_SCHEMA } from "./poker";
 import { RETRO_SCHEMA } from "./retro";
 import { REPORTS_SCHEMA } from "./reports";
+import { STANDUP_SCHEMA } from "./standup";
 import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
+import { FILES_SCHEMA } from "./attachments";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -183,8 +185,10 @@ export function initDb(): boolean {
     c.run(POKER_SCHEMA);
     c.run(RETRO_SCHEMA);
     c.run(REPORTS_SCHEMA);
+    c.run(STANDUP_SCHEMA);
     c.run(CAL_SCHEMA);
     c.run(COMMENTS_SCHEMA);
+    c.run(FILES_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");

@@ -9,13 +9,14 @@
 // open actions of the team's last finished retro.
 import type { Database } from "bun:sqlite";
 import { canSee, type Person } from "./access";
-import { now, type Dict } from "./compat";
+import { head, loads, now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
 import { cardAct, clearVotes, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
 import { needPlan } from "./planaccess";
 import { sprintById, sprintTitle } from "./sprints";
+import { PROMPT_LEN, RETRO_TEMPLATES, type RetroCol } from "../shared/retro";
 
 /** Seen in the last 20 seconds is here. */
 const HERE_S = 20;
@@ -34,7 +35,12 @@ CREATE TABLE IF NOT EXISTS retros(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, team_id INTEGER, sprint_id INTEGER, created REAL NOT NULL,
   created_by INTEGER NOT NULL, finished REAL, rev INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_retros_team ON retros(team_id, finished);
+CREATE TABLE IF NOT EXISTS retro_templates(
+  id TEXT PRIMARY KEY, team_id INTEGER, name TEXT NOT NULL, cols TEXT NOT NULL, created REAL NOT NULL, created_by INTEGER NOT NULL);
 `;
+/** Team templates (#385): most per team, and a name's length. */
+const TPL_MAX = 30, TPL_NAME = 60;
+interface TplRow { id: string; team_id: number | null; name: string; cols: string; created: number; created_by: number }
 
 /** Who is at each board, and how often that changed: part of the revision pollers see. */
 const here = new Map<string, { seats: Map<number, Seat>; key: string; moves: number }>();
@@ -156,8 +162,16 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
   if ((con.query("SELECT COUNT(*) n FROM retros WHERE created_by=? AND finished IS NULL").get(me.id) as { n: number }).n >= OPEN_MAX) {
     return err(409, `You have ${OPEN_MAX} open retros; finish one first`);
   }
+  let cols: RetroCol[] = COLS.map(([cid, n]) => ({ id: cid, name: n }));
+  if (b.template !== undefined && b.template !== "default") {
+    const builtin = RETRO_TEMPLATES.find(x => x.id === b.template);
+    const own = builtin || typeof b.template !== "string" ? null : con.query("SELECT * FROM retro_templates WHERE id=?").get(b.template) as TplRow | null;
+    if (builtin) cols = builtin.cols.map(c => ({ ...c }));
+    else if (own && sees(me, own.team_id)) cols = loads(own.cols) as RetroCol[];
+    else return err(404, "Template not found");
+  }
   const id = newId();
-  const data = { by_name: display(me), cols: COLS.map(([cid, n]) => ({ id: cid, name: n })), hidden: b.hidden !== false, revealed: false, ends: null,
+  const data = { by_name: display(me), cols, hidden: b.hidden !== false, revealed: false, ends: null,
     cards: [], carried: lastActions(con, team) };
   con.query("INSERT INTO retros(id, name, team_id, sprint_id, created, created_by, finished, rev, data) VALUES (?, ?, ?, ?, ?, ?, NULL, 1, ?)")
     .run(id, name, team, sprint, t, me.id, JSON.stringify(data));
@@ -165,6 +179,40 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
   touch(nb, me, t);
   return [view(con, nb, me, t), 201];
 }
+const tplJson = (con: Database, r: TplRow, me: Person) => ({ id: r.id, name: r.name, builtin: false, team_id: r.team_id, team: teamName(con, r.team_id),
+  columns: loads(r.cols) as RetroCol[], can_delete: r.created_by === me.id || me.role === "admin" });
+
+/** /api/retros/templates[/<id>]: the built-in templates and the team ones `me` can see (GET); DELETE removes a team one. */
+function templateAct(con: Database, method: string, id: string | undefined, me: Person): Reply {
+  if (id === undefined && method === "GET") {
+    const rows = (con.query("SELECT * FROM retro_templates ORDER BY name COLLATE NOCASE, id").all() as TplRow[]).filter(r => sees(me, r.team_id));
+    return [{ templates: [...RETRO_TEMPLATES.map(x => ({ id: x.id, name: x.name, builtin: true, columns: x.cols })), ...rows.map(r => tplJson(con, r, me))] }, 200];
+  }
+  if (id === undefined || method !== "DELETE") return err(404, "Unknown endpoint");
+  const r = con.query("SELECT * FROM retro_templates WHERE id=?").get(id) as TplRow | null;
+  if (!r || !sees(me, r.team_id)) return err(404, "Template not found");
+  if (!tplJson(con, r, me).can_delete) return err(403, "Only who saved a template or an admin can delete it");
+  con.query("DELETE FROM retro_templates WHERE id=?").run(id);
+  return [{ deleted: id }, 200];
+}
+
+/** POST /api/retros/<id>/template {name}: the facilitator saves the board's columns (names, colours, prompts) as a
+ * template for the board's team; the same name for that team replaces it. */
+function saveTemplate(con: Database, bd: Board, b: Dict, me: Person, fac: boolean, t: number): Reply {
+  if (!fac) return err(403, "Only the facilitator can do that");
+  const name = txt(b.name, TPL_NAME);
+  if (!name) return err(400, "Name the template");
+  const same = con.query("SELECT id FROM retro_templates WHERE team_id IS ? AND name=?").get(bd.team_id, name) as { id: string } | null;
+  if (!same && (con.query("SELECT COUNT(*) n FROM retro_templates WHERE team_id IS ?").get(bd.team_id) as { n: number }).n >= TPL_MAX) {
+    return err(409, `A team holds up to ${TPL_MAX} templates`);
+  }
+  const cols = JSON.stringify(bd.cols.map(c => ({ id: c.id, name: c.name, ...(c.tone ? { tone: c.tone } : {}), ...(c.prompt ? { prompt: head(c.prompt, PROMPT_LEN) } : {}) })));
+  const id = same?.id ?? newId();
+  if (same) con.query("UPDATE retro_templates SET cols=? WHERE id=?").run(cols, id);
+  else con.query("INSERT INTO retro_templates(id, team_id, name, cols, created, created_by) VALUES (?, ?, ?, ?, ?, ?)").run(id, bd.team_id, name, cols, t, me.id);
+  return [tplJson(con, con.query("SELECT * FROM retro_templates WHERE id=?").get(id) as TplRow, me), same ? 200 : 201];
+}
+
 /** /api/retros…: null for other paths. The caller has checked the module is on. */
 export function routeRetros(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (p[0] !== "retros") return null;
@@ -172,6 +220,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
   const t = now();
   if (p.length === 1 && method === "GET") return [listJson(con, me, q.get("team"), t), 200];
   if (p.length === 1 && method === "POST") return create(con, b, me, t);
+  if (p[1] === "templates") return templateAct(con, method, p[2], me);
   const bd = load(con, p[1] ?? "");
   // Someone who can't see the team gets what a wrong link gets, invite link included.
   if (!bd || !sees(me, bd.team_id)) return err(404, "Retro not found");
@@ -204,6 +253,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     store(con, bd);
     return [view(con, bd, me, t), 200];
   }
+  if (act === "template" && method === "POST") return saveTemplate(con, bd, b, me, fac, t);
   if (bd.finished !== null) return method === "GET" ? err(404, "Unknown endpoint") : err(409, READ_ONLY);
   touch(bd, me, t);
   const done = (): Reply => { store(con, bd); return [view(con, bd, me, t), 200] };
