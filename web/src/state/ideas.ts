@@ -10,7 +10,9 @@ export const STATUS_LABEL: Record<IdeaStatus, string> = { new: 'New', considerin
 /** Where a promoted idea went: plan and plan_name null for a plan you can't view; gone when its item was deleted since. */
 export interface Promoted { plan: string | null; plan_name: string | null; item: string; type: 'task' | 'feat'; gone: boolean }
 export interface Idea { id: string; team_id: number | null; team: string | null; title: string; description: string; asked_by: string; by_name: string; created: number; updated: number;
-  status: IdeaStatus; votes: number; voted: boolean; can_edit: boolean; promoted: Promoted | null }
+  status: IdeaStatus; votes: number; voted: boolean; can_edit: boolean; promoted: Promoted | null; score: IdeaScore | null }
+/** An idea's optional score (#388): the model, the factor values set so far, and the score once all are. */
+export interface IdeaScore { model: 'rice' | 'wsjf'; v: Record<string, number>; value: number | null }
 interface List { rev: number; ideas: Idea[] }
 
 export const ideas = cell<List | null>(null);
@@ -43,7 +45,7 @@ async function act(method: string, url: string, body: unknown, what: string): Pr
 }
 const one = (id: string) => '/api/ideas/' + encodeURIComponent(id);
 export const addIdea = (b: { title: string; description: string; asked_by: string; team_id: number | null }) => act('POST', '/api/ideas', b, 'add the idea');
-export const editIdea = (id: string, b: Partial<Pick<Idea, 'title' | 'description' | 'asked_by' | 'status'>>) => act('PATCH', one(id), b, 'change the idea');
+export const editIdea = (id: string, b: Partial<Pick<Idea, 'title' | 'description' | 'asked_by' | 'status'>> & { score?: Omit<IdeaScore, 'value'> | null }) => act('PATCH', one(id), b, 'change the idea');
 export const voteIdea = (id: string, v: boolean) => act('POST', one(id) + '/vote', { on: v }, 'vote');
 export const deleteIdea = (id: string) => act('DELETE', one(id), {}, 'delete the idea');
 /** Make the idea a task (under a feature) or a feature (under an objective) in the plan. */

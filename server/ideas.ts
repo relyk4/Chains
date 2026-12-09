@@ -10,6 +10,7 @@ import { display } from "./people";
 import { needPlan } from "./planaccess";
 import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
+import { SCORE_KEYS, scoreFrom, type FactorModel } from "../shared/score";
 
 export const IDEAS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS ideas(
@@ -26,7 +27,27 @@ const ID = /^[\w-]{1,64}$/;
 /** What the plan item it became was, when made: a task under a feature or a feature under an objective. */
 export interface Promoted { plan: string; plan_name: string; item: string; type: "task" | "feat" }
 /** The data column: the parts that change besides title and status. by_name: who added it, as shown then. */
-export interface Data { description: string; asked_by: string; by_name: string; votes: number[]; promoted: Promoted | null }
+/** An idea's optional score (#388): a model and the factor values set so far, by SCORE_KEYS key. */
+export interface Score { model: FactorModel; v: Record<string, number> }
+export interface Data { description: string; asked_by: string; by_name: string; votes: number[]; promoted: Promoted | null; score?: Score | null }
+
+/** Largest factor value. */
+const FACTOR_MAX = 1e9;
+/** A score as sent or stored, made whole: null for none, undefined when it doesn't look like one. */
+function scoreArg(v: unknown): Score | null | undefined {
+  if (v === null) return null;
+  if (!isDict(v) || (v.model !== "rice" && v.model !== "wsjf") || (v.v !== undefined && !isDict(v.v))) return undefined;
+  const model: FactorModel = v.model, out: Record<string, number> = {}, src = (v.v ?? {}) as Dict;
+  for (const k of SCORE_KEYS[model]) {
+    const n = src[k];
+    if (n === undefined || n === null) continue;
+    if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > FACTOR_MAX) return undefined;
+    out[k] = n;
+  }
+  return { model, v: out };
+}
+const scoreJson = (s: Score | null | undefined) =>
+  s ? { model: s.model, v: s.v, value: scoreFrom(s.model, SCORE_KEYS[s.model].map(k => s.v[k])) } : null;
 interface Row { id: string; team_id: number | null; title: string; created: number; created_by: number; updated: number; status: Status; data: string }
 
 const START = Math.floor(now() * 1000);
@@ -64,7 +85,7 @@ function json(con: Database, r: Row, me: Person, cache: PlanCache = new Map()): 
   const d = loads(r.data) as Data;
   return { id: r.id, team_id: r.team_id, team: teamName(con, r.team_id), title: r.title, description: d.description, asked_by: d.asked_by, by_name: d.by_name,
     created: r.created, updated: r.updated, status: r.status, votes: d.votes.length, voted: d.votes.includes(me.id), can_edit: mayEdit(me, r),
-    promoted: promotedJson(con, d.promoted, me, cache) };
+    promoted: promotedJson(con, d.promoted, me, cache), score: scoreJson(d.score) };
 }
 
 function listJson(con: Database, me: Person, team: string | undefined): Dict {
@@ -106,6 +127,11 @@ function edit(con: Database, me: Person, r: Row, d: Data, b: Dict, t: number): R
   if (b.status !== undefined) { if (!isStatus(b.status)) return err(400, `status must be one of ${STATUSES.join(", ")}`); r.status = b.status }
   if (b.description !== undefined) d.description = txt(b.description, DESC_LEN);
   if (b.asked_by !== undefined) d.asked_by = txt(b.asked_by, 200);
+  if (b.score !== undefined) {
+    const s = scoreArg(b.score);
+    if (s === undefined) return err(400, "score must be null or {model: rice or wsjf, v: {factor: number from 0}}");
+    d.score = s;
+  }
   store(con, r, d, t);
   return [json(con, r, me), 200];
 }
@@ -169,7 +195,7 @@ export function exportIdeas(con: Database): Dict[] {
   return (con.query("SELECT i.*, t.name team FROM ideas i LEFT JOIN teams t ON t.id=i.team_id ORDER BY i.created").all() as (Row & { team: string | null })[]).map(r => {
     const d = loads(r.data) as Data;
     return { id: r.id, team: r.team, title: r.title, created: r.created, created_by: login.get(r.created_by) ?? null, updated: r.updated, status: r.status,
-      description: d.description, asked_by: d.asked_by, by_name: d.by_name, votes: d.votes.map(v => login.get(v)).filter(v => v !== undefined), promoted: d.promoted };
+      description: d.description, asked_by: d.asked_by, by_name: d.by_name, votes: d.votes.map(v => login.get(v)).filter(v => v !== undefined), promoted: d.promoted, score: d.score ?? null };
   });
 }
 
@@ -185,7 +211,7 @@ export function restoreIdeas(con: Database, items: unknown, ctx: { teamId(name: 
     const promoted: Promoted | null = isDict(pr) && typeof pr.plan === "string" && ID.test(pr.plan) && typeof pr.item === "string" && ID.test(pr.item)
       ? { plan: pr.plan, plan_name: txt(pr.plan_name, 200), item: pr.item, type: pr.type === "feat" ? "feat" : "task" } : null;
     const votes = [...new Set((Array.isArray(x.votes) ? x.votes : []).map(v => ctx.personId(v)).filter((v): v is number => v !== null))];
-    const data: Data = { description: txt(x.description, DESC_LEN), asked_by: txt(x.asked_by, 200), by_name: txt(x.by_name, 200), votes, promoted };
+    const data: Data = { description: txt(x.description, DESC_LEN), asked_by: txt(x.asked_by, 200), by_name: txt(x.by_name, 200), votes, promoted, score: scoreArg(x.score) ?? null };
     con.query("INSERT INTO ideas(id, team_id, title, created, created_by, updated, status, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .run(x.id, team, title, created, by, num(x.updated) ?? created, isStatus(x.status) ? x.status : "new", JSON.stringify(data));
     added++;

@@ -2,6 +2,7 @@
 // fields (and story points for effort or job size). A task's score is computed, never stored; *Rank by score* seeds the
 // priority list (S.prio) from it. Imports only types, so core.ts (norm) can use it.
 import type { CField, Item, Plan } from './types';
+import { scoreFrom } from '../../../shared/score';
 
 export type ScoreModel = 'rice' | 'wsjf' | 'custom';
 /** Story points as a factor's source, in place of a custom field. */
@@ -67,11 +68,7 @@ export function scoreOf(S: Plan, it: Item): number | null {
     for (const [id, w] of Object.entries(c.w ?? {})) { const v = val(it, id); if (v !== undefined) { sum += w * v; any = true } }
     return any ? round(sum) : null;
   }
-  const v = FACTORS[c.model].map(f => val(it, c.f?.[f.k]));
-  if (v.some(x => x === undefined)) return null;
-  const [a, b, x, d] = v as [number, number, number, number];
-  if (d <= 0) return null;
-  return round(c.model === 'rice' ? a * b * (x / 100) / d : (a + b + x) / d);
+  return scoreFrom(c.model, FACTORS[c.model].map(f => val(it, c.f?.[f.k])));
 }
 const round = (n: number) => Math.round(n * 100) / 100;
 

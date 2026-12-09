@@ -543,3 +543,6 @@ Settings) collects the team's ideas.
 - **Promote to plan** (who added it, the team's PM or an admin) adds it to a plan you can edit, as a task under a
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
+- **Score** (optional): who can change the idea gives it a RICE or WSJF score
+  from its factors, the same formulas as a plan's tasks. *Highest score*
+  above the list puts the scored ideas first.
