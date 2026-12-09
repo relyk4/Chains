@@ -126,6 +126,17 @@ Jira. The [README](../README.md) has the short tour.
   backups, not in plan downloads). Behind a sign-in an admin can turn the module
   off in *Settings*; saved reports stay and come back when it is turned on.
 
+## Following another plan
+
+An external item can stand for an item in another plan. In its editor,
+under *Another plan*, pick the plan and then the task or milestone
+to follow. From then on its status and dates come from that item,
+read each time the plan opens, and you can't change them here; *Stop
+following* makes it an ordinary external again. If the item is deleted, or
+you can't view its plan, the external shows a broken link instead of its
+name or dates. Its status and dates can't be changed in the Grid, quick
+edit or the timeline while it follows.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in
@@ -374,6 +385,16 @@ Jira can't hold some of the plan. Those parts are written as follows:
   description. Importing the file back turns them into milestones and
   externals again.
 - Feature and objective status: worked out from their tasks.
+
+## Portfolio
+
+*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+each plan's objectives, their features and its releases, with how many of
+their tasks are done and any late or at-risk flag. A plan's own row shows
+the share of its tasks done. *Plans* picks which plans to show; the pick is
+kept in this browser, and *Show every plan* goes back to all of them. The
+page is read only: click a row to open that item or release in its plan.
+Plans you can't view never appear.
 
 ## Objectives
 

@@ -17,12 +17,14 @@ import { routeSprints } from "./sprints";
 import { routeObjectives } from "./objectives";
 import { routePis } from "./pis";
 import { routeSearch } from "./search";
+import { routePortfolio } from "./portfolio";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, needLevel, planLevel } from "./planaccess";
+import { xrefFollow, xrefStrip } from "./xref";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
 import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
@@ -55,7 +57,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (offPath(con, p[0])) return err(404, "Unknown endpoint");
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me);
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
@@ -93,13 +95,18 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     const need = (l: "view" | "edit" | "manage") => needLevel(me, r, l);
     const restIs = (...want: string[]) => rest.length === want.length && want.every((w, i) => rest[i] === w);
     if (!rest.length) {
-      if (method === "GET") return [planRow(r, true, me), 200];
+      if (method === "GET") {
+        const out = planRow(r, true, me), x = xrefFollow(con, out.data as Dict, me);
+        if (x) out.xrefs = x;
+        return [out, 200];
+      }
       if (method === "PUT") {
         const no = need("edit");
         if (no) return no;
         const raw = get(b, "data");
         if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return err(400, "Missing plan data");
         const data = checkPlan(raw);
+        xrefStrip(data);
         const note = text(get(b, "note"), "Note") as string | null;
         // Only view state (tab, collapsed rows, timeline) changed: keep it, but it is not an edit, so
         // no new rev, no version and no conflict for whoever is really editing.
