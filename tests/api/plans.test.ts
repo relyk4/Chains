@@ -264,6 +264,7 @@ describe("ServerTest", () => {
       expect([at("x1").status, at("x1").due, at("x1").doneOn]).toEqual(["delivered", "2030-05-01", "2030-04-28"]);
       const [, v] = await call("GET", "/api/plans/" + target.id);
       expect(Object.hasOwn(v, "xrefs")).toBe(false);
+    },
 
     async test_portfolio_returns_live_plans_in_the_asked_order() {
       const a = await newPlan("Port A"), b = await newPlan("Port B"), gone = await newPlan("Port gone");
@@ -272,6 +273,13 @@ describe("ServerTest", () => {
       expect(code).toBe(200);
       expect(r.plans.map((x: Json) => [x.id, x.name, x.data.items[0].name])).toEqual([[b.id, "Port B", "Obj"], [a.id, "Port A", "Obj"]]);
       expect(Object.keys(r.plans[0]).sort()).toEqual(["data", "id", "name", "rev", "updated"]);
+      // an external following another plan's item shows that item's status and date there too (#380)
+      const td = { ...plan(), title: "Port A" }; td.items[2].due = "2030-07-01"; td.items[2].status = "doing";
+      await call("PUT", "/api/plans/" + a.id, { data: td, base_rev: a.rev });
+      const [, f] = await call("POST", "/api/plans", { name: "Port F", data: { ...plan(), items: [...plan().items, { id: "x1", type: "ext", parent: null, name: "X", deps: [], xref: { plan: a.id, item: "t1" } }] } });
+      const [, pf] = await call("GET", `/api/portfolio?plans=${f.id}`);
+      const x = pf.plans[0].data.items.find((i: Json) => i.id === "x1");
+      expect([x.status, x.due]).toEqual(["committed", "2030-07-01"]);
       const [, all] = await call("GET", "/api/portfolio");
       expect(all.plans.map((x: Json) => x.id)).toEqual(expect.arrayContaining([a.id, b.id]));
       expect(all.plans.some((x: Json) => x.id === gone.id)).toBe(false);
