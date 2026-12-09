@@ -3,6 +3,7 @@
 // While a module is off its API answers as if it weren't there and its changes leave the live-update feed; its data
 // stays, and an admin's backup still includes it. A new module is one entry in MODULES.
 import type { Database } from "bun:sqlite";
+import { audit } from "./audit";
 import { logTeamChange } from "./changes";
 import { now, type Dict } from "./compat";
 import { CFG } from "./config";
@@ -73,6 +74,7 @@ export function setOption(con: Database, me: Person, id: string, opt: string, on
   const m = MODULES.find(x => x.id === id)!, o = optionOf(id, opt);
   put(con, `${id}.${opt}`, on);
   logTeamChange(con, me, "module_option", `${id}.${opt}`, null, { name: o.name, module: m.name, on: !on }, { name: o.name, module: m.name, on }, ts);
+  audit(con, me, "module_option", `${m.name}: ${o.name}`, on ? "Off" : "On", on ? "On" : "Off");
   return true;
 }
 
@@ -116,6 +118,7 @@ export function routeModules(method: string, p: string[], b: Dict, con: Database
   if (was !== b.on) {
     put(con, m.id, b.on);
     logTeamChange(con, me, "module", m.id, null, { name: m.name, on: was }, { name: m.name, on: b.on }, now());
+    audit(con, me, "module", m.name, was ? "On" : "Off", b.on ? "On" : "Off");
   }
   return [modulesJson(con).find(x => x.id === m.id), 200];
 }

@@ -4,6 +4,7 @@
 // is logged in team_changes in the request's transaction.
 import type { Database } from "bun:sqlite";
 import { can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
+import { audit } from "./audit";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
 import { CFG } from "./config";
@@ -195,6 +196,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     const id = Number(con.query("INSERT INTO teams(name, created, ext_id) VALUES (?, ?, ?)").run(name, ts, null).lastInsertRowid);
     const t = teamById(con, id)!;
     logTeamChange(con, me, "team", id, id, null, teamRec(t), ts);
+    audit(con, me, "team_add", name, "", name);
     return [teamJson(con, me, t), 201];
   }
   if (p[0] === "teams" && p[1] === "settings" && p.length === 2) return routeListSettings(method, b, con, me);
@@ -220,6 +222,9 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       if (next.name !== t.name || next.grp !== t.grp || next.pm_grp !== t.pm_grp || next.source !== t.source) {
         con.query("UPDATE teams SET name=?, grp=?, pm_grp=?, source=?, rev=rev+1 WHERE id=?").run(next.name, next.grp, next.pm_grp, next.source, t.id);
         logTeamChange(con, me, "team", t.id, t.id, teamRec(t), teamRec(teamById(con, t.id)!), now());
+        if (next.name !== t.name) audit(con, me, "team_rename", next.name, t.name, next.name);
+        const map = (x: { grp: string | null; pm_grp: string | null; source: Source }) => [x.source, x.grp, x.pm_grp].filter(Boolean).join(", ") || "None";
+        if (next.grp !== t.grp || next.pm_grp !== t.pm_grp || next.source !== t.source) audit(con, me, "team_map", next.name, map(t), map(next));
       }
       return [teamJson(con, me, teamById(con, t.id)!), 200];
     }
@@ -236,6 +241,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       con.query("DELETE FROM retro_templates WHERE team_id=?").run(t.id);
       con.query("DELETE FROM teams WHERE id=?").run(t.id);
       logTeamChange(con, me, "team", t.id, t.id, teamRec(t), null, ts);
+      audit(con, me, "team_delete", t.name, t.name, "");
       return [{ deleted: t.id }, 200];
     }
   }
@@ -287,6 +293,9 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       con.query(`UPDATE people SET ${keys.map(k => k + "=?").join(",")}, rev=rev+1 WHERE id=?`).run(...keys.map(k => set[k] as string | number | null), x.id);
       const moved = personById(con, x.id)!;
       logTeamChange(con, me, "person", x.id, moved.team_id ?? x.team_id, personRec(x), personRec(moved), now());
+      const who = moved.name || moved.login, tn = (id: number | null) => id === null ? "No team" : teamById(con, id)?.name ?? "";
+      if (keys.includes("role")) audit(con, me, "role", who, x.role, moved.role);
+      if (keys.includes("team_id")) audit(con, me, "person_team", who, tn(x.team_id), tn(moved.team_id));
     }
     const after = personById(con, x.id)!;
     // Their own changes take effect for the rest of this request too.

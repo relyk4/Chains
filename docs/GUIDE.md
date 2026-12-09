@@ -186,6 +186,14 @@ a list you set.
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
 
+## Audit log
+
+Behind a sign-in, admins see *Settings > Audit log*: who turned a module or one
+of its options on or off, changed an integration, changed someone's role or
+team, added, renamed, mapped or deleted a team, or changed a plan's access or
+team or deleted it, and when. It names what changed but holds nothing from
+inside a plan. The server keeps the newest 5000 changes.
+
 ## Import and export
 
 - *Import* takes `.csv` or `.xlsx` (Jira and Smartsheet exports work), and maps

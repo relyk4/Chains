@@ -1,0 +1,19 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { audit, AUDIT_MAX } from "./audit";
+import { CFG } from "./config";
+import { initDb, tx } from "./db";
+
+const dir = mkdtempSync(join(tmpdir(), "relyk-audit-"));
+beforeAll(() => { CFG.data = dir; initDb() });
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+test("the audit log keeps only the newest entries", () => {
+  tx(con => { for (let i = 0; i < AUDIT_MAX + 7; i++) audit(con, "ops", "module", "M" + i, "", "") });
+  const n = tx(con => (con.query("SELECT COUNT(*) n FROM audit_log").get() as { n: number }).n);
+  expect(n).toBe(AUDIT_MAX);
+  expect(tx(con => con.query("SELECT 1 FROM audit_log WHERE target='M6'").get())).toBeNull();
+  expect(tx(con => con.query("SELECT 1 FROM audit_log WHERE target='M7'").get())).not.toBeNull();
+});
