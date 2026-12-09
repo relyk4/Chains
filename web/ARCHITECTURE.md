@@ -190,7 +190,7 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
   - Import and Live sync key lookups by names from the file or tracker (objectives, features, releases, rows) in `Map`s.
     Classic `import.js` uses plain `{}`, so a row named `__proto__` writes onto `Object.prototype`
     (`test/import.test.ts`, "never touch Object.prototype"). Keep any lookup keyed by outside data a `Map`.
-- Behaviour: add the check to `tests/ui/smoke.mjs`, or `smoke-team.mjs` for team features (it runs with
+- Behaviour: add the check to `tests/ui/smoke.mjs` or `smoke-more.mjs` (by area), or `smoke-team.mjs` for team features (it runs with
   `--demo-users`). Use `typeTo()`/`commit()` for controlled fields, `press()` for page keys, `!$('#id')` for closed
   popovers, and `await settle()` after each action (`saved()` before reading what the autosave wrote; never a fixed
   sleep). No globals: drive the DOM, read results through the DOM or `/api`.
