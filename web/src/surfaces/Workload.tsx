@@ -7,6 +7,7 @@ import { round1 } from '../model/velocity';
 import { api } from '../state/api';
 import { calPick } from '../state/ooo';
 import { sprints } from '../state/sprints';
+import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { dayRange } from './Ooo';
 
@@ -34,13 +35,14 @@ function useLoad(): Load | string | null {
 }
 
 export function Workload() {
-  const w = useLoad();
+  const w = useLoad(), [how, setHow] = useState(false);
   if (!w) return <p className="muted">Loading the workload…</p>;
   if (typeof w === 'string') return <p className="ferr" id="wl-err" role="alert">{w}</p>;
   if (w.team_id === null) return <p className="hint">You are not on a team yet, so there is no workload to show.</p>;
   if (!w.sprints.length) return <p className="hint" id="wl-none">The team has no sprints from today on. Add them on the Capacity tab.</p>;
   return <section className="wl" aria-label="Workload">
-    <p className="cal-note" id="wl-note"><Ico n="info" /><span>{`Story points assigned in ${pl(w.plans, 'plan')} of the team you can open, against what each person has available after time off. A task counts for its owner in the sprint its Sprint field names.`}</span></p>
+    <p className="cal-note" id="wl-note"><Ico n="info" /><span>{`Assigned of available story points, from ${pl(w.plans, 'plan')} of the team you can open. `}
+      <button type="button" className="lnk inl" id="wl-how" onClick={() => setHow(true)}>How it's counted</button></span></p>
     <div className="cap-scroll"><table className="cap-t wl-t cal-stack" id="wl-table" aria-label="Assigned and available SP per person and sprint">
       <thead><tr><th scope="col" className="cap-who">Person</th>{w.sprints.map(s => <th key={s.id} scope="col" title={dayRange(s.start, s.end)}>{s.title}</th>)}</tr></thead>
       <tbody>
@@ -52,7 +54,12 @@ export function Workload() {
           {w.unassigned.map((c, i) => <td key={w.sprints[i]!.id} data-l={w.sprints[i]!.title}>{c.tasks ? `${round1(c.assigned_sp)} SP · ${pl(c.tasks, 'task')}` : '–'}</td>)}</tr>
       </tbody>
     </table></div>
-    <p className="hint">Assigned of available SP; a highlighted cell is more than the person has. Available needs planned SP on the Capacity tab.</p>
+    <DialogShell open={how} onClose={() => setHow(false)} className="ooo-dlg" id="wl-how-dlg" labelledBy="wl-how-h" dismiss="any">
+      <h2 id="wl-how-h">How the workload is counted</h2>
+      <p>{`Story points assigned in ${pl(w.plans, 'plan')} of the team you can open, against what each person has available after time off. A task counts for its owner in the sprint its Sprint field names.`}</p>
+      <p>Each cell shows assigned of available SP; a highlighted cell is more than the person has. Available needs planned SP on the Capacity tab. Tasks whose owner matches nobody on the team are counted under No matching owner.</p>
+      <div className="btns"><span className="grow"></span><button type="button" className="btn pri" onClick={() => setHow(false)}>Close</button></div>
+    </DialogShell>
   </section>;
 }
 

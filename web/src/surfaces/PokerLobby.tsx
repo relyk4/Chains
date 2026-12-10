@@ -41,21 +41,37 @@ export function Lobby() {
 }
 
 function Hero() {
+  const [open, setOpen] = useState(false);
+  return <section className="pk-hero" aria-labelledby="pk-hero-h">
+    <h1 id="pk-hero-h">Estimate together</h1>
+    <p>Everyone picks a card in secret, you reveal together, and the agreed points go straight onto the plan's tasks.</p>
+    <div className="pk-start"><button className="btn pri lg" id="pk-new" onClick={() => setOpen(true)}><Ico n="plus" />Start session</button></div>
+    <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="pk-start" labelledBy="pk-start-h" describedBy="pk-start-p" dismiss="backdrop">
+      {open ? <StartForm onClose={() => setOpen(false)} /> : null}
+    </DialogShell>
+  </section>;
+}
+
+function StartForm({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(''), [busy, setBusy] = useState(false);
   const create = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    newSession(name.trim() || defaultName()).then(() => toast('Session started. Copy the invite link to bring people in.'), (x: Error) => toast('Couldn\'t start the session: ' + x.message)).finally(() => setBusy(false));
+    newSession(name.trim() || defaultName()).then(() => { toast('Session started. Copy the invite link to bring people in.'); onClose() },
+      (x: Error) => { toast('Couldn\'t start the session: ' + x.message); setBusy(false) });
   };
-  return <section className="pk-hero" aria-labelledby="pk-hero-h">
-    <h1 id="pk-hero-h">Estimate together</h1>
-    <p>Everyone picks a card in secret, you reveal together, and the agreed points go straight onto the plan's tasks.</p>
-    <form className="pk-start" onSubmit={create}>
-      <input id="pk-name" aria-label="Session name (optional)" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} />
-      <button className="btn pri lg" id="pk-new" type="submit" disabled={busy}><Ico n="plus" />Start session</button>
+  return <>
+    <h2 id="pk-start-h">Start a session</h2>
+    <p id="pk-start-p">Name it after what you're estimating, or leave it blank. You pick the deck and add stories once it's open.</p>
+    <form onSubmit={create}>
+      <label className="field">Name<input id="pk-name" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} /></label>
+      <div className="btns"><span className="grow"></span>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn pri" id="pk-go" type="submit" disabled={busy}><Ico n="plus" />Start session</button>
+      </div>
     </form>
-  </section>;
+  </>;
 }
 
 function ArchiveList({ items }: { items: ArchivedSummary[] }) {
