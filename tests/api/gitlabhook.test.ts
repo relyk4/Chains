@@ -101,6 +101,12 @@ describe("GitLabHookRateTest", () => {
   test("a flood of bad calls is limited per address and never blocks GitLab's own", async () => {
     const [code] = await b.call("PUT", "/api/integrations/gitlab", { deployment: "server", base_url: "https://gl.example", hook_token: SECRET });
     expect(code).toBe(200);
+    // A properly signed GitLab gets every try back, so it is never throttled.
+    const body = "{}", ts = String(Math.floor(Date.now() / 1000));
+    const sig = { "webhook-id": "m", "webhook-timestamp": ts, "webhook-signature": "v1," + createHmac("sha256", SECRET).update(`m.${ts}.${body}`).digest("base64") };
+    const signedRun: number[] = [];
+    for (let i = 0; i < 15; i++) signedRun.push((await hook(b.port, body, sig)).status);
+    expect(signedRun).toEqual(Array(15).fill(204));
     const got: number[] = [];
     for (let i = 0; i < 30; i++) got.push((await hook(b.port, "{}", { "X-Gitlab-Token": "nope" })).status);
     expect(got.slice(0, 10)).toEqual(Array(10).fill(401));

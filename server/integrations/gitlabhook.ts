@@ -17,11 +17,12 @@ const DEBOUNCE = 2000;               // ms: a burst of events for one scope beco
 const BURST = 20, REFILL = 1;        // calls that proved the token: 20 at once, then one a second, for the whole server
 const REPLAY = 5 * 60;               // seconds a signed call's timestamp may be off
 const READ_MS = 10_000;              // ms an unverified body may take to arrive
-const READS = 4;                     // unverified bodies read at once
+const READS = 4;                     // signed bodies read at once; calls that proved the plain token never wait for one
 const TRIES = 10, WINDOW = 60;       // failed or signature-only calls one address may make per WINDOW seconds
+const FAILS_MAX = 10_000;            // addresses tracked at once; past it, new addresses wait
 const SCOPES_MS = 5000;              // ms the followed scopes are cached between calls
 
-let bucket = BURST, filled = Date.now(), reading = 0;
+let bucket = BURST, filled = Date.now(), reading = 0, swept = 0;
 let scopesAt = 0, scopesNow: string[] = [];
 const PENDING = new Map<string, Timer>();   // scope -> its scheduled pull
 const LAST = new Map<string, number>();     // scope -> ms of its last hook-triggered pull
@@ -52,13 +53,34 @@ function take(): boolean {
   return true;
 }
 
-/** Count an unverified call from this address; false once it has used up its window. */
-function tryFrom(peer: string): boolean {
-  const at = Date.now() / 1000;
-  if (FAILS.size > 10000) for (const [k, v] of FAILS) if (at - v[0] >= WINDOW) FAILS.delete(k);
-  let f = FAILS.get(peer);
-  if (!f || at - f[0] >= WINDOW) FAILS.set(peer, (f = [at, 0]));
-  return ++f[1] <= TRIES;
+/** The key an address is counted under: IPv6 by its /64, since one host may hold a whole one. */
+function keyOf(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail] = ip.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const all = tail === undefined ? h : [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return all.slice(0, 4).map(s => s.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+/** Count an unverified call from this address; null once it has used up its window (or too many addresses are
+ * tracked), else the key, to give the try back with forgive() if the call proves right. */
+function tryFrom(ip: string): string | null {
+  const at = Date.now() / 1000, k = keyOf(ip);
+  if (FAILS.size >= FAILS_MAX && at - swept >= 1) {
+    swept = at;
+    for (const [key, v] of FAILS) if (at - v[0] >= WINDOW) FAILS.delete(key);
+  }
+  let f = FAILS.get(k);
+  if (!f || at - f[0] >= WINDOW) {
+    if (!f && FAILS.size >= FAILS_MAX) return null;
+    FAILS.set(k, (f = [at, 0]));
+  }
+  return ++f[1] <= TRIES ? k : null;
+}
+
+function forgive(k: string): void {
+  const f = FAILS.get(k);
+  if (f && --f[1] <= 0) FAILS.delete(k);
 }
 
 const fresh = (ts: string | null) => !!ts && /^\d{1,12}$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) <= REPLAY;
@@ -76,29 +98,36 @@ function signed(h: Headers, raw: Uint8Array, tok: string): boolean {
 }
 
 /** The body; "big" once it passes the cap (counted as it arrives, so a chunked body is never held whole), "slow"
- * when it doesn't arrive within READ_MS. */
+ * when it doesn't arrive within READ_MS. Returns only once the read has stopped. */
 async function capped(req: Request): Promise<Uint8Array | "big" | "slow"> {
   if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
   const parts: Uint8Array[] = [];
-  let size = 0;
-  const { promise: late, resolve } = Promise.withResolvers<"slow">();
-  const timer = setTimeout(() => resolve("slow"), READ_MS);
-  const read = (async () => {
-    for await (const chunk of req.body as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > HOOK_MAX) return "big" as const;
-      parts.push(chunk);
-    }
-    const raw = new Uint8Array(size);
-    let at = 0;
-    for (const part of parts) { raw.set(part, at); at += part.byteLength }
-    return raw;
-  })();
+  let size = 0, late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    // A stream that already ended may refuse the cancel; the read loop below sees late either way and answers "slow".
+    reader.cancel().catch(() => undefined);
+  }, READ_MS);
   try {
-    return await Promise.race([read, late]);
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (late) return "slow";
+      if (done) break;
+      size += value.byteLength;
+      if (size > HOOK_MAX) { await reader.cancel(); return "big" }
+      parts.push(value);
+    }
+  } catch (e) {
+    if (late) return "slow";
+    throw e;
   } finally {
     clearTimeout(timer);
   }
+  const raw = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) { raw.set(part, at); at += part.byteLength }
+  return raw;
 }
 
 /** The lower-cased project and group paths an event names. */
@@ -145,13 +174,14 @@ export async function gitlabHook(req: Request, peer: string): Promise<[number, s
   // The plain token needs no body, so a proved caller is checked first and has its own bucket: strangers' failed
   // calls are throttled per address and never use up GitLab's.
   const plain = req.headers.get("x-gitlab-token");
-  let raw: Uint8Array | "big" | "slow";
+  let raw: Uint8Array | "big" | "slow", tried: string | null = null;
   if (plain !== null) {
     if (!same(plain, tok)) return tryFrom(peer) ? [401, "Wrong webhook token", false] : SLOW;
     if (!take()) return SLOW;
     raw = await capped(req);
   } else {
-    if (!tryFrom(peer)) return SLOW;
+    tried = tryFrom(peer);
+    if (!tried) return SLOW;
     if (!req.headers.get("webhook-signature")) return [401, "Missing webhook token", false];
     if (!fresh(req.headers.get("webhook-timestamp"))) return [401, "Wrong webhook signature", false];
     if (reading >= READS) return SLOW;
@@ -164,7 +194,10 @@ export async function gitlabHook(req: Request, peer: string): Promise<[number, s
   }
   if (raw === "big") return [413, "Request is too large", false];
   if (raw === "slow") return [408, "The request took too long to arrive", false];
-  if (plain === null && !signed(req.headers, raw, tok)) return [401, "Wrong webhook signature", true];
+  if (tried) {
+    if (!signed(req.headers, raw, tok)) return [401, "Wrong webhook signature", true];
+    forgive(tried); // a signed GitLab is never throttled as a stranger
+  }
   let b: unknown;
   try {
     b = loads(new TextDecoder().decode(raw));
