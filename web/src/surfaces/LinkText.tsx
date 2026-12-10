@@ -10,7 +10,7 @@ import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { showRaid, useRaidOn } from '../state/raid';
-import { inFlow, usePopClass } from '../ui/menus';
+import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 
 /** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and not opening anything, since
@@ -106,7 +106,7 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
       {view ? <span className="lt-view" data-ltview={id} aria-hidden="true" onMouseDown={e => { if (!(e.target as Element).closest('button,a')) { e.preventDefault(); ta.current?.focus() } }}>{md ? <MdText text={value} tab={-1} /> : <LinkText text={value} tab={-1} />}</span> : null}
     </span>
     <PO.Portal>
-      <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={8} style={inFlow('popover')}
+      <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}
         onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => e.preventDefault()}
         onInteractOutside={e => { if (e.target === ta.current) e.preventDefault() }}>
         <div id={lid} role="listbox" aria-label="Link to" onMouseDown={e => e.preventDefault()}>

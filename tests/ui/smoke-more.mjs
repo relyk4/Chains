@@ -320,6 +320,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
     top().focus(); top().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok($$('#bkv .bk-sec').length >= 1 && $$('#bkv .bk-row')[1]?.dataset.id === was, 'the Backlog lists the tasks ranked; Shift+Down moves one down')}
+  ok($$('#bkv .bk-cols span').map(e => e.textContent).filter(Boolean).join() === 'Task,Status,Points,Owner', 'the Backlog has a header row naming its columns (#518)');
   // its row pickers (#483): story points and owner, one Undo each; a section header folds it
   {const row = () => $('#bkv .bk-row'), id = row().dataset.id, r = () => $(`#bkv .bk-row[data-id="${id}"]`);
     r().querySelector('.bk-pts').click(); await settle();
@@ -389,6 +390,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     setv(q, ''); await settle();
     ok($$('#plans [data-plan]').length === nPlans, 'clearing it lists every plan')}
   ok($('#plans .rli.on[data-plan] .pdot + .rln') && $('#rail-rel-l .rli[data-rp=""] .rln').textContent === 'All releases' && $$('#rail-rel-l .rli .rail-rel-d + .rln + .rlt').length === $$('#rail-rel-l .rli').length - 1, 'plans and releases in the sidebar share one row anatomy: dot, name, trailing note');
+  // a scenario compared with its live plan (#518): one comparison bar, nested in the scenario bar, hidden on Releases
+  $('#more-btn').click(); await settle(); $('#more [data-m=scn]').click(); await until(() => $('#sc-name'), 'the Scenarios dialog');
+  typeTo($('#sc-name'), 'Smoke what-if'); $('#sc-fork').click(); await until(() => $('#sc-bar #cmpbar'), 'the scenario compared with its live plan');
+  $('[data-view=gantt]').click(); await settle();
+  ok($$('#cmpbar').length === 1 && $('#sc-bar #cmpbar.nest') && !$('#cmpbar').hidden, 'a scenario compared with its live plan shows one comparison, inside the scenario bar');
+  $('[data-view=rel]').click(); await settle();
+  ok($$('#cmpbar').length === 1 && $('#cmpbar').hidden, 'the scenario\'s comparison hides on Releases, as the plan\'s does');
+  $('#sc-back').click(); await until(() => !$('#sc-bar'), 'back on the live plan');
   $('#more-btn').click(); await settle(); $('#more [data-m=dup]').click(); await saved();
   ok($$('#plans [data-plan]').length === nPlans + 1 && /^Copy of /.test($('#plans .rli.on .rln').textContent) && /Copied/.test($('#toast').textContent), 'More > Duplicate plan opens the copy');
   $('#more-btn').click(); await settle(); $('#more [data-m=arch]').click(); await saved();

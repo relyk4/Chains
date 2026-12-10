@@ -172,7 +172,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-chip{cursor:pointer;color:var(--mute);border-color:var(--hair)}
 .qf-chip:hover{color:var(--ink);border-color:var(--mute)}
 .qf-chip.on{display:inline-flex;align-items:center;gap:var(--s1);color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
-.qf-gh{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:var(--s2) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.qf-gh{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:var(--s2) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .qf-onmap{margin-left:auto;min-height:var(--ctl-xs);font-size:var(--t-xs)}
 .qf-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .qf-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
@@ -257,6 +257,9 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .kn-own .ico{flex:none;color:var(--mute)}
 .kn-held{display:inline-flex;color:var(--red)}
 .kn-held.wait{color:var(--mute)}
+/* Column settings: the WIP limit is a short number; the no-colour swatch holds the category dot the column shows. */
+.kn-wipf{width:var(--w-field-sm)}
+.kn-dlg .sw2.none .dot{margin:0}
 /* Narrow: the column heads scroll away above long lanes, so each cell after the first lane names its column. */
 @media(max-width:900px){.kn-lane+.kn-lane .kn-cell::before{content:attr(data-name);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-bold)}}
 /* Item comments (#376): the editor's thread and the Grid's count. */
@@ -318,7 +321,7 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-stb{width:9.5em}
 .bk-stb .dot{margin:0}
 .bk-stn{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.bk-pts{justify-content:center;width:3em;font-variant-numeric:tabular-nums}
+.bk-pts{justify-content:center;width:3.75em;font-variant-numeric:tabular-nums}
 .bk-own{width:9.5em}
 .bk-own-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bk-av{flex:none;display:inline-grid;place-items:center;width:calc(var(--s6) - var(--s1));height:calc(var(--s6) - var(--s1));letter-spacing:-.02em;border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1}
@@ -337,11 +340,19 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-sizes .btn[aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .bk-ptrow{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2);padding:0 var(--s2) var(--s1)}
 .bk-ptrow .numf{--fh:var(--ctl-sm);flex:1;min-width:0}
+/* The column header: Task over the names, then the pickers' own widths so each label sits over its column. */
+/* Its left padding is the row's lead: padding, then (editing) the drag handle and checkbox, then the kind glyph (a .dot). */
+.bk-cols{--lead:calc(var(--s1) * 3 + var(--s2) + var(--dot));display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3) 0 var(--lead);border:1px solid transparent;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.bk-cols.ed{--lead:calc(var(--s1) * 3 + var(--s2) * 3 + var(--s5) * 2 + var(--dot))}
+.bk-cols>span{flex:none;padding:0 var(--s2);white-space:nowrap}
+.bk-cols>.bk-ct{flex:1;min-width:0;padding:0}
+.bk-cols>.bk-pts{text-align:center}
+.bk-cols>.bk-cm{width:var(--ctl-xs);padding:0}
 @media(max-width:900px){
-  .bk-row{flex-wrap:wrap;padding-block:var(--s1)}
-  .bk-name{flex-basis:calc(100% - 6em)}
-  .bk-side{width:100%;justify-content:flex-end}
-  .bk-own{width:auto}.bk-own-n{display:none}
+  /* One line a row: the status shows its glyph (named in its tooltip), the owner the avatar. */
+  .bk-stb,.bk-own,.bk-pts{width:calc(var(--s7) + var(--s4));justify-content:center}.bk-stn,.bk-own-n{display:none}
+  .bk-cols{font-size:var(--t-xs)}.bk-cols>span{padding:0}
+  .bk-cols>span:not(.bk-ct){text-align:center}
   .bk-dt{display:none}
 }
 

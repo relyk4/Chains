@@ -49,7 +49,9 @@ function LaneTools({ l, i, n, edit }: { l: RmLaneShown; i: number; n: number; ed
 function RangePop({ range }: { range: { from: string; to: string } | null }) {
   const [from, setFrom] = useState(range?.from ?? ''), [to, setTo] = useState(range?.to ?? '');
   const ok = okRange(from, to), say = !from || !to || ok ? '' : from > to ? 'The end comes before the start.' : 'Show at most ten years at a time.';
-  return <Pop id="rm-range" label="Visible range" className="menu rm-rangep" trigger={<button className="btn" id="rm-range-btn"><Ico n="calendar" /><span className="bl">{range ? 'Range set' : 'Fit to entries'}</span></button>}>
+  // Under 900px the toolbar's buttons show only their icons, so each carries its name and a tooltip.
+  const face = range ? 'Range set' : 'Fit to entries';
+  return <Pop id="rm-range" label="Visible range" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={face} data-tip={`Visible range: ${face}`}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
     <div className="rm-rangef">
       <DateField label="From" id="rm-from" value={from} onChange={setFrom} />
       <DateField label="To" id="rm-to" value={to} onChange={setTo} />
@@ -70,10 +72,10 @@ export function Roadmap() {
       {/* Scale and range are view state: anyone may change them, and they make no revision. */}
       <Segmented id="rm-zoom" aria-label="Time scale" attr="data-rm-z" value={view?.zoom ?? 'month'} onPick={setZoom} choices={ZOOMS} />
       <RangePop key={range ? range.from + range.to : 'fit'} range={range} />
-      {edit ? <Menu id="rm-add" label="Add to the roadmap" trigger={<button className="btn pri" id="rm-add-btn"><Ico n="plus" /><span className="bl">Add</span><Ico n="chev-down" /></button>}>
+      {edit ? <Menu id="rm-add" label="Add to the roadmap" trigger={<button className="btn sm pri" id="rm-add-btn" aria-label="Add" data-tip="Add to the roadmap"><Ico n="plus" /><span className="bl">Add</span><Ico n="chev-down" /></button>}>
         <Item data-rm-add="lane" onSelect={addLane}><Ico n="plus" />Lane</Item><Sep /><AddItems /></Menu> : null}
-      {edit ? <button className="btn" id="rm-lanes-btn" onClick={() => laneEdit.set('')}><Ico n="list-checks" /><span className="bl">Lanes</span></button> : null}
-      <Menu id="rm-exp" label="Export" trigger={<IconButton icon="download" id="rm-exp-btn" label="Export or print" />}>
+      {edit ? <button className="btn sm" id="rm-lanes-btn" aria-label="Lanes" data-tip="Name, colour and order the lanes" onClick={() => laneEdit.set('')}><Ico n="list-checks" /><span className="bl">Lanes</span></button> : null}
+      <Menu id="rm-exp" label="Export" trigger={<IconButton icon="download" className="sm" id="rm-exp-btn" label="Export or print" />}>
         <Item id="rm-png" onSelect={() => void exportRoadmap('png')}><Ico n="download" />Download PNG</Item>
         <Item id="rm-svg" onSelect={() => void exportRoadmap('svg')}><Ico n="download" />Download SVG</Item>
         <Item id="rm-print" onSelect={printRoadmap}><Ico n="printer" />Print or save as PDF</Item>
@@ -94,9 +96,9 @@ export function Roadmap() {
 
 /** The overall status in the header: the worst of the entries shown, or one set by hand. */
 function RagMenu({ rag, auto, edit }: { rag: Rag; auto: boolean; edit: boolean }) {
-  const chip = <span className={ragChip(rag)} id="rm-rag">{`Overall: ${RAGS[rag]}${auto ? '' : ' (set)'}`}</span>;
+  const say = `Overall: ${RAGS[rag]}${auto ? '' : ' (set)'}`, chip = <span className={ragChip(rag)} id="rm-rag">{say}</span>;
   if (!edit) return chip;
-  return <Menu id="rm-ragm" label="Overall status" trigger={<button className="btn sm rm-ragb" id="rm-rag-btn" aria-label={`Overall status ${RAGS[rag]}. Change`}>{chip}<Ico n="chev-down" /></button>}>
+  return <Menu id="rm-ragm" label="Overall status" trigger={<button className="btn sm rm-ragb" id="rm-rag-btn" aria-label={`${say}. Change the overall status`}>{chip}<Ico n="chev-down" /></button>}>
     <Item data-rm-rag="auto" onSelect={() => setRag(null)}>{auto ? <Ico n="check" /> : <span className="ico" />}From the entries</Item>
     <Sep />{(Object.keys(RAGS) as Rag[]).map(r => <Item key={r} data-rm-rag={r} onSelect={() => setRag(r)}>{!auto && r === rag ? <Ico n="check" /> : <span className="ico" />}{RAGS[r]}</Item>)}
   </Menu>;

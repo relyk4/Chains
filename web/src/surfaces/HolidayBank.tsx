@@ -6,7 +6,7 @@ import * as PO from '@radix-ui/react-popover';
 import { useState } from 'react';
 import { type Bank, type CalPerson, calendar, markWorked } from '../state/ooo';
 import { Ico } from '../ui/Icon';
-import { inFlow, usePopClass } from '../ui/menus';
+import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { dayRange } from './Ooo';
 
 /** The bank as pips: federal dates booked, then Holiday on other days, then what's left; and "N left". */
@@ -43,7 +43,7 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
   return <td className={'fed ' + (c ?? '')} data-date={day} data-tip={stale ? `${name} · Banking is off` : name} data-fed={worked ? 'worked' : 'booked'}>
     <PO.Root open={open} onOpenChange={o => { setOpen(o); setErr('') }}>
       <PO.Trigger asChild><button className={'hb-c' + (worked ? ' worked' : '') + (stale ? ' off' : '')} aria-label={lbl + '. Details'}>{worked ? <Ico n="check" /> : 'HOL'}</button></PO.Trigger>
-      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`${name} · ${p.name}`} side="bottom" align="center" sideOffset={4} collisionPadding={8} style={inFlow('popover')}>
+      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`${name} · ${p.name}`} side="bottom" align="center" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
         <p className="hb-h">{`${name} · ${p.name}`}</p>
         {worked
           ? <p className="hb-t">{stale ? `${first} worked this day${fd?.worked?.by ? ` (marked by ${fd.worked.by})` : ''}. Banking is off, so it isn't back in ${first}'s Holiday bank.`

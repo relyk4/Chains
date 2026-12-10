@@ -7,7 +7,7 @@ import * as RS from '@radix-ui/react-select';
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEventHandler, type InputHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { Ico } from './Icon';
 import { PAL } from '../styles/palette';
-import { inFlow, Pop, usePopClass } from './menus';
+import { inFlow, POP_PAD, Pop, usePopClass } from './menus';
 import { Tip } from './Tip';
 
 type Data = Partial<Record<`data-${string}`, string>>;
@@ -34,7 +34,7 @@ export function Select({ value, defaultValue, options, onChange, className, disa
       <RS.Value>{options.find(o => o.v === v)?.l ?? ''}</RS.Value>
     </RS.Trigger>
     <RS.Portal>
-      <RS.Content className={cls} position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={8} style={inFlow('select')}
+      <RS.Content className={cls} position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('select')}
         onKeyDownCapture={onListKeyDown} onCloseAutoFocus={focusOnClose ? e => { e.preventDefault(); focusOnClose() } : undefined}>
         <RS.Viewport>{options.map(o => <RS.Item key={o.v} value={enc(o.v)} data-v={o.v}><RS.ItemText>{o.l}</RS.ItemText></RS.Item>)}</RS.Viewport>
       </RS.Content>
