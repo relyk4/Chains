@@ -43,6 +43,8 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
    reason and the way out. An error's icon is late and its words ink, since they need reading. */
 .empty-state{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute)}
 .empty-state>.ico{flex:none}
+/* Inside a chart or a section the line sits under a heading that already frames it: less air. */
+:is(.vel,.sec)>.empty-state:not(.empty-block){padding-block:var(--s3)}
 .empty-block{flex-direction:column;justify-content:center;text-align:center;gap:var(--s3);padding:var(--s6) var(--s4)}
 .empty-block>:is(h2,h3,h4){margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold);text-wrap:balance}
 .empty-block>p{max-width:52ch;margin:0;text-wrap:pretty}

@@ -44,7 +44,7 @@
 .dw-body>.empty-state{flex:1}
 /* Velocity brings its own heading; the widget's header already names it. */
 .dw-body>.vel{margin-top:0}
-.dw-body>.vel>.vel-hd>.vel-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dw-body>.vel>.vel-hd>.sec-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dw-body .vel-hd,.dw-body .vel-sum,.dw-body .vel-fig{max-width:none}
 .dash-pb{width:100%;max-width:none;height:var(--s5)}
 .dw-dlg{width:min(560px,100%)}

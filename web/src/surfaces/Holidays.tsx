@@ -12,6 +12,7 @@ import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 import { dayRange } from './Ooo';
 
 const WD = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
@@ -32,7 +33,7 @@ export function HolidaysDialog({ year: start, onClose }: { year: number; onClose
       <IconButton icon="chev-right" className="quiet sm" id="hol-next" label="Next year" onClick={() => setYear(year + 1)} />
     </div>
     <p>The US federal holidays on their observed dates (a Saturday holiday is observed the Friday before, a Sunday one the Monday after), and any extra days off. They show on everyone's calendar and don't count as working days.</p>
-    {data ? <Year data={data} onDirty={setDirty} /> : <p className="hint">Loading…</p>}
+    {data ? <Year data={data} onDirty={setDirty} /> : <Skeleton label="Loading" />}
     <Floating />
     <div className="btns"><span className="grow"></span><button className="btn" id="hol-close" onClick={onClose}>Close</button></div>
   </DialogShell>;

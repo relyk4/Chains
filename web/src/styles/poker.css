@@ -20,9 +20,6 @@
 .pk-tacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}
 .pk-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-medium)}
 .pk-dot.off{background:var(--todo)}
-.pk-none{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute);text-align:center}
-.pk-none>.ico{flex:none}
-.pk-wait{min-height:var(--pk-tile-h)}
 .pk-fold{display:inline-flex;align-items:center;gap:var(--s2);padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .pk-fold:hover{color:var(--ink)}
 .pk-arch{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-3);list-style:none;overflow:hidden}
@@ -270,7 +267,6 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-cma{font-size:var(--t-sm);font-weight:var(--w-medium)}
 .rt-add{display:flex;gap:var(--s2)}
 .rt-add input{flex:1;min-width:0}
-.rt-fin{display:flex;flex-direction:column;gap:var(--s5)}
 #rt-tk p{overflow-wrap:anywhere}
 /* The retro lobby (#394): a toolbar, then a section per team holding board widgets (.rt-w) in a grid, or rows in the
    list (.rt-ws.list). A widget's preview (.rt-pv) is a bar per column in the column's tone, as tall as its share of

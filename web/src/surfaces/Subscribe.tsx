@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { dropFeed, getFeed, newFeed, type Feed } from '../state/ooo';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 
 export function SubscribeDialog({ onClose }: { onClose: () => void }) {
   const [feed, setFeed] = useState<Feed | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
@@ -26,7 +27,7 @@ export function SubscribeDialog({ onClose }: { onClose: () => void }) {
   return <DialogShell open onClose={onClose} className="feed-dlg" id="feed-dlg" labelledBy="feed-h" dismiss="form" dirty={false}>
     <h2 id="feed-h">Subscribe to the calendar</h2>
     <p>Add your team's time off and holidays to Outlook or another calendar app. In Outlook: <b>Add calendar</b> &gt; <b>Subscribe from web</b>, then paste the address. It updates on its own, read only.</p>
-    {!feed && !err ? <p className="hint">Loading…</p> : null}
+    {!feed && !err ? <Skeleton label="Loading" /> : null}
     {feed && url ? <>
       <label className="field">Your feed address<span className="feed-row">
         <input id="feed-url" readOnly value={url} onFocus={e => e.currentTarget.select()} />

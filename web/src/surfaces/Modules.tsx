@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { people, setModule, setModuleAccess, setModuleOption, type Access, type Module } from '../state/team';
 import { SetRow } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
+import { Skeleton } from '../ui/parts';
 
 const OFF_SAY = 'Turning a module off hides it for everyone. Its data is kept, and is back as it was when you turn it on again.';
 const OPT_HINT: Record<string, string> = {
@@ -45,7 +46,7 @@ function Row({ m, admin, onSay, all }: { m: Module; admin: boolean; onSay: (s: s
 export function Modules() {
   const ps = people.use(), [say, setSay] = useState('');
   let body;
-  if (!ps) body = <p className="hint">Loading…</p>;
+  if (!ps) body = <Skeleton label="Loading" />;
   else {
     const admin = ps.me.role === 'admin';
     body = <>

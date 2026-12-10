@@ -10,6 +10,7 @@ import { Count } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { whoColor } from './OooMonth';
 
@@ -45,7 +46,7 @@ export function Members({ t, data, onLeft }: { t: Team; data: P; onLeft: () => v
     <div className="pt-mem-top"><h3 className="pt-h" id="pt-mem-h">Members{list ? <Count n={list.length} /> : null}</h3>
       {canAddTo(t, me) ? <button className="btn sm" id="pt-add-people" onClick={() => setAdding(true)}><Ico n="plus" />Add people</button> : null}</div>
     {t.follows ? <p className="hint" id="pt-mem-ro">{`Membership comes from the sign-in group ${t.group ?? ''}.`}</p> : null}
-    {err ? <p className="ferr" role="alert">{err}</p> : !list ? <p className="hint">Loading…</p> : !list.length ? <p className="hint" id="pt-mem-none">No one on this team yet.</p>
+    {err ? <p className="ferr" role="alert">{err}</p> : !list ? <Skeleton label="Loading" /> : !list.length ? <p className="hint" id="pt-mem-none">No one on this team yet.</p>
       : <ul className="pt-list" id="pt-mem-list">{list.map(p => <li key={p.id} className="pt-row" data-member={p.id}>
         <span className="pt-who"><Avatar p={p} /><span className="pt-nm"><span className="pt-name">{nameOf(p)}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span>
           <span className="pt-meta">{p.last_seen ? `Seen ${ago(p.last_seen)}` : 'Never signed in'}</span></span><RoleChip p={p} /></span>

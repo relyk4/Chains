@@ -12,6 +12,7 @@ import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 
 export type AddTab = 'plan' | 'keys' | 'type';
 const TABS = [
@@ -104,7 +105,7 @@ function FromPlan({ s, done }: { s: Session; done: () => void }) {
   return <form onSubmit={submit}>
     <label className="field">Plan<Select id="pk-plan" value={pid} options={[{ v: '', l: 'Pick a plan' }, ...plans.map(p => ({ v: p.id, l: p.name || 'Untitled plan' }))]} onChange={load} /></label>
     {err ? <p className="hint ferr" role="alert">{err}</p> : null}
-    {pid && !got && !err ? <p className="hint">Loading…</p> : null}
+    {pid && !got && !err ? <Skeleton label="Loading" /> : null}
     {got ? <>
       <div className="pk-pickbar">
         <span className="srch"><Ico n="search" /><input id="pk-filter" type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={q} onChange={e => { setQ(e.target.value); last.current = -1 }} /></span>

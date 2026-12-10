@@ -9,7 +9,7 @@ import { Count, IconButton } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
-import { RowMenu } from '../ui/parts';
+import { RowMenu, Skeleton } from '../ui/parts';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
 import { Avatar, BulkBar } from './TeamMembers';
@@ -136,7 +136,7 @@ export function PeopleList({ data }: { data: P }) {
       </div>
     </div>
     {bulk && ticked.size ? <BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /> : null}
-    {!got ? <p className="hint">Loading…</p> : shown.length ? <table className="pt-tbl" id="pt-people">
+    {!got ? <Skeleton label="Loading" /> : shown.length ? <table className="pt-tbl" id="pt-people">
       <thead><tr>{bulk ? <th scope="col" className="pt-c-sel"><Checkbox aria-label="Select everyone on this page" checked={shown.every(p => ticked.has(p.id)) ? true : shown.some(p => ticked.has(p.id)) ? 'indeterminate' : false}
         onChange={v => { const m = new Map(ticked); for (const p of shown) { if (v) m.set(p.id, p); else m.delete(p.id) } setTicked(m) }} /></th> : null}<th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
       <tbody><Rows list={shown} data={data} group={group} counts={counts} sel={bulk ? ticked : null} onPick={pick} /></tbody>
