@@ -17,6 +17,7 @@ import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
 import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
 import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
+import { gitlabIterations, routeGitlabSprints, setGitlabIterations } from "./gitlabsprints";
 import { fieldMapOf } from "./fieldmap";
 import { calAdminPublic, putCalAdmin, routeCalendar } from "./calendar";
 import { hookPublic, putHook, testHook } from "./webhook";
@@ -28,10 +29,10 @@ const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
 
 /** Return [body, status] for /api/integrations… and /api/plans/<id>/(sync|push). */
-/** Jira's card also lists each team's board for its sprints (#201); GitLab's says whether its webhook token is set
- * (#541), never the token. */
+/** Jira's card also lists each team's board for its sprints (#201); GitLab's each team's iteration group (#539) and
+ * whether its webhook token is set (#541), never the token. */
 const withBoards = (con: Database, kind: string, d: Dict) =>
-  kind === "jira" ? { ...d, boards: jiraBoards(con) } : kind === "gitlab" ? { ...d, has_hook: hasHook() } : d;
+  kind === "jira" ? { ...d, boards: jiraBoards(con) } : kind === "gitlab" ? { ...d, iterations: gitlabIterations(con), has_hook: hasHook() } : d;
 
 export async function routeInt(method: string, p: string[], b: Dict, user: string, client: string, adminTok: string,
   me: Person | null = null, q: Map<string, string> = new Map()): Promise<Reply> {
@@ -50,6 +51,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   if (!CFG.integrations) return err(403, "Integrations are off on this server. Start it with --integrations to turn them on.");
   if (p[0] === "integrations") {
     if (p[1] === "jira" && p[2] === "sprints") return routeJiraSprints(method, p, q, b, me);
+    if (p[1] === "gitlab" && p[2] === "sprints") return routeGitlabSprints(method, p, q, b, me);
     // Calendar sync (#358): the admin's allowed hosts, and each person's own calendar.
     if (p[1] === "calendar" && p[2] === "me") return routeCalendar(method, p, b, me);
     if (p[1] === "calendar" && p.length === 2 && method === "PUT") {
@@ -102,6 +104,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         // After the row, so a failed save rolls it back; the token column stays empty (see the secrets file).
         // Boards first: a bad one throws, rolling back the row, before the token is written outside the transaction.
         if (kind === "jira" && Object.hasOwn(b, "boards")) setJiraBoards(con, b.boards);
+        if (kind === "gitlab" && Object.hasOwn(b, "iterations")) setGitlabIterations(con, b.iterations);
         // Before the token, so a refused hook token leaves both unchanged.
         const hookMoved = kind === "gitlab" && putHookToken(b);
         setSecretToken(kind, token);

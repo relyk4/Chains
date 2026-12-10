@@ -23,6 +23,8 @@ export interface IntItem {
   interval: number; allow?: string; scope_hint?: string; insecure?: boolean; allow_http?: boolean;
   /** Jira only (#201): every team and the board its Calendar sprints come from ("" for none). */
   boards?: { team_id: number; team: string; board_id: string }[];
+  /** GitLab only (#539): every team and the group (optionally " cadence:N") its Calendar sprints come from as iterations. */
+  iterations?: { team_id: number; team: string; scope: string }[];
   /** Jira only (#360): Jira fields mapped to plan custom fields. */
   field_map?: FieldMapRow[];
   /** GitLab only (#541): whether a webhook token is saved. */
@@ -114,6 +116,8 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     if (p.kind === 'gitlab') readHook(b);
     const boards = c.querySelectorAll<HTMLInputElement>('[data-ib]');
     if (boards.length) b.boards = Object.fromEntries([...boards].map(f => [f.dataset.ib!, f.value.trim()]));
+    const iters = c.querySelectorAll<HTMLInputElement>('[data-ig]');
+    if (iters.length) b.iterations = Object.fromEntries([...iters].map(f => [f.dataset.ig!, f.value.trim()]));
     if (p.fields.includes('field_map')) b.field_map = readFieldMap(c);
     try { await put(b); a.redraw(p.kind, { text: 'Saved.' }) }
     // A refused save keeps what was typed and says why under the buttons; only a lost admin unlock reloads.
@@ -131,7 +135,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
   const hd = <div className="icard-hd"><h4>{p.label}</h4><Chip p={p} on={!!a.on[p.kind]} /><span className="grow"></span><Checkbox role="switch" className="tgl" data-ion="" aria-label={'Use ' + p.label} checked={on} disabled={locked} onChange={v => void toggle(v)} /></div>;
   if (!on) return <div className="icard off" data-int={p.kind} ref={ref}>{hd}{s ? <p className="hint ferr" role="status">{s.text}</p> : null}</div>;
   return <div className="icard" data-int={p.kind} ref={ref} data-dirty={a.dirty[p.kind] ? '' : undefined}
-    onInput={e => { if ((e.target as HTMLElement).matches('[data-ik],[data-ib]')) a.markDirty(p.kind) }}>
+    onInput={e => { if ((e.target as HTMLElement).matches('[data-ik],[data-ib],[data-ig]')) a.markDirty(p.kind) }}>
     {hd}
     <div className="icard-dep"><Segmented aria-label={`${p.label} deployment`} attr="data-idep" value={dep} onPick={v => { a.markDirty(p.kind); setDep(v) }} choices={p.deployments.map(([v, l]) => ({ v, label: l }))} /></div>
     <Connection p={p} dep={dep} locked={locked} f={f} markDirty={() => a.markDirty(p.kind)} />
@@ -166,7 +170,7 @@ function Connection({ p, dep, locked, f: { tf, token, ck }, markDirty }: { p: In
   </>;
 }
 
-/** Custom fields and where new issues go, and for Jira the board each team's sprints come from. */
+/** Custom fields and where new issues go, and the board (Jira) or group (GitLab) each team's sprints come from. */
 function Issues({ p, locked, f: { tf, dirty } }: { p: IntItem; locked: boolean; f: Fields }) {
   const h = p.hints || {}, jira = p.fields.includes('email');
   return <>
@@ -178,6 +182,10 @@ function Issues({ p, locked, f: { tf, dirty } }: { p: IntItem; locked: boolean; 
     {jira ? <><h5>Sprints for the Calendar</h5>
       <p className="hint">The Jira board each team's sprints and completed story points come from, by its number (in the board's address, rapidView=12 or boards/12). The board must be in an allowed project. Planned SP stay manual.</p>
       {p.boards?.length ? <div className="icard-f">{p.boards.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ib={t.team_id} inputMode="numeric" defaultValue={t.board_id} placeholder="No board" autoComplete="off" disabled={locked} /></label></div>)}</div>
+        : <p className="hint">There are no teams yet. Add them in People &amp; teams.</p>}</> : null}
+    {p.iterations ? <><h5>Sprints for the Calendar</h5>
+      <p className="hint">The GitLab group each team's sprints come from as iterations, with completed story points from the weight of closed issues. Add cadence:12 after the group to use one iteration cadence. Iterations need GitLab Premium or Ultimate. Planned SP stay manual.</p>
+      {p.iterations.length ? <div className="icard-f">{p.iterations.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ig={t.team_id} defaultValue={t.scope} placeholder="No group" autoComplete="off" spellCheck={false} disabled={locked} /></label></div>)}</div>
         : <p className="hint">There are no teams yet. Add them in People &amp; teams.</p>}</> : null}
   </>;
 }

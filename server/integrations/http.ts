@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { CFG, VERSION } from "../config";
 import { dumps, now, str as pyText, type Dict, type JsonVal } from "../compat";
 
-/** A provider call failed; the message is safe to show (it never holds the token). */
 /** A failed outside call, said for people; `status` is the HTTP status when the tracker answered one (0 otherwise). */
 export class IntError extends Error {
   constructor(message: string, readonly status = 0) { super(message); }

@@ -585,6 +585,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(!gh().querySelector('[data-ik]'), 'switching GitHub off folds it again')}
     {const gl = () => $('#ap-intb [data-int=gitlab]'); gl().querySelector('[data-ion]').click(); await settle();
       ok(gl().querySelector('[data-ihook-url]').value.endsWith('/api/integrations/gitlab/hook') && gl().querySelector('[data-ik=hook_token]') && /schedule above stays the default/.test(gl().textContent) && !$('#ap-intb [data-int=github] [data-ihook-url]'), 'the GitLab card shows its webhook address, a token field and that polling stays the default');
+      ok(/Sprints for the Calendar/.test(gl().textContent) && /as iterations/.test(gl().textContent), 'GitLab\'s card offers each team\'s iteration group for Calendar sprints (#539)');
       gl().querySelector('[data-ion]').click(); await settle()}
     $('#ap-x').click(); await settle();
     ok($('#apd') && /Not saved/.test(card().textContent) && d.activeElement === card().querySelector('[data-ia=save]'), 'Back with unsaved card edits keeps Settings open, says so and moves to Save');

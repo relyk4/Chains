@@ -65,39 +65,40 @@ export function Capacity() {
   </section>;
 }
 
-/** One pending Jira value, said plainly: "Sam Lee's completed SP in PLAT 1: 6 here, 3 in Jira". */
-function pendingText(p: JiraPending) {
+/** One pending tracker value, said plainly: "Sam Lee's completed SP in PLAT 1: 6 here, 3 in Jira". */
+function pendingText(p: JiraPending, from: string) {
   const what = p.field === 'completed_sp' ? `${p.name ?? 'Someone'}'s completed SP in ${p.sprint}` : `${p.sprint}'s ${p.field === 'name' ? 'name' : p.field === 'start' ? 'first day' : 'last day'}`;
-  return `${what}: ${p.have ?? 'none'} here, ${p.jira} in Jira`;
+  return `${what}: ${p.have ?? 'none'} here, ${p.jira} in ${from}`;
 }
 
-/** Jira people who match nobody, once each: "Zoe Park (8 SP in 4 sprints)". */
+/** Tracker people who match nobody, once each: "Zoe Park (8 SP in 4 sprints)". */
 function unmatched(j: JiraSync) {
   const by = new Map<string, { sp: number; n: number }>();
   for (const u of j.unmatched) { const t = by.get(u.who) ?? { sp: 0, n: 0 }; t.sp += u.sp; t.n++; by.set(u.who, t) }
   return [...by].map(([who, t]) => `${who} (${t.sp} SP in ${pl(t.n, 'sprint')})`);
 }
 
-/** The Jira sprint sync (#201): when it last ran or why it failed, Sync now for the PM, and the values the PM decides
- * on (Jira's differs from one typed here) and the Jira people who match nobody on the team. */
+/** The sprint sync from Jira (#201) or GitLab (#539): when it last ran or why it failed, Sync now for the PM, and the
+ * values the PM decides on (the tracker's differs from one typed here) and the tracker's people who match nobody on the team. */
 function JiraLine({ j, team }: { j: JiraSync; team: number }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), from = j.source === 'gitlab' ? 'GitLab' : 'Jira', fromS = `${from}'s`;
   const run = (f: () => Promise<void>) => { setBusy(true); f().catch((e: Error) => toast(e.message)).finally(() => setBusy(false)) };
   const failed = j.error !== null && (j.ts === null || (j.error_ts ?? 0) >= j.ts);
   return <div className="cap-jira" id="cap-jira">
     <div className="cap-jira-hd">
-      <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? 'Not synced from Jira yet' : <><Ico n="check" />{`Synced from Jira · ${ago(j.ts)}`}</>}</p>
-      {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team))}><Ico n="reset" />Sync now</button> : null}
+      <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? `Not synced from ${from} yet` : <><Ico n="check" />{`Synced from ${from} · ${ago(j.ts)}`}</>}</p>
+      {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team, j.source))}><Ico n="reset" />Sync now</button> : null}
     </div>
-    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{j.error}</p> : !j.enabled ? <p className="hint">Jira is turned off in Settings &gt; Integrations.</p> : null}
+    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{j.error}</p> : !j.enabled ? <p className="hint">{`${from} is turned off in Settings > Integrations.`}</p>
+      : j.note ? <p className="hint" id="cap-jira-note">{j.note}</p> : null}
     {j.pending.length ? <details className="cap-jira-list" id="cap-jira-pending">
-      <summary className="cap-jira-h"><Ico n="chev-right" c="cv" />{`${pl(j.pending.length, 'value differs', 'values differ')} from Jira. Hand-typed values stay until you use Jira's.`}</summary>
-      <ul>{j.pending.map(p => <li key={`${p.sprint_id}:${p.field}:${p.person_id ?? ''}`}><span>{pendingText(p)}</span>
-        <button className="btn sm" disabled={busy} aria-label={`Use Jira's value for ${pendingText(p)}`} onClick={() => run(() => acceptJira(team, p))}><Ico n="check" />Use Jira's</button></li>)}</ul>
+      <summary className="cap-jira-h"><Ico n="chev-right" c="cv" />{`${pl(j.pending.length, 'value differs', 'values differ')} from ${from}. Hand-typed values stay until you use ${fromS}.`}</summary>
+      <ul>{j.pending.map(p => <li key={`${p.sprint_id}:${p.field}:${p.person_id ?? ''}`}><span>{pendingText(p, from)}</span>
+        <button className="btn sm" disabled={busy} aria-label={`Use ${fromS} value for ${pendingText(p, from)}`} onClick={() => run(() => acceptJira(team, j.source, p))}><Ico n="check" />{`Use ${fromS}`}</button></li>)}</ul>
     </details> : null}
     {j.unmatched.length ? <p className="hint" id="cap-jira-unmatched">{'Not matched to anyone on the team (by email or name): '
       + unmatched(j).join(', ') + '.'}</p> : null}
-    {j.trimmed?.length ? <p className="hint" id="cap-jira-trimmed">{'Ended a day early, because the next Jira sprint starts that day: ' + j.trimmed.map(x => `${x.sprint} (now ends ${x.end})`).join(', ') + '.'}</p> : null}
+    {j.trimmed?.length ? <p className="hint" id="cap-jira-trimmed">{`Ended a day early, because the next ${from} sprint starts that day: ` + j.trimmed.map(x => `${x.sprint} (now ends ${x.end})`).join(', ') + '.'}</p> : null}
     {j.skipped.length ? <p className="hint" id="cap-jira-skipped">{'Not imported: ' + j.skipped.map(x => `${x.sprint} (${x.why})`).join(', ') + '.'}</p> : null}
   </div>;
 }
