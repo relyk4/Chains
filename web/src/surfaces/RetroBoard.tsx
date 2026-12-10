@@ -13,6 +13,7 @@ import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Info } from '../ui/Info';
+import { Meta, RowMenu } from '../ui/parts';
 import { AppBarStart } from './Main';
 import { when } from './Retro';
 import { CardView, drag, taskSay } from './RetroCard';
@@ -80,7 +81,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
       {b.carried.length ? <section className="rt-carried" id="rt-carried" aria-labelledby="rt-car-h">
         <h3 className="pk-h" id="rt-car-h">{`Open actions from last time · ${b.carried.length}`}</h3>
         <ul>{b.carried.map(c => <li key={c.id}><Ico n="list-checks" /><span className="rt-ct">{c.text}</span>
-          {c.owner ? <span className="pk-sm">{c.owner}</span> : null}{c.task ? <span className="pk-sm">{taskSay(c.task)}</span> : null}<span className="pk-sm">{c.from}</span></li>)}</ul>
+          {c.owner ? <Meta as="span">{c.owner}</Meta> : null}{c.task ? <Meta as="span">{taskSay(c.task)}</Meta> : null}<Meta as="span">{c.from}</Meta></li>)}</ul>
       </section> : null}
       <div className="rt-cols" ref={colsRef}>
         {b.columns.map((c, i) => <Column key={c.id} b={b} col={c} i={i} ro={ro} onTask={setTask} onGrip={grip}
@@ -193,7 +194,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
         : <h3 className="pk-h" id={`rt-ch-${col.id}`}>{col.name}</h3>}
       {naming === null ? <Count n={n} tone="inv" label={pl(n, 'card')} /> : null}
       {ro || naming !== null ? null : b.can_facilitate
-        ? <Menu id={`rt-colm-${col.id}`} label="Column" open={menu} onOpenChange={setMenu} trigger={<button className="btn sm quiet rt-cmb" data-colmenu={col.id} aria-label={`${col.name} column actions`}><Ico n="more" /></button>}>
+        ? <RowMenu id={`rt-colm-${col.id}`} label={`${col.name} column actions`} className="rt-cmb" data-colmenu={col.id} open={menu} onOpenChange={setMenu}>
           <Item data-rename={col.id} onSelect={() => setNaming(col.name)}><Ico n="pencil" />Rename</Item>
           {i > 0 ? <Item data-colleft={col.id} onSelect={() => void moveColumn(col.id, b.columns[i - 1]!.id)}><Ico n="chev-left" />Move left</Item> : null}
           {i < last ? <Item data-colright={col.id} onSelect={() => void moveColumn(col.id, b.columns[i + 2]?.id ?? null)}><Ico n="chev-right" />Move right</Item> : null}
@@ -201,7 +202,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
           <div className="sws rt-sws" role="group" aria-label="Colour">{TONES.map(t => <Item key={t} className={'sw2' + (t === tone ? ' on' : '')} data-tone={String(t)} data-coltone={col.id}
             aria-label={`Colour ${t}${t === tone ? ', current' : ''}`} onSelect={() => { if (t !== tone) void colourColumn(col.id, t) }}>{null}</Item>)}</div>
           {col.id !== 'actions' ? <><Sep /><Item className="danger" data-rmcol={col.id} onSelect={remove}><Ico n="trash" />Remove column…</Item></> : null}
-        </Menu>
+        </RowMenu>
         : <IconButton icon="pencil" className="sm" data-rename={col.id} label={`Rename ${col.name}`} onClick={() => setNaming(col.name)} />}
     </div>
     {col.prompt ? <p className="hint rt-prompt">{col.prompt}</p> : null}

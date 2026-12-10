@@ -39,11 +39,11 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
 .meta{display:inline-flex;align-items:center;gap:var(--s2);margin:0;color:var(--mute);font-size:var(--t-sm)}
 .meta>.ico{flex:none}
 
-/* Empty, error: one muted line; as a block a centred heading, the reason and the way out. An error's icon is late
-   and its words ink, since they need reading. */
-.empty-state{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute);text-align:center}
+/* Empty, error: one muted line, lined up with the content it stands in for; as a block a centred heading, the
+   reason and the way out. An error's icon is late and its words ink, since they need reading. */
+.empty-state{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute)}
 .empty-state>.ico{flex:none}
-.empty-block{flex-direction:column;gap:var(--s3);padding:var(--s6) var(--s4)}
+.empty-block{flex-direction:column;justify-content:center;text-align:center;gap:var(--s3);padding:var(--s6) var(--s4)}
 .empty-block>:is(h2,h3,h4){margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold);text-wrap:balance}
 .empty-block>p{max-width:52ch;margin:0;text-wrap:pretty}
 .empty-state.framed{border:1px dashed var(--line);border-radius:var(--r-3)}
