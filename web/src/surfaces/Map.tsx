@@ -11,6 +11,8 @@ import { tl } from './Timeline';
 import { compared } from '../state/baseline';
 import { useRaidFlags } from '../state/raid';
 
+/** The board's width without the inset beside an open editor (map.css), so the layout doesn't change when it opens. */
+const fullW = (b: HTMLElement) => b.clientWidth + (parseFloat(getComputedStyle(b).marginRight) || 0);
 export function MapView({ hidden }: { hidden: boolean }) {
   const P = usePlan(), { S, C } = P, sz = useSizes();
   const sel = useStore(s => s.v.sel), selRel = useStore(s => s.v.selRel), focus = useStore(s => s.v.focus), flt = useStore(s => s.v.flt), prioRows = useStore(s => s.v.prioRows);
@@ -35,12 +37,12 @@ export function MapView({ hidden }: { hidden: boolean }) {
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.
-  useLayoutEffect(() => { setW(board.current!.clientWidth) }, []);
+  useLayoutEffect(() => { setW(fullW(board.current!)) }, []);
   useEffect(() => {
     const b = board.current!;
     const off = installMap({ board: b, grid: () => grid.current!, geo: () => geo.current!, redraw, post: f => { posts.current.push(f) } });
     // The map's layout depends on the board's width; the timeline's height limit on the window's height.
-    const views = document.getElementById('views'), ro = new ResizeObserver(() => setW(b.clientWidth));
+    const views = document.getElementById('views'), ro = new ResizeObserver(() => setW(fullW(b)));
     if (views) ro.observe(views);
     const onResize = () => { if (store.get().v.view === 'map' && geo.current && tlBody() !== geo.current.TB) redraw() };
     const onFs = () => { if (!document.fullscreenElement && store.get().v.full) setView({ full: false }) };

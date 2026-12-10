@@ -31,7 +31,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Mod + Enter', 'In search: show every match in this plan on the map, Grid or Gantt (‹ › step through them, Esc clears)'],
     ['?', 'This list of keyboard shortcuts'],
     ['Mod + Z', 'Undo the last change (outside text fields)'],
-    ['Esc', 'Close a dialog, menu or the editor; clear the selection; cancel a drag; leave full screen'],
+    ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
     ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board, Backlog and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
   ]],
