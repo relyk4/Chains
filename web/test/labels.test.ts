@@ -52,7 +52,7 @@ describe('labels', () => {
     expect(P.items.find(i => i.key === 'K-1')!.labels).toEqual(['one', 'two']);
     expect(P.items.find(i => i.key === 'K-2')!.labels).toBeUndefined();
   });
-  test('a live sync replaces labels only from a tracker that owns them (Jira), not GitHub or GitLab', () => {
+  test('a live sync replaces labels only from a tracker that owns them (Jira, GitLab), not GitHub', () => {
     const run = (owns: string[]) => {
       const P = S(); P.items.find(i => i.id === 'a')!.key = 'K-1';
       syncApply(P, { label: 'T', owns, records: [{ key: 'K-1', title: 'A', type: 'Story', status: '', status_category: 'todo', assignee: '', due: '', start: '', done: '', parent_key: '', blocks: [], labels: ['bug'], release: '' }] });
@@ -60,5 +60,14 @@ describe('labels', () => {
     };
     expect(run(['name', 'status'])).toEqual(['Backend', 'UI']);
     expect(run(['name', 'labels'])).toEqual(['bug']);
+  });
+
+  test('a synced label holding a comma stays one label, and story points follow only when sent (#538)', () => {
+    const P = S(), a = P.items.find(i => i.id === 'a')!; a.key = 'g/p#1'; a.sp = 3;
+    const r = { key: 'g/p#1', title: 'A', type: 'issue', labels: ['needs, review', 'ui'] };
+    syncApply(P, { label: 'GitLab', owns: ['name', 'labels', 'sp'], records: [{ ...r, sp: null }] });
+    expect([a.labels, a.sp]).toEqual([['needs, review', 'ui'], 3]);
+    syncApply(P, { label: 'GitLab', owns: ['name', 'labels', 'sp'], records: [{ ...r, sp: 5 }] });
+    expect(a.sp).toBe(5);
   });
 });

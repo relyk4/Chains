@@ -9,7 +9,7 @@ import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
-import { del, edLk, go, move, moveGate, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
+import { del, edLk, go, move, moveGate, moveSteps, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
 import { K, LS } from '../state/prefs';
 import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
 import { calNames, psNames, psOpts } from '../state/planCal';
@@ -34,6 +34,7 @@ import { LabelsField } from './Labels';
 import { statuses, stOf } from '../model/statuses';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
+import { ItemMrs } from './ItemMrs';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
@@ -189,13 +190,24 @@ function DepBlock({ C, it, title, say }: { C: Computed; it: Item; title: string;
 }
 
 // ------------------------------------------------------------------ step and gate rows (actions.js)
+/** A typed whole number, or null for text that isn't one. */
+const typedStep = (v: string) => { const t = v.trim(); return /^\d+$/.test(t) ? +t : null };
+// One step control (#506): a typed step goes through moveSteps(), which snaps one set too early and says why.
 function MoveRow({ C, it }: { C: Computed; it: Item }) {
   const s = C.step[it.id]!, mn = C.minOf(it.id), pin = !!it.earliest && it.earliest > mn;
-  return <div className="btns"><button className="btn" data-act="mvl" disabled={s <= mn} onClick={act('mvl', () => moveTo(it.id, s - 1))}><Ico n="chev-left" />Earlier step</button><button className="btn" data-act="mvr" onClick={act('mvr', () => moveTo(it.id, s + 1))}>Later step<Ico n="chev-right" /></button>{pin ? <button className="btn" data-act="unpin" onClick={() => moveTo(it.id, mn)}><Ico n="reset" />Unpin</button> : null}<span className="muted">{pin ? `Pinned. Its links would allow step ${mn}.` : s <= mn && mn > 1 ? `This is the earliest step its links allow (step ${mn}).` : 'You can also drag its bar on the map.'}</span></div>;
+  return <>
+    <div className="two"><label className="field">Step<NumberField id="f-step" data-f="step" min={1} downOff={s <= mn} max={C.N + 1} value={String(s)} aria-describedby="f-steph" onCommit={v => { const n = typedStep(v); if (n !== null && n !== s) moveSteps([it.id], n) }} /></label>
+      <div className="btns stpst"><span className="muted" id="f-stepst">{pin ? `Pinned · its links allow step ${mn}` : `Auto (step ${s})`}</span>{pin ? <button className="btn sm" data-act="unpin" onClick={() => moveTo(it.id, mn)}><Ico n="reset" />Unpin</button> : null}</div></div>
+    <p className="hint" id="f-steph">{pin ? `Pinned. Its links would allow step ${mn}.` : s <= mn && mn > 1 ? `This is the earliest step its links allow (step ${mn}).` : 'You can also drag its bar on the map.'}</p>
+  </>;
 }
 function GateRow({ C, it }: { C: Computed; it: Item }) {
   const g = C.step[it.id]!, mn = C.minOf(it.id), p = it.gate;
-  return <div className="btns"><button className="btn" data-act="mvl" disabled={g <= mn} onClick={act('mvl', () => moveGate(it.id, g - 1))}><Ico n="chev-left" />Earlier gate</button><button className="btn" data-act="mvr" onClick={act('mvr', () => moveGate(it.id, g + 1))}>Later gate<Ico n="chev-right" /></button>{p ? <button className="btn" data-act="unpin" onClick={() => moveGate(it.id, mn)}><Ico n="reset" />Reset to auto</button> : null}<span className="muted">{p ? (p >= mn ? `Pinned to ${gateTxt(p)}. ${allowTxt(mn)}.` : `Pinned to ${gateTxt(p)}, but its links push it to ${gateTxt(mn)}.`) : `At ${gateTxt(g)}, the earliest its links allow. Drag its marker on the map to pin it.`}</span></div>;
+  return <>
+    <div className="two"><label className="field">Gate after step<NumberField id="f-step" data-f="gate" min={0} downOff={g <= mn} max={C.N} value={String(g)} aria-describedby="f-steph" onCommit={v => { const n = typedStep(v); if (n !== null && n !== g) moveSteps([it.id], n) }} /></label>
+      <div className="btns stpst"><span className="muted" id="f-stepst">{p ? `Pinned · ${mn > 0 ? `its links allow ${gateTxt(mn)}` : 'auto would sit at the start'}` : `Auto (${gateTxt(g)})`}</span>{p ? <button className="btn sm" data-act="unpin" onClick={() => moveGate(it.id, mn)}><Ico n="reset" />Reset to auto</button> : null}</div></div>
+    <p className="hint" id="f-steph">{p ? (p >= mn ? `Pinned to ${gateTxt(p)}. ${allowTxt(mn)}.` : `Pinned to ${gateTxt(p)}, but its links push it to ${gateTxt(mn)}.`) : `At ${gateTxt(g)}, the earliest its links allow. Drag its marker on the map to pin it.`}</p>
+  </>;
 }
 /** "Show under" for milestones and externals: their top section, between objectives, or any objective or feature; and
  * "Position" among that group's rows (#175). It only moves the row. */
@@ -326,7 +338,6 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const kind = KIND[it.type], pm = pr && it.type === 'task', ext = it.type === 'ext', id = it.id;
   const hasTk = ['task', 'feat', 'obj', 'ext'].includes(it.type), mo: string[] = [], more: ReactNode[] = [];
   if (hasTk) { more.push(<Frag key="url"><label className="field">Custom ticket link<input id="f-url" data-f="url" type="url" value={it.url} aria-invalid={urlBad(it) ? true : undefined} placeholder="Optional full https:// link" autoComplete="off" onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.url = v }) }} /></label><p className="hint" id="f-tkl"><TkSay S={S} it={it} /></p></Frag>); if (okUrl(it.url) || String(it.url || '').trim()) mo.push('custom ticket link') }
-  if (it.type === 'task') { more.push(<Frag key="pin"><label className="field">Pinned to step<NumberField id="f-earliest" data-f="earliest" min={1} value={String(it.earliest || '')} placeholder="Auto" onFocus={beginEdit} onInput={v => { const n = +v; soft(S => { itm(S, id)!.earliest = n > 0 ? Math.floor(n) : null }) }} /></label><p className="hint">Keeps it at this step or later.</p></Frag>); if (it.earliest) mo.push('pinned to step ' + it.earliest) }
   if (it.type === 'ms' || ext) { more.push(<UnderRow key="under" C={C} it={it} />); if (it.parent) mo.push('shown under ' + (C.lbl[it.parent] || '')); else if (it.after !== undefined) mo.push('shown between objectives') }
   const owner = <label className="field">{ext ? 'Contact' : 'Owner'}{ext ? <F it={it} f="owner" id="f-owner" placeholder="Who to ask on their side" /> : <OwnerF it={it} id="f-owner" placeholder="Unassigned" />}</label>;
   const key = <label className="field">Ticket key<F it={it} f="key" id="f-key" placeholder="e.g. UDM-1031" /></label>, kk = String(it.key || '').trim();
@@ -351,6 +362,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      <ItemMrs itemKey={String(it.key || '')} />
       <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>

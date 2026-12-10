@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { recalc, ROOT } from '../src/model/compute';
-import { markAt, markRows, spotPh } from '../src/model/items';
+import { markAt, markRows, spotPh, stepPin, stepPins } from '../src/model/items';
 import type { Plan, ViewCtx } from '../src/model/types';
 
 const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null };
@@ -43,5 +43,22 @@ describe('spotPh', () => {
     expect(spotPh(C, O, 0, true, '')).toBe(`before ${lbl('o')}`);
     expect(spotPh(C, O, 1, true, '')).toBe(`after ${lbl('o')}`);
     expect(spotPh(C, [], 0, true, '')).toBe('between objectives');
+  });
+});
+
+// A typed step (#506): below the earliest its links allow snaps there, at it unpins, after it pins.
+describe('stepPin and stepPins', () => {
+  const P = norm({ title: 'P', items: [
+    { id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
+    { id: 'a', type: 'task', name: 'A', parent: 'f' }, { id: 'b', type: 'task', name: 'B', parent: 'f', deps: [{ id: 'a', type: 'FS' }] },
+    { id: 'm', type: 'ms', name: 'M', deps: [{ id: 'b', type: 'FS' }] }, { id: 'x', type: 'ext', name: 'X', xref: { plan: 'q', item: 'z' } },
+  ] })!, D = recalc(P, V).C;
+  test('below the minimum snaps to it, unpinned', () => expect(stepPin(D, 'b', 1)).toEqual({ at: 2, pin: null, snap: true }));
+  test('at the minimum is auto', () => expect(stepPin(D, 'b', 2)).toEqual({ at: 2, pin: null, snap: false }));
+  test('after the minimum pins', () => expect(stepPin(D, 'b', 5)).toEqual({ at: 5, pin: 5, snap: false }));
+  test('several items each snap to their own minimum; features and followed items are left out', () => {
+    const r = stepPins(D, ['a', 'b', 'm', 'f', 'x'], 1);
+    expect([...r.keys()]).toEqual(['a', 'b', 'm']);
+    expect([r.get('a')!.pin, r.get('b')!.snap, r.get('m')!.at]).toEqual([null, true, 2]);
   });
 });

@@ -131,6 +131,9 @@ const STATES: State[] = [
   menu2('map-lines-off', '#lines'), menu2('map-tags', '#tags'),
   { name: 'grid', run: view('grid') },
   { name: 'grid-edit', run: async p => { await view('grid')(p); await p.dblclick('#gridv tbody tr.task td[data-k=name]'); await p.waitForSelector('#gridv td.editing input'); await p.waitForTimeout(100) } },
+  // #506: a task's step field, pinned, in its panel; and the Grid's Step column with two pinned steps marked.
+  { name: 'editor-step', run: async p => { await p.evaluate(() => { localStorage.setItem('planner.clickopens', 'panel'); ([...document.querySelectorAll('#grid .lr')].find(r => r.querySelector('.cd')?.textContent === '2.1.3') as HTMLElement).click() }); await p.waitForSelector('#f-step', { state: 'attached' }); await p.evaluate(() => { const d = document.querySelector<HTMLDetailsElement>('#dr details[data-sec=step]')!; d.open = true; d.dispatchEvent(new Event('toggle')) }); const f = p.locator('#f-step'); await f.fill(String(+(await f.inputValue()) + 2)); await f.press('Enter'); await p.waitForSelector('#dr [data-act=unpin]'); await p.evaluate(() => document.querySelector('#dr details[data-sec=step]')!.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200) } },
+  { name: 'grid-steps-pinned', run: async p => { await view('grid')(p); for (const i of [0, 2]) { const td = p.locator('#gridv tbody tr.task td[data-k=step]').nth(i), n = +(await td.innerText()); await td.dispatchEvent('dblclick'); const inp = p.locator('#gridv td.editing input'); await inp.fill(String(n + 2)); await inp.press('Enter'); await p.keyboard.press('Escape') } await p.waitForSelector('#gridv .gpin'); await p.waitForTimeout(200) } },
   { name: 'gantt', run: view('gantt') },
   { name: 'rel-list', run: view('rel') },
   // The High-level roadmap (#397): the sample plan's chart, its zoom, an entry's editor and the Lanes dialog. Its entries

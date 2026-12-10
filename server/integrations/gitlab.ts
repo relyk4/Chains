@@ -3,7 +3,7 @@
 // Keys are group/project#iid; epics are group&iid.
 import { get, isDict, or, quote, str, strip, truthy, urlencode, urlparse, type JsonVal } from "../compat";
 import {
-  at, day, gitAllowed, gitCat, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, step,
+  at, day, gitAllowed, gitCat, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, spOf, step,
   type Provider, type Rec, type StepResult,
 } from "./common";
 import { http, IntError, type IntCfg } from "./http";
@@ -48,8 +48,8 @@ export const GitLab: Provider = {
   },
 
   key_ok: (cfg, key) => gitKeyOk(cfg, key),
-  // Labels follow GitLab on pull as they follow Jira (#382, #396); they are never written back.
-  owns: () => ["name", "status", "owner", "due", "labels"],
+  // Labels (#382, #396) and weight as story points (#538) follow GitLab on pull; neither is written back.
+  owns: () => ["name", "status", "owner", "due", "labels", "sp"],
 
   async test(cfg) {
     const me = or(await call(cfg, "GET", "user"), {});
@@ -84,6 +84,7 @@ export const GitLab: Provider = {
         assignee: a.length ? get(or(a[0], {}), "name", "") : "", due: day(get(i, "due_date")),
         done: day(get(i, "closed_at")), parent_key: ek, blocks, labels,
         release: truthy(get(i, "milestone")) ? og(get(i, "milestone"), "title", "") : "",
+        sp: spOf(get(i, "weight")), // Premium; Free sends none
       }));
     }
     for (const [ek, ep] of epics) {
