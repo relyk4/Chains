@@ -1,0 +1,70 @@
+/* ======================================================================= Parts (#505)
+   The page parts in web/src/ui/parts.tsx and surfaces/ToolPage.tsx, drawn once for every module: the module page's
+   title and reading column, the toolbar, section heads, cards, muted meta lines, empty, error and loading states,
+   grouped fields and the meter. docs/DESIGN.md, Parts. A module adds only what is its own. */
+
+/* Page: the title in the app bar (icon muted), and the centred reading column of a team tool. */
+.pg-ttl{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
+.pg-ttl .ico{color:var(--mute)}
+.content.pg-narrow{gap:var(--pg-gap);width:100%;max-width:var(--pg-w);margin:0 auto;padding:var(--pg-gap) var(--s6)}
+
+/* Toolbar: one wrapping row; a picker in it keeps a readable width instead of the field's full one. */
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.tbar>.sel{width:auto;min-width:var(--pick-w)}
+
+/* Section: a quiet heading (it labels, it doesn't shout), its count, and actions at the right. */
+.sec{display:flex;flex-direction:column;gap:var(--s3)}
+.sec-hd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.sec-h{flex:1;min-width:0;margin:0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+
+/* Card: a hairline box on the page ground. Its head is one line: the name (.card-t) grows, chips and pickers keep
+   their size. */
+.card{display:flex;flex-direction:column;gap:var(--s3);min-width:0;margin:0;padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.card.compact{gap:var(--s2);padding:var(--s3)}
+.card.compact .sel{--fh:var(--ctl-sm)}
+.card-hd{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.card-hd>.sel{flex:none;width:auto;min-width:var(--pick-w)}
+.card-t{font-weight:var(--w-medium);overflow-wrap:anywhere}
+.card-hd>.card-t{flex:1;min-width:0}
+button.card-t{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:var(--w-medium);text-align:left;cursor:pointer}
+button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radius:var(--r-1)}
+@media(hover:hover){button.card-t:hover{color:var(--accent)}}
+.card-hd>button.card-t{flex:none}
+.card-p{display:flex;flex-direction:column;gap:var(--s1);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card-p>b{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.card>.field{margin-top:0}
+.cards{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+
+/* Meta: a small muted line, an icon leading it. */
+.meta{display:inline-flex;align-items:center;gap:var(--s2);margin:0;color:var(--mute);font-size:var(--t-sm)}
+.meta>.ico{flex:none}
+
+/* Empty, error: one muted line; as a block a centred heading, the reason and the way out. An error's icon is late
+   and its words ink, since they need reading. */
+.empty-state{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute);text-align:center}
+.empty-state>.ico{flex:none}
+.empty-block{flex-direction:column;gap:var(--s3);padding:var(--s6) var(--s4)}
+.empty-block>:is(h2,h3,h4){margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold);text-wrap:balance}
+.empty-block>p{max-width:52ch;margin:0;text-wrap:pretty}
+.empty-state.framed{border:1px dashed var(--line);border-radius:var(--r-3)}
+.empty-state.err>.ico{color:var(--late)}
+.empty-state.err>p{color:var(--ink)}
+
+/* Skeleton: a quiet pulse in the hover ground; still when motion is reduced. */
+.skel{border-radius:var(--r-2);background:var(--hover);animation:skel-pulse calc(var(--dur)*8) ease-in-out infinite alternate}
+.skel-block{min-height:var(--skel-h)}
+.skel-fill{flex:1;min-height:var(--skel-h)}
+@keyframes skel-pulse{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+
+/* A field of several controls: its label on top, the controls stacked under it at their own width. */
+.fgroup{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}
+.fgroup>.seg{align-self:flex-start}
+
+/* Meter: a thin track, the fill accent; ok when done, late when over. */
+.meter{display:block;height:var(--meter-h);border-radius:var(--r-full);background:var(--line);overflow:hidden}
+.meter-f{display:block;height:100%;background:var(--accent)}
+.meter.ok .meter-f{background:var(--ok)}
+.meter.late .meter-f{background:var(--late)}
+
+@media(max-width:900px){.content.pg-narrow{padding:var(--s7) var(--s4);gap:var(--s7)}}

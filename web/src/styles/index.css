@@ -14,6 +14,7 @@
 @import "tokens.css";
 @import "base.css";
 @import "components.css";
+@import "parts.css";
 @import "dnd.css";
 @import "shell.css";
 @import "map.css";
