@@ -19,16 +19,13 @@ import { MAX_SP } from "../../shared/plan";
 import { dumps, isDict, loads, lower, now, urlencode, BadValue, type Dict } from "../compat";
 import { allow, day, INT_PAGES, needAllow } from "./common";
 import { IntError, type IntCfg } from "./http";
-import { agile } from "./jira";
+import { agile, spField } from "./jira";
 import { intCfg, intRow } from "./registry";
 
 /** The newest sprints of a board a sync looks at. */
 const KEEP = 20;
 /** Story points as Capacity keeps them: halves, at most 999. */
 const BOARD_RE = /^\d{1,18}$/;
-const FIELD_RE = /^[A-Za-z0-9_]{1,60}$/;
-/** The story points field when the admin leaves it blank: Jira Cloud's "Story point estimate". */
-const SP_FIELD = "customfield_10016";
 const FIELDS = ["name", "start", "end"] as const;
 
 interface BoardRow { team_id: number; board_id: string; ts: number | null; result: string | null; error: string | null; error_ts: number | null }
@@ -71,8 +68,8 @@ const text = (v: unknown) => (typeof v === "string" ? v : "");
 async function fetchBoard(cfg: IntCfg, board: string): Promise<JSprint[]> {
   needAllow(cfg, "Jira");
   const keys = new Set(allow(cfg).map(a => a.toUpperCase()));
-  const field = text(cfg.sp_field).trim() || SP_FIELD;
-  if (!FIELD_RE.test(field)) throw new IntError("The story points field must be a field id, like customfield_10016");
+  const field = spField(cfg);
+  if (!field) throw new IntError("The story points field must be a field id, like customfield_10016");
   const b = await agile(cfg, `board/${board}`);
   const loc = isDict(b) && isDict(b.location) ? b.location : null;
   if (!keys.has(text(loc?.projectKey).toUpperCase())) throw new IntError(`Board ${board} is not in a project an admin allows for Jira`);
