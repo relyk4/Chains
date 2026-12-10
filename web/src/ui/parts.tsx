@@ -104,7 +104,7 @@ export function Meter({ value, max, label, tone, className, ...rest }: Pass & { 
 
 /** A row's or card's ⋯ menu: a quiet icon button that opens a Menu. label names both (say whose: "Actions for Mo").
  *  className, triggerId and data-* go on the trigger button (tests find it by them); menuClass on the pop-up. */
-export function RowMenu({ id, label, tip, triggerId, className, menuClass, disabled, open, onOpenChange, children, ...data }: { id: string; label: string; tip?: string; triggerId?: string; className?: string; menuClass?: string; disabled?: boolean; open?: boolean; onOpenChange?: (o: boolean) => void; children: ReactNode } & Data) {
+export function RowMenu({ id, label, tip, triggerId, size = 'sm', className, menuClass, disabled, open, onOpenChange, children, ...data }: { id: string; label: string; tip?: string; triggerId?: string; size?: 'sm' | 'md'; className?: string; menuClass?: string; disabled?: boolean; open?: boolean; onOpenChange?: (o: boolean) => void; children: ReactNode } & Data) {
   return <Menu id={id} label={label} className={menuClass ? 'menu ' + menuClass : undefined} open={open} onOpenChange={onOpenChange}
-    trigger={<IconButton {...data} icon="more" id={triggerId} className={cx('sm quiet', className)} label={label} tip={tip} disabled={disabled} />}>{children}</Menu>;
+    trigger={<IconButton {...data} icon="more" id={triggerId} className={cx(size === 'sm' && 'sm', 'quiet', className)} label={label} tip={tip} disabled={disabled} />}>{children}</Menu>;
 }
