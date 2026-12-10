@@ -120,7 +120,7 @@ function overBanked(con: Database, person: number, start: string, end: string): 
 function capacityMoved(con: Database, p: Person, from: string, to: string, before: ReturnType<typeof availableIn>): Dict[] {
   return [...availableIn(con, p, from, to)].flatMap(([id, a]) => {
     const was = before.get(id);
-    return was && was.available_sp !== a.available_sp ? [{ sprint_id: id, sprint: a.sprint, planned_sp: a.planned_sp, from: was.available_sp, to: a.available_sp }] : [];
+    return was && was.available_sp !== a.available_sp ? [{ sprint_id: id, sprint: a.sprint, planned_sp: a.planned_sp, auto: a.auto, from: was.available_sp, to: a.available_sp }] : [];
   });
 }
 

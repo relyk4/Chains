@@ -64,7 +64,7 @@ describe("TeamDataTest", () => {
       expect(td.people.find((p: Json) => p.login === MO)).toEqual({ login: MO, name: "Mo Member", team: "Data platform", role: "member", ext_id: null, floating_allowance: 3 });
       expect(td.floating_default).toBe(2);
       expect(td.ooo.filter((o: Json) => o.login === MO && o.days?.[0]?.type === "holiday").map((o: Json) => [o.start, o.days])).toEqual([["2027-03-02", [{ day: "2027-03-02", type: "holiday" }, { day: "2027-03-03", type: "holiday" }]]]);
-      expect([td.sprints.length, td.capacity.length, td.holidays.length]).toEqual([10, 40, 1]);
+      expect([td.sprints.length, td.capacity.length, td.holidays.length]).toEqual([10, 33, 1]);
       expect([td.holiday_worked, td.holiday_banking]).toEqual([[{ login: MO, day: "2027-07-05", by_login: MO, ts: expect.any(Number) }], "any"]);
       expect(td.ooo.length).toBeGreaterThan(3);
     },
@@ -74,7 +74,7 @@ describe("TeamDataTest", () => {
       expect((await ok(onFresh(ROOT, "GET", "/api/export"))).team_data).toMatchObject({ teams: [], people: [{ login: ROOT, role: "admin" }], sprints: [] });
       const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: file.team_data }));
       const ooo = file.team_data.ooo.length;
-      expect(r.summary).toBe(`5 people, 1 team, ${ooo} OOO entries, 1 holiday change, 10 sprints, 1 PI, 40 capacity rows, 1 floating holiday allowance, 1 federal holiday worked, 5 PTO records`);
+      expect(r.summary).toBe(`5 people, 1 team, ${ooo} OOO entries, 1 holiday change, 10 sprints, 1 PI, 33 capacity rows, 1 floating holiday allowance, 1 federal holiday worked, 5 PTO records`);
       // 12 federal dates in 2027 (New Year 2028 is observed on Dec 31) + Mo's 3 floating; 11 booked (one worked) + 2 Holiday days.
       const bk = (await ok(onFresh(MO, "GET", "/api/ooo?from=2027-03-01&to=2027-03-31"))).bank;
       expect([bk.default, bk.people.map((b: Json) => [b.floating, b.used, b.left, b.own])]).toEqual([2, [[3, 13, 2, true]]]);
@@ -206,9 +206,9 @@ describe("TeamDataTest", () => {
       expect([on.summary, on.acks]).toEqual(["1 kept flag", { added: 1, updated: 0 }]);
       expect(await flag()).toBe("ack");
       // a kept flag outside 0 to the sprint's length counts as none; the row's SP is still restored
-      for (const bad of [999, -1]) await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [{ ...row, ack_ooo_days: bad, planned_sp: 1 }] } }));
+      for (const bad of [999, -1]) await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [{ ...row, ack_ooo_days: bad, planned_sp: 98 }] } }));
       expect(await flag()).toBe("open");
-      expect((await ok(onFresh(ROOT, "GET", `/api/capacity?sprint=${flagged.s.id}`))).rows.find((x: Json) => x.person_id === flagged.r.person_id).planned_sp).toBe(1);
+      expect((await ok(onFresh(ROOT, "GET", `/api/capacity?sprint=${flagged.s.id}`))).rows.find((x: Json) => x.person_id === flagged.r.person_id).planned_sp).toBe(98);
     },
 
     async test_3c_pto_settings_are_checked_like_the_api() {

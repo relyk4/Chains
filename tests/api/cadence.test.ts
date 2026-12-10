@@ -14,13 +14,15 @@ describe("CadenceTest", () => {
       const before = await as(PAT, "GET", "/api/sprints");
       expect(before.cadence).toBeNull();
       const last = before.sprints[before.sprints.length - 1];
+      const pat = (await as(PAT, "GET", "/api/me")).person.id;
+      await as(PAT, "PATCH", `/api/capacity/${last.id}/${pat}`, { planned_sp: 7 });
       const r = await as(PAT, "PUT", "/api/sprints/cadence", { weeks: 2, first: "2031-12-15", pattern: " Sprint {n} ", first_n: 40, ahead: 3 });
       expect(r.cadence).toMatchObject({ weeks: 2, first: "2031-12-15", pattern: "Sprint {n}", first_n: 40, ahead: 3, rev: 1 });
       rev = r.cadence.rev;
       expect(ours(r)).toEqual([["Sprint 40", "2031-12-15", "2031-12-26", true], ["Sprint 41", "2031-12-29", "2032-01-09", true], ["Sprint 42", "2032-01-12", "2032-01-23", true]]);
-      // planned SP carried from the sprint before, as Copy planned SP does
-      const prev = await as(PAT, "GET", `/api/capacity?sprint=${last.id}`), s40 = await as(PAT, "GET", `/api/capacity?sprint=${r.sprints.find((s: Json) => s.name === "Sprint 40").id}`);
-      expect(s40.rows.map((x: Json) => x.planned_sp)).toEqual(prev.rows.map((x: Json) => x.planned_sp));
+      // pinned planned SP carried from the sprint before, as Copy planned SP does; auto rows stay auto (#493)
+      const s40 = await as(PAT, "GET", `/api/capacity?sprint=${r.sprints.find((s: Json) => s.name === "Sprint 40").id}`);
+      expect(s40.rows.map((x: Json) => [x.person_id === pat ? x.planned_sp : "auto", x.planned_auto])).toEqual(s40.rows.map((x: Json) => x.person_id === pat ? [7, false] : ["auto", true]));
       // looking again makes nothing new
       expect(ours(await as(MO, "GET", "/api/sprints"))).toEqual(ours(r));
       // Copy planned SP that changes nothing leaves the sprint on the cadence, at the same rev
@@ -63,14 +65,14 @@ describe("CadenceTest", () => {
       // the sprint made again keeps the label it had (#359)
       expect(r.sprints.find((s: Json) => s.name === "Sp 40").label).toBe("Payments");
       // the PM sets planned SP in Sp 40: it is theirs now, and a change keeps it with its SP
-      const s40 = r.sprints.find((s: Json) => s.name === "Sp 40"), row = (await as(PAT, "GET", `/api/capacity?sprint=${s40.id}`)).rows[0];
+      const s40 = r.sprints.find((s: Json) => s.name === "Sp 40"), row = (await as(PAT, "GET", `/api/capacity?sprint=${s40.id}`)).rows.find((x: Json) => !x.planned_auto);
       // saving the same planned SP changes nothing, so the sprint stays on the cadence (#280)
       await as(PAT, "PATCH", `/api/capacity/${s40.id}/${row.person_id}`, { planned_sp: row.planned_sp, rev: row.rev });
       expect(ours(await as(PAT, "GET", "/api/sprints"))[0]).toEqual(["Sp 40", "2031-12-15", "2031-12-26", true]);
       await as(PAT, "PATCH", `/api/capacity/${s40.id}/${row.person_id}`, { planned_sp: 12.5, rev: row.rev });
       r = await put({ pattern: "Sprint {n}" });
       expect(ours(r)).toEqual([["Sp 40", "2031-12-15", "2031-12-26", false], ["Holiday sprint", "2031-12-29", "2032-01-09", false]]);
-      expect((await as(PAT, "GET", `/api/capacity?sprint=${s40.id}`)).rows[0].planned_sp).toBe(12.5);
+      expect((await as(PAT, "GET", `/api/capacity?sprint=${s40.id}`)).rows.find((x: Json) => x.person_id === row.person_id).planned_sp).toBe(12.5);
     },
 
     async test_3_a_change_only_touches_sprints_that_have_not_started() {
