@@ -450,7 +450,7 @@
 .inbox-e{display:grid;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);border:0;border-left:var(--s1) solid transparent;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .inbox-e:hover,.inbox-e:focus-visible{background:var(--pane)}
 .inbox-bell{position:relative}
-.inbox-n{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2));display:grid;place-items:center;min-width:var(--cnt-h);height:var(--cnt-h);padding:0 var(--s1);border-radius:var(--r-full);background:var(--solid);color:var(--on-solid);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}
+.inbox-n{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2));display:grid;place-items:center;min-width:var(--cnt-h);height:var(--cnt-h);padding:0 var(--s1);border-radius:var(--r-full);background:var(--brand);color:var(--railstrong);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}
 .inbox-e.unread{border-left-color:var(--accent);font-weight:var(--w-medium)}
 .inbox-c{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inbox-m{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
