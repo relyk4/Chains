@@ -236,7 +236,7 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `Skeleton` | `.skel.skel-block` / `.skel-fill` | While something loads: a quiet `--hover` pulse, still under reduced motion. Role `status` with `label` as hidden text. `size="fill"` grows to its container. |
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
-| `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger; `menuClass` on the pop-up. |
+| `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
 
 Tokens: `--pg-w` and `--pg-gap` (the reading column and its gaps), `--pick-w` (a
 picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.
