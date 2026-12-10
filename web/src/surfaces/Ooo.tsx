@@ -47,12 +47,13 @@ const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; re
 /** The Team grid's day under the pointer: its header cells span the columns. */
 const teamDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-grid thead th[data-date]')]);
 /** Scroll a grid sideways so `sel` (today's sprint band or day) sits just right of the sticky names, unless it is in
- * view already. */
+ * view already: clear of the PI plan's sticky total column too, which would cover its last words. */
 export function showToday(box: HTMLElement | null, sel: string) {
   const el = box?.querySelector<HTMLElement>(sel), who = box?.querySelector<HTMLElement>('thead .ooo-who');
   if (!box || !el) return;
-  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(), left = b.left + (who?.offsetWidth ?? 0);
-  if (r.left < left || r.right > b.right) box.scrollLeft += r.left - left;
+  const tot = box.querySelector<HTMLElement>('thead .plan-tot'), b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const left = b.left + (who?.offsetWidth ?? 0), right = b.right - (tot?.offsetWidth ?? 0);
+  if (r.left < left || r.right > right) box.scrollLeft += r.left - left;
 }
 
 /** While a block is dragged (#189): its new days and working days, or why it can't go there. */
