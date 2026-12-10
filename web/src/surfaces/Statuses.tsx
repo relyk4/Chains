@@ -22,9 +22,9 @@ const label = (r: Row) => r.name.trim() || 'this status';
 
 /** One status: drag it by its grip (or pick it up with Space) to reorder. */
 function StatusRow({ r, set, remove, used }: { r: Row; set: (p: Partial<Row>) => void; remove: () => void; used: number }) {
-  const s = useSortableItem(r.id, `Reorder ${label(r)}`);
-  return <li ref={s.setNode} style={s.style} className={'cf-row st-row' + (s.dragging ? ' drag-gap' : '')} data-str={r.id}>
-    <DragHandle {...s.handle} />
+  const { setNode, style, dragging, handle } = useSortableItem(r.id, `Reorder ${label(r)}`);
+  return <li ref={setNode} style={style} className={'cf-row st-row' + (dragging ? ' drag-gap' : '')} data-str={r.id}>
+    <DragHandle {...handle} />
     <label className="field">Name<input data-stn="" maxLength={ST_NAME} value={r.name} autoFocus={r.fresh} placeholder="e.g. In review" onChange={e => set({ name: e.target.value })} /></label>
     <label className="field">Category<Select data-stc="" value={r.cat} onChange={v => set({ cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
     <span className="st-acts">

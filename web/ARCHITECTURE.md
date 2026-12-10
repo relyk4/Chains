@@ -186,7 +186,8 @@ their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list i
   `<SortableGroup id>` whose render function gets the live ids, a drop-zone ref (so an empty one takes a drop) and
   `isOver`. Both take `name(id)` for the screen reader and `overlay(id)` for the lifted copy (`.drag-card` is a plain
   one: grip and name).
-- An item calls `useSortableItem(id, label)`: `setNode` as its `ref`, `style`, `dragging` (add `.drag-gap`), and
+- An item destructures `const { setNode, style, dragging, handle } = useSortableItem(id, label)` (reading them off the
+  object trips the React Compiler's refs rule): `setNode` as its `ref`, `style`, `dragging` (add `.drag-gap`), and
   `handle` for `<DragHandle {...handle} />`, the shared `.drag-handle` grip. Only the grip starts a drag, so fields and
   buttons in the row work as usual.
 - The layer brings the sensors (pointer after 4 px, touch after a 200 ms press, keyboard: Space or Enter picks up and
