@@ -1,6 +1,6 @@
 // Settings, Modules (#181): a small table, one row per module: its name, who may use it (#429) and its switch; under it
 // the module's options while it is on (#250). Admins change them; everyone else sees them read only. Modules are about
-// people, so Settings shows them only behind a sign-in. The Calendar's options: half-day PTO (#202) and Owner out (#200).
+// people, so Settings shows them only behind a sign-in. The Calendar's options: half-day PTO (#202), Owner out (#200) and the week start (#530).
 // Who may use it is a choice among the levels the server enforces for that module, set whether it is on or off.
 import { useState } from 'react';
 import { people, setModule, setModuleAccess, setModuleOption, type Access, type Module } from '../state/team';
@@ -11,6 +11,7 @@ import { Skeleton } from '../ui/parts';
 const OFF_SAY = 'Turning a module off hides it for everyone. Its data is kept, and is back as it was when you turn it on again.';
 const OPT_HINT: Record<string, string> = {
   half_day_pto: 'A PTO day can be a morning or an afternoon: 4 h of PTO and half a day (0.5 SP) off capacity. Holidays stay whole days.',
+  week_monday: 'The Week, Month and Year views start each week on Monday instead of Sunday. Sprints, the Team grid and the PI plan always run on Monday-to-Friday work weeks.',
   owner_out: 'Tasks due or in progress while their owner has PTO or a Holiday show Owner out on the map, the grid and the Gantt. Each plan can turn it off in Plan settings.',
 };
 const ACCESS_SAY: Record<Access, string> = { all: 'Everyone', view: 'Members view only', pm: 'PMs and admins only' };

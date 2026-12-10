@@ -30,14 +30,15 @@ const narrowSub = (f: () => void) => {
 };
 const useNarrow = (): number | null => useSyncExternalStore(narrowSub, narrowNow);
 
-/** The days the Week view shows from `start` (the picked first day) and how far ‹ › move: seven days or the work week
- * (remembered per person), or on a narrow window the first 3 or 1 from `start`. */
-export function useWeekDays(meId: number, start: string): { days: string[]; step: number; mode: '7' | '5'; setMode: (m: '7' | '5') => void } {
+/** The days the Week view shows from `start` (the picked first day) and how far ‹ › move: seven days from the week's
+ * first day (Monday when `mon`, else Sunday) or the work week (remembered per person), or on a narrow window the first 3
+ * or 1 from `start`. */
+export function useWeekDays(meId: number, start: string, mon: boolean): { days: string[]; step: number; mode: '7' | '5'; setMode: (m: '7' | '5') => void } {
   const [mode, set] = useState<'7' | '5'>(() => (LS.get(K.weekMode(meId)) === '5' ? '5' : '7')), n = useNarrow();
   const setMode = (m: '7' | '5') => { set(m); LS.set(K.weekMode(meId), m) };
   if (!start) return { days: [], step: 7, mode, setMode };
-  const a = dayNum(start)!, sun = a - (weekday(a) + 1) % 7;
-  const days = n ? Array.from({ length: n }, (_, i) => isoDay(a + i)) : Array.from({ length: mode === '5' ? 5 : 7 }, (_, i) => isoDay(sun + (mode === '5' ? 1 : 0) + i));
+  const a = dayNum(start)!, first = a - (mon ? weekday(a) : (weekday(a) + 1) % 7), monday = first + (mon ? 0 : 1);
+  const days = n ? Array.from({ length: n }, (_, i) => isoDay(a + i)) : Array.from({ length: mode === '5' ? 5 : 7 }, (_, i) => isoDay((mode === '5' ? monday : first) + i));
   return { days, step: n ?? 7, mode, setMode };
 }
 

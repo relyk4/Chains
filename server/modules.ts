@@ -46,6 +46,8 @@ export const MODULES: Module[] = [
     options: [
       { id: "half_day_pto", name: "Allow half-day PTO", on: false, legacy: "half_day_pto" },
       { id: "owner_out", name: "Flag tasks whose owner is out", on: true },
+      // The Week, Month and Year views' first day (#530); off is Sunday. Sprints keep their Monday-to-Friday work weeks.
+      { id: "week_monday", name: "Start weeks on Monday", on: false },
     ],
     // Fixed (#429): members see the Team, Week, Month and Year tabs; Time off and velocity refuse them per endpoint.
     levels: ["all"] },

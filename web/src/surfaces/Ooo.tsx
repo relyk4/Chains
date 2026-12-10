@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { addOoo, calendar, calPick, deleteOoo, editOoo, oooCapNote, showCal, sundayOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { addOoo, calendar, calPick, deleteOoo, editOoo, oooCapNote, showCal, weekMonday, weekOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { FedCell, Pips } from './HolidayBank';
 import { people } from '../state/team';
 import { HolidaysDialog } from './Holidays';
@@ -68,7 +68,7 @@ export interface Form { person: number; start: string; end: string; entry: OooEn
 export function Ooo() {
   const data = calendar.use(), pick = calPick.use(), ps = people.use(), list = sprints.use(), pp = planPick.use();
   // The week's first day picked, else today in this month (a phone starts there), else the 1st.
-  const start = pick.view === 'week' && pick.month ? pick.week || (data?.today.startsWith(pick.month) ? data.today : pick.month + '-01') : '', wk = useWeekDays(ps?.me.id ?? 0, start);
+  const start = pick.view === 'week' && pick.month ? pick.week || (data?.today.startsWith(pick.month) ? data.today : pick.month + '-01') : '', mon = weekMonday(ps), wk = useWeekDays(ps?.me.id ?? 0, start, mon);
   const [form, setForm] = useState<Form | null>(null), [holOpen, setHolOpen] = useState(false), [subOpen, setSubOpen] = useState(false), [piOpen, setPiOpen] = useState(false), [csOpen, setCsOpen] = useState(false);
   // On a phone the people and filter panel is folded away behind a toolbar button (#249).
   const [filt, setFilt] = useState(false);
@@ -93,7 +93,7 @@ export function Ooo() {
   };
   const adder = (mine.find(p => p.id === me.id) ?? mine[0])?.id ?? null;
   const isWeek = pick.view === 'week', isYear = pick.view === 'year', step = (n: number) => isoDay(dayNum(wk.days[0] ?? start)! + n);
-  const todayWk = wk.step === 7 ? sundayOf(data.today) : data.today;
+  const todayWk = wk.step === 7 ? weekOf(data.today, mon) : data.today;
   const side = pick.view === 'week' || pick.view === 'month' || pick.view === 'year';
   return <section className={'ooo' + (filt ? ' filt-open' : '')} aria-label="Out of office">
     <div className="cal-bar" role="toolbar" aria-label={plan ? (plan.zoom === 'pi' ? 'PI' : 'Sprint') : isWeek ? 'Week' : isYear ? 'Year' : 'Month'}>
@@ -101,9 +101,9 @@ export function Ooo() {
       <IconButton icon="chev-left" className="quiet" id="cal-prev" label={isWeek ? 'Previous week' : isYear ? 'Previous year' : 'Previous month'} tip={withKey(isWeek ? 'Previous week' : isYear ? 'Previous year' : 'Previous month', 'prev')} onClick={() => showCal(isWeek ? { week: step(-wk.step) } : { month: addMonth(pick.month, isYear ? -12 : -1) })} />
       <h3 className="cal-month" id="cal-month" aria-live="polite">{isWeek ? weekLabel(wk.days) : isYear ? pick.month.slice(0, 4) : monthLabel(pick.month)}</h3>
       <IconButton icon="chev-right" className="quiet" id="cal-next" label={isWeek ? 'Next week' : isYear ? 'Next year' : 'Next month'} tip={withKey(isWeek ? 'Next week' : isYear ? 'Next year' : 'Next month', 'next')} onClick={() => showCal(isWeek ? { week: step(wk.step) } : { month: addMonth(pick.month, isYear ? 12 : 1) })} />
-      <button className="btn sm" id="cal-today" disabled={isWeek ? (wk.step === 7 ? sundayOf(wk.days[0] ?? data.today) === sundayOf(data.today) : wk.days.includes(data.today)) : isYear ? pick.month.slice(0, 4) === data.today.slice(0, 4) : pick.month === data.today.slice(0, 7)} onClick={() => showCal(isWeek ? { week: todayWk } : { month: data.today.slice(0, 7) })}>Today</button>
+      <button className="btn sm" id="cal-today" disabled={isWeek ? (wk.step === 7 ? weekOf(wk.days[0] ?? data.today, mon) === weekOf(data.today, mon) : wk.days.includes(data.today)) : isYear ? pick.month.slice(0, 4) === data.today.slice(0, 4) : pick.month === data.today.slice(0, 7)} onClick={() => showCal(isWeek ? { week: todayWk } : { month: data.today.slice(0, 7) })}>Today</button>
       </>}
-      {isWeek && wk.step === 7 ? <Segmented id="wk-mode" aria-label="Days" attr="data-mode" value={wk.mode} onPick={wk.setMode} choices={[{ v: '7', label: '7 days', tip: 'Sunday to Saturday' }, { v: '5', label: 'Work week', tip: 'Monday to Friday' }]} /> : null}
+      {isWeek && wk.step === 7 ? <Segmented id="wk-mode" aria-label="Days" attr="data-mode" value={wk.mode} onPick={wk.setMode} choices={[{ v: '7', label: '7 days', tip: mon ? 'Monday to Sunday' : 'Sunday to Saturday' }, { v: '5', label: 'Work week', tip: 'Monday to Friday' }]} /> : null}
       {isTeam && list?.sprints.length ? <ZoomPick value={plan?.zoom ?? 'month'} onPick={z => showPlan({ zoom: z })} /> : null}
       {teams.length > 1 ? <Select id="cal-team" className="cal-team" aria-label="Team" value={String(data.team_id ?? '')} onChange={v => showCal({ team: v ? +v : null })}
         options={[...(me.team_id === null ? [{ v: '', l: 'Just me' }] : []), ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /> : null}

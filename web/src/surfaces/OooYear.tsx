@@ -1,4 +1,4 @@
-// The OOO tab's Year view (#223, decision 89): the year's twelve months as small grids, Sunday first like the Month
+// The OOO tab's Year view (#223, decision 89): the year's twelve months as small grids, Sunday (or Monday, #530) first like the Month
 // view. Each day is tinted by how many of the people shown are off: PTO and Holiday count as a person each, part-day OOO
 // as half, and a day with only part-day OOO gets the lighter OOO tint. Holidays are underlined in amber and today is
 // ringed. Hovering or focusing a day lists who is out; clicking it (or Enter) opens the Month view there. The people
@@ -8,14 +8,14 @@ import { dayNum, holidays, isoDay, monDay, weekday } from '../../../shared/dates
 import { dayWeight, offCount } from '../../../shared/timeoff';
 import { DOW, MONTHS } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { calPick, type CalData } from '../state/ooo';
+import { calPick, weekMonday, weekOrder, type CalData } from '../state/ooo';
+import { people } from '../state/team';
 import { focusDay, PeoplePanel, usePanel } from './OooMonth';
 import { TYPE_NAME, TypeLegend } from './oooTypes';
 
-const SUN_FIRST = [6, 0, 1, 2, 3, 4, 5];
 
 export function OooYear({ data, year, meId }: { data: CalData; year: number; meId: number }) {
-  const panel = usePanel(meId), { hidden, show } = panel, ov = overridesOf(holidayYears.use());
+  const mon = weekMonday(people.use()), panel = usePanel(meId), { hidden, show } = panel, ov = overridesOf(holidayYears.use());
   const hol = new Map(show.hol ? holidays(year, ov).map(h => [h.date, h.name]) : []);
   const byId = new Map(data.people.map(p => [p.id, p])), seen = data.people.filter(p => !hidden.includes(p.id)).length;
   // Who is out each day, with that day's type, for the people and types shown.
@@ -58,12 +58,12 @@ export function OooYear({ data, year, meId }: { data: CalData; year: number; meI
   </div>;
 
   function month(m: number) {
-    const first = dayNum(`${year}-${String(m + 1).padStart(2, '0')}-01`)!, lead = (weekday(first) + 1) % 7;
+    const first = dayNum(`${year}-${String(m + 1).padStart(2, '0')}-01`)!, lead = mon ? weekday(first) : (weekday(first) + 1) % 7;
     const len = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
     return <section className="oy-m" key={m} aria-label={`${MONTHS[m]} ${year}`}>
       <h4 className="oy-mh">{MONTHS[m]}</h4>
       <div className="oy-g">
-        {SUN_FIRST.map(i => <span key={DOW[i]} className="oy-dow" aria-hidden="true">{DOW[i]!.slice(0, 1)}</span>)}
+        {weekOrder(mon).map(i => <span key={DOW[i]} className="oy-dow" aria-hidden="true">{DOW[i]!.slice(0, 1)}</span>)}
         {Array.from({ length: len }, (_, i) => day(first + i, i === 0 ? lead + 1 : undefined))}
       </div>
     </section>;
