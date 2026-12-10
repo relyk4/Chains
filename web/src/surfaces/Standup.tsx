@@ -14,10 +14,10 @@ import { DateField } from '../ui/DateField';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
+import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
-import { AppBarStart } from './Main';
-import { SearchBox } from './Search';
+import { ToolPage } from './ToolPage';
 import { when } from './Retro';
 
 /** The sidebar's Standup button, under Retrospectives'. */
@@ -35,10 +35,8 @@ export function Standup() {
   // Keyed on your saved check-in, so a save (which gives new blockers their ids) refreshes the drafts.
   const mine = d?.entries.find(e => e.mine);
   const mineHere = !!d && (d.team_id ?? null) === (p?.me.team_id ?? null);
-  return <main className="main su" id="standup">
-    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="coffee" />Standup</h2><span className="grow"></span><SearchBox /></header>
-    <div className="content pk-lobby su-page">
-      <div className="su-bar">
+  return <ToolPage id="standup" className="su" icon="coffee" title="Standup" narrow>
+      <Toolbar>
         <Select id="su-team" aria-label="Team" value={at.team || String(p?.me.team_id ?? 'none')} onChange={v => pickStandup(v === String(p?.me.team_id ?? 'none') ? '' : v, at.day)}
           options={[...teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team' }]} />
         <button className="btn sm" id="su-prev" aria-label="Day before" onClick={() => shift(-1)}><Ico n="chev-left" /></button>
@@ -47,16 +45,15 @@ export function Standup() {
         {isToday ? null : <button className="btn sm" id="su-today" onClick={() => pickStandup(at.team, null)}>Today</button>}
         <span className="grow"></span>
         <button className="btn sm" id="su-team-hist" onClick={() => setHist({ person: null, name: d?.team ?? 'No team' })}><Ico n="history" />Team history</button>
-      </div>
-      {!d ? <div className="pk-wait" aria-busy="true" /> : <>
+      </Toolbar>
+      {!d ? <Skeleton label="Loading the day's check-ins" /> : <>
         {mineHere ? <MyCheckIn key={`${d.day}:${mine?.id ?? ''}:${mine?.updated ?? ''}`} day={d.day} entry={mine ?? null} /> : null}
-        {d.waiting.length ? <p className="su-wait" id="su-waiting"><Ico n="clock" />{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</p> : null}
-        {d.entries.length ? <ul className="su-list" id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</ul>
-          : <p className="pk-none" id="su-none"><Ico n="users" />No check-ins for this day yet.</p>}
+        {d.waiting.length ? <Meta id="su-waiting" icon="clock">{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</Meta> : null}
+        {d.entries.length ? <CardList id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</CardList>
+          : <Empty id="su-none" icon="users">No check-ins for this day yet.</Empty>}
       </>}
-    </div>
     <History who={hist} onClose={() => setHist(null)} />
-  </main>;
+  </ToolPage>;
 }
 
 interface Draft { id?: string; key: string; text: string; plan: string | null; links: Record<string, string> }
@@ -82,44 +79,42 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
     });
     void saveCheckIn(day, { yesterday: y, today: t, mood: Number(mood) || null, blockers }).then(ok => { setBusy(false); if (ok) toast('Check-in saved.') });
   };
-  return <form className="su-mine" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
-    <h3 className="pk-h" id="su-mine-h">{entry ? 'Your check-in' : 'Check in'}</h3>
+  return <Card as="form" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
+    <SectionHead id="su-mine-h" title={entry ? 'Your check-in' : 'Check in'} />
     <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
     <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
-    <div className="field su-col"><span>Blockers{cur ? <span className="hint">{` · # links items of ${cur.name}`}</span> : null}</span>
+    <FieldGroup label="Blockers" hint={cur ? ` · # links items of ${cur.name}` : undefined}>
       {bl.map((b, i) => <div className="su-brow" key={b.key}>
         <LinkTextArea id={`su-b-${i}`} aria-label={`Blocker ${i + 1}`} rows={1} maxLength={500} value={b.text} onType={v => setB(b.key, v)} />
         <button type="button" className="btn sm" aria-label={`Remove blocker ${i + 1}`} onClick={() => setBl(xs => xs.filter(x => x.key !== b.key))}><Ico n="x" /></button>
       </div>)}
       {bl.length < 10 ? <button type="button" className="btn sm su-addb" id="su-add-b" onClick={() => setBl(xs => [...xs, { key: 'n' + ++keyN, text: '', plan: null, links: {} }])}><Ico n="plus" />Add a blocker</button> : null}
-    </div>
-    <div className="field su-col"><span id="su-mood-l">Mood</span>
-      <Segmented aria-labelledby="su-mood-l" id="su-mood" attr="data-mood" value={mood} onPick={setMood}
-        choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />
-    </div>
+    </FieldGroup>
+    <FieldGroup label="Mood" labelId="su-mood-l">{l => <Segmented aria-labelledby={l} id="su-mood" attr="data-mood" value={mood} onPick={setMood}
+      choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />}</FieldGroup>
     <div className="btns">
       <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>
       {entry ? <button className="btn" type="button" id="su-del" onClick={() => void deleteCheckIn(day)}><Ico n="trash" />Delete</button> : null}
     </div>
-  </form>;
+  </Card>;
 }
 
 function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
   const [raise, setRaise] = useState<Blocker | null>(null), raidOn = useRaidOn();
-  return <article className="su-card" data-entry={e.id}>
-    <header className="su-ch">
-      {onName ? <button className="pk-fold su-name" data-person={e.person_id} onClick={onName}>{e.name}</button> : <span className="su-name">{e.name}</span>}
+  return <Card data-entry={e.id}>
+    <CardHead>
+      {onName ? <button className="card-t" data-person={e.person_id} onClick={onName}>{e.name}</button> : <span className="card-t">{e.name}</span>}
       {e.mood ? <span className="chip su-mood" data-mood={e.mood}>{MOODS[e.mood - 1]}</span> : null}
-    </header>
-    {e.yesterday ? <p className="su-p"><b>Yesterday</b>{e.yesterday}</p> : null}
-    {e.today ? <p className="su-p"><b>Today</b>{e.today}</p> : null}
+    </CardHead>
+    {e.yesterday ? <CardText label="Yesterday">{e.yesterday}</CardText> : null}
+    {e.today ? <CardText label="Today">{e.today}</CardText> : null}
     {e.blockers.length ? <ul className="su-blockers">{e.blockers.map(b => <li key={b.id} data-blocker={b.id}>
       <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} /></span>
       {b.raid && !b.raid.gone ? <span className="chip" data-raised={b.raid.id}>{b.raid.plan_name ? `Issue in ${b.raid.plan_name}` : 'Raised as an issue'}</span>
         : raidOn ? <button className="btn sm" data-raise={b.id} onClick={() => setRaise(b)}><Ico n="flag" />Raise as issue</button> : null}
     </li>)}</ul> : null}
     <RaiseDialog entry={e.id} blocker={raise} onClose={() => setRaise(null)} />
-  </article>;
+  </Card>;
 }
 
 /** Pick a plan you can edit to add the blocker to as an issue. Keyed on the blocker, so each opens fresh. */
@@ -169,11 +164,10 @@ function HistoryList({ who, onClose }: { who: { person: number | null; name: str
   const days = [...new Set((list ?? []).map(e => e.day))];
   return <>
     <h2 id="su-hist-h">{`${who.name}: last 30 days`}</h2>
-    {!list ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
-      : <div className="su-hist">{days.map(d => <section key={d} className="pk-sec">
-        <h3 className="pk-h">{when(Date.parse(d + 'T12:00:00Z') / 1000)}</h3>
+    {!list ? <Skeleton label="Loading the history" /> : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
+      : <div className="su-hist">{days.map(d => <Section key={d} title={when(Date.parse(d + 'T12:00:00Z') / 1000)}>
         {list.filter(e => e.day === d).map(e => <EntryCard key={e.id} e={e} />)}
-      </section>)}</div>}
+      </Section>)}</div>}
     <div className="btns"><button className="btn" type="button" onClick={onClose}>Close</button></div>
   </>;
 }
