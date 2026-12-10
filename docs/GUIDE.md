@@ -320,7 +320,8 @@ everywhere.
 - Search takes `label:backend`. The Board shows labels on its cards and has
   *Label* swimlanes.
 - Import reads a *Labels* column (Jira repeats it once per label). Live sync
-  with Jira keeps them in step with the issue's labels, Jira's winning. The
+  with Jira or GitLab keeps them in step with the issue's labels, the tracker's
+  winning (GitLab's labels are only read, never sent back). The
   CSV download has a *Labels* column, and the Jira download writes them as
   Jira labels (spaces become dashes, since Jira labels can't hold one).
 

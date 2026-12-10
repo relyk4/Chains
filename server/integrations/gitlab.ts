@@ -48,7 +48,8 @@ export const GitLab: Provider = {
   },
 
   key_ok: (cfg, key) => gitKeyOk(cfg, key),
-  owns: () => ["name", "status", "owner", "due"],
+  // Labels follow GitLab on pull as they follow Jira (#382, #396); they are never written back.
+  owns: () => ["name", "status", "owner", "due", "labels"],
 
   async test(cfg) {
     const me = or(await call(cfg, "GET", "user"), {});
