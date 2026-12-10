@@ -19,7 +19,7 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
-import { FST, fltN, held, lateHeld } from '../model/compute';
+import { FST, fltN, held, initials, lateHeld } from '../model/compute';
 import { WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
@@ -59,7 +59,7 @@ function Presence() {
   if (!vs.length) return null;
   const names = vs.map(v => v.name).join(', '), tip = `Also here now: ${names}`;
   return <Tip tip={tip}><span className="pres" id="pres" role="img" aria-label={tip}>
-    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{v.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()}</span>)}
+    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{initials(v.name)}</span>)}
     {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
   </span></Tip>;
 }

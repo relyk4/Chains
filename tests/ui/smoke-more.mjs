@@ -320,6 +320,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
     top().focus(); top().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok($$('#bkv .bk-sec').length >= 1 && $$('#bkv .bk-row')[1]?.dataset.id === was, 'the Backlog lists the tasks ranked; Shift+Down moves one down')}
+  // its row pickers (#483): story points and owner, one Undo each; a section header folds it
+  {const row = () => $('#bkv .bk-row'), id = row().dataset.id, r = () => $(`#bkv .bk-row[data-id="${id}"]`);
+    r().querySelector('.bk-pts').click(); await settle();
+    $$('.bk-sizes button').find(b => b.textContent === '3').click(); await settle();
+    ok(r().querySelector('.bk-pts').textContent === '3', 'the Backlog picks story points from the row');
+    $('#undo').click(); await settle();
+    r().querySelector('.bk-own').click(); await settle();
+    {const o = $$('.bk-owbox [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
+    o.click(); await settle();
+    ok(r().querySelector('.bk-own-n').textContent === who, 'the Backlog picks an owner from the row\'s list')}
+    $('#undo').click(); await settle();
+    const sec = $('#bkv .bk-sec'); sec.querySelector('.bk-tog').click(); await settle();
+    ok(sec.querySelector('.bk-tog').getAttribute('aria-expanded') === 'false' && !sec.querySelector('.bk-row'), 'a Backlog section folds from its header');
+    sec.querySelector('.bk-tog').click(); await settle()}
   // the Story map (#406): features across, releases down; Shift+Down moves a card to the next release, one Undo puts it back
   $('[data-view=story]').click(); await settle();
   {const c = $('#smv .sm-card'), id = c.dataset.id, rel = () => $(`#smv .sm-card[data-id="${id}"]`).closest('.sm-cell').dataset.rel, was = rel();

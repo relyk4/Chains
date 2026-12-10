@@ -3,6 +3,7 @@
 // grouping aren't server filters, so while one is on the page loads every page of the team filter and search, then
 // filters, groups and pages here. A row its viewer may change opens Edit; its ⋯ menu holds the rest.
 import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { initials } from '../model/compute';
 import { ago, toast } from '../state/store';
 import { editPerson, peopleAll, peoplePage, ROLE_LABEL, type People as P, type PeopleFilter, type Person, type Role } from '../state/team';
 import { Count, IconButton } from '../ui/controls';
@@ -29,7 +30,7 @@ function seenIn(ts: number | null | undefined, s: Seen) {
   const now = Date.now() / 1000, midnight = new Date().setHours(0, 0, 0, 0) / 1000;
   return s === 'today' ? ts >= midnight : s === 'week' ? ts >= now - 7 * DAY : s === 'old' ? ts < now - 30 * DAY : false;
 }
-const initials = (p: Person) => (p.name || p.login).trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
+const pInitials = (p: Person) => initials(p.name || p.login);
 
 /** One filter chip: a button naming the filter (and its pick) that opens its choices; once picked, an × beside it
  * removes it. Picking the current choice again also clears it. */
@@ -54,7 +55,7 @@ function PersonRow({ p, data }: { p: Person; data: P }) {
   // dialogs: React passes their clicks up through the portal, but they aren't inside the row's DOM.
   const open = (e: MouseEvent<HTMLTableRowElement>) => { const t = e.target as Element; if (!dlg && e.currentTarget.contains(t) && !t.closest('button')) setDlg('edit') };
   return <tr className={'pt-person' + (edit ? ' pt-click' : '')} data-person={p.id} onClick={edit ? open : undefined}>
-    <td className="pt-who"><span className="pt-av" aria-hidden="true" style={{ '--who': whoColor(p.id) } as CSSProperties}>{initials(p)}</span>
+    <td className="pt-who"><span className="pt-av" aria-hidden="true" style={{ '--who': whoColor(p.id) } as CSSProperties}>{pInitials(p)}</span>
       <span className="pt-nm"><span className="pt-name">{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
     <td className="pt-c-role"><span className={'pt-role ' + p.role + (p.role === 'member' ? '' : ' chip')}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>

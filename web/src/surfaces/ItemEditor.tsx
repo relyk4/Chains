@@ -104,16 +104,17 @@ type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'type' | 'id'>; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <input id={id} data-f={f} value={it[f]} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { const o = itm(S, it.id); if (o) o[f] = v }) }} {...rest} />;
 }
+/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
+export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {
+  o.owner = v;
+  const p = ps?.find(x => x.name === v.trim());
+  if (p) o.ownerId = p.id; else delete o.ownerId;
+}
 /** The owner field (#200): text, with the people from People & teams to pick from when the owner-out flags are on.
  * Typing or picking a person's exact name links the item to them (ownerId); other text unlinks it. */
 export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
-  const onChange = (v: string) => soft(S => {
-    const o = itm(S, it.id); if (!o) return;
-    o.owner = v;
-    const p = ps?.find(x => x.name === v.trim());
-    if (p) o.ownerId = p.id; else delete o.ownerId;
-  });
+  const onChange = (v: string) => soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps) });
   return <>
     <input id={id} data-f="owner" value={it.owner} list={list} autoComplete="off" onFocus={beginEdit} onChange={e => onChange(e.target.value)} {...rest} />
     {list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null}
