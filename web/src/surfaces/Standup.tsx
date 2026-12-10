@@ -65,7 +65,7 @@ const draftOf = (b: Blocker): Draft => ({ id: b.id, key: b.id, text: b.text, pla
 function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), cur = useStore(s => s.cur);
   const [y, setY] = useState(entry?.yesterday ?? ''), [t, setT] = useState(entry?.today ?? ''), [mood, setMood] = useState(String(entry?.mood ?? 0));
-  const [bl, setBl] = useState<Draft[]>(() => entry?.blockers.map(draftOf) ?? []), [busy, setBusy] = useState(false);
+  const [bl, setBl] = useState<Draft[]>(() => entry?.blockers.map(draftOf) ?? []), [busy, setBusy] = useState(false), [del, setDel] = useState(false);
   const setB = (key: string, text: string) => setBl(xs => xs.map(x => x.key === key ? { ...x, text } : x));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -96,9 +96,15 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
     <div className="btns">
       <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>
       {entry ? <><span className="grow"></span><RowMenu id="su-mine-menu" label="Check-in actions" triggerId="su-more">
-        <Item id="su-del" className="danger" onSelect={() => void deleteCheckIn(day)}><Ico n="trash" />Delete check-in</Item>
+        <Item id="su-del" className="danger" onSelect={() => setDel(true)}><Ico n="trash" />Delete check-in…</Item>
       </RowMenu></> : null}
     </div>
+    <DialogShell open={del} onClose={() => setDel(false)} dismiss="backdrop" labelledBy="su-del-h" className="sm">
+      <h2 id="su-del-h">Delete your check-in?</h2>
+      <p>Your yesterday, today, blockers and mood for this day go for good.</p>
+      <div className="btns"><button type="button" className="btn danger" id="su-del-ok" disabled={busy} onClick={() => { setBusy(true); void deleteCheckIn(day).then(ok => { setBusy(false); if (ok) setDel(false) }) }}><Ico n="trash" />Delete check-in</button>
+        <button type="button" className="btn" onClick={() => setDel(false)}>Cancel</button></div>
+    </DialogShell>
   </Card>;
 }
 

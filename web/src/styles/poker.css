@@ -250,7 +250,7 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-task{align-self:start;max-width:16em}
 .rt-task.gone{border-color:var(--late);color:var(--late)}
 .rt-vote{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--mute);font:inherit;font-size:var(--t-sm);font-weight:var(--w-bold);cursor:pointer}
-@media(hover:hover){.rt-card:not(:hover,:focus-within) .rt-vote.zero{display:none}}
+@media(hover:hover){.rt-card:not(:hover,:focus-within) .rt-vote.zero{opacity:0}}
 .rt-vote .pk-dot{background:var(--todo)}
 .rt-vote.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .rt-vote.up.on .pk-dot{background:var(--accent)}

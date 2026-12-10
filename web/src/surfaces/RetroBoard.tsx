@@ -49,7 +49,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${when(b.archived)}` : `Finished ${when(b.finished!)}`}</span>
           : <span className="pk-pill live" id="rt-here" aria-label={`Live, ${b.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${b.here} here`}</span><span className="pk-narrow-only">{String(b.here)}</span></span>}
         {ro ? null : <Tip tip={`${pl(b.dots_left, 'dot')} left of ${b.dots} to vote for cards, ${pl(b.downs_left, 'hole')} left of ${b.downs} to vote against`}>
-          <span className="pk-pill rt-left" id="rt-dots" tabIndex={0} aria-label={`${pl(b.dots_left, 'dot')} left of ${b.dots}, ${pl(b.downs_left, 'hole')} left of ${b.downs}`}>
+          <span className="pk-pill rt-left" id="rt-dots" role="img" tabIndex={0} aria-label={`${pl(b.dots_left, 'dot')} left of ${b.dots}, ${pl(b.downs_left, 'hole')} left of ${b.downs}`}>
             <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'dot')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span>
             <span className="rt-dl"><span className="rt-hole" /><span className="pk-wide-only">{`${pl(b.downs_left, 'hole')} left`}</span><span className="pk-narrow-only">{String(b.downs_left)}</span></span>
           </span>
