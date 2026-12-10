@@ -343,13 +343,14 @@ describe("RetrosTest", () => {
     const [code, c] = await call(MO, "POST", "/api/retros", { clone: src.id });
     expect([code, c.name, c.team_id, c.cards, c.can_facilitate, c.sprint_id]).toEqual([201, "Cloned from (copy)", src.team_id, [], true, null]);
     expect(c.columns).toEqual(src.columns);
-    expect((await as(MO, "POST", "/api/retros", { clone: src.id, name: "Again" })).name).toBe("Again");
+    const again = await as(MO, "POST", "/api/retros", { clone: src.id, name: "Again" });
+    expect(again.name).toBe("Again");
     expect(await call(MO, "POST", "/api/retros", { clone: "nope" })).toEqual([404, { error: "Retro not found" }]);
     expect(await call(NIA, "POST", "/api/retros", { clone: src.id })).toEqual([404, { error: "Retro not found" }]);
     // A default board's columns have no tone of their own: tone null, so the page keeps their default colours.
     const plain = await as(MO, "POST", "/api/retros", { name: "Plain" });
     expect((await as(MO, "GET", "/api/retros")).boards.find((x: Json) => x.id === plain.id).columns.map((k: Json) => k.tone)).toEqual([null, null, null]);
-    for (const [who, id] of [[SAM, src.id], [MO, c.id], [MO, plain.id]]) await as(who, "POST", `/api/retros/${id}/finish`);
+    for (const [who, id] of [[SAM, src.id], [MO, c.id], [MO, again.id], [MO, plain.id]]) await as(who, "POST", `/api/retros/${id}/finish`);
   });
 
   test("two_teams_see_only_their_own_retros", async () => {

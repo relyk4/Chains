@@ -25,7 +25,7 @@ const ORDERS = [{ v: 'new', label: 'Newest' }, { v: 'old', label: 'Oldest' }] as
 const pl = (n: number, one: string) => `${n} ${n === 1 ? one : one + 's'}`;
 /** A section: a team's id, or 'none' for the boards anyone signed in can see. */
 interface Sec { key: number | 'none'; name: string; boards: Summary[] }
-const dateOf = (x: Summary) => x.finished ?? x.created;
+const dateOf = (x: Summary) => x.archived ?? x.finished ?? x.created;
 
 export function Lobby() {
   const list = retroList.use(), p = people.use();
@@ -95,7 +95,7 @@ function Widget({ x, onDelete }: { x: Summary; onDelete: (x: Summary) => void })
       <h4 className="rt-wn">{x.name}</h4>
       {here ? <span className="pk-pill live rt-here"><span className="pk-dot" />{`${here} here`}</span> : null}
     </div>
-    <p className="rt-wm">{[x.sprint && x.sprint !== x.name ? x.sprint : '', date, pl(x.cards, 'card')].filter(Boolean).join(' · ')}</p>
+    <p className="rt-wm">{[x.sprint && x.sprint !== x.name ? x.sprint : '', date, pl(x.cards, 'card'), done ? pl(x.actions, 'action') : ''].filter(Boolean).join(' · ')}</p>
     <div className="rt-pv" role="img" aria-label={x.columns.map(c => `${c.name} ${pl(c.cards, 'card')}`).join(', ')}>
       {x.columns.map(c => <span key={c.id} className="rt-pvb" data-tone={toneOf(c)} style={{ height: `${Math.round(c.cards / most * 100)}%` }} />)}
     </div>
