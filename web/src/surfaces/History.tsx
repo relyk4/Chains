@@ -1,6 +1,6 @@
 // The History panel (history.js) and Save version (wiring.js verOpen, #vdl): the change log and the saved versions of the
-// open plan, restore and download a version, and name the current point. aside#hp is always there; it has content only
-// while v.histOpen.
+// open plan, restore and download a version, and name the current point. div#hp is always there; it has content only
+// while v.histOpen, when App wraps it and its width handle in the History landmark.
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, download, fileSafe } from '../state/api';
 import { cell } from '../state/cell';

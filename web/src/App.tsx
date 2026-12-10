@@ -99,6 +99,8 @@ export function App() {
     <SyncRunner settingsOpen={set !== null} showSettings={() => openSettings('int')} />
     <Conflict />
     <Toast />
+    {/* The description every map and Gantt row points to (aria-describedby). */}
+    <span id="row-hint" hidden>Press Enter to open</span>
     <TipLayer />
   </TipProvider>;
 }

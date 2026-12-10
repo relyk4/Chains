@@ -703,6 +703,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // History, Save version, Quick find, the shortcuts panel and Import (smoke.mjs 790-821, 852-857, 862-917)
   {    $('#hist-btn').click(); await settle();
     ok($('#hp #ver-btn') && $('#hist-btn').getAttribute('aria-pressed') === 'true', 'History opens with Save version at its top');
+    ok($('#hp').parentElement.getAttribute('role') === 'complementary' && $('#hp').parentElement.querySelector('[data-pw=hpw]'), 'open History and its width handle share one landmark');
     ok($('#hp.open #hpl .hc') && /Smoke test/.test($('#hpl').textContent), 'the change log lists who changed what');
     $('#ver-btn').click(); await settle();
     ok($('#vdl') && d.activeElement === $('#vdn'), 'Save version opens its dialog with the name field focused');
