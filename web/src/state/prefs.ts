@@ -5,7 +5,7 @@ export const K = {
   /** '1': the Grid's Notes column shows every note in full, wrapped (#184). */
   gnotes: 'planner.gnotes',
   mapzoom: 'planner.mapzoom', last: 'planner.last', namehint: 'planner.namehint', demo: 'planner.demo',
-  plansRail: 'planner.plansrail', relRail: 'planner.relrail',
+  plansRail: 'planner.plansrail', relRail: 'planner.relrail', pagesRail: 'planner.pagesrail', teamRail: 'planner.teamrail',
   /** What a plain click on a task, milestone or external opens: 'panel' for the drawer, anything else quick edit. */
   clickOpens: 'planner.clickopens',
   /** '0': single-key shortcuts off (#256, WCAG 2.1.4); Ctrl/Cmd keys, Esc, Enter, Delete and the arrows stay. */

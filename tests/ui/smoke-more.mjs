@@ -138,11 +138,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {$('[data-view=grid]').click(); await settle();
     const heads = () => $$('#gridv thead th').map(th => th.dataset.col || (th.classList.contains('nmc') ? 'name' : '')).filter(Boolean).join();
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
-    ok(btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default view: every column and the breakdown');
+    ok(btn().startsWith('Saved view:') && btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default saved view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
-    ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
+    ok($('#flt-btn').disabled && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
     $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
-    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
+    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').disabled; $('[data-view=grid]').click(); await settle();
     ok(mapFlt, 'the toolbar Filter is back on the map');
     $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle();
     ok(!heads().includes('notes') && btn().includes('Default · edited') && !$('#gv-save') && $('#gv-saveas') && $('#gv-discard'), 'unticking Notes hides the column and marks Default edited; Default can\'t be saved over, only saved as a new view');
@@ -194,7 +194,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#gv-btn').click(); await settle(); $('#gv-' + vid).click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
       ok(!mineLS().length, 'deleting a private view takes it out of my views')}
     $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
-    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').hidden && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
+    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').disabled && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
     {const g0 = w.localStorage.getItem('planner.gnotes'); $('#gridv [data-gwrap]').click(); await settle();
       ok(!btn().includes('edited') && w.localStorage.getItem('planner.gnotes') !== g0 && !$('#gvg-wrap'), 'in Default the Notes header\'s Wrap is the one wrap control, kept per browser');
       $('#gridv [data-gwrap]').click(); await settle()}
@@ -766,6 +766,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(opts.length >= 1 && opts[0].querySelector('.qf-nm').textContent === name && opts[0].querySelector('mark') && q.getAttribute('aria-activedescendant') === opts[0].id, `typing a task name filters to it (${opts.length} match)`);
     key('Enter', {}, q); await settle();
     ok(!dlg() && isOpen() && $('#f-name')?.value === name, 'Enter opens the match in the editor');
+    key('Escape'); await settle(); const shutEsc = !isOpen();
+    key('k', {ctrlKey: true}); await settle(); setv($('#qf-q'), name); await settle(); key('Enter', {}, $('#qf-q')); await settle();
+    ok(shutEsc && isOpen() && $('#f-name')?.value === name, 'after Esc closes the editor, going to the same item again reopens it');
     $('#dr [data-act=close]').click(); await settle();
     back.focus(); key('/'); await settle();
     ok(dlg(), '/ also opens Quick find');
@@ -799,6 +802,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const noted = S.items.find(i => i.type === 'task' && /\w{6,}/.test(i.notes || '')), nw = noted && (noted.notes.match(/\w{6,}/g) || []).find(x => !noted.name.toLowerCase().includes(x.toLowerCase()));
     if (nw) {setv($('#qf-q'), nw); await settle();
       ok($$('#qf-list [role=option] .qf-sn mark').some(m => m.textContent.toLowerCase() === nw.toLowerCase()), 'a word only in an item\'s notes finds it, with a notes snippet')}
+    setv($('#qf-q'), 'ing'); await settle(); const qfg = () => $$('#qf-list [id^=qf-g-]').map(g => g.id).filter(g => g === 'qf-g-tp' || g === 'qf-g-cmd').join();
+    const itemsFirst = qfg(); setv($('#qf-q'), '>sett'); await settle();
+    ok(itemsFirst === 'qf-g-tp,qf-g-cmd' && qfg() === 'qf-g-cmd', 'Quick find lists plan items above actions, unless the search starts with >');
     setv($('#qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[aria-labelledby=qf-g-tp] .qf-ic .dot').length === 8 && $('[aria-labelledby=qf-g-tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
@@ -928,6 +934,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli.on').dataset.plan)).data}, jtxt = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
     const drop = async (txt, name) => {$('#imp-file').click(); await settle(); const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([txt], name), {text: async () => txt})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true})); await settle()};
     const toCur = () => pick($('#im-dest'), 'cur');
+    // A file dropped on the drop zone (#514): one Import can't read is refused with a reason and no name shown.
+    {$('#imp-file').click(); await settle(); const f = new w.File(['x'], 'photo.png'), ev = new w.Event('drop', {bubbles: true, cancelable: true});
+      Object.defineProperty(ev, 'dataTransfer', {value: {files: [f], types: ['Files']}}); $('.dropz').dispatchEvent(ev); await settle();
+      ok(/Can't import photo\.png/.test($('#impmsg').textContent) && !$('#impfn'), 'a dropped file of another type is refused and says why');
+      $('#impclose').click(); await settle()}
     await drop(jtxt, 'jira-export.csv');
     ok(/Jira export/.test($('#impmap').textContent) && $('#im-blocks').value !== '-1' && $('#im-cat').value !== '-1' && $('#im-parent').value !== '-1', 'a Jira CSV is recognised and its Parent, Blocks and Status Category columns are mapped');
     ok(/2 objectives, 3 features, 5 tasks, 3 links and 2 releases/.test($('#impsum').textContent), 'the import summary counts what it found: ' + $('#impsum').textContent);

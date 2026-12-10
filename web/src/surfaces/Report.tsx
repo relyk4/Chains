@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { norm } from '../model/core';
 import { planCalc } from '../model/compute';
-import { buildReport, defaultSince, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
+import { buildReport, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
 import type { Computed, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
@@ -82,7 +82,7 @@ function Stage({ label, note, children }: { label: string; note?: ReactNode; chi
   </section>;
 }
 
-function RagChip({ rag }: { rag: Rag }) { return <i className={'chip rag ' + rag}>{RAGS[rag]}</i> }
+function RagChip({ rag }: { rag: Rag }) { return <i className={ragChip(rag)}>{RAGS[rag]}</i> }
 
 /** A new report: pick the version to compare with, the RAG and the summary on the left; the preview on the right follows the plan. */
 function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number | null; onSaved: (m: SavedMeta) => void; saves: ReactNode }) {

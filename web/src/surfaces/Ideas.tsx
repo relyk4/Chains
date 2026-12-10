@@ -15,7 +15,8 @@ import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
 import { when } from './Retro';
@@ -41,15 +42,17 @@ export function Ideas() {
   const list = (l?.ideas.filter(i => f === 'all' || i.status === f) ?? []).map((i, n) => ({ i, n, s: i.score?.value ?? null }))
     .sort((a, b) => by === 'votes' ? a.n - b.n : (b.s ?? -Infinity) - (a.s ?? -Infinity) || a.n - b.n).map(x => x.i);
   const n = (s: IdeaStatus) => l?.ideas.filter(i => i.status === s).length ?? 0;
-  return <ToolPage id="ideas" className="ideas" icon="help" title="Ideas" narrow>
-      <SectionHead title={l ? `${l.ideas.length} ${l.ideas.length === 1 ? 'idea' : 'ideas'}` : 'Ideas'}>
-        <button className="btn pri" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button></SectionHead>
-      <Toolbar>
-        <Segmented id="id-view" aria-label="View" attr="data-v" value={view} onPick={pickView}
-          choices={[{ v: 'list', label: 'List' }, { v: 'board', label: 'Now · next · later', tip: 'When each idea is meant for' }, { v: 'matrix', label: 'Value · effort', tip: 'Quick wins, big bets, fill-ins and time sinks' }]} />
-        <Segmented id="id-filter" aria-label="Show" attr="data-f" value={f} onPick={setF}
-          choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
-        {view === 'list' ? <Segmented id="id-sort" aria-label="Order" attr="data-by" value={by} onPick={setBy} choices={[{ v: 'votes', label: 'Most votes' }, { v: 'score', label: 'Highest score' }]} /> : null}
+  // A status with no ideas isn't offered, unless it is the one picked.
+  const shown = STATUSES.filter(s => s === f || n(s) > 0);
+  return <ToolPage id="ideas" className="ideas" icon="help" title="Ideas" narrow bar={
+    <Segmented id="id-view" aria-label="View" attr="data-v" value={view} onPick={pickView}
+      choices={[{ v: 'list', label: 'List' }, { v: 'board', label: 'Now · next · later', tip: 'When each idea is meant for' }, { v: 'matrix', label: 'Value · effort', tip: 'Quick wins, big bets, fill-ins and time sinks' }]} />}>
+      <Toolbar label="Ideas">
+        <Select id="id-filter" aria-label="Status" value={f} onChange={v => setF(v as 'all' | IdeaStatus)}
+          options={[{ v: 'all', l: `All statuses · ${l?.ideas.length ?? 0}` }, ...shown.map(s => ({ v: s, l: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
+        {view === 'list' ? <Select id="id-sort" aria-label="Order" value={by} onChange={v => setBy(v === 'score' ? 'score' : 'votes')} options={[{ v: 'votes', l: 'Most votes' }, { v: 'score', l: 'Highest score' }]} /> : null}
+        <span className="grow"></span>
+        <button className="btn pri sm" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button>
       </Toolbar>
       {!l ? <Skeleton label="Loading ideas" /> : !list.length ? <Empty id="id-none" icon="help">{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</Empty>
         : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
@@ -91,25 +94,27 @@ function NewIdea({ onClose }: { onClose: () => void }) {
 }
 
 function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; onScore: () => void }) {
-  const pr = i.promoted && !i.promoted.gone ? i.promoted : null;
+  const pr = i.promoted && !i.promoted.gone ? i.promoted : null, asker = i.asked_by || i.by_name;
   return <Card data-idea={i.id}>
     <CardHead as="div">
       <button className={'btn sm id-vote' + (i.voted ? ' on' : '')} data-vote={i.id} aria-pressed={i.voted} aria-label={`${i.voted ? 'Take back your vote for' : 'Vote for'} ${i.title}, ${i.votes} ${i.votes === 1 ? 'vote' : 'votes'}`}
         onClick={() => void voteIdea(i.id, !i.voted)}><Ico n="arrow-up" />{String(i.votes)}</button>
       <span className="card-t">{i.title}</span>
       {i.score ? <span className="chip" data-score={i.id} title={i.score.value === null ? 'Set every factor to get a score' : undefined}>{`${i.score.model === 'rice' ? 'RICE' : 'WSJF'} ${i.score.value ?? '–'}`}</span> : null}
-      {i.can_edit ? <Select aria-label={`Status of ${i.title}`} data-status={i.id} value={i.status} onChange={v => void editIdea(i.id, { status: v as IdeaStatus })} options={STATUSES.map(s => ({ v: s, l: STATUS_LABEL[s] }))} />
+      {i.can_edit ? <Select className="id-st" aria-label={`Status of ${i.title}`} data-status={i.id} value={i.status} onChange={v => void editIdea(i.id, { status: v as IdeaStatus })} options={STATUSES.map(s => ({ v: s, l: STATUS_LABEL[s] }))} />
         : <span className="chip" data-status={i.id}>{STATUS_LABEL[i.status]}</span>}
+      {i.can_edit ? <RowMenu id={`id-menu-${i.id}`} label={`Actions for ${i.title}`} data-more={i.id}>
+        <Item className="danger" data-del={i.id} onSelect={() => void deleteIdea(i.id)}><Ico n="trash" />Delete</Item>
+      </RowMenu> : null}
     </CardHead>
     {i.description ? <CardText>{i.description}</CardText> : null}
-    <Meta>{`Asked by ${i.asked_by || i.by_name} · added by ${i.by_name}, ${when(i.created)} · ${i.team ?? 'Anyone signed in'}`}</Meta>
-    <div className="btns">
+    <Meta>{`${asker === i.by_name ? `Asked by ${asker}` : `Asked by ${asker} · added by ${i.by_name}`}, ${when(i.created)} · ${i.team ?? 'Anyone signed in'}`}</Meta>
+    {pr || i.can_edit ? <div className="btns">
       {pr ? (pr.plan && pr.plan_name ? <button className="btn sm" data-promoted={i.id} onClick={() => { if (pr.plan) void openPlan(pr.plan).then(ok => { if (ok) go(pr.item) }) }}>
         <Ico n="link" />{`${pr.type === 'task' ? 'Task' : 'Feature'} in ${pr.plan_name}`}</button> : <span className="chip" data-promoted={i.id}>In a plan</span>)
         : !i.can_edit ? null : <button className="btn sm" data-promote={i.id} onClick={onPromote}><Ico n="upload" />Promote to plan</button>}
       {i.can_edit ? <button className="btn sm" data-score-edit={i.id} onClick={onScore}><Ico n="rank" />Score</button> : null}
-      {i.can_edit ? <button className="btn sm" data-del={i.id} onClick={() => void deleteIdea(i.id)}><Ico n="trash" />Delete</button> : null}
-    </div>
+    </div> : null}
   </Card>;
 }
 

@@ -127,7 +127,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(xs.length > 1 && Math.min(...xs.slice(1).map((x, i) => Math.abs(x - xs[i]))) >= 9, 'lines into one milestone end an arrowhead apart')}
   {$('#grid .sp.obj span').click(); await settle();
     ok($('#grid .sp.obj').textContent === '1 of 3 features done' && isOpen() && $('#f-name').value === 'Stand up data ingest' && $('#grid .sp.obj.on'), 'objective bracket shows its features-done count and clicking it opens the objective');
-    $('#dr [data-act=close]').click(); await settle()}
+    const oid = $('#grid .sp.obj.on').dataset.id; key('Escape'); await settle();
+    const shut = !isOpen() && !!$('#grid .sp.obj.on') && !!d.activeElement?.matches(`#grid .lr[data-id="${oid}"]`);
+    key('Escape'); await settle();
+    ok(shut && !$('#grid .sp.obj.on') && !isOpen(), 'Esc closes the editor, keeping the item selected with focus on its row; a second Esc clears the selection')}
   {$('#flt-btn').click(); await settle();
     ok($$('#grid .b.waiting').length > 0 && $$('#grid .b.waiting').every(b => b.getAttribute('aria-label').includes(': To do, waiting on a link')), 'waiting tasks are labelled "To do, waiting on a link" on the map');
     const doneBars = $$('#grid .b.done').length; $('#flt [data-fs=done]').click(); await settle();
@@ -175,8 +178,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(lk('2.1.1 → 2.1.3').classList.contains('cl1') && lk('3.2.2 → M6').classList.contains('cl') && !lk('3.2.2 → M6').classList.contains('cl1'), 'its direct links are boldest; a link five steps down its chain is bold');
     ok(lk('1.1.2 → 1.1.3').classList.contains('hid') && lk('3.1.3 → 3.2.2').classList.contains('hid') && $('#grid svg.edges').lastElementChild.classList.contains('cl1'), 'links next to the chain but not on it are hidden; direct links draw on top');
     ok($$('#grid .lr .chip.dir.fup').length > 0 && $$('#grid .lr .chip.dir.fdn').length > 0 && $('#grid').classList.contains('sfo'), 'chain rows are marked upstream or downstream');
-    press('Escape'); await settle();
-    ok(!$('#grid .hid, #grid .cl, #grid .chip.dir') && !$('#grid').classList.contains('sfo') && !isOpen(), 'Esc brings the full map back')}
+    press('Escape'); await settle(); press('Escape'); await settle();
+    ok(!$('#grid .hid, #grid .cl, #grid .chip.dir') && !$('#grid').classList.contains('sfo') && !isOpen(), 'Esc closes the editor, and a second Esc brings the full map back')}
   {const shown = () => new Set($$('#grid .labels [data-id]').map(e => e.dataset.id)), n0 = tags().length, l0 = $$('#grid path.e').length;
     ok(n0 > 0, 'with tags on, the whole map shows link tags');
     await viewItem('#col');
@@ -197,8 +200,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(h && +h.textContent > 0 && h.dataset.tip.startsWith(`${h.textContent} dependency links hidden while collapsed: `) && h.dataset.tip.includes(out), 'the collapsed row shows how many links it hides and names their other ends');
     barOf(out).click(); await settle();
     ok(into1().length > 0 && into1().every(p => p.classList.contains('cl')), 'selecting a task draws its chain\'s lines into the collapsed row');
-    press('Escape'); await settle();
-    ok(!into1().length, 'clearing the selection hides them again');
+    press('Escape'); await settle(); press('Escape'); await settle();
+    ok(!into1().length, 'clearing the selection (Esc twice) hides them again');
     row('1').querySelector('.lhc').click(); await settle();
     ok(!row('1').querySelector('.lhc') && row('1.1') && $$('#grid path.e').length === n0, 'clicking the count expands the row and brings every line back')}
   {const es = () => $$('#grid path.e'), n0 = es().length, g0 = $$('#grid line.g').length, linesOn = () => w.localStorage.getItem('planner.lines') !== '0';
@@ -211,8 +214,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     press('t'); await settle(); ok(!tagsOn() && !w.localStorage.getItem('planner.tags'), 'so T does nothing');
     barOf('2.1.3').click(); await settle();
     ok(es().length > 0 && es().length < n0 && es().every(p => p.classList.contains('cl')) && !$('#grid path.e.hid'), 'selecting a task draws only its chain\'s lines');
-    press('Escape'); await settle();
-    ok(!es().length, 'clearing the selection hides them again');
+    press('Escape'); await settle(); press('Escape'); await settle();
+    ok(!es().length, 'clearing the selection (Esc twice) hides them again');
     $('#grid .rmk.planned').click(); await settle();
     ok(es().length > 0 && !$('#grid path.e.hid'), 'selecting a release draws the lines between the work it needs');
     press('Escape'); await settle();
@@ -479,15 +482,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#zm-0').textContent === '110%' && w.localStorage.getItem('planner.mapzoom') === '1.1', 'zoom in shows the level and remembers it');
   $('#zm-0').click(); await settle();
   ok($('#zm-0').textContent === '100%', 'reset zoom returns to 100%');
-  {const tb = [...$('.toolbar').children].map(e => e.id), at = id => tb.indexOf(id);
-    ok(at('flt-btn') < at('vw-btn') && at('vw-btn') < at('add-btn') && at('add-btn') < at('undo'), 'the toolbar groups what you see (Filter, View) before what you change (Add, Undo)');
+  {const tb = [...$('.tools').children].map(e => e.id), at = id => tb.indexOf(id);
+    ok(at('flt-btn') < at('vw-btn') && at('vw-btn') < at('add-btn') && at('add-btn') < at('undo'), 'the toolbar groups what you see (Filter, View) before what you change (Add, Undo), with Legend and Full screen last');
+    ok(at('undo') === tb.length - 3, 'Undo keeps its place from the right end on every view (#514)');
     $('.tabs [data-view=gantt]').click(); await settle();
-    ok($('.zm>.seg').hidden && !$('#lgd-btn').hidden && !$('#ganttv').hidden && $('#board').hidden && $('#tab-gantt').getAttribute('aria-selected') === 'true' && $('#tab-gantt').tabIndex === 0 && $('#tab-map').tabIndex === -1, 'Gantt shows its panel; map zoom hides off the map; the legend stays');
+    ok($('#zm-grp').hidden && !$('#lgd-btn').hidden && !$('#ganttv').hidden && $('#board').hidden && $('#tab-gantt').getAttribute('aria-selected') === 'true' && $('#tab-gantt').tabIndex === 0 && $('#tab-map').tabIndex === -1, 'Gantt shows its panel; map zoom hides off the map; the legend stays');
     $('#tab-gantt').focus(); key('ArrowRight'); await settle();
     ok(!$('#relv').hidden && d.activeElement === $('#tab-rel'), 'arrow keys move along the view tabs and show the view');
-    ok($('#flt-btn').hidden && $('#vw-btn').hidden && $('#flt-sep').hidden && $('#rows-sw').hidden, 'Filter, View and Rows are hidden on Releases, where they do not apply');
+    ok($('#flt-btn').disabled && $('#vw-btn').disabled && !$('#flt-btn').hidden && $('#rows-sw').hidden, 'Filter and View stay in place but are off on Releases, where they do not apply; Rows is the map\'s');
     $('.tabs [data-view=map]').click(); await settle();
-    ok(!$('.zm>.seg').hidden && !$('#flt-btn').hidden && !$('#vw-btn').hidden && !$('#rows-sw').hidden, 'and come back on the map')}
+    ok(!$('#zm-grp').hidden && !$('#flt-btn').disabled && !$('#vw-btn').disabled && !$('#rows-sw').hidden, 'and come back on the map')}
   $('#fs-btn').click(); await settle();
   ok($('#app').classList.contains('fullmap') && $('#fs-btn').getAttribute('aria-pressed') === 'true', 'Full screen hides the sidebar and header');
   $('#fs-btn').click(); await settle();
@@ -602,6 +606,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok(!$('#relv').hidden && $('#relv .relp h2')?.textContent === 'R4' && $('#rail-rel-n').textContent === '4' && $('#rail-rel-l .rli.on .rln').textContent === 'R4', 'Add > Release opens the new release page, shown in the sidebar');
   $('#undo').click(); await settle();
   ok($('#relv .relp') === null && $$('#relv .rr').length === 3 && $('#rail-rel-n').textContent === '3' && $('#rail-rel-l .rli.on').dataset.rp === '', 'undoing it returns to the release list');
+  {const r0 = $('#relv .rr'), cells = [...r0.children];
+    ok($('#relv .rl-hd')?.children.length === cells.length && r0.querySelector('.rn-t .chip.st.released.ok') && cells.filter(c => c.classList.contains('num')).length === 5, 'the release list has a header over its columns, the status chip inline with the name on the done tone and five number columns');}
   $('#relv .rr').click(); await settle();
   ok($('#relv .relp h2')?.textContent === 'R0 Foundations' && $$('#relv .relp-t tbody tr').length > 0, 'clicking a release opens its page with its tasks');
   $$('#rail-rel-l [data-rp]')[2].click(); await settle();
@@ -611,9 +617,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#dr [data-act=close]').click(); await settle();
   $('#relv [data-act=rel-back]')?.click();
   $('[data-view=rel]').click(); await settle();
-  ok($('#flt-btn').hidden && $('#vw-btn').hidden && $('#flt-sep').hidden, 'Filter and View are hidden on Releases, where they do not apply');
+  ok($('#flt-btn').disabled && $('#vw-btn').disabled, 'Filter and View are off on Releases, where they do not apply');
   $('[data-view=map]').click(); await settle();
-  ok(!$('#flt-btn').hidden && !$('#vw-btn').hidden, 'and come back on the map');
+  ok(!$('#flt-btn').disabled && !$('#vw-btn').disabled, 'and come back on the map');
 
   // "+" on objective and feature rows; Add > Task and Feature go under the selection
   {const lc = r => r.querySelector('.cd').textContent, feat = $$('#grid .lr.feat')[1], fc = lc(feat), bars0 = $$('#grid .b').length;

@@ -55,9 +55,10 @@ export async function saveCheckIn(day: string, c: CheckIn): Promise<boolean> {
   try { await api('PUT', dayUrl(day), c); void poll(true); return true }
   catch (e) { toast('Couldn\'t save your check-in: ' + (e as Error).message); return false }
 }
-export async function deleteCheckIn(day: string): Promise<void> {
-  try { await api('DELETE', dayUrl(day)); void poll(true); toast('Check-in deleted.') }
-  catch (e) { toast('Couldn\'t delete your check-in: ' + (e as Error).message) }
+/** Delete your check-in for the day; true when it did. */
+export async function deleteCheckIn(day: string): Promise<boolean> {
+  try { await api('DELETE', dayUrl(day)); void poll(true); toast('Check-in deleted.'); return true }
+  catch (e) { toast('Couldn\'t delete your check-in: ' + (e as Error).message); return false }
 }
 /** Raise a blocker as an issue in the plan's Risks & issues; true when it did. */
 export async function raiseBlocker(entry: string, blocker: string, plan: string, planName: string): Promise<boolean> {
