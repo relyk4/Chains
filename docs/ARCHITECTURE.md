@@ -282,8 +282,8 @@ those semantics.
   `editOoo()`; the toast's Undo calls it again with the entry's new rev.
   The Month view (#191) is `surfaces/OooMonth.tsx`, fed by the same `calendar`
   cell: `calPick.view` picks it (per person in `LS`, `K.oooView`), and
-  `loadOoo()` then asks for `monthWeeks()` (Sunday before the 1st to the
-  Saturday after the last) with `&year=`; it uses `pressBlock()` with its own
+  `loadOoo()` then asks for `monthWeeks()` (the week start before the 1st, Sunday unless `weekMonday()`, to the
+  week end after the last) with `&year=`; it uses `pressBlock()` with its own
   `dayAt` over the day boxes.
   Since #209 (decision 78) `calPick.view` is the Calendar tab (`team`,
   `week`, `month`, `year`, `timeoff`, `cap`; any other stored value reads as `team`). The Week view is

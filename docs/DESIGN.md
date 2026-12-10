@@ -738,7 +738,7 @@ page's actions (`.relp-a`) get their own row there, Edit release first.
 
 ### Calendar month `.om` (`calendar.css`, #191)
 
-Weeks as rows, Sunday first, in `.om-cal`; each `.om-week` is a 7-column grid whose day boxes (`.om-day`, `.out` for
+Weeks as rows, Sunday first (Monday with the Calendar's week-start option, decision 174), in `.om-cal`; each `.om-week` is a 7-column grid whose day boxes (`.om-day`, `.out` for
 the months either side, `.wk`, `.hol` hatched with the name, `.tdy` with a filled day number) fill every row, and
 whose bars (`.om-bar`, `--who` from `whoColor`) sit in lanes of `--om-bar` on top: `.cl`/`.cr` square the ends that
 continue on another week, `.fl` stripes a floating holiday. A day with more than three lanes gets `.om-more`. The
