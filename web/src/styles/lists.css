@@ -276,6 +276,9 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .icm-n .cnt{margin-left:var(--s1)}
 /* A following external's status and dates in the Grid (#380): read only, marked with the link icon. */
 .gxref{display:inline-flex;align-items:center;gap:var(--s2);color:var(--mute)}
+/* A pinned step in the Grid (#506): the step, after a muted lock. */
+.gpin{display:inline-flex;align-items:center;gap:var(--s2)}
+.gpin>svg{color:var(--mute)}
 
 /* The Backlog (#377, #483): a collapsible section per upcoming sprint and Unplanned, a row per unfinished task,
    ranked. One frame per section with hairline rows; the grip and checkbox show on hover or focus. */

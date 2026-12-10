@@ -62,8 +62,10 @@ function clampNum(n: number, min?: number, max?: number) { return Math.min(max ?
  * onInput gets every keystroke (for soft() edits), onCommit the settled value (the native change event, as
  * CommitInput). onFocus also runs as a button is pressed, so an edit begun with + gets its undo snapshot.
  */
-export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFocus, className, ...rest }: {
+export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFocus, className, downOff, ...rest }: {
   value: string; onInput?: (v: string) => void; onCommit?: (v: string) => void; min?: number; max?: number; step?: number;
+  /** Turns − off above min: a lower value may still be typed, to be refused or snapped with a reason. */
+  downOff?: boolean;
   onFocus?: () => void; className?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'min' | 'max' | 'step' | 'onInput' | 'onFocus' | 'type'> & Data) {
   const ref = useRef<HTMLInputElement>(null), cb = useRef({ value, onInput, onCommit, min, max }), back = useRef<number | undefined>(undefined);
@@ -94,7 +96,7 @@ export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFo
     <input {...rest} ref={ref} type="text" role="spinbutton" inputMode={Number.isInteger(step) ? 'numeric' : 'decimal'} defaultValue={value} aria-valuenow={value !== '' && Number.isFinite(n) ? n : undefined}
       aria-valuemin={min} aria-valuemax={max} onFocus={onFocus} onKeyDown={key} onChange={e => onInput?.(e.currentTarget.value)}
       onBlur={e => { const el = e.currentTarget, s = settle(el.value); if (s !== el.value) { el.value = s; onInput?.(s) } restore() }} />
-    {stepper(-1, 'minus', atMin)}{stepper(1, 'plus', atMax)}
+    {stepper(-1, 'minus', atMin || !!downOff)}{stepper(1, 'plus', atMax)}
   </span>;
 }
 
