@@ -85,6 +85,7 @@ const retros: Prep = async c => {
 interface State { name: string; run?: (p: Page) => Promise<void>; team?: boolean; prep?: Prep }
 const settings = (k: string): State => ({ name: 'settings-' + k, run: async p => { await p.evaluate(s => { location.hash = '#settings/' + s }, k); await p.waitForSelector('#ap-' + k); if (k === 'int') await p.waitForSelector('#ap-intb .icard, #ap-intb .ilock'); await p.waitForTimeout(150) } });
 const press = (sel: string) => async (p: Page) => { await p.evaluate(s => (document.querySelector(s) as HTMLElement).click(), sel); await p.waitForTimeout(150) };
+const svgClick = (sel: string) => async (p: Page) => { await p.evaluate(s => document.querySelector(s)!.dispatchEvent(new MouseEvent('click', { bubbles: true })), sel); await p.waitForTimeout(150) };
 /** A popover from the toolbar or app bar, opened by a click like the user's (it sits in view at both widths). */
 const menu = (name: string, btn: string, pop: string): State => ({ name, run: async p => { await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } });
 /** A View menu item, then the menu closed. */
@@ -118,6 +119,13 @@ const STATES: State[] = [
   { name: 'grid-edit', run: async p => { await press('#tab-grid')(p); await p.dblclick('#gridv tbody tr.task td[data-k=name]'); await p.waitForSelector('#gridv td.editing input'); await p.waitForTimeout(100) } },
   { name: 'gantt', run: press('#tab-gantt') },
   { name: 'rel-list', run: press('#tab-rel') },
+  // The High-level roadmap (#397): the sample plan's chart, its zoom, an entry's editor and the Lanes dialog. Its entries
+  // are SVG, which has no click(), so they get a click event.
+  ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
+  ed('roadmap-quarters', press('#rm-btn'), press('#rm-zoom [data-rm-z=quarter]')),
+  ed('roadmap-entry', press('#rm-btn'), svgClick('#rm-in .rm-bar'), async p => { await p.waitForSelector('#rm-dlg') }),
+  ed('roadmap-star', press('#rm-btn'), svgClick('#rm-in .rm-mk.k-dec'), async p => { await p.waitForSelector('#rm-dlg') }),
+  ed('roadmap-lanes', press('#rm-btn'), press('#rm-lanes-btn'), async p => { await p.waitForSelector('#rm-lanes') }),
   { name: 'rel-page', run: async p => { await press('#tab-rel')(p); await p.click('#relv .rr'); await p.waitForSelector('#relv .relp'); await p.waitForTimeout(100) } },
   // Import, History, Save version, Quick find and the shortcuts panel.
   { name: 'import-empty', run: async p => { await press('#imp-file')(p); await p.waitForSelector('#impd #impf') } },

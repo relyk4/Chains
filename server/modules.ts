@@ -68,6 +68,9 @@ export const MODULES: Module[] = [
   // Plan data (#332) with its own table: off, the page hides the report and /api/plans/<id>/reports answers 404; the saved reports stay.
   { id: "reports", name: "Status report", description: "A one-page report per plan of what finished, slipped and is at risk since an earlier version, to save, print or send.",
     paths: [], kinds: [], options: [], levels: ["all", "view", "pm"], access: "view" },
+  // Plan data (#397), like the Decision log: off, the page hides the roadmap and the Status report leaves it out; plans keep it.
+  { id: "roadmap", name: "High-level roadmap", description: "Each plan's roadmap for stakeholders: swimlanes of phase bars and markers on a time axis, linked to the plan or typed in.",
+    paths: [], kinds: [], options: [], levels: ["all", "pm"] },
   { id: "standup", name: "Standup", description: "A daily check-in per person: yesterday, today, blockers and mood, seen by the team; blockers can become issues.",
     paths: ["standups"], kinds: [], options: [], levels: ["all", "pm"] },
   // Off until an admin turns it on (#405): a survey of how people feel is the team's choice to make.
@@ -129,7 +132,7 @@ export function refusedPath(con: Database, me: Person | null, method: string, p:
 
 /** Each module as a refusal names it: "Only PMs and admins can use Scrum poker", "… the Status report". */
 const SAY: Record<string, string> = { calendar: "the Calendar", poker: "Scrum poker", retros: "Retrospectives", objectives: "Objectives",
-  decisions: "the Decision log", raid: "Risks & issues", reports: "the Status report", standup: "Standup", health: "the Health check", ideas: "Ideas" };
+  decisions: "the Decision log", raid: "Risks & issues", reports: "the Status report", roadmap: "the High-level roadmap", standup: "Standup", health: "the Health check", ideas: "Ideas" };
 /** A level as the audit log shows it, in the Settings choice's words. */
 const LEVEL_SAY: Record<Access, string> = { all: "Everyone", view: "Members view only", pm: "PMs and admins only" };
 

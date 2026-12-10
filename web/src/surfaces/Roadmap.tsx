@@ -1,0 +1,105 @@
+// The High-level roadmap (#397): the open plan's stakeholder roadmap in the main area instead of the plan (view state
+// `roadmap`), while its module is on. Header: the overall RAG, zoom, range, Add, Lanes and Export; then the chart
+// (RoadmapChart.tsx). Entries open in a dialog (RoadmapEntry.tsx), lanes in the Lanes dialog (RoadmapLanes.tsx).
+// Every change goes through state/roadmap.ts. Print shows only the chart, on white (roadmap.css).
+import { useMemo, useState } from 'react';
+import { dObj, fd } from '../model/core';
+import { RAGS, type Rag } from '../model/report';
+import { RM_KINDS, RM_ZOOMS } from '../model/roadmap';
+import { showRoadmap, type RmLaneShown } from '../model/roadmapView';
+import type { RmKind, RmZoom } from '../model/types';
+import { useCanEdit, usePlan } from '../state/hooks';
+import { usePlanModCan } from '../state/planModules';
+import { addEntry, addLane, deleteLane, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmEdit, setRag, setRange, setZoom } from '../state/roadmap';
+import { DateField } from '../ui/DateField';
+import { IconButton, Segmented } from '../ui/controls';
+import { Ico } from '../ui/Icon';
+import { Item, Menu, Pop, Sep } from '../ui/menus';
+import { LogEmpty } from './logparts';
+import { AppBarStart } from './Main';
+import { RoadmapChart } from './RoadmapChart';
+import { EntryDialog } from './RoadmapEntry';
+import { LanesDialog } from './RoadmapLanes';
+
+const ADDS: [RmKind, string][] = [['bar', 'gantt'], ['rel', 'flag'], ['ms', 'status'], ['ext', 'external'], ['dec', 'star']];
+const ZOOMS = (Object.keys(RM_ZOOMS) as RmZoom[]).map(v => ({ v, label: RM_ZOOMS[v] }));
+
+/** The Add menu's entries; lane: where they go (the lane's own menu), else the first lane. */
+function AddItems({ lane }: { lane?: string }) {
+  return <>{ADDS.map(([k, i]) => <Item key={k} data-rm-add={k} onSelect={() => addEntry(k, lane)}><Ico n={i} />{k === 'dec' ? 'Decision (★)' : RM_KINDS[k]}</Item>)}</>;
+}
+
+/** A lane's own controls: fold, and (when you may change the roadmap) its menu. */
+function LaneTools({ l, i, n, edit }: { l: RmLaneShown; i: number; n: number; edit: boolean }) {
+  const name = l.name || 'Untitled lane';
+  return <span className="rm-tools rm-act">
+    <IconButton icon={l.folded ? 'chev-right' : 'chev-down'} className="sm" data-rm-fold={l.id} label={(l.folded ? 'Unfold ' : 'Fold ') + name} aria-expanded={!l.folded} onClick={() => foldLane(l.id, !l.folded)} disabled={!edit} />
+    {edit ? <Menu id={'rm-lm-' + l.id} label={'Lane ' + name} trigger={<IconButton icon="more" className="sm" data-rm-lm={l.id} label={'More for ' + name} />}>
+      <Item data-rm-lane-edit={l.id} onSelect={() => laneEdit.set(l.id)}><Ico n="pencil" />Rename and colour…</Item>
+      <Sep /><AddItems lane={l.id} /><Sep />
+      <Item data-rm-up={l.id} disabled={i === 0} onSelect={() => moveLane(l.id, i - 1)}><Ico n="arrow-up" />Move up</Item>
+      <Item data-rm-down={l.id} disabled={i === n - 1} onSelect={() => moveLane(l.id, i + 1)}><Ico n="arrow-down" />Move down</Item>
+      <Sep /><Item className="danger" data-rm-del-lane={l.id} onSelect={() => deleteLane(l.id)}><Ico n="trash" />Delete lane</Item>
+    </Menu> : null}
+  </span>;
+}
+
+/** The visible range: two dates, or Fit to the entries. */
+function RangePop({ range }: { range: { from: string; to: string } | null }) {
+  const [from, setFrom] = useState(range?.from ?? ''), [to, setTo] = useState(range?.to ?? '');
+  const ok = !!from && !!to && from <= to;
+  return <Pop id="rm-range" label="Visible range" className="menu rm-rangep" trigger={<button className="btn" id="rm-range-btn"><Ico n="calendar" /><span className="bl">{range ? 'Range set' : 'Fit to entries'}</span></button>}>
+    <div className="rm-rangef">
+      <DateField label="From" id="rm-from" value={from} onChange={setFrom} />
+      <DateField label="To" id="rm-to" value={to} onChange={setTo} />
+      {from && to && !ok ? <p className="hint" role="alert">The end comes before the start.</p> : null}
+      <div className="btns"><button className="btn sm" id="rm-fit" disabled={!range} onClick={() => { setRange(null); setFrom(''); setTo('') }}>Fit to entries</button>
+        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok} onClick={() => setRange({ from, to })}>Show this range</button></div>
+    </div>
+  </Pop>;
+}
+
+export function Roadmap() {
+  const plan = usePlan(), { S, C } = plan, rm = S.roadmap, canEdit = useCanEdit(), modCan = usePlanModCan('roadmap'), edit = canEdit && modCan;
+  const v = useMemo(() => rm ? showRoadmap(plan.S, plan.C, rm, plan.C.T) : null, [plan, rm]);
+  const add = edit ? { label: 'Add lane', run: addLane } : null, lanes = rm?.lanes.length ?? 0;
+  return <main className="main rm" id="rm">
+    <header className="appbar">
+      <AppBarStart />
+      <h2 className="log-h" id="rm-h">High-level roadmap</h2><span className="log-pn muted">{S.title}</span>
+      {v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}
+      <span className="grow"></span>
+      {v ? <>
+        <Segmented id="rm-zoom" aria-label="Time scale" attr="data-rm-z" value={rm!.zoom} onPick={z => { if (edit) setZoom(z) }} choices={ZOOMS} />
+        {edit ? <RangePop key={rm!.range ? rm!.range.from + rm!.range.to : 'fit'} range={rm!.range} /> : null}
+        {edit ? <Menu id="rm-add" label="Add to the roadmap" trigger={<button className="btn pri" id="rm-add-btn"><Ico n="plus" /><span className="bl">Add</span><Ico n="chev-down" /></button>}>
+          <Item data-rm-add="lane" onSelect={addLane}><Ico n="plus" />Lane</Item><Sep /><AddItems /></Menu> : null}
+        {edit ? <button className="btn" id="rm-lanes-btn" onClick={() => laneEdit.set('')}><Ico n="list-checks" /><span className="bl">Lanes</span></button> : null}
+        <Menu id="rm-exp" label="Export" trigger={<IconButton icon="download" id="rm-exp-btn" label="Export or print" />}>
+          <Item id="rm-png" onSelect={() => void exportRoadmap('png')}><Ico n="download" />Download PNG</Item>
+          <Item id="rm-svg" onSelect={() => void exportRoadmap('svg')}><Ico n="download" />Download SVG</Item>
+          <Item id="rm-print" onSelect={printRoadmap}><Ico n="printer" />Print or save as PDF</Item>
+        </Menu>
+      </> : null}
+    </header>
+    {!v || !lanes ? <LogEmpty pre="rm" icon="gantt" add={add}
+      say="A simple, time-based picture of the plan for stakeholders: lanes you name, with phase bars and markers that follow the plan or are typed in here only." />
+      : <div className="rm-body" id="rm-doc">
+        <p className="rm-ph"><span>{S.title}</span><span className="muted">{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span></p>
+        <RoadmapChart v={v} edit={edit} pick={id => rmEdit.set(id)} laneTools={(l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />} />
+        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit it. Drag a roadmap-only bar or marker to move it, or a bar\'s end to resize it; with the keyboard, arrow keys move a focused entry by a week (Shift: a day, Alt: a bar\'s end). Linked entries follow the plan.' : 'Click an entry to see it.'}</p>
+      </div>}
+    <EntryDialog edit={edit} />
+    {edit ? <LanesDialog /> : null}
+  </main>;
+}
+
+/** The overall status in the header: the worst of the entries shown, or one set by hand. */
+function RagMenu({ rag, auto, edit }: { rag: Rag; auto: boolean; edit: boolean }) {
+  const chip = <span className={'chip rag ' + rag} id="rm-rag">{`Overall: ${RAGS[rag]}${auto ? '' : ' (set)'}`}</span>;
+  if (!edit) return chip;
+  return <Menu id="rm-ragm" label="Overall status" trigger={<button className="btn sm rm-ragb" id="rm-rag-btn" aria-label={`Overall status ${RAGS[rag]}. Change`}>{chip}<Ico n="chev-down" /></button>}>
+    <Item data-rm-rag="auto" onSelect={() => setRag(null)}>{auto ? <Ico n="check" /> : <span className="ico" />}From the entries</Item>
+    <Sep />{(Object.keys(RAGS) as Rag[]).map(r => <Item key={r} data-rm-rag={r} onSelect={() => setRag(r)}>{!auto && r === rag ? <Ico n="check" /> : <span className="ico" />}{RAGS[r]}</Item>)}
+  </Menu>;
+}

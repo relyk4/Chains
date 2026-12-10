@@ -1058,6 +1058,38 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#decs') && $('#f-decs [data-dec-open]')?.textContent === 'Use the vendor feed', 'a linked item opens in the plan, and its editor lists the decision');
     $('#dr [data-act=close]').click(); await settle()}
 
+  // High-level roadmap (#397): add a lane, a roadmap-only bar and a decision star; arrow keys move the bar; nothing reaches the plan's items; Undo
+  {ok($('#rm-btn'), 'without a sign-in the High-level roadmap is in the sidebar');
+    $('#rm-btn').click(); await settle();
+    const p0 = (await mplan()).data, l0 = p0.roadmap?.lanes.length ?? 0, items0 = p0.items.length;
+    ok($('#rm') && ($('#rm-in') || $('#rm-empty')), 'the roadmap opens in the main area: its chart, or an empty state with Add lane');
+    if ($('#rm-add-btn')) {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click()} else $('#rm-add1').click();
+    await settle();
+    const ln = $$('#rm-lanes [data-rm-ln]').at(-1);
+    ok(ln, 'Add lane opens the Lanes dialog with the new lane');
+    typeTo(ln, 'Customer onboarding'); d.activeElement.blur(); await settle();
+    $('#rm-lanes-done').click(); await settle(); await saved();
+    let rm = (await mplan()).data.roadmap; const lane = rm.lanes.at(-1);
+    ok(rm.lanes.length === l0 + 1 && lane.name === 'Customer onboarding' && $(`.rm-lh[data-lane="${lane.id}"]`)?.textContent.includes('Customer onboarding'), 'the lane saves with its name and shows on the chart');
+    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=bar]`).click(); await settle();
+    ok($('#rm-dlg #rm-label'), 'the lane\'s Add bar opens the entry editor');
+    typeTo($('#rm-label'), 'Pilot workshops'); d.activeElement.blur(); await settle();
+    $('#rm-done').click(); await settle(); await saved();
+    rm = (await mplan()).data.roadmap; const bar = rm.entries.find(e => e.label === 'Pilot workshops');
+    ok(bar?.kind === 'bar' && bar.lane === lane.id && !bar.links && bar.start && bar.end > bar.start && $(`.rm-bar[data-rm="${bar.id}"]`), 'the roadmap-only bar saves in that lane with its dates and is drawn');
+    $(`.rm-bar[data-rm="${bar.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
+    ok((await mplan()).data.roadmap.entries.find(e => e.id === bar.id).start > bar.start, 'the arrow keys move a focused roadmap-only bar, the keyboard way to drag it');
+    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=dec]`).click(); await settle();
+    typeTo($('#rm-label'), 'Pick the reporting tool'); typeTo($('#rm-from'), 'Steering board'); d.activeElement.blur(); await settle();
+    $('#rm-done').click(); await settle(); await saved();
+    const p1 = (await mplan()).data, star = p1.roadmap.entries.find(e => e.kind === 'dec' && e.label === 'Pick the reporting tool');
+    ok(star?.dec === 'open' && star.from === 'Steering board' && $(`.rm-mk.k-dec.open[data-rm="${star.id}"]`)?.textContent.includes('Steering board'), 'a decision star saves open, with who it is needed from, and shows under the bars');
+    ok(p1.items.length === items0 && !p1.items.some(i => i.name === 'Pilot workshops'), 'roadmap-only entries add nothing to the plan\'s items');
+    for (let i = 0; i < 3; i++) {press('z', d.body, {ctrlKey: true}); await settle()}
+    await saved();
+    const p2 = (await mplan()).data;
+    ok(!p2.roadmap.entries.some(e => e.id === star.id) && p2.roadmap.entries.some(e => e.id === bar.id), 'Undo takes back the star step by step and keeps the bar')}
+
   // Risks & issues (#328): add an entry, link it, make it overdue, see the flag on the map and in the item's editor, filter, Quick find, Undo
   {ok($('#raid-btn'), 'without a sign-in Risks & issues is in the sidebar');
     $('#raid-btn').click(); await settle();

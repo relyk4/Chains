@@ -6,6 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm, sample } from '../model/core';
+import { withRoadmap } from '../model/roadmap';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
@@ -58,6 +59,8 @@ export interface ViewState extends ViewCtx {
   raid: boolean; selRaid: string | null;
   /** The open plan's Status report (#332), the same way. */
   report: boolean;
+  /** The open plan's High-level roadmap (#397), the same way. */
+  roadmap: boolean;
   /** The Objectives page (#357), the same way; its team and period are objPick (state/objectives.ts). Behind a sign-in only. */
   pio: boolean;
   /** The Portfolio page (#379): several plans on one timeline, read only. Every way back to the plan clears it. */
@@ -108,7 +111,7 @@ export interface AppState {
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
   prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
-  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false,
+  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
@@ -382,7 +385,7 @@ export async function openPlan(id: string) {
   conflicted = false; hist = []; behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRaid: null, portfolio: false };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
   set({
     cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
     save: savedSay(p),
@@ -516,7 +519,7 @@ export async function boot() {
   let plans: PlanMeta[] = [], listed = true;
   try { plans = await db.list(false) } catch (e) { listed = false; toast('Could not load the plan list: ' + (e as Error).message) }
   if (listed && !plans.length) {
-    try { await db.create('Sample plan', norm(sample()) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
+    try { await db.create('Sample plan', norm(withRoadmap(sample())) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans });
   const last = LS.get(K.last);

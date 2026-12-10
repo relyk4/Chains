@@ -64,6 +64,7 @@ export async function loadPeople(): Promise<void> {
   if (store.get().v.calendar && !moduleOn(next, 'calendar')) { setView({ calendar: false }); toast('The Calendar was turned off.') }
   if (store.get().v.decisions && !moduleOn(next, 'decisions')) { setView({ decisions: false }); toast(gone(next, 'decisions', 'The Decision log was turned off.')) }
   if (store.get().v.raid && !moduleOn(next, 'raid')) { setView({ raid: false }); toast(gone(next, 'raid', 'Risks & issues was turned off.')) }
+  if (store.get().v.roadmap && !moduleOn(next, 'roadmap')) { setView({ roadmap: false }); toast(gone(next, 'roadmap', 'The High-level roadmap was turned off.')) }
   if (store.get().v.report && !moduleOn(next, 'reports')) { setView({ report: false }); toast(gone(next, 'reports', 'The Status report was turned off.')) }
   if (store.get().v.pio && !(moduleOn(next, 'objectives') && moduleOn(next, 'calendar'))) {
     setView({ pio: false }); toast(moduleOn(next, 'calendar') ? gone(next, 'objectives', 'Objectives were turned off.') : 'Objectives need the Calendar, which was turned off.');

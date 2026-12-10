@@ -1,0 +1,102 @@
+/* The High-level roadmap (#397): the page (.rm) is the logs' layout with the chart in its body. The chart (.rm-scroll)
+   scrolls sideways under a sticky lane column (.rm-lanes); the time axis, lanes, bars (.rm-bar, arrows in their colour
+   --c, a RAG dot at the start) and markers (.rm-mk, the map's symbols with a label under them) are one SVG. Colour
+   means state: RAG dots, reached and late markers, open (yellow) and made (green) decisions. .rm-act is editing only,
+   left out of exports and print. */
+.rm{height:100vh;height:100dvh;overflow:hidden}
+.rm-body{flex:1;min-height:0;padding:var(--s4) var(--s5) var(--s6);overflow:auto}
+.rm-ph{display:none}
+.rm-hint{max-width:var(--log-pane);margin:var(--s3) 0 0}
+.rm .log-h,.rm .appbar .seg{flex:none}
+.rm-ragb{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s1);border:0;background:none}
+.rm-rangef{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3)}
+
+.rm-scroll{margin:0;border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);overflow-x:auto}
+.rm-in{position:relative;display:flex}
+.rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
+.rm-corner{box-sizing:border-box;border-bottom:1px solid var(--line)}
+.rm-lh{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
+.rm-lh.folded{background:var(--pane)}
+.rm-ln{flex:1;min-width:0;font-size:var(--t-sm);font-weight:var(--w-medium);overflow-wrap:break-word}
+.rm-tools{display:inline-flex;flex:none;gap:var(--s1)}
+.rm-off{flex-basis:100%;order:3;color:var(--mute);font-size:var(--t-xs)}
+.rm-in.narrow .rm-ln{flex-basis:100%;order:2}
+.rm-in.narrow .rm-tools{margin-left:auto}
+
+.rm-svg{display:block;flex:none;overflow:visible;font-size:var(--t-sm)}
+.rm-u rect{fill:var(--chrome);stroke:var(--line);stroke-width:1}
+.rm-u.now rect{fill:var(--accent-soft)}
+.rm-u text{dominant-baseline:central;fill:var(--mute)}
+.rm-u.up text{fill:var(--ink);font-weight:var(--w-bold)}
+.rm-grid{stroke:var(--line);stroke-width:1}
+.rm-lb{fill:var(--bg);stroke:var(--hair);stroke-width:1}
+.rm-lb.odd{fill:var(--chrome)}
+.rm-now line{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 4}
+.rm-now text{fill:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);text-anchor:middle}
+
+.rm-bar .rm-shape{fill:var(--c)}
+.rm-bl{dominant-baseline:central;fill:var(--ink);font-weight:var(--w-medium)}
+.rm-bl.in{fill:var(--onfill)}
+.rm-rag{stroke:var(--onfill);stroke-width:1.5}
+.rm-rag.red{fill:var(--red)}
+.rm-rag.amber{fill:var(--yel)}
+.rm-rag.green{fill:var(--ok)}
+.rm-bar.gone .rm-shape{fill:var(--pane);stroke:var(--mute);stroke-dasharray:4 3}
+.rm-bar.gone .rm-bl.in{fill:var(--mute)}
+.rm-rz{fill:transparent;cursor:ew-resize}
+.rm-hit{fill:transparent}
+.rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2}
+.rm-mk:is(.reached,.decided) .rm-sym{fill:var(--ok);stroke:var(--ok)}
+.rm-mk.late .rm-sym{fill:var(--late);stroke:var(--late)}
+.rm-mk.risk .rm-sym{stroke:var(--late)}
+.rm-mk.released .rm-sym{fill:var(--mark)}
+.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark)}
+.rm-mk.gone .rm-sym{fill:var(--pane);stroke:var(--mute);stroke-dasharray:3 2}
+/* Marker labels sit over the Time now line and grid: a halo in the page colour keeps them legible. */
+.rm-ml,.rm-ms{text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.rm-ml{fill:var(--ink);font-weight:var(--w-medium)}
+.rm-ms{fill:var(--mute);font-size:var(--t-xs)}
+.rm-svg [tabindex]{cursor:pointer}
+.rm-svg .mov{cursor:grab;touch-action:none}
+.rm-svg .drag{cursor:grabbing}
+.rm-svg [tabindex]:focus{outline:none}
+.rm-svg [tabindex]:focus-visible :is(.rm-shape,.rm-sym){stroke:var(--accent);stroke-width:3}
+@media(hover:hover){
+  .rm-bar[tabindex]:hover .rm-shape{stroke:var(--mark);stroke-width:1.5}
+  .rm-mk[tabindex]:hover .rm-ml{text-decoration:underline}
+}
+
+.rm-form{display:flex;flex-direction:column;margin:0;padding:0;border:0}
+.rm-form>.field:is(div,p){display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}
+.rm-form>.field .hint{font-weight:var(--w-regular)}
+.rm-dates{display:flex;flex-wrap:wrap;gap:0 var(--s4)}
+.rm-gone{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-2);background:var(--pane);color:var(--ink)}
+.rm-gone .ico{color:var(--late)}
+.rm-foot{flex-wrap:wrap;margin-top:var(--s4)}
+#rm-when span:last-child{color:var(--mute);font-weight:var(--w-regular)}
+.rm-ll{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0;padding:0;list-style:none}
+.rm-lr{display:flex;align-items:center;gap:var(--s2);background:var(--bg)}
+.rm-lname{flex:1;min-width:0}
+.rm-lfold{margin:0;font-weight:var(--w-regular)}
+.rm-swi{display:block;width:100%;height:100%;border-radius:inherit}
+
+@media(max-width:900px){
+  .rm .appbar .bl,.rm .log-pn{display:none}
+  .rm .appbar{flex-wrap:wrap;row-gap:var(--s2)}
+  .rm .appbar .seg{order:9}
+  .rm-body{padding:var(--s3)}
+  .rm-lr{flex-wrap:wrap}
+  .rm-lname{flex-basis:60%}
+}
+
+/* Print: only the chart, under the plan's name, on white in the light theme; printRoadmap() fits it to the page. */
+@media print{
+  html:has(#rm-doc){color-scheme:light}
+  html:has(#rm-doc),html:has(#rm-doc) body{background:var(--paper)}
+  body:has(#rm-doc)>:not(#root),#root:has(#rm-doc)>:not(#app),#app:has(#rm-doc)>:not(#rm),#rm>:not(.rm-body),.rm-act{display:none !important}
+  #app:has(#rm-doc),#rm,.rm-body{display:block;height:auto;padding:0;background:var(--paper);overflow:visible}
+  .rm-ph{display:flex;align-items:baseline;gap:var(--s3);margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
+  .rm-ph .muted{font-size:var(--t-sm);font-weight:var(--w-regular)}
+  .rm-scroll{border:0;background:var(--paper);overflow:visible}
+  .rm-in,.rm-svg{print-color-adjust:exact}
+}

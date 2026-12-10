@@ -1,4 +1,4 @@
-// Modules that are plan data, not team tools (the Decision log #330, Risks & issues #328): they own no server paths, so
+// Modules that are plan data, not team tools (the Decision log #330, Risks & issues #328, the roadmap #397): they own no server paths, so
 // they apply without a sign-in too, where only the server's --modules-off can turn them off (`/api/me`'s `locked`).
 import { api } from './api';
 import { cell } from './cell';
@@ -6,7 +6,7 @@ import { useStore } from './hooks';
 import { store, toast } from './store';
 import { moduleCan, moduleOn, people } from './team';
 
-export type PlanModule = 'decisions' | 'raid' | 'reports';
+export type PlanModule = 'decisions' | 'raid' | 'reports' | 'roadmap';
 
 /** Without a sign-in, the modules the server locked off; asked once the server is up. */
 const locked = cell<readonly string[]>([]);

@@ -18,7 +18,7 @@ const PLAN_DATA = 'PMs and admins only hides it from members in the page and in 
 const ACCESS_HINT: Record<string, string> = {
   calendar: 'Everyone uses the Calendar. Members see the Team, Week, Month, Year and Workload tabs. Time off is for PMs and admins; Capacity is hidden from members.',
   objectives: 'Members always see their team\'s objectives and cast their confidence vote. Only PMs and admins change objectives.',
-  decisions: PLAN_DATA, raid: PLAN_DATA,
+  decisions: PLAN_DATA, raid: PLAN_DATA, roadmap: PLAN_DATA,
   reports: 'With "Members view only", members can build and print a report; only PMs and admins save, archive or delete one.',
 };
 

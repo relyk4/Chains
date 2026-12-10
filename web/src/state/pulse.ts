@@ -34,7 +34,7 @@ async function poll(fresh = false) {
 }
 
 export function showHealth() {
-  setView({ tool: 'health', retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ tool: 'health', retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
   void poll(true);
 }
 export function pickPulseTeam(team: string) { pulseTeam.set(team); pulse.set(null); void poll(true) }

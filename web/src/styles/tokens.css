@@ -35,6 +35,8 @@
     takes a neutral raised ground (with accent text) so the indigo fills stay for the primary action (#158). */
  --pick:light-dark(var(--accent-soft),var(--raised2));--pick-line:light-dark(var(--accent-line),var(--hair));
  --solid:var(--indigo-9);--solid-hover:var(--indigo-10);--on-solid:#fff;
+ /* --paper: the page a printed or exported roadmap (#397) sits on, white in both themes. */
+ --paper:#fff;
  /* --onyel is light Slate 12 in both themes (safety yellow doesn't change), so it is written out. */
  --yel:var(--yellow-9);--yel-soft:var(--yellow-3);--onyel:#1c2024;--onfill:light-dark(#fff,var(--slate-1));
  /* --demo-ink: the demo banner's text and icon on --yel-soft: ink in light, yellow in dark so the strip reads as a quiet

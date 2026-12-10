@@ -5,6 +5,7 @@ import type { ScoreCfg } from './score';
 import type { Xref } from '../../../shared/xref';
 import type { Rule } from './rules';
 import type { PStatus } from './statuses';
+import type { Rag } from './report';
 
 export type ItemType = 'obj' | 'feat' | 'task' | 'ms' | 'ext';
 export type LinkType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -113,7 +114,31 @@ export interface Plan {
   filters?: SFilter[];
   /** The prioritisation scoring model (#388): RICE, WSJF or weighted fields, and its sources; absent: no score. */
   score?: ScoreCfg;
+  /** The High-level roadmap (#397): one per plan for now; absent: none drawn yet. */
+  roadmap?: Roadmap;
 }
+
+/** What a roadmap entry is: a phase bar, or a release, milestone, external dependency or decision (★) marker. */
+export type RmKind = 'bar' | 'rel' | 'ms' | 'ext' | 'dec';
+export type RmZoom = 'month' | 'quarter' | 'year';
+/** A stakeholder category (#397): its own grouping, separate from objectives. color: a PAL hex. */
+export interface RmLane { id: string; name: string; color: string; folded?: true }
+/**
+ * One roadmap bar or marker. links: the plan ids it follows (a bar: objectives and features; a marker: one milestone,
+ * external, release or decision); absent: roadmap-only, stored here and nowhere else. label: the name, or for a linked
+ * entry an override ('' follows the plan). start/end: its own dates (a marker uses start); a linked entry keeps the
+ * last ones it had, drawn if its item goes. rag: set by hand (a linked one's override). was: the linked name when it
+ * was linked, shown once the item is deleted. team, ref, xs: a roadmap-only external's; dec, from: a decision's state
+ * (roadmap-only) and who it's needed from.
+ */
+export interface RmEntry {
+  id: string; lane: string; kind: RmKind; label: string; start: string; end: string;
+  links?: string[]; color?: string; rag?: Rag; was?: string;
+  team?: string; ref?: string; xs?: string; dec?: 'open' | 'decided'; from?: string;
+}
+/** The plan's roadmap: lanes in order, entries, the visible range (null: fit the entries) and the time scale; rag: the
+ * header's overall status set by hand (absent: the worst of the entries shown). */
+export interface Roadmap { lanes: RmLane[]; entries: RmEntry[]; range: { from: string; to: string } | null; zoom: RmZoom; rag?: Rag }
 
 /** A saved filter (#387): a name and a query in the shared language (shared/search.ts). */
 export interface SFilter { id: string; name: string; q: string }

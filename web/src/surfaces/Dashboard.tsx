@@ -24,7 +24,7 @@ import { SearchBox } from './Search';
 interface Board { team_id: number; team: string; can_edit: boolean; max: number; pins: Pin[] }
 
 export function showDashboard() {
-  setView({ tool: 'dashboard', portfolio: false, retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
+  setView({ tool: 'dashboard', portfolio: false, retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
 }
 
 /** The sidebar's Dashboard button, behind a sign-in. */

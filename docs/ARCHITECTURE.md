@@ -382,6 +382,19 @@ those semantics.
   `usePlanModOn()` (`state/planModules.ts`) whether they are on. View state
   `raid` shows the log, with `selRaid` in its details panel. `useRaidFlags()`
   (Map, Gantt) and `useRaidFlag()` (a Grid cell) give each linked item its flag.
+- **High-level roadmap** (#397, decision 170; `model/roadmap.ts` `normRoadmap()`,
+  `model/roadmapView.ts`, `state/roadmap.ts`, `surfaces/Roadmap*.tsx`,
+  `styles/roadmap.css`): plan data like the Decision log, in the plan's optional
+  `roadmap`, edited with `mutate()` (`soft()` while typing); `diff()` writes one
+  line per lane and entry field (`item_type` `roadmap lane`, `roadmap`). View
+  state `roadmap` shows the page. `showRoadmap()` resolves each entry against
+  the plan (`rollup()` dates a linked bar from `tlDates()` of the work under it,
+  `itemRag()` its status) and `rmLayout()` places lanes, bars and markers; the
+  chart is one SVG beside a sticky lane column. Export reuses the map's
+  `snapSvg()` (`state/mapExport.ts`) on the white `--paper`; the Status report
+  can freeze the resolved roadmap into a saved report. Roadmap-only entries are
+  never read outside these files, and deleting an item leaves the links in
+  place so the entry can say it's gone.
 - **The logs' shared layout** (#355, decision 113; `surfaces/logparts.tsx`,
   `styles/logs.css`): both logs are a `LogPage` (header, filters, the list
   beside the panel, or `LogEmpty` while the log is empty), `LogList` rows and a
@@ -704,6 +717,9 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
   raid: [{ id, type: 'risk'|'assumption'|'issue'|'dependency', title, owner, due, impact, likelihood,  // optional (#328); levels '' | 'low'|'medium'|'high'
           status: 'open'|'closed', roam, notes, items: [itemId], archived }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'; archived (#355): optional true
+  roadmap: { lanes: [{ id, name, color, folded }], zoom: 'month'|'quarter'|'year', range: null | { from, to }, rag,  // optional (#397)
+             entries: [{ id, lane, kind: 'bar'|'rel'|'ms'|'ext'|'dec', label, start, end, links: [id], color, rag, was,
+                         team, ref, xs, dec: 'open'|'decided', from }] },  // links absent: roadmap-only; team/ref/xs: roadmap-only externals
   decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
                 status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy, archived }],  // supersededBy: another decision's id, optional; archived (#355): optional true
   items: [{

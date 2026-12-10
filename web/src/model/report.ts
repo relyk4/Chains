@@ -9,6 +9,7 @@ import { flagT, lateHeld, planCalc } from './compute';
 import { comparePlans, stepTxt, type ItemDiff } from './compare';
 import type { Computed, Item, ItemType, Plan } from './types';
 import type { Burn } from './burndown';
+import type { RmShownAll } from './roadmapView';
 
 export type Rag = 'red' | 'amber' | 'green';
 export const RAGS: Record<Rag, string> = { red: 'Red', amber: 'Amber', green: 'Green' };
@@ -35,6 +36,8 @@ export interface ReportData {
   decisions?: ReportRow[];
   /** Present when the report includes the sprint burndown (#378), as it was when made. */
   burn?: Burn;
+  /** Present when the report includes the High-level roadmap (#397), drawn as it was when made: the stakeholder view. */
+  roadmap?: RmShownAll;
 }
 
 const leaf = (n: Item) => n.type === 'task' || n.type === 'ms' || n.type === 'ext';
