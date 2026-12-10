@@ -15,7 +15,8 @@ import { statuses, type PStatus } from '../model/statuses';
 import { calNames } from '../state/planCal';
 import { canEdit, mutate, setView, store, toast } from '../state/store';
 import { SortableGroup, SortableGroups, SortableList, useSortableItem } from '../ui/dnd';
-import { Count } from '../ui/controls';
+import { Count, IconButton } from '../ui/controls';
+import { Item, Menu, Sep } from '../ui/menus';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { BoardMenu, ColDialogHost, ColHead, moveCol } from './BoardCols';
@@ -94,7 +95,7 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
         {cols.map(({ id: c, name }) => <SortableGroup key={c} id={c}>{(ids, drop, over) => shut.includes(c)
           ? <div ref={drop} className={'kn-cell shut' + (over ? ' over' : '')} data-col={c} role="group" aria-label={`${name}${lane}, collapsed`}></div>
           : <ul ref={drop} className={'kn-cell' + (over ? ' over' : '')} data-col={c} data-name={name} aria-label={`${name}${lane}`}>
-            {ids.map(id => C.map[id] ? <CardItem key={id} id={id} edit={edit} render={card} /> : null)}
+            {ids.map(id => C.map[id] ? <CardItem key={id} id={id} edit={edit} render={card} col={c} cols={cols} cell={ids} /> : null)}
           </ul>}</SortableGroup>)}
       </div>
     </SortableGroups>
@@ -102,9 +103,20 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
 }
 
 type Handle = ReturnType<typeof useSortableItem>['handle'];
-function CardItem({ id, edit, render }: { id: string; edit: boolean; render: (id: string, h?: Handle) => ReactNode }) {
+function CardItem({ id, edit, render, col, cols, cell }: { id: string; edit: boolean; render: (id: string, h?: Handle) => ReactNode; col: BCol; cols: readonly PStatus[]; cell: readonly string[] }) {
   const { setNode, style, dragging, handle } = useSortableItem(id, 'Move card');
-  return <li ref={setNode} style={style} className={dragging ? 'drag-gap' : undefined}>{render(id, edit ? handle : undefined)}</li>;
+  return <li ref={setNode} style={style} className={dragging ? 'drag-gap' : undefined}>{render(id, edit ? handle : undefined)}{edit ? <CardMenu id={id} col={col} cols={cols} cell={cell} /> : null}</li>;
+}
+
+/** Moving a card without dragging (WCAG 2.5.7): to another column, or a place up or down in its own. */
+function CardMenu({ id, col, cols, cell }: { id: string; col: BCol; cols: readonly PStatus[]; cell: readonly string[] }) {
+  const i = cell.indexOf(id), rest = cell.filter(x => x !== id), nm = store.get().plan.C.map[id]?.name || 'Untitled';
+  return <Menu id={'kn-mv-' + id} label={`Move ${nm}`} trigger={<IconButton icon="more" className="quiet sm kn-mv" data-mv={id} label={`Move ${nm}…`} />}>
+    <Item data-act="up" disabled={i <= 0} onSelect={() => placeCard(id, col, rest, i - 1)}><Ico n="arrow-up" />Move up</Item>
+    <Item data-act="down" disabled={i >= rest.length} onSelect={() => placeCard(id, col, rest, i + 1)}><Ico n="arrow-down" />Move down</Item>
+    <Sep />
+    {cols.filter(c => c.id !== col).map(c => <Item key={c.id} data-to={c.id} onSelect={() => moveCard(id, c.id)}><Ico n="board" />{`Move to ${c.name}`}</Item>)}
+  </Menu>;
 }
 
 interface CardP { id: string; col: BCol; lbl: string; name: string; owner: string; sp?: number; labels?: string[]; ck: string; od?: number; ls?: number; rk?: number; fc: string | null;
