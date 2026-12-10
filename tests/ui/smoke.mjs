@@ -602,6 +602,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok(!$('#relv').hidden && $('#relv .relp h2')?.textContent === 'R4' && $('#rail-rel-n').textContent === '4' && $('#rail-rel-l .rli.on .rln').textContent === 'R4', 'Add > Release opens the new release page, shown in the sidebar');
   $('#undo').click(); await settle();
   ok($('#relv .relp') === null && $$('#relv .rr').length === 3 && $('#rail-rel-n').textContent === '3' && $('#rail-rel-l .rli.on').dataset.rp === '', 'undoing it returns to the release list');
+  {const r0 = $('#relv .rr'), cells = [...r0.children];
+    ok($('#relv .rl-hd')?.children.length === cells.length && r0.querySelector('.rn-t .chip.st.released.ok') && cells.filter(c => c.classList.contains('num')).length === 5, 'the release list has a header over its columns, the status chip inline with the name on the done tone and five number columns');}
   $('#relv .rr').click(); await settle();
   ok($('#relv .relp h2')?.textContent === 'R0 Foundations' && $$('#relv .relp-t tbody tr').length > 0, 'clicking a release opens its page with its tasks');
   $$('#rail-rel-l [data-rp]')[2].click(); await settle();

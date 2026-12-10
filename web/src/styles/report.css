@@ -20,10 +20,7 @@
 .rpt-stage-h{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);width:100%;max-width:var(--rpt-doc);color:var(--mute)}
 .rpt-stage-h h3{margin:0;font-size:var(--t-sm);font-weight:var(--w-bold);text-transform:uppercase;letter-spacing:.04em}
 .rpt-stage-h .hint{margin-left:auto}
-.chip.rag{font-style:normal;font-weight:var(--w-medium)}
-.chip.rag.red{color:var(--red);border-color:var(--red);background:var(--red-soft)}
 .chip.rag.amber{color:var(--ink);border-color:var(--yel);background:var(--yel-soft)}
-.chip.rag.green{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
 .rpt-doc{display:flex;flex-direction:column;gap:var(--s5);width:100%;max-width:var(--rpt-doc);padding:var(--s6) var(--s7);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);box-shadow:var(--e1)}
 .rpt-dh h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-bold)}
 .rpt-dh p{margin:var(--s2) 0 0;font-size:var(--t-sm)}

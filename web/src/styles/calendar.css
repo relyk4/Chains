@@ -227,7 +227,7 @@
 .vel-hd{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
 .vel-h4{margin:var(--s4) 0 var(--s1);font-size:var(--t-sm);font-weight:var(--w-bold)}
 .vel-sum{max-width:var(--vel-w);margin:0 0 var(--s3)}
-.vel-fig{max-width:var(--vel-w);margin:0;overflow-x:auto}
+.vel-fig{margin:0;overflow-x:auto}
 .vel-svg{display:block}
 .vel-grid{stroke:var(--line);stroke-width:1}
 .vel-ax{fill:var(--mute);font-size:var(--t-xs)}
@@ -239,7 +239,6 @@
 .vel-sw{width:10px;height:10px}
 .vel-note{margin:var(--s2) 0 0}
 .vel-pp td.vel-under{color:var(--late)}
-.vel-hd{max-width:var(--vel-w)}
 .vel-next{margin-top:calc(-1*var(--s2))}
 .vel-over{color:var(--late)}
 .vel-na{font-weight:var(--w-bold)}
@@ -638,11 +637,8 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-in{display:inline-block;width:var(--obj-in);min-height:0;height:var(--ctl-sm);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--bg);color:inherit;font:inherit;text-align:right}
 .pio-t tr:hover .pio-in{border-color:var(--mute)}
 .pio-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
-.pio-state:not(.ok,.late,.pio-part){color:var(--mute)}
-/* Partly met: a solid warning tone, not the dashed at-risk chip. */
-.chip.pio-part{border-color:var(--late);background:var(--late-soft);color:var(--late)}
+.pio-state:not(.ok,.late){color:var(--mute)}
 .pio-t .cnt{margin-left:0}
-.chip.pio-live{border-color:var(--ok);color:var(--ok)}
 .pio-fist{margin-bottom:var(--s3)}
 .pio-fist button{min-width:var(--ctl)}
 .pio-why{display:flex;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3)}

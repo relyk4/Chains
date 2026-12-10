@@ -54,7 +54,7 @@
  /* An at-risk chip: dashed in light; solid on a --late-soft ground in dark, where a dash reads as disabled (#158). The
     style is set by theme at the foot of this file. */
  --rk-bg:light-dark(transparent,var(--late-soft));--rk-style:dashed;
- --doing:light-dark(color-mix(in oklab,var(--blue-11) 84%,var(--blue-12)),color-mix(in oklab,var(--blue-11) 80%,var(--slate-11)));--todo:light-dark(var(--slate-9),var(--slate-10));
+ --doing:light-dark(color-mix(in oklab,var(--blue-11) 84%,var(--blue-12)),color-mix(in oklab,var(--blue-11) 80%,var(--slate-11)));--todo:light-dark(var(--slate-9),var(--slate-10));--doing-soft:var(--blue-3);
  --FS:var(--mark);--SS:light-dark(color-mix(in srgb,var(--teal-11) 80%,var(--teal-12)),var(--teal-11));--FF:var(--violet-11);
  --SF:var(--plum-11);
  /* Roles. --plan/--planb: timeline plan bars; --planb outlines the bar, so it is step 9 for 3:1 on the page (#158).
@@ -152,7 +152,7 @@
  /* Its bars: other votes take Indigo 5, as in the mockup; Indigo 3 sank into the dark page (#266). Highest is
     the mockup's orange, not --late, which is brown in light. */
  --pk-bar:var(--indigo-5);--pk-bar-line:light-dark(var(--indigo-7),var(--indigo-8));--pk-hi:light-dark(var(--orange-10),var(--orange-11));
- --vel-w:720px;--vel-planned:var(--slate-9);--vel-avail:var(--indigo-9);--vel-done:light-dark(var(--grass-10),var(--grass-9));
+ --chip-h:20px;--g-kind-w:160px;--g-kind-sm:120px;--vel-w:720px;--vel-planned:var(--slate-9);--vel-avail:var(--indigo-9);--vel-done:light-dark(var(--grass-10),var(--grass-9));
  --shade:light-dark(rgb(0 0 0/.5),#000);--scrim:light-dark(rgb(0 0 0/.4),rgb(0 0 0/.6));
  /* The rail (sidebar) is dark in both themes (.rail is color-scheme:dark, so these take the dark steps there): Indigo's
     grounds (2-4) under Slate's borders and text. --brand is Indigo 9 (also the logo), --railacc the accent. */

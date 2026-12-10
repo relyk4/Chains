@@ -140,8 +140,10 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .btns .muted{margin:0;font-size:var(--t-sm)}
 
 /* Chip: a small rounded label. Modifiers: .rel (a release or team on a map row), .dir (Upstream/Downstream/Needed on the
-   selected chain; .fdn filled, .rpre dashed), .late (overdue, late start; .rk dashed for at risk, .bad red), .st (a
-   release's status; .active, .released), .ok. Map chips scale with --z. .alert (summary problems) is styled with the summary. */
+   selected chain; .fdn filled, .rpre dashed), .lab. Map chips scale with --z. .alert (summary problems) is styled with
+   the summary. Status tones share one anatomy, a 1px border in the state's colour on its soft ground: none (neutral),
+   .doing (in progress), .ok (done, released, met), .late (overdue, late start; .rk at risk, the only dashed tone),
+   .bad (blocked, missed). A release's status chip is .st plus its status (.planned, .active, .released) and tone. */
 .chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-1);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
 .chip.rel{max-width:7em}
 .labs{display:inline-flex;flex-wrap:wrap;gap:var(--s1);min-width:0;max-width:100%;overflow:hidden}
@@ -152,13 +154,11 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .chip.dir{font-weight:var(--w-bold)}
 .chip.dir.fdn{background:var(--mark);color:var(--bg)}
 .chip.dir.rpre{border-style:dashed}
-.chip.late{color:var(--late);border:1.5px solid var(--late);font-weight:var(--w-bold)}
+.chip.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.chip.doing{color:var(--doing);border-color:var(--doing);background:var(--doing-soft)}
+.chip.late{color:var(--late);border-color:var(--late);background:var(--late-soft)}
 .chip.late.rk{border-style:var(--rk-style);background:var(--rk-bg)}
-.chip.late.bad{color:var(--red);border-color:var(--red)}
-.chip.st{justify-self:start;padding:var(--s1) var(--s3);font-size:var(--t-sm)}
-.chip.st.active{background:var(--conc)}
-.chip.st.released{background:var(--mark);color:var(--bg)}
-.chip.ok{color:var(--ok);border-color:var(--ok)}
+.chip.bad{color:var(--red);border-color:var(--red);background:var(--red-soft)}
 
 /* Count badge (ui/controls.tsx Count): a pill after a label in place of "(3)"; .late for a count of problems. */
 .cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-1);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
@@ -212,7 +212,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 @media(hover:hover){.lt-view:hover{border-color:var(--mute)}}
 .lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
 @media(hover:hover){button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}}
-.lt-chip.gone{border-style:dashed;color:var(--mute);cursor:default}
+.lt-chip.gone{border-color:var(--line);background:var(--pane);color:var(--mute);cursor:default}
 .lt-pop{min-width:var(--lt-pop-min);max-width:min(var(--lt-pop-w),calc(100vw - var(--s4)*2));padding:var(--s1) 0}
 .lt-o{display:flex;align-items:baseline;gap:var(--s3);padding:var(--s2) var(--s3);cursor:pointer;font-size:var(--t-sm)}
 .lt-o.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
