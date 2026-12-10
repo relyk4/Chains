@@ -217,14 +217,24 @@ can type in.
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
 the features across the top as user activities, grouped under their
-objectives, and the releases down the side, with a last row for work in no
-release. Each cell holds that feature's tasks in that release.
+objectives and shown in each feature's colour, and slices down the side, by
+release or by sprint, with a last row for work in neither. Each cell holds
+that feature's tasks in that slice; each slice's label says how many tasks
+it holds, how many are done and, where tasks have story points, how many
+points are done.
 
-- **Move a card** by dragging it to another cell, or focus it and press
-  Shift with an arrow key: left and right change its feature, up and down its
-  release. One Undo puts it back.
-- **+** in a cell adds a task to that feature and release.
+- **Move a card** by dragging its grip to another cell or place in a cell.
+  With the keyboard, focus the grip, press Space, move with the arrow keys
+  and press Space to drop (Esc cancels); or focus the card and press Shift
+  with an arrow key: left and right change its feature, up and down its slice.
+  Or right-click it and pick *Move to*, a feature, then a slice.
+  One Undo puts it back.
+- **+ Add** in a cell (shown when you point at it) adds a task to that
+  feature and slice.
 - Click a card or a feature to open it.
+- The gear above the map picks the slices (*Releases* or *Sprints*) and
+  *Compact cards*, which leave out the owner line. Everyone who opens the
+  plan sees the same choice.
 
 A task that follows its feature's release keeps doing so when it moves into
 that release; moved anywhere else it names its own.

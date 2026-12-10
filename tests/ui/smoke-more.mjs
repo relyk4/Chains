@@ -317,6 +317,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     c.focus(); c.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok(rel() !== was, 'the Story map moves a card to the next release with Shift+Down');
     $('#undo').click(); await settle()}
+  $('#smv .sm-card').dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle();
+  ok($('#smv .sm-item .drag-handle') && $$('#smv .sm-feat').some(f => f.style.getPropertyValue('--fc')) && $('#smv .sm-rh .sm-rmeta')?.textContent.includes(' done') && $('[data-sub=move]'), 'the Story map colours each feature, gives cards a drag grip, sums up each slice and offers Move to on right-click');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
   $('[data-view=map]').click(); await settle();
   ok($$('#grid .hdr .rmk').length === 3 && $$('#grid .chart .rgl').length === 3 && $('#grid .rlh .ow')?.textContent === '1 of 3 released' && !$$('#grid .ch').some(c => c.textContent.includes('R0 Foundations')), 'the map header shows a triangle per release, each with its line down the map, and no release text in the step headers');
   $('#grid .rmk.planned').click(); await settle();
