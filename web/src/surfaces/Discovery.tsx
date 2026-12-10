@@ -4,6 +4,7 @@ import { HORIZON_LABEL, HORIZONS, quadrant, QUADRANT_LABEL, QUADRANTS, type Hori
 import { editIdea, STATUS_LABEL, type Idea } from '../state/ideas';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Card, Meta, SectionHead } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 
 const SCORES = [{ v: '', l: '–' }, ...[1, 2, 3, 4, 5].map(n => ({ v: String(n), l: String(n) }))];
@@ -11,9 +12,9 @@ const num = (v: string) => (v ? Number(v) : null);
 
 /** One idea, small: title, votes, status, and its pickers. */
 function Mini({ i, pick }: { i: Idea; pick: 'horizon' | 'score' }) {
-  return <article className="su-card id-mini" data-idea={i.id}>
-    <span className="su-name">{i.title}</span>
-    <span className="pk-sm"><Ico n="arrow-up" />{`${i.votes} · ${STATUS_LABEL[i.status]}${pick === 'horizon' && i.value !== null && i.effort !== null ? ` · value ${i.value}, effort ${i.effort}` : ''}`}</span>
+  return <Card compact data-idea={i.id}>
+    <span className="card-t">{i.title}</span>
+    <Meta as="span" icon="arrow-up">{`${i.votes} · ${STATUS_LABEL[i.status]}${pick === 'horizon' && i.value !== null && i.effort !== null ? ` · value ${i.value}, effort ${i.effort}` : ''}`}</Meta>
     {!i.can_edit ? null : pick === 'horizon'
       ? <Select aria-label={`When: ${i.title}`} data-horizon={i.id} value={i.horizon ?? ''} onChange={v => void editIdea(i.id, { horizon: (v || null) as Horizon | null })}
         options={[{ v: '', l: 'Not sorted' }, ...HORIZONS.map(h => ({ v: h, l: HORIZON_LABEL[h] }))]} />
@@ -21,12 +22,12 @@ function Mini({ i, pick }: { i: Idea; pick: 'horizon' | 'score' }) {
         <label className="field">Value<Select aria-label={`Value of ${i.title}`} data-value={i.id} value={String(i.value ?? '')} options={SCORES} onChange={v => void editIdea(i.id, { value: num(v) })} /></label>
         <label className="field">Effort<Select aria-label={`Effort of ${i.title}`} data-effort={i.id} value={String(i.effort ?? '')} options={SCORES} onChange={v => void editIdea(i.id, { effort: num(v) })} /></label>
       </div>}
-  </article>;
+  </Card>;
 }
 
 function Col({ id, title, tip, list, pick }: { id: string; title: string; tip?: string; list: Idea[]; pick: 'horizon' | 'score' }) {
   return <section className="id-col" data-col={id} aria-label={title}>
-    <h3 className="pk-h"><Tip tip={tip}><span>{title}</span></Tip><span className="muted">{String(list.length)}</span></h3>
+    <SectionHead title={<Tip tip={tip}><span>{title}</span></Tip>} count={list.length} countLabel={`${list.length} ${list.length === 1 ? 'idea' : 'ideas'}`} />
     {list.length ? list.map(i => <Mini key={i.id} i={i} pick={pick} />) : <p className="hint">None.</p>}
   </section>;
 }

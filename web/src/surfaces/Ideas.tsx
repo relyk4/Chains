@@ -15,11 +15,11 @@ import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
-import { AppBarStart } from './Main';
 import { when } from './Retro';
-import { SearchBox } from './Search';
+import { ToolPage } from './ToolPage';
 
 const STATUSES = Object.keys(STATUS_LABEL) as IdeaStatus[];
 type IdeasView = 'list' | 'board' | 'matrix';
@@ -41,28 +41,25 @@ export function Ideas() {
   const list = (l?.ideas.filter(i => f === 'all' || i.status === f) ?? []).map((i, n) => ({ i, n, s: i.score?.value ?? null }))
     .sort((a, b) => by === 'votes' ? a.n - b.n : (b.s ?? -Infinity) - (a.s ?? -Infinity) || a.n - b.n).map(x => x.i);
   const n = (s: IdeaStatus) => l?.ideas.filter(i => i.status === s).length ?? 0;
-  return <main className="main ideas" id="ideas">
-    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="help" />Ideas</h2><span className="grow"></span><SearchBox /></header>
-    <div className="content pk-lobby su-page">
-      <div className="su-bar"><h3 className="pk-h grow">{l ? `${l.ideas.length} ${l.ideas.length === 1 ? 'idea' : 'ideas'}` : 'Ideas'}</h3>
-        <button className="btn pri" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button></div>
-      <div className="id-bar">
+  return <ToolPage id="ideas" className="ideas" icon="help" title="Ideas" narrow>
+      <SectionHead title={l ? `${l.ideas.length} ${l.ideas.length === 1 ? 'idea' : 'ideas'}` : 'Ideas'}>
+        <button className="btn pri" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button></SectionHead>
+      <Toolbar>
         <Segmented id="id-view" aria-label="View" attr="data-v" value={view} onPick={pickView}
           choices={[{ v: 'list', label: 'List' }, { v: 'board', label: 'Now · next · later', tip: 'When each idea is meant for' }, { v: 'matrix', label: 'Value · effort', tip: 'Quick wins, big bets, fill-ins and time sinks' }]} />
         <Segmented id="id-filter" aria-label="Show" attr="data-f" value={f} onPick={setF}
           choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
         {view === 'list' ? <Segmented id="id-sort" aria-label="Order" attr="data-by" value={by} onPick={setBy} choices={[{ v: 'votes', label: 'Most votes' }, { v: 'score', label: 'Highest score' }]} /> : null}
-      </div>
-      {!l ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</p>
+      </Toolbar>
+      {!l ? <Skeleton label="Loading ideas" /> : !list.length ? <Empty id="id-none" icon="help">{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</Empty>
         : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
-        : <ul className="su-list" id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</ul>}
-    </div>
+        : <CardList id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</CardList>}
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />
     <ScoreDialog idea={scoring} onClose={() => setScoring(null)} />
     <DialogShell open={adding} onClose={() => setAdding(false)} className="ooo-dlg" id="id-new" labelledBy="id-new-h" describedBy="id-new-p" dismiss="backdrop">
       {adding ? <NewIdea onClose={() => setAdding(false)} /> : null}
     </DialogShell>
-  </main>;
+  </ToolPage>;
 }
 
 function NewIdea({ onClose }: { onClose: () => void }) {
@@ -95,17 +92,17 @@ function NewIdea({ onClose }: { onClose: () => void }) {
 
 function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; onScore: () => void }) {
   const pr = i.promoted && !i.promoted.gone ? i.promoted : null;
-  return <article className="su-card id-card" data-idea={i.id}>
-    <div className="su-ch">
+  return <Card data-idea={i.id}>
+    <CardHead as="div">
       <button className={'btn sm id-vote' + (i.voted ? ' on' : '')} data-vote={i.id} aria-pressed={i.voted} aria-label={`${i.voted ? 'Take back your vote for' : 'Vote for'} ${i.title}, ${i.votes} ${i.votes === 1 ? 'vote' : 'votes'}`}
         onClick={() => void voteIdea(i.id, !i.voted)}><Ico n="arrow-up" />{String(i.votes)}</button>
-      <span className="su-name grow">{i.title}</span>
+      <span className="card-t">{i.title}</span>
       {i.score ? <span className="chip" data-score={i.id} title={i.score.value === null ? 'Set every factor to get a score' : undefined}>{`${i.score.model === 'rice' ? 'RICE' : 'WSJF'} ${i.score.value ?? '–'}`}</span> : null}
       {i.can_edit ? <Select aria-label={`Status of ${i.title}`} data-status={i.id} value={i.status} onChange={v => void editIdea(i.id, { status: v as IdeaStatus })} options={STATUSES.map(s => ({ v: s, l: STATUS_LABEL[s] }))} />
         : <span className="chip" data-status={i.id}>{STATUS_LABEL[i.status]}</span>}
-    </div>
-    {i.description ? <p className="su-p">{i.description}</p> : null}
-    <p className="pk-sm">{`Asked by ${i.asked_by || i.by_name} · added by ${i.by_name}, ${when(i.created)} · ${i.team ?? 'Anyone signed in'}`}</p>
+    </CardHead>
+    {i.description ? <CardText>{i.description}</CardText> : null}
+    <Meta>{`Asked by ${i.asked_by || i.by_name} · added by ${i.by_name}, ${when(i.created)} · ${i.team ?? 'Anyone signed in'}`}</Meta>
     <div className="btns">
       {pr ? (pr.plan && pr.plan_name ? <button className="btn sm" data-promoted={i.id} onClick={() => { if (pr.plan) void openPlan(pr.plan).then(ok => { if (ok) go(pr.item) }) }}>
         <Ico n="link" />{`${pr.type === 'task' ? 'Task' : 'Feature'} in ${pr.plan_name}`}</button> : <span className="chip" data-promoted={i.id}>In a plan</span>)
@@ -113,7 +110,7 @@ function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; o
       {i.can_edit ? <button className="btn sm" data-score-edit={i.id} onClick={onScore}><Ico n="rank" />Score</button> : null}
       {i.can_edit ? <button className="btn sm" data-del={i.id} onClick={() => void deleteIdea(i.id)}><Ico n="trash" />Delete</button> : null}
     </div>
-  </article>;
+  </Card>;
 }
 
 function PromoteDialog({ idea, onClose }: { idea: Idea | null; onClose: () => void }) {
@@ -151,9 +148,7 @@ function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
     <label className="field">Plan
       {plans.length ? <Select id="id-pr-plan" value={plan} options={plans.map(p => ({ v: p.id, l: p.name }))} onChange={setPlan} /> : <span className="hint">There's no plan you can edit.</span>}
     </label>
-    <div className="field su-col"><span id="id-pr-as">Add it as</span>
-      <Segmented aria-labelledby="id-pr-as" attr="data-as" value={type} onPick={setType} choices={[{ v: 'task', label: 'Task' }, { v: 'feat', label: 'Feature' }]} />
-    </div>
+    <FieldGroup label="Add it as" labelId="id-pr-as">{l => <Segmented aria-labelledby={l} attr="data-as" value={type} onPick={setType} choices={[{ v: 'task', label: 'Task' }, { v: 'feat', label: 'Feature' }]} />}</FieldGroup>
     <label className="field">{type === 'task' ? 'Under the feature' : 'Under the objective'}
       {list && !list.length ? <span className="hint" id="id-pr-none">{`That plan has no ${type === 'task' ? 'features' : 'objectives'} yet.`}</span>
         : <Select id="id-pr-parent" value={pick} disabled={!list} options={(list ?? []).map(x => ({ v: x.id, l: x.name }))} onChange={setParent} />}
@@ -186,9 +181,7 @@ function ScoreForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   return <form onSubmit={submit}>
     <h2 id="id-sc-h">Score</h2>
     <p>{idea.title}</p>
-    <div className="field su-col"><span id="id-sc-m">Model</span>
-      <Segmented aria-labelledby="id-sc-m" attr="data-model" value={model} onPick={setModel} choices={[{ v: 'rice', label: 'RICE' }, { v: 'wsjf', label: 'WSJF' }]} />
-    </div>
+    <FieldGroup label="Model" labelId="id-sc-m">{l => <Segmented aria-labelledby={l} attr="data-model" value={model} onPick={setModel} choices={[{ v: 'rice', label: 'RICE' }, { v: 'wsjf', label: 'WSJF' }]} />}</FieldGroup>
     {FACTORS[model].map(f => <label className="field" key={f.k}>{f.l}
       <NumberField data-factor={f.k} min={0} step={0.01} value={v[f.k] ?? ''} placeholder={f.hint} onInput={x => setV(o => ({ ...o, [f.k]: x }))} />
     </label>)}

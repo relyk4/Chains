@@ -77,7 +77,7 @@ them.
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
-| Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the lobby and round column, `--pk-lobby-gap` its gap and padding, `--pk-tile` / `--pk-tile-h` a session tile's least width and height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
+| Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
@@ -217,6 +217,30 @@ by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
 The page has no native select, checkbox, number, colour or date input: use these. Each renders the classes below and passes ids, `data-*`
 and `aria-*` through, so the styles and tests see the same markup. Use them
 rather than writing the markup again.
+
+### Parts (`ui/parts.tsx`, `styles/parts.css`, #505)
+The pieces every module page draws the same way. A module adds only what is its
+own; never hand-roll one of these again. Each takes `id`, `className`, `data-*`
+and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger button).
+
+| Part | Renders | Use for |
+|---|---|---|
+| `ToolPage` / `PageHeader` (`surfaces/ToolPage.tsx`) | `main.main` + `.appbar` (rail toggle, `.pg-ttl` icon and title, `bar`, `.grow`, `end`, Search) + `.content` | A page that fills the main area in place of the plan. `narrow` centres the content in the `--pg-w` reading column (`.pg-narrow`), as the team tools do. `PageHeader` alone for a page that lays out its own body. |
+| `Toolbar` | `.tbar` | The controls over a list: segmented views, filters, sort, then the page's actions after a `.grow`. A `Select` in it keeps `--pick-w`. `label` makes it a named group. |
+| `SectionHead` | `.sec-hd` > `h3.sec-h` (+ `Count`) | A section's quiet heading (muted, small: it labels, it doesn't shout), its count badge, actions at the right. `level` keeps headings in order. `id` is the row's; `headingId` the heading's, to label something by it. |
+| `Section` | `section.sec` | `SectionHead` over its content, the section labelled by its heading. |
+| `Card`, `CardHead`, `CardText`, `CardList` | `.card(.compact)`, `.card-hd`, `p.card-p`, `ul.cards` | A thing in a list: hairline box on `--bg`. The head is one line, the name `.card-t` (a `<button>` when it opens something) growing, chips and pickers at their size. `CardText` keeps line breaks and takes a quiet `label`. `compact` for boards and narrow columns. |
+| `Meta` | `.meta` | A small muted line: who and when, a count, a hint after an icon. |
+| `Empty` | `p.empty-state`, or `div.empty-state.empty-block` | Nothing to show. Inline: one muted line with an icon. With a `title`: a centred heading, the reason, the way out (`action`); `framed` gives the dashed box that stands in for a list. Children sit in a `<p>`: inline content only. |
+| `ErrorRetry` | `.empty-state.empty-block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`; inline content) and *Try again* (`retryId`). |
+| `Skeleton` | `.skel.skel-block` / `.skel-fill` | While something loads: a quiet `--hover` pulse, still under reduced motion. Role `status` with `label` as hidden text. `size="fill"` grows to its container. |
+| `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
+| `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
+| `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
+
+Tokens: `--pg-w` and `--pg-gap` (the reading column and its gaps), `--pick-w` (a
+picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.
+Badges are `Count`; status pills are `.chip` tones.
 
 ### Button `.btn`
 Modifiers: `.pri` the one main action, `.quiet` borderless (app bar, toolbar,

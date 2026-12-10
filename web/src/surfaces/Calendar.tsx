@@ -11,12 +11,11 @@ import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { Capacity } from './Capacity';
-import { AppBarStart } from './Main';
+import { PageHeader } from './ToolPage';
 import { Ooo } from './Ooo';
 import { TimeOff } from './TimeOff';
 import { Workload } from './Workload';
 import { EMPTY, outLines } from './WhosOut';
-import { SearchBox } from './Search';
 
 const ALL_TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity'], ['work', 'Workload']] as const;
 const MEMBER_TABS = ALL_TABS.filter(t => t[0] !== 'timeoff' && t[0] !== 'cap');
@@ -31,12 +30,7 @@ export function Calendar() {
     document.getElementById('cal-tab-' + next)?.focus();
   };
   return <main className="main cal" id="calendar">
-    <header className="appbar">
-      <AppBarStart />
-      <h2 className="cal-ttl"><Ico n="calendar" />Calendar</h2>
-      <span className="grow"></span>
-      <SearchBox />
-    </header>
+    <PageHeader icon="calendar" title="Calendar" />
     <div className="content">
       <div className="seg tabs cal-tabs" role="tablist" aria-label="Calendar" onKeyDown={key}>
         {TABS.map(([k, l]) => <button key={k} role="tab" id={'cal-tab-' + k} aria-controls={'cal-p-' + k} aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => showView(k)}>{l}</button>)}
