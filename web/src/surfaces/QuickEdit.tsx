@@ -48,7 +48,7 @@ function anchorOf(id: string): Element | null {
   return [...document.querySelectorAll(`[data-id="${id}"],[data-open="${id}"]`)].find(e => !e.closest('[hidden],#dr,.menu')) ?? null;
 }
 const close = () => setView({ sel: null, selRel: null });
-const toPanel = (id: string) => { setView({ sel: id, qe: null }); requestAnimationFrame(() => document.getElementById('f-name')?.focus()) };
+const toPanel = (id: string) => { setView({ sel: id, qe: null, drShut: null }); requestAnimationFrame(() => document.getElementById('f-name')?.focus()) };
 
 /**
  * A press on the header (not its buttons) drags the popover: its wrapper moves directly, the store gets the drop

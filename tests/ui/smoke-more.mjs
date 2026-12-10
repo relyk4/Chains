@@ -764,6 +764,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(opts.length >= 1 && opts[0].querySelector('.qf-nm').textContent === name && opts[0].querySelector('mark') && q.getAttribute('aria-activedescendant') === opts[0].id, `typing a task name filters to it (${opts.length} match)`);
     key('Enter', {}, q); await settle();
     ok(!dlg() && isOpen() && $('#f-name')?.value === name, 'Enter opens the match in the editor');
+    key('Escape'); await settle(); const shutEsc = !isOpen();
+    key('k', {ctrlKey: true}); await settle(); setv($('#qf-q'), name); await settle(); key('Enter', {}, $('#qf-q')); await settle();
+    ok(shutEsc && isOpen() && $('#f-name')?.value === name, 'after Esc closes the editor, going to the same item again reopens it');
     $('#dr [data-act=close]').click(); await settle();
     back.focus(); key('/'); await settle();
     ok(dlg(), '/ also opens Quick find');

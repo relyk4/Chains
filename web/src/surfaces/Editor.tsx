@@ -73,7 +73,7 @@ export function Editor({ openSettings }: { openSettings: () => void }) {
     if (!open) backNext = false;
     if (!open && (id || rid || cal) && inside) edBack(store.get().v, id, rid, cal);
     // The map ends at the drawer's edge on wide screens (map.css): bring the item's bar out from under it.
-    if (it && it.id !== id && store.get().v.view === 'map') for (const b of document.querySelectorAll(`#grid [data-id="${it.id}"]`)) hsReveal('map', b);
+    if (it && it.id !== id && store.get().v.view === 'map') for (const b of document.querySelectorAll(`#grid .b[data-id="${it.id}"]`)) hsReveal('map', b);
     was.current = [it ? it.id : null, rx ? rx.r.id : null, calOpen && !it && !rx];
   });
   let body: ReactNode = null;
