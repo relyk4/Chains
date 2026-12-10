@@ -293,6 +293,7 @@ export class FakeGit {
   milestones: Json[] = [];
   subs = new Map<number, number[]>();
   badUsers = false; // GitLab's user search answers without ids
+  epicsGone = 0; // 404 or 410: the REST epics API is gone, epics only as work items through GraphQL (#540)
   gh = new Map<number, GhIssue>();
   gl = new Map<number, Json>();
   glLinks = new Map<number, Json[]>();
@@ -314,7 +315,7 @@ export class FakeGit {
         const [req] = await record(this.reqs, r);
         // A self-managed GitLab may live under a sub-path such as https://host/gitlab.
         const path = req.path.startsWith("/gitlab/") ? req.path.slice("/gitlab".length) : req.path;
-        const gl = path.startsWith("/api/v4/");
+        const gl = path.startsWith("/api/v4/") || path === "/api/graphql";
         const ok = gl ? r.headers.get("private-token") === TOKEN : r.headers.get("authorization") === "Bearer " + TOKEN;
         const u = new URL(path, "http://fake");
         const [code, obj] = ok ? (gl ? this.gitlab(req.method, u, req.body) : this.github(req.method, u, req.body)) : [401, { message: "Bad credentials" }];
@@ -329,6 +330,7 @@ export class FakeGit {
     this.milestones = [ms, { number: 9, title: "v2" }];
     this.subs = new Map([[1, [2, 3]]]);
     this.badUsers = false;
+    this.epicsGone = 0;
     this.gh = new Map<number, GhIssue>([
       [1, { number: 1, title: "Checkout epic", state: "open", labels: [], milestone: ms, sub_issues_summary: { total: 2 } }],
       [2, { number: 2, title: "Cart page", state: "open", labels: [{ name: "in progress" }], assignee: { login: "kim" }, milestone: ms }],
@@ -403,9 +405,15 @@ export class FakeGit {
   }
 
   gitlab(method: string, u: URL, body: Json): [number, Json] {
+    if (u.pathname === "/api/graphql") {
+      const v = body?.variables ?? {}, hit = method === "POST" && v.path === "acme" && v.iid === "2";
+      return [200, { data: { group: { workItems: { nodes: hit ? [{ title: "Discovery (work item)", state: "CLOSED",
+        webUrl: "https://gl.example/groups/acme/-/work_items/2", widgets: [{}, { dueDate: "2027-04-30" }] }] : [] } } } }];
+    }
     const q = query(u);
     const path = u.pathname.slice("/api/v4/".length);
     if (path === "user") return [200, { name: "GL Admin", username: "gladmin" }];
+    if (path === "groups/55/epics/2" && this.epicsGone) return [this.epicsGone, { message: "404 Not Found" }];
     if (this.glNoScope && path.startsWith("groups/acme")) return [403, { error: "insufficient_scope", error_description: "The request requires higher privileges than provided by the access token." }];
     if (path === "groups/acme") return this.glNoGroup ? [404, { message: "404 Group Not Found" }] : [200, { id: 77, full_path: "acme" }];
     if (path === "groups/acme/iterations" && this.glNoGroup) return [404, { message: "404 Group Not Found" }];

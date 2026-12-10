@@ -9,6 +9,7 @@ import { parseGroups } from "./groups";
 import { DEMO_PEOPLE } from "./demo";
 import type { Person } from "./access";
 import { routeInt } from "./integrations/routes";
+import { gitlabHook } from "./integrations/gitlabhook";
 import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, strip, unquote, urlparse, BadValue, type Dict } from "./compat";
 import { feedFor } from "./feed";
 import { route, type Reply } from "./routes";
@@ -198,6 +199,18 @@ export function makeHandler(files: StaticFiles) {
       if (text === null) return fail(404, "Not found");
       return sendBytes(200, text, "text/calendar; charset=utf-8", "no-store", clientClose);
     }
+    const ip0 = server.requestIP(req)?.address ?? "", peer = ip0.startsWith("::ffff:") ? ip0.slice(7) : ip0;
+    const who = userOf(req.headers, peer);
+    // Behind a trusted proxy every request comes from the proxy: the client is the last address it added to
+    // X-Forwarded-For, so sign-in limits count per person's computer rather than all at once. Anyone else's header is
+    // ignored, since a client could write any address there.
+    const fwd = CFG.proxies.has(peer) ? strip((req.headers.get("x-forwarded-for") ?? "").split(",").pop() ?? "") : "";
+    const ip = fwd ? lower(fwd.startsWith("::ffff:") ? fwd.slice(7) : fwd) : peer;
+    // GitLab's webhook (#541) has no sign-in: it proves itself with its own token, after the Host and Origin gate above.
+    if (parts.length === 4 && parts[0] === "api" && parts[1] === "integrations" && parts[2] === "gitlab" && parts[3] === "hook" && method === "POST") {
+      const [code, msg, read] = await gitlabHook(req, ip);
+      return code === 204 ? sendBytes(204, "", "text/plain", "no-store", clientClose) : fail(code, msg, !read);
+    }
     if (!parts.length || parts[0] !== "api") {
       if (method !== "GET") return fail(405, "Method not allowed", true);
       const got = files.resolve(lstripChars(url.path, "/") || "index.html");
@@ -206,13 +219,6 @@ export function makeHandler(files: StaticFiles) {
       if (got.name.endsWith(".html")) refreshCsp(got.data);
       return sendBytes(200, got.data, contentType(got.name), "no-cache", clientClose);
     }
-    const ip0 = server.requestIP(req)?.address ?? "", peer = ip0.startsWith("::ffff:") ? ip0.slice(7) : ip0;
-    const who = userOf(req.headers, peer);
-    // Behind a trusted proxy every request comes from the proxy: the client is the last address it added to
-    // X-Forwarded-For, so sign-in limits count per person's computer rather than all at once. Anyone else's header is
-    // ignored, since a client could write any address there.
-    const fwd = CFG.proxies.has(peer) ? strip((req.headers.get("x-forwarded-for") ?? "").split(",").pop() ?? "") : "";
-    const ip = fwd ? lower(fwd.startsWith("::ffff:") ? fwd.slice(7) : fwd) : peer;
     // Behind a sign-in, the person is looked up (and added on their first request) before anything else, and named
     // by their display name (decision 62). Without the proxy's header, built-in accounts (#395) go by the session cookie.
     let me: Person | null = null, user = who, via: AuthCtx["via"] = null, renew: string | null = null;

@@ -14,6 +14,7 @@ import { Skeleton } from '../ui/parts';
 import { FieldMap, readFieldMap, type FieldMapRow } from './IntFieldMap';
 import { CalHosts, type CalAdmin } from './IntCalendar';
 import { HookCard, type HookAdmin } from './IntWebhook';
+import { GitlabHook, readHook } from './IntGitlabHook';
 
 export interface IntItem {
   kind: string; label: string; enabled: boolean; can_write: boolean; can_create: boolean;
@@ -26,6 +27,8 @@ export interface IntItem {
   iterations?: { team_id: number; team: string; scope: string }[];
   /** Jira only (#360): Jira fields mapped to plan custom fields. */
   field_map?: FieldMapRow[];
+  /** GitLab only (#541): whether a webhook token is saved. */
+  has_hook?: boolean;
   [k: string]: unknown;
 }
 export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[]; calendar?: CalAdmin; webhook?: HookAdmin }
@@ -110,6 +113,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     // Only the other deployment's pane is skipped: the card itself may sit in a hidden Settings section.
     for (const f of c.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[data-ik]')) { if (f.closest('[data-pane][hidden]')) continue; const k = f.dataset.ik!; b[k] = f.getAttribute('role') === 'checkbox' ? f.getAttribute('aria-checked') === 'true' : k === 'interval' ? +f.value : f.value.trim() }
     if (!b.token) delete b.token;
+    if (p.kind === 'gitlab') readHook(b);
     const boards = c.querySelectorAll<HTMLInputElement>('[data-ib]');
     if (boards.length) b.boards = Object.fromEntries([...boards].map(f => [f.dataset.ib!, f.value.trim()]));
     const iters = c.querySelectorAll<HTMLInputElement>('[data-ig]');
@@ -136,6 +140,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     <div className="icard-dep"><Segmented aria-label={`${p.label} deployment`} attr="data-idep" value={dep} onPick={v => { a.markDirty(p.kind); setDep(v) }} choices={p.deployments.map(([v, l]) => ({ v, label: l }))} /></div>
     <Connection p={p} dep={dep} locked={locked} f={f} markDirty={() => a.markDirty(p.kind)} />
     <Issues p={p} locked={locked} f={f} />
+    {p.kind === 'gitlab' ? <GitlabHook has={!!p.has_hook} locked={locked} ck={ck} /> : null}
     <h5>Permissions</h5>
     <div className="icard-f">
       {/* Turning writing off also turns creating off; creating needs writing. */}

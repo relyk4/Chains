@@ -21,6 +21,7 @@ import { gitlabIterations, routeGitlabSprints, setGitlabIterations } from "./git
 import { fieldMapOf } from "./fieldmap";
 import { calAdminPublic, putCalAdmin, routeCalendar } from "./calendar";
 import { hookPublic, putHook, testHook } from "./webhook";
+import { hasHook, putHookToken } from "./gitlabhook";
 import { GitLab } from "./gitlab";
 import { gitlabMrs } from "./gitlabmrs";
 
@@ -28,9 +29,10 @@ const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
 
 /** Return [body, status] for /api/integrations… and /api/plans/<id>/(sync|push). */
-/** Jira's card also lists each team's board for its sprints (#201), GitLab's each team's iteration group (#539). */
+/** Jira's card also lists each team's board for its sprints (#201); GitLab's each team's iteration group (#539) and
+ * whether its webhook token is set (#541), never the token. */
 const withBoards = (con: Database, kind: string, d: Dict) =>
-  (kind === "jira" ? { ...d, boards: jiraBoards(con) } : kind === "gitlab" ? { ...d, iterations: gitlabIterations(con) } : d);
+  kind === "jira" ? { ...d, boards: jiraBoards(con) } : kind === "gitlab" ? { ...d, iterations: gitlabIterations(con), has_hook: hasHook() } : d;
 
 export async function routeInt(method: string, p: string[], b: Dict, user: string, client: string, adminTok: string,
   me: Person | null = null, q: Map<string, string> = new Map()): Promise<Reply> {
@@ -103,9 +105,11 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         // Boards first: a bad one throws, rolling back the row, before the token is written outside the transaction.
         if (kind === "jira" && Object.hasOwn(b, "boards")) setJiraBoards(con, b.boards);
         if (kind === "gitlab" && Object.hasOwn(b, "iterations")) setGitlabIterations(con, b.iterations);
+        // Before the token, so a refused hook token leaves both unchanged.
+        const hookMoved = kind === "gitlab" && putHookToken(b);
         setSecretToken(kind, token);
         audit(con, me ?? user, "integration", prov.label, r ? (r.enabled ? "On" : "Off") : "Not set up",
-          `${on ? "On" : "Off"}${tok !== null ? ", token changed" : token ? "" : ", no token"}${moved ? ", address changed" : ""}`);
+          `${on ? "On" : "Off"}${tok !== null ? ", token changed" : token ? "" : ", no token"}${moved ? ", address changed" : ""}${hookMoved ? ", webhook token changed" : ""}`);
         return withBoards(con, kind, intPublic(kind, intRow(con, kind)));
       }), 200];
     }

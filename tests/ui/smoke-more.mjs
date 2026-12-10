@@ -582,10 +582,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       gh().querySelector('[data-idep=server]').click(); await settle();
       ok(gp('cloud').hidden && gp('server').querySelector('[data-ik=base_url]').placeholder === 'https://github.example.mil/api/v3' && gp('server').querySelector('[data-ik=ca_file]') && [...gh().querySelectorAll('[data-idep]')].map(b => b.textContent).join('|') === 'GitHub.com|Enterprise Server', 'the Enterprise Server tab swaps in its own address and the certificate options');
       gh().querySelector('[data-ion]').click(); await settle();
-      ok(!gh().querySelector('[data-ik]'), 'switching GitHub off folds it again')
-      {const glc = () => $('#ap-intb [data-int=gitlab]'); glc().querySelector('[data-ion]').click(); await settle();
-        ok(/Sprints for the Calendar/.test(glc().textContent) && /as iterations/.test(glc().textContent), 'GitLab\'s card offers each team\'s iteration group for Calendar sprints (#539)');
-        glc().querySelector('[data-ion]').click(); await settle()}}
+      ok(!gh().querySelector('[data-ik]'), 'switching GitHub off folds it again')}
+    {const gl = () => $('#ap-intb [data-int=gitlab]'); gl().querySelector('[data-ion]').click(); await settle();
+      ok(gl().querySelector('[data-ihook-url]').value.endsWith('/api/integrations/gitlab/hook') && gl().querySelector('[data-ik=hook_token]') && /schedule above stays the default/.test(gl().textContent) && !$('#ap-intb [data-int=github] [data-ihook-url]'), 'the GitLab card shows its webhook address, a token field and that polling stays the default');
+      ok(/Sprints for the Calendar/.test(gl().textContent) && /as iterations/.test(gl().textContent), 'GitLab\'s card offers each team\'s iteration group for Calendar sprints (#539)');
+      gl().querySelector('[data-ion]').click(); await settle()}
     $('#ap-x').click(); await settle();
     ok($('#apd') && /Not saved/.test(card().textContent) && d.activeElement === card().querySelector('[data-ia=save]'), 'Back with unsaved card edits keeps Settings open, says so and moves to Save');
     $('#ap-x').click(); await settle();
