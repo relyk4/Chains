@@ -731,7 +731,8 @@ draw, worked out fresh each time you open the page.
   cancels.
 - Each widget's **⋯ menu** sets its size (narrow, wide or full width, and
   tall), opens its **Settings** (title, plan, the flow's time window, the
-  burndown's story points or task count) and **removes** it (with Undo).
+  burndown's story points or task count), moves it earlier or later
+  without dragging, and **removes** it (with Undo).
 - Your layout is yours, kept in this browser for each team. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**.

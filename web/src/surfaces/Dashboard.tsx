@@ -104,7 +104,7 @@ export function Dashboard() {
         : <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}
           overlay={id => { const w = widgets.find(x => x.id === id); return w ? <div className="drag-card"><Ico n={KIND[w.kind].icon} />{titleOf(w)}</div> : null }}>
-          <ul className="dash-grid" id="db-pins">{widgets.map(w => <WidgetCard key={w.id} w={w} team={tid} planName={planName(w.plan)}
+          <ul className="dash-grid" id="db-pins">{widgets.map((w, i) => <WidgetCard key={w.id} w={w} at={i} last={widgets.length - 1} move={to => change(l => arrayMove(l, i, to))} team={tid} planName={planName(w.plan)}
             size={x => edit(w.id, x)} settings={() => setDlg({ set: w.id })} remove={() => remove(w)} />)}</ul>
         </SortableList>}
     </div>
@@ -116,8 +116,8 @@ export function Dashboard() {
 const SIZES: readonly [Width, string][] = [[1, 'Narrow: one column'], [2, 'Wide: two columns'], [3, 'Full width']];
 
 /** One widget: its header (grip, title, menu) and its chart. The grip and menu stay quiet until hover or focus. */
-function WidgetCard({ w, team, planName, size, settings, remove }: {
-  w: Widget; team: number; planName: string | null; size: (x: Partial<Widget>) => void; settings: () => void; remove: () => void;
+function WidgetCard({ w, at, last, move, team, planName, size, settings, remove }: {
+  w: Widget; at: number; last: number; move: (to: number) => void; team: number; planName: string | null; size: (x: Partial<Widget>) => void; settings: () => void; remove: () => void;
 }) {
   const title = titleOf(w), { setNode, style, dragging, handle } = useSortableItem(w.id, `Move ${title}`), h = `dw-${w.id}-h`;
   return <li ref={setNode} style={style} className={`dw w${w.w}${w.tall ? ' tall' : ''}${dragging ? ' drag-gap' : ''}`} data-kind={w.kind} data-id={w.id}>
@@ -132,6 +132,9 @@ function WidgetCard({ w, team, planName, size, settings, remove }: {
           {SIZES.map(([n, l]) => <Check key={n} id={`dw-${w.id}-w${n}`} checked={w.w === n} onSelect={() => size({ w: n })}>{l}</Check>)}
           <Check id={`dw-${w.id}-tall`} checked={w.tall} onSelect={() => size({ tall: !w.tall })}>Tall</Check>
           <Sep />
+          <Sep />
+          <Item data-act="earlier" disabled={at === 0} onSelect={() => move(at - 1)}><Ico n="arrow-up" />Move earlier</Item>
+          <Item data-act="later" disabled={at === last} onSelect={() => move(at + 1)}><Ico n="arrow-down" />Move later</Item>
           <Item data-act="settings" onSelect={settings}><Ico n="pencil" />Settings…</Item>
           <Item data-act="remove" onSelect={remove}><Ico n="x" />Remove</Item>
         </Menu>
