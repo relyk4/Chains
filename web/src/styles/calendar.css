@@ -695,25 +695,41 @@ button.plan-cb:hover{background:var(--hover)}
 /* The Portfolio (#379): plans' objectives, features and releases on one timeline, a name column beside a track. */
 .pf-page .appbar .btn{flex:none}
 .pf-picks{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);max-width:var(--pf-name)}
-.pf-chart{min-width:var(--pf-min);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane);overflow:hidden}
+.pf-chart{min-width:var(--pf-min);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
 .pf-content{overflow-x:auto}
-.pf-row{display:flex;min-height:var(--pf-row);border-bottom:1px solid var(--hair)}
-.pf-name{display:flex;align-items:center;gap:var(--s2);flex:none;width:var(--pf-name);padding:0 var(--s3);overflow:hidden;white-space:nowrap}
-.pf-name .pf-open{overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:var(--s2)}
+.pf-row{display:grid;grid-template-columns:var(--pf-name) var(--pf-num) var(--pf-flag) minmax(0,1fr);min-height:var(--pf-row)}
+.pf-row>[role=cell]:only-child,.pf-row>.pf-name.muted{grid-column:1/-1}
+.pf-row:not(.pf-axis):not(.pf-ph):hover{background:var(--hover)}
+.pf-row:not(.pf-ph):focus-within{background:var(--hover)}
+.pf-name,.pf-num,.pf-flag{display:flex;align-items:center;gap:var(--s2);min-width:0;overflow:hidden;white-space:nowrap}
+.pf-name{padding:0 var(--s3)}
+.pf-num{justify-content:flex-end;padding-right:var(--s3)}
+.pf-flag{padding-right:var(--s2)}
+.pf-name .pf-open{min-width:0;overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:var(--s2);color:var(--ink);text-decoration:none}
+.pf-name .pf-open:hover{color:var(--accent);text-decoration:underline}
+.pf-name .pf-open:focus-visible{outline:var(--focus);outline-offset:calc(var(--focus-w) * -1)}
 .pf-k-feat .pf-name{padding-left:var(--s6)}
-.pf-prog,.pf-pct{color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
-.pf-track{position:relative;flex:1;border-left:1px solid var(--hair)}
-.pf-axis{background:var(--chrome);color:var(--mute);font-size:var(--t-xs)}
-.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--hair);display:flex;align-items:center}
-.pf-ph{background:var(--chrome)}
-.pf-ph .pf-name b{overflow:hidden;text-overflow:ellipsis}
+.pf-k-feat .pf-open{color:var(--mute)}
+.pf-prog,.pf-pct{display:inline-flex;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.pf-meter{display:inline-block;width:var(--pf-meter);height:var(--s1);border-radius:var(--r-1);background:var(--hover);overflow:hidden}
+.pf-meter i{display:block;height:100%;background:var(--accent)}
+.pf-track{position:relative;border-left:1px solid var(--line)}
+.pf-axis{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--mute);font-size:var(--t-xs);border-bottom:1px solid var(--line);border-radius:var(--r-3) var(--r-3) 0 0}
+.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--line);display:flex;align-items:center}
+.pf-plan+.pf-plan{border-top:1px solid var(--line)}
+.pf-ph{min-height:calc(var(--pf-row) + var(--s2));padding-top:var(--s2)}
+.pf-ph .pf-name b{overflow:hidden;text-overflow:ellipsis;font-weight:var(--w-bold)}
+.pf-pct:focus-visible{outline:var(--focus);outline-offset:2px;border-radius:var(--r-1)}
 .pf-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--late)}
 .pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent-line);overflow:hidden}
 .pf-bar i{display:block;height:100%;background:var(--accent)}
 .pf-bar.bad{border-color:var(--late);background:var(--late-soft)}
+.pf-bar.bad i{background:var(--late)}
 .pf-bar.rk{border-style:dashed;border-color:var(--late)}
 .pf-mark{position:absolute;top:50%;width:var(--pf-rel);height:var(--pf-rel);transform:translate(-50%,-50%) rotate(45deg);background:var(--accent)}
 .pf-mark.bad{background:var(--late)}
+.pf-empty-ico{width:var(--s7);height:var(--s7);color:var(--mute)}
+@media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(0,1fr)}}
 
 /* Key results (#407): their progress under an objective's title, and the list in its details. */
 .pio-kr{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
