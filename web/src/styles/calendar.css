@@ -377,11 +377,10 @@
 .pto-pct{color:var(--mute);font-size:var(--t-xs);white-space:nowrap;font-variant-numeric:tabular-nums}
 .pto-bal{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .pto-who{color:var(--mute)}
-.pto-bar{flex:1 1 calc(var(--s6) * 3);min-width:calc(var(--s6) * 2);background:var(--tt-pto-soft)}
+.pto-bar{flex:1 1 calc(var(--s6) * 3);min-width:calc(var(--s6) * 2)}
 .pto-bar .meter-f{background:var(--tt-pto-ink)}
 .pto-warn{display:flex;flex-basis:100%;align-items:center;gap:var(--s1);color:var(--late);font-weight:var(--w-medium)}
 .pto-sum.bad{border-color:var(--late)}
-.pto-sum.bad .pto-bar{background:var(--late-soft)}
 .pto-sum.bad .pto-bal b:last-of-type{color:var(--late)}
 @media(max-width:600px){.hb-pips{display:none}}
 
@@ -438,7 +437,7 @@
 .to-card.pay b{color:var(--pay)}
 .to-ck{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .to-cs{color:var(--mute);font-size:var(--t-sm)}
-.to-meter{margin-top:var(--s1);background:var(--tt-hol-soft)}
+.to-meter{margin-top:var(--s1)}
 .to-meter .meter-f{background:var(--tt-hol-ink)}
 @media(max-width:600px){
   .to .cal-bar>.to-pays{order:9;flex-basis:100%}

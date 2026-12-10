@@ -131,7 +131,7 @@ export function Ooo() {
 
 /** The Calendar tabs' one overflow menu: the rarely used actions, their dialogs and display options. */
 export function CalMore({ tip, children }: { tip: string; children: ReactNode }) {
-  return <RowMenu id="cal-more" label="More" tip={tip} triggerId="cal-more-btn">{children}</RowMenu>;
+  return <RowMenu id="cal-more" label="More" tip={tip} triggerId="cal-more-btn" size="md">{children}</RowMenu>;
 }
 
 /** After an OOO change that moved someone's capacity (#106): "This reduces your Sprint 14 capacity from 10 to 7 SP". */
