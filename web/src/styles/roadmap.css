@@ -4,10 +4,10 @@
    means state: RAG dots, reached and late markers, open (yellow) and made (green) decisions. .rm-act is editing only,
    left out of exports and print. */
 .rm{height:100vh;height:100dvh;overflow:hidden}
-.rm-body{flex:1;min-height:0;padding:var(--s4) var(--s5) var(--s6);overflow:auto}
+.rm-body{flex:1;min-height:0;overflow:auto}
 .rm-ph{display:none}
 .rm-hint{max-width:var(--log-pane);margin:var(--s3) 0 0}
-.rm .log-h,.rm .appbar .seg{flex:none}
+.rm .pg-ttl,.rm .appbar .seg{flex:none}
 .rm-ragb{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s1);border:0;background:none}
 .rm-rangef{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3)}
 
@@ -39,6 +39,12 @@
 .rm-bl.in{fill:var(--onfill)}
 .rm-rag{stroke:var(--onfill);stroke-width:1.5}
 .rm-rag.red{fill:var(--red)}
+.rm-ragl{fill:var(--onfill);font-size:var(--t-xs);font-weight:var(--w-bold);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.rm-rag.amber+.rm-ragl{fill:var(--onyel)}
+/* A marker's state, said by a glyph beside it as well as its colour. */
+.rm-gly{color:var(--mark);pointer-events:none}
+.rm-mk.late .rm-gly,.rm-mk.risk .rm-gly{color:var(--late)}
+.rm-mk:is(.reached,.decided) .rm-gly{color:var(--ok)}
 .rm-rag.amber{fill:var(--yel)}
 .rm-rag.green{fill:var(--ok)}
 .rm-bar.gone .rm-shape{fill:var(--pane);stroke:var(--mute);stroke-dasharray:4 3}
@@ -48,9 +54,9 @@
 .rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2}
 .rm-mk:is(.reached,.decided) .rm-sym{fill:var(--ok);stroke:var(--ok)}
 .rm-mk.late .rm-sym{fill:var(--late);stroke:var(--late)}
-.rm-mk.risk .rm-sym{stroke:var(--late)}
+.rm-mk.risk .rm-sym{stroke:var(--late);stroke-dasharray:3 2}
 .rm-mk.released .rm-sym{fill:var(--mark)}
-.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark)}
+.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark);stroke-dasharray:3 2}
 .rm-mk.gone .rm-sym{fill:var(--pane);stroke:var(--mute);stroke-dasharray:3 2}
 /* Marker labels sit over the Time now line and grid: a halo in the page colour keeps them legible. */
 .rm-ml,.rm-ms{text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
@@ -84,7 +90,6 @@
   .rm .appbar .bl,.rm .log-pn{display:none}
   .rm .appbar{flex-wrap:wrap;row-gap:var(--s2)}
   .rm .appbar .seg{order:9}
-  .rm-body{padding:var(--s3)}
   .rm-lr{flex-wrap:wrap}
   .rm-lname{flex-basis:60%}
 }
@@ -93,7 +98,7 @@
 @media print{
   html:has(#rm-doc){color-scheme:light}
   html:has(#rm-doc),html:has(#rm-doc) body{background:var(--paper)}
-  body:has(#rm-doc)>:not(#root),#root:has(#rm-doc)>:not(#app),#app:has(#rm-doc)>:not(#rm),#rm>:not(.rm-body),.rm-act{display:none !important}
+  body:has(#rm-doc)>:not(#root),#root:has(#rm-doc)>:not(#app),#app:has(#rm-doc)>:not(#rm),#rm>:not(.rm-body),#rm-doc~*,.rm-act{display:none !important}
   #app:has(#rm-doc),#rm,.rm-body{display:block;height:auto;padding:0;background:var(--paper);overflow:visible}
   .rm-ph{display:flex;align-items:baseline;gap:var(--s3);margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
   .rm-ph .muted{font-size:var(--t-sm);font-weight:var(--w-regular)}

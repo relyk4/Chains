@@ -15,7 +15,7 @@ import { Item, Menu } from '../ui/menus';
 
 /** Open while laneEdit holds a lane id (its name is focused) or '' (none). */
 export function LanesDialog() {
-  const at = laneEdit.use(), lanes = usePlan().S.roadmap?.lanes ?? [];
+  const at = laneEdit.use(), { S } = usePlan(), lanes = S.roadmap?.lanes ?? [], folded = S.rmView?.folded ?? [];
   const name = (id: string) => lanes.find(l => l.id === id)?.name || 'Untitled lane';
   useEffect(() => {
     if (!at) return;
@@ -27,14 +27,14 @@ export function LanesDialog() {
     <h2 id="rm-lanes-h">Lanes</h2>
     <p id="rm-lanes-p">The stakeholder categories down the roadmap, top to bottom. They are the roadmap's own, separate from objectives. Changes save as you make them.</p>
     <SortableList ids={lanes.map(l => l.id)} onMove={moveLane} name={name} overlay={id => <div className="drag-card"><Ico n="grip" />{name(id)}</div>}>
-      <ul className="rm-ll" id="rm-ll">{lanes.map((l, i) => <LaneRow key={l.id} l={l} i={i} n={lanes.length} />)}</ul>
+      <ul className="rm-ll" id="rm-ll">{lanes.map((l, i) => <LaneRow key={l.id} l={l} i={i} n={lanes.length} folded={folded.includes(l.id)} />)}</ul>
     </SortableList>
     <div className="btns"><button className="btn sm" id="rm-lane-add" onClick={addLane}><Ico n="plus" />Add lane</button><span className="grow" />
       <button className="btn pri" id="rm-lanes-done" onClick={() => laneEdit.set(null)}>Done</button></div>
   </DialogShell>;
 }
 
-function LaneRow({ l, i, n }: { l: RmLane; i: number; n: number }) {
+function LaneRow({ l, i, n, folded }: { l: RmLane; i: number; n: number; folded: boolean }) {
   const nm = l.name || 'Untitled lane', { setNode, style, dragging, handle } = useSortableItem(l.id, 'Move ' + nm);
   return <li ref={setNode} style={style} className={'rm-lr' + (dragging ? ' drag-gap' : '')} data-rm-lr={l.id}>
     <DragHandle {...handle} />
@@ -42,7 +42,7 @@ function LaneRow({ l, i, n }: { l: RmLane; i: number; n: number }) {
       <div className="sws">{PAL.map((c, k) => <Item key={c} className={'sw2' + (c === l.color ? ' on' : '')} data-col={c} aria-label={`Colour ${k + 1}`} onSelect={() => setLane(l.id, x => { x.color = c })}><span className="rm-swi" style={{ background: palCss(c) }} /></Item>)}</div>
     </Menu>
     <input className="rm-lname" data-rm-ln={l.id} aria-label={'Name of lane ' + (i + 1)} value={l.name} placeholder="Untitled lane" autoComplete="off" onFocus={beginEdit} onChange={e => typeLane(l.id, e.target.value)} />
-    <CheckRow cls="ckf rm-lfold" data-rm-lf={l.id} checked={!!l.folded} onChange={v => foldLane(l.id, v)} inner={<span>Folded</span>} />
+    <CheckRow cls="ckf rm-lfold" data-rm-lf={l.id} checked={folded} onChange={v => foldLane(l.id, v)} inner={<span>Folded</span>} />
     <IconButton icon="arrow-up" className="sm" data-rm-up={l.id} label={'Move up ' + nm} disabled={i === 0} onClick={() => moveLane(l.id, i - 1)} />
     <IconButton icon="arrow-down" className="sm" data-rm-down={l.id} label={'Move down ' + nm} disabled={i === n - 1} onClick={() => moveLane(l.id, i + 1)} />
     <IconButton icon="trash" className="sm danger" data-rm-ldel={l.id} label={`Delete ${nm} and its entries`} onClick={() => deleteLane(l.id)} />

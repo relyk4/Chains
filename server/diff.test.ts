@@ -135,17 +135,17 @@ describe("JSON as stored plans and replies write it", () => {
 });
 
 describe("roadmap (#397)", () => {
-  const rm = (over: Dict = {}): Dict => ({ lanes: [{ id: "l1", name: "Customers", color: "#0588f0" }], range: null, zoom: "month",
+  const rm = (over: Dict = {}): Dict => ({ lanes: [{ id: "l1", name: "Customers", color: "#0588f0" }],
     entries: [{ id: "e1", lane: "l1", kind: "bar", label: "", start: "2030-01-01", end: "2030-02-01", links: ["t1"] }], ...over });
-  test("lanes, entries and the roadmap's settings are logged in words", () => {
-    const b = rm({ zoom: "quarter", rag: "red", lanes: [{ id: "l1", name: "Clients", color: "#0588f0" }, { id: "l2", name: "Ops", color: "#0d9b8a" }],
+  test("lanes, entries and the overall status are logged in words; the view isn't", () => {
+    const b = rm({ rag: "red", zoom: "quarter", lanes: [{ id: "l1", name: "Clients", color: "#0588f0" }, { id: "l2", name: "Ops", color: "#0d9b8a" }],
       entries: [{ id: "e1", lane: "l2", kind: "bar", label: "", start: "2030-01-08", end: "2030-02-01", links: ["t1", "r1"], rag: "amber" },
         { id: "e2", lane: "l1", kind: "dec", label: "Pick a tool", start: "2030-03-01", end: "", dec: "open" }] });
     expect(diff(plan({ roadmap: rm() }), plan({ roadmap: b })).map(c => [c[0], c[1], c[3], c[4], c[5]])).toEqual([
       ["l1", "roadmap lane", "Name", "Customers", "Clients"], ["l2", "roadmap lane", "Created", "", "Ops"],
       ["e1", "roadmap", "Lane", "Clients", "Ops"], ["e1", "roadmap", "Start", "2030-01-01", "2030-01-08"], ["e1", "roadmap", "Linked to", "Task", "Task, R1"], ["e1", "roadmap", "Status", "", "Amber"],
       ["e2", "roadmap", "Created", "", "Pick a tool"],
-      ["plan", "plan", "Roadmap scale", "Months", "Quarters"], ["plan", "plan", "Roadmap status", "From the entries", "Red"],
+      ["plan", "plan", "Roadmap status", "From the entries", "Red"],
     ]);
   });
   test("a roadmap that isn't one logs nothing and doesn't fail the save", () => {

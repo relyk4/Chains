@@ -22,7 +22,7 @@ describe('norm() roadmap', () => {
   });
 
   test('a whole roadmap comes through as it is', () => {
-    const rm = { lanes: [lane, { id: 'l2', name: 'Ops', color: '#0d9b8a', folded: true }], range: { from: '2030-01-01', to: '2030-06-30' }, zoom: 'quarter', rag: 'amber',
+    const rm = { lanes: [lane, { id: 'l2', name: 'Ops', color: '#0d9b8a' }], rag: 'amber',
       entries: [{ id: 'e1', lane: 'l1', kind: 'bar', label: '', start: '2030-01-06', end: '2030-02-28', links: ['f1', 'f2'], color: '#654dc4', was: 'Connectors' },
         { id: 'e2', lane: 'l2', kind: 'ext', label: 'Vendor', start: '2030-02-01', end: '', team: 'Acme', ref: 'AC-1', xs: 'committed', rag: 'red' },
         { id: 'e3', lane: 'l2', kind: 'dec', label: 'Pick a tool', start: '2030-03-01', end: '', dec: 'decided', from: 'Board' }] };
@@ -30,17 +30,25 @@ describe('norm() roadmap', () => {
   });
 
   test('bad values fall back: ids renamed with their links, unknown lanes go to the first, swapped and bad dates, colours, kinds', () => {
-    const r = plan({ zoom: 'decade', range: { from: '2030-05-01', to: '2030-01-01' }, rag: 'blue',
+    const r = plan({ rag: 'blue',
       lanes: [{ id: 'l 1', name: 7 }, { id: 'l 1', name: 'dup' }, { name: 'no id' }],
       entries: [{ id: 'e1', lane: 'gone', kind: 'bar', label: 'X', start: '2030-03-01', end: '2030-01-01', color: 'red', links: ['f1', 'f1', 'zz', 5] },
         { id: 'e2', lane: 'l 1', kind: 'boat' }, { id: 'e1', lane: 'l 1', kind: 'ms' }, { id: 'e4', lane: 'l 1', kind: 'ms', start: '1/2/2030', end: '2030-02-01' }] }).roadmap!;
-    expect(r.zoom).toBe('month'); expect(r.range).toBeNull(); expect('rag' in r).toBe(false);
+    expect('rag' in r).toBe(false);
     expect(r.lanes).toHaveLength(1);
     const L = r.lanes[0]!;
     expect(L.id).toMatch(/^[\w-]{1,64}$/); expect(L.name).toBe(''); expect(L.color).toBe('#0588f0');
     // A dangling link ('zz') is kept so the entry can say its item is gone; one that isn't text is dropped.
     expect(r.entries).toEqual([{ id: 'e1', lane: L.id, kind: 'bar', label: 'X', start: '2030-01-01', end: '2030-03-01', links: ['f1', 'zz'], color: L.color },
       { id: 'e4', lane: L.id, kind: 'ms', label: '', start: '', end: '' }]);
+  });
+
+  test('the view (scale, range, folds) is its own view field; a range over ten years or backwards is dropped', () => {
+    const v = (rmView: unknown) => norm({ items, rmView })!.rmView;
+    expect('rmView' in norm({ items })!).toBe(false);
+    expect(v({ zoom: 'quarter', range: { from: '2030-01-01', to: '2039-12-31' }, folded: ['l1', 'l1', 7] })).toEqual({ zoom: 'quarter', range: { from: '2030-01-01', to: '2039-12-31' }, folded: ['l1'] });
+    expect(v({ zoom: 'decade', range: { from: '2030-01-01', to: '2041-01-01' } })).toEqual({ zoom: 'month', range: null });
+    expect(v({ range: { from: '2030-05-01', to: '2030-01-01' } })!.range).toBeNull();
   });
 
   test('entries need a lane; a marker links one item', () => {
@@ -59,35 +67,52 @@ describe('linked entries', () => {
     expect(rollup(C, ['f1', 'f2'])).toEqual([dn('2030-01-06')!, dn('2030-03-15')!]);
     expect(rollup(C, ['o1'])).toEqual(rollup(C, ['f1', 'f2']));
     expect(rollup(C, ['nope'])).toBeNull();
-    const e = showEntry(S, C, S.roadmap!.entries[0]!, lane.color);
+    const e = showEntry(S, C, S.roadmap!.entries[0]!, lane.color, true);
     expect([e.a, e.b, e.label, e.gone]).toEqual([dn('2030-01-06'), dn('2030-03-15'), 'Connectors + 1 more', false]);
   });
 
   test('it follows the plan: dates, name and a label override', () => {
     const S = plan(rm); S.items.find(i => i.id === 't3')!.due = '2030-04-30'; S.items.find(i => i.id === 'm1')!.name = 'Launch';
-    const C = planCalc(S), [b, m] = S.roadmap!.entries.map(e => showEntry(S, C, e, lane.color));
+    const C = planCalc(S), [b, m] = S.roadmap!.entries.map(e => showEntry(S, C, e, lane.color, true));
     expect(b!.b).toBe(dn('2030-04-30')); expect(m!.label).toBe('Go live'); expect(m!.a).toBe(dn('2030-03-31'));
   });
 
   test('its RAG comes from the plan: blocked or late work is red, unless set by hand', () => {
     const S = plan(rm, '2030-03-01'), C = planCalc(S);
-    expect(showEntry(S, C, S.roadmap!.entries[0]!, lane.color)).toMatchObject({ rag: 'red', auto: true });
+    expect(showEntry(S, C, S.roadmap!.entries[0]!, lane.color, true)).toMatchObject({ rag: 'red', auto: true });
     S.roadmap!.entries[0]!.rag = 'green';
-    expect(showEntry(S, C, S.roadmap!.entries[0]!, lane.color)).toMatchObject({ rag: 'green', auto: false });
+    expect(showEntry(S, C, S.roadmap!.entries[0]!, lane.color, true)).toMatchObject({ rag: 'green', auto: false });
     const done = plan(rm); for (const i of done.items) if (i.type === 'task') i.status = 'done';
-    expect(showEntry(done, planCalc(done), done.roadmap!.entries[0]!, lane.color).rag).toBe('green');
+    expect(showEntry(done, planCalc(done), done.roadmap!.entries[0]!, lane.color, true).rag).toBe('green');
   });
 
   test('when its items are deleted it stays, at its last dates, saying so', () => {
     const S = norm({ items: items.filter(i => !['f1', 'f2', 't1', 't2', 't3'].includes(i.id)), roadmap: { ...rm, entries: [{ ...rm.entries[0], was: 'Connectors' }] } })!;
-    const e = showEntry(S, planCalc(S), S.roadmap!.entries[0]!, lane.color);
+    const e = showEntry(S, planCalc(S), S.roadmap!.entries[0]!, lane.color, true);
     expect([e.gone, e.label, e.a, e.b, e.open]).toEqual([true, 'Connectors', dn('2029-01-01'), dn('2029-02-01'), []]);
   });
 
   test('the overall RAG is the worst of the entries in range, unless set', () => {
     const S = plan({ ...rm, entries: [...rm.entries, { id: 'e3', lane: 'l1', kind: 'bar', label: 'Train', start: '2030-01-01', end: '2030-01-31', rag: 'amber' }] }), C = planCalc(S);
-    expect(showRoadmap(S, C, S.roadmap!, C.T).rag).toBe('amber');
-    expect(showRoadmap(S, C, { ...S.roadmap!, rag: 'green' }, C.T)).toMatchObject({ rag: 'green', auto: false });
+    expect(showRoadmap(S, C, S.roadmap!, C.T, { dec: true }).rag).toBe('amber');
+    expect(showRoadmap(S, C, { ...S.roadmap!, rag: 'green' }, C.T, { dec: true })).toMatchObject({ rag: 'green', auto: false });
+  });
+});
+
+describe('decisions the Decision log hides', () => {
+  const S = norm({ items, decisions: [{ id: 'd1', title: 'Secret vendor', date: '2030-02-01', status: 'proposed', items: [] }],
+    roadmap: { lanes: [lane], entries: [{ id: 'e1', lane: 'l1', kind: 'dec', label: '', start: '2030-02-01', links: ['d1'], was: 'Secret vendor' }] } })!;
+  test('show a plain Decision with no title or state while the log is hidden from you', () => {
+    const C = planCalc(S), e = S.roadmap!.entries[0]!;
+    expect(showEntry(S, C, e, lane.color, true)).toMatchObject({ label: 'Secret vendor', state: 'open' });
+    const hid = showEntry(S, C, e, lane.color, false);
+    expect([hid.label, hid.sub, hid.state, hid.open]).toEqual(['Decision', '', '', []]);
+    expect(JSON.stringify(hid)).not.toContain('Secret');
+  });
+  test('are left out of a saved report while hidden', () => {
+    const C = planCalc(S);
+    expect(showRoadmap(S, C, S.roadmap!, C.T, { dec: false, drop: true }).lanes[0]!.entries).toEqual([]);
+    expect(JSON.stringify(showRoadmap(S, C, S.roadmap!, C.T, { dec: false }))).not.toContain('Secret');
   });
 });
 

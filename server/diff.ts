@@ -305,28 +305,28 @@ const pos = (d: Dict) => (truthy(get(d, "nudge")) ? ", adjusted" : ", automatic"
 
 // The roadmap isn't checked by checkPlan() (the page's norm() makes it whole): only entries with a text id count.
 const arr = (v: unknown): JsonVal[] => (Array.isArray(v) ? v.filter(x => isDict(x) && typeof x.id === "string") : []);
-const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"], ["folded", "Folded"]];
+const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"]];
 const RM_FIELDS: [string, string][] = [["label", "Label"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Color"],
   ["rag", "Status"], ["team", "Team"], ["ref", "Their ticket"], ["xs", "Their status"], ["dec", "Decision"], ["from", "Needed from"]];
-const RM_WORDS: Record<string, string> = { red: "Red", amber: "Amber", green: "Green", open: "Open", decided: "Decided", month: "Months", quarter: "Quarters", year: "Years" };
+const RM_WORDS: Record<string, string> = { red: "Red", amber: "Amber", green: "Green", open: "Open", decided: "Decided", };
 const RM_KIND: Record<string, string> = { bar: "Bar", rel: "Release", ms: "Milestone", ext: "External dependency", dec: "Decision" };
 
 /** The High-level roadmap (#397): its lanes and entries as entries of their own (item_type `roadmap lane`, `roadmap`),
- * and its scale, range and overall status as plan lines. A link shows the plan names it points to. */
+ * and its overall status as a plan line (its scale, range and folds are view state, rmView: no lines). A link shows the plan names it points to. */
 function roadmapChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, rels: Map<unknown, unknown>, out: Change[]) {
   const o = get(old, "roadmap"), n = get(nw, "roadmap"), od: Dict = isDict(o) ? o : {}, nd: Dict = isDict(n) ? n : {};
   const ol = byId(arr(get(od, "lanes")), true), nl = byId(arr(get(nd, "lanes")), true);
   // A lane by its name now (its old name if it was deleted), so a renamed lane doesn't read as a move.
   const lname = (v: unknown) => s(get(nl.get(scalarKey(v)) ?? ol.get(scalarKey(v)) ?? {}, "name"));
-  entryChanges(ol, nl, "roadmap lane", RM_LANE_FIELDS, (f, v) => f === "folded" ? (v === true ? "Yes" : "") : s(v), out, d => s(get(d, "name", "")));
+  entryChanges(ol, nl, "roadmap lane", RM_LANE_FIELDS, (_f, v) => s(v), out, d => s(get(d, "name", "")));
   const decs = byId([...arr(get(old, "decisions")), ...arr(get(nw, "decisions"))], true);
   const linked = (v: unknown) => Array.isArray(v) ? v.map(x => { const k = scalarKey(x); return s(names.get(k) ?? rels.get(k) ?? get(decs.get(k) ?? {}, "title", "?")) }).join(", ") : "";
   entryChanges(byId(arr(get(od, "entries")), true), byId(arr(get(nd, "entries")), true), "roadmap", RM_FIELDS,
     (f, v) => f === "lane" ? lname(v) : f === "links" ? linked(v) : ["rag", "dec"].includes(f) ? s(lookup(RM_WORDS, scalarKey(v), v)) : f === "xs" ? s(lookup(STATUS, scalarKey(v), v)) : s(v),
     out, d => truthy(get(d, "label")) ? s(get(d, "label")) : s(lookup(RM_KIND, scalarKey(get(d, "kind")), "Entry")));
   const ttl = get(nw, "title", "");
-  const say = (f: string, v: unknown) => f === "range" ? (isDict(v) ? `${s(get(v, "from"))} to ${s(get(v, "to"))}` : "Fit to entries") : f === "rag" ? (blank(v) ? "From the entries" : s(lookup(RM_WORDS, scalarKey(v), v))) : s(lookup(RM_WORDS, scalarKey(v) ?? "month", v));
-  for (const [f, label] of [["zoom", "Roadmap scale"], ["range", "Roadmap range"], ["rag", "Roadmap status"]] as const) {
+  const say = (_f: string, v: unknown) => blank(v) ? "From the entries" : s(lookup(RM_WORDS, scalarKey(v), v));
+  for (const [f, label] of [["rag", "Roadmap status"]] as const) {
     const a = say(f, get(od, f)), b = say(f, get(nd, f));
     if (isDict(o) && isDict(n) && a !== b) out.push(["plan", "plan", ttl, label, a, b]);
   }

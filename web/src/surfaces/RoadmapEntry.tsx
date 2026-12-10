@@ -46,12 +46,12 @@ function MarkerLink({ e, S, C, decOn }: { e: RmEntry; S: Plan; C: Computed; decO
   const cur = e.links?.[0] ?? '';
   const none = { v: '', l: 'Nothing: roadmap only' }, gone = cur && !opts.some(o => o.v === cur) ? [{ v: cur, l: e.was ? `${e.was} (deleted)` : 'Deleted item' }] : [];
   return <label className="field" id="rm-link-l">Linked to
-    <Select id="rm-link" aria-labelledby="rm-link-l" aria-describedby="rm-link-hint" value={cur} options={[none, ...gone, ...opts]} onChange={v => linkEntry(e.id, v ? [v] : [])} />
+    <Select id="rm-link" aria-labelledby="rm-link-l" aria-describedby="rm-link-hint" value={cur} options={[none, ...gone, ...opts]} onChange={v => linkEntry(e.id, v ? [v] : [], decOn)} />
     <span className="hint" id="rm-link-hint">{e.kind === 'dec' && !decOn ? 'Turn on the Decision log to link a decision.' : `Linked, it follows the plan's ${RM_KINDS[e.kind].toLowerCase()}: its date, name and status.`}</span></label>;
 }
 
 function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: boolean }) {
-  const decOn = useDecOn(), lane = S.roadmap!.lanes.find(l => l.id === e.lane)!, sh = showEntry(S, C, e, lane.color), own = !e.links;
+  const decOn = useDecOn(), lane = S.roadmap!.lanes.find(l => l.id === e.lane)!, sh = showEntry(S, C, e, lane.color, decOn), own = !e.links;
   const at = (S2: Plan) => S2.roadmap?.entries.find(x => x.id === e.id);
   const rags: { v: Rag | 'auto'; label: string }[] = [...(own || sh.gone ? [] : [{ v: 'auto' as const, label: 'From the plan' }]), ...(Object.keys(RAGS) as Rag[]).map(r => ({ v: r, label: RAGS[r] }))];
   const when = sh.a === null ? 'no dates yet' : e.kind === 'bar' ? fr(sh.a, sh.b ?? sh.a) : fd(sh.a);
@@ -61,8 +61,8 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
     <fieldset className="edfs rm-form" disabled={!edit}>
       {sh.gone ? <p className="rm-gone" id="rm-gone" role="note"><Ico n="alert" />{'The plan item it followed was deleted. Unlink it to keep it as a roadmap-only entry, or delete it.'}</p> : null}
       {e.kind === 'bar' ? <LinkedItems C={C} ids={e.links ?? []} pre="rm" title="Linked objectives and features" only={t => t.type === 'obj' || t.type === 'feat'}
-        link={(x, on) => linkEntry(e.id, on ? [...(e.links ?? []), x] : (e.links ?? []).filter(y => y !== x))} /> : <MarkerLink e={e} S={S} C={C} decOn={decOn} />}
-      <Text e={e} f="label" label={own ? 'Name' : 'Label'} placeholder={own ? 'What stakeholders call it' : sh.gone ? e.was : (showEntry(S, C, { ...e, label: '' }, lane.color).label)}
+        link={(x, on) => linkEntry(e.id, on ? [...(e.links ?? []), x] : (e.links ?? []).filter(y => y !== x), decOn)} /> : <MarkerLink e={e} S={S} C={C} decOn={decOn} />}
+      <Text e={e} f="label" label={own ? 'Name' : 'Label'} placeholder={own ? 'What stakeholders call it' : sh.gone ? e.was : (showEntry(S, C, { ...e, label: '' }, lane.color, decOn).label)}
         hint={own ? undefined : 'Leave blank to use the plan\'s name.'} />
       <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={S.roadmap!.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
       {own ? <div className="rm-dates">
@@ -88,7 +88,7 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
     <div className="btns rm-foot">
       {sh.open.map(x => <button key={x} className="btn sm" data-rm-open={x} onClick={() => openIn(e.kind, x)}><Ico n="external" />{e.kind === 'bar' && sh.open.length > 1 ? `Open ${C.map[x]?.name ?? ''}` : 'Open in the plan'}</button>)}
       {edit && own && (e.kind !== 'dec' || decOn) ? <button className="btn sm" id="rm-to-plan" onClick={() => addToPlan(e.id)}><Ico n="plus" />{e.kind === 'bar' ? 'Add to plan as an objective' : 'Add to plan'}</button> : null}
-      {edit && sh.gone ? <button className="btn sm" id="rm-unlink" onClick={() => linkEntry(e.id, [])}><Ico n="unlink" />Unlink</button> : null}
+      {edit && sh.gone ? <button className="btn sm" id="rm-unlink" onClick={() => linkEntry(e.id, [], decOn)}><Ico n="unlink" />Unlink</button> : null}
       <span className="grow" />
       {edit ? <Arm className="btn sm danger" id="rm-del" icon="trash" tip="Delete this entry" label="Delete" armed="Click again to delete" onFire={() => deleteEntry(e.id)} /> : null}
       <button className="btn pri" id="rm-done" onClick={() => rmEdit.set(null)}>Done</button>

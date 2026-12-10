@@ -717,9 +717,10 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   gridViews: [GridView],                     // optional (#187): Grid views shared with everyone (model/gridView.ts)
   raid: [{ id, type: 'risk'|'assumption'|'issue'|'dependency', title, owner, due, impact, likelihood,  // optional (#328); levels '' | 'low'|'medium'|'high'
           status: 'open'|'closed', roam, notes, items: [itemId], archived }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'; archived (#355): optional true
-  roadmap: { lanes: [{ id, name, color, folded }], zoom: 'month'|'quarter'|'year', range: null | { from, to }, rag,  // optional (#397)
+  roadmap: { lanes: [{ id, name, color }], rag,  // optional (#397)
              entries: [{ id, lane, kind: 'bar'|'rel'|'ms'|'ext'|'dec', label, start, end, links: [id], color, rag, was,
                          team, ref, xs, dec: 'open'|'decided', from }] },  // links absent: roadmap-only; team/ref/xs: roadmap-only externals
+  rmView: { zoom: 'month'|'quarter'|'year', range: null | { from, to }, folded: [laneId] },  // optional, a view field (VIEW_KEYS)
   decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
                 status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy, archived }],  // supersededBy: another decision's id, optional; archived (#355): optional true
   items: [{

@@ -5,7 +5,7 @@ import { dn, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
 import { tlUnits, type TlUnit } from './timeline';
 import type { Rag } from './report';
-import type { Computed, Item, Plan, RmEntry, RmKind, RmZoom, Roadmap } from './types';
+import type { Computed, Item, Plan, RmEntry, RmKind, RmView, RmZoom, Roadmap } from './types';
 
 /** An entry as drawn: a and b its first and last day (a marker's are the same; null when it has no date). rag: its
  * status; auto when it comes from the plan. gone: linked, but every item it pointed to is deleted. open: the linked
@@ -68,41 +68,50 @@ function fromPlan(S: Plan, C: Computed, e: RmEntry, ids: string[]): Pick<RmShown
   return { label: n.name, sub: n.type === 'ext' ? join(n.team, n.ref, XSL[n.status]) : C.done(n.id) ? 'Reached' : '', a, b: a, rag, state };
 }
 
-/** One entry as drawn. A linked one follows the plan, falling back to its own dates while the plan has none. */
-export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string): RmShown {
+/** One entry as drawn. A linked one follows the plan, falling back to its own dates while the plan has none. dec:
+ * whether you may see the Decision log; when you may not, a linked decision is a plain "Decision" at its own date,
+ * with nothing from the log (its title, state or the name it had). */
+export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean): RmShown {
   const own = { a: dn(e.start), b: e.kind === 'bar' ? dn(e.end) ?? dn(e.start) : dn(e.start) };
   const base = { id: e.id, kind: e.kind, color: e.color ?? laneColor, linked: !!e.links };
+  if (e.links && e.kind === 'dec' && !dec) return { ...base, ...own, label: 'Decision', sub: '', rag: 'green', auto: false, gone: false, open: [], state: '' };
   if (e.links) {
     const open = e.links.filter(x => e.kind === 'rel' ? S.releases.some(r => r.id === x) : e.kind === 'dec' ? S.decisions?.some(d => d.id === x) : !!C.map[x]);
     const p = open.length ? fromPlan(S, C, e, open) : null;
     if (p) return { ...base, ...p, label: e.label || p.label, a: p.a ?? own.a, b: p.b ?? own.b, rag: e.rag ?? p.rag, auto: !e.rag, gone: false, open };
     return { ...base, ...own, label: e.label || e.was || 'Deleted item', sub: 'Its plan item was deleted', rag: e.rag ?? 'green', auto: false, gone: true, open: [], state: 'gone' };
   }
-  const dec = e.kind === 'dec' ? e.dec !== 'decided' : false;
-  const sub = e.kind === 'ext' ? join(e.team, e.ref, XSL[e.xs ?? 'pending']) : e.kind === 'dec' ? decSub(dec, e.from) : '';
-  const state = e.kind === 'dec' ? (dec ? 'open' : 'decided') : e.kind === 'ext' && e.xs === 'delivered' ? 'reached' : '';
-  return { ...base, ...own, label: e.label || 'Untitled', sub, rag: e.rag ?? (dec ? 'amber' : 'green'), auto: false, gone: false, open: [], state };
+  const open = e.kind === 'dec' ? e.dec !== 'decided' : false;
+  const sub = e.kind === 'ext' ? join(e.team, e.ref, XSL[e.xs ?? 'pending']) : e.kind === 'dec' ? decSub(open, e.from) : '';
+  const state = e.kind === 'dec' ? (open ? 'open' : 'decided') : e.kind === 'ext' && e.xs === 'delivered' ? 'reached' : '';
+  return { ...base, ...own, label: e.label || 'Untitled', sub, rag: e.rag ?? (open ? 'amber' : 'green'), auto: false, gone: false, open: [], state };
 }
 
 /** The unit a zoom's columns are, and how many of them it shows at least. */
 const UNIT: Record<RmZoom, [string, number]> = { month: ['month', 6], quarter: ['quarter', 4], year: ['year', 2] };
 
-/** The roadmap as drawn on day T: its range is the one set, else the entries and today with a unit to spare each side,
- * within ten years of T. The overall RAG is the one set, else the worst of the entries in range. */
-export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number): RmShownAll {
-  const lanes = rm.lanes.map(l => ({ id: l.id, name: l.name, color: l.color, folded: !!l.folded, entries: [] as RmShown[] }));
+/** The roadmap as drawn on day T, viewed as `view` says: its range is the one set, else the entries and today with a
+ * unit to spare each side, within ten years of T. The overall RAG is the one set, else the worst of the entries in
+ * range. dec: whether you may see the Decision log (showEntry); drop leaves linked decisions out altogether while you
+ * may not (a saved report's copy). */
+export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { view?: RmView; dec: boolean; drop?: boolean }): RmShownAll {
+  const view = o.view ?? { zoom: 'month', range: null }, folded = new Set(view.folded);
+  const lanes = rm.lanes.map(l => ({ id: l.id, name: l.name, color: l.color, folded: folded.has(l.id), entries: [] as RmShown[] }));
   const at = new Map(lanes.map(l => [l.id, l]));
-  for (const e of rm.entries) { const l = at.get(e.lane); if (l) l.entries.push(showEntry(S, C, e, l.color)) }
-  const [u, min] = UNIT[rm.zoom], all = lanes.flatMap(l => l.entries);
+  for (const e of rm.entries) {
+    const l = at.get(e.lane);
+    if (l && !(o.drop && !o.dec && e.kind === 'dec' && e.links)) l.entries.push(showEntry(S, C, e, l.color, o.dec));
+  }
+  const [u, min] = UNIT[view.zoom], all = lanes.flatMap(l => l.entries);
   let lo: number, hi: number;
-  if (rm.range) { lo = dn(rm.range.from)!; hi = dn(rm.range.to)! + 1 } else {
+  if (view.range) { lo = dn(view.range.from)!; hi = dn(view.range.to)! + 1 } else {
     const ds = [T, ...all.flatMap(x => [x.a, x.b]).filter((d): d is number => d !== null)];
     lo = uStart(Math.max(T - 3653, Math.min(...ds)), u); hi = uNext(uStart(Math.min(T + 3653, Math.max(...ds)), u), u);
     let k = 0; for (let x = lo; x < hi; x = uNext(x, u)) k++;
     while (k++ < min) hi = uNext(hi, u);
   }
   const shown = all.filter(x => x.a !== null && x.a < hi && (x.b ?? x.a) >= lo);
-  return { lanes, rag: rm.rag ?? worst(shown.map(x => x.rag)), auto: !rm.rag, lo, hi, T, zoom: rm.zoom };
+  return { lanes, rag: rm.rag ?? worst(shown.map(x => x.rag)), auto: !rm.rag, lo, hi, T, zoom: view.zoom };
 }
 
 // ------------------------------------------------------------------ layout, in CSS pixels

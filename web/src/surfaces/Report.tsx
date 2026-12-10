@@ -121,7 +121,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const plain = useMemo(() => !ready ? null : b ? buildReport(b.S, S, { raid: raidOn, dec: decOn }, b.C, C) : buildReport(S, S, { raid: raidOn, dec: decOn }, C, C),
     [ready, b, S, C, raidOn, decOn]);
   const rmOn = useRmOn(), rm = rmOn && S.roadmap?.lanes.length ? S.roadmap : null;
-  const roadmap = useMemo(() => (withRm && rm ? showRoadmap(S, C, rm, C.T) : null), [withRm, rm, S, C]);
+  const roadmap = useMemo(() => (withRm && rm ? showRoadmap(S, C, rm, C.T, { view: S.rmView, dec: decOn, drop: true }) : null), [withRm, rm, S, C, decOn]);
   const data = useMemo(() => { const d = plain && withBurn && burn ? { ...plain, burn } : withBurn && burn === undefined ? null : plain; return d && roadmap ? { ...d, roadmap } : d }, [plain, withBurn, burn, roadmap]);
   const v = vs?.find(x => x.id === since), sinceMeta = v ? { vid: v.id, ts: v.ts, note: v.note } : null;
   // Members with "Members view only" (#429) build and print a report but don't save one.

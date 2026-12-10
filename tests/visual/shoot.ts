@@ -137,6 +137,8 @@ const STATES: State[] = [
   ed('roadmap-quarters', press('#rm-btn'), press('#rm-zoom [data-rm-z=quarter]')),
   ed('roadmap-entry', press('#rm-btn'), svgClick('#rm-in .rm-bar'), async p => { await p.waitForSelector('#rm-dlg') }),
   ed('roadmap-star', press('#rm-btn'), svgClick('#rm-in .rm-mk.k-dec'), async p => { await p.waitForSelector('#rm-dlg') }),
+  // A lane's menu, in a phone-width window as well (each state is shot at 1440 and 390 wide).
+  ed('roadmap-lane-menu', press('#rm-btn'), async p => { await p.click('#rm-in [data-rm-lm]'); await p.waitForSelector('[role=menu]'); await p.waitForTimeout(150) }),
   ed('roadmap-lanes', press('#rm-btn'), press('#rm-lanes-btn'), async p => { await p.waitForSelector('#rm-lanes') }),
   { name: 'rel-page', run: async p => { await press('#tab-rel')(p); await p.click('#relv .rr'); await p.waitForSelector('#relv .relp'); await p.waitForTimeout(100) } },
   // Import, History, Save version, Quick find and the shortcuts panel.

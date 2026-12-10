@@ -6,12 +6,12 @@ import { dn, mk, nid } from '../model/core';
 import { laneColor, MAX_ENTRIES, MAX_LANES, RM_KINDS } from '../model/roadmap';
 import { showEntry } from '../model/roadmapView';
 import type { Rag } from '../model/report';
-import type { Plan, RmEntry, RmKind, RmLane, RmZoom, Roadmap } from '../model/types';
+import type { Plan, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download, fileSafe } from './api';
 import { cell } from './cell';
 import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
 import { usePlanModOn } from './planModules';
-import { mutate, onThisPlan, setView, soft, store, toast } from './store';
+import { editView, mutate, onThisPlan, setView, soft, store, toast } from './store';
 
 /** Is the High-level roadmap on? */
 export const useRmOn = () => usePlanModOn('roadmap');
@@ -24,7 +24,8 @@ export function showRoadmap() {
   setView({ roadmap: true, decisions: false, raid: false, report: false, calendar: false, poker: false, retro: false, tool: null, pio: false, portfolio: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false });
 }
 
-const rm = (S: Plan): Roadmap => S.roadmap ??= { lanes: [], entries: [], range: null, zoom: 'month' };
+const rm = (S: Plan): Roadmap => S.roadmap ??= { lanes: [], entries: [] };
+const rmv = (S: Plan): RmView => S.rmView ??= { zoom: 'month', range: null };
 const entry = (S: Plan, id: string) => S.roadmap?.entries.find(e => e.id === id);
 const lane = (S: Plan, id: string) => S.roadmap?.lanes.find(l => l.id === id);
 const day = () => isoDay(store.get().plan.C.T);
@@ -41,7 +42,12 @@ export function addLane() {
 /** A lane's name as typed: one Undo step per visit (beginEdit on focus). */
 export const typeLane = (id: string, name: string) => soft(S => { const l = lane(S, id); if (l) l.name = name });
 export function setLane(id: string, f: (l: RmLane) => void) { mutate(S => { const l = lane(S, id); if (l) f(l) }) }
-export const foldLane = (id: string, on: boolean) => setLane(id, l => { if (on) l.folded = true; else delete l.folded });
+/** Folds or unfolds a lane: view state (rmView), so anyone may, and it makes no revision. */
+export const foldLane = (id: string, on: boolean) => editView(S => {
+  const v = rmv(S), f = (v.folded ?? []).filter(x => x !== id);
+  if (on) f.push(id);
+  if (f.length) v.folded = f; else delete v.folded;
+});
 /** Moves a lane to index `to` (Move up, Move down and the Lanes dialog's drag). */
 export function moveLane(id: string, to: number) {
   mutate(S => {
@@ -75,7 +81,6 @@ export function addEntry(kind: RmKind, laneId?: string) {
     if (r.entries.length >= MAX_ENTRIES) return false;
     if (!r.lanes.length) r.lanes.push({ id: nid(), name: 'New lane', color: laneColor(0) });
     const l = r.lanes.find(x => x.id === laneId) ?? r.lanes[0]!;
-    delete l.folded;
     const e: RmEntry = { id, lane: l.id, kind, label: kind === 'bar' ? 'New bar' : 'New ' + RM_KINDS[kind].toLowerCase(), start: d, end: kind === 'bar' ? plus(d, 27) : '' };
     if (kind === 'bar') e.color = l.color;
     if (kind === 'ext') e.xs = 'pending';
@@ -103,14 +108,16 @@ export function shiftEntry(id: string, da: number, db: number) {
 }
 /** Links the entry to plan ids (none: roadmap-only again), keeping what it shows now as its own dates and the linked
  * name as `was`, so it still says what it was if its items go. */
-export function linkEntry(id: string, ids: string[]) {
+export function linkEntry(id: string, ids: string[], decOn: boolean) {
+  // A decision links only while you may see the Decision log: the marker would show its title and state.
+  if (!decOn && ids.length && store.get().plan.S.roadmap?.entries.find(x => x.id === id)?.kind === 'dec') { toast('Turn on the Decision log to link a decision.'); return }
   mutate((S, C) => {
     const e = entry(S, id), l = e && lane(S, e.lane);
     if (!e || !l) return;
-    const was = showEntry(S, C, e, l.color);
+    const was = showEntry(S, C, e, l.color, decOn);
     if (ids.length) {
       e.links = [...new Set(ids)];
-      const now = showEntry(S, C, e, l.color);
+      const now = showEntry(S, C, e, l.color, decOn);
       if (now.a !== null) { e.start = isoDay(now.a); if (e.kind === 'bar') e.end = isoDay(now.b ?? now.a) }
       e.was = now.label;
       delete e.team; delete e.ref; delete e.xs; delete e.dec;
@@ -155,9 +162,9 @@ export function addToPlan(id: string) {
 }
 
 // ------------------------------------------------------------------ the whole roadmap
-export const setZoom = (z: RmZoom) => mutate(S => { rm(S).zoom = z });
-/** The visible range; null fits the entries. */
-export const setRange = (r: Roadmap['range']) => mutate(S => { rm(S).range = r });
+/** The scale and the visible range (null fits the entries) are view state, like folding. */
+export const setZoom = (z: RmZoom) => editView(S => { rmv(S).zoom = z });
+export const setRange = (r: RmView['range']) => editView(S => { rmv(S).range = r });
 /** The header's overall status; null follows the entries. */
 export const setRag = (r: Rag | null) => mutate(S => { const x = rm(S); if (r) x.rag = r; else delete x.rag });
 

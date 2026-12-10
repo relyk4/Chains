@@ -1088,7 +1088,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     for (let i = 0; i < 3; i++) {press('z', d.body, {ctrlKey: true}); await settle()}
     await saved();
     const p2 = (await mplan()).data;
-    ok(!p2.roadmap.entries.some(e => e.id === star.id) && p2.roadmap.entries.some(e => e.id === bar.id), 'Undo takes back the star step by step and keeps the bar')}
+    ok(!p2.roadmap.entries.some(e => e.id === star.id) && p2.roadmap.entries.some(e => e.id === bar.id), 'Undo takes back the star step by step and keeps the bar');
+    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=bar]`).click(); await settle();
+    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
+    const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
+    lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
+    ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a linked bar where the plan puts it');
+    $('#rpt-btn').click(); await settle();
+    $('#rpt-rm').click(); await settle();
+    ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
 
   // Risks & issues (#328): add an entry, link it, make it overdue, see the flag on the map and in the item's editor, filter, Quick find, Undo
   {ok($('#raid-btn'), 'without a sign-in Risks & issues is in the sidebar');

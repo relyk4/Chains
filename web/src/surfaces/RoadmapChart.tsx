@@ -17,9 +17,13 @@ const tone = (c: string) => ({ '--c': palCss(c) }) as CSSProperties;
 // A five-pointed star around (0, 10), radius 9 out and 4 in.
 const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 4 : 9.5, t = Math.PI / 5 * i - Math.PI / 2; return `${(r * Math.cos(t)).toFixed(2)},${(10 + r * Math.sin(t)).toFixed(2)}` }).join(' ');
 
+/** A marker's state as a glyph beside it (colour is never the only cue) and in words for the screen reader. */
+const GLYPH: Record<string, string> = { reached: 'check', decided: 'check', released: 'check', late: 'alert', risk: 'alert', open: 'clock', gone: 'unlink' };
+const STATE: Record<string, string> = { reached: 'reached', decided: 'decided', released: 'released', late: 'late', risk: 'at risk', open: 'open', active: 'in progress', gone: 'deleted' };
+
 function says(p: RmPlaced, moves: boolean) {
   const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' ? fr(e.a, e.b ?? e.a) : fd(e.a);
-  return `${RM_KINDS[e.kind]}: ${e.label}, ${when}${e.sub ? ', ' + e.sub : ''}, ${RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+  return `${RM_KINDS[e.kind]}: ${e.label}, ${when}${e.kind !== 'bar' && STATE[e.state] ? ', ' + STATE[e.state] : ''}${e.sub ? ', ' + e.sub : ''}, ${RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
 export function RoadmapChart({ v, pick, laneTools, edit = false }: {
@@ -48,7 +52,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   const move = (ev: PointerEvent<SVGElement>) => {
     if (!drag) return;
     const dd = Math.round((ev.clientX - drag.x0) / L.ppd);
-    if (Math.abs(ev.clientX - drag.x0) > 3) moved.current = true;
+    if (dd || Math.abs(ev.clientX - drag.x0) > 3) moved.current = true;
     if (dd !== drag.dd) setDrag({ ...drag, dd });
   };
   const up = () => {
@@ -76,8 +80,8 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     return <g key={e.id} className={'rm-bar' + (e.gone ? ' gone' : '') + (mov ? ' mov' : '') + (drag?.id === e.id ? ' drag' : '')} style={tone(e.color)}
       transform={`translate(${x},${p.y})`} onPointerDown={down(p, 'move')} {...common(p)}>
       <polygon className="rm-shape" points={`0,0 ${w - ah},0 ${w},${BAR / 2} ${w - ah},${BAR} 0,${BAR}`} />
-      <circle className={'rm-rag ' + e.rag} cx={11} cy={BAR / 2} r={4.5} />
-      <text className={inside ? 'rm-bl in' : 'rm-bl'} x={inside ? 21 : w + 6} y={BAR / 2}>{e.label}</text>
+      <circle className={'rm-rag ' + e.rag} cx={12} cy={BAR / 2} r={7} /><text className="rm-ragl" x={12} y={BAR / 2} aria-hidden="true">{e.rag[0]!.toUpperCase()}</text>
+      <text className={inside ? 'rm-bl in' : 'rm-bl'} x={inside ? 24 : w + 6} y={BAR / 2}>{e.label}</text>
       {mov ? <><rect className="rm-rz rm-act" x={-3} y={0} width={8} height={BAR} onPointerDown={down(p, 'a')} />
         <rect className="rm-rz rm-act" x={w - 5} y={0} width={8} height={BAR} onPointerDown={down(p, 'b')} /></> : null}
     </g>;
@@ -91,6 +95,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
         : k === 'ext' ? <rect className="rm-sym" x={-7} y={3} width={14} height={14} rx={2} />
           : k === 'rel' ? <polygon className="rm-sym" points="-9,3 9,3 0,17" />
             : <polygon className="rm-sym" points={STAR} />}
+      {GLYPH[e.state] ? <use className="rm-gly" href={'#i-' + GLYPH[e.state]} x={9} y={-2} width={11} height={11} /> : null}
       <text className="rm-ml" x={p.lx} y={31}>{e.label}</text>
       {e.sub ? <text className="rm-ms" x={p.lx} y={44}>{e.sub}</text> : null}
     </g>;

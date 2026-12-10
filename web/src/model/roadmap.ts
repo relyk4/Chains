@@ -5,7 +5,7 @@ import { PAL, palNow } from '../styles/palette';
 import { dn, okd, XSL } from './core';
 import { isoDay, today } from '../../../shared/dates';
 import type { Rag } from './report';
-import type { Plan, RmEntry, RmKind, RmLane, RmZoom, Roadmap } from './types';
+import type { Plan, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from './types';
 
 export const RM_KINDS: Record<RmKind, string> = { bar: 'Bar', rel: 'Release', ms: 'Milestone', ext: 'External dependency', dec: 'Decision' };
 export const RM_ZOOMS: Record<RmZoom, string> = { month: 'Months', quarter: 'Quarters', year: 'Years' };
@@ -47,7 +47,7 @@ function normEntry(o: Record<string, unknown>, sid: (x: unknown) => string, lane
 }
 
 /** The stored roadmap made whole; undefined when there is none. Ids kept to [\w-]{1,64} as sid renames them (links
- * follow the items' renames), entries only in lanes that exist (else the first), a range only when it's one. */
+ * follow the items' renames), entries only in lanes that exist (else the first). */
 export function normRoadmap(v: unknown, sid: (x: unknown) => string): Roadmap | undefined {
   if (!isObj(v)) return undefined;
   const seen = new Set<string>(), lanes: RmLane[] = [];
@@ -56,7 +56,6 @@ export function normRoadmap(v: unknown, sid: (x: unknown) => string): Roadmap | 
     const id = sid(l.id);
     if (seen.has(id)) continue; seen.add(id);
     const ln: RmLane = { id, name: txt(l.name, 200), color: hex(l.color, laneColor(lanes.length)) };
-    if (l.folded === true) ln.folded = true;
     lanes.push(ln);
     if (lanes.length === MAX_LANES) break;
   }
@@ -67,9 +66,23 @@ export function normRoadmap(v: unknown, sid: (x: unknown) => string): Roadmap | 
     ids.add(e.id); entries.push(e);
     if (entries.length === MAX_ENTRIES) break;
   }
-  const r = isObj(v.range) ? { from: okd(v.range.from), to: okd(v.range.to) } : null;
-  const out: Roadmap = { lanes, entries, range: r && r.from && r.to && r.from <= r.to ? r : null, zoom: Object.hasOwn(RM_ZOOMS, String(v.zoom)) ? v.zoom as RmZoom : 'month' };
+  const out: Roadmap = { lanes, entries };
   if (isRag(v.rag)) out.rag = v.rag;
+  return out;
+}
+
+/** The longest range the roadmap shows, in days (ten years): a longer one would draw a column per month for ages. */
+export const MAX_RANGE = 3653;
+/** Is from to to (YYYY-MM-DD) a range the roadmap may show? */
+export const okRange = (from: string, to: string) => { const a = dn(from), b = dn(to); return a !== null && b !== null && a <= b && b - a <= MAX_RANGE };
+
+/** The stored roadmap view made whole; undefined when there is none. A range longer than MAX_RANGE is dropped. */
+export function normRmView(v: unknown, sid: (x: unknown) => string): RmView | undefined {
+  if (!isObj(v)) return undefined;
+  const r = isObj(v.range) ? { from: okd(v.range.from), to: okd(v.range.to) } : null;
+  const out: RmView = { zoom: Object.hasOwn(RM_ZOOMS, String(v.zoom)) ? v.zoom as RmZoom : 'month', range: r && okRange(r.from, r.to) ? r : null };
+  const f = Array.isArray(v.folded) ? [...new Set(v.folded.filter(x => typeof x === 'string' && x).map(sid))].slice(0, MAX_LANES) : [];
+  if (f.length) out.folded = f;
   return out;
 }
 
@@ -84,7 +97,7 @@ export function sampleRoadmap(S: Plan): Roadmap {
   const link = (...ids: string[]) => { const l = ids.filter(Boolean); return l.length ? { links: l } : {} };
   const lanes: RmLane[] = [{ id: 'rl1', name: 'Customer onboarding', color: PAL[0]! }, { id: 'rl2', name: 'Data platform', color: PAL[1]! }, { id: 'rl3', name: 'Go-live readiness', color: PAL[5]! }];
   const e = (id: string, lane: string, kind: RmKind, o: Partial<RmEntry>): RmEntry => ({ id, lane, kind, label: '', start: '', end: '', ...o });
-  return { lanes, range: null, zoom: 'month', entries: [
+  return { lanes, entries: [
     e('re1', 'rl1', 'bar', { ...link(by('Connector framework'), by('Source connectors')), label: 'Connect source systems', color: PAL[0]! }),
     e('re2', 'rl1', 'bar', { label: 'Pilot customer workshops', start: d(14), end: d(45), color: PAL[7]!, rag: 'amber' }),
     e('re3', 'rl1', 'rel', link(rel('R1'))),

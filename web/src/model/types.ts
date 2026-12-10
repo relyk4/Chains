@@ -116,13 +116,15 @@ export interface Plan {
   score?: ScoreCfg;
   /** The High-level roadmap (#397): one per plan for now; absent: none drawn yet. */
   roadmap?: Roadmap;
+  /** How the roadmap is viewed (#397), a view field (VIEW_KEYS): its scale, range and folded lanes; absent: months, fit. */
+  rmView?: RmView;
 }
 
 /** What a roadmap entry is: a phase bar, or a release, milestone, external dependency or decision (★) marker. */
 export type RmKind = 'bar' | 'rel' | 'ms' | 'ext' | 'dec';
 export type RmZoom = 'month' | 'quarter' | 'year';
 /** A stakeholder category (#397): its own grouping, separate from objectives. color: a PAL hex. */
-export interface RmLane { id: string; name: string; color: string; folded?: true }
+export interface RmLane { id: string; name: string; color: string }
 /**
  * One roadmap bar or marker. links: the plan ids it follows (a bar: objectives and features; a marker: one milestone,
  * external, release or decision); absent: roadmap-only, stored here and nowhere else. label: the name, or for a linked
@@ -136,9 +138,12 @@ export interface RmEntry {
   links?: string[]; color?: string; rag?: Rag; was?: string;
   team?: string; ref?: string; xs?: string; dec?: 'open' | 'decided'; from?: string;
 }
-/** The plan's roadmap: lanes in order, entries, the visible range (null: fit the entries) and the time scale; rag: the
- * header's overall status set by hand (absent: the worst of the entries shown). */
-export interface Roadmap { lanes: RmLane[]; entries: RmEntry[]; range: { from: string; to: string } | null; zoom: RmZoom; rag?: Rag }
+/** The plan's roadmap: lanes in order and entries; rag: the header's overall status set by hand (absent: the worst of
+ * the entries shown). How it's viewed is RmView. */
+export interface Roadmap { lanes: RmLane[]; entries: RmEntry[]; rag?: Rag }
+/** The roadmap's view (#397): the time scale, the visible range (null: fit the entries, at most ten years) and the
+ * folded lanes' ids. Browsing it never makes a new revision. */
+export interface RmView { zoom: RmZoom; range: { from: string; to: string } | null; folded?: string[] }
 
 /** A saved filter (#387): a name and a query in the shared language (shared/search.ts). */
 export interface SFilter { id: string; name: string; q: string }
