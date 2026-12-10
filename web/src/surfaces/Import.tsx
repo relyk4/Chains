@@ -2,7 +2,7 @@
 // then checked by the user), the file's rows as the items they make with a box each to pick which to import
 // (ImportPick.tsx, #186), a summary, and Import into a new plan or this one. A plan file or full backup opens as new
 // plans, never into the open one. The model is in model/import.ts and model/importPick.ts.
-import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
 import { fromFile } from '../model/importTools';
@@ -17,6 +17,10 @@ import { DialogShell } from '../ui/Dialog';
 import { Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { ImportPick, type Res } from './ImportPick';
+
+/** The files Import reads, for the file picker's accept and the check of a dropped file (#514). */
+const IMPORT_EXT = ['.csv', '.tsv', '.txt', '.xlsx', '.json'];
+const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().endsWith(x));
 
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
@@ -188,9 +192,24 @@ function Loaded({ f }: { f: File_ }) {
 const Foot = ({ off, go }: { off: boolean; go?: () => Promise<void> }) =>
   <div className="btns"><button className="btn pri" id="impgo" disabled={off} onClick={go}>Import</button><button className="btn" id="impclose" onClick={close}>Cancel</button></div>;
 
+/** Where a file comes in: dropped on the zone, or chosen with Browse, which is the real file input (#impf) under a
+ *  button's look, so Tab, Space and Enter reach it. Shows the file's name once one is chosen. */
+function DropZone({ name, onFile }: { name: string; onFile: (f: File) => void }) {
+  const [over, setOver] = useState(false);
+  const has = (e: DragEvent) => [...e.dataTransfer.types].includes('Files');
+  return <div className={'dropz' + (over ? ' over' : '')} onDragEnter={e => { if (has(e)) { e.preventDefault(); setOver(true) } }}
+    onDragOver={e => { if (has(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
+    onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }}
+    onDrop={e => { e.preventDefault(); setOver(false); const fl = e.dataTransfer.files[0]; if (fl) onFile(fl) }}>
+    <Ico n="upload" c="dropz-i" />
+    <p className="dropz-t">{name ? <><b id="impfn">{name}</b><span className="muted">Drop another file or browse to change it</span></> : <><b>Drop a file here</b><span className="muted">CSV, Excel (.xlsx) or a plan file (.json), up to 20 MB</span></>}</p>
+    <label className="btn dropz-b"><input type="file" id="impf" className="vh" accept={IMPORT_EXT.join(',')} aria-label="Choose a CSV, Excel or plan file" onChange={e => { const fl = e.target.files?.[0]; if (fl) onFile(fl) }} /><Ico n="folder-open" />{name ? 'Choose another' : 'Browse files'}</label>
+  </div>;
+}
+
 function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   const [msg, setMsg] = useState(''), [f, setF] = useState<File_ | null>(null), [fn, setFn] = useState(0), px = useRef<HTMLTextAreaElement>(null);
-  const [typed, setTyped] = useState(false);
+  const [typed, setTyped] = useState(false), [name, setName] = useState('');
   useEffect(() => { setDirty(!!f || typed) }, [f, typed, setDirty]);
   const show = (rows: Rows, name: string) => {
     if (rows.length < 2) { setMsg('That file has no data rows.'); return }
@@ -212,7 +231,8 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>
     <p>Works with Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday and Shortcut exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
-    <div className="btns"><input type="file" id="impf" accept=".csv,.tsv,.txt,.xlsx,.json" aria-label="Choose a CSV, Excel or plan file" onChange={e => { const fl = e.target.files?.[0]; if (fl) void file(fl) }} /><span id="impmsg" className="muted" role="status">{msg}</span></div>
+    <DropZone name={name} onFile={fl => { if (!canImport(fl.name)) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return } setName(fl.name); void file(fl) }} />
+    <p id="impmsg" className="muted imp-msg" role="status">{msg}</p>
     <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
     {f ? <Loaded key={fn} f={f} /> : <><div id="impmap"></div><Foot off /></>}
   </>;

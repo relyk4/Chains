@@ -18,6 +18,7 @@ import { Pop } from '../ui/menus';
 import { Conn, MeHint, NameInput, ThemeSeg } from './shared';
 import { Tip } from '../ui/Tip';
 import { leaveSettings, useSettingsRoute } from '../state/route';
+import { usePage, type Page } from '../state/page';
 import { moduleOn, people } from '../state/team';
 import { NO_TEAM } from './People';
 import { CalendarButton } from './Calendar';
@@ -36,69 +37,47 @@ import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
 import { InboxBell } from './Inbox';
 
-/** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
-function CalendarEntry() {
-  const calOn = moduleOn(people.use(), 'calendar'), cal = useStore(s => s.v.calendar), setOn = useSettingsRoute() !== null, on = cal && !setOn;
-  return calOn ? <CalendarButton on={on} /> : null;
-}
-/** The open plan's Decision log (#330), under its releases, while the module is on. */
-function DecisionsEntry() {
-  const on = useDecOn(), cur = useStore(s => s.cur) !== null, decs = useStore(s => s.plan.S.decisions), n = live(decs).length, open = useStore(s => s.v.decisions), setOn = useSettingsRoute() !== null;
-  return on && cur ? <div className="rail-dec"><Tip tip="What was decided in this plan, by whom and why" side="right">
-    <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="dec-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showDecisions() }}>
-      <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n ? <Count n={n} label={n === 1 ? '1 decision' : `${n} decisions`} /> : null}</span></button></Tip></div> : null;
-}
-/** The open plan's Status report (#332), under Risks & issues, while the module is on. */
-function ReportEntry() {
-  const on = useRepOn(), cur = useStore(s => s.cur) !== null, open = useStore(s => s.v.report), setOn = useSettingsRoute() !== null;
-  return on && cur ? <div className="rail-dec"><Tip tip="A one-page report of this plan to save, print or send" side="right">
-    <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="rpt-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showReport() }}>
-      <Ico n="list-checks" /><span className="rln">Status report</span></button></Tip></div> : null;
-}
-/** The open plan's Risks & issues log (#328), under the Decision log, while the module is on; the count is its open entries. */
-function RaidEntry() {
-  const on = useRaidOn(), cur = useStore(s => s.cur) !== null, n = live(useStore(s => s.plan.S.raid)).filter(r => r.status === 'open').length, open = useStore(s => s.v.raid), setOn = useSettingsRoute() !== null;
-  return on && cur ? <div className="rail-dec"><Tip tip="This plan's risks, assumptions, issues and dependencies" side="right">
-    <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="raid-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showRaid() }}>
-      <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n ? <Count n={n} label={`${n} open`} /> : null}</span></button></Tip></div> : null;
-}
-/** The open plan's High-level roadmap (#397), under the Status report, while the module is on. */
-function RoadmapEntry() {
-  const on = useRmOn(), cur = useStore(s => s.cur) !== null, open = useStore(s => s.v.roadmap), setOn = useSettingsRoute() !== null;
-  return on && cur ? <div className="rail-dec"><Tip tip="A simple, time-based picture of this plan for stakeholders" side="right">
-    <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="rm-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showRoadmap() }}>
-      <Ico n="gantt" /><span className="rln">High-level roadmap</span></button></Tip></div> : null;
-}
-/** The Scrum poker button, under the Calendar's: behind a sign-in only and while its module is on (#157). */
-function PokerEntry() {
-  const pkOn = moduleOn(people.use(), 'poker'), pk = useStore(s => s.v.poker), setOn = useSettingsRoute() !== null, on = pk && !setOn;
-  return pkOn ? <PokerButton on={on} /> : null;
-}
-/** The Retrospectives button, under Scrum poker's: behind a sign-in only and while its module is on (#329). */
-function RetroEntry() {
-  const rtOn = moduleOn(people.use(), 'retros'), rt = useStore(s => s.v.retro), setOn = useSettingsRoute() !== null;
-  return rtOn ? <RetroButton on={rt && !setOn} /> : null;
-}
-/** The Standup button, under Retrospectives': behind a sign-in only and while its module is on (#386). */
-function StandupEntry() {
-  const on = moduleOn(people.use(), 'standup'), shown = useStore(s => s.v.tool === 'standup'), setOn = useSettingsRoute() !== null;
-  return on ? <StandupButton on={shown && !setOn} /> : null;
-}
-/** The Health check button, under Standup's: behind a sign-in only and while its module is on (#405). */
-function HealthEntry() {
-  const on = moduleOn(people.use(), 'health'), shown = useStore(s => s.v.tool === 'health'), setOn = useSettingsRoute() !== null;
-  return on ? <HealthButton on={shown && !setOn} /> : null;
-}
-/** The Ideas button, under Health check's: behind a sign-in only and while its module is on (#390). */
-function IdeasEntry() {
-  const on = moduleOn(people.use(), 'ideas'), shown = useStore(s => s.v.tool === 'ideas'), setOn = useSettingsRoute() !== null;
-  return on ? <IdeasButton on={shown && !setOn} /> : null;
+/** A page of the open plan (Decision log, Risks & issues, Status report, High-level roadmap), under its releases. */
+function PageRow({ id, on, tip, icon, name, trail, go }: { id: string; on: boolean; tip: string; icon: string; name: string; trail?: ReactNode; go: () => void }) {
+  return <Tip tip={tip} side="right"><button className={'rli rail-cal' + (on ? ' on' : '')} id={id} aria-current={on ? 'page' : undefined} onClick={() => { if (leaveSettings()) go() }}>
+    <Ico n={icon} /><span className="rln">{name}</span><span className="rlt">{trail}</span></button></Tip>;
 }
 
-/** The Dashboard button, under Ideas: behind a sign-in only (#410). */
-function DashboardEntry() {
-  const on = people.use() !== null, shown = useStore(s => s.v.tool === 'dashboard'), setOn = useSettingsRoute() !== null;
-  return on ? <DashboardButton on={shown && !setOn} /> : null;
+/** The open plan's own pages, each while its module is on (#330, #328, #332, #397). */
+function PlanPages({ page }: { page: Page }) {
+  const decOn = useDecOn(), raidOn = useRaidOn(), repOn = useRepOn(), rmOn = useRmOn(), cur = useStore(s => s.cur) !== null;
+  const decs = useStore(s => s.plan.S.decisions), raid = useStore(s => s.plan.S.raid), nd = live(decs).length, nr = live(raid).filter(r => r.status === 'open').length;
+  if (!cur || !(decOn || raidOn || repOn || rmOn)) return null;
+  return <RailSec id="rail-pages" ls={K.pagesRail} summary={<span>This plan</span>}>
+    <div className="rail-grp" role="group" aria-label="This plan's pages">
+      {decOn ? <PageRow id="dec-btn" on={page === 'decisions'} tip="What was decided in this plan, by whom and why" icon="scale" name="Decision log" go={showDecisions}
+        trail={nd ? <Count n={nd} label={nd === 1 ? '1 decision' : `${nd} decisions`} /> : null} /> : null}
+      {raidOn ? <PageRow id="raid-btn" on={page === 'raid'} tip="This plan's risks, assumptions, issues and dependencies" icon="alert" name="Risks & issues" go={showRaid}
+        trail={nr ? <Count n={nr} label={`${nr} open`} /> : null} /> : null}
+      {repOn ? <PageRow id="rpt-btn" on={page === 'report'} tip="A one-page report of this plan to save, print or send" icon="list-checks" name="Status report" go={showReport} /> : null}
+      {rmOn ? <PageRow id="rm-btn" on={page === 'roadmap'} tip="A simple, time-based picture of this plan for stakeholders" icon="gantt" name="High-level roadmap" go={showRoadmap} /> : null}
+    </div>
+  </RailSec>;
+}
+
+/** Cross-plan and team tools, behind a sign-in and each while its module is on. The buttons leave Settings first. */
+function Team({ page }: { page: Page }) {
+  const p = people.use();
+  if (!p) return <div className="rail-grp"><PortfolioButton on={page === 'portfolio'} /></div>;
+  const on = (m: string) => moduleOn(p, m);
+  return <RailSec id="rail-team" ls={K.teamRail} summary={<span>Team</span>}>
+    <div className="rail-grp" role="group" aria-label="Team tools" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pk-btn, #rt-btn, #su-btn, #hc-btn, #id-btn, #db-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
+      <PortfolioButton on={page === 'portfolio'} />
+      {on('calendar') ? <CalendarButton on={page === 'calendar'} /> : null}
+      <ObjectivesButton on={page === 'pio'} />
+      {on('poker') ? <PokerButton on={page === 'poker'} /> : null}
+      {on('retros') ? <RetroButton on={page === 'retro'} /> : null}
+      {on('standup') ? <StandupButton on={page === 'standup'} /> : null}
+      {on('ideas') ? <IdeasButton on={page === 'ideas'} /> : null}
+      <DashboardButton on={page === 'dashboard'} />
+      {on('health') ? <HealthButton on={page === 'health'} /> : null}
+    </div>
+  </RailSec>;
 }
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
@@ -122,16 +101,16 @@ function NoTeam() {
   return me && me.team_id === null && me.role !== 'admin' ? <p className="pe rail-noteam" id="no-team"><Ico n="info" />{NO_TEAM}</p> : null;
 }
 
-function Plans() {
-  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), calOn = useStore(s => s.v.calendar || s.v.poker || s.v.retro || s.v.pio || s.v.tool !== null || s.v.portfolio);
-  const myTeam = people.use()?.me.team_id ?? null, setOn = useSettingsRoute() !== null;
+function Plans({ page }: { page: Page }) {
+  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur);
+  const myTeam = people.use()?.me.team_id ?? null;
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
   const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false }) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
-  const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && !calOn && !setOn} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
+  const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && page === 'plan'} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.id) } }}
     extra={showArch ? <button className="btn sm pa" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button> : null} />;
   return <>
@@ -146,9 +125,9 @@ function Plans() {
   </>;
 }
 
-function Releases() {
+function Releases({ page }: { page: Page }) {
   const { C } = useStore(s => s.plan), view = useStore(s => s.v.view), relPage = useStore(s => s.v.relPage);
-  const setOn = useSettingsRoute() !== null, on = (id: string | null) => !setOn && view === 'rel' && relPage === id;
+  const on = (id: string | null) => page === 'plan' && view === 'rel' && relPage === id;
   return <RailSec id="rail-rel" ls={K.relRail} summary={<><span>Releases</span><span id="rail-rel-n">{C.rel.length}</span></>}>
     <div className="rail-rel-l" id="rail-rel-l" aria-label="Releases in this plan" role="group">
       <RailButton on={on(null)} data-rp="" name="All releases" onClick={() => { if (leaveSettings()) openRel(null) }} />
@@ -170,6 +149,7 @@ function Account({ openSettings }: { openSettings: () => void }) {
     <MeHint id="me-h" />
     <p className="fh" id="thm-l">Theme</p>
     <ThemeSeg labelledBy="thm-l" theme={theme} onPick={setTheme} />
+    <DemoSwitch />
     <hr /><Conn id="conn" />
     <button className="btn sm acct-all" id="acct-set" onClick={() => { setOpen(false); openSettings() }}><Ico n="settings" />All settings</button>
     {local ? <button className="btn sm quiet acct-all" id="acct-pwd" onClick={() => { setOpen(false); setPwd(true) }}><Ico n="lock" />Change password</button> : null}
@@ -190,36 +170,26 @@ function DemoSwitch() {
   const demo = useStore(s => s.demo);
   if (!demo) return null;
   const opts = demo.people.map(p => ({ v: p.id, l: `${p.name} (${ROLE[p.role] ?? p.role}${p.team ? '' : ', no team'})` }));
-  return <label className="field rail-demo">Signed in as<Select id="demo-as" value={demo.id} options={opts} onChange={switchDemo} /></label>;
+  return <label className="field acct-demo">Signed in as<Select id="demo-as" value={demo.id} options={opts} onChange={switchDemo} /></label>;
 }
 
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
+  const page = usePage();
   return <nav className="rail" id="rail" aria-label="Plans, releases and tools">
     <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={async () => { if (!leaveSettings()) return; await newPlan(blank(), 'Untitled plan'); const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
     </div>
-    <Plans />
-    <Releases />
-    <DecisionsEntry />
-    <RaidEntry />
-    <ReportEntry />
-    <RoadmapEntry />
-    {/* Rail footer: you and this app, not the open plan (decision 34). Pinned to the bottom of the rail. */}
-    <NoTeam />
-    {/* The Calendar, Objectives, Scrum poker and Retrospectives buttons leave Settings, even when that is what Settings was opened from. */}
-    <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pf-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
-      <DemoSwitch />
-      <PortfolioButton />
-      <CalendarEntry />
-      <ObjectivesButton />
-      <PokerEntry />
-      <RetroEntry />
-      <StandupEntry />
-      <HealthEntry />
-      <IdeasEntry />
-      <DashboardEntry />
+    {/* One scroll area for every list and page; only you and Settings stay pinned at the foot (decision 34). */}
+    <div className="rail-sc">
+      <Plans page={page} />
+      <Releases page={page} />
+      <PlanPages page={page} />
+      <Team page={page} />
+      <NoTeam />
+    </div>
+    <div className="rail-ft">
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>

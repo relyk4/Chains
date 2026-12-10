@@ -302,13 +302,17 @@ The plan title (`.ttl`) is as wide as its text (`field-sizing:content`, up to
 half the bar), so *As of* sits right after the name.
 
 ### Toolbar `.toolbar`
-The one row of plan tools above the view (decision 16): view tabs, the map's
-Rows switch, Filter, View, Add, Undo, then zoom, Legend and Full screen pinned
-right (`.zm`). Above 600px it scrolls sideways rather than wrap. On phones it
-wraps onto two rows (decision 44): the chosen view tab keeps its name, every
-other control is icon-only (its words stay in a `.tbl` span for screen readers),
-and the `.tsep` separators drop out. A control that does nothing on the current
-view is hidden, not disabled (Filter and View on Releases).
+The plan tools above the view (decision 173, which replaces 16 and 44): one row, never scrolled sideways and never clipped. The view tabs
+(`.tabw`) take the room the tools leave; tabs that don't fit move, from the end, into a **More** menu
+(`#tab-more-btn`) after the tab list, and the chosen view always stays a tab. The tools (`.tools`) are pinned right
+in one order on every view: the map's Rows switch, Filter, View, map zoom (`#zm-grp`), then Add, Undo, Legend and
+Full screen (`.zm`), so Undo and the controls after it sit at the same place on every view. A tool that does nothing
+on the current view is off with a tooltip saying why (Filter on Releases, Metrics and the Grid, which has its own;
+View on the list views), not hidden; only the map's own controls (Rows, zoom) leave other views. A toolbar under
+1000px wide (a container query) shows the tools icon-only, their words kept in a `.tbl` span for screen readers and in
+each tooltip; on phones only the chosen view tab keeps its name, and the map's zoom moves into the View menu. The tab
+row always keeps the chosen tab and More; when that leaves the tools no room, they take a second row, still at the
+right.
 
 ### Context menu `#cm`
 `surfaces/ContextMenus.tsx` (decision 55): the `.menu` shell at the pointer (or
@@ -360,8 +364,9 @@ left edge (`.drh`, a Resize edge).
 App scope (decisions 40, 94): a page at `#settings` in place of the plan, so it
 can be linked to; Back, Escape or the header's back button (`#ap-x`) leave it,
 and `#settings/<section>` opens it at one section. The sidebar's gear goes to
-it and is marked as the page shown. One centered column (`.setp-col`,
-`--set-col`) of sections (`section.apsec[data-apsec]`), ruled off from each
+it and is marked as the page shown. One column of sections (`.setp-col`, up to `--set-wide`) centred together with the section
+index (`.setp-idx`, from 1200px), which marks the section in view and the last one at the foot of the page. On/off
+settings are switches (`.ck.tgl`) everywhere; a turned-off module's access picker is off too. The column holds sections (`section.apsec[data-apsec]`), ruled off from each
 other, each heading (`h3`) with its scope on the right (`.apsec-sc`: This
 browser, Everyone on this plan, This server). Inside a section, `.aprow` (from
 `<SetRow>` in `ui/controls.tsx`) is a short label column (`--set-lbl`) and its
@@ -515,7 +520,7 @@ tall. `defaultValue` makes it uncontrolled (integration cards read it back by
 `<Checkbox checked onChange>` on `@radix-ui/react-checkbox`: a `button` with
 `role="checkbox"` and `aria-checked`, drawn as the field checkbox (`--edge`
 border, `--solid` fill and `--on-solid` check when on). `role="switch"` with
-class `.tgl` makes the integration switch. `checked="indeterminate"` draws a
+class `.tgl` makes a switch, the one on/off control in Settings and integrations; off, its track and knob are `--mute` for 3:1 contrast. `checked="indeterminate"` draws a
 partly ticked group (`--dash` on the `--solid` fill, `aria-checked="mixed"`);
 a click on it ticks. Use it through `CheckRow` unless it stands alone.
 

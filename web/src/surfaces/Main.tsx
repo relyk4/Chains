@@ -4,7 +4,7 @@
 import { setWatch, watching } from '../state/inbox';
 import { kl } from '../state/platform';
 import { KEY, withKey } from '../state/shortcuts';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Gantt } from './Gantt';
 import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
@@ -155,10 +155,35 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 
 // ------------------------------------------------------------------ toolbar
 const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'storymap', 'Story map'], ['metrics', 'chart', 'Metrics']];
+const VNAME = Object.fromEntries(TABS.map(([v, , l]) => [v, l])) as Record<View, string>;
 const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
 const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
+/** The views that fit the tab row (and the row's least width, set on it): every tab is measured in a hidden copy of the row (`.tabs-m`), then the ones past
+ *  the room left (keeping the chosen view, in order) move into More. */
+function fitTabs(box: HTMLElement, view: View): View[] {
+  const m = box.querySelector<HTMLElement>('.tabs-m');
+  if (!m) return [];
+  const gap = parseFloat(getComputedStyle(m).columnGap) || 0, ws = [...m.children].map(c => (c as HTMLElement).offsetWidth + gap), more = ws.pop() ?? 0, bs = getComputedStyle(box), room = box.clientWidth - (parseFloat(bs.paddingLeft) || 0) - (parseFloat(bs.paddingRight) || 0);
+  const pad = box.offsetWidth - box.clientWidth + (parseFloat(bs.paddingLeft) || 0) + (parseFloat(bs.paddingRight) || 0), cur = ws[TABS.findIndex(t => t[0] === view)] ?? 0;
+  // The chosen tab and More never shrink away: the tab row keeps their width, and the tools take a row of their own
+  // instead (a phone's map toolbar, #514).
+  box.style.minWidth = `${Math.ceil(cur + more + pad)}px`;
+  if (ws.reduce((a, w) => a + w, 0) <= room) return [];
+  let used = more + cur;
+  const out: View[] = [];
+  TABS.forEach(([v], i) => { if (v === view) return; if (out.length === 0 && used + ws[i]! <= room) used += ws[i]!; else out.push(v) });
+  return out;
+}
+
 function Tabs({ view }: { view: View }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), [out, setOut] = useState<View[]>([]);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const fit = () => setOut(o => { const n = fitTabs(el, view); return n.join() === o.join() ? o : n });
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    return () => ro.disconnect();
+  }, [view]);
   // A click on the Grid tab hands focus to the grid; arrow keys keep it on the tabs.
   const go = (v: View, kb?: boolean) => { tl.reset = true; setView({ view: v, relPage: v === 'rel' ? null : store.get().v.relPage }); if (v === 'grid' && !kb) setTimeout(() => document.getElementById('gridv')?.focus({ preventScroll: true })) };
   // APG tabs, automatic activation: Left and Right, Home and End move to a tab and show its view.
@@ -166,8 +191,18 @@ function Tabs({ view }: { view: View }) {
     const ts = [...ref.current!.querySelectorAll<HTMLButtonElement>('[role=tab]')], i = ts.indexOf(e.target as HTMLButtonElement), k = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ts.length - 1 } as Record<string, number>)[e.key];
     if (i < 0 || k === undefined) return; e.preventDefault(); const t = ts[(k + ts.length) % ts.length]!; go(t.dataset.view as View, true); t.focus();
   };
-  return <div className="seg tabs" role="tablist" aria-label="View" ref={ref} onKeyDown={key}>
-    {TABS.map(([v, icon, l]) => <Tip key={v} tip={withKey(l, TAB_KEY[v])}><button role="tab" id={'tab-' + v} aria-controls={PANEL[v]} data-view={v} aria-selected={view === v} tabIndex={view === v ? 0 : -1} onClick={() => go(v)}><Ico n={icon} /><span className="tbl">{l}</span></button></Tip>)}
+  const shown = TABS.filter(t => !out.includes(t[0])), hid = TABS.filter(t => out.includes(t[0]));
+  return <div className="tabw" ref={box}>
+    <div className="seg tabs" role="tablist" aria-label="View" ref={ref} onKeyDown={key}>
+      {shown.map(([v, icon, l]) => <Tip key={v} tip={withKey(l, TAB_KEY[v])}><button role="tab" id={'tab-' + v} aria-controls={PANEL[v]} data-view={v} aria-selected={view === v} tabIndex={view === v ? 0 : -1} onClick={() => go(v)}><Ico n={icon} /><span className="tbl">{l}</span></button></Tip>)}
+    </div>
+    {hid.length ? <Menu id="tab-more" label="More views" trigger={<Tip tip="More views"><button className="btn quiet" id="tab-more-btn"><Ico n="more" /><span className="tbl">More</span><Ico n="chev-down" c="cv" /></button></Tip>}>
+      {hid.map(([v, icon, l]) => <Item key={v} data-view={v} onSelect={() => go(v)}><Ico n={icon} />{l}<kbd className="vkb">{KEY[TAB_KEY[v]]}</kbd></Item>)}
+    </Menu> : null}
+    <div className="seg tabs tabs-m" aria-hidden="true">
+      {TABS.map(([v, icon, l]) => <button key={v} type="button" tabIndex={-1} aria-selected={view === v}><Ico n={icon} /><span className="tbl">{l}</span></button>)}
+      <button type="button" className="btn quiet" tabIndex={-1}><Ico n="more" /><span className="tbl">More</span><Ico n="chev-down" c="cv" /></button>
+    </div>
   </div>;
 }
 
@@ -179,8 +214,9 @@ function Filter({ C }: { C: Computed }) {
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
   const rv = view === 'rel' || view === 'grid' || view === 'metrics';
+  const tip = view === 'grid' ? 'The Grid filters with its own Filter menu, under the toolbar' : rv ? `Filter doesn't apply to ${VNAME[view]}` : 'Show or hide tasks by status or owner';
   return <Pop id="flt" className="menu fl" label="Filter"
-    trigger={<Tip tip="Show or hide tasks by status or owner"><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={rv} disabled={rv}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
+    trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} disabled={rv}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
     {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
@@ -197,7 +233,7 @@ function Legend({ view }: { view: View }) {
   // Swatches use the classes the views draw with, so they can't drift. data-v lists the views an entry applies to.
   return <Pop id="lgd" className="lgd" labelledBy="lgd-h" data={{ 'data-view': view === 'map' || view === 'gantt' ? view : 'list' }} open={open} onOpenChange={setOpen}
     trigger={<IconButton icon="info" className="quiet" id="lgd-btn" aria-haspopup="dialog" label="Legend" tip="Legend: what each colour, shape and tag means" />}>
-        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{{ map: 'Dependency map', grid: 'Grid', gantt: 'Gantt', rel: 'Releases', board: 'Board', backlog: 'Backlog', metrics: 'Metrics', story: 'Story map' }[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
+        <div className="lgd-hd"><h2 id="lgd-h">Legend</h2><span id="lgd-on">{VNAME[view]}</span><IconButton icon="x" id="lgd-x" label="Close legend" tip="Close" onClick={() => setOpen(false)} /></div>
         {/* Static markup, no plan data, so React needn't build it node by node. */}
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- legend.html is static, no plan data (hard rule 6) */}
         <div className="lgd-bd" dangerouslySetInnerHTML={{ __html: legendHtml }} />
@@ -217,45 +253,53 @@ function Toolbar({ C }: { C: Computed }) {
   const rv = v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics' || v.view === 'story', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
+  // The tools keep one order on every view, pinned right: Rows (map), Filter, View, zoom (map), then Add, Undo, Legend
+  // and Full screen at fixed places from the right end. One that doesn't apply to a view is off and says why.
   return <div className="toolbar" role="toolbar" aria-label="Plan tools">
     <Tabs view={v.view} />
-    <span className="tsep" id="rows-sep" hidden={!map}></span>
-    <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
-    <span className="tsep" id="flt-sep" hidden={v.view === 'rel' || v.view === 'metrics'}></span>
-    <Filter C={C} />
-    <Menu id="vwl" label="View options" trigger={<Tip tip="View options: lines, tags, rows and what to show"><button className="btn quiet" id="vw-btn" hidden={rv} disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button></Tip>}>
-      <p className="fh" aria-hidden="true">Rows</p>
-      <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}><Ico n="unfold" />Expand all</Item>
-      <Item id="col" disabled={rv || pr} tip={prT} onSelect={collapseFeatures}><Ico n="fold" />Collapse features</Item>
-      <p className="fh" aria-hidden="true">Lines</p>
-      <Check id="crit" checked={v.critOn} disabled={rv} onSelect={() => setView({ critOn: !v.critOn })}>Critical path</Check>
-      <Check id="lines" checked={v.linesOn} disabled={!map} tip={withKey('Dependency lines', 'lines')} onSelect={() => setLines(!v.linesOn)}>Dependency lines<kbd className="vkb">L</kbd></Check>
-      <Check id="tags" checked={v.tagsOn} disabled={rv || !v.linesOn} tip={v.linesOn ? '' : 'Turn on Dependency lines to see link tags'} onSelect={() => setTags(!v.tagsOn)}>Link tags<kbd className="vkb">T</kbd></Check>
-      <Item id="unnudge" disabled={rv} onSelect={unnudge}><Ico n="reset" />Reset line positions</Item>
-      <Sep />
-      <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
-    </Menu>
-    {edit ? <><span className="tsep"></span>
-    <Menu id="add" label="Add to plan" trigger={<Tip tip="Add an objective, feature, task, milestone or release"><button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button></Tip>}>
-      <p className="fh" aria-hidden="true">Work</p>
-      <Item data-add="obj" onSelect={() => addItem('obj')}><KindMark k="obj" />Objective</Item>
-      <Item data-add="feat" disabled={!home('feat')} onSelect={() => addItem('feat', home('feat')!.id)}><KindMark k="feat" />Feature<span className="msub">{addSub('feat', 'an objective')}</span></Item>
-      <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}><KindMark k="task" />Task<span className="msub">{addSub('task', 'a feature')}</span><kbd className="vkb">{KEY.newTask}</kbd></Item>
-      <p className="fh" aria-hidden="true">Checkpoints</p>
-      <Item data-add="ms" onSelect={() => addItem('ms')}><KindMark k="ms" />Milestone</Item>
-      <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External dependency</Item>
-      <Item data-add="rel" onSelect={addRel}><KindMark k="rel" />Release</Item>
-    </Menu>
-    <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} /> </> : null}
-    <div className="zm">
-      <div className="seg" role="group" aria-label="Map zoom" hidden={!map}>
+    <div className="tools">
+      <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
+      <span className="tsep" id="rows-sep" hidden={!map}></span>
+      <Filter C={C} />
+      <Menu id="vwl" label="View options" trigger={<Tip tip={rv ? `View options don't apply to ${VNAME[v.view]}` : 'View options: lines, tags, rows and what to show'} wrap={rv}><button className="btn quiet" id="vw-btn" disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button></Tip>}>
+        <p className="fh" aria-hidden="true">Rows</p>
+        <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}><Ico n="unfold" />Expand all</Item>
+        <Item id="col" disabled={rv || pr} tip={prT} onSelect={collapseFeatures}><Ico n="fold" />Collapse features</Item>
+        <p className="fh" aria-hidden="true">Lines</p>
+        <Check id="crit" checked={v.critOn} disabled={rv} onSelect={() => setView({ critOn: !v.critOn })}>Critical path</Check>
+        <Check id="lines" checked={v.linesOn} disabled={!map} tip={withKey('Dependency lines', 'lines')} onSelect={() => setLines(!v.linesOn)}>Dependency lines<kbd className="vkb">L</kbd></Check>
+        <Check id="tags" checked={v.tagsOn} disabled={rv || !v.linesOn} tip={v.linesOn ? '' : 'Turn on Dependency lines to see link tags'} onSelect={() => setTags(!v.tagsOn)}>Link tags<kbd className="vkb">T</kbd></Check>
+        <Item id="unnudge" disabled={rv} onSelect={unnudge}><Ico n="reset" />Reset line positions</Item>
+        {/* On phones the map's zoom buttons give their toolbar room to these items (styles/responsive.css). */}
+        {map ? <><p className="fh vw-zm" aria-hidden="true">Zoom</p>
+          <Item id="vw-zm-in" className="vw-zm" disabled={v.mapZ >= ZMAX - 1e-3} onSelect={() => zoomBy(1)}><Ico n="zoom-in" />Zoom in</Item>
+          <Item id="vw-zm-out" className="vw-zm" disabled={v.mapZ <= ZMIN + 1e-3} onSelect={() => zoomBy(-1)}><Ico n="zoom-out" />Zoom out</Item>
+          <Item id="vw-zm-0" className="vw-zm" onSelect={() => zoomTo(1)}><Ico n="reset" />{`Reset zoom (${Math.round(v.mapZ * 100)}%)`}</Item></> : null}
+        <Sep />
+        <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
+      </Menu>
+      <div className="seg zmg" id="zm-grp" role="group" aria-label="Map zoom" hidden={!map}>
         <Tip tip={`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-out" aria-label="Zoom out" disabled={v.mapZ <= ZMIN + 1e-3} onClick={() => zoomBy(-1)}><Ico n="zoom-out" /></button></Tip>
         <Tip tip="Map zoom. Click to reset to 100%"><button id="zm-0" onClick={() => zoomTo(1)}>{Math.round(v.mapZ * 100) + '%'}</button></Tip>
         <Tip tip={`Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-in" aria-label="Zoom in" disabled={v.mapZ >= ZMAX - 1e-3} onClick={() => zoomBy(1)}><Ico n="zoom-in" /></button></Tip>
       </div>
-      <span className="tsep" hidden={!map}></span>
-      <Legend view={v.view} />
-      <FullScreen on={v.full} />
+      {edit ? <><span className="tsep"></span>
+      <Menu id="add" label="Add to plan" trigger={<Tip tip="Add an objective, feature, task, milestone or release"><button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button></Tip>}>
+        <p className="fh" aria-hidden="true">Work</p>
+        <Item data-add="obj" onSelect={() => addItem('obj')}><KindMark k="obj" />Objective</Item>
+        <Item data-add="feat" disabled={!home('feat')} onSelect={() => addItem('feat', home('feat')!.id)}><KindMark k="feat" />Feature<span className="msub">{addSub('feat', 'an objective')}</span></Item>
+        <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}><KindMark k="task" />Task<span className="msub">{addSub('task', 'a feature')}</span><kbd className="vkb">{KEY.newTask}</kbd></Item>
+        <p className="fh" aria-hidden="true">Checkpoints</p>
+        <Item data-add="ms" onSelect={() => addItem('ms')}><KindMark k="ms" />Milestone</Item>
+        <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External dependency</Item>
+        <Item data-add="rel" onSelect={addRel}><KindMark k="rel" />Release</Item>
+      </Menu>
+      <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} /></> : null}
+      <span className="tsep"></span>
+      <div className="zm">
+        <Legend view={v.view} />
+        <FullScreen on={v.full} />
+      </div>
     </div>
   </div>;
 }

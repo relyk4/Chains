@@ -208,7 +208,7 @@ those semantics.
   `DEMO_PEOPLE` gets null (401). `/api/health` adds `demo` (team, people, seed
   steps run); the page's `boot()` picks the person this browser chose last
   (`planner.demo`) or the first, sends their id on every request
-  (`setDemoId`), and shows *Signed in as* in the rail footer and a banner atop
+  (`setDemoId`), and shows *Signed in as* in the account menu at the rail's foot and a banner atop
   `Main`. `switchDemo()` changes the person from the next request on.
   - **Seeding, for later tickets:** `seedDemo()` runs at start-up (demo only)
     over `STEPS`, an ordered list of `{key, run(con)}`. Each step runs once
@@ -271,7 +271,7 @@ those semantics.
   entries overlapping the range. `POST /api/ooo {person_id, start, end,
   note, days, type}`, `PATCH`/`DELETE /api/ooo/{id}` with `rev`; an entry may not overlap
   another of the same person's. Each is a `KINDS.ooo` change in the team's
-  log. On the page, the rail's *Calendar* button (above your name, behind a
+  log. On the page, the rail's *Calendar* button (under *Team*, behind a
   sign-in) sets view state `calendar`, and `App` shows `Calendar` instead of
   `Main`; opening a plan or a release clears it. `state/ooo.ts` loads the
   month picked whenever `people` loads, so it is live the same way.
@@ -671,7 +671,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   and, when the filter's sets come out the same, the same `plan` object, so
   views memoized on the plan don't redraw. Undo keeps 80 snapshots; `soft()`
   recomputes 180 ms after the last keystroke.
-- **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`),
+- **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`: Plans, Releases, This plan's pages and Team in one scroll area over a footer of you and Settings; the screen shown and the one rail row marked both come from `usePage()` in `state/page.ts`),
   the main column (`Main.tsx`: app bar, summary, toolbar, the six views),
   the editor drawer (`Editor.tsx` choosing `ItemEditor`, `ReleaseEditor` or
   `PlanSettings`), History, Settings, Import, Quick find, the page keys
@@ -1194,7 +1194,7 @@ selectors) and rewrites every reference to it.
   column), `planner.gnotes` (Grid notes in full), `planner.stepw`, `planner.tlh`,
   `planner.drw` (drawer width) / `planner.hpw` (History width; dragged on
   `.drh`, applied as `--drw`/`--hpw`), `planner.theme`, `planner.edmore`,
-  `planner.plansrail` / `planner.relrail` (rail sections collapsed),
+  `planner.plansrail` / `planner.relrail` / `planner.pagesrail` / `planner.teamrail` (rail sections collapsed),
   `planner.edsec` (editor sections open), `planner.clickopens` (what a click
   opens), `planner.keys` (`'0'`: single-key shortcuts off), `planner.recent` (Quick find's recent picks and searches),
   `planner.namehint`, `planner.notex.<planId>` (sample note dismissed),

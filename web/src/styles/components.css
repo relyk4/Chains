@@ -9,6 +9,8 @@
 .btn.quiet{border-color:transparent;background:none;padding:0 var(--s3)}
 @media(hover:hover){.btn.quiet:hover{background:var(--hover)}}
 .btn.quiet:disabled{background:none}
+/* A main action that can't run yet looks like any off button, not a faded accent (#514). */
+.btn.pri:disabled{background:var(--bg);border-color:var(--hair);color:var(--ink)}
 .btn[aria-pressed=true]{background:var(--pick);color:var(--accent);border-color:var(--pick-line)}
 .btn.danger{color:var(--red)}
 @media(hover:hover){.btn.danger:hover{background:var(--red-soft);border-color:var(--red)}}

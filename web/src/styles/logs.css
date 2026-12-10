@@ -5,7 +5,6 @@
    state (Empty, placed by .log-empty). The Status report's list reuses .log-ul and .log-row.
    Colour: a row's left edge and its chips say the status (Decided done green, Superseded muted) or the RAID type
    (--raid-*); an overdue date is .chip.late.bad. The sidebar rows reuse the Calendar's (.rail-cal). */
-.rail-dec{display:flex;flex-direction:column;margin-top:var(--s2)}
 .log-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* The page is one screen tall, so the list and the panel each scroll on their own. */
 .log{height:100vh;height:100dvh;overflow:hidden}
