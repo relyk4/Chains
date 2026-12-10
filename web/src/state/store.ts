@@ -6,7 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm, sample } from '../model/core';
-import { withRoadmap } from '../model/roadmap';
+import { appSample } from '../model/appSample';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
@@ -522,7 +522,7 @@ export async function boot() {
   let plans: PlanMeta[] = [], listed = true;
   try { plans = await db.list(false) } catch (e) { listed = false; toast('Could not load the plan list: ' + (e as Error).message) }
   if (listed && !plans.length) {
-    try { await db.create('Sample plan', norm(withRoadmap(sample())) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
+    try { await db.create('Sample plan', norm(appSample()) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans });
   const last = LS.get(K.last);

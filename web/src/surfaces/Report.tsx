@@ -24,10 +24,10 @@ import { baseName } from './Baseline';
 import { Arm } from './edparts';
 import { LinkText, LinkTextArea } from './LinkText';
 import { freezeLinks } from '../model/textLinks';
-import { showRoadmap } from '../model/roadmapView';
+import { planRag, showRoadmap } from '../model/roadmapView';
 import { useRmOn } from '../state/roadmap';
 import { RoadmapChart } from './RoadmapChart';
-import { Empty, ErrorRetry, Meter, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, ErrorRetry, FieldGroup, Meter, SectionHead, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
 interface Version { id: number; ts: number; note: string }
@@ -92,7 +92,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
-  const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false), [withRm, setWithRm] = useState(false);
+  // The RAG starts from the plan (late or blocked work red, at risk amber) until the PM picks one.
+  const [picked, setRag] = useState<Rag | null>(null), suggested = useMemo(() => planRag(C), [C]), rag = picked ?? suggested;
+  const [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false), [withRm, setWithRm] = useState(false);
   // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
   const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) ?? null : null), [sl, day]);
   const burn = useBurn(withBurn ? sprint : null, day, 'sp');
@@ -142,8 +144,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
           {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => setPick(Number(x))} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
             : <span className="muted">{vs ? 'No saved versions yet: the report compares the plan with itself.' : 'Loading…'}</span>}
           <span className="hint">The report lists what changed since this version.</span></label>
-        <div className="field" id="rpt-rag-l">Overall status
-          <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
+        <FieldGroup label="Overall status" labelId="rpt-rag-l">
+          <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} />
+          <span className="hint" id="rpt-rag-hint">{rag === suggested ? 'Suggested from the plan: red for blocked or late work, amber for work at risk.' : `The plan suggests ${RAGS[suggested]}.`}</span></FieldGroup>
         {sprint && sprint.start <= day ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={setWithBurn}
           inner={<span>{`Sprint burndown: ${sprint.name}`}<span className="hint">The plan's tasks in the sprint, day by day.</span></span>} /> : null}
         {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={setWithRm}
@@ -240,7 +243,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
     {d.roadmap ? <Sec id="roadmap" title="High-level roadmap"><RoadmapChart v={d.roadmap} /></Sec> : null}
-    {d.burn ? <Sec id="burn" title={`Sprint burndown: ${d.burn.sprint}`}><BurnView b={d.burn} mode="down" /></Sec> : null}
+    {d.burn ? <Sec id="burn" title={`Sprint burndown: ${d.burn.sprint}`}><BurnView b={d.burn} mode="down" plan={d.title} /></Sec> : null}
     {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open} none="No open entries.">
       <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} note="Note" /></Sec> : null}
     {d.decisions ? S('dec', 'Decisions made', d.decisions, 'Decision', 'No decisions made since.') : null}

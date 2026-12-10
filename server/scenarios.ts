@@ -35,6 +35,8 @@ export function routeScenarios(method: string, rest: string[], r: PlanRow, b: Di
     data.title = name;
     // A draft never talks to a tracker: the link stays on the live plan and comes back on Apply.
     delete data.sync;
+    // Nor is it a sample: a sample's made-up history is for the plan made from New sample plan only.
+    delete data.sample;
     const sid = createPlan(con, name, data, user, me?.id ?? null);
     con.query("UPDATE plans SET scenario_of=?, scenario_rev=? WHERE id=?").run(r.id, r.rev, sid);
     return [planRow(planById(con, sid)!, true, me), 201];

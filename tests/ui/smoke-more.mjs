@@ -291,9 +291,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     typeTo($('#f-key'), 'UDM-1031'); await settle();
     $('#dr [data-act=close]').click(); await settle();
     await setPlan('#c-tl', 'key'); $('#dr [data-act=close]').click(); await settle();
-    ok(bar('1.1.2')?.textContent === 'UDM-1031' && bar('1.1.2').getAttribute('aria-label').includes(nm) && bar('1.1.1').textContent === '1.1.1', 'Task box shows: Ticket key only shows the key, or the ID when a task has none; the name stays in the tooltip');
+    // The sample's tasks carry story points (#517): a bar's text less its SP chip.
+    const txt = c => [...bar(c).childNodes].filter(n => !n.classList?.contains('bsp')).map(n => n.textContent).join('');
+    ok(txt('1.1.2') === 'UDM-1031' && bar('1.1.2').getAttribute('aria-label').includes(nm) && txt('1.1.1') === '1.1.1', 'Task box shows: Ticket key only shows the key, or the ID when a task has none; the name stays in the tooltip');
     for (let i = 0; i < 6; i++) $('#undo').click(); await settle();
-    ok(box(bar('1.1.2'))[1] === c0 - 28 && bar('1.1.2').textContent === '1.1.2' + nm && ws().every(x => x === c0), 'undo brings back bars that fill their step and show ID and name')}
+    ok(box(bar('1.1.2'))[1] === c0 - 28 && txt('1.1.2') === '1.1.2' + nm && ws().every(x => x === c0), 'undo brings back bars that fill their step and show ID and name')}
 
   // releases on the map (#45): a triangle per release with tasks in the pinned header, none in the step headers
   $('[data-view=rel]').click(); await settle();

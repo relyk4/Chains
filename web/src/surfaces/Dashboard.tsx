@@ -1,12 +1,12 @@
 // Team dashboards (#410, #486): a grid of chart widgets per team, the charts the page already draws (velocity,
 // a plan's sprint burndown, cumulative flow or progress; DashWidgets.tsx). The team's pins (server/dashboard.ts) are
-// its default; each person rearranges, resizes, adds, removes and configures widgets for themselves, kept in this
-// browser (state/dashboard.ts). The team's PM or an admin can make their layout the team's default. Behind a sign-in.
+// its default; each person rearranges, resizes, adds, removes and configures widgets for themselves, kept on the
+// server per person (state/dashboard.ts). The team's PM or an admin can make their layout the team's default. Behind a sign-in.
 import { arrayMove } from '@dnd-kit/sortable';
 import { useEffect, useState } from 'react';
 import { pl } from '../model/core';
 import { api } from '../state/api';
-import { fromPins, loadLayout, MAX_WIDGETS, saveLayout, type Kind, type Pin, type Widget, type Width } from '../state/dashboard';
+import { cachedLayout, fetchLayout, flushLayouts, fromPins, MAX_WIDGETS, reconcile, saveLayout, type Kind, type Pin, type Widget, type Width } from '../state/dashboard';
 import { useStore } from '../state/hooks';
 import { setView, store, toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
@@ -50,9 +50,16 @@ type Dlg = { add: true } | { set: string } | null;
 export function Dashboard() {
   const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null;
   const [b, setB] = useBoard(tid), me = p?.me.id ?? 0, key = `${me}.${tid ?? ''}`;
-  // This person's own layout, read again when the team changes; null while they use the team's.
+  // This person's own layout, null while they use the team's: this browser's copy first, then the server's.
   const [mine, setMine] = useState<{ key: string; w: Widget[] | null } | null>(null);
-  if (tid !== null && mine?.key !== key) setMine({ key, w: loadLayout(me, tid) });
+  if (tid !== null && mine?.key !== key) setMine({ key, w: cachedLayout(me, tid).w });
+  useEffect(() => {
+    if (tid === null || !me) return;
+    let live = true;
+    fetchLayout(tid).then(w => { if (live) setMine({ key: `${me}.${tid}`, w: reconcile(me, tid, w) }) },
+      (e: Error) => { if (live) toast('Couldn\'t load your dashboard layout, so this browser\'s copy shows: ' + e.message) });
+    return () => { live = false; flushLayouts() };
+  }, [me, tid]);
   const own = mine?.key === key ? mine.w : null, widgets = own ?? (b ? fromPins(b.pins) : null);
   const [dlg, setDlg] = useState<Dlg>(null);
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), calOn = moduleOn(p, 'calendar');
@@ -108,7 +115,7 @@ export function Dashboard() {
         : <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}
           overlay={id => { const w = widgets.find(x => x.id === id); return w ? <div className="drag-card"><Ico n={KIND[w.kind].icon} />{titleOf(w)}</div> : null }}>
-          <ul className="dash-grid" id="db-pins">{widgets.map((w, i) => <WidgetCard key={w.id} w={w} at={i} last={widgets.length - 1} move={to => change(l => arrayMove(l, i, to))} team={tid} planName={planName(w.plan)}
+          <ul className="dash-grid" id="db-pins">{widgets.map((w, i) => <WidgetCard key={w.id} w={w} at={i} same={widgets.some(x => x !== w && titleOf(x) === titleOf(w))} last={widgets.length - 1} move={to => change(l => arrayMove(l, i, to))} team={tid} planName={planName(w.plan)}
             size={x => edit(w.id, x)} settings={() => setDlg({ set: w.id })} remove={() => remove(w)} />)}</ul>
         </SortableList>}
     {dlg && 'add' in dlg ? <AddWidget off={off} onClose={() => setDlg(null)} onAdd={w => { change(l => [...l, w]); setDlg(null) }} /> : null}
@@ -119,15 +126,16 @@ export function Dashboard() {
 const SIZES: readonly [Width, string][] = [[1, 'Narrow: one column'], [2, 'Wide: two columns'], [3, 'Full width']];
 
 /** One widget: its header (grip, title, menu) and its chart. The grip and menu stay quiet until hover or focus. */
-function WidgetCard({ w, at, last, move, team, planName, size, settings, remove }: {
-  w: Widget; at: number; last: number; move: (to: number) => void; team: number; planName: string | null; size: (x: Partial<Widget>) => void; settings: () => void; remove: () => void;
+function WidgetCard({ w, at, same, last, move, team, planName, size, settings, remove }: {
+  w: Widget; at: number; same: boolean; last: number; move: (to: number) => void; team: number; planName: string | null; size: (x: Partial<Widget>) => void; settings: () => void; remove: () => void;
 }) {
   const title = titleOf(w), { setNode, style, dragging, handle } = useSortableItem(w.id, `Move ${title}`), h = `dw-${w.id}-h`;
   return <li ref={setNode} style={style} className={`dw w${w.w}${w.tall ? ' tall' : ''}${dragging ? ' drag-gap' : ''}`} data-kind={w.kind} data-id={w.id}>
-    <section className="dw-card" aria-labelledby={h}>
+    {/* Each widget is its own landmark: two of one title are told apart by their plan's name. */}
+    <section className="dw-card" aria-labelledby={same && w.plan && planName ? `${h} ${h}p` : h}>
       <header className="dw-hd">
         <h3 className="dw-h" id={h}>{title}</h3>
-        {w.plan && planName ? <span className="hint dw-plan">{planName}</span> : null}
+        {w.plan && planName ? <span className="hint dw-plan" id={`${h}p`}>{planName}</span> : null}
         <span className="grow"></span>
         <DragHandle {...handle} />
         <RowMenu id={`dw-${w.id}-menu`} className="dw-more" label={`${title} options`}>

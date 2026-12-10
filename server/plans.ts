@@ -98,6 +98,30 @@ export function logChange(con: Database, row: unknown[]): void {
   con.query(CHANGE_SQL).run(...(row as never[]));
 }
 
+/** Who the made-up history of a sample plan is by: never a real person, so nobody seems to have done it back then. */
+const SAMPLE_AUTHOR = "Sample data";
+const DATED = /^\d{4}-\d{2}-\d{2}$/;
+/** A day's moment for a made-up log row: midday UTC, which is that day from UTC-11 to UTC+11. */
+const noon = (day: string, h: number) => Date.parse(`${day}T${String(h).padStart(2, "0")}:00:00Z`) / 1000;
+
+/** The change log a sample plan (#517) would have had: each task's start and finish on its Started and Done dates, so
+ * the burndown, cumulative flow and sprint report read real history from the start. The plan is dated a week before
+ * the first of them. Only for a plan made with `sample: true` (the page's New sample plan). */
+function sampleLog(data: Dict): { t0: number; rows: [number, Dict, string, string][] } | null {
+  if (data.sample !== true || !Array.isArray(data.items)) return null;
+  const rows: [number, Dict, string, string][] = [];
+  for (const n of data.items as Dict[]) {
+    if (!isDict(n) || n.type !== "task") continue;
+    const start = typeof n.startedOn === "string" && DATED.test(n.startedOn) ? n.startedOn : null;
+    const done = n.status === "done" && typeof n.doneOn === "string" && DATED.test(n.doneOn) ? n.doneOn : null;
+    if (start && (n.status === "doing" || n.status === "done")) rows.push([noon(start, 12), n, "Not started", "In progress"]);
+    if (done) rows.push([noon(done, 14), n, start ? "In progress" : "Not started", "Done"]);
+  }
+  if (!rows.length) return null;
+  rows.sort((a, b) => a[0] - b[0]);
+  return { t0: Math.min(rows[0]![0] - 7 * 86400, now()), rows: rows.filter(r => r[0] < now()) };
+}
+
 export function createPlan(con: Database, name: string | null, dataIn: unknown, user: string, creator: number | null = null): string {
   const pid = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
   const ts = now();
@@ -107,9 +131,12 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
   const blob = dumps(data, { compact: true });
   con.query("INSERT INTO plans(id,name,created,updated,updated_by,rev,archived,data,creator_id) VALUES(?,?,?,?,?,1,0,?,?)")
     .run(pid, data.title as string, ts, ts, user, blob, creator);
+  // A sample plan's first version and log start back when its history does, so a sprint's report finds it.
+  const log = sampleLog(data), t0 = log?.t0 ?? ts;
   con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
-    .run(pid, 1, ts, user, "Created", 0, blob, ts);
-  logChange(con, [pid, 1, ts, user, "plan", "plan", data.title, "Plan created", "", data.title]);
+    .run(pid, 1, t0, log ? SAMPLE_AUTHOR : user, "Created", 0, blob, t0);
+  logChange(con, [pid, 1, t0, user, "plan", "plan", data.title, "Plan created", "", data.title]);
+  for (const [at, n, from, to] of log?.rows ?? []) logChange(con, [pid, 1, at, SAMPLE_AUTHOR, n.id, "task", clip(String(n.name ?? ""), 200), "Status", from, to]);
   return pid;
 }
 

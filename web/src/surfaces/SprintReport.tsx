@@ -45,7 +45,8 @@ export function SprintReportView({ sprint, later, today }: { sprint: Sprint; lat
     <SectionHead className="vel-hd" title="Sprint report" headingId="sprep-h">
       {edit && open ? <button className="btn sm" id="sprep-complete" onClick={() => setDone(true)}><Ico n="check" />Complete sprint…</button> : null}
     </SectionHead>
-    {!r ? <Skeleton label="Loading the sprint report" /> : <>
+    {!r ? <Skeleton label="Loading the sprint report" />
+      : !r.done.length && !r.notDone.length && !r.added.length && !r.removed.length ? <Empty id="sprep-none" icon="clock">{`No tasks in ${S.title} are in ${sprint.name}, so there is nothing to report.`}</Empty> : <>
       <p className="vel-sum" id="sprep-sum">{`${ended ? 'At its end' : 'So far'}: ${r.done.length} done (${sum(r.done)} SP), ${r.notDone.length} not done (${sum(r.notDone)} SP)`
         + (fresh?.B ? `; ${r.added.length} added after the start, ${r.removed.length} removed.` : '. No version is older than the sprint, so what was added or removed is unknown.')}</p>
       <Part id="done" title="Done" rows={r.done} none="Nothing done yet." />

@@ -116,6 +116,7 @@ function Cfd({ days, cfd }: { days: string[]; cfd: FlowCounts[] }) {
     return { k, d: `M${hi.map((v, i) => `${x(i)},${y(v)}`).join('L')}L${lo.map((v, i) => `${x(i)},${y(v)}`).reverse().join('L')}Z` };
   });
   const last = cfd[cfd.length - 1];
+  if (!cfd.some(c => BCOLS.some(k => c[k]))) return <Empty className="met-cfd-none" icon="clock">No tasks in this range while History was kept, so there is no flow to draw yet.</Empty>;
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg met-cfd-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img"
       aria-label={last ? `Tasks by status at the end of each day; on the last day ${BCOLS.map(k => `${last[k]} ${BCOL_NAME[k].toLowerCase()}`).join(', ')}` : 'No days in the range'}>
@@ -148,6 +149,7 @@ function Bars({ weeks }: { weeks: { week: string; n: number }[] }) {
   const [fig, w] = useChartWidth(W, LEFT * 8), { ticks, y } = scale(Math.max(0, ...weeks.map(x => x.n)));
   const band = (w - LEFT - RIGHT) / Math.max(1, weeks.length), bar = Math.max(2, Math.min(24, band - 6));
   const every = Math.max(1, Math.ceil(64 / band)), total = weeks.reduce((s, x) => s + x.n, 0);
+  if (!total) return <Empty id="met-tp-none" icon="clock">No task finished in the range while History was kept.</Empty>;
   return <figure className="vel-fig" ref={fig}>
     <p className="vel-sum" id="met-tp-sum">{`${total} ${total === 1 ? 'task' : 'tasks'} finished, about ${weeks.length ? Math.round(total / weeks.length * 10) / 10 : 0} a week`}</p>
     <svg className="vel-svg" id="met-tp-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label="Tasks finished per week">
