@@ -24,7 +24,7 @@ const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).
 const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 /** A column's accent: the three it starts with keep theirs; added ones take 4–6 by their id, so moving keeps it. */
 const DEFAULT_TONE: Record<string, number> = { well: 1, improve: 2, actions: 3 };
-const toneOf = (c: Board['columns'][number]) => c.tone ?? DEFAULT_TONE[c.id] ?? 4 + [...c.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3;
+export const toneOf = (c: { id: string; tone?: number | null }) => c.tone ?? DEFAULT_TONE[c.id] ?? 4 + [...c.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3;
 const TONES = [1, 2, 3, 4, 5, 6];
 /** A touch holds this long on a column's header before it drags the column. */
 const HOLD_MS = 300;

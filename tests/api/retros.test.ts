@@ -332,6 +332,53 @@ describe("RetrosTest", () => {
     expect(await call(MO, "DELETE", "/api/retros/legacyb1/columns/well")).toEqual([409, { error: "\"Old task\" is a task in Legacy; undo the task first" }]);
   });
 
+  test("the_list_previews_columns_and_a_board_clones_for_its_team", async () => {
+    const src = await as(SAM, "POST", "/api/retros", { name: "Cloned from", template: "mad-sad-glad" });
+    await as(SAM, "POST", `/api/retros/${src.id}/cards`, { col: "glad", text: "Shipped" });
+    const row = (await as(MO, "GET", "/api/retros")).boards.find((x: Json) => x.id === src.id);
+    expect(row.columns).toEqual([{ id: "mad", name: "Mad", tone: 2, cards: 0 }, { id: "sad", name: "Sad", tone: 5, cards: 0 },
+      { id: "glad", name: "Glad", tone: 1, cards: 1 }, { id: "actions", name: "Actions", tone: 3, cards: 0 }]);
+    expect([row.can_facilitate, (await as(SAM, "GET", "/api/retros")).boards.find((x: Json) => x.id === src.id).can_facilitate]).toEqual([false, true]);
+    // A clone takes the columns (colours and prompts too) and the team, not the cards; MO facilitates it.
+    const [code, c] = await call(MO, "POST", "/api/retros", { clone: src.id });
+    expect([code, c.name, c.team_id, c.cards, c.can_facilitate, c.sprint_id]).toEqual([201, "Cloned from (copy)", src.team_id, [], true, null]);
+    expect(c.columns).toEqual(src.columns);
+    expect((await as(MO, "POST", "/api/retros", { clone: src.id, name: "Again" })).name).toBe("Again");
+    expect(await call(MO, "POST", "/api/retros", { clone: "nope" })).toEqual([404, { error: "Retro not found" }]);
+    expect(await call(NIA, "POST", "/api/retros", { clone: src.id })).toEqual([404, { error: "Retro not found" }]);
+    // A default board's columns have no tone of their own: tone null, so the page keeps their default colours.
+    const plain = await as(MO, "POST", "/api/retros", { name: "Plain" });
+    expect((await as(MO, "GET", "/api/retros")).boards.find((x: Json) => x.id === plain.id).columns.map((k: Json) => k.tone)).toEqual([null, null, null]);
+    for (const [who, id] of [[SAM, src.id], [MO, c.id], [MO, plain.id]]) await as(who, "POST", `/api/retros/${id}/finish`);
+  });
+
+  test("two_teams_see_only_their_own_retros", async () => {
+    const [, pay] = await call(ADA, "POST", "/api/teams", { name: "Payments" });
+    const nia = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === NIA);
+    expect((await as(ADA, "PATCH", `/api/people/${nia.id}`, { team_id: pay.id, rev: nia.rev })).team_id).toBe(pay.id);
+    try {
+      const theirs = await as(NIA, "POST", "/api/retros", { name: "Payments retro" });
+      const ours = await as(MO, "POST", "/api/retros", { name: "Data retro" });
+      expect(theirs.team_id).toBe(pay.id);
+      const ids = async (who: string, q = "") => (await as(who, "GET", "/api/retros" + q)).boards.map((x: Json) => x.id);
+      expect(await ids(NIA)).toContain(theirs.id);
+      expect(await ids(NIA)).not.toContain(ours.id);
+      expect(await ids(MO)).not.toContain(theirs.id);
+      expect(await ids(ADA)).toEqual(expect.arrayContaining([theirs.id, ours.id]));
+      expect(await ids(ADA, `?team=${pay.id}`)).toEqual([theirs.id]);
+      expect(await call(MO, "POST", `/api/retros/${theirs.id}/join`)).toEqual([404, { error: "Retro not found" }]);
+      expect(await call(NIA, "GET", `/api/retros/${ours.id}`)).toEqual([404, { error: "Retro not found" }]);
+      expect(await call(MO, "POST", "/api/retros", { clone: theirs.id })).toEqual([404, { error: "Retro not found" }]);
+      expect(await call(MO, "POST", "/api/retros", { name: "X", team_id: pay.id })).toEqual([403, { error: "You can only start a retro for a team you can see" }]);
+      const admin = await as(ADA, "POST", "/api/retros", { name: "For Payments", team_id: pay.id });
+      expect(admin.team_id).toBe(pay.id);
+      for (const [who, id] of [[NIA, theirs.id], [MO, ours.id], [ADA, admin.id]]) await as(who, "POST", `/api/retros/${id}/finish`);
+    } finally {
+      const now = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === NIA);
+      await as(ADA, "PATCH", `/api/people/${nia.id}`, { team_id: null, rev: now.rev });
+    }
+  });
+
   test("retros_need_a_sign_in_and_404_when_off", async () => {
     const plain = tempDir(), off = tempDir();
     const a = await startServer(plain), b = await startServer(off, ["--demo-users"]);

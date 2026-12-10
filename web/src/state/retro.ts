@@ -25,7 +25,12 @@ export interface Board {
   hidden: boolean; revealed: boolean; ends_in: number | null; dots: number; dots_left: number; downs: number; downs_left: number; archived: number | null; here: number;
   people: { id: number; name: string; me: boolean }[]; cards: Card[]; carried: Carried[];
 }
-export interface Summary { id: string; name: string; team_id: number | null; team: string | null; sprint: string | null; created: number; finished: number | null; archived: number | null; cards: number; actions: number; here?: number }
+/** A column in the lobby's preview (#394): tone null keeps the column's default colour. */
+export interface ColSum { id: string; name: string; tone: number | null; cards: number }
+export interface Summary {
+  id: string; name: string; team_id: number | null; team: string | null; sprint: string | null; created: number; finished: number | null; archived: number | null;
+  cards: number; actions: number; columns: ColSum[]; can_facilitate: boolean; here?: number;
+}
 interface List { live: number; boards: Summary[]; finished: Summary[]; archived: Summary[] }
 
 export const retroList = cell<List | null>(null);
@@ -95,11 +100,16 @@ export async function openRetro(id: string) {
   } catch (e) { toast('Couldn\'t open that retro: ' + (e as Error).message); void poll() }
   later();
 }
-export async function newRetro(f: ({ name: string; team_id: number | null } | { sprint_id: number }) & { template?: string }) {
+export async function newRetro(f: ({ name: string; team_id: number | null } | { sprint_id: number }) & { template?: string } | { clone: string }) {
   const b = await api<Board>('POST', '/api/retros', f);
   put(b);
   history.replaceState(null, '', '#retro=' + b.id);
   later();
+}
+/** A new board with another's columns and colours, for the same team (#394); you land on it. */
+export async function cloneRetro(id: string) {
+  try { await newRetro({ clone: id }); toast('Board cloned. Copy the link to bring people in.') }
+  catch (e) { toast('Couldn\'t clone the retro: ' + (e as Error).message) }
 }
 export async function leaveRetro() {
   const cur = retroBoard.get(); if (!cur) return;
