@@ -141,7 +141,7 @@
  /* Scrum poker (#157): a card on the table and in the deck, and the story list's width beside the round. */
  --pk-card-w:44px;--pk-card-h:60px;--pk-list:280px;
  /* The lobby: its column, a live-session tile's least width, the hero's icon and heading. */
- --pk-lobby:var(--pg-w);--pk-tile:var(--pick-w);--pk-start:520px;--pk-opts-w:280px;--pk-avl-h:480px;--pk-tasks-h:360px;--pk-text-h:200px;--pk-stripe:6px;--pk-tile-h:var(--skel-h);--pk-chart-sm:.75;--pk-hero-t:24px;--pk-lobby-gap:var(--pg-gap);
+ --pk-lobby:var(--pg-w);--pk-tile:260px;--pk-start:520px;--pk-opts-w:280px;--pk-avl-h:480px;--pk-tasks-h:360px;--pk-text-h:200px;--pk-stripe:6px;--pk-tile-h:104px;--pk-chart-sm:.75;--pk-hero-t:24px;--pk-lobby-gap:var(--pg-gap);
  /* Parts (styles/parts.css): a module page's reading column and its gaps, a picker's least width in a toolbar or
     card head, a skeleton's height, a meter's thickness. */
  --pg-w:880px;--pg-gap:48px;--pick-w:260px;--skel-h:104px;--meter-h:4px;

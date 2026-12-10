@@ -80,7 +80,7 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
     void saveCheckIn(day, { yesterday: y, today: t, mood: Number(mood) || null, blockers }).then(ok => { setBusy(false); if (ok) toast('Check-in saved.') });
   };
   return <Card as="form" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
-    <SectionHead id="su-mine-h" title={entry ? 'Your check-in' : 'Check in'} />
+    <SectionHead headingId="su-mine-h" title={entry ? 'Your check-in' : 'Check in'} />
     <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
     <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
     <FieldGroup label="Blockers" hint={cur ? ` · # links items of ${cur.name}` : undefined}>

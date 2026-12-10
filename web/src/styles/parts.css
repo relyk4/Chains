@@ -43,17 +43,17 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
    and its words ink, since they need reading. */
 .empty-state{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute);text-align:center}
 .empty-state>.ico{flex:none}
-.empty-state.block{flex-direction:column;gap:var(--s3);padding:var(--s6) var(--s4)}
-.empty-state.block>:is(h2,h3,h4){margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold);text-wrap:balance}
-.empty-state.block>p{max-width:52ch;margin:0;text-wrap:pretty}
+.empty-block{flex-direction:column;gap:var(--s3);padding:var(--s6) var(--s4)}
+.empty-block>:is(h2,h3,h4){margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold);text-wrap:balance}
+.empty-block>p{max-width:52ch;margin:0;text-wrap:pretty}
 .empty-state.framed{border:1px dashed var(--line);border-radius:var(--r-3)}
 .empty-state.err>.ico{color:var(--late)}
 .empty-state.err>p{color:var(--ink)}
 
 /* Skeleton: a quiet pulse in the hover ground; still when motion is reduced. */
 .skel{border-radius:var(--r-2);background:var(--hover);animation:skel-pulse calc(var(--dur)*8) ease-in-out infinite alternate}
-.skel.block{min-height:var(--skel-h)}
-.skel.fill{flex:1;min-height:var(--skel-h)}
+.skel-block{min-height:var(--skel-h)}
+.skel-fill{flex:1;min-height:var(--skel-h)}
 @keyframes skel-pulse{to{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.skel{animation:none}}
 

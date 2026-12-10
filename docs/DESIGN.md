@@ -220,23 +220,23 @@ rather than writing the markup again.
 
 ### Parts (`ui/parts.tsx`, `styles/parts.css`, #505)
 The pieces every module page draws the same way. A module adds only what is its
-own; never hand-roll one of these again. Each passes `id`, `data-*` and `aria-*`
-through.
+own; never hand-roll one of these again. Each takes `id`, `className`, `data-*`
+and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger button).
 
 | Part | Renders | Use for |
 |---|---|---|
 | `ToolPage` / `PageHeader` (`surfaces/ToolPage.tsx`) | `main.main` + `.appbar` (rail toggle, `.pg-ttl` icon and title, `bar`, `.grow`, `end`, Search) + `.content` | A page that fills the main area in place of the plan. `narrow` centres the content in the `--pg-w` reading column (`.pg-narrow`), as the team tools do. `PageHeader` alone for a page that lays out its own body. |
 | `Toolbar` | `.tbar` | The controls over a list: segmented views, filters, sort, then the page's actions after a `.grow`. A `Select` in it keeps `--pick-w`. `label` makes it a named group. |
-| `SectionHead` | `.sec-hd` > `h3.sec-h` (+ `Count`) | A section's quiet heading (muted, small: it labels, it doesn't shout), its count badge, actions at the right. `level` keeps headings in order. |
+| `SectionHead` | `.sec-hd` > `h3.sec-h` (+ `Count`) | A section's quiet heading (muted, small: it labels, it doesn't shout), its count badge, actions at the right. `level` keeps headings in order. `id` is the row's; `headingId` the heading's, to label something by it. |
 | `Section` | `section.sec` | `SectionHead` over its content, the section labelled by its heading. |
 | `Card`, `CardHead`, `CardText`, `CardList` | `.card(.compact)`, `.card-hd`, `p.card-p`, `ul.cards` | A thing in a list: hairline box on `--bg`. The head is one line, the name `.card-t` (a `<button>` when it opens something) growing, chips and pickers at their size. `CardText` keeps line breaks and takes a quiet `label`. `compact` for boards and narrow columns. |
 | `Meta` | `.meta` | A small muted line: who and when, a count, a hint after an icon. |
-| `Empty` | `p.empty-state`, or `section.empty-state.block` | Nothing to show. Inline: one muted line with an icon. With a `title`: a centred heading, the reason, the way out (`action`); `framed` gives the dashed box that stands in for a list. |
-| `ErrorRetry` | `.empty-state.block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`) and *Try again*. |
-| `Skeleton` | `.skel` | While something loads: a quiet `--hover` pulse, still under reduced motion, announced by `label` (role `status`). `size="fill"` grows to its container. |
+| `Empty` | `p.empty-state`, or `div.empty-state.empty-block` | Nothing to show. Inline: one muted line with an icon. With a `title`: a centred heading, the reason, the way out (`action`); `framed` gives the dashed box that stands in for a list. Children sit in a `<p>`: inline content only. |
+| `ErrorRetry` | `.empty-state.empty-block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`; inline content) and *Try again* (`retryId`). |
+| `Skeleton` | `.skel.skel-block` / `.skel-fill` | While something loads: a quiet `--hover` pulse, still under reduced motion. Role `status` with `label` as hidden text. `size="fill"` grows to its container. |
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
-| `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. |
-| `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). |
+| `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
+| `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger; `menuClass` on the pop-up. |
 
 Tokens: `--pg-w` and `--pg-gap` (the reading column and its gaps), `--pick-w` (a
 picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.
