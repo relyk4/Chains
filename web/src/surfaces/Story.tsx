@@ -1,73 +1,169 @@
-// The Story map view (#406, model/storymap.ts): user activities (features, under their objectives) across and releases
-// down; each cell holds that feature's tasks in that release. A card is dragged to another cell, or moved with
-// Shift and the arrow keys; either changes its feature and release in one plan edit (one Undo step). + adds a task in
-// a cell. A viewer reads it only (#375).
-import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
+// The Story map view (#406, #484, model/storymap.ts): user activities (features, under their objectives) across as the
+// backbone, each in its feature colour, and slices down, by release or by sprint, each a swimlane with its counts. A
+// cell holds that feature's tasks in that slice. A card is dragged by its grip (the shared layer, ui/dnd.tsx) to another
+// cell or place, or moved with Shift and the arrow keys; either is one plan edit (one Undo step). + Add adds a task in a
+// cell. The slices and compact cards are a view field (S.story). A viewer reads it only (#375).
+import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { newItem } from '../model/addAt';
-import { smMove, storyMap, type StoryMap } from '../model/storymap';
-import type { Computed, Item } from '../model/types';
+import { sprintNames } from '../model/board';
+import { days } from '../model/core';
+import { statuses, stOf } from '../model/statuses';
+import { normStory, smKey, smMove, smPlace, storyMap, type SmCol, type SmRow, type SmSlice, type StoryMap } from '../model/storymap';
+import type { Computed, Plan } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
-import { mutate, store, toast } from '../state/store';
-import { IconButton } from '../ui/controls';
+import { calNames } from '../state/planCal';
+import { editView, mutate, store, toast } from '../state/store';
+import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
+import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
+import { Pop } from '../ui/menus';
 import { openItem } from './QuickEdit';
+import { fcol } from './rowbits';
 
 export function Story() {
   const on = useStore(s => s.v.view) === 'story';
   return <div id="smv" className="smv" hidden={!on} role="tabpanel" aria-labelledby="tab-story">{on ? <Body /> : null}</div>;
 }
 
-/** Moves task id to the cell (feat, rel), says so and keeps focus on the card. */
-function move(id: string, feat: string, rel: string) {
-  const { S, C } = store.get().plan, t = C.map[id];
-  if (!t || (t.parent === feat && (C.relOf[id] ?? '') === rel)) return;
-  mutate(P => { const x = P.items.find(i => i.id === id); if (x) smMove(P, x, feat, rel) });
-  const f = C.map[feat], r = S.releases.find(x => x.id === rel);
-  toast(`${t.name || 'Untitled'} moved to ${f?.name || 'Untitled'}, ${r ? r.name || 'Untitled release' : 'no release'}`);
+const SLICES = [{ v: 'rel', label: 'Releases' }, { v: 'sprint', label: 'Sprints' }] as const;
+const sliceOf = (S: Plan): SmSlice => S.story?.slice ?? 'rel';
+/** The map as the page shows it now, for handlers. */
+function current() {
+  const { S, C } = store.get().plan, slice = sliceOf(S);
+  return { S, C, slice, M: storyMap(S, C, slice, slice === 'sprint' ? sprintNames(C, calNames.get()?.sprints ?? null) : []) };
+}
+const rowName = (M: StoryMap, row: string) => M.rows.find(r => r.id === row)?.name ?? '';
+
+/** Moves task id to the cell (feat, row), before or after task `at` when given; says so and keeps focus on the card. */
+function move(id: string, feat: string, row: string, at?: { id: string; after: boolean }) {
+  const { C, slice, M } = current(), t = C.map[id];
+  if (!t) return;
+  const same = t.parent === feat && M.cell(feat, row).some(x => x.id === id);
+  if (same && !at) return;
+  mutate(P => {
+    const x = P.items.find(i => i.id === id), a = at && P.items.find(i => i.id === at.id);
+    if (!x) return;
+    if (!same) smMove(P, x, feat, row, slice);
+    if (a) smPlace(P, x, a, at.after);
+  });
+  toast(same ? `${t.name || 'Untitled'} moved` : `${t.name || 'Untitled'} moved to ${C.map[feat]?.name || 'Untitled'}, ${rowName(M, row)}`);
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`#smv .sm-card[data-id="${id}"]`)?.focus());
 }
 
-function addTask(feat: string, rel: string) {
-  const it = newItem('task'), id = it.id;
-  mutate(P => { it.parent = feat; P.items.push(it); smMove(P, it, feat, rel) });
+function addTask(feat: string, row: string) {
+  const it = newItem('task'), id = it.id, slice = sliceOf(store.get().plan.S);
+  mutate(P => { it.parent = feat; P.items.push(it); smMove(P, it, feat, row, slice) });
   openItem(id, { full: true });
 }
 
-function Body() {
-  const { S, C } = usePlan(), edit = useCanEdit(), M = useMemo(() => storyMap(S, C), [S, C]), [over, setOver] = useState<string | null>(null);
-  if (!M.cols.length) return <p className="pk-none sm-none" id="sm-none"><Ico n="board" />No features yet. Add objectives and features on the map to lay out the story map.</p>;
-  const key = (e: KeyboardEvent, t: Item, ci: number, ri: number) => {
-    if (!edit || !e.shiftKey) return;
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    const c = M.cols[ci + d[0]!], r = M.rows[ri + d[1]!];
-    if (c && r) move(t.id, c.feat.id, r.id);
-  };
-  const drop = (e: DragEvent, feat: string, rel: string) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('application/x-chains-task'); if (id) move(id, feat, rel) };
-  return <div className="sm-scroll" role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}>
-    <div className="sm-row sm-objs" role="row"><span className="sm-rh" role="columnheader">Activities</span>
-      {M.groups.map(g => <span key={g.obj?.id ?? ''} className="sm-obj" role="columnheader" style={{ gridColumn: `span ${g.n}` }}>{g.obj ? g.obj.name || 'Untitled' : 'Other features'}</span>)}</div>
-    <div className="sm-row sm-feats" role="row"><span className="sm-rh" role="columnheader">Releases</span>
-      {M.cols.map(c => <button key={c.feat.id} className="sm-feat" role="columnheader" data-id={c.feat.id} onClick={() => openItem(c.feat.id, { full: true })}>{c.feat.name || 'Untitled'}</button>)}</div>
-    {M.rows.map((r, ri) => <div key={r.id} className="sm-row" role="row" data-rel={r.id}>
-      <span className="sm-rh" role="rowheader">{r.name}</span>
-      {M.cols.map((c, ci) => <Cell key={c.feat.id} M={M} C={C} feat={c.feat.id} rel={r.id} edit={edit} over={over === c.feat.id + '\n' + r.id}
-        onOver={() => setOver(c.feat.id + '\n' + r.id)} onDrop={e => drop(e, c.feat.id, r.id)} onKey={(e, t) => key(e, t, ci, ri)} />)}
-    </div>)}
-  </div>;
+/** Shift and an arrow moves a card to the next cell that way. */
+function cardKey(e: KeyboardEvent<HTMLButtonElement>) {
+  const d = e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey ? { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] : undefined;
+  const cell = e.currentTarget.closest<HTMLElement>('.sm-cell');
+  if (!d || !cell || !canMove()) return;
+  e.preventDefault();
+  const { M } = current(), ci = M.cols.findIndex(c => c.feat.id === cell.dataset.feat), ri = M.rows.findIndex(r => r.id === cell.dataset.rel);
+  const c = M.cols[ci + d[0]!], r = M.rows[ri + d[1]!];
+  if (c && r) move(e.currentTarget.dataset.id!, c.feat.id, r.id);
+}
+const canMove = () => !!document.querySelector('#smv .sm-scroll.edit');
+const cardClick = (e: MouseEvent<HTMLButtonElement>) => openItem(e.currentTarget.dataset.id!, { el: e.currentTarget });
+
+function setStory(p: { slice?: SmSlice | undefined; dense?: true | undefined }) {
+  editView(S => { const v = normStory({ ...S.story, ...p }); if (v) S.story = v; else delete S.story });
 }
 
-function Cell({ M, C, feat, rel, edit, over, onOver, onDrop, onKey }: { M: StoryMap; C: Computed; feat: string; rel: string; edit: boolean; over: boolean; onOver: () => void;
-  onDrop: (e: DragEvent) => void; onKey: (e: KeyboardEvent, t: Item) => void }) {
-  const ts = M.cell(feat, rel);
-  return <div className={'sm-cell' + (over ? ' over' : '')} role="cell" data-feat={feat} data-rel={rel}
-    onDragOver={edit ? e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over) onOver() } : undefined} onDrop={edit ? onDrop : undefined}>
-    {ts.map(t => <button key={t.id} className={'sm-card' + (C.done(t.id) ? ' done' : '')} data-id={t.id} draggable={edit}
-      aria-keyshortcuts={edit ? 'Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown' : undefined}
-      onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-chains-task', t.id); e.dataTransfer.setData('text/plain', t.name) }}
-      onKeyDown={e => onKey(e, t)} onClick={e => openItem(t.id, { el: e.currentTarget })}>
-      <span className="sm-lbl">{C.lbl[t.id]}</span>{t.name || 'Untitled'}</button>)}
-    {edit ? <IconButton icon="plus" className="sm quiet sm-add" label="Add a task here" onClick={() => addTask(feat, rel)} /> : null}
-  </div>;
+function Body() {
+  const { S, C } = usePlan(), edit = useCanEdit(), sel = useStore(s => s.v.sel), cal = calNames.use(), slice = sliceOf(S), dense = !!S.story?.dense;
+  const sprints = useMemo(() => slice === 'sprint' ? sprintNames(C, cal?.sprints ?? null) : [], [slice, C, cal]);
+  const M = useMemo(() => storyMap(S, C, slice, sprints), [S, C, slice, sprints]);
+  const groups = useMemo(() => Object.fromEntries(M.rows.flatMap(r => M.cols.map(c => [smKey(c.feat.id, r.id), M.cell(c.feat.id, r.id).map(t => t.id)]))), [M]);
+  if (!M.cols.length) return <p className="pk-none sm-none" id="sm-none"><Ico n="storymap" />No features yet. Add objectives and features on the map to lay out the story map.</p>;
+  const total = M.rows.reduce((a, r) => a + r.n, 0), done = M.rows.reduce((a, r) => a + r.done, 0);
+  const onMove = (id: string, to: string, i: number) => {
+    const [feat, row] = to.split('\n') as [string, string], list = groups[to]!.filter(x => x !== id), next = list[i], prev = list[i - 1];
+    move(id, feat, row, next ? { id: next, after: false } : prev ? { id: prev, after: true } : undefined);
+  };
+  const cellName = (k: string) => { const [f, r] = k.split('\n'); return `${C.map[f!]?.name || 'Untitled'}, ${rowName(M, r!)}` };
+  return <>
+    <div className="sm-bar">
+      <span className="sm-sum">{`${total} ${total === 1 ? 'task' : 'tasks'} · ${done} done · ${M.cols.length} ${M.cols.length === 1 ? 'feature' : 'features'}`}</span>
+      <Pop id="sm-opts" className="menu sm-optm" label="Story map options"
+        trigger={<IconButton icon="settings" className="quiet sm" data-act="sm-opts" label="Story map options" tip="Slices and density" />}>
+        <p className="fh" id="sm-slice-h">Slices</p>
+        <Segmented choices={SLICES} value={slice} attr="data-slice" aria-labelledby="sm-slice-h" onPick={v => setStory({ slice: v })} />
+        <p className="fn">Rows group the tasks by release or by sprint. Everyone who opens the plan sees it.</p>
+        <CheckRow cls="ckf sm-dense" checked={dense} onChange={on => setStory({ dense: on || undefined })} inner={<span>Compact cards</span>} />
+      </Pop>
+    </div>
+    <SortableGroups groups={groups} onMove={onMove} name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
+      overlay={id => <div className="drag-card"><Ico n="grip" />{C.map[id]?.name || 'Untitled'}</div>}>
+      <div className={'sm-scroll' + (dense ? ' dense' : '') + (edit ? ' edit' : '')} role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}>
+        <div className="sm-row sm-objs" role="row"><span className="sm-rh sm-corner" role="columnheader">Activities</span>
+          {M.groups.map(g => <span key={g.obj?.id ?? ''} className="sm-obj" role="columnheader" style={{ gridColumn: `span ${g.n}` }}>{g.obj ? g.obj.name || 'Untitled' : 'Other features'}</span>)}</div>
+        <div className="sm-row sm-feats" role="row"><span className="sm-rh sm-corner" role="columnheader">{slice === 'sprint' ? 'Sprints' : 'Releases'}</span>
+          {M.cols.map(c => <FeatHead key={c.feat.id} C={C} c={c} />)}</div>
+        {M.rows.map(r => <div key={r.id} className="sm-row" role="row" data-rel={r.id}>
+          <RowHead r={r} />
+          {M.cols.map(c => <Cell key={c.feat.id} C={C} S={S} c={c} row={r} edit={edit} dense={dense} sel={sel} />)}
+        </div>)}
+      </div>
+    </SortableGroups>
+  </>;
 }
+
+const fcVar = (fc: string | null): CSSProperties | undefined => fc ? { ['--fc' as string]: fc } : undefined;
+
+function FeatHead({ C, c }: { C: Computed; c: SmCol }) {
+  const f = c.feat, all = c.n > 0 && c.done === c.n;
+  return <button className={'sm-feat' + (all ? ' done' : '')} role="columnheader" data-id={f.id} style={fcVar(fcol(C, f))} onClick={e => openItem(f.id, { el: e.currentTarget })}>
+    <span className="sm-fname">{f.name || 'Untitled'}</span>
+    <span className="sm-fmeta">{all ? <Ico n="check" /> : null}{c.n ? `${c.done} of ${c.n} done` : 'No tasks'}</span>
+  </button>;
+}
+
+function RowHead({ r }: { r: SmRow }) {
+  return <span className="sm-rh" role="rowheader">
+    <span className="sm-rname">{r.name}<Count n={r.n} label={`${r.n} ${r.n === 1 ? 'task' : 'tasks'}`} /></span>
+    <span className="sm-rmeta">{`${r.done} of ${r.n} done${r.sp ? ` · ${r.spDone} of ${r.sp} SP` : ''}`}</span>
+    {r.n ? <span className="sm-prog" aria-hidden="true"><i style={{ inlineSize: `${Math.round(r.done / r.n * 100)}%` }}></i></span> : null}
+  </span>;
+}
+
+function Cell({ C, S, c, row, edit, dense, sel }: { C: Computed; S: Plan; c: SmCol; row: SmRow; edit: boolean; dense: boolean; sel: string | null }) {
+  const feat = c.feat.id, L = statuses(S);
+  return <SortableGroup id={smKey(feat, row.id)}>{(ids, dropRef, isOver) =>
+    <div ref={dropRef} className={'sm-cell' + (isOver ? ' over' : '') + (ids.length ? '' : ' empty')} role="cell" data-feat={feat} data-rel={row.id} style={fcVar(fcol(C, c.feat))}>
+      {ids.length ? <ul className="sm-list">{ids.map(id => {
+        const t = C.map[id];
+        if (!t) return null;
+        const f = C.df[id] ?? {}, st = stOf(L, t);
+        return <Card key={id} id={id} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} eff={C.eff[id] ?? t.status} st={st.name} cat={st.cat}
+          od={f.od} ls={f.ls} rk={f.rk} blocker={t.status === 'blocked' ? t.blocker || 'Blocked' : ''} fc={fcol(C, t)} edit={edit} dense={dense} on={sel === id} />;
+      })}</ul> : null}
+      {edit ? <button type="button" className="btn quiet sm sm-add" aria-label={`Add a task to ${c.feat.name || 'Untitled'}, ${row.name}`} onClick={() => addTask(feat, row.id)}><Ico n="plus" />Add</button> : null}
+    </div>}
+  </SortableGroup>;
+}
+
+interface CardP { id: string; lbl: string; name: string; owner: string; sp?: number; eff: string; st: string; cat: string; od?: number; ls?: number; rk?: number;
+  blocker: string; fc: string | null; edit: boolean; dense: boolean; on: boolean }
+const Card = memo(function Card({ id, lbl, name, owner, sp, eff, st, cat, od, ls, rk, blocker, fc, edit, dense, on }: CardP) {
+  const { setNode, style, dragging, handle } = useSortableItem(id, `Move ${name || 'Untitled'}`), late = od || ls;
+  return <li ref={setNode} style={{ ...style, ...fcVar(fc) }} className={'sm-item ' + cat + (late ? ' late' : '') + (on ? ' on' : '') + (dragging ? ' drag-gap' : '')}>
+    {edit ? <DragHandle {...handle} /> : null}
+    <button type="button" className="sm-card" data-id={id} aria-current={on || undefined} onClick={cardClick} onKeyDown={cardKey}
+      aria-keyshortcuts={edit ? 'Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown' : undefined}>
+      <span className="sm-top"><span className={'dot ' + eff} role="img" aria-label={st}></span><span className="sm-lbl">{lbl}</span>
+        {sp !== undefined ? <span className="chip sm-sp">{`${sp} SP`}</span> : null}</span>
+      <span className="sm-name">{name || 'Untitled'}</span>
+      {dense ? null : <span className="sm-meta">
+        <span className={'sm-own' + (owner ? '' : ' muted')}><Ico n="user" />{owner || 'No owner'}</span>
+        {od ? <i className="chip late" data-tip={`Overdue by ${days(od)}`}>{`Overdue ${od}d`}</i>
+          : ls ? <i className="chip late" data-tip={`Should have started ${days(ls)} ago`}>{`Late start ${ls}d`}</i>
+            : rk ? <i className="chip late rk" data-tip="At risk of missing its date">At risk</i> : null}
+        {blocker ? <span className="sm-held" role="img" aria-label={'Blocked: ' + blocker} data-tip={blocker}><Ico n="alert" /></span> : null}
+      </span>}
+    </button>
+  </li>;
+});

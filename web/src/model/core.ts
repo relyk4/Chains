@@ -9,6 +9,7 @@ import { xrefOf } from '../../../shared/xref';
 import { CF, normCustom, normFields } from './fields';
 import { MAX_SP } from '../../../shared/plan';
 import { normBoard } from './board';
+import { normStory } from './storymap';
 import { normScore } from './score';
 import { normLabels } from './labels';
 import { normRules } from './rules';
@@ -278,7 +279,7 @@ export function norm(s: any): Plan | null {
  const sy = s.sync && typeof s.sync === 'object' && /^[a-z]{1,32}$/.test(String(s.sync.int || '')) ? { int: String(s.sync.int), scope: String(s.sync.scope ?? '').slice(0, 2000) } : null;
  const gridViews = normViews(s.gridViews, sid), has = (id: string) => Object.hasOwn(ty, id), decisions = normDecisions(s.decisions, sid, has), raid = normRaid(s.raid, sid, has);
  // Custom values (#360) are keyed by field id, renamed as the field's own id is; values for fields gone are dropped.
- const board = normBoard(s.board), rules = normRules(s.rules, sid);
+ const board = normBoard(s.board), story = normStory(s.story), rules = normRules(s.rules, sid);
  // Custom statuses (#389): ids renamed as items' are; a task's st only when it names one of its category.
  const statuses = normStatuses(s.statuses, sid), SL = statuses ?? DEF_ST, filters = normFilters(s.filters, sid);
  for (const i of items) if (i.st !== undefined) { i.st = sid(i.st); tidySt(SL, i) }
@@ -292,7 +293,7 @@ export function norm(s: any): Plan | null {
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];
  const sync: Plan['sync'] = sy && sf.length ? { ...sy, fields: Object.fromEntries(sf) } : sy;
- return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(rules ? { rules } : {}), ...(statuses ? { statuses } : {}), ...(filters.length ? { filters } : {}), ...(score ? { score } : {}) };
+ return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(story ? { story } : {}), ...(rules ? { rules } : {}), ...(statuses ? { statuses } : {}), ...(filters.length ? { filters } : {}), ...(score ? { score } : {}) };
 }
 
 /** Sets an item's status and the dates it implies. A task's v is one of the plan's statuses (L, #389) or a category. */

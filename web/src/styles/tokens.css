@@ -98,7 +98,9 @@
  /* Team dashboards (#410): the least width of a pinned chart's card, and of the Pin a chart menu. */
  --dash-card:420px;--dash-pop:260px;
  /* The Story map (#406): the release label column and the least width of a feature column. */
- --sm-rh:140px;--sm-col:180px;
+ --sm-rh:160px;--sm-rh-sm:112px;--sm-col:200px;
+ /* Story map feature tints (#484): how much of the feature colour the backbone head and its cells take. */
+ --sm-head-tint:16%;--sm-cell-tint:5%;--sm-stripe:3px;
  --obj-bv:120px;--obj-st:112px;--obj-it:64px;--obj-in:48px;--obj-min:560px;
  /* Product discovery (#422): the least width of a board column. */
  --id-col:180px;
