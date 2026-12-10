@@ -8,7 +8,7 @@ import { Menu } from './menus';
 
 type Data = Partial<Record<`data-${string}` | `aria-${string}`, string>>;
 /** What every part passes through to its outer element. */
-type Pass = { id?: string; className?: string } & Data;
+type Pass = { id?: string; className?: string; role?: string } & Data;
 type Level = 2 | 3 | 4;
 const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ');
 

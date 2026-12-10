@@ -251,7 +251,6 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .kn-own .ico{flex:none;color:var(--mute)}
 .kn-held{display:inline-flex;color:var(--red)}
 .kn-held.wait{color:var(--mute)}
-.kn-empty{margin:var(--s3) 0}
 /* Narrow: the column heads scroll away above long lanes, so each cell after the first lane names its column. */
 @media(max-width:900px){.kn-lane+.kn-lane .kn-cell::before{content:attr(data-name);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-bold)}}
 /* Item comments (#376): the editor's thread and the Grid's count. */
@@ -272,7 +271,6 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 /* The Backlog (#377, #483): a collapsible section per upcoming sprint and Unplanned, a row per unfinished task,
    ranked. One frame per section with hairline rows; the grip and checkbox show on hover or focus. */
 .bkv{display:flex;flex-direction:column;gap:var(--s4)}
-.bk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s4)}
 .bk-add{display:flex;align-items:center;gap:var(--s2);flex:1 1 20em;max-width:36em}
 .bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
 .bk-n{margin-left:auto;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
@@ -320,11 +318,8 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-av{flex:none;display:inline-grid;place-items:center;width:calc(var(--s6) - var(--s1));height:calc(var(--s6) - var(--s1));letter-spacing:-.02em;border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1}
 .bk-av.none{background:none;border:1px dashed var(--mark);color:var(--mute)}
 .bk-av .ico{width:var(--s4);height:var(--s4)}
-.bk-empty{padding:var(--s3) var(--s4);color:var(--mute);font-size:var(--t-sm)}
+.bk-empty.empty-state{padding:var(--s3) var(--s4);font-size:var(--t-sm)}
 .bk-now{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
-.bk-none{display:flex;flex-direction:column;align-items:center;gap:var(--s2);padding:var(--s7) var(--s4);border:1px dashed var(--hair);border-radius:var(--r-3);text-align:center}
-.bk-none p{margin:0}
-.bk-none>.ico{width:var(--s6);height:var(--s6);color:var(--mute)}
 /* The row pickers' pop-ups. */
 .bk-q{--fh:var(--ctl-sm);width:100%;margin-bottom:var(--s2)}
 .bk-opts{display:flex;flex-direction:column;gap:1px;max-height:calc(var(--ctl-sm) * 8);overflow:auto}
@@ -361,8 +356,6 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .sm-rname{display:flex;align-items:center;gap:var(--s2);color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-bold);overflow-wrap:break-word}
 .sm-rname .cnt{margin-left:0}
 .sm-rmeta{font-variant-numeric:tabular-nums}
-.sm-prog{display:block;height:var(--s1);border-radius:var(--r-full);background:var(--line);overflow:hidden}
-.sm-prog>i{display:block;height:100%;background:var(--ok)}
 .sm-obj{background:var(--plan-head);color:var(--plan-head-ink);font-weight:var(--w-bold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-feat{display:flex;flex-direction:column;gap:var(--s1);border-top:0;border-left:0;background:color-mix(in oklab,var(--fc,var(--line)) var(--sm-head-tint),var(--raised));box-shadow:inset 0 var(--sm-stripe) 0 var(--fc,var(--line));padding-top:calc(var(--s2) + var(--sm-stripe));color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background var(--dur)}
 .sm-feat:hover{background:color-mix(in oklab,var(--fc,var(--line)) calc(var(--sm-head-tint) * 1.6),var(--raised))}
