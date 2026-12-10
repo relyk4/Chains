@@ -17,7 +17,7 @@ async function b64(f: File) {
   return btoa(s);
 }
 
-export function ItemFiles({ pid, id }: { pid: string; id: string }) {
+export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCount: (n: number) => void }) {
   const [l, setL] = useState<Listing | null>(null), [failed, setFailed] = useState(''), [busy, setBusy] = useState(false), pick = useRef<HTMLInputElement>(null);
   const can = useCanEdit(), base = `/api/plans/${encodeURIComponent(pid)}`, live = () => store.get().cur?.id === pid;
   const mounted = useRef(true);
@@ -27,12 +27,12 @@ export function ItemFiles({ pid, id }: { pid: string; id: string }) {
   useEffect(() => {
     let gone = false;
     void (async () => {
-      try { const r = await api<Listing>('GET', `${base}/items/${encodeURIComponent(id)}/files`); if (!gone && live()) { setL(r); setFailed('') } }
+      try { const r = await api<Listing>('GET', `${base}/items/${encodeURIComponent(id)}/files`); if (!gone && live()) { setL(r); setFailed(''); onCount(r.files.length) } }
       catch (e) { if (!gone && live()) setFailed((e as Error).message) }
     })();
     return () => { gone = true };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- live() reads the store; base and id are what the list is for
-  }, [base, id, n]);
+  }, [base, id, n, onCount]);
   const upload = async (fs: FileList | null) => {
     if (!fs?.length || !l) return;
     setBusy(true);

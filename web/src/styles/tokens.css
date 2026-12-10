@@ -27,6 +27,11 @@
  --ink:var(--slate-12);--mute:var(--slate-11);
  /* --mark: ink as a shape (glyph fills and outlines, the plain link line). */
  --mark:var(--slate-12);
+ /* --mark-quiet: --mark for the map's context marks (Upstream/Downstream/Needed chips, externals' squares, plain FS link
+    and release lines). The same in light; a step down in dark so selected, blocked and late work outshine them (#515).
+    --today-line: the today line, late's colour, toned down the same way in dark. */
+ --mark-quiet:light-dark(var(--slate-12),var(--slate-10));
+ --today-line:light-dark(var(--late),color-mix(in oklab,var(--late) 65%,var(--bg)));
  /* Row and column rules: a step stronger in dark, where step 6 and 7 all but vanish on the page (#158). */
  --line:light-dark(var(--slate-6),var(--slate-7));--hair:light-dark(var(--slate-7),var(--slate-8));
  --edge:var(--slate-10);--conc:var(--slate-7);
@@ -55,7 +60,7 @@
     style is set by theme at the foot of this file. */
  --rk-bg:light-dark(transparent,var(--late-soft));--rk-style:dashed;
  --doing:light-dark(color-mix(in oklab,var(--blue-11) 84%,var(--blue-12)),color-mix(in oklab,var(--blue-11) 80%,var(--slate-11)));--todo:light-dark(var(--slate-9),var(--slate-10));
- --FS:var(--mark);--SS:light-dark(color-mix(in srgb,var(--teal-11) 80%,var(--teal-12)),var(--teal-11));--FF:var(--violet-11);
+ --FS:var(--mark-quiet);--SS:light-dark(color-mix(in srgb,var(--teal-11) 80%,var(--teal-12)),var(--teal-11));--FF:var(--violet-11);
  --SF:var(--plum-11);
  /* Roles. --plan/--planb: timeline plan bars; --planb outlines the bar, so it is step 9 for 3:1 on the page (#158).
     --hover and --press: see Interaction states below. */
