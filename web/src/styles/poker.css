@@ -8,19 +8,17 @@
 .pk-h{margin:0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .pk-sp{flex:1}
 
-.pk-lobby{display:flex;flex-direction:column;gap:var(--pk-lobby-gap);width:100%;max-width:var(--pk-lobby);margin:0 auto;padding:var(--pk-lobby-gap) var(--s6)}
 .pk-hero{display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center}
 .pk-hero h1{margin:0;font-size:var(--pk-hero-t);font-weight:var(--w-bold);text-wrap:balance}
 .pk-hero p{max-width:52ch;margin:0;color:var(--mute);text-wrap:pretty}
 .pk-start{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3);width:100%;max-width:var(--pk-start);margin-top:var(--s4)}
+/* In a module page's reading column the hero lines up with the sections under it. */
+.pg-narrow>.pk-hero{align-items:flex-start;text-align:left}
+.pg-narrow>.pk-hero .pk-start{justify-content:flex-start}
 .pk-start input{flex:1 1 14em;min-width:0;min-height:var(--ctl)}
-.pk-sec{display:flex;flex-direction:column;gap:var(--s4)}
-.pk-lobby .pk-sec>.pk-h{text-align:center}
-.pk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--pk-tile),var(--pk-tile)));justify-content:center;gap:var(--s4);margin:0;padding:0;list-style:none}
-.pk-tile{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pk-tile),1fr));gap:var(--s4);margin:0;padding:0;list-style:none}
 .pk-tacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}
 .pk-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-medium)}
-.pk-sm{display:inline-flex;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-sm)}
 .pk-dot.off{background:var(--todo)}
 .pk-none{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin:0;padding:var(--s5) 0;color:var(--mute);text-align:center}
 .pk-none>.ico{flex:none}
@@ -177,13 +175,11 @@
  .pk-sess{width:var(--ctl);padding:0}
  .pk-round{gap:var(--s5);padding:var(--s4) var(--s4) var(--s6);overflow:visible}
  .pk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
- .content.pk-lobby{padding:var(--s7) var(--s4);gap:var(--s7)}
  .pk-grid{grid-template-columns:minmax(0,1fr)}
  .pk-btns,.pk-final>.btn{flex:1 1 100%}
  .pk-btns>.btn{flex:1}
  .pk-arow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1)}
  .pk-arow>.ico{display:none}
- .pk-arow .pk-sm{white-space:normal}
  .pk-inv span,.pk-deckpill{display:none}
  .pk-inv{width:var(--ctl);padding:0;justify-content:center}
  #pk-add-dlg .seg .ico{display:none}
@@ -198,8 +194,8 @@
 }
 
 /* ======================================================================= Retrospectives (#329, #359)
-   The lobby and bar reuse Scrum poker's (.pk-lobby, .pk-bar). The board: the timer, last sprint's open actions
-   (.rt-carried), then the columns (.rt-col), each with its accent (--rt-tone, by data-tone) as a stripe on top, a
+   The lobby is drawn with the shared parts; the board's bar reuses Scrum poker's (.pk-bar). The board: the timer, last
+   sprint's open actions (.rt-carried), then the columns (.rt-col), each with its accent (--rt-tone, by data-tone) as a stripe on top, a
    tinted ground and its cards' left edge. A group is its cards indented under the first. Hidden cards are dashed, like a
    card still thinking on the poker table. */
 .rt-body{display:flex;flex-direction:column;gap:var(--s5);padding:var(--s5) var(--s6)}
