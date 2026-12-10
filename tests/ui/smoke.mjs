@@ -551,6 +551,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await viewItem('#exp')}
   $('[data-view=map]').click(); await settle();
   // milestones and externals: pin to a later gate, reset to auto, undo
+  ok($('#grid .lr[data-id]').getAttribute('aria-roledescription') === 'item row' && $('#row-hint')?.textContent === 'Press Enter to open' && $$('#grid .b').every(b => b.getAttribute('role') === 'img'), 'map rows say they open with Enter, and bars are labelled images');
   {const x2 = () => $$('#grid .xk').find(e => e.getAttribute('aria-label').startsWith('X2')), bar221 = () => barOf('2.2.1').style.left, left0 = bar221();
     x2().click(); await settle();
     $('#dr [data-act=mvr]').click(); await settle();
