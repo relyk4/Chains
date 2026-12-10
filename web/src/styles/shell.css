@@ -46,6 +46,9 @@
 .rli:focus-visible{outline-offset:-2px}
 @media(hover:hover){.rli:hover{background:var(--railhi)}}
 .rli.on{background:var(--railon);box-shadow:var(--sel-bar)}
+/* The open plan while one of its own pages (Releases) is the page: marked, but quieter than the page itself (#535). */
+.rli.cur{color:var(--railstrong);font-weight:var(--w-medium)}
+.rli.cur .pdot{background:var(--railacc);opacity:1}
 .rln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rlt{font-size:var(--t-xs);color:var(--railmute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rail .cnt:not(.late){background:var(--brand);color:var(--railstrong)}

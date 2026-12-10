@@ -213,10 +213,12 @@ function Filter({ C }: { C: Computed }) {
   const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
-  const rv = view === 'rel' || view === 'grid' || view === 'metrics';
-  const tip = view === 'grid' ? 'The Grid filters with its own Filter menu, under the toolbar' : rv ? `Filter doesn't apply to ${VNAME[view]}` : 'Show or hide tasks by status or owner';
+  // The Grid has its own Filter menu (decision 101), so this one is left out there rather than shown off beside it
+  // (decision 173's one exception, #535); on Releases and Metrics it stays, off, saying why.
+  const own = view === 'grid', rv = view === 'rel' || view === 'metrics';
+  const tip = rv ? `Filter doesn't apply to ${VNAME[view]}` : 'Show or hide tasks by status or owner';
   return <Pop id="flt" className="menu fl" label="Filter"
-    trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} disabled={rv}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
+    trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={own} disabled={rv || own}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
     {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
