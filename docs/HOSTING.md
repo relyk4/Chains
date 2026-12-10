@@ -206,6 +206,47 @@ they sign in, and follows changes there. A name set in *People & teams* (or in
 `--users`) wins over it. [Show people by their name from Keycloak](KEYCLOAK.md#show-people-by-their-name-from-keycloak-optional)
  shows the oauth2-proxy settings for Keycloak.
 
+#### Signing in with GitLab
+
+People can sign in with their GitLab account without anything new in Chains:
+put oauth2-proxy in front of it with its GitLab provider instead of Keycloak.
+GitLab is an OpenID Connect provider on every tier, on GitLab.com and
+self-managed alike. Chains itself never talks to GitLab for sign-in and never
+holds a GitLab sign-in secret.
+
+1. In GitLab, add an application (your avatar > *Edit profile* > *Applications*,
+   or a group's or the admin area's *Applications*). Redirect URI
+   `https://chains.corp/oauth2/callback`; scopes `openid`, `profile` and
+   `email`, plus `read_api` if you restrict sign-in to a project. Keep it
+   *Confidential*.
+2. Follow [the Keycloak guide](KEYCLOAK.md) from step 2, but start
+   oauth2-proxy with the GitLab provider:
+
+   ```sh
+   oauth2-proxy \
+     --provider=gitlab \
+     --oidc-issuer-url=https://gitlab.corp \
+     --client-id=<application id> \
+     --scope="openid profile email" \
+     --gitlab-group=acme \
+     --redirect-url=https://chains.corp/oauth2/callback \
+     --upstream=http://127.0.0.1:8080/ \
+     --email-domain='*'
+   ```
+
+   `--oidc-issuer-url` is your GitLab's own address (`https://gitlab.com` for
+   GitLab.com). `--gitlab-group` lets in only members of that group. **On GitLab.com
+   it is required** (or a real `--email-domain=agency.mil` instead of `'*'`):
+   without it anyone with a GitLab.com account can sign in. Leave it out only
+   on a self-managed GitLab whose users are all people you trust with Chains. The client secret goes in the
+   environment as in Keycloak's step 3, and the TLS, cookie and sign-out options
+   as in its step 4. Chains keeps `--trust-user-header X-Forwarded-Email`.
+3. If you already run Keycloak, you can instead add GitLab to Keycloak as an
+   identity provider and leave the rest of the Keycloak setup unchanged.
+
+GitLab's guide: [GitLab as an OAuth 2.0 provider](https://docs.gitlab.com/integration/oauth_provider/);
+oauth2-proxy's: [GitLab provider](https://oauth2-proxy.github.io/oauth2-proxy/configuration/providers/gitlab).
+
 ### Built-in sign-in
 
 When there is no sign-in proxy, or Keycloak may be down, start the server with
@@ -474,6 +515,14 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   "blocks" issue links FS links, the milestone the release, the due date the
   due date. Sending sets open or closed, assignee, due date and adds "blocks"
   links.
+  - *Linking back from GitLab:* GitLab can't show Chains inside its pages (it has
+    no plugins for outside apps). Paste the item's Chains link into the issue
+    description instead. Don't use GitLab's *Custom issue tracker* integration
+    for this: it replaces the project's own issue links with an outside address
+    pattern and has no way to point an issue at a Chains item.
+  - *A CI job posting to Chains* is possible but not recommended yet: Chains'
+    API saves a whole plan at once (with `base_rev`), so a job would overwrite
+    edits made at the same time.
 - **GitLab webhook** (#541, optional): checking on a schedule stays the
   default. To have plans follow GitLab sooner, type a secret token under
   *Webhook* in the GitLab card and Save, then in GitLab open the project's

@@ -9,6 +9,9 @@ downloaded on the server itself.
 Want to see it working first? [deploy/keycloak-demo](../deploy/keycloak-demo/README.md)
 runs the whole thing on a laptop in a few minutes.
 
+Signing in with GitLab instead of Keycloak uses the same layout with oauth2-proxy's
+GitLab provider: see [Signing in with GitLab](HOSTING.md#signing-in-with-gitlab).
+
 ## How it fits together
 
 ```text
