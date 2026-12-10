@@ -15,9 +15,11 @@ import { InDialog } from './menus';
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
 
-export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
+export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, live = false, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
   open: boolean; onClose?: () => void; ovId?: string; top?: boolean; className?: string; id?: string;
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
+  /** Its edits save as they're made (mutate()), so Undo still works while it's open (Keys.tsx). */
+  live?: boolean;
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
 }) {
   const ov = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useBack();
@@ -43,7 +45,7 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
     <Dialog.Portal>
       <Dialog.Overlay className={top ? 'ov top' : 'ov'} id={ovId} ref={ov}>
         <Dialog.Content ref={box} className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
-          data-nudge={nudge ? nudge % 2 : undefined}
+          data-nudge={nudge ? nudge % 2 : undefined} data-live={live ? '' : undefined}
           onEscapeKeyDown={dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
           onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
           <InDialog value>{children}</InDialog>

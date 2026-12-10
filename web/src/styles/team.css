@@ -85,3 +85,5 @@
 .dw-ka{grid-column:2;color:var(--mute);font-size:var(--t-sm)}
 @media(max-width:1200px){.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.dash-grid{grid-template-columns:minmax(0,1fr)}.dw.w2,.dw.w3{grid-column:auto}}
+/* A short prose textarea in a dialog (New idea): not the tall monospace one .dlg gives pasted text. */
+.dlg textarea.su-ta{height:auto;font:inherit;background:var(--bg)}
