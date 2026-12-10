@@ -92,10 +92,30 @@ describe("GitTest", () => {
       const r = by["acme/shop#7"];
       expect([r.status_category, r.assignee, r.due, r.release, r.parent_key, r.blocks])
         .toEqual(["doing", "Lee Park", "2027-03-01", "M1", "acme&2", ["acme/shop#8"]]);
-      expect([r.labels, by["acme/shop#8"].labels]).toEqual([["Doing"], []]);
+      expect([r.labels, by["acme/shop#8"].labels]).toEqual([["Doing", "needs, review"], []]);
+      // Weight is story points (#538); none (an unestimated issue, or GitLab Free) is null.
+      expect([r.sp, by["acme/shop#8"].sp]).toEqual([3, null]);
       expect([by["acme&2"].type, by["acme&2"].title, by["acme/shop#8"].status_category]).toEqual(["Epic", "Discovery", "done"]);
       expect(git.reqs.every((q) => q.headers.get("private-token") === TOKEN)).toBe(true);
-      expect(st.owns).toEqual(["name", "status", "owner", "due", "labels"]);
+      expect(st.owns).toEqual(["name", "status", "owner", "due", "labels", "sp"]);
+    },
+
+    async test_gitlab_merge_requests_only_for_the_plans_own_keys() {
+      await setupGit("gitlab");
+      const pid = await planFor("gitlab", "acme/shop");
+      const url = (k: string) => `/api/plans/${pid}/sync/mrs?key=${encodeURIComponent(k)}`;
+      expect((await b.call("GET", url("acme/shop#7")))[0]).toBe(404); // not pulled yet
+      await b.call("POST", `/api/plans/${pid}/sync`);
+      const [code, j] = await b.call("GET", url("acme/shop#7"));
+      expect([code, j]).toEqual([200, { mrs: [
+        { ref: "acme/shop!11", title: "MR 11", state: "opened", url: `${git.url}/acme/shop/-/merge_requests/11`, merged_at: null },
+        { ref: "acme/shop!12", title: "MR 12", state: "merged", url: `${git.url}/acme/shop/-/merge_requests/12`, merged_at: "2027-03-04T10:00:00Z" },
+      ] }]);
+      for (const k of ["acme/other#7", "acme/shop#99", "acme&2"]) expect((await b.call("GET", url(k)))[0]).toBe(404);
+      const other = await planFor("gitlab", "acme/shop milestone:M1"); // its pull returns #7 only
+      expect((await b.call("POST", `/api/plans/${other}/sync`))[0]).toBe(200);
+      expect((await b.call("GET", `/api/plans/${other}/sync/mrs?key=acme/shop%238`))[0]).toBe(404);
+      expect(git.reqs.filter((r) => r.path.includes("issues/8/related") || r.path.includes("issues/8/closed_by"))).toEqual([]);
     },
 
     async test_gitlab_write_path() {

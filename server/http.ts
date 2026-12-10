@@ -266,7 +266,8 @@ export function makeHandler(files: StaticFiles) {
       if (out) {
         res = out.reply;
         if (out.cookie) setCookie = out.cookie;
-      } else if (parts[1] === "integrations" || (parts.length === 4 && parts[1] === "plans" && (parts[3] === "sync" || parts[3] === "push"))) {
+      } else if (parts[1] === "integrations" || (parts.length === 4 && parts[1] === "plans" && (parts[3] === "sync" || parts[3] === "push"))
+        || (parts.length === 5 && parts[1] === "plans" && parts[3] === "sync" && parts[4] === "mrs")) {
         // Integration calls wait on outside servers, so they run their own short transactions between calls.
         res = await routeInt(method, parts.slice(1), b, user ?? "", ip, req.headers.get("x-admin-token") ?? "", me, q);
       } else {

@@ -1,7 +1,8 @@
 // A plan's live sync (sync.js): a server pull turned into Jira-CSV rows, run through the import's matcher, then the
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
 import { stByName, stOf } from './statuses';
-import { hasPs, nid, okUrl, tkUrl } from './core';
+import { hasPs, nid, okSp, okUrl, tkUrl } from './core';
+import { normLabels } from './labels';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
 import { shortHash } from '../../../shared/hash';
 import { buildImport, IFIELDS, impApply, type FieldMap, type ImportSrc, type Matched } from './import';
@@ -14,6 +15,8 @@ export interface SyncRec {
   notes?: string;
   /** Mapped tracker fields (#360) by plan field name. */
   custom?: Record<string, CValue>;
+  /** Story points (#538), null when the issue has none. */
+  sp?: number | null;
 }
 /** A tracker field an admin mapped to a plan custom field (#360); write: Send changes may write it back. */
 export interface SyncField { name: string; type: CFieldType; write: boolean }
@@ -60,6 +63,12 @@ function syncFields(P: Plan, st: SyncState & { records: SyncRec[] }, say: string
 }
 /** A value's hash for it.synced; undefined for blank, which is stored as nothing. */
 const hv = (v: CValue | undefined) => v === undefined || v === '' ? undefined : shortHash(String(v));
+/** Labels and story points from the record itself, not the import's comma-joined column, so a GitLab label holding a comma
+ * stays one label (#538). A record with no SP (GitLab Free, an unestimated issue) leaves the task's own. */
+function owned(it: Item, r: SyncRec, own: Set<string>) {
+  if (own.has('labels')) { const ls = normLabels((r.labels ?? []).filter(l => !/^relyk-(milestone|external)$/i.test(l))); if (ls.length) it.labels = ls; else delete it.labels }
+  if (own.has('sp') && it.type === 'task' && okSp(r.sp)) it.sp = r.sp;
+}
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
  * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`. */
@@ -85,10 +94,9 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   for (const [e, it] of x.upd) { const r = rec(e); if (!r) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
     // Back in the backlog: a blank sprint clears it (#336).
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
-    if (own.has('labels')) { if (it.labels) e.labels = it.labels; else delete e.labels }
     follow(e, r) }
   for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
-  for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
+  for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r) owned(it, r, own); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
   const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
   if (desc.length) say.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
   if (kept.length) say.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);

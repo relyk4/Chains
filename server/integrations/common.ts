@@ -1,6 +1,7 @@
 // Pieces every provider shares: the admin's allow-list, normalized issue records, git paths and keys.
 import { D, get, isDict, or, str, strip, stripChars, truthy, W, WS, type Dict, type JsonVal } from "../compat";
 import { IntError, type IntCfg } from "./http";
+import { MAX_SP } from "../../shared/plan";
 
 export const INT_MAX = 2000;   // issues per pull, so one huge scope can't fill the database
 export const INT_PAGES = 40;   // pages per provider loop, whatever the replies say
@@ -32,6 +33,12 @@ export function needAllow(cfg: Dict, label: string): void {
 
 const DAY_RE = new RegExp(`^${D}{4}-${D}{2}-${D}{2}`, "u");
 
+/** Story points as plans keep them (#538): halves, 0 to MAX_SP; null when the tracker sent none (GitLab Free has no
+ * weight), which leaves the plan's own value alone. */
+export function spOf(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(MAX_SP, Math.round(v * 2) / 2) : null;
+}
+
 export function day(v: unknown): string {
   const s = typeof v === "string" ? v : "";
   return DAY_RE.test(s) ? Array.from(s).slice(0, 10).join("") : "";
@@ -46,12 +53,14 @@ export interface Rec {
   notes: string;
   /** Mapped Jira fields (#360) by plan field name: text, a number or a YYYY-MM-DD date; empty ones left out. */
   custom: Record<string, string | number>;
+  /** Story points (#538): Jira's story points field, GitLab's weight; null when the issue has none. */
+  sp: number | null;
 }
 
 /** A normalized issue: the one shape every provider returns and the page turns into import rows. */
 export function rec(kw: Partial<Record<keyof Rec, JsonVal>>): Rec {
   return { key: "", url: "", title: "", type: "", status: "", status_category: "todo", assignee: "", due: "", start: "",
-    done: "", parent_key: "", blocks: [], labels: [], release: "", sprint: "", notes: "", custom: {}, ...kw };
+    done: "", parent_key: "", blocks: [], labels: [], release: "", sprint: "", notes: "", custom: {}, sp: null, ...kw };
 }
 
 export type StepResult = [field: string, ok: boolean, error: string];

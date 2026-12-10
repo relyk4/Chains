@@ -33,7 +33,8 @@ import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
-import { addRow } from '../state/items';
+import { addRow, moveGate, moveSteps, moveTo, unpinSteps } from '../state/items';
+import { pinOf } from '../model/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
 import { compared } from '../state/baseline';
@@ -45,7 +46,7 @@ import { parseLabels } from '../model/labels';
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
 
-const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'labels', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'labels', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'sp', 'est', 'logged', 'left', 'labels', 'notes'], ms: ['name', 'owner', 'status', 'due', 'pi', 'sprint', 'deps', 'labels', 'notes'], ext: ['name', 'key', 'owner', 'status', 'due', 'doneOn', 'deps', 'labels', 'notes'] };
+const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'labels', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'labels', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'step', 'sp', 'est', 'logged', 'left', 'labels', 'notes'], ms: ['name', 'owner', 'status', 'step', 'due', 'pi', 'sprint', 'deps', 'labels', 'notes'], ext: ['name', 'key', 'owner', 'status', 'step', 'due', 'doneOn', 'deps', 'labels', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
 let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
@@ -87,9 +88,9 @@ function NameEdge({ w, W }: { w: number; W: number }) {
   const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setGnW(gnWidth(gnW()) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10), gnW()) };
   return <div data-tip="Drag to resize the Name column. Double-click to reset it" className="gnw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Name column width" aria-valuemin={GNMIN} aria-valuemax={gnMax(W)} aria-valuenow={w} onPointerDown={down} onKeyDown={key} onClick={e => e.stopPropagation()}></div>;
 }
-// A custom field (#360) is editable on every kind of item.
+// A custom field (#360) is editable on every kind of item. A followed item's step comes from its plan (#506).
 /** ro: the plan is view only for you (#375), so no cell is. */
-const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!(it && !(it.xref && FOLLOWED_KEYS.includes(k)) && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
+const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!(it && !(it.xref && (k === 'step' || FOLLOWED_KEYS.includes(k))) && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
 // Reads and writes an item's text fields by column id.
 const fld = (it: Item) => it as Item & Record<string, string>;
@@ -101,7 +102,7 @@ const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); ret
 const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
 const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
 /** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, L: readonly PStatus[], it: Item, k: string) => k === 'status' && it.type === 'task' ? stOf(L, it).id : k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'labels' ? (it.labels ?? []).join(', ') : k === 'check' ? checkTxt(it) : isTime(k) ? String(it[k] ?? '') : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
+const cellVal = (C: Computed, L: readonly PStatus[], it: Item, k: string) => k === 'status' && it.type === 'task' ? stOf(L, it).id : k === 'deps' ? depsText(C, it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'step' ? String(C.step[it.id] ?? '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'labels' ? (it.labels ?? []).join(', ') : k === 'check' ? checkTxt(it) : isTime(k) ? String(it[k] ?? '') : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item, L: readonly PStatus[]) {
   if (it.type === 'task') return stOf(L, it).name;
@@ -150,7 +151,12 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'pi': case 'sprint': return <>{it[k] || ''}</>;
     case 'labels': return <LabelChips ls={it.labels} />;
     case 'deps': return ['task', 'feat', 'ms', 'ext'].includes(it.type) ? <>{depsText(C, it)}</> : null;
-    case 'step': return <>{it.type === 'task' ? String(C.step[it.id]) : it.type === 'ms' || it.type === 'ext' ? 'after ' + C.step[it.id] : ''}</>;
+    case 'step': {
+      // A pinned step (#506) is marked, so the Grid shows which steps are fixed.
+      if (it.type !== 'task' && !C.isP(it.id)) return null;
+      const t = (it.type === 'task' ? '' : 'after ') + C.step[it.id];
+      return pinOf(C, it) ? <span className="gpin" data-tip="Pinned. Delete to go back to auto"><Ico n="lock" />{t}<span className="vh">, pinned</span></span> : <>{t}</>;
+    }
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
     case 'score': return <>{String(scoreOf(S, it) ?? '')}</>;
@@ -207,6 +213,16 @@ function parseDeps(C: Computed, it: Item, text: string) {
   }
   return { out, errs };
 }
+/** Whether id is one of several selected rows. */
+const manySel = (id: string) => { const m = store.get().v.msel; return m.length > 1 && m.includes(id) };
+/** A typed step (#506): blank unpins; with several rows selected, every selected one moves in one edit. */
+function setStep(id: string, v: string) {
+  const { plan: { C }, v: { msel } } = store.get(), t = v.trim();
+  if (t && !/^\d+$/.test(t)) { toast('Step is a whole number, or blank for auto.'); return false }
+  const ids = manySel(id) ? msel : [id];
+  if (!t) { if (ids.length > 1) unpinSteps(ids); else (C.isP(id) ? moveGate : moveTo)(id, C.minOf(id)); return true }
+  moveSteps(ids, Math.min(+t, C.N + 1)); return true;
+}
 /** Writes a typed cell value; false when it couldn't be used (a toast says why). */
 function setCell(id: string, k: string, v: string) {
   const C = store.get().plan.C, it = C.map[id]!;
@@ -216,6 +232,7 @@ function setCell(id: string, k: string, v: string) {
     mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
   }
   if (k === 'sp') return setSp(id, v);
+  if (k === 'step') return setStep(id, v);
   if (isTime(k)) return setHrs(id, k, v);
   if (k.startsWith(CF)) {
     const f = cfOfKey(store.get().plan.S, k); if (!f) return false;
@@ -253,7 +270,8 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
-    if (String(v) !== String(cellVal(C, statuses(S), it, k))) setCell(it.id, k, v);
+    // Several rows selected, a step typed is for all of them, even if this one already has it.
+    if (String(v) !== String(cellVal(C, statuses(S), it, k)) || k === 'step' && manySel(it.id)) setCell(it.id, k, v);
     done(mv);
   };
   useLayoutEffect(() => {
@@ -288,7 +306,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
-  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
+  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a

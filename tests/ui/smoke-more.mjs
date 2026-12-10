@@ -66,6 +66,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 SS', 'typing a key and link type in the grid links to it');
     await typeIn(cell('1.1.3', 'sprint'), ' Sprint 9 '); await saved();
     ok(cell('1.1.3', 'sprint').textContent === 'Sprint 9' && (await mplan()).data.items.some(i => i.sprint === 'Sprint 9'), 'a sprint typed in the Grid saves on the task, trimmed (#336)');
+    {const st = () => cell('1.1.3', 'step'), s0 = +st().textContent;
+      await typeIn(st(), String(s0 + 2)); await settle();
+      ok(st().textContent === `${s0 + 2}, pinned` && st().querySelector('.gpin'), 'a step typed in the Grid moves the task there, marked as pinned (#506)');
+      $('#undo').click(); await settle();
+      ok(st().textContent === String(s0) && !st().querySelector('.gpin'), 'one Undo puts the Grid step back')}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -639,7 +644,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       mo().open = false; mo().dispatchEvent(new w.Event('toggle')); await settle()}
     {const sec = k => $(`#dr details[data-sec=${k}]`);
       ok($('#f-name') && $('#f-status') && $('#f-owner') && $('#f-due') && !$('#f-name').closest('details') && !$('#f-status').closest('details') && !$('#f-due').closest('details'), 'a task\'s name, status, owner and dates sit above its sections');
-      ok(sec('det') && !sec('det').open && sec('det').contains($('#f-key')) && sec('det').contains($('#f-prio')) && sec('step').contains($('#dr [data-act=mvr]')) && sec('notes').contains($('#f-notes')), 'ticket key, priority, step buttons and notes sit in collapsed sections');
+      ok(sec('det') && !sec('det').open && sec('det').contains($('#f-key')) && sec('det').contains($('#f-prio')) && sec('step').contains($('#f-step')) && sec('notes').contains($('#f-notes')), 'ticket key, priority, step field and notes sit in collapsed sections');
       // Dates in the page's current month, so the calendar shows today beside them whatever day the test runs.
       {const due = () => $('#f-due'), cal = () => due().parentElement.querySelector('[aria-label^="Choose date"]');
         const p2 = n => String(n).padStart(2, '0');
