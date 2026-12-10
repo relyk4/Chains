@@ -68,7 +68,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(cell('1.1.3', 'sprint').textContent === 'Sprint 9' && (await mplan()).data.items.some(i => i.sprint === 'Sprint 9'), 'a sprint typed in the Grid saves on the task, trimmed (#336)');
     {const st = () => cell('1.1.3', 'step'), s0 = +st().textContent;
       await typeIn(st(), String(s0 + 2)); await settle();
-      ok(st().textContent === String(s0 + 2) && st().querySelector('.gpin'), 'a step typed in the Grid moves the task there, marked as pinned (#506)');
+      ok(st().textContent === `${s0 + 2}, pinned` && st().querySelector('.gpin'), 'a step typed in the Grid moves the task there, marked as pinned (#506)');
       $('#undo').click(); await settle();
       ok(st().textContent === String(s0) && !st().querySelector('.gpin'), 'one Undo puts the Grid step back')}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));

@@ -32,11 +32,27 @@ export function moveGate(id: string, tgt: number, also?: Also) {
  * after it, each snapping to the earliest its links allow; followed items, features and objectives are left alone. */
 export function moveSteps(ids: readonly string[], tgt: number) {
   const { C } = st(), to = stepPins(C, ids, tgt); if (!to.size) return;
-  if (to.size === 1) { const [id] = to.keys(); (C.isP(id!) ? moveGate : moveTo)(id!, tgt); return }
-  const ch = [...to].filter(([id, p]) => { const n = C.map[id]!; return n.type === 'task' ? (n.earliest || null) !== p.pin : (n.gate || null) !== p.pin });
-  if (ch.length) mutate(() => { for (const [id, p] of ch) { const n = C.map[id]!; if (n.type === 'task') n.earliest = p.pin; else n.gate = p.pin } }); else touch();
-  const sn = [...to.values()].filter(p => p.snap).length, mv = to.size - sn;
+  if (to.size === 1) {
+    const [id, p] = [...to][0]!;
+    // Typed too early, it snaps to its earliest and says why; dragging (moveTo) refuses instead.
+    if (!p.snap) { (C.isP(id) ? moveGate : moveTo)(id, tgt); return }
+    setPins(C, [[id, p]]);
+    toast(`${C.lbl[id]} moved to ${C.isP(id) ? gateTxt(p.at) : 'step ' + p.at}, its earliest: ${C.whyMin(id)}.`); return;
+  }
+  const ch = setPins(C, [...to]); if (!ch.length) return;
+  const sn = ch.filter(([, p]) => p.snap).length, mv = ch.length - sn;
   toast([mv && `${mv} moved to step ${tgt}`, sn && `${sn} snapped to ${sn === 1 ? 'its' : 'their'} earliest step`].filter(Boolean).join('; ') + '.');
+}
+/** Unpins several items in one edit: each back to the earliest its links allow. */
+export function unpinSteps(ids: readonly string[]) {
+  const { C } = st(), ch = setPins(C, [...stepPins(C, ids, 0)]);
+  if (ch.length) toast(`${ch.length} back to auto.`);
+}
+/** Stores each changed pin in one mutate(); returns the entries that changed. */
+function setPins(C: Computed, to: [string, ReturnType<typeof stepPin>][]) {
+  const ch = to.filter(([id, p]) => { const n = C.map[id]!; return ((n.type === 'task' ? n.earliest : n.gate) || null) !== p.pin });
+  if (ch.length) mutate(() => { for (const [id, p] of ch) { const n = C.map[id]!; if (n.type === 'task') n.earliest = p.pin; else n.gate = p.pin } });
+  return ch;
 }
 /** Pins a release's map triangle to the gate after step tgt; it can't sit before the step its last task lands in. */
 export function moveRelGate(id: string, tgt: number) {

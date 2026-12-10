@@ -9,7 +9,7 @@ import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
-import { del, edLk, go, move, moveGate, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
+import { del, edLk, go, move, moveGate, moveSteps, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
 import { K, LS } from '../state/prefs';
 import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
 import { calNames, psNames, psOpts } from '../state/planCal';
@@ -191,11 +191,11 @@ function DepBlock({ C, it, title, say }: { C: Computed; it: Item; title: string;
 // ------------------------------------------------------------------ step and gate rows (actions.js)
 /** A typed whole number, or null for text that isn't one. */
 const typedStep = (v: string) => { const t = v.trim(); return /^\d+$/.test(t) ? +t : null };
-// One step control (#506): the number field commits through moveTo(), so a typed step snaps and explains as dragging does.
+// One step control (#506): a typed step goes through moveSteps(), which snaps one set too early and says why.
 function MoveRow({ C, it }: { C: Computed; it: Item }) {
   const s = C.step[it.id]!, mn = C.minOf(it.id), pin = !!it.earliest && it.earliest > mn;
   return <>
-    <div className="two"><label className="field">Step<NumberField id="f-step" data-f="step" min={1} max={C.N + 1} value={String(s)} aria-describedby="f-steph" onCommit={v => { const n = typedStep(v); if (n !== null && n !== s) moveTo(it.id, n) }} /></label>
+    <div className="two"><label className="field">Step<NumberField id="f-step" data-f="step" min={1} downOff={s <= mn} max={C.N + 1} value={String(s)} aria-describedby="f-steph" onCommit={v => { const n = typedStep(v); if (n !== null && n !== s) moveSteps([it.id], n) }} /></label>
       <div className="btns stpst"><span className="muted" id="f-stepst">{pin ? `Pinned · its links allow step ${mn}` : `Auto (step ${s})`}</span>{pin ? <button className="btn sm" data-act="unpin" onClick={() => moveTo(it.id, mn)}><Ico n="reset" />Unpin</button> : null}</div></div>
     <p className="hint" id="f-steph">{pin ? `Pinned. Its links would allow step ${mn}.` : s <= mn && mn > 1 ? `This is the earliest step its links allow (step ${mn}).` : 'You can also drag its bar on the map.'}</p>
   </>;
@@ -203,7 +203,7 @@ function MoveRow({ C, it }: { C: Computed; it: Item }) {
 function GateRow({ C, it }: { C: Computed; it: Item }) {
   const g = C.step[it.id]!, mn = C.minOf(it.id), p = it.gate;
   return <>
-    <div className="two"><label className="field">Gate after step<NumberField id="f-step" data-f="gate" min={0} max={C.N} value={String(g)} aria-describedby="f-steph" onCommit={v => { const n = typedStep(v); if (n !== null && n !== g) moveGate(it.id, n) }} /></label>
+    <div className="two"><label className="field">Gate after step<NumberField id="f-step" data-f="gate" min={0} downOff={g <= mn} max={C.N} value={String(g)} aria-describedby="f-steph" onCommit={v => { const n = typedStep(v); if (n !== null && n !== g) moveSteps([it.id], n) }} /></label>
       <div className="btns stpst"><span className="muted" id="f-stepst">{p ? `Pinned · ${mn > 0 ? `its links allow ${gateTxt(mn)}` : 'auto would sit at the start'}` : `Auto (${gateTxt(g)})`}</span>{p ? <button className="btn sm" data-act="unpin" onClick={() => moveGate(it.id, mn)}><Ico n="reset" />Reset to auto</button> : null}</div></div>
     <p className="hint" id="f-steph">{p ? (p >= mn ? `Pinned to ${gateTxt(p)}. ${allowTxt(mn)}.` : `Pinned to ${gateTxt(p)}, but its links push it to ${gateTxt(mn)}.`) : `At ${gateTxt(g)}, the earliest its links allow. Drag its marker on the map to pin it.`}</p>
   </>;

@@ -33,7 +33,7 @@ import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
-import { addRow, moveGate, moveSteps, moveTo } from '../state/items';
+import { addRow, moveGate, moveSteps, moveTo, unpinSteps } from '../state/items';
 import { pinOf } from '../model/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
@@ -155,7 +155,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
       // A pinned step (#506) is marked, so the Grid shows which steps are fixed.
       if (it.type !== 'task' && !C.isP(it.id)) return null;
       const t = (it.type === 'task' ? '' : 'after ') + C.step[it.id];
-      return pinOf(C, it) ? <span className="gpin" data-tip="Pinned. Delete to go back to auto"><Ico n="lock" />{t}</span> : <>{t}</>;
+      return pinOf(C, it) ? <span className="gpin" data-tip="Pinned. Delete to go back to auto"><Ico n="lock" />{t}<span className="vh">, pinned</span></span> : <>{t}</>;
     }
     case 'prio': return <>{it.type === 'task' ? String(C.rank[it.id] || '') : ''}</>;
     case 'sp': return <>{it.type === 'task' && it.sp !== undefined ? String(it.sp) : ''}</>;
@@ -213,12 +213,15 @@ function parseDeps(C: Computed, it: Item, text: string) {
   }
   return { out, errs };
 }
+/** Whether id is one of several selected rows. */
+const manySel = (id: string) => { const m = store.get().v.msel; return m.length > 1 && m.includes(id) };
 /** A typed step (#506): blank unpins; with several rows selected, every selected one moves in one edit. */
 function setStep(id: string, v: string) {
   const { plan: { C }, v: { msel } } = store.get(), t = v.trim();
   if (t && !/^\d+$/.test(t)) { toast('Step is a whole number, or blank for auto.'); return false }
-  if (!t) { (C.isP(id) ? moveGate : moveTo)(id, C.minOf(id)); return true }
-  moveSteps(msel.length > 1 && msel.includes(id) ? msel : [id], Math.min(+t, C.N + 1)); return true;
+  const ids = manySel(id) ? msel : [id];
+  if (!t) { if (ids.length > 1) unpinSteps(ids); else (C.isP(id) ? moveGate : moveTo)(id, C.minOf(id)); return true }
+  moveSteps(ids, Math.min(+t, C.N + 1)); return true;
 }
 /** Writes a typed cell value; false when it couldn't be used (a toast says why). */
 function setCell(id: string, k: string, v: string) {
@@ -267,7 +270,8 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
-    if (String(v) !== String(cellVal(C, statuses(S), it, k))) setCell(it.id, k, v);
+    // Several rows selected, a step typed is for all of them, even if this one already has it.
+    if (String(v) !== String(cellVal(C, statuses(S), it, k)) || k === 'step' && manySel(it.id)) setCell(it.id, k, v);
     done(mv);
   };
   useLayoutEffect(() => {
