@@ -70,7 +70,7 @@ function blockedFrom(p: Person, data: P) {
 /** Add people, in the team's dialog in place of its members (no dialog over a dialog): search the people list a page at
  * a time, pick several, add them in one step. An admin sees everyone (people on another team are moved); a PM only
  * people with no team, as the server allows. onClose goes back to the members. */
-export function AddPeople({ t, data, onClose }: { t: Team; data: P; onClose: () => void }) {
+export function AddPeople({ t, data, onClose, onPicked }: { t: Team; data: P; onClose: () => void; onPicked: (any: boolean) => void }) {
   const admin = data.me.role === 'admin';
   const [q, setQ] = useState(''), [limit, setLimit] = useState(STEP), [got, setGot] = useState<{ people: Person[]; total: number } | null>(null);
   const [sel, setSel] = useState<Map<number, Person>>(() => new Map()), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -80,11 +80,11 @@ export function AddPeople({ t, data, onClose }: { t: Team; data: P; onClose: () 
     return () => { live = false };
   }, [admin, q, limit, data]);
   const rows = got?.people.filter(p => p.team_id !== t.id) ?? [];
-  const pick = (p: Person, on: boolean) => { setSel(s => { const m = new Map(s); if (on) m.set(p.id, p); else m.delete(p.id); return m }); setErr('') };
+  const pick = (p: Person, on: boolean) => { const m = new Map(sel); if (on) m.set(p.id, p); else m.delete(p.id); setSel(m); onPicked(m.size > 0); setErr('') };
   const n = sel.size, moving = [...sel.values()].filter(p => p.team_id !== null).length;
   const add = () => {
     setBusy(true);
-    setTeams([...sel.values()], t.id, data.me.id).then(f => { if (!f.length) { onClose(); return } setErr(f.join('. ')); setSel(new Map()); setBusy(false) },
+    setTeams([...sel.values()], t.id, data.me.id).then(f => { if (!f.length) { onClose(); return } setErr(f.join('. ')); setSel(new Map()); onPicked(false); setBusy(false) },
       (e: Error) => { setErr(e.message); setBusy(false) });
   };
   return <div className="pt-pick" id="pt-pick" role="group" aria-labelledby="pt-pick-h">

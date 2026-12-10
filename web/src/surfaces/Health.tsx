@@ -94,6 +94,9 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
 }
 
 function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boolean }) {
+  // Delete round asks first; its dialog closes once the round is gone.
+  const [ask, setAsk] = useState(false), [gone, setGone] = useState(false);
+  const del = () => { setGone(true); void deleteRound(r.id).then(ok => { setGone(false); if (ok) setAsk(false) }) };
   const [s, setS] = useState<string[]>(() => r.questions.map((_, i) => String(r.mine?.[i] ?? ''))), [busy, setBusy] = useState(false);
   const full = s.every(Boolean);
   const submit = (e: FormEvent) => {
@@ -106,7 +109,7 @@ function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boole
     <SectionHead headingId="hc-open-h" title={`${r.name} · open`}><Meta as="span" id="hc-count">{`${r.answers} answered`}</Meta>
       {/* Delete stays out of the row of answer and Close round, in the round's ⋯ menu. */}
       {manage ? <RowMenu id="hc-more" triggerId="hc-more-btn" label={`Actions for ${r.name}`} tip="More">
-        <Item id="hc-del" className="danger" onSelect={() => void deleteRound(r.id)}><Ico n="trash" />Delete round</Item>
+        <Item id="hc-del" className="danger" onSelect={() => setAsk(true)}><Ico n="trash" />Delete round…</Item>
       </RowMenu> : null}</SectionHead>
     {mine ? <p className="hint">1: not at all, 5: completely. You can change your answer until the round is closed.</p> : null}
     {mine ? r.questions.map((q, i) => <FieldGroup className="hc-q" key={q} label={q} labelId={`hc-q${i}`}>
@@ -117,6 +120,11 @@ function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boole
       {mine ? <button className="btn pri" id="hc-send" type="submit" disabled={busy || !full}><Ico n="check" />{r.mine ? 'Update answer' : 'Send answer'}</button> : null}
       {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => void closeRound(r.id)}><Ico n="lock" />Close round</button> : null}
     </div>
+    <DialogShell open={ask} onClose={() => setAsk(false)} dismiss="backdrop" labelledBy="hc-del-h" id="hc-del-dlg" className="sm">
+      <h2 id="hc-del-h">{`Delete ${r.name}?`}</h2>
+      <p>Its answers go with it. This can't be undone.</p>
+      <div className="btns"><button className="btn danger" type="button" id="hc-del-ok" disabled={gone} onClick={del}><Ico n="trash" />Delete round</button><button className="btn" type="button" onClick={() => setAsk(false)}>Cancel</button></div>
+    </DialogShell>
   </Card>;
 }
 

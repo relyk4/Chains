@@ -33,11 +33,12 @@ function TeamGroups({ t }: { t: Team }) {
 function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => void }) {
   const canRename = t.can.includes('rename'), canDelete = t.can.includes('delete'), map = (data.settings.groups || t.source === 'group') && t.can.includes('map');
   // adding: Add people shows in place of the team; back: it just closed, so focus returns to its button.
-  const [sure, setSure] = useState(false), [adding, setAdding] = useState(false), [back, setBack] = useState(false);
-  const leave = () => { setAdding(false); setBack(true) };
-  return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy={adding ? 'pt-pick-h' : 'pt-team-h'} dismiss={adding ? 'none' : 'backdrop'}
-    onKeyDown={adding ? e => { if (e.key === 'Escape') leave() } : undefined}>
-    {adding ? <AddPeople t={t} data={data} onClose={leave} /> : <>
+  // picked: people ticked in Add people, which Esc or a click outside would drop, so those nudge instead.
+  const [sure, setSure] = useState(false), [adding, setAdding] = useState(false), [back, setBack] = useState(false), [picked, setPicked] = useState(false);
+  const leave = () => { setAdding(false); setPicked(false); setBack(true) };
+  return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy={adding ? 'pt-pick-h' : 'pt-team-h'} dismiss={adding ? 'form' : 'backdrop'} dirty={adding && picked}
+    onEscape={adding ? () => { if (picked) return 'nudge'; leave(); return 'done' } : undefined}>
+    {adding ? <AddPeople t={t} data={data} onClose={leave} onPicked={setPicked} /> : <>
     <h2 id="pt-team-h">{t.name}</h2>
     <div className="pt-form">
       {canRename ? <label className="field">Team name<CommitInput className="pt-tn" aria-label={`Team name, ${t.name}`} value={t.name} onCommit={v => { if (v.trim() && v.trim() !== t.name) run(renameTeam(t, v)) }} /></label> : null}
