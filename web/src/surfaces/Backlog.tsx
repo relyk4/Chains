@@ -145,7 +145,7 @@ function Section({ s, secs, C, cal, edit, open, owners }: SecP) {
 
 interface RowP { t: Item; C: Computed; secs: BkSection[]; edit: boolean; owners: readonly string[] }
 function Row({ t, C, secs, edit, owners }: RowP) {
-  const l = label(C, t), it = useSortableItem(t.id, `Move ${l}`);
+  const l = label(C, t), { setNode, style, dragging, handle } = useSortableItem(t.id, `Move ${l}`);
   const picked = useStore(s => s.v.msel.includes(t.id)), sel = useStore(s => s.v.sel === t.id);
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -155,9 +155,9 @@ function Row({ t, C, secs, edit, owners }: RowP) {
     all[i + (e.key === 'ArrowUp' ? -1 : 1)]?.focus();
   };
   const rk = C.rank[t.id];
-  return <li ref={it.setNode} style={it.style} data-id={t.id} aria-current={sel ? 'true' : undefined}
-    className={'bk-row' + (it.dragging ? ' drag-gap' : '') + (picked ? ' picked' : '') + (sel ? ' sel' : '')}>
-    {edit ? <DragHandle {...it.handle} /> : null}
+  return <li ref={setNode} style={style} data-id={t.id} aria-current={sel ? 'true' : undefined}
+    className={'bk-row' + (dragging ? ' drag-gap' : '') + (picked ? ' picked' : '') + (sel ? ' sel' : '')}>
+    {edit ? <DragHandle {...handle} /> : null}
     {edit ? <Checkbox className="bk-pick" checked={picked} aria-label={`Select ${l}`} onChange={() => mselToggle(t.id)} /> : null}
     <KindGlyph C={C} n={t} rich />
     <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'} onClick={e => openItem(t.id, { el: e.currentTarget })} onKeyDown={key}>
