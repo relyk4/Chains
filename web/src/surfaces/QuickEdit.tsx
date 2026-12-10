@@ -36,10 +36,10 @@ export const clickOpensQuick = () => LS.get(K.clickOpens) !== 'panel';
  */
 export function openItem(id: string, o: { full?: boolean; el?: Element | null; toggle?: boolean; key?: boolean } = {}) {
   const v = store.get().v, n = store.get().plan.C.map[id];
-  if (o.toggle && v.sel === id && !(o.full && v.qe === id)) { setView({ sel: null, selRel: null }); return }
+  if (o.toggle && v.sel === id && v.drShut !== id && !(o.full && v.qe === id)) { setView({ sel: null, selRel: null }); return }
   const q = !o.full && !!n && !!QUICK[n.type] && clickOpensQuick() && innerWidth > NARROW;
   anchor = o.el instanceof HTMLElement ? o.el : null;
-  setView({ sel: id, selRel: null, calOpen: false, qe: q ? id : null, ...(v.msel.length ? { msel: [] } : {}) });
+  setView({ sel: id, selRel: null, calOpen: false, qe: q ? id : null, drShut: null, ...(v.msel.length ? { msel: [] } : {}) });
   if (!q && o.key) requestAnimationFrame(() => document.getElementById('f-name')?.focus());
 }
 /** The item's element in the view on screen: where it was clicked, else its bar, row or Grid name cell. */

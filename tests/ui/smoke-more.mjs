@@ -797,6 +797,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const noted = S.items.find(i => i.type === 'task' && /\w{6,}/.test(i.notes || '')), nw = noted && (noted.notes.match(/\w{6,}/g) || []).find(x => !noted.name.toLowerCase().includes(x.toLowerCase()));
     if (nw) {setv($('#qf-q'), nw); await settle();
       ok($$('#qf-list [role=option] .qf-sn mark').some(m => m.textContent.toLowerCase() === nw.toLowerCase()), 'a word only in an item\'s notes finds it, with a notes snippet')}
+    setv($('#qf-q'), 'ing'); await settle(); const qfg = () => $$('#qf-list [id^=qf-g-]').map(g => g.id).filter(g => g === 'qf-g-tp' || g === 'qf-g-cmd').join();
+    const itemsFirst = qfg(); setv($('#qf-q'), '>sett'); await settle();
+    ok(itemsFirst === 'qf-g-tp,qf-g-cmd' && qfg() === 'qf-g-cmd', 'Quick find lists plan items above actions, unless the search starts with >');
     setv($('#qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[aria-labelledby=qf-g-tp] .qf-ic .dot').length === 8 && $('[aria-labelledby=qf-g-tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
