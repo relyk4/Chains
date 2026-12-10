@@ -1,6 +1,5 @@
 /* The Calendar (#103): the sidebar's Calendar button, the Calendar's header and tabs, and the OOO month grid (a row per
    person, a column per day; the names stay put while the days scroll sideways on a narrow window). */
-.rail-ft:has(.rail-cal){flex-wrap:wrap}
 .rail-cal{flex:1 0 100%;grid-template-columns:auto minmax(0,1fr) auto;color:var(--railink)}
 .rail-cal>.ico{font-size:var(--ico-md);color:var(--railmute)}
 .rail-cal.on>.ico{color:var(--railacc)}
@@ -32,7 +31,7 @@
   .ooo .plan-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
 }
 
-.ooo-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
+.ooo-scroll{overflow-x:auto;padding-bottom:var(--s2);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
 .ooo-g{width:100%;min-width:calc(var(--cal-who) + 31*var(--cal-day) + var(--s6) * 2);border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:var(--t-sm)}
 .ooo-g th,.ooo-g td{height:var(--ctl);padding:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ooo-g tr>:last-child{border-right:0}
@@ -44,7 +43,7 @@
 .ooo-g thead .ooo-who{color:var(--mute);font-size:var(--t-xs)}
 .ooo-you{color:var(--mute);font-weight:var(--w-regular)}
 .ooo-g .wk{background:var(--cal-wk)}
-.ooo-g .hol{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cal-holink) 22%,transparent) 0 1px,transparent 1px 6px) var(--cal-hol)}
+.ooo-g .hol{background:repeating-linear-gradient(135deg,var(--cal-hatch) 0 1px,transparent 1px 6px) var(--cal-hol)}
 .ooo-g thead .hol,.ooo-g thead .hol .ooo-dn{color:var(--cal-holink)}
 .ooo-g thead .tdy .ooo-dn{display:inline-block;min-width:2.2em;border-radius:var(--r-1);background:var(--accent);color:var(--onfill)}
 .ooo-g td.tdy{box-shadow:inset 1px 0 var(--cal-tdy),inset -1px 0 var(--cal-tdy)}
@@ -78,6 +77,9 @@
 .tt-t{display:flex;align-items:center;gap:var(--s1)}
 .ooo-b.mv:hover .tt-seg,.ooo-b:focus-visible .tt-seg{box-shadow:inset 0 0 0 1px var(--ink)}
 .ooo-b.dragging{cursor:grabbing}
+/* A one-day block: no side padding, so its tag or first letters still show; the tooltip has the rest. */
+.ooo-b.one .tt-seg{justify-content:center;margin:0 var(--s1);padding:0}
+.ooo-b.one .tt-tag+.tt-l{display:none}
 .ooo-b.dragging .tt-seg{box-shadow:var(--e2)}
 .ooo-b.bad .tt-seg{border:1px solid var(--red);background:var(--red-soft);color:var(--red)}
 
@@ -88,7 +90,7 @@
 .tt-sw.pto{background:var(--tt-pto)}
 .tt-sw.holiday{background:var(--tt-hol)}
 .tt-sw.ooo{border:1px dashed var(--tt-ooo);border-radius:var(--r-1);background:var(--tt-ooo-soft)}
-.tt-sw.fed,.om-sw.hol{border:1px solid var(--line);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cal-holink) 30%,transparent) 0 1px,transparent 1px 4px) var(--cal-hol)}
+.tt-sw.fed{border:1px solid var(--line);background:repeating-linear-gradient(135deg,var(--cal-hatch) 0 1px,transparent 1px 4px) var(--cal-hol)}
 .tt-sw.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-1)}
 .tt-chip{display:inline-flex;align-items:center;gap:var(--s1);margin-left:var(--s1);padding:0 var(--s2);border-radius:var(--r-1);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.6}
 .tt-chip.pto{background:var(--tt-pto-soft);color:var(--tt-pto-ink)}
@@ -167,7 +169,12 @@
 .cap-sug{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--accent-line);border-radius:var(--r-2);background:var(--accent-soft);font-size:var(--t-sm)}
 .cap-plan{display:flex;align-items:center;gap:var(--s1)}
 .cap-plan .cap-n{flex:1}
-.cap-auto{flex:none;color:var(--mute);font-size:var(--t-xs);cursor:default}
+.cap-auto{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:var(--ctl-xs);min-height:var(--ctl-xs);padding:0 var(--s1);color:var(--mute);font-size:var(--t-xs);cursor:default}
+/* Completed SP mid-sprint: a dash until it's focused, then the field. */
+.cap-dash{width:100%;min-height:var(--ctl-sm);padding:0 var(--s2);border:0;border-radius:var(--r-1);background:none;color:var(--mute);font:inherit;text-align:right;cursor:text}
+/* Holds the field so leaving it can bring the dash back; no box of its own. */
+.cap-done{display:contents}
+@media(hover:hover){.cap-dash:hover{background:var(--hover)}}
 .cap-ooo,.cap-av{color:var(--mute)}
 #cap-ro{margin-top:var(--s3)}
 /* The Jira sprint sync (#201): one quiet line with Sync now; the values waiting on the PM listed under it. */
@@ -184,7 +191,8 @@
 .cap-jira-list ul{margin:0;padding:0;list-style:none}
 .cap-jira-list li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s2);padding:var(--s1) 0;border-top:1px solid var(--hair)}
 .cap-jira-list li:first-child{border-top:0}
-@media(max-width:600px){.cap-t{--cal-who:var(--cal-who-sm)}}
+/* Under 900px the columns tighten so Available SP stays in view beside the sticky names (a phone stacks the rows). */
+@media(min-width:601px) and (max-width:900px){.cap-t{--cal-who:var(--cal-who-sm);--cap-min:0}.cap-t th,.cap-t td{padding:var(--s1) var(--s2)}.cap-t :is(th,td):not(.cap-who):not(:has(>.cap-plan)){width:var(--cap-num-sm)}}
 
 /* Capacity flags (#106, #221): a person short of their plan after OOO keeps the row's ground; a late accent on the left
    of the name, a small Short chip and planned → available in the late colour mark it, with the actions. One the PM kept
@@ -200,14 +208,14 @@
 .cap-chip .ico{font-size:var(--ico-sm)}
 /* The sprint line, its copy action and the table share one width, so the action sits at the table's edge. */
 .cap-box{width:fit-content;max-width:100%}
-.cap-t td.cap-av:has(.cap-flag){width:auto;min-width:var(--cap-flag);white-space:normal}
+.cap-t td.cap-av:has(.cap-flag){width:auto}
 .cap-flag{display:flex;align-items:center;justify-content:flex-end;gap:var(--s3)}
 .cap-flag-t{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;white-space:nowrap}
 .cap-open .cap-flag-t{color:var(--late);font-weight:var(--w-medium)}
 .cap-ack .cap-flag-t{color:var(--mute)}
 .cap-flag-d{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .cap-acts{display:flex;flex-wrap:nowrap;gap:var(--s1)}
-.cap-acts .btn .ico{font-size:var(--ico-sm)}
+.cap-acts .btn .ico,.cap-res .ico{font-size:var(--ico-sm)}
 .rail-cal .rlt:has(.cnt){display:flex;align-items:center}
 /* The Calendar's notes (#249): one quiet line under the toolbar, no box: the capacity change, the November Holiday
    reminder, December's payout, and the empty states. */
@@ -227,7 +235,7 @@
 .vel-hd{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
 .vel-h4{margin:var(--s4) 0 var(--s1);font-size:var(--t-sm);font-weight:var(--w-bold)}
 .vel-sum{max-width:var(--vel-w);margin:0 0 var(--s3)}
-.vel-fig{max-width:var(--vel-w);margin:0;overflow-x:auto}
+.vel-fig{margin:0;overflow-x:auto}
 .vel-svg{display:block}
 .vel-grid{stroke:var(--line);stroke-width:1}
 .vel-ax{fill:var(--mute);font-size:var(--t-xs)}
@@ -239,7 +247,6 @@
 .vel-sw{width:10px;height:10px}
 .vel-note{margin:var(--s2) 0 0}
 .vel-pp td.vel-under{color:var(--late)}
-.vel-hd{max-width:var(--vel-w)}
 .vel-next{margin-top:calc(-1*var(--s2))}
 .vel-over{color:var(--late)}
 .vel-na{font-weight:var(--w-bold)}
@@ -284,7 +291,7 @@
 .om-day:first-child{border-left:0}
 .om-day:focus-visible{outline-offset:-2px}
 .om-day.wk{background:var(--cal-wk)}
-.om-day.hol{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cal-holink) 22%,transparent) 0 1px,transparent 1px 6px) var(--cal-hol)}
+.om-day.hol{background:repeating-linear-gradient(135deg,var(--cal-hatch) 0 1px,transparent 1px 6px) var(--cal-hol)}
 .om-day.drag{background:var(--accent-soft)}
 .om-dn{flex:none;min-width:1.8em;height:1.8em;line-height:1.8em;border-radius:var(--r-full);font-size:var(--t-sm);font-weight:var(--w-medium);text-align:center}
 .om-day.out .om-dn{color:var(--mute);font-weight:var(--w-regular)}
@@ -321,7 +328,6 @@
 .om-shows{display:grid;gap:var(--s2)}
 .om-shows+.om-h{margin-top:var(--s5)}
 .om-show{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);cursor:pointer}
-.om-sw{display:inline-block;width:14px;height:14px;border:1px solid var(--line);border-radius:var(--r-1)}
 
 /* Narrow: the people become a row of chips above the grid, folded away until the toolbar's filter button opens them; on phones bars keep the first name only. */
 @media(max-width:900px){
@@ -391,7 +397,7 @@
 .wk-allh{grid-column:1;padding:0 var(--s1);color:var(--mute);font-size:var(--t-xs);text-align:right}
 .wk-bar{margin:0 var(--s1)}
 .wk-fed{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0 var(--s1);min-width:0}
-.wk-fedn{min-width:0;padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cal-holink) 22%,transparent) 0 1px,transparent 1px 6px) var(--cal-hol);color:var(--cal-holink);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.8em}
+.wk-fedn{min-width:0;padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:repeating-linear-gradient(135deg,var(--cal-hatch) 0 1px,transparent 1px 6px) var(--cal-hol);color:var(--cal-holink);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.8em}
 .wk-worked{padding:0 var(--s2);border:1px dashed var(--cal-holink);border-radius:var(--r-1);color:var(--cal-holink);font-size:var(--t-xs);line-height:1.8em;white-space:nowrap}
 .wk-scroll{height:calc(var(--wk-h) * var(--wk-hour));overflow-y:auto}
 .wk-grid{position:relative;height:calc(24 * var(--wk-hour))}
@@ -574,7 +580,7 @@
 .plan-g thead .plan-r1 .plan-tot{text-align:center}
 @media(max-width:600px){.plan-g{--plan-tally:var(--plan-tally-sm)}}
 .plan-g thead .plan-sub{font-weight:var(--w-regular)}
-.plan-g thead .plan-band:not(.pi){padding:var(--s1) var(--s2);background:var(--accent-soft);color:var(--ink);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-g thead .plan-band:not(.pi){padding:var(--s1) var(--s2);background:var(--plan-band);color:var(--ink);text-align:left;overflow-wrap:anywhere}
 .plan-band.ip{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--mute) 22%,transparent) 0 1px,transparent 1px 6px) var(--pane)}
 .plan-g thead .plan-band.gap{background:var(--cal-wk)}
 .plan-bn{display:block;font-weight:var(--w-bold)}
@@ -583,6 +589,7 @@
 .plan-g .sps{box-shadow:inset 2px 0 var(--mute)}
 .plan-cap tr>*{height:auto}
 .plan-cap .plan-caph>*{padding:var(--s1) var(--s2);background:var(--pane);color:var(--mute);font-size:var(--t-xs);text-align:center;border-top:2px solid var(--line)}
+.plan-cap .plan-caph .plan-capl{overflow-wrap:anywhere}
 .plan-cap .plan-caph .ooo-who{color:var(--ink);font-size:var(--t-sm);text-align:left}
 .plan-cap .plan-caph .ooo-off{background:var(--pane)}
 .plan-c{text-align:center;font-variant-numeric:tabular-nums}
@@ -638,9 +645,8 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-in{display:inline-block;width:var(--obj-in);min-height:0;height:var(--ctl-sm);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--bg);color:inherit;font:inherit;text-align:right}
 .pio-t tr:hover .pio-in{border-color:var(--mute)}
 .pio-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
-.pio-state:not(.ok,.late){border-color:var(--hair);color:var(--mute)}
+.pio-state:not(.ok,.late){color:var(--mute)}
 .pio-t .cnt{margin-left:0}
-.chip.pio-live{border-color:var(--ok);color:var(--ok)}
 .pio-fist{margin-bottom:var(--s3)}
 .pio-fist button{min-width:var(--ctl)}
 .pio-why{display:flex;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3)}

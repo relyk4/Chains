@@ -5,7 +5,7 @@
 // change what (`can_edit`). On a phone the grid scrolls sideways under the names. Floating holidays (#149): Holiday days use
 // them; each row shows what's left this year, and from 1 November a reminder names who still has days to use.
 import { withKey } from '../state/shortcuts';
-import { useEffect, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
@@ -46,6 +46,14 @@ const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)
 const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? `${monDay(a)}, ${a.slice(0, 4)}` : `${monDay(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${monDay(b)}, ${b.slice(0, 4)}` };
 /** The Team grid's day under the pointer: its header cells span the columns. */
 const teamDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-grid thead th[data-date]')]);
+/** Scroll a grid sideways so `sel` (today's sprint band or day) sits just right of the sticky names, unless it is in
+ * view already. */
+export function showToday(box: HTMLElement | null, sel: string) {
+  const el = box?.querySelector<HTMLElement>(sel), who = box?.querySelector<HTMLElement>('thead .ooo-who');
+  if (!box || !el) return;
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(), left = b.left + (who?.offsetWidth ?? 0);
+  if (r.left < left || r.right > b.right) box.scrollLeft += r.left - left;
+}
 
 /** While a block is dragged (#189): its new days and working days, or why it can't go there. */
 function DragHint() {
@@ -174,7 +182,9 @@ function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month
   // Federal holidays (#208) are booked as Holiday on each row and can be marked worked; closure days can't.
   const fedOff = new Set(ov.off ?? []), fed = new Set(observed(+month.slice(0, 4)).map(h => h.date).filter(d => !fedOff.has(d)));
   const cls = (n: number) => [weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy'].filter(Boolean).join(' ') || undefined;
-  return <div className="ooo-scroll">
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => showToday(scroller.current, 'thead th.tdy'), [month]);
+  return <div className="ooo-scroll" ref={scroller}>
     <table className="ooo-g" id="ooo-grid" aria-label={`Out of office, ${monthLabel(month)}`}>
       <thead><tr>
         <th scope="col" className="ooo-who">Person</th>
@@ -221,14 +231,17 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
       const last = days[j]!, span = j - i + 1, real = ooo.find(x => x.id === o.id) ?? pv!.o;
       const lbl = `${p.name}: ${o.note ? o.note + ', ' : ''}${dayRange(o.start, o.end)}. ${daysLabel(o.days)}${o.source ? '. From their calendar' : ''}`;
       // PTO and Holiday days are solid blocks, OOO a clock pill (#207); the note shows on the first block.
-      const txt = <TypeSegs days={o.days} lo={n} hi={last} label={o.note} time={false} at={gaps ? k => days.indexOf(k, i) - i : undefined} />;
+      // A whole-day PTO block without a note says PTO rather than showing an empty bar (a half day shows AM or PM).
+      const lead = o.days.find(x => x.type !== 'ooo' && x.day >= d && x.day <= isoDay(last));
+      const note = o.note || (lead?.type === 'pto' && !lead.half ? TYPE_NAME.pto : undefined);
+      const txt = <TypeSegs days={o.days} lo={n} hi={last} label={note} time={false} at={gaps ? k => days.indexOf(k, i) - i : undefined} />;
       const cl = (o.days.length ? '' : ' none') + (pv?.id === o.id ? (pv.bad ? ' dragging bad' : ' dragging') : '');
-      const style = { gridTemplateColumns: `repeat(${span}, 1fr)`, '--span': span } as CSSProperties;
+      const style = { gridTemplateColumns: `repeat(${span}, 1fr)`, '--span': span } as CSSProperties, one = span === 1 ? ' one' : '';
       cells.push(<td key={n} className={'ooo-c' + (cls(n) ? ' ' + cls(n) : '')} data-date={d}>
         <Tip tip={pv ? undefined : lbl}>{p.can_edit
-          ? <button className={'ooo-b tt mv' + cl} style={style} data-ooo={o.id} aria-label={lbl + (o.source ? '. View' : '. Change or delete')} onPointerDown={e => pressBlock(e, real, whose, teamDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
+          ? <button className={'ooo-b tt mv' + cl + one} style={style} data-ooo={o.id} aria-label={lbl + (o.source ? '. View' : '. Change or delete')} onPointerDown={e => pressBlock(e, real, whose, teamDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
             <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}<span className="ooo-h r" data-edge="end" aria-hidden="true"></span></button>
-          : <span className={'ooo-b tt ro' + cl} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}</span>}</Tip>
+          : <span className={'ooo-b tt ro' + cl + one} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}</span>}</Tip>
       </td>);
       under = last;
       continue;

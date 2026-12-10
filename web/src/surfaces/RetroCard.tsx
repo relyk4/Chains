@@ -1,7 +1,7 @@
 // A retro card (#329): its words, who wrote it, its votes (dots and, since #359, holes; the board's menu clears yours,
 // #368), its task, and its comment thread, which opens under it. Someone else's card before the reveal shows none of that but its
 // place and votes.
-import { useState, type DragEvent, type FormEvent } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { addComment, dot, editCard, groupCard, removeCard, removeComment, type Board, type Card, type TaskRef } from '../state/retro';
 import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -30,14 +30,13 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
     onDragOver={canGroup ? e => { e.preventDefault(); e.stopPropagation(); setOver(true) } : undefined} onDragLeave={() => setOver(false)} onDrop={canGroup ? drop : undefined}>
     <p className="rt-ct">{hidden ? 'Hidden until the reveal' : c.text}</p>
     {c.task ? <span className={'chip rt-task' + (c.task.gone ? ' gone' : '')} data-task={c.task.item}>{taskSay(c.task)}</span> : null}
-    <Meta as="span" className="rt-by">{c.by_name ?? 'Someone'}{c.owner ? ` · Owner ${c.owner}` : ''}</Meta>
     <div className="rt-cf">
+      <Meta as="span" className="rt-by">{c.by_name ?? 'Someone'}{c.owner ? ` · Owner ${c.owner}` : ''}</Meta>
       <Votes c={c} down={false} on={vote} />
       <Votes c={c} down on={vote} />
-      {c.comments ? <button className={'rt-vote rt-cmt' + (thread ? ' on' : '')} data-comments={c.id} aria-expanded={thread} aria-label={`${n} ${n === 1 ? 'comment' : 'comments'}. ${thread ? 'Hide' : 'Show'} the thread`} onClick={() => setThread(t => !t)}>
+      {c.comments ? <button className={'rt-vote rt-cmt' + (thread ? ' on' : '') + (n || thread ? '' : ' zero')} data-comments={c.id} aria-expanded={thread} aria-label={`${n} ${n === 1 ? 'comment' : 'comments'}. ${thread ? 'Hide' : 'Show'} the thread`} onClick={() => setThread(t => !t)}>
         <Ico n="message" />{String(n)}
       </button> : null}
-      <span className="pk-sp" />
       {ro || hidden && !c.mine ? null : <RowMenu id={`rt-cm-${c.id}`} label="Card actions" className="rt-cmb" open={menu} onOpenChange={setMenu}>
         {c.col === 'actions' && !c.task && !hidden ? <Item data-mktask={c.id} onSelect={() => onTask(c)}><Ico n="map" />Make a plan task…</Item> : null}
         {c.group ? <Item data-ungroup={c.id} onSelect={() => void groupCard(c.id, null)}><Ico n="unlink" />Take out of the group</Item> : null}
@@ -53,15 +52,21 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
 function Votes({ c, down, on }: { c: Card; down: boolean; on: boolean }) {
   const all = down ? c.downs : c.votes, mine = down ? c.downed : c.voted, what = down ? 'hole' : 'dot';
   const words = `${all} ${all === 1 ? what : what + 's'}${mine ? `, ${mine} yours` : ''}`;
-  return <Tip tip={on ? `${words}. Give a ${what}` : words}><button className={'rt-vote' + (down ? ' down' : ' up') + (mine ? ' on' : '')} disabled={!on} aria-pressed={mine > 0}
+  return <Tip tip={on ? `${words}. Give a ${what}` : words}><button className={'rt-vote' + (down ? ' down' : ' up') + (mine ? ' on' : '') + (all ? '' : ' zero')} disabled={!on} aria-pressed={mine > 0}
     data-dot={down ? undefined : c.id} data-down={down ? c.id : undefined} aria-label={`${words}. Give a ${what}`} onClick={() => void dot(c.id, down)}>
     <span className={down ? 'rt-hole' : 'pk-dot'} />{String(all)}
   </button></Tip>;
 }
 
 function Thread({ c, ro }: { c: Card; ro: boolean }) {
-  const [text, setText] = useState(''), list = c.comments ?? [];
-  const send = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t) void addComment(c.id, t).then(ok => { if (ok) setText('') }) };
+  const [text, setText] = useState(''), list = c.comments ?? [], sending = useRef(false);
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || sending.current) return;
+    sending.current = true;
+    void addComment(c.id, t).then(ok => { sending.current = false; if (ok) setText('') });
+  };
   return <div className="rt-thread" data-thread={c.id}>
     {list.length ? <ul>{list.map(m => <li key={m.id} data-comment={m.id}>
       <div className="rt-cmh"><span className="rt-cmw"><span className="rt-cma">{m.by_name}</span><Meta as="span">{stamp(m.at)}</Meta></span>

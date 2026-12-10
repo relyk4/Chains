@@ -130,7 +130,7 @@ export function VotePanel({ s }: { s: PiSection }) {
   return <section className="pio-card pio-vote" id="pio-vote" aria-labelledby="pio-vh">
     <div className="pio-head"><h3 id="pio-vh">Confidence vote</h3>
       <Info id="pio-vinfo" label="About the confidence vote"><p className="cal-info-t">SAFe's fist-of-five: once the objectives for this period are set, everyone on the team shows how confident they are (1 to 5) that the team will meet them. A low average, or any 1s and 2s, means the plan needs another look before you commit.</p></Info>
-      <span className={'chip' + (v.open ? ' pio-live' : '')} id="pio-vstate">{v.open ? 'Open' : 'Closed'}</span>
+      <span className={'chip' + (v.open ? ' doing' : '')} id="pio-vstate">{v.open ? 'Open' : 'Closed'}</span>
       <span className="grow"></span>
       {s.can_edit ? <button className="btn sm" id="pio-close" onClick={() => setVoteOpen(s, !v.open).catch((e: Error) => toast('Couldn\'t change the vote: ' + e.message))}>{v.open ? 'Close vote' : 'Reopen vote'}</button> : null}
     </div>

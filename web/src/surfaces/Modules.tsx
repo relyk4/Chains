@@ -34,7 +34,7 @@ function Row({ m, admin, onSay, all }: { m: Module; admin: boolean; onSay: (s: s
   const help = <>{m.description} {ACCESS_HINT[m.id] ? ACCESS_HINT[m.id] + ' ' : ''}{admin ? OFF_SAY : 'Only an admin can change modules.'}</>;
   return <div className={'apmod' + (m.on ? '' : ' off')} data-mod={m.id}>
     <SetRow label={m.name} htmlFor={'ap-mon-' + m.id} help={help}>
-      {m.levels.length > 1 ? <Select id={'ap-macc-' + m.id} className="apmod-acc" data-macc={m.id} aria-label={`Who can use the ${m.name}`} value={m.access} disabled={!admin}
+      {m.levels.length > 1 ? <Select id={'ap-macc-' + m.id} className="apmod-acc" data-macc={m.id} aria-label={`Who can use the ${m.name}`} value={m.access} disabled={!admin || !m.on}
         options={m.levels.map(v => ({ v, l: ACCESS_SAY[v] }))}
         onChange={v => { onSay(''); setModuleAccess(m.id, v as Access).catch((e: Error) => onSay(`Couldn't change who can use the ${m.name}: ${e.message}`)) }} />
         : <span className="apmod-acc apmod-fixed" data-macc-hint={ACCESS_HINT[m.id] ? m.id : undefined}>{ACCESS_HINT[m.id] ? 'Everyone, by tab' : 'Everyone'}</span>}
@@ -42,7 +42,7 @@ function Row({ m, admin, onSay, all }: { m: Module; admin: boolean; onSay: (s: s
     {m.locked ? <p className="hint apmod-note">Turned off on this server.</p> : blocked ? <p className="hint apmod-note" data-needs={base.id}>{`Needs the ${base.name}, which is off.`}</p> : null}
     {/* A module's own settings show only while it is on (#250). */}
     {m.on ? m.options.map(o => <SetRow key={o.id} label={o.name} htmlFor={'ap-mopt-' + o.id} help={OPT_HINT[o.id]} data-mrow={o.id}>
-      <Checkbox id={'ap-mopt-' + o.id} data-mopt={o.id} checked={o.on} disabled={!admin}
+      <Checkbox role="switch" className="tgl" id={'ap-mopt-' + o.id} data-mopt={o.id} checked={o.on} disabled={!admin}
         onChange={on => { onSay(''); setModuleOption(m.id, o.id, on).catch((e: Error) => onSay(`Couldn't change "${o.name}": ${e.message}`)) }} /></SetRow>) : null}
   </div>;
 }

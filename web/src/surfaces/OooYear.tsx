@@ -10,7 +10,7 @@ import { DOW, MONTHS } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calPick, type CalData } from '../state/ooo';
 import { focusDay, PeoplePanel, usePanel } from './OooMonth';
-import { TYPE_NAME } from './oooTypes';
+import { TYPE_NAME, TypeLegend } from './oooTypes';
 
 const SUN_FIRST = [6, 0, 1, 2, 3, 4, 5];
 
@@ -49,12 +49,12 @@ export function OooYear({ data, year, meId }: { data: CalData; year: number; meI
   return <div className="om oy">
     <div className="oy-cal" id="ooo-year" role="group" aria-label={`Out of office, ${year}. Arrow keys move between days`} onKeyDown={key}>{MONTHS.map((_, m) => month(m))}</div>
     <PeoplePanel data={data} meId={meId} panel={panel} daysOut={daysOut} span="year" />
-    <p className="tt-legend oy-key" id="oy-key">
+    <TypeLegend id="oy-key" className="oy-key">
       <span><i className="oy-sw part" aria-hidden="true"></i>Part-day OOO only</span>
       {[1, 2, 3, 4].map(l => <span key={l}><i className={'oy-sw l' + l} aria-hidden="true"></i>{['Up to a quarter', 'Up to half', 'Up to three quarters', 'More'][l - 1]} of the team off</span>)}
-      <span><i className="oy-sw hol" aria-hidden="true"></i>Holiday</span>
+      <span><i className="oy-sw hol" aria-hidden="true"></i>Federal holiday</span>
       <span><i className="oy-sw tdy" aria-hidden="true"></i>Today</span>
-    </p>
+    </TypeLegend>
   </div>;
 
   function month(m: number) {
@@ -63,7 +63,7 @@ export function OooYear({ data, year, meId }: { data: CalData; year: number; meI
     return <section className="oy-m" key={m} aria-label={`${MONTHS[m]} ${year}`}>
       <h4 className="oy-mh">{MONTHS[m]}</h4>
       <div className="oy-g">
-        {SUN_FIRST.map(i => <span key={i} className="oy-dow" aria-hidden="true">{DOW[i]!.slice(0, 1)}</span>)}
+        {SUN_FIRST.map(i => <span key={DOW[i]} className="oy-dow" aria-hidden="true">{DOW[i]!.slice(0, 1)}</span>)}
         {Array.from({ length: len }, (_, i) => day(first + i, i === 0 ? lead + 1 : undefined))}
       </div>
     </section>;

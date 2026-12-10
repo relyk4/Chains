@@ -8,9 +8,8 @@ import { LEVELS, type Level } from '../../../shared/objectives';
 import { pl } from '../model/core';
 import { currentPeriod, LEVEL_NAME, periodsFor, type Period } from '../model/periods';
 import { api } from '../state/api';
-import { useStore } from '../state/hooks';
 import { getLevel, objPick, piSection, putLevel, showObjectives, watchObjectives, type TeamLevel } from '../state/objectives';
-import { openSettings, useSettingsRoute } from '../state/route';
+import { openSettings } from '../state/route';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
@@ -22,8 +21,8 @@ import { ObjectiveDialog, ObjectiveList, predPct, VotePanel } from './PiObjectiv
 import { ToolPage } from './ToolPage';
 
 /** The sidebar's Objectives button, under the Calendar's, while both modules are on. */
-export function ObjectivesButton() {
-  const p = people.use(), setOn = useSettingsRoute() !== null, cur = useStore(s => s.v.pio) && !setOn;
+export function ObjectivesButton({ on: cur }: { on: boolean }) {
+  const p = people.use();
   if (!moduleOn(p, 'objectives') || !moduleOn(p, 'calendar')) return null;
   return <Tip tip="Your team's objectives and confidence vote" side="right">
     <button className={'rli rail-cal' + (cur ? ' on' : '')} id="pio-btn" aria-current={cur ? 'page' : undefined} onClick={() => showObjectives()}>

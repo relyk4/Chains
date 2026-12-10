@@ -3,6 +3,7 @@
 // yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
 // open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
 import { useEffect, useState, type FormEvent } from 'react';
+import { monDay } from '../../../shared/dates';
 import { freezeLinks, hasLinks } from '../model/textLinks';
 import { useStore } from '../state/hooks';
 import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, saveCheckIn, showStandup, standupAt, standupDay, standupHistory, type Blocker, type Entry } from '../state/standup';
@@ -13,8 +14,9 @@ import { DialogShell } from '../ui/Dialog';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Segmented } from '../ui/controls';
-import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { IconButton, Segmented } from '../ui/controls';
+import { Item } from '../ui/menus';
+import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, RowMenu, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
 import { ToolPage } from './ToolPage';
@@ -64,7 +66,7 @@ const draftOf = (b: Blocker): Draft => ({ id: b.id, key: b.id, text: b.text, pla
 function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), cur = useStore(s => s.cur);
   const [y, setY] = useState(entry?.yesterday ?? ''), [t, setT] = useState(entry?.today ?? ''), [mood, setMood] = useState(String(entry?.mood ?? 0));
-  const [bl, setBl] = useState<Draft[]>(() => entry?.blockers.map(draftOf) ?? []), [busy, setBusy] = useState(false);
+  const [bl, setBl] = useState<Draft[]>(() => entry?.blockers.map(draftOf) ?? []), [busy, setBusy] = useState(false), [del, setDel] = useState(false);
   const setB = (key: string, text: string) => setBl(xs => xs.map(x => x.key === key ? { ...x, text } : x));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -80,13 +82,13 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
     void saveCheckIn(day, { yesterday: y, today: t, mood: Number(mood) || null, blockers }).then(ok => { setBusy(false); if (ok) toast('Check-in saved.') });
   };
   return <Card as="form" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
-    <SectionHead headingId="su-mine-h" title={entry ? 'Your check-in' : 'Check in'} />
+    <SectionHead headingId="su-mine-h" title={`${entry ? 'Your check-in' : 'Check in'} · ${monDay(day)}`} />
     <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
     <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
     <FieldGroup label="Blockers" hint={cur ? ` · # links items of ${cur.name}` : undefined}>
       {bl.map((b, i) => <div className="su-brow" key={b.key}>
         <LinkTextArea id={`su-b-${i}`} aria-label={`Blocker ${i + 1}`} rows={1} maxLength={500} value={b.text} onType={v => setB(b.key, v)} />
-        <button type="button" className="btn sm" aria-label={`Remove blocker ${i + 1}`} onClick={() => setBl(xs => xs.filter(x => x.key !== b.key))}><Ico n="x" /></button>
+        <IconButton icon="x" className="sm quiet" label={`Remove blocker ${i + 1}`} onClick={() => setBl(xs => xs.filter(x => x.key !== b.key))} />
       </div>)}
       {bl.length < 10 ? <button type="button" className="btn sm su-addb" id="su-add-b" onClick={() => setBl(xs => [...xs, { key: 'n' + ++keyN, text: '', plan: null, links: {} }])}><Ico n="plus" />Add a blocker</button> : null}
     </FieldGroup>
@@ -94,8 +96,16 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
       choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />}</FieldGroup>
     <div className="btns">
       <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>
-      {entry ? <button className="btn" type="button" id="su-del" onClick={() => void deleteCheckIn(day)}><Ico n="trash" />Delete</button> : null}
+      {entry ? <><span className="grow"></span><RowMenu id="su-mine-menu" label="Check-in actions" triggerId="su-more">
+        <Item id="su-del" className="danger" onSelect={() => setDel(true)}><Ico n="trash" />Delete check-in…</Item>
+      </RowMenu></> : null}
     </div>
+    <DialogShell open={del} onClose={() => setDel(false)} dismiss="backdrop" labelledBy="su-del-h" className="sm">
+      <h2 id="su-del-h">Delete your check-in?</h2>
+      <p>Your yesterday, today, blockers and mood for this day go for good.</p>
+      <div className="btns"><button type="button" className="btn danger" id="su-del-ok" disabled={busy} onClick={() => { setBusy(true); void deleteCheckIn(day).then(ok => { setBusy(false); if (ok) setDel(false) }) }}><Ico n="trash" />Delete check-in</button>
+        <button type="button" className="btn" onClick={() => setDel(false)}>Cancel</button></div>
+    </DialogShell>
   </Card>;
 }
 
@@ -111,7 +121,9 @@ function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
     {e.blockers.length ? <ul className="su-blockers">{e.blockers.map(b => <li key={b.id} data-blocker={b.id}>
       <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} /></span>
       {b.raid && !b.raid.gone ? <span className="chip" data-raised={b.raid.id}>{b.raid.plan_name ? `Issue in ${b.raid.plan_name}` : 'Raised as an issue'}</span>
-        : raidOn ? <button className="btn sm" data-raise={b.id} onClick={() => setRaise(b)}><Ico n="flag" />Raise as issue</button> : null}
+        : raidOn ? <RowMenu id={`su-bm-${b.id}`} label={`Actions for ${e.name}'s blocker`} data-blocker-more={b.id}>
+          <Item data-raise={b.id} onSelect={() => setRaise(b)}><Ico n="flag" />Raise as issue…</Item>
+        </RowMenu> : null}
     </li>)}</ul> : null}
     <RaiseDialog entry={e.id} blocker={raise} onClose={() => setRaise(null)} />
   </Card>;

@@ -25,7 +25,7 @@ type Ask = { mode: 'new' } | { mode: 'rename'; id: string; name: string };
 
 function ViewMenu({ g, ask }: { g: GridViewNow; ask: (a: Ask) => void }) {
   const b = g.base, item = (v: GridView) => <Check key={v.id} id={'gv-' + v.id} checked={b.id === v.id} onSelect={() => pickGridView(v.id)}>{v.name}</Check>;
-  return <Menu id="gvm" label="Grid views" trigger={<Tip tip="Saved Grid views: switch, save, share or rename"><button className="btn quiet gvb" id="gv-btn" aria-haspopup="true" aria-label={`Grid view: ${b.name}${g.edited ? ', edited' : ''}`}><Ico n="view" /><span className="tbl">View:</span><span className="gvn">{b.name + (g.edited ? ' · edited' : '')}</span><Ico n="chev-down" c="cv" /></button></Tip>}>
+  return <Menu id="gvm" label="Saved Grid views" trigger={<Tip tip="Saved Grid views: switch, save, share or rename"><button className="btn quiet gvb" id="gv-btn" aria-haspopup="true" aria-label={`Saved view: ${b.name}${g.edited ? ', edited' : ''}`}><Ico n="bookmark" /><span className="tbl">Saved view:</span><span className="gvn">{b.name + (g.edited ? ' · edited' : '')}</span><Ico n="chev-down" c="cv" /></button></Tip>}>
     <Check id="gv-default" checked={b.id === DEFAULT_ID} onSelect={() => pickGridView(DEFAULT_ID)}>Default</Check>
     {g.mine.length ? <><p className="fh" aria-hidden="true">My views</p>{g.mine.map(item)}</> : null}
     {g.shared.length ? <><p className="fh" aria-hidden="true">Shared views</p>{g.shared.map(item)}</> : null}

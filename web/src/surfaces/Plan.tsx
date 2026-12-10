@@ -2,7 +2,7 @@
 // sideways as one, the PI and its sprints across the top, everyone's time off under them (the Team grid's rows, which
 // keep their drag, click and forms), and each person's capacity per sprint with a PI tally. Every SP is the server's
 // (the Capacity tab's tables, #106), only summed here; PMs and admins edit planned SP in place and handle flags.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DOW, pl } from '../model/core';
 import { bands, diff, piTotal, planDays, tally, type Plan } from '../model/plan';
@@ -19,7 +19,7 @@ import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
 import { commitSp, FlagActs } from './Capacity';
-import { daysOff, Row, type Form } from './Ooo';
+import { daysOff, Row, showToday, type Form } from './Ooo';
 import { PiSummary } from './PiObjectives';
 import { whoColor } from './OooMonth';
 
@@ -80,6 +80,9 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   const tot = piTotal(tables), team = ps?.teams.find(t => t.id === data.team_id)?.name;
   const title = plan.pi ? `${plan.pi.name}${team ? ' · ' + team : ''} · ${monDay(plan.from)} – ${monDay(plan.to)}` : `${plan.sprints[0]!.name}${team ? ' · ' + team : ''}`;
   const totLabel = plan.zoom === 'pi' ? 'PI' : 'sprint';
+  // On opening and on moving to another PI or sprint: today's sprint scrolls into view beside the names.
+  const scroller = useRef<HTMLDivElement>(null), nowId = plan.sprints.find(s => s.start <= data.today && s.end >= data.today)?.id;
+  useLayoutEffect(() => { if (nowId !== undefined) showToday(scroller.current, `.plan-band[data-sprint="${nowId}"]`) }, [key, nowId]);
   return <>
     <div className="plan-sum" id="plan-sum" role="group" aria-label="Summary">
       <div className="plan-card"><b id="plan-planned">{tot.planned}</b><span>{`Planned SP (${totLabel})`}</span></div>
@@ -88,7 +91,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
       <div className="plan-card"><b id="plan-off">{data.people.reduce((n, p) => n + offOf(p.id), 0)}</b><span>{`Days off in the ${totLabel}`}</span></div>
       <div className="plan-card"><b id="plan-vel">{avg === null ? '–' : `~${avg}`}</b><span>Avg completed SP / sprint (last 3)</span></div>
     </div>
-    <div className="ooo-scroll plan-scroll">
+    <div className="ooo-scroll plan-scroll" ref={scroller}>
       <table className="ooo-g plan-g" id="ooo-grid" aria-label={`Plan, ${title}`} style={{ '--plan-n': days.length } as CSSProperties}>
         <thead>
           <tr className="plan-r1">
@@ -121,7 +124,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
           <tr className="plan-caph">
             <th scope="col" className="ooo-who plan-capk">Capacity (SP)<Info className="cal-ib" id="plan-key" label="What the capacity numbers mean">
               <p className="cal-info-t">{`Planned SP → available after PTO and Holiday days (1 day = 1 SP; part-day OOO doesn't count). Orange: flagged.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></Info></th>
-            {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? `${b.sprint.name} · planned → available` : ''}</td>)}
+            {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? 'planned → available' : ''}</td>)}
             <th scope="col" className="ooo-off">{`${plan.zoom === 'pi' ? 'PI' : 'Sprint'} tally`}</th>
           </tr>
           {cap ? who.map(p => {

@@ -44,7 +44,7 @@ export function InboxBell() {
     if (it) go(it.id);
   };
   const label = n ? `Inbox, ${n} unread` : 'Inbox';
-  return <Pop id="inbox" className="menu inbox" label="Inbox" open={open} onOpenChange={toggle}
+  return <Pop id="inbox" className="menu inbox" label="Inbox" side="right" open={open} onOpenChange={toggle}
     trigger={<Tip tip={label}><button className="btn icon sm inbox-bell" id="inbox-btn" aria-label={label}><Ico n="bell" />{n ? <span className="inbox-n" aria-hidden="true">{n > 9 ? '9+' : n}</span> : null}</button></Tip>}>
     {/* Around the header too, so Down from Mark all read reaches the first entry. */}
     <div className="inbox-b" onKeyDown={arrows}>

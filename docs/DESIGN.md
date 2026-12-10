@@ -62,17 +62,17 @@ them.
 | Lines | `--line` row rules and menu dividers, `--hair` borders of buttons and cards, `--rim` the border of menus, the legend, dialogs and side panels (3:1 against the dark page), `--edge` field and checkbox borders (3:1) | borders |
 | Text | `--ink`, `--mute`; `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 12 in both themes | body and secondary text |
 | Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
-| States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
+| States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft`, `--doing-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
 | Links | `--FS` ink, `--SS` teal, `--FF` violet, `--SF` plum | link type colours; none is blue, so a line never reads as in-progress work |
 | Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground, `--note` the sample-plan note's band, `--demo-ink` the demo banner's text | |
 | Feature colours | `--pal-1`, `--pal-2`, `--pal-3`, `--pal-4`, `--pal-5`, `--pal-6`, `--pal-7`, `--pal-8`, `--pal-9`, `--pal-10` | `PAL` as CSS, for the legend and the custom-colour wheel |
 | Person colours | `--who-1`, `--who-2`, `--who-3`, `--who-4`, `--who-5`, `--who-6`, `--who-7`, `--who-8`, `--who-9` | A person's dot in the Calendar, by person id (`whoColor`); feature palette hues without Slate, the same in both themes |
 | Time off types | `--tt-pto`, `--tt-hol`, `--tt-ooo`, `--on-tt`; `--tt-pto-soft`, `--tt-hol-soft`, `--tt-ooo-soft` and `--tt-pto-ink`, `--tt-hol-ink`, `--tt-ooo-ink` | PTO (blue) and Holiday (pink) day blocks with white labels, part-day OOO a dashed violet tag; the soft ground and ink for chips; the same in every calendar view |
 | Holiday bank | `--hb-fed`, `--hb-left`; `--pay` | The bank's pips (#208): a federal date booked (amber) and a day left; Holiday on another day uses `--tt-hol`. `--pay` is a PTO payout figure (Amber 12) |
-| Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
-| PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
+| Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-hatch` the holiday hatching (stronger in dark), `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
+| PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes), `--plan-band` a sprint's header band (calmer in dark); `--cap-num` a capacity number column, `--cap-num-sm` the same between 600 and 900px, `--cap-min` the capacity table's least width | the Team tab's PI plan (#227) |
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
-| Velocity | `--vel-w` the chart's most width, `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
+| Velocity | `--vel-w` the most width of a chart's summary line and empty state (the chart fills its panel), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
@@ -86,7 +86,7 @@ them.
 | Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` | font sizes |
 | Weights | `--w-regular` 400 text, `--w-medium` 600 labels, headings, controls, `--w-bold` 700 numbers and state words | font weights; no others |
 | Controls | `--ctl` 36px, `--ctl-sm` 30px, `--ctl-xs` 24px | button heights; table rows in the Grid and on a release page; summary problems |
-| Widths | `--w-pop` 260px least popover/card width, `--w-pop-max` 340px most a menu grows, `--w-grow` 220px growing toolbar field, `--w-field-sm` 180px short field, `--grab` 12px resize hit strip | repeated widths |
+| Widths | `--w-pop` 260px least popover/card width, `--w-pop-max` 340px most a menu grows, `--w-grow` 220px growing toolbar field, `--w-field-sm` 180px short field, `--grab` 12px resize hit strip, `--g-kind-w` 160px the Grid's Type column at most (`--g-kind-sm` 120px under 900px), `--chip-h` 20px a chip's outer height (a release row's first line) | repeated widths |
 | Elevation | `--e1` lifted while dragged, `--e2` menus/popovers/toast, `--e3` dialogs and panels | box-shadow |
 | Rings | `--ring-on` a pressed part of the summary bar, `--crit-halo` the yellow critical-path halo, `--sel-bar` the selected-row bar (`--sel-bar-late` in `--late`) | box-shadow drawn as a ring or bar |
 | Layers | see below | z-index |
@@ -302,13 +302,17 @@ The plan title (`.ttl`) is as wide as its text (`field-sizing:content`, up to
 half the bar), so *As of* sits right after the name.
 
 ### Toolbar `.toolbar`
-The one row of plan tools above the view (decision 16): view tabs, the map's
-Rows switch, Filter, View, Add, Undo, then zoom, Legend and Full screen pinned
-right (`.zm`). Above 600px it scrolls sideways rather than wrap. On phones it
-wraps onto two rows (decision 44): the chosen view tab keeps its name, every
-other control is icon-only (its words stay in a `.tbl` span for screen readers),
-and the `.tsep` separators drop out. A control that does nothing on the current
-view is hidden, not disabled (Filter and View on Releases).
+The plan tools above the view (decision 173, which replaces 16 and 44): one row, never scrolled sideways and never clipped. The view tabs
+(`.tabw`) take the room the tools leave; tabs that don't fit move, from the end, into a **More** menu
+(`#tab-more-btn`) after the tab list, and the chosen view always stays a tab. The tools (`.tools`) are pinned right
+in one order on every view: the map's Rows switch, Filter, View, map zoom (`#zm-grp`), then Add, Undo, Legend and
+Full screen (`.zm`), so Undo and the controls after it sit at the same place on every view. A tool that does nothing
+on the current view is off with a tooltip saying why (Filter on Releases, Metrics and the Grid, which has its own;
+View on the list views), not hidden; only the map's own controls (Rows, zoom) leave other views. A toolbar under
+1000px wide (a container query) shows the tools icon-only, their words kept in a `.tbl` span for screen readers and in
+each tooltip; on phones only the chosen view tab keeps its name, and the map's zoom moves into the View menu. The tab
+row always keeps the chosen tab and More; when that leaves the tools no room, they take a second row, still at the
+right.
 
 ### Context menu `#cm`
 `surfaces/ContextMenus.tsx` (decision 55): the `.menu` shell at the pointer (or
@@ -360,8 +364,9 @@ left edge (`.drh`, a Resize edge).
 App scope (decisions 40, 94): a page at `#settings` in place of the plan, so it
 can be linked to; Back, Escape or the header's back button (`#ap-x`) leave it,
 and `#settings/<section>` opens it at one section. The sidebar's gear goes to
-it and is marked as the page shown. One centered column (`.setp-col`,
-`--set-col`) of sections (`section.apsec[data-apsec]`), ruled off from each
+it and is marked as the page shown. One column of sections (`.setp-col`, up to `--set-wide`) centred together with the section
+index (`.setp-idx`, from 1200px), which marks the section in view and the last one at the foot of the page. On/off
+settings are switches (`.ck.tgl`) everywhere; a turned-off module's access picker is off too. The column holds sections (`section.apsec[data-apsec]`), ruled off from each
 other, each heading (`h3`) with its scope on the right (`.apsec-sc`: This
 browser, Everyone on this plan, This server). Inside a section, `.aprow` (from
 `<SetRow>` in `ui/controls.tsx`) is a short label column (`--set-lbl`) and its
@@ -443,16 +448,31 @@ same, ruled off as a panel's footer.
 ### Chip `.chip`
 A small rounded label. Modifiers: `.rel` a release or team on a map row, `.dir`
 Upstream/Downstream/Needed on the selected chain (`.fdn` filled, `.rpre`
-dashed), `.late` overdue or late start (`.rk` dashed at risk, `.bad` red),
-`.st` a release status (`.active`, `.released`), `.ok`. The date flag of an
-item or release is `<LateFlag od ls rk tips>`, one copy for the map and
-Releases. `.alert` is a summary problem: plain text with a small dot and the
-bold count in the problem's colour (`--k`; `.a-late`, `.a-risk` with a hollow
-dot), problems spaced apart by the `.att` gap; pressed shows a soft tint and
-underline.
+dashed), `.lab` a label in its own colour.
+
+A status chip is one anatomy, a 1px border in the state's colour on its soft
+ground, with one tone per state:
+
+| Tone | Class | Used for |
+|---|---|---|
+| Neutral | none | planned, open, off |
+| In progress | `.doing` (`--doing`) | a release in progress, an open PI |
+| Done | `.ok` (`--ok`) | released, met, on, current |
+| Late | `.late` (`--late`) | overdue, late start, partly met |
+| At risk | `.late.rk` | at risk, owner out: dashed in light, solid on `--late-soft` in dark |
+| Blocked | `.bad` (`--red`) | blocked, missed, an overdue log entry |
+
+Only at risk and forecast states are dashed: `.late.rk`, the map's Needed
+chip (`.dir.rpre`, work a release will wait on) and projections in charts. A release status is `.st` plus its status
+(`.planned`, `.active`, `.released`) and tone. A RAG chip (`.rag`) is `.bad`,
+amber on `--yel-soft`, or `.ok`. The date flag of an item or release is
+`<LateFlag od ls rk tips>`, one copy for the map and Releases. `.alert` is a
+summary problem: plain text with a small dot and the bold count in the
+problem's colour (`--k`; `.a-late`, `.a-risk` with a hollow dot), problems
+spaced apart by the `.att` gap; pressed shows a soft tint and underline.
 
 ```html
-<i class="chip late">Overdue 2d</i> <span class="chip st released">Released</span>
+<i class="chip late">Overdue 2d</i> <span class="chip st released ok">Released</span>
 ```
 
 ### Field `.field`
@@ -500,7 +520,7 @@ tall. `defaultValue` makes it uncontrolled (integration cards read it back by
 `<Checkbox checked onChange>` on `@radix-ui/react-checkbox`: a `button` with
 `role="checkbox"` and `aria-checked`, drawn as the field checkbox (`--edge`
 border, `--solid` fill and `--on-solid` check when on). `role="switch"` with
-class `.tgl` makes the integration switch. `checked="indeterminate"` draws a
+class `.tgl` makes a switch, the one on/off control in Settings and integrations; off, its track and knob are `--mute` for 3:1 contrast. `checked="indeterminate"` draws a
 partly ticked group (`--dash` on the `--solid` fill, `aria-checked="mixed"`);
 a click on it ticks. Use it through `CheckRow` unless it stands alone.
 
@@ -665,7 +685,7 @@ takes `--accent-soft` and `--sel-bar` like Quick find's. The textarea is the
 or Tab insert `[[item:<id>]]`, Esc, a space or backspacing past the trigger
 close it; Enter after a bare `#` stays a new line unless the list was moved through, and keys inside an IME composition are left alone. Away from the field, text with links (`aria-hidden`: the textarea under it is what a screen reader reads) shows as `.lt-view`, drawn as
 the textarea is, each link a `.chip.lt-chip` button that opens what it names,
-or a dashed `--mute` chip naming what is gone (*item gone*); a click on its text goes back to typing.
+or a muted chip on `--pane` naming what is gone (*item gone*); a click on its text goes back to typing.
 
 ### Check row `.fo` / `.pk`
 A checkbox whose whole row is its label, from `<CheckRow cls inner>` in
@@ -760,7 +780,7 @@ available (3 days OOO)" with Accept, Edit and Keep anyway; a kept one
 gives planned, available and the flagged count in `--late`. A PM's Calendar
 button carries a `Count` badge (`tone="late"`) with the count, and the OOO tab shows the
 change to capacity in a `.cal-note` line with a `--late` icon. Velocity
-(`.vel`) sits under the table, at most `--vel-w` wide: a plain SVG bar chart,
+(`.vel`) sits under the table, as wide as its panel: a plain SVG bar chart,
 three bars a sprint in `--vel-planned`, `--vel-avail` and `--vel-done` (step 9,
 Grass 10 in light, so each bar is 3:1 on the page), grid
 lines in `--line` and labels in `--mute` at `--t-xs`, a key below, and a Chart/Table
