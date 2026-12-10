@@ -7,7 +7,10 @@ import { CFG, VERSION } from "../config";
 import { dumps, now, str as pyText, type Dict, type JsonVal } from "../compat";
 
 /** A provider call failed; the message is safe to show (it never holds the token). */
-export class IntError extends Error {}
+/** A failed outside call, said for people; `status` is the HTTP status when the tracker answered one (0 otherwise). */
+export class IntError extends Error {
+  constructor(message: string, readonly status = 0) { super(message); }
+}
 
 const INT_BODY = 20 * 1024 * 1024; // largest provider reply read
 
@@ -240,8 +243,8 @@ async function call(cfg: IntCfg, method: string, url: string, headers: Record<st
     if (e instanceof IntError) throw e;
     if (e instanceof HttpStatus) {
       const hint = ({ 401: " (check the token)", 403: " (the token lacks permission)", 404: " (check the base URL)" } as Record<number, string>)[e.code] ?? "";
-      if (quiet) throw new IntError(`${host} answered ${e.code}`);
-      throw new IntError(`${host} answered ${e.code}${hint}: ${errText(e.body)}`);
+      if (quiet) throw new IntError(`${host} answered ${e.code}`, e.code);
+      throw new IntError(`${host} answered ${e.code}${hint}: ${errText(e.body)}`, e.code);
     }
     if (e instanceof Timeout) throw new IntError(left() <= 1 ? DEADLINE(host) : `${host} did not answer in time`);
     const code = e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : "";
