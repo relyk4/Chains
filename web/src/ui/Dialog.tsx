@@ -15,9 +15,11 @@ import { InDialog } from './menus';
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
 
-export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, live = false, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
+export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, live = false, onEscape, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
   open: boolean; onClose?: () => void; ovId?: string; top?: boolean; className?: string; id?: string;
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
+  /** Esc goes here instead of closing: 'nudge' shows the unsaved-changes nudge (dismiss 'form'). */
+  onEscape?: () => 'nudge' | 'done';
   /** Its edits save as they're made (mutate()), so Undo still works while it's open (Keys.tsx). */
   live?: boolean;
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
@@ -46,7 +48,7 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
       <Dialog.Overlay className={top ? 'ov top' : 'ov'} id={ovId} ref={ov}>
         <Dialog.Content ref={box} className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           data-nudge={nudge ? nudge % 2 : undefined} data-live={live ? '' : undefined}
-          onEscapeKeyDown={dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
+          onEscapeKeyDown={onEscape ? e => { e.preventDefault(); if (onEscape() === 'nudge') setNudge(n => n + 1) } : dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
           onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
           <InDialog value>{children}</InDialog>
           {/* Always present, so the status region exists before its text arrives; a new span per nudge is announced each time. */}

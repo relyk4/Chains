@@ -8,7 +8,7 @@ import { IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { CommitInput } from './edparts';
-import { Members } from './TeamMembers';
+import { AddPeople, Members } from './TeamMembers';
 
 /** Run a change; its error, if any, goes to a toast. */
 const run = (p: Promise<void>) => { p.catch((e: Error) => toast(e.message)) };
@@ -17,32 +17,40 @@ const run = (p: Promise<void>) => { p.catch((e: Error) => toast(e.message)) };
 function TeamGroups({ t }: { t: Team }) {
   const commit = (k: 'group' | 'pm_group', v: string) => { const g = v.trim() || null; if (g !== t[k]) run(mapTeam(t, { [k]: g })) };
   return <>
-    <label className="field">Keycloak group<CommitInput className="pt-grp" aria-label={`Keycloak group for ${t.name}`} placeholder="e.g. /teams/data-platform" value={t.group ?? ''} onCommit={v => commit('group', v)} /></label>
-    <label className="field">PM group<CommitInput className="pt-grp" aria-label={`PM group for ${t.name}`} placeholder="Optional" value={t.pm_group ?? ''} onCommit={v => commit('pm_group', v)} /></label>
     <div className="field">People come from
       <Segmented aria-label={`How ${t.name} gets its people`} attr="data-src" value={t.source} onPick={v => { if (v !== t.source) run(mapTeam(t, { source: v })) }}
         choices={[{ v: 'chains', label: 'Managed in Chains', tip: 'Admins and the team\'s PM add and remove people here' }, { v: 'group', label: 'From Keycloak group', tip: 'Each sign-in puts people on this team from the group, and its PMs from the PM group' }]} />
       {t.source === 'group' ? <span className="hint" id={`pt-rule-${t.id}`}>People in no mapped group have no team.</span> : null}</div>
+    {/* The groups matter only while the team takes its people from them. */}
+    {t.source === 'group' ? <>
+    <label className="field">Keycloak group<CommitInput className="pt-grp" aria-label={`Keycloak group for ${t.name}`} placeholder="e.g. /teams/data-platform" value={t.group ?? ''} onCommit={v => commit('group', v)} /></label>
+    <label className="field">PM group<CommitInput className="pt-grp" aria-label={`PM group for ${t.name}`} placeholder="Optional" value={t.pm_group ?? ''} onCommit={v => commit('pm_group', v)} /></label>
+    </> : null}
   </>;
 }
 
 /** A team's dialog; its fields save as each one is left, as before. */
 function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => void }) {
   const canRename = t.can.includes('rename'), canDelete = t.can.includes('delete'), map = (data.settings.groups || t.source === 'group') && t.can.includes('map');
-  const [sure, setSure] = useState(false);
-  return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy="pt-team-h" dismiss="backdrop">
+  // adding: Add people shows in place of the team; back: it just closed, so focus returns to its button.
+  // picked: people ticked in Add people, which Esc or a click outside would drop, so those nudge instead.
+  const [sure, setSure] = useState(false), [adding, setAdding] = useState(false), [back, setBack] = useState(false), [picked, setPicked] = useState(false);
+  const leave = () => { setAdding(false); setPicked(false); setBack(true) };
+  return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy={adding ? 'pt-pick-h' : 'pt-team-h'} dismiss={adding ? 'form' : 'backdrop'} dirty={adding && picked}
+    onEscape={adding ? () => { if (picked) return 'nudge'; leave(); return 'done' } : undefined}>
+    {adding ? <AddPeople t={t} data={data} onClose={leave} onPicked={setPicked} /> : <>
     <h2 id="pt-team-h">{t.name}</h2>
     <div className="pt-form">
       {canRename ? <label className="field">Team name<CommitInput className="pt-tn" aria-label={`Team name, ${t.name}`} value={t.name} onCommit={v => { if (v.trim() && v.trim() !== t.name) run(renameTeam(t, v)) }} /></label> : null}
       {map ? <TeamGroups t={t} /> : null}
     </div>
-    <Members t={t} data={data} onLeft={onClose} />
+    <Members t={t} data={data} onAdd={() => setAdding(true)} back={back} onLeft={onClose} />
     <div className="btns">
       {canDelete ? sure ? <><span className="hint">Its people and plans are left with no team.</span>
         <button className="btn danger" data-del={t.id} aria-label={`Delete team ${t.name}`} onClick={() => deleteTeam(t).then(onClose, (e: Error) => toast(e.message))}><Ico n="trash" />Delete team</button></>
-        : <button className="btn quiet" id="pt-del-ask" onClick={() => setSure(true)}><Ico n="trash" />Delete team…</button> : null}
+        : <button className="btn quiet danger" id="pt-del-ask" onClick={() => setSure(true)}><Ico n="trash" />Delete team…</button> : null}
       <span className="grow"></span><button className="btn pri" id="pt-team-close" onClick={onClose}>Done</button>
-    </div>
+    </div></>}
   </DialogShell>;
 }
 

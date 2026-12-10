@@ -25,6 +25,11 @@
  .pt-tbl td:not(.pt-who,.pt-c-act,.pt-c-sel){order:3;color:var(--mute);font-size:var(--t-sm)}
  .pt-tbl td:not(.pt-who,.pt-c-act,.pt-c-sel)+td:not(.pt-c-act)::before{content:'·';margin-right:var(--s2)}
  .pt-tbl tr.pt-gh{display:block}
+ /* The bulk toolbar stays where the hidden header row was. */
+ .pt-tbl thead:has(.pt-bulk-cell){display:block;border-radius:var(--r-2) var(--r-2) 0 0;background:var(--accent-soft)}
+ .pt-tbl .pt-bulk-cell{flex:1;order:1;color:var(--ink);font-size:var(--t-sm)}
+ .pt-bulk-cell>.pt-bulk{flex-wrap:wrap}
+ .pt-tbl thead:has(.pt-bulk-cell)+tbody>tr:first-child{border-top:1px solid var(--line)}
 }
 /* The map's Rows switch is icon-only below 1440px so the toolbar still fits a laptop screen; the words stay for screen readers and in the tooltip. */
 @media(max-width:1440px){

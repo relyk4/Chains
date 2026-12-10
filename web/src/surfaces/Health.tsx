@@ -12,7 +12,8 @@ import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
-import { Card, Empty, FieldGroup, Meta, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Item } from '../ui/menus';
+import { Card, Empty, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { ToolPage } from './ToolPage';
 import { when } from './Retro';
@@ -31,7 +32,7 @@ export function HealthButton({ on }: { on: boolean }) {
 export function Health() {
   const d = pulse.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
   const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
-  return <ToolPage id="health" className="hc" icon="status" title="Health check" narrow>
+  return <ToolPage id="health" className="hck" icon="status" title="Health check" narrow>
       <Toolbar>
         {p?.me.role === 'admin' && teams.length ? <Select id="hc-team" aria-label="Team" value={team || String(p?.me.team_id ?? '')} onChange={v => pickPulseTeam(v === String(p?.me.team_id) ? '' : v)}
           options={teams.map(t => ({ v: String(t.id), l: t.name }))} /> : <h3 className="sec-h">{d?.team ?? p?.team?.name ?? ''}</h3>}
@@ -93,6 +94,9 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
 }
 
 function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boolean }) {
+  // Delete round asks first; its dialog closes once the round is gone.
+  const [ask, setAsk] = useState(false), [gone, setGone] = useState(false);
+  const del = () => { setGone(true); void deleteRound(r.id).then(ok => { setGone(false); if (ok) setAsk(false) }) };
   const [s, setS] = useState<string[]>(() => r.questions.map((_, i) => String(r.mine?.[i] ?? ''))), [busy, setBusy] = useState(false);
   const full = s.every(Boolean);
   const submit = (e: FormEvent) => {
@@ -102,17 +106,25 @@ function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boole
     void answerRound(r.id, s.map(Number)).then(ok => { setBusy(false); if (ok) toast('Thanks, your answer is in.') });
   };
   return <Card as="form" id="hc-open" onSubmit={submit} aria-labelledby="hc-open-h">
-    <SectionHead headingId="hc-open-h" title={`${r.name} · open`}><Meta as="span" id="hc-count">{`${r.answers} answered`}</Meta></SectionHead>
+    <SectionHead headingId="hc-open-h" title={`${r.name} · open`}><Meta as="span" id="hc-count">{`${r.answers} answered`}</Meta>
+      {/* Delete stays out of the row of answer and Close round, in the round's ⋯ menu. */}
+      {manage ? <RowMenu id="hc-more" triggerId="hc-more-btn" label={`Actions for ${r.name}`} tip="More">
+        <Item id="hc-del" className="danger" onSelect={() => setAsk(true)}><Ico n="trash" />Delete round…</Item>
+      </RowMenu> : null}</SectionHead>
+    {mine ? <p className="hint">1: not at all, 5: completely. You can change your answer until the round is closed.</p> : null}
     {mine ? r.questions.map((q, i) => <FieldGroup className="hc-q" key={q} label={q} labelId={`hc-q${i}`}>
       <Segmented aria-labelledby={`hc-q${i}`} attr="data-score" value={s[i] ?? ''} onPick={v => setS(xs => xs.map((x, j) => j === i ? v : x))}
         choices={SCALE.map(v => ({ v, label: v, tip: v === '1' ? 'Not at all' : v === '5' ? 'Completely' : undefined }))} />
     </FieldGroup>) : <p className="hint">Only the team's people answer its health check.</p>}
-    <p className="hint">1: not at all, 5: completely. You can change your answer until the round is closed.</p>
     <div className="btns">
       {mine ? <button className="btn pri" id="hc-send" type="submit" disabled={busy || !full}><Ico n="check" />{r.mine ? 'Update answer' : 'Send answer'}</button> : null}
       {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => void closeRound(r.id)}><Ico n="lock" />Close round</button> : null}
-      {manage ? <button className="btn" type="button" id="hc-del" onClick={() => void deleteRound(r.id)}><Ico n="trash" />Delete</button> : null}
     </div>
+    <DialogShell open={ask} onClose={() => setAsk(false)} dismiss="backdrop" labelledBy="hc-del-h" id="hc-del-dlg" className="sm">
+      <h2 id="hc-del-h">{`Delete ${r.name}?`}</h2>
+      <p>Its answers go with it. This can't be undone.</p>
+      <div className="btns"><button className="btn danger" type="button" id="hc-del-ok" disabled={gone} onClick={del}><Ico n="trash" />Delete round</button><button className="btn" type="button" onClick={() => setAsk(false)}>Cancel</button></div>
+    </DialogShell>
   </Card>;
 }
 

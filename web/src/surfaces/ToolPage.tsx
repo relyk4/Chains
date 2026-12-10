@@ -14,10 +14,12 @@ export function PageHeader({ icon, title, titleId, bar, end, search = true }: { 
   </header>;
 }
 
-/** A whole module page: <main> with its header and content. narrow centres the content in a reading column. */
-export function ToolPage({ id, className, narrow, bodyClass, children, ...head }: Parameters<typeof PageHeader>[0] & { id: string; className?: string; narrow?: boolean; bodyClass?: string; children: ReactNode }) {
-  return <main className={'main' + (className ? ' ' + className : '')} id={id}>
+/** A whole module page: <main> with its header and content. The content is centred in one of the two page widths
+ * (docs/DESIGN.md, Parts): narrow, the reading column (--pg-w); wide, the wide one for tables and grids (--pg-w-wide).
+ * The <main> is the skip link's target, so it takes focus without joining the Tab order. */
+export function ToolPage({ id, className, narrow, wide, bodyClass, children, ...head }: Parameters<typeof PageHeader>[0] & { id: string; className?: string; narrow?: boolean; wide?: boolean; bodyClass?: string; children: ReactNode }) {
+  return <main className={'main' + (className ? ' ' + className : '')} id={id} tabIndex={-1}>
     <PageHeader {...head} />
-    <div className={'content' + (narrow ? ' pg-narrow' : '') + (bodyClass ? ' ' + bodyClass : '')}>{children}</div>
+    <div className={'content' + (narrow ? ' pg-narrow' : wide ? ' pg-wide' : '') + (bodyClass ? ' ' + bodyClass : '')}>{children}</div>
   </main>;
 }

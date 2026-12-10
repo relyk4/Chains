@@ -20,10 +20,12 @@ import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
-import { Meter } from '../ui/parts';
+import { FieldGroup, Meter } from '../ui/parts';
 import { Arm } from './edparts';
 
 const FIST = [1, 2, 3, 4, 5] as const;
+/** A new objective's planned BV: the middle of the scale, for the PM to move. */
+const BV_NEW = 5;
 const FIST_SAY = ['No confidence', 'Low', 'Some', 'High', 'Very high'];
 
 /** Open a linked item in its plan, leaving the Objectives page. */
@@ -65,7 +67,7 @@ const STATE: Record<BvState, { l: string; cls: string; tip: string }> = {
   open: { l: 'Open', cls: '', tip: 'No actual BV yet' },
   met: { l: 'Met', cls: ' ok', tip: 'Actual BV at or above planned' },
   part: { l: 'Partly met', cls: ' late', tip: 'Some of the planned BV delivered' },
-  missed: { l: 'Missed', cls: ' late bad', tip: 'No BV delivered' },
+  missed: { l: 'Missed', cls: ' bad', tip: 'No BV delivered' },
 };
 
 /** The objectives, committed first and stretch under them, each group with its count and planned BV. */
@@ -167,7 +169,7 @@ interface KrRow extends KeyResult { key: number; t: string; c: string }
 /** The objective's key results (#407): read as name, progress and numbers; the PM edits, adds and removes them. */
 function KrEdit({ ks, edit, onChange }: { ks: KrRow[]; edit: boolean; onChange: (ks: KrRow[]) => void }) {
   const set = (k: KrRow, p: Partial<KrRow>) => onChange(ks.map(x => (x === k ? { ...x, ...p } : x)));
-  return <div className="pio-items pio-krs" id="pio-krs" role="group" aria-labelledby="pio-kl"><p className="pi-sl" id="pio-kl">Key results</p>
+  return <FieldGroup className="pio-items" label="Key results" labelId="pio-kl">{id => <div className="pio-grp pio-krs" id="pio-krs" role="group" aria-labelledby={id}>
     {ks.length ? ks.map((k, i) => <div key={k.key} className="pio-kri" data-kr={i}>
       {edit ? <>
         <input className="pio-krn" aria-label={`Key result ${i + 1}`} placeholder="What you'll measure" maxLength={200} value={k.name} onChange={e => set(k, { name: e.target.value })} />
@@ -179,17 +181,18 @@ function KrEdit({ ks, edit, onChange }: { ks: KrRow[]; edit: boolean; onChange: 
         <span className="muted">{`${k.current} of ${k.target} · ${krPct(k)}%`}</span></>}
     </div>) : <p className="hint">None yet.</p>}
     {edit && ks.length < MAX_KRS ? <button type="button" className="btn sm" id="pio-kr-add" onClick={() => onChange([...ks, { key: Math.max(-1, ...ks.map(x => x.key)) + 1, name: '', target: 0, current: 0, t: '', c: '' }])}><Ico n="plus" />Add key result</button> : null}
-  </div>;
+  </div>}</FieldGroup>;
 }
 
 /** An objective's details: read by everyone, edited by the PM and admins. */
 export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective | null; onClose: () => void }) {
   const edit = s.can_edit, plans = useStore(st => st.plans);
   const [title, setTitle] = useState(o?.title ?? ''), [stretch, setStretch] = useState(o?.stretch ?? false);
-  const [planned, setPlanned] = useState(String(o?.planned_bv ?? '')), [actual, setActual] = useState(o?.actual_bv === null || !o ? '' : String(o.actual_bv));
+  const [planned, setPlanned] = useState(String(o?.planned_bv ?? BV_NEW)), [actual, setActual] = useState(o?.actual_bv === null || !o ? '' : String(o.actual_bv));
   const [items, setItems] = useState<ItemLink[]>(o?.items ?? []), [pid, setPid] = useState(''), [got, setGot] = useState<PlanItem[] | null>(null);
   const [krs, setKrs] = useState<KrRow[]>(() => (o?.key_results ?? []).map((k, key) => ({ ...k, key, t: String(k.target), c: String(k.current) })));
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  // err: the form's error at its foot; bad: a field's, under that field.
+  const [err, setErr] = useState(''), [bad, setBad] = useState<{ k: 'title' | 'planned' | 'actual'; msg: string } | null>(null), [busy, setBusy] = useState(false);
   const pick = (id: string) => {
     setPid(id); setGot(null);
     if (!id) return;
@@ -201,9 +204,10 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
   };
   const save = async () => {
     const p = Number(planned), a = actual.trim() === '' ? null : Number(actual);
-    if (!title.trim()) { setErr('Give the objective a title.'); return }
-    if (!Number.isInteger(p) || p < BV_MIN || p > BV_MAX) { setErr(`Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.`); return }
-    if (a !== null && (!Number.isInteger(a) || a < 0 || a > BV_MAX)) { setErr(`Actual BV is a whole number from 0 to ${BV_MAX}, or empty.`); return }
+    if (!title.trim()) { setBad({ k: 'title', msg: 'Give the objective a title.' }); return }
+    if (!Number.isInteger(p) || p < BV_MIN || p > BV_MAX) { setBad({ k: 'planned', msg: `Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.` }); return }
+    if (a !== null && (!Number.isInteger(a) || a < 0 || a > BV_MAX)) { setBad({ k: 'actual', msg: `Actual BV is a whole number from 0 to ${BV_MAX}, or empty.` }); return }
+    setBad(null);
     const key_results = krs.map(k => ({ name: k.name.trim(), target: Number(k.t), current: Number(k.c || 0) }));
     if (key_results.some(k => !k.name || !(k.target > 0) || !(k.current >= 0))) { setErr('Each key result needs a name, a target above 0 and a current value from 0.'); return }
     const f = { title: title.trim(), stretch, planned_bv: p, actual_bv: a, items: items.map(x => ({ plan: x.plan, item: x.item })), key_results };
@@ -214,20 +218,24 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
     setBusy(true);
     try { await deleteObjective(o!); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
-  return <DialogShell open onClose={onClose} className="pio-dlg" id="pio-dlg" labelledBy="pio-dh" dismiss={edit ? 'form' : 'any'}>
+  const fieldErr = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? { 'aria-invalid': true, 'aria-describedby': 'pio-' + k + '-err' } : {};
+  const errUnder = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? <span className="ferr" id={'pio-' + k + '-err'} role="alert">{bad.msg}</span> : null;
+  return <DialogShell open onClose={onClose} className="pio-dlg" id="pio-dlg" top labelledBy="pio-dh" dismiss={edit ? 'form' : 'any'}>
     <h2 id="pio-dh">{o ? (edit ? 'Objective' : o.title) : 'New objective'}</h2>
     <form onSubmit={e => { e.preventDefault(); void save() }}>
       {edit ? <>
-        <label className="field">Title<input id="pio-title" maxLength={200} value={title} onChange={e => setTitle(e.target.value)} autoFocus /></label>
-        <div className="ooo-dates">
-          <div className="field pio-type"><span>Type</span><Segmented id="pio-type" attr="data-type" aria-label="Type" value={stretch ? 'stretch' : 'committed'} onPick={v => setStretch(v === 'stretch')}
-            choices={[{ v: 'committed', label: 'Committed', tip: 'Counts toward predictability' }, { v: 'stretch', label: 'Stretch', tip: 'Adds to actual BV only' }]} /></div>
-          <label className="field">{`Planned BV (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} onInput={setPlanned} onCommit={setPlanned} /></label>
-          <label className="field">Actual BV (at the period's end)<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} onInput={setActual} onCommit={setActual} /></label>
+        <label className="field">Title<input id="pio-title" maxLength={200} value={title} onChange={e => { setTitle(e.target.value); if (bad?.k === 'title') setBad(null) }} autoFocus {...fieldErr('title')} />{errUnder('title')}</label>
+        <div className="pio-nums">
+          <FieldGroup className="pio-type" label="Type">{id => <Segmented id="pio-type" attr="data-type" aria-labelledby={id} value={stretch ? 'stretch' : 'committed'} onPick={v => setStretch(v === 'stretch')}
+            choices={[{ v: 'committed', label: 'Committed', tip: 'Counts toward predictability' }, { v: 'stretch', label: 'Stretch', tip: 'Adds to actual BV only' }]} />}</FieldGroup>
+          <label className="field">{`Planned BV (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} onInput={setPlanned} onCommit={setPlanned} {...fieldErr('planned')} />{errUnder('planned')}</label>
+          {/* Actual BV is known only once the period is over, so a new objective doesn't ask for it; the row and this
+              dialog take it later. */}
+          {o ? <label className="field">Actual BV<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} onInput={setActual} onCommit={setActual} {...fieldErr('actual')} />{errUnder('actual')}</label> : null}
         </div>
       </> : o ? <p className="pio-facts">{`${o.stretch ? 'Stretch' : 'Committed'} · planned BV ${o.planned_bv} · actual BV ${o.actual_bv ?? 'not yet'}`}</p> : null}
       <KrEdit ks={krs} edit={edit} onChange={setKrs} />
-      <div className="pio-items" id="pio-items" role="group" aria-labelledby="pio-il"><p className="pi-sl" id="pio-il">Linked plan items</p>
+      <FieldGroup className="pio-items" label="Linked plan items" labelId="pio-il">{id => <div className="pio-grp" id="pio-items" role="group" aria-labelledby={id}>
         {items.length ? items.map(l => <div key={l.plan + ':' + l.item} className="pio-item" data-item={l.item}>
           {l.plan_name === null ? <span className="muted">{`${l.item} · Plan deleted`}</span>
             : l.name === null ? <span className="muted">{`${l.item} · no longer in ${l.plan_name}`}</span>
@@ -238,7 +246,7 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
           <Select id="pio-plan" aria-label="Plan" value={pid} options={[{ v: '', l: 'Link from a plan…' }, ...plans.map(p => ({ v: p.id, l: p.name || 'Untitled plan' }))]} onChange={pick} />
           {got ? <Select id="pio-item" aria-label="Item" value="" options={[{ v: '', l: got.length ? 'Pick an item' : 'That plan has no items' }, ...got.map(x => ({ v: x.id, l: x.label }))]} onChange={v => { if (v) link(v) }} /> : null}
         </div> : null}
-      </div>
+      </div>}</FieldGroup>
       {err ? <p className="ferr" id="pio-err" role="alert">{err}</p> : null}
       <div className="btns">
         {edit && o ? <Arm type="button" className="btn danger" id="pio-del" disabled={busy} icon="trash" label="Delete" armed="Click again to delete" onFire={() => void remove()} /> : null}

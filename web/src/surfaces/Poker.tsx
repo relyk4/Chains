@@ -49,6 +49,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
   return <>
     <header className="appbar pk-bar">
       <AppBarStart />
+      <IconButton icon="chev-left" className="quiet" id="pk-back" label="Leave for the lobby" tip="Back to all sessions" onClick={() => { void leaveSession().then(() => toast('You left the session.')) }} />
       {/* Grows from 8em, so the bar's buttons never wrap under it: the name shortens instead. */}
       <div className="pk-head">
         <h2 className="pk-ttl" id="pk-ttl">{s.name}</h2>
@@ -176,8 +177,9 @@ function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: Add
     </button>
     <div className="pk-sth">
       <h3 id="pk-st-h" className="pk-h">{s.stories.length ? `Stories · ${done} of ${s.stories.length} done` : 'Stories'}</h3>
+      {/* With no story to vote on, the round's own Add stories is the one way in. */}
       {picking ? <button className="btn sm quiet" id="pk-pick-done" onClick={stop}><Ico n="x" />Done</button>
-        : <button className="btn sm" id="pk-add" onClick={() => onAdd('plan')}><Ico n="plus" />Add</button>}
+        : cur ? <button className="btn sm" id="pk-add" onClick={() => onAdd('plan')}><Ico n="plus" />Add</button> : null}
     </div>
     {picking ? <div className="pk-pickbar" id="pk-picking">
       <label className="pk-ck"><Checkbox id="pk-sel-all" checked={chosen.length === ids.length && ids.length > 0 ? true : chosen.length ? 'indeterminate' : false} onChange={() => setSel(new Set(chosen.length === ids.length ? [] : ids))} />{`${chosen.length} selected`}</label>
@@ -192,7 +194,7 @@ function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: Add
           onClick={() => { if (picking) toggle(i, !sel.has(x.id)); else void pickStory(x.id) }}>
           {x.key && x.key !== x.title ? <b>{x.key}</b> : null}<span>{x.title}</span>
         </button>
-        <span className={'pk-pts' + (x.sp !== null ? ' ok' : x.id === s.current ? ' cur' : '')} aria-hidden="true">{chip(x, s)}</span>
+        <span className={'pk-pts' + (x.sp !== null ? ' ok' : x.id === s.current ? ' cur' : ' none')} aria-hidden="true">{chip(x, s)}</span>
         {picking ? null : <span className="pk-acts">
           <IconButton icon="arrow-up" className="sm" label={`Move ${x.title} up`} disabled={i === 0} onClick={() => move(x.id, i - 1)} />
           <IconButton icon="arrow-down" className="sm" label={`Move ${x.title} down`} disabled={i === s.stories.length - 1} onClick={() => move(x.id, i + 1)} />

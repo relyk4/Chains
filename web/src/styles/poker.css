@@ -60,7 +60,7 @@
 
 .pk-stories{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
 .pk-stbar{display:none}
-.pk-sth{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding-left:var(--s1)}
+.pk-sth{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--ctl-sm);padding-left:var(--s1)}
 .pk-sth .pk-h{color:var(--ink);font-weight:var(--w-bold)}
 .pk-pickbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s3)}
 .pk-stories .pk-pickbar{margin:0;padding:0 var(--s1)}
@@ -80,6 +80,7 @@
 .pk-pick b{flex:none}
 .pk-pts{min-width:1.8em;padding:0 var(--s2);border-radius:var(--r-1);color:var(--mute);font-size:var(--t-xs);text-align:center}
 .pk-pts.cur{color:var(--accent);font-weight:var(--w-bold)}
+.pk-pts.none{border:1px solid var(--hair);background:var(--pane)}
 .pk-pts.ok{background:var(--ok-soft);color:var(--ok);font-size:var(--t-sm);font-weight:var(--w-bold)}
 /* Move and remove show over the points while the row is hovered or holds focus. */
 .pk-acts{position:absolute;top:50%;right:var(--s1);display:none;transform:translateY(-50%);background:var(--bg);border-radius:var(--r-2)}
@@ -141,7 +142,7 @@
 .pk-cb.top{fill:var(--solid);stroke:var(--solid)}
 .pk-cn{fill:var(--mute);font-size:var(--t-xs)}
 .pk-cl{fill:var(--ink);font-size:var(--t-sm);font-weight:var(--w-bold)}
-.pk-chartw{position:relative}
+.pk-chartw{position:relative;width:fit-content;max-width:100%;margin-inline:auto}
 .pk-chartw::before{content:'';position:absolute;top:var(--pk-chart-base);right:0;left:0;border-top:1px solid var(--line)}
 .pk-tasks .pk,.pk-story{user-select:none}
 .pk-final{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);font-size:var(--t-sm)}
