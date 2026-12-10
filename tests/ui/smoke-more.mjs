@@ -140,9 +140,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
     ok(btn().startsWith('Saved view:') && btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default saved view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
-    ok($('#flt-btn').disabled && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
+    ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
     $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
-    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').disabled; $('[data-view=grid]').click(); await settle();
+    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
     ok(mapFlt, 'the toolbar Filter is back on the map');
     $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle();
     ok(!heads().includes('notes') && btn().includes('Default · edited') && !$('#gv-save') && $('#gv-saveas') && $('#gv-discard'), 'unticking Notes hides the column and marks Default edited; Default can\'t be saved over, only saved as a new view');
@@ -194,7 +194,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#gv-btn').click(); await settle(); $('#gv-' + vid).click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
       ok(!mineLS().length, 'deleting a private view takes it out of my views')}
     $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
-    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').disabled && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
+    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').hidden && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
     {const g0 = w.localStorage.getItem('planner.gnotes'); $('#gridv [data-gwrap]').click(); await settle();
       ok(!btn().includes('edited') && w.localStorage.getItem('planner.gnotes') !== g0 && !$('#gvg-wrap'), 'in Default the Notes header\'s Wrap is the one wrap control, kept per browser');
       $('#gridv [data-gwrap]').click(); await settle()}
@@ -382,7 +382,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // React tracks input values, so a test sets one through the prototype's setter for React to see the change.
   const setv = (el, v) => {Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event('input', {bubbles: true}))};
   {const t = $('#ttl'); t.focus(); setv(t, 'Renamed sample'); await saved();
-    ok((await plan()).data.title === 'Renamed sample' && $('#plans .rli.on .rln').textContent === 'Renamed sample' && $('#save').textContent.startsWith('Saved'), 'typing the plan name saves it and renames it in the list');
+    ok((await plan()).data.title === 'Renamed sample' && $('#plans .rli:is(.on,.cur) .rln').textContent === 'Renamed sample' && $('#save').textContent.startsWith('Saved'), 'typing the plan name saves it and renames it in the list');
     $('#undo').click(); await saved();
     ok((await plan()).data.title === 'Sample plan', 'one Undo takes back the whole visit to the field')}
   const nPlans = $$('#plans [data-plan]').length;
@@ -391,7 +391,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#plans .pe')?.textContent === 'No plans match.', 'plan search says when nothing matches');
     setv(q, ''); await settle();
     ok($$('#plans [data-plan]').length === nPlans, 'clearing it lists every plan')}
-  ok($('#plans .rli.on[data-plan] .pdot + .rln') && $('#rail-rel-l .rli[data-rp=""] .rln').textContent === 'All releases' && $$('#rail-rel-l .rli .rail-rel-d + .rln + .rlt').length === $$('#rail-rel-l .rli').length - 1, 'plans and releases in the sidebar share one row anatomy: dot, name, trailing note');
+  ok($('#plans .rli:is(.on,.cur)[data-plan] .pdot + .rln') && $('#rail-rel-l .rli[data-rp=""] .rln').textContent === 'All releases' && $$('#rail-rel-l .rli .rail-rel-d + .rln + .rlt').length === $$('#rail-rel-l .rli').length - 1, 'plans and releases in the sidebar share one row anatomy: dot, name, trailing note');
   // a scenario compared with its live plan (#518): one comparison bar, nested in the scenario bar, hidden on Releases
   $('#more-btn').click(); await settle(); $('#more [data-m=scn]').click(); await until(() => $('#sc-name'), 'the Scenarios dialog');
   typeTo($('#sc-name'), 'Smoke what-if'); $('#sc-fork').click(); await until(() => $('#sc-bar #cmpbar'), 'the scenario compared with its live plan');
@@ -401,7 +401,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($$('#cmpbar').length === 1 && $('#cmpbar').hidden, 'the scenario\'s comparison hides on Releases, as the plan\'s does');
   $('#sc-back').click(); await until(() => !$('#sc-bar'), 'back on the live plan');
   $('#more-btn').click(); await settle(); $('#more [data-m=dup]').click(); await saved();
-  ok($$('#plans [data-plan]').length === nPlans + 1 && /^Copy of /.test($('#plans .rli.on .rln').textContent) && /Copied/.test($('#toast').textContent), 'More > Duplicate plan opens the copy');
+  ok($$('#plans [data-plan]').length === nPlans + 1 && /^Copy of /.test($('#plans .rli:is(.on,.cur) .rln').textContent) && /Copied/.test($('#toast').textContent), 'More > Duplicate plan opens the copy');
   $('#more-btn').click(); await settle(); $('#more [data-m=arch]').click(); await saved();
   ok($$('#plans [data-plan]').length === nPlans && /archived/.test($('#toast').textContent), 'More > Archive plan takes it off the list');
   $('#show-arch').click(); await settle();
@@ -411,7 +411,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#show-arch').click(); await settle();
   ok($$('#plans [data-plan]').length === nPlans + 1, 'and Back to plans lists it again');
   $(`#plans [data-plan="${id}"]`).click(); await settle();
-  ok($('#plans .rli.on').dataset.plan === id && w.localStorage.getItem('planner.last') === id, 'clicking a plan opens it and remembers it');
+  ok($('#plans .rli:is(.on,.cur)').dataset.plan === id && w.localStorage.getItem('planner.last') === id, 'clicking a plan opens it and remembers it');
 
   // a save that conflicts with another writer opens the conflict dialog once, holds autosave, and Keep mine saves
   // The page is hidden meanwhile, so the check for other people's saves (#56) can't load theirs before the edit.
@@ -765,7 +765,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#hp [data-hp=close]').click(); await settle(); $('#undo').click(); await settle(); await saved()}
 
   {const key = (k, o = {}, t = d.activeElement || d.body) => t.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
-    const S = (await api('plans/' + $('#plans .rli.on').dataset.plan)).data, ts = S.items.filter(i => i.type === 'task'), name = ts[ts.length - 1].name;
+    const S = (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data, ts = S.items.filter(i => i.type === 'task'), name = ts[ts.length - 1].name;
     const back = $('#hist-btn'); back.focus();
     key('k', {ctrlKey: true}); await settle();
     const dlg = () => $('#qf'), q = $('#qf-q');
@@ -940,7 +940,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const k = JSON.parse(all).plans.length; ok(k > 0 && await live() === n0 + k && !$('#impd'), `an old planner-backup-….json still imports (${k} plans restored)`)}
 
   // Jira: a Jira CSV export maps to the plan, the Jira download parses back, and importing it into the same plan adds nothing
-  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli.on').dataset.plan)).data}, jtxt = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
+  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data}, jtxt = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
     const drop = async (txt, name) => {$('#imp-file').click(); await settle(); const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([txt], name), {text: async () => txt})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true})); await settle()};
     const toCur = () => pick($('#im-dest'), 'cur');
     // A file dropped on the drop zone (#514): one Import can't read is refused with a reason and no name shown.
@@ -975,7 +975,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // Import into this plan (#239): a tasks-only file goes in the feature selected in the plan, or one picked, with no
   // objective or feature made up; a row's Goes under can be changed; one Undo takes the import back
-  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli.on').dataset.plan)).data};
+  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data};
     const p0 = await plan(), fid = n => p0.items.find(i => i.name === n).id, groups = p => p.items.filter(i => i.type === 'obj' || i.type === 'feat').length;
     $(`#grid .labels [data-id="${fid('Source connectors')}"]`).click(); await settle();
     $('#imp-file').click(); await settle(); $('#impx').value = 'Summary,Status\nPoller,To Do\nRetry,Done\n'; $('#impparse').click(); await settle();
@@ -993,7 +993,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await plan()).items.length === p0.items.length, 'one Undo takes the import back')}
 
   // A feature name on two of the plan's features (#239): its rows ask for a pick and stay unticked until one is made
-  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli.on').dataset.plan)).data};
+  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data};
     const paste = async t => {$('#imp-file').click(); await settle(); $('#impx').value = t; $('#impparse').click(); await settle()};
     await paste('Summary,Issue key,Issue Type,Objective\nTwin,T-1,Epic,A\nTwin,T-2,Epic,B\n'); $('#impgo').click(); await saved();
     const p = await plan(), t2 = p.items.find(i => i.key === 'T-2').id;
@@ -1006,7 +1006,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const q = await plan(); ok(q.items.find(i => i.name === 'Loose').parent === t2 && q.items.length === p.items.length + 1, 'and it goes there, with nothing else made')}
 
   // Import's preview (#186): tick the rows to import; a group ticks what's under it; Only new into this plan updates nothing
-  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli.on').dataset.plan)).data};
+  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data};
     const csv = n => `Summary,Issue key,Issue Type,Parent,Status,Inward issue link (Blocks)\nAlpha,S-1,Epic,,To Do,\n${n},S-2,Story,S-1,To Do,\nA two,S-3,Story,S-1,Done,S-2\nBeta,S-4,Epic,,To Do,\nB one,S-5,Story,S-4,To Do,\n`;
     const paste = async t => {$('#imp-file').click(); await settle(); $('#impx').value = t; $('#impparse').click(); await settle()};
     const box = s => $(`#imprev button[aria-label^="Import ${s}"]`), on = s => box(s).getAttribute('aria-checked');

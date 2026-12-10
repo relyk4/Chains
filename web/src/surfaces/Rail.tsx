@@ -81,8 +81,9 @@ function Team({ page }: { page: Page }) {
 }
 
 /** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
-function RailRow({ on, dot, name, trail, extra, tip, ...rest }: { on?: boolean; dot?: string; name: string; trail?: string; extra?: ReactNode; tip?: string } & Record<string, unknown>) {
-  return <Tip tip={tip} side="right"><div className={'rli' + (on ? ' on' : '')} {...rest}><span className={dot || ''}></span><span className="rln">{name}</span><span className="rlt">{trail}</span>{extra}</div></Tip>;
+/** on: the page shown. cur: the open plan while one of its own pages (Releases) is shown, drawn quieter (#535). */
+function RailRow({ on, cur, dot, name, trail, extra, tip, ...rest }: { on?: boolean; cur?: boolean; dot?: string; name: string; trail?: string; extra?: ReactNode; tip?: string } & Record<string, unknown>) {
+  return <Tip tip={tip} side="right"><div className={'rli' + (on ? ' on' : cur ? ' cur' : '')} aria-current={on ? 'page' : cur ? 'true' : undefined} {...rest}><span className={dot || ''}></span><span className="rln">{name}</span><span className="rlt">{trail}</span>{extra}</div></Tip>;
 }
 function RailButton({ on, dot, name, trail, tip, ...rest }: { on?: boolean; dot?: string; name: string; trail?: string; tip?: string } & Record<string, unknown>) {
   return <Tip tip={tip} side="right"><button className={'rli' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} {...rest}><span className={dot || ''}></span><span className="rln">{name}</span><span className="rlt">{trail}</span></button></Tip>;
@@ -103,14 +104,15 @@ function NoTeam() {
 
 function Plans({ page }: { page: Page }) {
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur);
-  const myTeam = people.use()?.me.team_id ?? null;
+  const myTeam = people.use()?.me.team_id ?? null, view = useStore(s => s.v.view);
+  const open = (p: PlanMeta) => !!cur && p.id === cur.id && page === 'plan';
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
   const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false }) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
-  const row = (p: PlanMeta) => <RailRow key={p.id} on={!!cur && p.id === cur.id && page === 'plan'} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
+  const row = (p: PlanMeta) => <RailRow key={p.id} on={open(p) && view !== 'rel'} cur={open(p) && view === 'rel'} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(p.id) } }}
     extra={showArch ? <button className="btn sm pa" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button> : null} />;
   return <>
