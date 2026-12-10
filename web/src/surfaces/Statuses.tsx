@@ -20,15 +20,19 @@ interface Row extends PStatus { fresh?: boolean }
 
 const label = (r: Row) => r.name.trim() || 'this status';
 
-/** One status: drag it by its grip (or pick it up with Space) to reorder. */
-function StatusRow({ r, set, remove, used }: { r: Row; set: (p: Partial<Row>) => void; remove: () => void; used: number }) {
+/** One status: drag it by its grip (or pick it up with Space) to reorder; the arrows move it one place without a drag. */
+function StatusRow({ r, set, remove, used, move }: {
+  r: Row; set: (p: Partial<Row>) => void; remove: () => void; used: number; move: { up?: () => void; down?: () => void };
+}) {
   const { setNode, style, dragging, handle } = useSortableItem(r.id, `Reorder ${label(r)}`);
   return <li ref={setNode} style={style} className={'cf-row st-row' + (dragging ? ' drag-gap' : '')} data-str={r.id}>
     <DragHandle {...handle} />
     <label className="field">Name<input data-stn="" maxLength={ST_NAME} value={r.name} autoFocus={r.fresh} placeholder="e.g. In review" onChange={e => set({ name: e.target.value })} /></label>
     <label className="field">Category<Select data-stc="" value={r.cat} onChange={v => set({ cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
     <span className="st-acts">
-      <IconButton icon="trash" className="sm" label={`Remove ${label(r)}${used ? ` (${used} tasks)` : ''}`} onClick={remove} />
+      <IconButton type="button" icon="arrow-up" className="sm" label={`Move ${label(r)} up`} disabled={!move.up} onClick={move.up} />
+      <IconButton type="button" icon="arrow-down" className="sm" label={`Move ${label(r)} down`} disabled={!move.down} onClick={move.down} />
+      <IconButton type="button" icon="trash" className="sm" label={`Remove ${label(r)}${used ? ` (${used} tasks)` : ''}`} onClick={remove} />
     </span>
   </li>;
 }
@@ -60,7 +64,8 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
       <p className="hint">The statuses a task can have in this plan, in Board column order; drag a status by its grip to reorder. Each belongs to a category, which decides what it means for dates, links and progress. Changing a status's category moves its tasks with it; a removed status's tasks take the first status of their category.</p>
       <SortableList ids={rows.map(r => r.id)} onMove={mv} name={id => rows.find(r => r.id === id)?.name.trim() || 'Status'}
         overlay={id => { const r = rows.find(x => x.id === id); return r ? <div className="drag-card"><Ico n="grip" />{`${label(r)} · ${ST_CATS.find(([c]) => c === r.cat)?.[1] ?? ''}`}</div> : null }}>
-        <ul className="cf-rows">{rows.map((r, i) => <StatusRow key={r.id} r={r} used={used(r.id)} set={p => set(i, p)} remove={() => setRows(rs => rs.filter((_, j) => j !== i))} />)}</ul>
+        <ul className="cf-rows">{rows.map((r, i) => <StatusRow key={r.id} r={r} used={used(r.id)} set={p => set(i, p)} remove={() => setRows(rs => rs.filter((_, j) => j !== i))}
+          move={{ up: i ? () => mv(r.id, i - 1) : undefined, down: i < rows.length - 1 ? () => mv(r.id, i + 1) : undefined }} />)}</ul>
       </SortableList>
       <div className="btns">
         <button type="button" className="btn sm" id="st-add" disabled={rows.length >= MAX_ST} onClick={() => setRows(rs => [...rs, { id: nid(), name: '', cat: 'doing', fresh: true }])}><Ico n="plus" />Add status</button>

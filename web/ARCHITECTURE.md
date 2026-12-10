@@ -195,6 +195,7 @@ their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list i
   and so off under reduced motion.
 - `onMove` fires once, on drop: make one `mutate()` there (or, in a dialog that saves on *Save*, update its draft), so
   Undo sees one step. First user: the Statuses dialog.
+- Dragging needs a one-click alternative (WCAG 2.5.7): keep Move up and Move down buttons, or a menu, beside the grip.
 
 ## Markup parity
 

@@ -5,15 +5,14 @@
 // makes one mutate() and Undo sees one step.
 import {
   closestCenter, closestCorners, DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDroppable,
-  useSensor, useSensors, type Announcements, type DragEndEvent, type DragOverEvent,
-  type DropAnimation, type Modifier, type UniqueIdentifier,
+  useSensor, useSensors, type Announcements, type DragEndEvent, type DragOverEvent, type Modifier, type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
   arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Ico } from './Icon';
 
@@ -36,12 +35,13 @@ function useDndSensors() {
   );
 }
 
-/** The drop animation, timed by --dur, which reduced motion sets to 0s (then none at all). Read in a handler. */
-function dropAnim(): DropAnimation | null {
+/** The motion length in ms from --dur, which reduced motion sets to 0s (then no animation). Read at drag start. */
+function durMs() {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--dur').trim();
-  const ms = v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000;
-  return ms > 0 ? { duration: ms, easing: 'ease-out' } : null;
+  return v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000;
 }
+/** That length, for the items' own slide into place (useSortableItem). */
+const DurCtx = createContext(0);
 
 const onlyY: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const onlyX: Modifier = ({ transform }) => ({ ...transform, y: 0 });
@@ -85,10 +85,11 @@ function useEscGuard(dragging: boolean) {
   }, [dragging]);
 }
 
-function Overlay({ id, anim, render }: { id: Id | null; anim: DropAnimation | null; render: (id: Id) => ReactNode }) {
+function Overlay({ id, ms, render }: { id: Id | null; ms: number; render: (id: Id) => ReactNode }) {
   useEscGuard(id !== null);
   // Portalled so a transformed ancestor (a dialog) can't offset the fixed-position overlay.
-  return createPortal(<DragOverlay dropAnimation={anim} className="drag-overlay">{id === null ? null : render(id)}</DragOverlay>, document.body);
+  return createPortal(<DragOverlay dropAnimation={ms > 0 ? { duration: ms, easing: 'ease-out' } : null} className="drag-overlay">
+    {id === null ? null : render(id)}</DragOverlay>, document.body);
 }
 
 /** One sortable list. `onMove` fires once on drop, with the item's new index in `ids`. */
@@ -97,7 +98,7 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
   onMove: (id: Id, toIndex: number) => void;
   axis?: 'x' | 'y';
 }) {
-  const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [anim, setAnim] = useState<DropAnimation | null>(null);
+  const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
   const end = ({ active: a, over }: DragEndEvent) => {
     setActive(null);
     if (!over || a.id === over.id) return;
@@ -106,9 +107,9 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
   };
   return <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[axis === 'y' ? onlyY : onlyX]}
     accessibility={{ announcements: announcements(name), screenReaderInstructions: INSTRUCTIONS }}
-    onDragStart={({ active: a }) => { setAnim(dropAnim()); setActive(sid(a.id)) }} onDragEnd={end} onDragCancel={() => setActive(null)}>
-    <SortableContext items={ids as Id[]} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>{children}</SortableContext>
-    <Overlay id={active} anim={anim} render={overlay} />
+    onDragStart={({ active: a }) => { setMs(durMs()); setActive(sid(a.id)) }} onDragEnd={end} onDragCancel={() => setActive(null)}>
+    <DurCtx value={ms}><SortableContext items={ids as Id[]} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>{children}</SortableContext></DurCtx>
+    <Overlay id={active} ms={ms} render={overlay} />
   </DndContext>;
 }
 
@@ -128,14 +129,18 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, child
   /** The container's name for the screen reader ("…in Doing"). */
   groupName: (container: Id) => string;
 }) {
-  const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [anim, setAnim] = useState<DropAnimation | null>(null);
+  const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
   const [live, setLive] = useState<Groups | null>(null), g = live ?? groups;
   const over = ({ active: a, over: o }: DragOverEvent) => {
     if (!o) return;
     const id = sid(a.id), from = find(g, id), to = find(g, sid(o.id));
     if (!from || !to || from === to) return;
-    const dest = g[to]!, at = dest.indexOf(sid(o.id));
-    setLive({ ...g, [from]: g[from]!.filter(x => x !== id), [to]: [...dest.slice(0, at < 0 ? dest.length : at), id, ...dest.slice(at < 0 ? dest.length : at)] });
+    // Over an item: go before it, or after it once the dragged copy's centre is past the item's (dnd-kit's
+    // multi-container example), so the placement settles instead of flipping each frame.
+    const dest = g[to]!, oi = dest.indexOf(sid(o.id)), r = a.rect.current.translated;
+    const below = oi >= 0 && r !== null && r.top + r.height / 2 > o.rect.top + o.rect.height / 2;
+    const at = oi < 0 ? dest.length : oi + (below ? 1 : 0);
+    setLive({ ...g, [from]: g[from]!.filter(x => x !== id), [to]: [...dest.slice(0, at), id, ...dest.slice(at)] });
   };
   const end = ({ active: a, over: o }: DragEndEvent) => {
     const id = sid(a.id), c = find(g, id);
@@ -149,10 +154,10 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, child
   };
   return <DndContext sensors={sensors} collisionDetection={closestCorners}
     accessibility={{ announcements: announcements(name, groupName), screenReaderInstructions: INSTRUCTIONS }}
-    onDragStart={({ active: a }) => { setAnim(dropAnim()); setActive(sid(a.id)) }} onDragOver={over} onDragEnd={end}
+    onDragStart={({ active: a }) => { setMs(durMs()); setActive(sid(a.id)) }} onDragOver={over} onDragEnd={end}
     onDragCancel={() => { setActive(null); setLive(null) }}>
-    <GroupsCtx value={g}>{children}</GroupsCtx>
-    <Overlay id={active} anim={anim} render={overlay} />
+    <DurCtx value={ms}><GroupsCtx value={g}>{children}</GroupsCtx></DurCtx>
+    <Overlay id={active} ms={ms} render={overlay} />
   </DndContext>;
 }
 /**
@@ -182,12 +187,16 @@ export function DragHandle({ setActivator, label, ...rest }: HandleProps) {
  * For one sortable item: `setNode` (as ref) and `style` go on the item, `handle` on <DragHandle>, which carries the keyboard pick-up, the pointer listeners and the label. `dragging` dims the left-behind gap.
  */
 export function useSortableItem(id: Id, label: string) {
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id });
+  const dur = use(DurCtx);
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
+    useSortable({ id, transition: dur > 0 ? { duration: dur, easing: 'ease' } : null });
   const style: CSSProperties = { transform: CSS.Translate.toString(transform), transition };
+  // Kept stable while dnd-kit's parts are, so a memoized row or card doesn't re-render for a new object.
+  const handle = useMemo(() => ({ ...attributes, ...listeners, setActivator: setActivatorNodeRef, label }), [attributes, listeners, setActivatorNodeRef, label]);
   return {
     setNode: setNodeRef,
     style,
     dragging: isDragging,
-    handle: { ...attributes, ...listeners, setActivator: setActivatorNodeRef, label },
+    handle,
   };
 }
