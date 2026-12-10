@@ -299,6 +299,11 @@ try {
     ok($('#ooo-month') && !$('#ooo-grid') && bar('Mo · Vacation'), 'Month shows weeks with a bar for an existing entry');
     ok(A.w.localStorage.getItem('planner.oooview.' + ids[MO]) === 'month', 'the view is remembered for me');
     ok($('#ooo-month .om-week .om-day').dataset.date <= days[0] && new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 0, 'weeks start on Sunday, from the week of the 1st');
+    await api('ada@demo.example', 'PATCH', 'modules/calendar', {options: {week_monday: true}}); await A.refresh();
+    await until(() => new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 1, 'Monday-first weeks');
+    ok($('#ooo-month .om-dows span').textContent === 'Mon', 'with the admin\'s week-start option, Month\'s weeks start on Monday (#530)');
+    await api('ada@demo.example', 'PATCH', 'modules/calendar', {options: {week_monday: false}}); await A.refresh();
+    await until(() => new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 0, 'Sunday-first weeks again');
     A.ptr(box(at(11)), 'pointerdown'); await settle(); A.ptr(box(at(12)), 'pointerover'); await settle();
     ok(box(at(11)).classList.contains('drag') && box(at(12)).classList.contains('drag'), 'dragging across days marks them');
     A.ptr(box(at(12)), 'pointerup'); await settle();
@@ -902,7 +907,7 @@ try {
   await A.refresh();
   ok(!$('#cal-btn') && !$('#calendar') && $('#views'), 'Mo\'s Calendar button goes and his open Calendar leaves for the plan');
   F.$('[data-mod=calendar] [data-mon]').click(); await settle();
-  ok(F.$$('[data-mod=calendar] [data-mopt]').length === 2, 'turning it on again shows its settings again');
+  ok(F.$$('[data-mod=calendar] [data-mopt]').length === 3, 'turning it on again shows its settings again');
   // who can use each module (#429): an admin picks among the levels the server enforces; members lose a PMs-only module
   ok(F.$('[data-macc=objectives]')?.textContent === 'Members view only' && !F.$('[data-macc=calendar]') && F.$('[data-macc-hint=calendar]'), 'Modules shows who can use each module, the Calendar\'s fixed');
   ok($('#pk-btn'), 'Mo has Scrum poker while everyone may use it');
