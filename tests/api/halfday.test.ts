@@ -32,7 +32,6 @@ describe("HalfDayTest", () => {
       expect((await call(MO, "POST", "/api/ooo", half("2027-01-12", "noon")))[1]).toEqual({ error: 'half must be "am" or "pm"' });
       const team = (await as(ADA, "GET", "/api/me")).team.id;
       sprint = (await as(PAT, "POST", "/api/sprints", { team_id: team, name: "Half sprint", start: "2032-03-01", end: "2032-03-12" })).id;
-      await as(PAT, "PATCH", `/api/capacity/${sprint}/${id[MO]}`, { planned_sp: 10 });
       const before = await ptoHours();
       entry = await as(MO, "POST", "/api/ooo", half("2027-01-12", "pm"));
       expect(entry.days).toEqual([{ day: "2027-01-12", type: "pto", half: "pm" }]);
@@ -41,8 +40,11 @@ describe("HalfDayTest", () => {
       expect((await as(MO, "POST", "/api/timeoff/check", { days: ["2027-02-02"], half: ["2027-02-02"] })).check.hours).toBe(4);
       // Capacity: half a day off is half an SP.
       const c = await as(MO, "POST", "/api/ooo", half("2032-03-03", "am"));
-      expect(c.capacity.map((x: Json) => [x.from, x.to])).toEqual([[10, 9.5]]);
-      expect([(await cap()).ooo_days, (await cap()).available_sp, (await cap()).flag]).toEqual([0.5, 9.5, "open"]);
+      // Mo's planned SP is auto (#493), so it follows; pinned at 10, it no longer fits.
+      expect(c.capacity.map((x: Json) => [x.from, x.to, x.planned_sp, x.auto])).toEqual([[10, 9.5, 9.5, true]]);
+      expect([(await cap()).ooo_days, (await cap()).available_sp, (await cap()).planned_sp, (await cap()).flag]).toEqual([0.5, 9.5, 9.5, ""]);
+      await as(PAT, "PATCH", `/api/capacity/${sprint}/${id[MO]}`, { planned_sp: 10 });
+      expect([(await cap()).available_sp, (await cap()).planned_auto, (await cap()).flag]).toEqual([9.5, false, "open"]);
       // A full day next to it adds a whole day.
       await as(MO, "POST", "/api/ooo", { start: "2032-03-04", end: "2032-03-04" });
       expect((await cap()).ooo_days).toBe(1.5);

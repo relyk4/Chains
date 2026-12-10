@@ -757,7 +757,7 @@ try {
   {const [, from, to] = note.match(/from ([\d.]+) to ([\d.]+) SP/);
     $('#cal-today').click(); await settle(); if (!$(`#ooo-grid thead th[data-date="${free}"]`)) {$('#cal-next').click(); await settle()}
     A.blockOn(ids[MO], free).click(); await settle(); $('#ooo-one [data-type=ooo]').click(); await settle(); $('#ooo-save').click(); await saved();
-    ok($('#ooo-capnote')?.textContent === `This raises your ${inSpr.name} capacity from ${to} to ${from} SP.` && A.blockOn(ids[MO], free)?.querySelector('.tt-seg.ooo'), 'turning it into part-day OOO raises capacity back: ' + $('#ooo-capnote')?.textContent);
+    ok($('#ooo-capnote')?.textContent === `This raises your ${inSpr.name} capacity from ${to} to ${from} SP; planned follows: now ${from} SP.` && A.blockOn(ids[MO], free)?.querySelector('.tt-seg.ooo'), 'turning it into part-day OOO raises capacity back: ' + $('#ooo-capnote')?.textContent);
     A.blockOn(ids[MO], free).click(); await settle(); $('#ooo-one [data-type=pto]').click(); await settle(); $('#ooo-save').click(); await saved()}
   await D.refresh();
   capRow(D, ids[MO]).querySelector('[data-act=keep]').click(); await settle();
@@ -793,13 +793,15 @@ try {
   ok(/^That overlaps Sprint/.test(D.$('#sp-err')?.textContent ?? ''), 'an overlapping sprint is refused: ' + D.$('#sp-err')?.textContent);
   D.$('#sp-cancel').click(); await settle();
   D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await settle();
-  ok(!D.$('#sp-dlg') && D.$('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `) && !D.$('#cap-table input[data-k=planned_sp]').value, 'saving adds the sprint and shows its empty table');
+  ok(!D.$('#sp-dlg') && D.$('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `) && D.$$('#cap-table .cap-auto').length === 4 && D.$('#cap-table input[data-k=planned_sp]').value && !D.$('#cap-table [data-flag]'), 'saving adds the sprint, its planned SP filled in from working days as Auto, with no flags (#493)');
   D.$('#cap-copy').click(); await settle();
   const planned = P => P.$$('#cap-table input[data-k=planned_sp]').map(i => i.value).join();
   ok(planned(D) && !planned(D).split(',').includes(''), 'copy fills planned SP from the previous sprint: ' + planned(D));
   D.commit(capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]'), '12.5'); await settle();
   const total = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).totals.planned_sp;
   ok(capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === '12.5' && D.$('#cap-total').textContent === String(total), 'the PM sets planned SP in halves and the team total follows: ' + total);
+  capRow(D, ids[MO]).querySelector('[data-act=auto]').click(); await settle();
+  ok(capRow(D, ids[MO]).querySelector('.cap-auto') && capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value !== '12.5', 'Reset to auto puts typed planned SP back to following the days');
   const samIn = capRow(D, ids[SAM]).querySelector('input[data-k=planned_sp]'), sam0 = Number(samIn.value || 0);
   samIn.focus(); for (let i = 0; i < 3; i++) samIn.dispatchEvent(new D.w.KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true}));
   await saved();

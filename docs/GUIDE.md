@@ -356,6 +356,31 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   release, dates, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
 
+## Capacity
+
+The Calendar's *Capacity* tab (PMs and admins) shows each sprint's story
+points (SP) per person: planned, days off, available and completed.
+
+- **Available SP** is 1 SP per working day: the person's working days in the
+  sprint (weekends and holidays left out, but a federal holiday they worked
+  counts) less their PTO and Holiday days (a half-day PTO counts 0.5;
+  part-day OOO doesn't count). It never goes below 0.
+- **Planned SP fills itself in.** A row nobody has typed into shows the
+  available SP, marked *Auto* (hover it to see how: "10 working days − 4 days
+  off"). It follows time off: add two days of PTO and the plan drops by 2,
+  with no flag.
+- **Set it by hand** by typing a number, using −/+, *Suggest* or *Copy last
+  sprint* (which copies only the numbers set by hand). That number stays as
+  typed when time off changes. *Reset to auto* (the arrow next to the field)
+  goes back to following the days. Clearing the field does the same. A 0
+  means the person isn't working on the sprint.
+- **Flags**: only a number set by hand can be flagged, when it is more than
+  the person has available (*Short*). *Accept* puts the row back to auto,
+  *Edit* lets you type another number, and *Keep anyway* quiets the flag
+  until their days off change.
+- **Ended sprints** never fill themselves in or flag: they keep what was
+  entered, so velocity history doesn't change.
+
 ## Metrics
 
 *Metrics*, the seventh view tab (or G then I), shows how work has flowed through

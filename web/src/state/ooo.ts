@@ -116,7 +116,7 @@ export function showView(view: CalView) { if (who !== null) LS.set(K.oooView(who
 /** Make a change, then load again. A 409 means someone saved first: say who, and show theirs. Other errors reach
  * the caller, which shows them by the form. */
 /** What an OOO change did to the person's capacity (#106): a sprint's available SP, from and to. */
-interface CapMove { sprint_id: number; sprint: string; planned_sp: number; from: number; to: number }
+interface CapMove { sprint_id: number; sprint: string; planned_sp: number; auto: boolean; from: number; to: number }
 /** The OOO tab's note after a change that moved someone's capacity: whose, and the sprints. */
 export const oooCapNote = cell<{ person: number; moves: CapMove[] } | null>(null);
 

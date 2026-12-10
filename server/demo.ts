@@ -62,12 +62,15 @@ const STEPS: SeedStep[] = [
     for (const [login, a, b, note] of rows) add.run(isoDay(a), isoDay(b), note, ts, ts, login);
   } },
   // Sample sprints and SP (#105): ten two-week sprints for the team, the current one (Sprint 9, which Mo's OOO next
-  // week falls in) and the next one, with planned SP for everyone and completed SP for the eight that have ended.
+  // week falls in) and the next one, with planned and completed SP for the eight that have ended. The current and next
+  // sprints store none, so their planned SP is auto (#493): 1 per working day less time off; only Mo's 10 in the current
+  // one is typed, so his OOO next week flags it.
   { key: "sprints", run: con => {
     const ts = now(), t = dayNum(today(CFG.timezone))!, monday = t - weekday(t);
     const team = (con.query("SELECT id FROM teams WHERE name=?").get(DEMO_TEAM) as { id: number } | null)?.id;
     if (team === undefined) return;
     const members = con.query("SELECT id FROM people WHERE team_id=? ORDER BY id").all(team) as { id: number }[];
+    const mo = (con.query("SELECT id FROM people WHERE login='mo@demo.example'").get() as { id: number } | null)?.id;
     const sprint = con.query('INSERT INTO sprints(team_id, name, start, "end", created, updated) VALUES (?, ?, ?, ?, ?, ?)');
     const cap = con.query("INSERT INTO capacity(sprint_id, person_id, planned_sp, completed_sp, updated, rev) VALUES (?, ?, ?, ?, ?, 1)");
     for (let i = 1; i <= 10; i++) {
@@ -75,7 +78,8 @@ const STEPS: SeedStep[] = [
       const id = Number(sprint.run(team, `Sprint ${i}`, isoDay(start), isoDay(end), ts, ts).lastInsertRowid);
       members.forEach((m, j) => {
         const planned = 6 + ((i * 3 + j * 2) % 5), done = end < t ? planned - ((i + j) % 4 === 0 ? 2.5 : (i + j) % 3 === 0 ? 1 : 0) + ((i * j) % 5 === 1 ? 1 : 0) : null;
-        cap.run(id, m.id, planned, done, ts);
+        if (end < t) cap.run(id, m.id, planned, done, ts);
+        else if (i === 9 && m.id === mo) cap.run(id, m.id, 10, null, ts);
       });
     }
   } },

@@ -24,9 +24,10 @@ export interface Totals { planned_sp: number; available_sp: number; completed_sp
 export interface SprintCadence extends Cadence { team_id: number; rev: number }
 export interface Sprints { team_id: number | null; can_edit: boolean; cadence: SprintCadence | null; sprints: (Sprint & { totals: Totals })[]; pis: Pi[] }
 /** One person's SP in a sprint; rev 0 until anything is set. ooo_days: their OOO working days in the sprint. From the
- * server's one rule (#106): available_sp (full SP less OOO days, never below 0; base_sp is the full SP when a flag was
- * accepted or edited) and flag: 'open' when planned is above available, 'ack' when the PM kept it anyway. */
-export interface CapRow { person_id: number; name: string; in_team: boolean; planned_sp: number | null; base_sp: number | null; completed_sp: number | null; ext_id: string | null; rev: number; ooo_days: number; worked_days: number; available_sp: number | null; flag: '' | 'open' | 'ack';
+ * server's one rule (#106, #493): available_sp (1 SP per working day less days off, never below 0); planned_auto when
+ * planned_sp follows available because nothing was typed; and flag, on a typed plan only: 'open' when planned is above
+ * available, 'ack' when the PM kept it anyway. */
+export interface CapRow { person_id: number; name: string; in_team: boolean; planned_sp: number | null; planned_auto: boolean; base_sp: number | null; completed_sp: number | null; ext_id: string | null; rev: number; ooo_days: number; worked_days: number; available_sp: number | null; flag: '' | 'open' | 'ack';
   /** Working days in the sprint less days off, and default capacity % (#204; capacity_pct for the PM and admins only). */
   days: number; capacity_pct?: number }
 /** ended: the sprint is over, so it shows the numbers but no flags. */
@@ -116,14 +117,13 @@ export const stopCadence = (c: SprintCadence) => change('DELETE', '/api/sprints/
 // One SP edit per row at a time: each waits for the one before and sends the rev that one's reply returned, so quick
 // edits (three ArrowUps) don't conflict with each other.
 const rowRev = new Map<string, number>(), rowQueue = new Map<string, Promise<void>>();
-/** Set one person's planned or completed SP (null clears it). resolve: Accept or Edit on a flag, which keeps the full
- * SP that available is counted from. */
-export function setSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: number | null, resolve = false): Promise<void> {
+/** Set one person's planned or completed SP (null clears it; for planned SP, back to auto). */
+export function setSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: number | null): Promise<void> {
   const key = `${s.id}:${r.person_id}`;
   const run = async () => {
     const rev = Math.max(rowRev.get(key) ?? 0, r.rev);
     try {
-      const row = await api<CapRow>('PATCH', `/api/capacity/${key.replace(':', '/')}`, { [k]: v, rev, ...(resolve ? { resolve } : {}) });
+      const row = await api<CapRow>('PATCH', `/api/capacity/${key.replace(':', '/')}`, { [k]: v, rev });
       rowRev.set(key, row.rev);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409) throw e;

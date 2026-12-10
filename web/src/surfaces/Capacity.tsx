@@ -1,7 +1,8 @@
 // The Calendar's Capacity tab (#105): the team's sprints, picked one at a time, and per sprint a row per person with
 // the story points (SP) planned for them, their OOO working days in it (from the OOO tab, read only), the SP available
-// (#106) and completed (#107), and the team's totals. A person whose planned SP no longer fits after OOO is flagged
-// (#106): the PM accepts the available number, edits the plan, or keeps it anyway. PMs and admins add, change and delete sprints, set SP (in halves)
+// (#106) and completed (#107), and the team's totals. Planned SP follows the available SP (1 per working day) until
+// the PM types one (#493); a typed plan that no longer fits is flagged (#106): the PM accepts (back to auto), edits it,
+// or keeps it anyway. PMs and admins add, change and delete sprints, set SP (in halves)
 // and copy the planned SP from the sprint before; members see the same table read only. The server decides who may
 // change what (`can_edit`) and checks it.
 import { useState, type ReactNode } from 'react';
@@ -136,9 +137,9 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
     <div className="cap-scroll">
       <table className="cap-t cal-stack" id="cap-table" aria-labelledby="cap-ttl">
         <thead><tr>
-          <th scope="col" className="cap-who">Person</th><Tip tip="Story points each person plans to take on this sprint"><th scope="col">Planned SP</th></Tip><Tip tip="PTO and Holiday days in the sprint (1 day = 1 SP)"><th scope="col">OOO days</th></Tip><Tip tip="What fits after time off: the planned SP minus OOO days"><th scope="col">Available SP</th></Tip><Tip tip="Story points finished in the sprint, feeding velocity"><th scope="col">Completed SP</th></Tip>
+          <th scope="col" className="cap-who">Person</th><Tip tip="Story points each person plans to take on this sprint"><th scope="col">Planned SP</th></Tip><Tip tip="PTO and Holiday days in the sprint (1 day = 1 SP)"><th scope="col">OOO days</th></Tip><Tip tip="1 SP per working day, less days off"><th scope="col">Available SP</th></Tip><Tip tip="Story points finished in the sprint, feeding velocity"><th scope="col">Completed SP</th></Tip>
         </tr></thead>
-        <tbody>{t.rows.map(r => <Row key={r.person_id} s={s} r={r} edit={edit} sug={sug ? suggestion(r, rate) : null} />)}</tbody>
+        <tbody>{t.rows.map(r => <Row key={r.person_id} s={s} r={r} edit={edit} live={!t.ended} sug={sug ? suggestion(r, rate) : null} />)}</tbody>
         <tfoot><tr>
           <th scope="row" className="cap-who">Team total</th>
           <td id="cap-total" data-l="Planned SP">{t.totals.planned_sp}</td><td></td><td id="cap-av-total" data-l="Available SP">{t.totals.available_sp}</td><td id="cap-done-total" data-l="Completed SP">{t.totals.completed_sp}</td>
@@ -150,25 +151,38 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
 
 const fail = (e: Error) => toast(e.message);
 
-/** Take a typed SP for one person (the Capacity tab and the Team tab's plan, #227): blank clears it; else whole or
- * half numbers, 0 or more. Lowering a flagged plan is Edit: the full SP stays what available is counted from. */
+/** Take a typed SP for one person (the Capacity tab and the Team tab's plan, #227): blank clears it (planned SP goes
+ * back to auto); else whole or half numbers, 0 or more, which pins planned SP (#493). */
 export function commitSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: string) {
   const n = v.trim() === '' ? null : Number(v);
   if (n !== null && (!Number.isFinite(n) || n < 0 || !Number.isInteger(n * 2))) { toast('Story points are whole or half numbers, 0 or more.'); return }
-  if (n !== r[k]) setSp(s, r, k, n, k === 'planned_sp' && r.flag !== '' && n !== null && n < r.planned_sp!).catch(fail);
+  if (n !== r[k]) setSp(s, r, k, n).catch(fail);
 }
 
-/** A flag's Accept and Keep anyway (or Kept · undo) (#106); `edit` goes between them. */
+/** A flag's Accept and Keep anyway (or Kept · undo) (#106); `edit` goes between them. Accept sends a team member's
+ * row back to auto (#493), so it keeps following their time off; anyone else's is set to what's available. */
 export function FlagActs({ s, r, edit }: { s: Sprint; r: CapRow; edit?: ReactNode }) {
   return <span className="cap-acts">
-    <button className="btn sm" data-act="accept" aria-label={`Accept ${r.available_sp} SP for ${r.name}`} onClick={() => setSp(s, r, 'planned_sp', r.available_sp, true).catch(fail)}><Ico n="check" />Accept</button>
+    <button className="btn sm" data-act="accept" aria-label={`Accept ${r.available_sp} SP for ${r.name}`} onClick={() => setSp(s, r, 'planned_sp', r.in_team ? null : r.available_sp).catch(fail)}><Ico n="check" />Accept</button>
     {edit}
     {r.flag === 'open' ? <button className="btn sm quiet" data-act="keep" aria-label={`Keep ${r.planned_sp} SP for ${r.name} anyway`} onClick={() => keepAnyway(s, r, true).catch(fail)}><Ico n="flag" />Keep anyway</button>
       : <button className="btn sm quiet" data-act="unkeep" aria-label={`Flag ${r.name} again`} onClick={() => keepAnyway(s, r, false).catch(fail)}><Ico n="undo" />Kept · undo</button>}
   </span>;
 }
 
-function Row({ s, r, edit, sug }: { s: Sprint; r: CapRow; edit: boolean; sug: { sp: number; why: string } | null }) {
+/** "10 working days − 4 days off": where an auto row's planned SP comes from. */
+const autoWhy = (r: CapRow) => `${pl(r.days + r.ooo_days, 'working day')} − ${pl(r.ooo_days, 'day')} off`;
+
+/** Planned SP's state (#493): Auto when it follows the days, or (for the PM, on a team member in a sprint that hasn't
+ * ended) Reset to auto on a typed one. */
+function AutoMark({ s, r, edit, live }: { s: Sprint; r: CapRow; edit: boolean; live: boolean }) {
+  if (r.planned_auto) return <Tip tip={`Auto: ${autoWhy(r)}`}><span className="cap-auto" tabIndex={0}>Auto</span></Tip>;
+  return edit && live && r.in_team && r.planned_sp !== null
+    ? <IconButton icon="undo" className="quiet sm" label={`Reset ${r.name}'s planned SP to auto (${autoWhy(r)})`} tip="Reset to auto" data-act="auto" onClick={() => setSp(s, r, 'planned_sp', null).catch(fail)} />
+    : null;
+}
+
+function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; live: boolean; sug: { sp: number; why: string } | null }) {
   const field = (k: 'planned_sp' | 'completed_sp', label: string) => edit
     ? <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={999} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} onCommit={v => commitSp(s, r, k, v)} />
     : sp(r[k]);
@@ -181,9 +195,9 @@ function Row({ s, r, edit, sug }: { s: Sprint; r: CapRow; edit: boolean; sug: { 
     </div>;
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
     <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}</th>
-    <td data-l="Planned SP">{sug && sug.sp !== r.planned_sp ? <div className="cap-plan">{field('planned_sp', 'Planned SP')}<Tip tip={sug.why}>
+    <td data-l="Planned SP"><div className="cap-plan">{field('planned_sp', 'Planned SP')}{sug && sug.sp !== r.planned_sp ? <Tip tip={sug.why}>
       <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
-    </Tip></div> : field('planned_sp', 'Planned SP')}</td>
+    </Tip> : <AutoMark s={s} r={r} edit={edit} live={live} />}</div></td>
     <td className="cap-ooo" data-l="OOO days">{r.ooo_days || '–'}</td>
     <td className="cap-av" data-l="Available SP">{av}</td>
     <td data-l="Completed SP">{field('completed_sp', 'Completed SP')}</td>

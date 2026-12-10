@@ -132,18 +132,19 @@ function sprintPeople(con: Database, s: SprintRow): Person[] {
     ORDER BY ${BY_NAME}`).all(s.team_id, s.id) as Person[];
 }
 
-/** One person's available SP and flag in a sprint (#106), the one rule every page shows:
- * - available = their full SP − their days off in the sprint (PTO and Holiday working days, #207) + the federal
- *   holidays in it they worked (#208, a working day for them), never below 0 (null with nothing planned). Full SP is
- *   the planned SP as the PM entered it; Accept and Edit on a flag lower planned SP but keep the full SP (base_sp),
- *   so the flag clears and comes back only if the OOO grows;
- * - flag "open" when planned > available, "ack" while a PM's *Keep anyway* still holds (it recorded this many OOO
- *   days; any change to them re-raises it), "" otherwise;
- * - a sprint that has ended is never flagged: it shows the numbers only. */
-function capacityFlag(planned: number | null, full: number | null, ooo: number, ack: number | null, ended: boolean): { available_sp: number | null; flag: "" | "open" | "ack" } {
-  if (planned === null) return { available_sp: null, flag: "" };
-  const available = Math.max(0, (full ?? planned) - ooo);
-  return { available_sp: available, flag: ended || available >= planned ? "" : ack === ooo ? "ack" : "open" };
+/** One person's planned and available SP and flag in a sprint (#106, #493), the one rule every page shows:
+ * - available = 1 SP per working day: their working days in the sprint (weekends and team holidays left out, but a
+ *   federal holiday they worked counts, #208) − their days off in it (PTO and Holiday days, a half-day PTO as half,
+ *   #202/#207), never below 0; null when nothing is planned (an ended sprint's empty row);
+ * - planned is auto (follows available) for a team member in a sprint that hasn't ended with no stored planned SP;
+ *   a stored value is pinned and kept as typed. Ended sprints show what is stored, never auto;
+ * - only a pinned row is flagged: "open" when planned > available, "ack" while a PM's *Keep anyway* still holds (it
+ *   recorded this many OOO days; any change to them re-raises it), "" otherwise. Ended sprints are never flagged. */
+function capacityFlag(stored: number | null, days: number, canAuto: boolean, ooo: number, ack: number | null, ended: boolean):
+  { planned_sp: number | null; planned_auto: boolean; available_sp: number | null; flag: "" | "open" | "ack" } {
+  const available = Math.max(0, days);
+  if (stored === null) return canAuto ? { planned_sp: available, planned_auto: true, available_sp: available, flag: "" } : { planned_sp: null, planned_auto: false, available_sp: null, flag: "" };
+  return { planned_sp: stored, planned_auto: false, available_sp: available, flag: ended || available >= stored ? "" : ack === ooo ? "ack" : "open" };
 }
 
 /** One sprint's capacity table: a row per person with their SP, their OOO working days in it and the flag from
@@ -158,14 +159,16 @@ export function sprintTable(con: Database, s: SprintRow): Dict {
     .flatMap(o => daysOf(con, o).filter(d => d.day >= s.start && d.day <= s.end).map(d => ({ person_id: o.person_id, w: dayWeight(d) })));
   const rows = ps.map(p => {
     const c = caps.get(p.id) ?? null;
-    // A federal holiday the person worked (#208) is a working day for them: one more SP than the team's sprint.
+    // A federal holiday the person worked (#208) is a working day for them (personHolidays leaves it out).
     const hol = personHolidays(con, p.id, s.start, s.end);
     const off = blocks.reduce((n, o) => n + (o.person_id === p.id ? o.w : 0), 0);
     const worked = workedDays(con, p.id, s.start, s.end).size, net = off - worked;
-    return { person_id: p.id, name: display(p), in_team: p.team_id === s.team_id, planned_sp: c?.planned_sp ?? null, base_sp: c?.base_sp ?? null, completed_sp: c?.completed_sp ?? null,
+    const days = workdays(s.start, s.end, hol) - off;
+    return { person_id: p.id, name: display(p), in_team: p.team_id === s.team_id, base_sp: c?.base_sp ?? null, completed_sp: c?.completed_sp ?? null,
       ext_id: c?.ext_id ?? null, rev: c?.rev ?? 0, ooo_days: off, worked_days: worked,
       // Their working days in the sprint less days off, and their default capacity (#204): what a suggestion uses.
-      days: workdays(s.start, s.end, hol) - off, capacity_pct: p.capacity_pct ?? 100, ...capacityFlag(c?.planned_sp ?? null, c?.base_sp ?? null, net, acks.get(p.id) ?? null, ended) };
+      days, capacity_pct: p.capacity_pct ?? 100,
+      ...capacityFlag(c?.planned_sp ?? null, days, !ended && p.team_id === s.team_id, net, acks.get(p.id) ?? null, ended) };
   });
   const sum = (k: "planned_sp" | "completed_sp" | "available_sp") => rows.reduce((n, r) => n + (r[k] ?? 0), 0);
   return { sprint: sprintJson(con, s), ended, rows,
@@ -179,13 +182,13 @@ const withTotals = (con: Database, s: SprintRow): Dict => ({ ...sprintJson(con, 
 /** What one person's OOO does to their capacity: for each of their team's sprints from `from` to `to` that hasn't
  * ended and has SP planned for them, the available SP. Taken before and after an OOO change, so the OOO tab can say
  * "This reduces Sprint 14 capacity from 10 to 7 SP". */
-export function availableIn(con: Database, person: Person, from: string, to: string): Map<number, { sprint: string; planned_sp: number; available_sp: number }> {
-  const out = new Map<number, { sprint: string; planned_sp: number; available_sp: number }>();
+export function availableIn(con: Database, person: Person, from: string, to: string): Map<number, { sprint: string; planned_sp: number; available_sp: number; auto: boolean }> {
+  const out = new Map<number, { sprint: string; planned_sp: number; available_sp: number; auto: boolean }>();
   if (person.team_id === null) return out;
   const list = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? AND "end">=? ORDER BY start').all(person.team_id, to, from, today(CFG.timezone)) as SprintRow[];
   for (const s of list) {
-    const r = (sprintTable(con, s) as { rows: { person_id: number; planned_sp: number | null; available_sp: number | null }[] }).rows.find(x => x.person_id === person.id);
-    if (r?.planned_sp != null) out.set(s.id, { sprint: s.name, planned_sp: r.planned_sp, available_sp: r.available_sp! });
+    const r = (sprintTable(con, s) as { rows: { person_id: number; planned_sp: number | null; planned_auto: boolean; available_sp: number | null }[] }).rows.find(x => x.person_id === person.id);
+    if (r?.planned_sp != null) out.set(s.id, { sprint: s.name, planned_sp: r.planned_sp, available_sp: r.available_sp!, auto: r.planned_auto });
   }
   return out;
 }
@@ -318,13 +321,10 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     if (Array.isArray(v)) return v;
     f[k] = v;
   }
-  // Accept or Edit on a flag (resolve) lowers the plan but keeps the full SP that available is counted from. Later
-  // changes keep it too while planned stays at or below it; only a plan above the full SP becomes the new full SP.
+  // resolve (Accept or Edit on a flag) is still accepted; since #493 available no longer depends on planned SP, so it
+  // changes nothing. planned_sp null resets the row to auto (no stored value).
   if (Object.hasOwn(b, "resolve") && typeof b.resolve !== "boolean") return err(400, "resolve must be true or false");
-  if (Object.hasOwn(f, "planned_sp")) {
-    const keep = f.planned_sp !== null && (b.resolve === true || (was?.base_sp != null && f.planned_sp! <= was.base_sp));
-    f.base_sp = keep ? was?.base_sp ?? was?.planned_sp ?? null : null;
-  }
+  if (Object.hasOwn(f, "planned_sp")) f.base_sp = null;
   if (Object.hasOwn(b, "ext_id")) {
     const v = extArg(b.ext_id, "ext_id");
     if (Array.isArray(v)) return v;
@@ -335,12 +335,12 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
   return [t.rows.find(r => r.person_id === person.id), 200];
 }
 
-/** Copy planned SP from the sprint before `s` (the full SP where a flag lowered it) for the team's members now. Returns
- * that sprint and whether any row changed, or null when there is none. */
+/** Copy the pinned planned SP from the sprint before `s` for the team's members now; its auto rows (nothing stored)
+ * stay auto here. Returns that sprint and whether any row changed, or null when there is none. */
 function copyPlanned(con: Database, me: Person, s: SprintRow, ts: number): { prev: SprintRow; changed: boolean } | null {
   const prev = con.query("SELECT * FROM sprints WHERE team_id=? AND start<? ORDER BY start DESC LIMIT 1").get(s.team_id, s.start) as SprintRow | null;
   if (!prev) return null;
-  const from = con.query("SELECT c.person_id, COALESCE(c.base_sp, c.planned_sp) planned_sp FROM capacity c JOIN people p ON p.id=c.person_id WHERE c.sprint_id=? AND p.team_id=? AND c.planned_sp IS NOT NULL")
+  const from = con.query("SELECT c.person_id, c.planned_sp FROM capacity c JOIN people p ON p.id=c.person_id WHERE c.sprint_id=? AND p.team_id=? AND c.planned_sp IS NOT NULL")
     .all(prev.id, s.team_id) as { person_id: number; planned_sp: number }[];
   let changed = false;
   for (const c of from) changed = setCap(con, me, s, personById(con, c.person_id)!, { planned_sp: c.planned_sp, base_sp: null }, ts) || changed;

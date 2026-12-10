@@ -20,8 +20,8 @@ describe("VelocityTest", () => {
         expect(p.sprints[0]).toEqual({ planned_sp: row.planned_sp, completed_sp: row.completed_sp });
         expect(p.sprints.length).toBe(8);
       }
-      // the sample history has OOO in past sprints, so available is below planned in some of them
-      expect(all.some((s: Json) => s.end < today && s.totals.available_sp < s.totals.planned_sp)).toBe(true);
+      // available is 1 SP per working day less the sample history's OOO, so it differs from the planned SP stored
+      expect(all.some((s: Json) => s.end < today && s.totals.available_sp !== s.totals.planned_sp)).toBe(true);
     },
 
     async test_2_only_the_teams_pm_and_admins_see_it() {

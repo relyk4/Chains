@@ -1,6 +1,7 @@
-// CapacityFlagsTest: OOO flags on capacity (#106) with demo sign-in's sample people. Available SP is planned SP less
-// the OOO working days in the sprint (weekends and holidays never count), never below 0; a person short of their plan
-// is flagged until the PM accepts, edits or keeps it, and a later OOO change re-raises a kept flag.
+// CapacityFlagsTest: capacity and its flags (#106, #493) with demo sign-in's sample people. Available SP is 1 per
+// working day less days off in the sprint (weekends and holidays never count), never below 0. Planned SP follows it
+// (auto) until the PM types one, which pins it; only a pinned plan above available is flagged, until the PM accepts
+// (back to auto), edits or keeps it, and a later OOO change re-raises a kept flag.
 import { describe, expect, test } from "bun:test";
 import { ADA, demoServer, inOrder, MO, PAT, SAM, type Json } from "./helpers";
 
@@ -9,106 +10,102 @@ describe("CapacityFlagsTest", () => {
   let sp = 0, moOoo = 0;
 
   const { call, as } = demoServer();
-  const table = () => as(MO, "GET", `/api/capacity?sprint=${sp}`);
-  /** [ooo_days, available_sp, flag] for one person. */
-  const row = async (who: string) => { const r = (await table()).rows.find((x: Json) => x.person_id === id[who]); return [r.ooo_days, r.available_sp, r.flag] };
+  const table = (id_ = sp) => as(MO, "GET", `/api/capacity?sprint=${id_}`);
+  /** [ooo_days, planned_sp, planned_auto, available_sp, flag] for one person. */
+  const row = async (who: string, id_ = sp) => { const r = (await table(id_)).rows.find((x: Json) => x.person_id === id[who]); return [r.ooo_days, r.planned_sp, r.planned_auto, r.available_sp, r.flag] };
+  const plan = (who: string, v: Json, id_ = sp) => as(PAT, "PATCH", `/api/capacity/${id_}/${id[who]}`, v);
 
   inOrder({
-    async test_1_a_sprint_with_planned_sp_has_no_flags() {
+    async test_1_a_new_sprint_fills_planned_sp_from_working_days() {
       for (const p of await as(ADA, "GET", "/api/people")) id[p.login] = p.id;
       // Mon Mar 3 to Fri Mar 14, 2031; an admin's day off on Wed Mar 12 leaves 9 working days
       await as(ADA, "POST", "/api/holidays", { kind: "add", date: "2031-03-12", name: "Office closure" });
       sp = (await as(PAT, "POST", "/api/sprints", { name: "Sprint 40", start: "2031-03-03", end: "2031-03-14" })).id;
-      for (const [who, n] of [[MO, 10], [SAM, 5], [PAT, 2]] as const) await as(PAT, "PATCH", `/api/capacity/${sp}/${id[who]}`, { planned_sp: n });
       const t = await table();
       expect(t.sprint.workdays).toBe(9);
-      expect(t.totals).toEqual({ planned_sp: 17, available_sp: 17, completed_sp: 0, flagged: 0, completed_n: 0 });
-      expect(await row(ADA)).toEqual([0, null, ""]);
+      expect(t.totals).toEqual({ planned_sp: 36, available_sp: 36, completed_sp: 0, flagged: 0, completed_n: 0 });
+      for (const who of [ADA, MO, SAM, PAT]) expect(await row(who)).toEqual([0, 9, true, 9, ""]);
+      for (const [who, n] of [[SAM, 5], [PAT, 2]] as const) await plan(who, { planned_sp: n });
+      expect(await row(SAM)).toEqual([0, 5, false, 9, ""]);
     },
 
-    async test_2_ooo_spanning_a_weekend_counts_only_the_weekdays() {
+    async test_2_ooo_on_an_auto_row_moves_planned_with_no_flag() {
       // Fri Mar 7 to Mon Mar 10: Friday and Monday
       const r = await as(MO, "POST", "/api/ooo", { start: "2031-03-07", end: "2031-03-10" });
       moOoo = r.id;
-      expect(r.capacity).toEqual([{ sprint_id: sp, sprint: "Sprint 40", planned_sp: 10, from: 10, to: 8 }]);
-      expect(await row(MO)).toEqual([2, 8, "open"]);
-      const t = await table();
-      expect(t.totals).toMatchObject({ planned_sp: 17, available_sp: 15, flagged: 1 });
-      const list = (await as(PAT, "GET", "/api/sprints")).sprints;
-      expect(list.find((s: Json) => s.id === sp).totals.flagged).toBe(1);
+      expect(r.capacity).toEqual([{ sprint_id: sp, sprint: "Sprint 40", planned_sp: 7, auto: true, from: 9, to: 7 }]);
+      expect(await row(MO)).toEqual([2, 7, true, 7, ""]);
+      expect((await table()).totals).toMatchObject({ planned_sp: 23, available_sp: 34, flagged: 0 });
     },
 
-    async test_3_keep_anyway_quiets_the_flag_until_the_ooo_changes() {
+    async test_3_a_pinned_plan_above_available_is_flagged_and_can_be_kept() {
+      await plan(MO, { planned_sp: 8 });
+      expect(await row(MO)).toEqual([2, 8, false, 7, "open"]);
+      const list = (await as(PAT, "GET", "/api/sprints")).sprints;
+      expect(list.find((s: Json) => s.id === sp).totals.flagged).toBe(1);
       await as(PAT, "POST", `/api/capacity/${sp}/${id[MO]}/ack`, {});
-      expect(await row(MO)).toEqual([2, 8, "ack"]);
+      expect(await row(MO)).toEqual([2, 8, false, 7, "ack"]);
       expect((await table()).totals.flagged).toBe(0);
       const h = await as(PAT, "GET", `/api/team/history?team=${(await table()).sprint.team_id}&limit=1`);
-      expect(h[0].summary).toBe("Pat Manager kept Mo Member's 10 SP in Sprint 40 with 2 days OOO");
+      expect(h[0].summary).toBe("Pat Manager kept Mo Member's 8 SP in Sprint 40 with 2 days OOO");
       // one more day: the acknowledgement no longer matches, so the flag is back
       const r = await as(MO, "PATCH", `/api/ooo/${moOoo}`, { end: "2031-03-11" });
-      expect(r.capacity).toEqual([{ sprint_id: sp, sprint: "Sprint 40", planned_sp: 10, from: 8, to: 7 }]);
-      expect(await row(MO)).toEqual([3, 7, "open"]);
+      expect(r.capacity).toEqual([{ sprint_id: sp, sprint: "Sprint 40", planned_sp: 8, auto: false, from: 7, to: 6 }]);
+      expect(await row(MO)).toEqual([3, 8, false, 6, "open"]);
       // and back to two days: it is the count that was kept, so it is quiet again
       await as(MO, "PATCH", `/api/ooo/${moOoo}`, { end: "2031-03-10" });
-      expect(await row(MO)).toEqual([2, 8, "ack"]);
+      expect(await row(MO)).toEqual([2, 8, false, 7, "ack"]);
       await as(PAT, "DELETE", `/api/capacity/${sp}/${id[MO]}/ack`, {});
-      expect(await row(MO)).toEqual([2, 8, "open"]);
+      expect(await row(MO)).toEqual([2, 8, false, 7, "open"]);
     },
 
     async test_4_ooo_on_a_holiday_never_reduces_capacity() {
       const r = await as(MO, "POST", "/api/ooo", { start: "2031-03-12", end: "2031-03-12" });
       expect(r.capacity).toEqual([]);
-      expect(await row(MO)).toEqual([2, 8, "open"]);
+      expect(await row(MO)).toEqual([2, 8, false, 7, "open"]);
     },
 
-    async test_5_ooo_partly_outside_the_sprint_counts_the_days_inside() {
+    async test_5_a_pinned_plan_stays_as_typed_while_it_fits() {
       // Wed Feb 26 to Tue Mar 4: only Mon Mar 3 and Tue Mar 4 are in the sprint
       await as(SAM, "POST", "/api/ooo", { start: "2031-02-26", end: "2031-03-04" });
-      expect(await row(SAM)).toEqual([2, 3, "open"]);
-    },
-
-    async test_6_several_blocks_add_up_and_available_never_goes_below_0() {
+      expect(await row(SAM)).toEqual([2, 5, false, 7, ""]);
       await as(SAM, "POST", "/api/ooo", { start: "2031-03-13", end: "2031-03-14" });
-      expect(await row(SAM)).toEqual([4, 1, "open"]);
-      await as(PAT, "POST", "/api/ooo", { start: "2031-03-03", end: "2031-03-07" });
-      expect(await row(PAT)).toEqual([5, 0, "open"]);
-      expect((await table()).totals).toMatchObject({ planned_sp: 17, available_sp: 9, flagged: 3 });
+      expect(await row(SAM)).toEqual([4, 5, false, 5, ""]);
+      // one more day and 5 no longer fits
+      await as(SAM, "POST", "/api/ooo", { start: "2031-03-05", end: "2031-03-05" });
+      expect(await row(SAM)).toEqual([5, 5, false, 4, "open"]);
     },
 
-    async test_7_accept_and_edit_clear_the_flag() {
-      // Accept: planned becomes the available number
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[SAM]}`, { planned_sp: 1, resolve: true });
-      expect(await row(SAM)).toEqual([4, 1, ""]);
-      // Edit: a number still above available keeps the flag, one at or below clears it
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 9, resolve: true });
-      expect(await row(MO)).toEqual([2, 8, "open"]);
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 7.5, resolve: true });
-      expect(await row(MO)).toEqual([2, 8, ""]);
-      // more OOO later brings it back, counted from the full 10
-      await as(MO, "PATCH", `/api/ooo/${moOoo}`, { end: "2031-03-11" });
-      expect(await row(MO)).toEqual([3, 7, "open"]);
-      await as(MO, "PATCH", `/api/ooo/${moOoo}`, { end: "2031-03-10" });
-      // after Accept, lowering or raising the plan within the full SP still counts the OOO once
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 6 });
-      expect(await row(MO)).toEqual([2, 8, ""]);
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 8 });
-      expect(await row(MO)).toEqual([2, 8, ""]);
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 9 });
-      expect(await row(MO)).toEqual([2, 8, "open"]);
-      // a plan above the full SP is the new full SP
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 12 });
-      expect(await row(MO)).toEqual([2, 10, "open"]);
-      // with no accepted flag behind it, a plain planned number is the full SP again
-      await as(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { planned_sp: 10 });
-      expect(await row(MO)).toEqual([2, 8, "open"]);
-      // copying forward takes the full SP
-      expect((await as(PAT, "GET", `/api/capacity?sprint=${sp}`)).rows.find((x: Json) => x.person_id === id[SAM])).toMatchObject({ planned_sp: 1, base_sp: 5 });
+    async test_6_available_never_goes_below_0() {
+      await as(PAT, "POST", "/api/ooo", { start: "2031-03-03", end: "2031-03-14" });
+      expect(await row(PAT)).toEqual([9, 2, false, 0, "open"]);
+      expect((await table()).totals).toMatchObject({ planned_sp: 24, available_sp: 20, flagged: 3 });
     },
 
-    async test_8_removing_the_ooo_clears_the_flag() {
+    async test_7_accept_resets_to_auto_and_edit_pins() {
+      // Accept: back to auto, so planned is the available number
+      await plan(SAM, { planned_sp: null });
+      expect(await row(SAM)).toEqual([5, 4, true, 4, ""]);
+      // a pinned 0 (not on this sprint) counts as 0
+      await plan(PAT, { planned_sp: 0 });
+      expect(await row(PAT)).toEqual([9, 0, false, 0, ""]);
+      // Edit: a number still above available keeps the flag, one at or below clears it; resolve changes nothing now
+      await plan(MO, { planned_sp: 7.5, resolve: true });
+      expect(await row(MO)).toEqual([2, 7.5, false, 7, "open"]);
+      await plan(MO, { planned_sp: 6 });
+      expect(await row(MO)).toEqual([2, 6, false, 7, ""]);
+      const [c, e] = await call(PAT, "PATCH", `/api/capacity/${sp}/${id[MO]}`, { resolve: "yes" });
+      expect([c, e.error]).toEqual([400, "resolve must be true or false"]);
+      // Reset to auto
+      await plan(MO, { planned_sp: null });
+      expect(await row(MO)).toEqual([2, 7, true, 7, ""]);
+      expect((await table()).totals).toEqual({ planned_sp: 20, available_sp: 20, completed_sp: 0, flagged: 0, completed_n: 0 });
+    },
+
+    async test_8_removing_the_ooo_moves_an_auto_row_back() {
       const r = await as(MO, "DELETE", `/api/ooo/${moOoo}`, {});
-      expect(r.capacity).toEqual([{ sprint_id: sp, sprint: "Sprint 40", planned_sp: 10, from: 8, to: 10 }]);
-      expect(await row(MO)).toEqual([0, 10, ""]);
+      expect(r.capacity).toEqual([{ sprint_id: sp, sprint: "Sprint 40", planned_sp: 9, auto: true, from: 7, to: 9 }]);
+      expect(await row(MO)).toEqual([0, 9, true, 9, ""]);
     },
 
     async test_9_who_may_keep_a_flag_and_when() {
@@ -118,15 +115,35 @@ describe("CapacityFlagsTest", () => {
       expect([c2, r2.error]).toEqual([400, "There is nothing to keep: the planned SP fits"]);
     },
 
-    async test_9b_a_past_sprint_shows_the_numbers_but_no_flag() {
+    async test_9b_a_past_sprint_shows_what_is_stored_never_auto_or_flagged() {
       const past = (await as(PAT, "POST", "/api/sprints", { name: "Old", start: "2020-01-06", end: "2020-01-17" })).id;
-      await as(PAT, "PATCH", `/api/capacity/${past}/${id[MO]}`, { planned_sp: 6 });
+      await plan(MO, { planned_sp: 9 }, past);
       const r = await as(MO, "POST", "/api/ooo", { start: "2020-01-06", end: "2020-01-07" });
       expect(r.capacity).toEqual([]);
-      const t = await as(MO, "GET", `/api/capacity?sprint=${past}`);
+      const t = await table(past);
       expect(t.ended).toBe(true);
-      expect(t.rows.find((x: Json) => x.person_id === id[MO])).toMatchObject({ ooo_days: 2, available_sp: 4, flag: "" });
-      expect(t.totals.flagged).toBe(0);
+      expect(await row(MO, past)).toEqual([2, 9, false, 8, ""]);
+      expect(await row(ADA, past)).toEqual([0, null, false, null, ""]);
+      expect(t.totals).toMatchObject({ planned_sp: 9, available_sp: 8, flagged: 0 });
+    },
+
+    async test_9c_dans_case_ten_days_four_off() {
+      // Mon Apr 7 to Fri Apr 18, 2031: 10 working days; Mo is off Tue to Fri of the first week
+      const apr = (await as(PAT, "POST", "/api/sprints", { name: "Sprint 41", start: "2031-04-07", end: "2031-04-18" })).id;
+      await as(MO, "POST", "/api/ooo", { start: "2031-04-08", end: "2031-04-11" });
+      expect(await row(MO, apr)).toEqual([4, 6, true, 6, ""]);
+      await plan(MO, { planned_sp: 5 }, apr);
+      expect(await row(MO, apr)).toEqual([4, 5, false, 6, ""]);
+      await plan(MO, { planned_sp: 8 }, apr);
+      expect(await row(MO, apr)).toEqual([4, 8, false, 6, "open"]);
+      await plan(MO, { planned_sp: null }, apr);
+      expect(await row(MO, apr)).toEqual([4, 6, true, 6, ""]);
+      // Copy last sprint copies pinned values only (Pat's 0); auto rows stay auto
+      await plan(SAM, { planned_sp: 3 }, apr);
+      await as(PAT, "POST", `/api/capacity/${apr}/copy`, {});
+      expect(await row(PAT, apr)).toEqual([0, 0, false, 10, ""]);
+      expect(await row(SAM, apr)).toEqual([0, 3, false, 10, ""]);
+      expect(await row(MO, apr)).toEqual([4, 6, true, 6, ""]);
     },
   }, test);
 });
