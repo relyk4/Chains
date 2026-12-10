@@ -97,6 +97,8 @@ const ideaList: Prep = async c => {
 interface State { name: string; run?: (p: Page) => Promise<void>; team?: boolean; prep?: Prep }
 const settings = (k: string): State => ({ name: 'settings-' + k, run: async p => { await p.evaluate(s => { location.hash = '#settings/' + s }, k); await p.waitForSelector('#ap-' + k); if (k === 'int') await p.waitForSelector('#ap-intb .icard, #ap-intb .ilock'); await p.waitForTimeout(150) } });
 const press = (sel: string) => async (p: Page) => { await p.evaluate(s => (document.querySelector(s) as HTMLElement).click(), sel); await p.waitForTimeout(150) };
+/** Shows a view: its tab, or on a narrow page where the tab sits in the toolbar's More menu (#514), that menu's item. */
+const view = (v: string) => async (p: Page) => { if (!await p.$('#tab-' + v)) { await press('#tab-more-btn')(p); await p.waitForSelector(`#tab-more [data-view=${v}]`) } await press(`#tab-${v}, #tab-more [data-view=${v}]`)(p) };
 const svgClick = (sel: string) => async (p: Page) => { await p.evaluate(s => document.querySelector(s)!.dispatchEvent(new MouseEvent('click', { bubbles: true })), sel); await p.waitForTimeout(150) };
 /** A popover from the toolbar or app bar, opened by a click like the user's (it sits in view at both widths). */
 const menu = (name: string, btn: string, pop: string): State => ({ name, run: async p => { await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } });
@@ -118,8 +120,8 @@ const STATES: State[] = [
   { name: 'map-sel', run: async p => { await p.evaluate(() => ([...document.querySelectorAll('#grid .b')].find(b => b.querySelector('.cd')?.textContent === '2.1.3') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }))); await p.waitForTimeout(250) } },
   { name: 'quick-edit', run: async p => { await p.evaluate(() => ([...document.querySelectorAll('#grid .b')].find(b => b.querySelector('.cd')?.textContent === '2.1.3') as HTMLElement).click()); await p.waitForTimeout(250) } },
   { name: 'quick-edit-ms', run: async p => { await p.evaluate(() => document.querySelector<HTMLElement>('#grid .mk')!.click()); await p.waitForTimeout(250) } },
-  { name: 'quick-edit-gantt', run: async p => { await press('#tab-gantt')(p); await p.evaluate(() => document.querySelector<HTMLElement>('#ganttv .tk[data-id]')!.click()); await p.waitForTimeout(250) } },
-  { name: 'quick-edit-grid', run: async p => { await press('#tab-grid')(p); await p.evaluate(() => document.querySelector<HTMLElement>('#gridv tr.task .rn')!.click()); await p.waitForTimeout(250) } },
+  { name: 'quick-edit-gantt', run: async p => { await view('gantt')(p); await p.evaluate(() => document.querySelector<HTMLElement>('#ganttv .tk[data-id]')!.click()); await p.waitForTimeout(250) } },
+  { name: 'quick-edit-grid', run: async p => { await view('grid')(p); await p.evaluate(() => document.querySelector<HTMLElement>('#gridv tr.task .rn')!.click()); await p.waitForTimeout(250) } },
   ...['blocked', 'late', 'risk'].map(k => ({ name: 'map-focus-' + k, run: press(`#tal .chip.alert[data-focus="${k}"]`) })),
   // The rest of the problems sit in the summary's Details popover.
   ...['warn', 'bklink', 'ext'].map(k => ({ name: 'map-focus-' + k, run: async (p: Page) => { await p.click('#smd-btn'); await p.waitForSelector('#smd'); await press(`#smd .chip.alert[data-focus="${k}"]`)(p) } })),
@@ -127,10 +129,10 @@ const STATES: State[] = [
   { name: 'map-zoom-50', run: async p => { for (let i = 0; i < 5; i++) await press('#zm-out')(p) } },
   { name: 'map-zoom-150', run: async p => { for (let i = 0; i < 3; i++) await press('#zm-in')(p) } },
   menu2('map-lines-off', '#lines'), menu2('map-tags', '#tags'),
-  { name: 'grid', run: press('#tab-grid') },
-  { name: 'grid-edit', run: async p => { await press('#tab-grid')(p); await p.dblclick('#gridv tbody tr.task td[data-k=name]'); await p.waitForSelector('#gridv td.editing input'); await p.waitForTimeout(100) } },
-  { name: 'gantt', run: press('#tab-gantt') },
-  { name: 'rel-list', run: press('#tab-rel') },
+  { name: 'grid', run: view('grid') },
+  { name: 'grid-edit', run: async p => { await view('grid')(p); await p.dblclick('#gridv tbody tr.task td[data-k=name]'); await p.waitForSelector('#gridv td.editing input'); await p.waitForTimeout(100) } },
+  { name: 'gantt', run: view('gantt') },
+  { name: 'rel-list', run: view('rel') },
   // The High-level roadmap (#397): the sample plan's chart, its zoom, an entry's editor and the Lanes dialog. Its entries
   // are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
@@ -140,7 +142,7 @@ const STATES: State[] = [
   // A lane's menu, in a phone-width window as well (each state is shot at 1440 and 390 wide).
   ed('roadmap-lane-menu', press('#rm-btn'), async p => { await p.click('#rm-in [data-rm-lm]'); await p.waitForSelector('[role=menu]'); await p.waitForTimeout(150) }),
   ed('roadmap-lanes', press('#rm-btn'), press('#rm-lanes-btn'), async p => { await p.waitForSelector('#rm-lanes') }),
-  { name: 'rel-page', run: async p => { await press('#tab-rel')(p); await p.click('#relv .rr'); await p.waitForSelector('#relv .relp'); await p.waitForTimeout(100) } },
+  { name: 'rel-page', run: async p => { await view('rel')(p); await p.click('#relv .rr'); await p.waitForSelector('#relv .relp'); await p.waitForTimeout(100) } },
   // Import, History, Save version, Quick find and the shortcuts panel.
   { name: 'import-empty', run: async p => { await press('#imp-file')(p); await p.waitForSelector('#impd #impf') } },
   { name: 'import-csv', run: async p => { await press('#imp-file')(p); await p.setInputFiles('#impf', { name: 'work.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }); await p.waitForSelector('#impsum'); await p.waitForTimeout(150) } },
@@ -161,7 +163,7 @@ const STATES: State[] = [
   ed('plan-settings', press('#more-btn'), press('[data-m="plan"]')),
   menu2('map-collapsed', '#col'),
   // The Grid's Name column dragged wider (#91).
-  { name: 'grid-name-wide', run: async p => { await press('#tab-grid')(p); const b = (await p.$('#gridv th.nmc .gnw'))!.boundingBox(), r = (await b)!; await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.mouse.move(r.x + 160, r.y + r.height / 2, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(150) } },
+  { name: 'grid-name-wide', run: async p => { await view('grid')(p); const b = (await p.$('#gridv th.nmc .gnw'))!.boundingBox(), r = (await b)!; await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.mouse.move(r.x + 160, r.y + r.height / 2, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(150) } },
   // Someone else saved the open plan (#56): showing the tab checks at once.
   { name: 'plan-updated', run: async p => { await p.evaluate(async () => {
     const id = localStorage.getItem('planner.last')!, u = '/api/plans/' + encodeURIComponent(id);

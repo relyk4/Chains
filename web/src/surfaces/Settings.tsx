@@ -37,9 +37,10 @@ function Section({ k, title, scope, help, children }: { k: string; title: string
   </section>;
 }
 
-/** The checkbox's name is the row's label and its own words ("Dependency lines, Show all"). */
+/** An on/off preference: a switch, as every on/off control in Settings (#514). Its name is the row's label and its own
+ *  words ("Dependency lines, Show all"). */
 const Check = ({ id, lid, checked, onChange, children }: { id: string; lid: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) =>
-  <CheckRow cls="ckf" id={id} aria-labelledby={`${lid} ${id}-t`} checked={checked} onChange={onChange} inner={<span id={id + '-t'}>{children}</span>} />;
+  <CheckRow cls="ckf swf" role="switch" className="tgl" id={id} aria-labelledby={`${lid} ${id}-t`} checked={checked} onChange={onChange} inner={<span id={id + '-t'}>{children}</span>} />;
 
 function General() {
   const theme = useStore(s => s.theme), hasPlan = useStore(s => s.cur) !== null;
@@ -174,21 +175,32 @@ export function Settings({ sec }: { sec: string }) {
   ];
   const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);
   const [inView, setInView] = useState(sec), keys = list.map(e => e.k).join(' ');
-  // The index marks the last section whose top has reached the app bar's foot; at the end of the page, where the last
-  // sections can't scroll that far, the one the address asked for.
+  // The index and the sections' scroll margin stick under the app bar (--ab), whose height (the demo bar wraps into it)
+  // only the map measures; a reload straight into Settings must measure it here too, or the index slides under it.
+  const pg = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = pg.current!, bar = el.querySelector<HTMLElement>('.appbar')!, set = () => el.style.setProperty('--ab', bar.offsetHeight + 'px');
+    set(); const ro = new ResizeObserver(set); ro.observe(bar); return () => ro.disconnect();
+  }, []);
+  // The index marks the last section whose top has reached the app bar's foot. At the end of the page, where the last
+  // sections can't scroll that far, it marks the last one once you scroll there yourself (#514), and until then the one
+  // the address asked for (an index click or a link to a section).
   useEffect(() => {
     if (page) return;
     const ks = keys.split(' ');
+    let own = false;
     const f = () => {
       const top = (document.querySelector('#apd .appbar')?.getBoundingClientRect().bottom ?? 0) + 48;
       let c = ks[0]!; for (const k of ks) { const t = document.getElementById('ap-' + k)?.getBoundingClientRect().top; if (t !== undefined && t <= top) c = k }
-      if (sec && innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && ks.includes(sec)) c = sec;
+      if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) c = !own && ks.includes(sec) ? sec : ks[ks.length - 1]!;
       setInView(c === 'team' ? 'people' : c);
     };
+    const mine = () => { own = true };
     f(); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
-    return () => { removeEventListener('scroll', f); removeEventListener('resize', f) };
+    for (const t of ['wheel', 'touchmove', 'keydown'] as const) addEventListener(t, mine, { passive: true });
+    return () => { removeEventListener('scroll', f); removeEventListener('resize', f); for (const t of ['wheel', 'touchmove', 'keydown'] as const) removeEventListener(t, mine) };
   }, [page, keys, sec]);
-  return <main className="main setp" id="apd" aria-labelledby="aph">
+  return <main className="main setp" id="apd" aria-labelledby="aph" ref={pg}>
     <header className="appbar">
       <AppBarStart />
       <IconButton icon="chev-left" id="ap-x" label={page ? 'Back to Settings' : 'Back'} tip={page ? 'Back to Settings (Esc)' : 'Back (Esc)'} onClick={close} />

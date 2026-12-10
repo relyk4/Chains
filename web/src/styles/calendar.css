@@ -1,6 +1,5 @@
 /* The Calendar (#103): the sidebar's Calendar button, the Calendar's header and tabs, and the OOO month grid (a row per
    person, a column per day; the names stay put while the days scroll sideways on a narrow window). */
-.rail-ft:has(.rail-cal){flex-wrap:wrap}
 .rail-cal{flex:1 0 100%;grid-template-columns:auto minmax(0,1fr) auto;color:var(--railink)}
 .rail-cal>.ico{font-size:var(--ico-md);color:var(--railmute)}
 .rail-cal.on>.ico{color:var(--railacc)}

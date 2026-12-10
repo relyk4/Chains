@@ -10,7 +10,7 @@ import { api } from '../state/api';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { K, LS } from '../state/prefs';
-import { leaveSettings, useSettingsRoute } from '../state/route';
+import { leaveSettings } from '../state/route';
 import { openPlan, setView, store, toast } from '../state/store';
 import { CheckRow, LateFlag } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -24,8 +24,7 @@ function showPortfolio() {
 }
 
 /** The sidebar's Portfolio button. */
-export function PortfolioButton() {
-  const setOn = useSettingsRoute() !== null, on = useStore(s => s.v.portfolio && !(s.v.calendar || s.v.poker || s.v.retro || s.v.pio)) && !setOn;
+export function PortfolioButton({ on }: { on: boolean }) {
   return <Tip tip="Several plans on one timeline" side="right">
     <button className={'rli rail-cal' + (on ? ' on' : '')} id="pf-btn" aria-current={on ? 'page' : undefined} onClick={() => { if (leaveSettings()) showPortfolio() }}>
       <Ico n="gantt" /><span className="rln">Portfolio</span></button></Tip>;
