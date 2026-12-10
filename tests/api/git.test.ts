@@ -157,7 +157,7 @@ describe("GitTest", () => {
 
     async test_gitlab_epics_fall_back_to_work_items_only_when_rest_epics_are_gone() {
       await setupGit("gitlab");
-      const pid = await planFor("gitlab", "acme/shop");
+      const pid = await planFor("gitlab", "acme/shop milestone:M1"); // its own scope: pulls are cached per scope, and tests run by name
       const epic = async () => byKey((await b.call("POST", `/api/plans/${pid}/sync`))[1].records)["acme&2"];
       const gql = () => git.reqs.filter((q) => q.path.endsWith("/api/graphql")).length;
       // REST epics first: GraphQL isn't asked while they answer.
