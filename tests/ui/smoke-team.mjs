@@ -922,8 +922,9 @@ try {
     S.w.location.hash = '#settings'; await settle();
     ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
     P.$('#pk-btn').click(); await settle();
-    ok(P.$('#pk-none') && !P.$('#pk-new').disabled && P.$('#pk-name').placeholder.startsWith('Estimating, '), 'it lists no sessions yet, and Start needs no name (one is made up)');
-    P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-new').click(); await live(() => P.$('#pk-ttl'), 'the new session');
+    P.$('#pk-new').click(); await settle();
+    ok(P.$('#pk-none') && P.$('#pk-start #pk-name')?.placeholder.startsWith('Estimating, '), 'it lists no sessions yet; Start session opens a dialog that needs no name (one is made up)');
+    P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-go').click(); await live(() => P.$('#pk-ttl') && !P.$('#pk-start'), 'the new session');
     ok(P.$('#pk-add-empty') && P.$('#pk-quick'), 'an empty session offers Add stories and Just vote');
     P.$('#pk-add').click(); await settle();
     await P.pick(P.$('#pk-plan'), pl.id); await live(() => P.$('#pk-tasks'), 'the plan\'s tasks');
@@ -1004,8 +1005,9 @@ try {
     ok(P.$('#pk-btn').compareDocumentPosition(P.$('#rt-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Retrospectives button sits under Scrum poker\'s');
     P.$('#rt-btn').click(); await settle();
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
-    P.typeTo(P.$('#rt-name'), 'Sprint 15 retro');
-    P.$('#rt-new').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
+    P.$('#rt-new').click(); await settle();
+    P.typeTo(P.$('#rt-start #rt-name'), 'Sprint 15 retro');
+    P.$('#rt-go').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
@@ -1042,11 +1044,28 @@ try {
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();
     await live(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board');
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
+    // A custom template is deleted from the Start a retro dialog (#487).
+    {const r = await api(MO, 'POST', 'retros', {name: 'Template source'}); await api(MO, 'POST', `retros/${r.id}/template`, {name: 'Ours'});
+      P.$('#rt-more').click(); await settle(); P.$('#rt-leave').click(); await until(() => P.$('#rt-new'), 'the retro lobby'); P.$('#rt-new').click(); await settle();
+      const o = await until(async () => (await api(MO, 'GET', 'retros/templates')).templates.find(x => x.name === 'Ours'), 'the saved template');
+      await P.pick(P.$('#rt-tpl'), o.id); P.$('#rt-tpl-del').click();
+      ok(await until(() => P.$('#rt-start') && !P.$('#rt-tpl-del') && P.$('#rt-tpl').textContent.startsWith('Went well'), 'the template gone'), 'Delete the template, in the Start a retro dialog, removes it and falls back to the default');
+      P.d.activeElement.dispatchEvent(new P.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle()}
     // Standup (#386): Mo checks in from the sidebar; Sam, on the same team, sees it.
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
     P.close(); Q.close()}
+
+  // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
+  {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});
+    const P = await page(MO, html);
+    P.$('#id-btn').click(); await settle(); P.$('#id-new-btn').click(); await settle();
+    P.typeTo(P.$('#id-new #id-title'), 'Dark mode for reports'); P.$('#id-add').click();
+    ok(await until(() => !P.$('#id-new') && P.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the new idea'), 'New idea opens a dialog; Add idea closes it and lists the idea');
+    P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page'); P.$('#hc-new').click(); await settle(); P.$('#hc-go').click();
+    ok(await until(() => !P.$('#hc-start') && P.$('#hc-open'), 'the open round'), 'Start round opens a dialog; starting closes it and shows the open round');
+    await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // per-plan access (#375): a viewer gets the plan read-only; someone not granted it doesn't see it
   {const pl = await api(MO, 'POST', 'plans', {name: 'Locked plan'});

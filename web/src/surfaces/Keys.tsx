@@ -48,10 +48,13 @@ function keydown(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
   // AltGr (Ctrl+Alt on Windows) types [ and ] on many layouts: not a modifier here.
   const altGr = e.getModifierState('AltGraph'), mod = !altGr && (e.ctrlKey || e.metaKey), alt = !altGr && e.altKey, k = e.key.toLowerCase();
-  // Only the conflict dialog may sit open here (every other one takes its keys); Ctrl+K must not open Find over it.
-  if (document.querySelector('.ov')) return;
+  const undoKey = mod && k === 'z' && !e.shiftKey && !typingIn(e.target);
+  // Under a dialog only Undo goes through, and only from one that saves as you go (Plan settings' rules and scoring);
+  // Ctrl+K must not open Find over any dialog.
+  const ov = document.querySelector('.ov');
+  if (ov) { if (undoKey && ov.querySelector('.dlg[data-live]')) { e.preventDefault(); undo() } return }
   if (mod && !alt && k === 'k') { e.preventDefault(); openFind(); return }
-  if (mod && k === 'z' && !e.shiftKey && !typingIn(e.target)) { e.preventDefault(); undo(); return }
+  if (undoKey) { e.preventDefault(); undo(); return }
   if (e.key === 'Escape') { esc(); return }
   if (mod && !alt && !e.shiftKey && k === 'a' && !typingIn(e.target) && !overlayOpen() && mselAll()) { e.preventDefault(); return }
   if (mod || alt || typingIn(e.target) || overlayOpen()) return;

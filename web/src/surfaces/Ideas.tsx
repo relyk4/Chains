@@ -33,6 +33,7 @@ export function IdeasButton({ on }: { on: boolean }) {
 
 export function Ideas() {
   const l = ideas.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null), [scoring, setScoring] = useState<Idea | null>(null);
+  const [adding, setAdding] = useState(false);
   const [by, setBy] = useState<'votes' | 'score'>('votes');
   // By score: scored ideas highest first, then the rest as listed (most votes first).
   const [view, setV] = useState<IdeasView>(() => { const v = LS.get(K.ideasView); return v === 'board' || v === 'matrix' ? v : 'list' });
@@ -43,7 +44,8 @@ export function Ideas() {
   return <main className="main ideas" id="ideas">
     <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="help" />Ideas</h2><span className="grow"></span><SearchBox /></header>
     <div className="content pk-lobby su-page">
-      <NewIdea />
+      <div className="su-bar"><h3 className="pk-h grow">{l ? `${l.ideas.length} ${l.ideas.length === 1 ? 'idea' : 'ideas'}` : 'Ideas'}</h3>
+        <button className="btn pri" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button></div>
       <div className="id-bar">
         <Segmented id="id-view" aria-label="View" attr="data-v" value={view} onPick={pickView}
           choices={[{ v: 'list', label: 'List' }, { v: 'board', label: 'Now · next · later', tip: 'When each idea is meant for' }, { v: 'matrix', label: 'Value · effort', tip: 'Quick wins, big bets, fill-ins and time sinks' }]} />
@@ -51,16 +53,19 @@ export function Ideas() {
           choices={[{ v: 'all', label: `All · ${l?.ideas.length ?? 0}` }, ...STATUSES.map(s => ({ v: s, label: `${STATUS_LABEL[s]} · ${n(s)}` }))]} />
         {view === 'list' ? <Segmented id="id-sort" aria-label="Order" attr="data-by" value={by} onPick={setBy} choices={[{ v: 'votes', label: 'Most votes' }, { v: 'score', label: 'Highest score' }]} /> : null}
       </div>
-      {!l ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one.'}</p>
+      {!l ? <div className="pk-wait" aria-busy="true" /> : !list.length ? <p className="pk-none" id="id-none"><Ico n="help" />{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</p>
         : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
         : <ul className="su-list" id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</ul>}
     </div>
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />
     <ScoreDialog idea={scoring} onClose={() => setScoring(null)} />
+    <DialogShell open={adding} onClose={() => setAdding(false)} className="ooo-dlg" id="id-new" labelledBy="id-new-h" describedBy="id-new-p" dismiss="backdrop">
+      {adding ? <NewIdea onClose={() => setAdding(false)} /> : null}
+    </DialogShell>
   </main>;
 }
 
-function NewIdea() {
+function NewIdea({ onClose }: { onClose: () => void }) {
   const p = people.use(), team = p?.me.team_id ?? null;
   const [title, setTitle] = useState(''), [desc, setDesc] = useState(''), [asked, setAsked] = useState(''), [who, setWho] = useState('team'), [busy, setBusy] = useState(false);
   const submit = (e: FormEvent) => {
@@ -68,21 +73,24 @@ function NewIdea() {
     if (busy || !title.trim()) return;
     setBusy(true);
     void addIdea({ title: title.trim(), description: desc, asked_by: asked.trim(), team_id: team !== null && who === 'team' ? team : null }).then(ok => {
-      setBusy(false);
-      if (ok) { setTitle(''); setDesc(''); setAsked(''); toast('Idea added.') }
+      if (ok) { toast('Idea added.'); onClose() } else setBusy(false);
     });
   };
-  return <form className="su-mine" id="id-new" onSubmit={submit} aria-labelledby="id-new-h">
-    <h3 className="pk-h" id="id-new-h">New idea</h3>
-    <label className="field">Title<input id="id-title" maxLength={200} value={title} onChange={e => setTitle(e.target.value)} /></label>
-    <label className="field">Description<textarea id="id-desc" rows={2} maxLength={5000} value={desc} placeholder="Optional" onChange={e => setDesc(e.target.value)} /></label>
-    <div className="su-bar">
-      <label className="field grow">Who asked<input id="id-asked" maxLength={200} value={asked} placeholder={p ? `You (${p.me.name || p.me.login})` : 'You'} onChange={e => setAsked(e.target.value)} /></label>
+  return <>
+    <h2 id="id-new-h">New idea</h2>
+    <p id="id-new-p">Anyone who can see it can vote for it; you can promote it into a plan later.</p>
+    <form onSubmit={submit}>
+      <label className="field">Title<input id="id-title" maxLength={200} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
+      <label className="field">Description<textarea id="id-desc" className="su-ta" rows={3} maxLength={5000} value={desc} placeholder="Optional" onChange={e => setDesc(e.target.value)} /></label>
+      <label className="field">Who asked<input id="id-asked" maxLength={200} value={asked} placeholder={p ? `You (${p.me.name || p.me.login})` : 'You'} onChange={e => setAsked(e.target.value)} /></label>
       {/* A team's idea is for whoever can see the team; one for anyone signed in has no team. */}
       {team !== null ? <label className="field">Who sees it<Select id="id-team" value={who} onChange={setWho} options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
-    </div>
-    <div className="btns"><button className="btn pri" id="id-add" type="submit" disabled={busy || !title.trim()}><Ico n="plus" />Add idea</button></div>
-  </form>;
+      <div className="btns"><span className="grow"></span>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn pri" id="id-add" type="submit" disabled={busy || !title.trim()}><Ico n="plus" />Add idea</button>
+      </div>
+    </form>
+  </>;
 }
 
 function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; onScore: () => void }) {
