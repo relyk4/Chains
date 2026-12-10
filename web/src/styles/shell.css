@@ -288,6 +288,21 @@
 .pt-form .numf{max-width:var(--w-field-sm)}
 .pt-dlg .btns{margin-top:var(--s4)}
 .pt-dlg .btns>.hint{margin:0}
+/* Team membership (#489): the team dialog's Members, the Add people picker and the People tab's bulk toolbar. */
+.pt-mem-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:var(--s5) 0 var(--s2)}
+.pt-mem-top .pt-h{display:inline-flex;align-items:center;gap:var(--s2);margin:0}
+.pt-dlg .pt-list{max-height:40vh;overflow:auto}
+.pt-dlg .pt-who .pt-av{flex:none;margin-right:0}
+.pt-dlg .pt-who .pt-nm{flex:1 1 auto;max-width:none}
+.pt-dlg .pt-who .pt-role{flex:none}
+.pt-ask{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;gap:var(--s2)}
+.pt-pick-q{display:flex;margin:var(--s3) 0}
+.pt-pick-row{cursor:pointer}
+.pt-on{flex:none;font-size:var(--t-xs)}
+.pt-more{margin-top:var(--s2)}
+.pt-tbl .pt-c-sel{width:var(--ctl-xs);padding-right:0}
+.pt-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--accent-line);border-radius:var(--r-2);background:var(--accent-soft)}
+.pt-bulk>.pt-meta{color:var(--ink);font-weight:var(--w-medium)}
 /* Recent changes (#135): one line each, what happened and when. */
 .pt-log .pt-row{grid-template-columns:minmax(0,1fr) auto;min-height:0}
 .pt-say{font-size:var(--t-sm)}

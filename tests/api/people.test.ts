@@ -139,6 +139,26 @@ describe("PeopleTest", () => {
       expect((await as("mo@agency.mil", "GET", "/api/plans/" + p.id)).team).toBeNull();
       expect((await as("mo@agency.mil", "GET", "/api/me")).person.team_id).toBeNull();
     },
+
+    async test_9z_team_members_from_the_team() {
+      // #489: membership changes from a team's dialog and the People tab are this same PATCH, one per person.
+      const a = (await as("root@agency.mil", "POST", "/api/teams", { name: "Alpha" })).id, b = (await as("root@agency.mil", "POST", "/api/teams", { name: "Beta" })).id;
+      await as("root@agency.mil", "PATCH", `/api/people/${ids.pat}`, { team_id: a, role: "pm" });
+      await as("root@agency.mil", "PATCH", `/api/people/${ids.mo}`, { team_id: a });
+      await as("root@agency.mil", "PATCH", `/api/people/${ids.kim}`, { team_id: a });
+      // a PM can't move a member onto another team, only take them off theirs
+      await refused("pat@agency.mil", "PATCH", `/api/people/${ids.mo}`, { team_id: b });
+      expect((await as("pat@agency.mil", "PATCH", `/api/people/${ids.mo}`, { team_id: null })).team_id).toBeNull();
+      // an admin moves someone between teams; a PM who leaves their team becomes a member
+      expect((await as("root@agency.mil", "PATCH", `/api/people/${ids.kim}`, { team_id: b })).team_id).toBe(b);
+      const moved = await as("root@agency.mil", "PATCH", `/api/people/${ids.pat}`, { team_id: b });
+      expect([moved.team_id, moved.role]).toEqual([b, "member"]);
+      // unless the move names the role
+      const back = await as("root@agency.mil", "PATCH", `/api/people/${ids.pat}`, { team_id: a, role: "pm" });
+      expect([back.team_id, back.role]).toEqual([a, "pm"]);
+      const self = await as("pat@agency.mil", "PATCH", `/api/people/${ids.pat}`, { team_id: null });
+      expect([self.team_id, self.role]).toEqual([null, "member"]);
+    },
   }, test);
 });
 

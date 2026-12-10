@@ -62,6 +62,10 @@ const poker = (revealed: boolean): Prep => async c => {
   if (revealed) await api(c.url, u + '/reveal', 'POST', { story }, PAT);
   c.hash = '#poker=' + id;
 };
+/** Signed in as Pat, the team's PM. */
+const asPat: Prep = c => { c.init['planner.demo'] = PAT; return Promise.resolve() };
+const openPeople = async (p: Page) => { await p.evaluate(() => { location.hash = '#settings/people' }); await p.waitForSelector('#pt-tab-teams') };
+const openTeam = async (p: Page) => { await openPeople(p); await press('#pt-tab-teams')(p); await press('#pt-teams [data-team] .pt-mo')(p); await p.waitForSelector('#pt-mem-list') };
 
 /** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. `team` states
  * run signed in as Mo on the --demo-users servers; `prep` (by default a fresh copy of the sample plan) runs first. */
@@ -136,6 +140,13 @@ const STATES: State[] = [
   ...['team', 'week', 'month', 'year', 'timeoff', 'cap'].map((k): State => ({ name: 'cal-' + k, team: true, run: async p => { await press('#cal-btn')(p); await p.waitForSelector('#calendar'); await press('#cal-tab-' + k)(p); await p.waitForSelector('#cal-p-' + k); await p.waitForTimeout(300) } })),
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
   { name: 'poker-revealed', team: true, prep: poker(true), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  // Team membership (#489), as Pat (the team's PM): the team dialog's Members, Add people, and the People tab's bulk bar.
+  { name: 'team-members', team: true, prep: asPat, run: async p => { await openTeam(p); await p.waitForTimeout(300) } },
+  { name: 'team-add-people', team: true, prep: asPat, run: async p => { await openTeam(p); await press('#pt-add-people')(p); await p.waitForSelector('#pt-pick-list, #pt-pick-none'); await p.waitForTimeout(300) } },
+  { name: 'people-bulk', team: true, prep: asPat, run: async p => {
+    await openPeople(p); await p.waitForSelector('#pt-people tbody .pt-c-sel [role=checkbox]');
+    await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#pt-people tbody .pt-c-sel [role=checkbox]')].slice(0, 2).forEach(b => b.click()));
+    await p.waitForSelector('#pt-bulk'); await p.waitForTimeout(300) } },
 ];
 const CSV = 'Task name,Owner,Start,Finish,Predecessors,Status,Feature\nDesign,Ann,3/4/2027,3/14/2027,,Done,UI\nBuild,Bo,3/15/2027,4/30/2027,1,In progress,UI\nTest,Cy,5/3/2027,5/20/2027,2,,QA\n';
 const THEMES = ['light', 'dark'] as const;
