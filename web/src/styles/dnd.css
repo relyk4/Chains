@@ -1,0 +1,12 @@
+/* The shared drag and drop layer (web/src/ui/dnd.tsx): the grip that starts a drag, the gap an item leaves behind and
+   the lifted copy that follows the pointer. */
+.drag-handle{display:inline-grid;place-items:center;align-self:center;width:var(--s5);height:var(--s6);padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:grab;touch-action:none;transition:background var(--dur),color var(--dur)}
+.drag-handle:hover{background:var(--hover);color:var(--ink)}
+.drag-handle:focus-visible{outline:var(--focus);outline-offset:1px;color:var(--ink)}
+.drag-handle:active,.drag-handle[aria-pressed="true"]{cursor:grabbing}
+.drag-gap{opacity:.4}
+.drag-overlay{z-index:var(--z-drag);cursor:grabbing}
+.drag-overlay>*{box-shadow:var(--e1);outline:1px solid var(--accent)}
+/* A plain card for an overlay that needn't copy its row: grip and name. */
+.drag-card{display:flex;height:100%;box-sizing:border-box;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);border-radius:var(--r-2);background:var(--raised);color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-medium);white-space:nowrap}
+.drag-card svg{color:var(--accent)}

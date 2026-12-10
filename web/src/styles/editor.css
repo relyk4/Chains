@@ -62,7 +62,9 @@
 .cf-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;align-items:end;gap:var(--s2) var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
 .cf-row .cf-opts{grid-column:1/-1}
 .st-acts{display:flex;gap:var(--s1)}
-@media (max-width:560px){.cf-row{grid-template-columns:minmax(0,1fr) auto}.cf-row>.field:nth-child(2){grid-column:1/-1;grid-row:2}}
+.st-row{grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr) auto}
+.st-row>.drag-handle{align-self:end;height:var(--ctl)}
+@media (max-width:560px){.cf-row{grid-template-columns:minmax(0,1fr) auto}.cf-row>.field:nth-child(2){grid-column:1/-1;grid-row:2}.st-row{grid-template-columns:auto minmax(0,1fr) auto}.st-row>.field:nth-child(2){grid-column:2;grid-row:1}.st-row>.field:nth-child(3){grid-column:2/-1;grid-row:2}}
 /* An item's files (#417, ItemFiles.tsx): a name to download, its size and who added it, and Delete. */
 .ifl ul{list-style:none;margin:0 0 var(--s2);padding:0}
 .ifl li{display:flex;align-items:center;gap:var(--s3);padding:var(--s1) 0}
