@@ -282,14 +282,14 @@ those semantics.
   `editOoo()`; the toast's Undo calls it again with the entry's new rev.
   The Month view (#191) is `surfaces/OooMonth.tsx`, fed by the same `calendar`
   cell: `calPick.view` picks it (per person in `LS`, `K.oooView`), and
-  `loadOoo()` then asks for `monthWeeks()` (Sunday before the 1st to the
-  Saturday after the last) with `&year=`; it uses `pressBlock()` with its own
+  `loadOoo()` then asks for `monthWeeks()` (Monday before the 1st to the
+  Sunday after the last) with `&year=`; it uses `pressBlock()` with its own
   `dayAt` over the day boxes.
   Since #209 (decision 78) `calPick.view` is the Calendar tab (`team`,
   `week`, `month`, `year`, `timeoff`, `cap`; any other stored value reads as `team`). The Week view is
   `surfaces/OooWeek.tsx`: `useWeekDays()` gives the days shown (7, the work
   week, or 3 or 1 on narrow windows) from `calPick.week`; `loadOoo()` asks
-  for two weeks from that Sunday. Its blocks move and resize with their own
+  for two weeks from that Monday. Its blocks move and resize with their own
   pointer handlers (15-minute steps, a one-day entry may change day) and
   save through `editOoo()`.
 - **Holidays** (#104, decision 66; `server/holidays.ts`, `web/src/state/holidays.ts`,

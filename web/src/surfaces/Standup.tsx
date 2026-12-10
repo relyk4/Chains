@@ -3,6 +3,7 @@
 // yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
 // open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
 import { useEffect, useState, type FormEvent } from 'react';
+import { monDay } from '../../../shared/dates';
 import { freezeLinks, hasLinks } from '../model/textLinks';
 import { useStore } from '../state/hooks';
 import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, saveCheckIn, showStandup, standupAt, standupDay, standupHistory, type Blocker, type Entry } from '../state/standup';
@@ -80,7 +81,7 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
     void saveCheckIn(day, { yesterday: y, today: t, mood: Number(mood) || null, blockers }).then(ok => { setBusy(false); if (ok) toast('Check-in saved.') });
   };
   return <Card as="form" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
-    <SectionHead headingId="su-mine-h" title={entry ? 'Your check-in' : 'Check in'} />
+    <SectionHead headingId="su-mine-h" title={`${entry ? 'Your check-in' : 'Check in'} · ${monDay(day)}`} />
     <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
     <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
     <FieldGroup label="Blockers" hint={cur ? ` · # links items of ${cur.name}` : undefined}>

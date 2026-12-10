@@ -1,4 +1,4 @@
-// The OOO tab's Month view (#191, decision 65): weeks as rows from Sunday to Saturday like Google Calendar's month,
+// The OOO tab's Month view (#191, decision 65): weeks as rows from Monday to Sunday, like the Team grid,
 // the days of the months either side in grey. Each entry is a bar across its days coloured by type day by day (#207:
 // PTO and Holiday solid, part-day OOO a dashed chip with its time), with the person's dot and first name and the note, continuing on the next week's row with square ends; bars stack in lanes, longer and earlier on
 // top, and a day with more than fit shows "+N more", listing everyone out that day. The people panel gives each
@@ -7,7 +7,7 @@
 import * as PO from '@radix-ui/react-popover';
 import { Fragment, useEffect, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../../shared/dates';
-import { DAY_TYPES, offCount, type DayType } from '../../../shared/timeoff';
+import { offCount, type DayType } from '../../../shared/timeoff';
 import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { monthWeeks, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
@@ -23,7 +23,6 @@ import { daysLabel, TYPE_NAME, TypeSegs } from './oooTypes';
 export const whoColor = (id: number) => `var(--who-${(id - 1) % 9 + 1})`;
 /** Bar lanes shown in a week before the rest count as "+N more". */
 const LANES = 3;
-const SUN_FIRST = [6, 0, 1, 2, 3, 4, 5];
 const monthDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-month .om-day[data-date]')], true);
 const firstName = (p: CalPerson) => p.name.split(' ')[0] || p.name;
 const json = <T,>(k: string, d: T): T => { try { return (JSON.parse(LS.get(k) ?? 'null') as T | null) ?? d } catch { return d } };
@@ -57,8 +56,8 @@ export function PeoplePanel({ data, meId, panel: { hidden, show, hide, setShown 
     })}</ul>
     <h4 className="om-h">Show</h4>
     <div className="om-shows">
-      <CheckRow cls="om-show" id="om-hol" checked={show.hol} onChange={v => setShown({ ...show, hol: v })} inner={<><span className="om-sw hol"></span>Holidays</>} />
-      {DAY_TYPES.map(t => <CheckRow key={t} cls="om-show" id={'om-' + t} checked={show[t]} onChange={v => setShown({ ...show, [t]: v })} inner={<><i className={'tt-sw ' + t}></i>{t === 'ooo' ? 'OOO (part day)' : TYPE_NAME[t]}</>} />)}
+      {(['pto', 'holiday', 'ooo'] as const).map(t => <CheckRow key={t} cls="om-show" id={'om-' + t} checked={show[t]} onChange={v => setShown({ ...show, [t]: v })} inner={<><i className={'tt-sw ' + t}></i>{t === 'ooo' ? 'OOO (part day)' : TYPE_NAME[t]}</>} />)}
+      <CheckRow cls="om-show" id="om-hol" checked={show.hol} onChange={v => setShown({ ...show, hol: v })} inner={<><i className="tt-sw fed"></i>Federal holidays</>} />
     </div>
   </aside>;
 }
@@ -102,7 +101,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
 
   return <div className={'om' + (drag ? ' adding' : '')}>
     <div className="om-cal" id="ooo-month" role="group" aria-label={`Out of office, ${MON[+month.slice(5) - 1]} ${month.slice(0, 4)}, by week`}>
-      <div className="om-dows" aria-hidden="true">{SUN_FIRST.map(i => <span key={i}>{DOW[i]!.slice(0, 3)}</span>)}</div>
+      <div className="om-dows" aria-hidden="true">{DOW.map(w => <span key={w}>{w.slice(0, 3)}</span>)}</div>
       {weeks.map(week)}
     </div>
     <PeoplePanel data={data} meId={meId} panel={panel} daysOut={daysOut} span="month" />

@@ -5,7 +5,7 @@
 // or keeps it anyway. PMs and admins add, change and delete sprints, set SP (in halves)
 // and copy the planned SP from the sprint before; members see the same table read only. The server decides who may
 // change what (`can_edit`) and checks it.
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { dayNum, holidayDates, isoDay, weekday, workdays } from '../../../shared/dates';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
@@ -18,7 +18,7 @@ import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Item } from '../ui/menus';
+import { Item, Menu } from '../ui/menus';
 import { Empty } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { CalMore, dayRange } from './Ooo';
@@ -138,12 +138,12 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
     <div className="cap-scroll">
       <table className="cap-t cal-stack" id="cap-table" aria-labelledby="cap-ttl">
         <thead><tr>
-          <th scope="col" className="cap-who">Person</th><Tip tip="Story points each person plans to take on this sprint"><th scope="col">Planned SP</th></Tip><Tip tip="PTO and Holiday days in the sprint (1 day = 1 SP)"><th scope="col">OOO days</th></Tip><Tip tip="1 SP per working day, less days off"><th scope="col">Available SP</th></Tip><Tip tip="Story points finished in the sprint, feeding velocity"><th scope="col">Completed SP</th></Tip>
+          <th scope="col" className="cap-who">Person</th><Tip tip="Story points each person plans to take on this sprint"><th scope="col">Planned SP</th></Tip><Tip tip="1 SP per working day, less days off"><th scope="col">Available SP</th></Tip><Tip tip="PTO and Holiday days in the sprint (1 day = 1 SP)"><th scope="col">OOO days</th></Tip><Tip tip="Story points finished in the sprint, feeding velocity"><th scope="col">Completed SP</th></Tip>
         </tr></thead>
         <tbody>{t.rows.map(r => <Row key={r.person_id} s={s} r={r} edit={edit} live={!t.ended} sug={sug ? suggestion(r, rate) : null} />)}</tbody>
         <tfoot><tr>
           <th scope="row" className="cap-who">Team total</th>
-          <td id="cap-total" data-l="Planned SP">{t.totals.planned_sp}</td><td></td><td id="cap-av-total" data-l="Available SP">{t.totals.available_sp}</td><td id="cap-done-total" data-l="Completed SP">{t.totals.completed_sp}</td>
+          <td id="cap-total" data-l="Planned SP">{t.totals.planned_sp}</td><td id="cap-av-total" data-l="Available SP">{t.totals.available_sp}</td><td></td><td id="cap-done-total" data-l="Completed SP">{t.totals.completed_sp}</td>
         </tr></tfoot>
       </table>
     </div>
@@ -160,15 +160,31 @@ export function commitSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp',
   if (n !== r[k] || (k === 'planned_sp' && r.planned_auto && n !== null)) setSp(s, r, k, n).catch(fail);
 }
 
-/** A flag's Accept and Keep anyway (or Kept · undo) (#106); `edit` goes between them. Accept sends a team member's
- * row back to auto (#493), so it keeps following their time off; anyone else's is set to what's available. */
-export function FlagActs({ s, r, edit }: { s: Sprint; r: CapRow; edit?: ReactNode }) {
+/** A flag's Accept and Keep anyway (or Kept · undo) (#106) as buttons, for the Team tab's plan cell. Accept sends a
+ * team member's row back to auto (#493), so it keeps following their time off; anyone else's is set to what's
+ * available. */
+export function FlagActs({ s, r }: { s: Sprint; r: CapRow }) {
   return <span className="cap-acts">
-    <button className="btn sm" data-act="accept" aria-label={`Accept ${r.available_sp} SP for ${r.name}`} onClick={() => setSp(s, r, 'planned_sp', r.in_team ? null : r.available_sp).catch(fail)}><Ico n="check" />Accept</button>
-    {edit}
-    {r.flag === 'open' ? <button className="btn sm quiet" data-act="keep" aria-label={`Keep ${r.planned_sp} SP for ${r.name} anyway`} onClick={() => keepAnyway(s, r, true).catch(fail)}><Ico n="flag" />Keep anyway</button>
-      : <button className="btn sm quiet" data-act="unkeep" aria-label={`Flag ${r.name} again`} onClick={() => keepAnyway(s, r, false).catch(fail)}><Ico n="undo" />Kept · undo</button>}
+    <button className="btn sm" data-act="accept" aria-label={`Accept, ${r.available_sp} SP for ${r.name}`} onClick={() => accept(s, r)}><Ico n="check" />Accept</button>
+    {r.flag === 'open' ? <button className="btn sm quiet" data-act="keep" aria-label={`Keep anyway, ${r.planned_sp} SP for ${r.name}`} onClick={() => keepAnyway(s, r, true).catch(fail)}><Ico n="flag" />Keep anyway</button>
+      : <button className="btn sm quiet" data-act="unkeep" aria-label={`Kept · undo, flag ${r.name} again`} onClick={() => keepAnyway(s, r, false).catch(fail)}><Ico n="undo" />Kept · undo</button>}
   </span>;
+}
+
+function accept(s: Sprint, r: CapRow) { setSp(s, r, 'planned_sp', r.in_team ? null : r.available_sp).catch(fail) }
+
+/** The Capacity row's one Resolve button for a flag: Accept, Edit and Keep anyway (or Flag again) in its menu, so the
+ * row stays as narrow as the others. */
+function FlagMenu({ s, r }: { s: Sprint; r: CapRow }) {
+  // After the menu closes and hands focus back to its button.
+  const editPlan = () => requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#cap-table tr[data-person="${r.person_id}"] input[data-k=planned_sp]`)?.select());
+  return <Menu id={'cap-res-' + r.person_id} label={`Resolve ${r.name}'s flag`}
+    trigger={<button className="btn sm quiet cap-res" data-act="resolve" aria-label={`Resolve ${r.name}'s flag`}>Resolve<Ico n="chev-down" /></button>}>
+    <Item data-act="accept" onSelect={() => accept(s, r)}><Ico n="check" />{`Accept ${r.available_sp} SP`}</Item>
+    <Item data-act="edit" onSelect={editPlan}><Ico n="pencil" />Edit planned SP</Item>
+    {r.flag === 'open' ? <Item data-act="keep" onSelect={() => keepAnyway(s, r, true).catch(fail)}><Ico n="flag" />{`Keep ${r.planned_sp} SP anyway`}</Item>
+      : <Item data-act="unkeep" onSelect={() => keepAnyway(s, r, false).catch(fail)}><Ico n="undo" />Flag again</Item>}
+  </Menu>;
 }
 
 /** "10 working days − 4 days off": where an auto row's planned SP comes from. */
@@ -177,30 +193,37 @@ const autoWhy = (r: CapRow) => `${pl(r.days + r.ooo_days, 'working day')} − ${
 /** Planned SP's state (#493): Auto when it follows the days, or (for the PM, on a team member in a sprint that hasn't
  * ended) Reset to auto on a typed one. */
 function AutoMark({ s, r, edit, live }: { s: Sprint; r: CapRow; edit: boolean; live: boolean }) {
-  if (r.planned_auto) return <Tip tip={`Auto: ${autoWhy(r)}`}><span className="cap-auto" tabIndex={0}>Auto</span></Tip>;
+  if (r.planned_auto) return <Tip tip={`Auto: ${autoWhy(r)}`}><span className="cap-auto" tabIndex={0} aria-label={`Auto: ${autoWhy(r)}`}>Auto</span></Tip>;
   return edit && live && r.in_team && r.planned_sp !== null
     ? <IconButton icon="undo" className="quiet sm" label={`Reset ${r.name}'s planned SP to auto (${autoWhy(r)})`} tip="Reset to auto" data-act="auto" onClick={() => setSp(s, r, 'planned_sp', null).catch(fail)} />
     : null;
 }
 
+/** Completed SP: a dash while the sprint runs and nothing is entered; focusing or clicking it opens the field. */
+function Completed({ s, r }: { s: Sprint; r: CapRow }) {
+  const [on, setOn] = useState(false);
+  if (!on) return <button className="cap-dash" aria-label={`Completed SP, ${r.name}: not entered yet`} onClick={() => setOn(true)} onFocus={() => setOn(true)}>–</button>;
+  return <NumberField className="cap-n" autoFocus value="" min={0} max={999} step={0.5} aria-label={`Completed SP, ${r.name}`} data-k="completed_sp"
+    onCommit={v => { commitSp(s, r, 'completed_sp', v); if (v.trim() === '') setOn(false) }} />;
+}
+
 function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; live: boolean; sug: { sp: number; why: string } | null }) {
-  const field = (k: 'planned_sp' | 'completed_sp', label: string) => edit
-    ? <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={999} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} onCommit={v => commitSp(s, r, k, v)} />
-    : sp(r[k]);
+  const field = (k: 'planned_sp' | 'completed_sp', label: string) => !edit ? sp(r[k])
+    : k === 'completed_sp' && live && r.completed_sp === null ? <Completed s={s} r={r} />
+    : <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={999} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} onCommit={v => commitSp(s, r, k, v)} />;
   const days = `${r.ooo_days} ${r.ooo_days === 1 ? 'day' : 'days'} off`;
   const av = r.flag === '' ? sp(r.available_sp)
     : <div className="cap-flag">
       <Tip tip={`${r.planned_sp} SP planned, ${r.available_sp} available after ${days}`}><span className="cap-flag-t" tabIndex={0}>{r.available_sp} available<span className="cap-flag-d">{days}</span></span></Tip>
-      {edit ? <FlagActs s={s} r={r} edit={<button className="btn sm quiet" data-act="edit" aria-label={`Edit ${r.name}'s planned SP`} onClick={e => (e.currentTarget.closest('tr')?.querySelector('input[data-k=planned_sp]') as HTMLInputElement | null)?.select()}><Ico n="pencil" />Edit</button>} />
-        : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
+      {edit ? <FlagMenu s={s} r={r} /> : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
     </div>;
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
     <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}</th>
     <td data-l="Planned SP"><div className="cap-plan">{field('planned_sp', 'Planned SP')}{sug && sug.sp !== r.planned_sp ? <Tip tip={sug.why}>
       <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
     </Tip> : <AutoMark s={s} r={r} edit={edit} live={live} />}</div></td>
-    <td className="cap-ooo" data-l="OOO days">{r.ooo_days || '–'}</td>
     <td className="cap-av" data-l="Available SP">{av}</td>
+    <td className="cap-ooo" data-l="OOO days">{r.ooo_days || '–'}</td>
     <td data-l="Completed SP">{field('completed_sp', 'Completed SP')}</td>
   </tr>;
 }

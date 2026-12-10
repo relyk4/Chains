@@ -173,7 +173,7 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
     if (typeof from !== "string") return from;
     if (typeof to !== "string") return to;
     if (to < from || dayNum(to)! - dayNum(from)! >= MAX_DAYS) return err(400, `from and to must be in order and at most ${MAX_DAYS} days apart`);
-    // The Month view (#191) asks from the Sunday before the 1st, which can be in the year before: it names the year.
+    // The Month view (#191) asks from the Monday before the 1st, which can be in the year before: it names the year.
     const y = q.get("year") ?? from.slice(0, 4);
     if (!/^\d{4}$/.test(y)) return err(400, "year must be a four-digit year");
     const year = Number(y);
