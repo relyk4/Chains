@@ -176,7 +176,7 @@
  /* Spacing, a 4px base (s1 the 2px hairline gap) */
  --s1:2px;--s2:4px;--s3:8px;--s4:12px;--s5:16px;--s6:24px;--s7:32px;
  /* The status dot's size (.dot), and what lines up with it */
- --dot:11px;
+ --st-dot:11px;
  /* Radius: --r-hair for marks a few px across */
  --r-hair:1px;--r-1:4px;--r-2:6px;--r-3:8px;--r-full:9999px;
  /* Type. Map text scales with the map zoom: calc(var(--t-sm)*var(--z,1)). */

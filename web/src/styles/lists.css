@@ -342,8 +342,8 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-ptrow .numf{--fh:var(--ctl-sm);flex:1;min-width:0}
 /* The column header: Task over the names, then the pickers' own widths so each label sits over its column. */
 /* Its left padding is the row's lead: padding, then (editing) the drag handle and checkbox, then the kind glyph (a .dot). */
-.bk-cols{--lead:calc(var(--s1) * 3 + var(--s2) + var(--dot));display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3) 0 var(--lead);border:1px solid transparent;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.bk-cols.ed{--lead:calc(var(--s1) * 3 + var(--s2) * 3 + var(--s5) * 2 + var(--dot))}
+.bk-cols{--lead:calc(var(--s1) * 3 + var(--s2) + var(--st-dot));display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3) 0 var(--lead);border:1px solid transparent;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.bk-cols.ed{--lead:calc(var(--s1) * 3 + var(--s2) * 3 + var(--s5) * 2 + var(--st-dot))}
 .bk-cols>span{flex:none;padding:0 var(--s2);white-space:nowrap}
 .bk-cols>.bk-ct{flex:1;min-width:0;padding:0}
 .bk-cols>.bk-pts{text-align:center}

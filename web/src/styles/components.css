@@ -331,7 +331,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Status glyphs: one family of small inline shapes, the same states and colours as the map. .dot a task (round), .dia a
    milestone (diamond), .xq an external item (square). On the map they are .b bars, .mk diamonds and .xk squares. */
 .dot,.dia,.xq{flex:none;display:inline-block;background:var(--bg);border:2px solid var(--mark)}
-.dot{width:calc(var(--dot)*var(--z,1));height:calc(var(--dot)*var(--z,1));margin:0 calc(9px*var(--z,1));border-width:1.5px;border-radius:var(--r-full)}
+.dot{width:calc(var(--st-dot)*var(--z,1));height:calc(var(--st-dot)*var(--z,1));margin:0 calc(9px*var(--z,1));border-width:1.5px;border-radius:var(--r-full)}
 .dot.done{background:var(--ok);border-color:var(--ok)}
 .dot.doing{background:var(--doing);border-color:var(--doing)}
 .dot.ready{background:var(--yel);border-color:var(--onyel)}
