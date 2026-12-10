@@ -22,7 +22,7 @@ export function Lobby() {
     <div className="content pk-lobby">
       <Hero />
       <section className="pk-sec" aria-labelledby="pk-live-h">
-        <h3 id="pk-live-h" className="pk-h">{list?.sessions.length ? `Live now · ${list.sessions.length}` : 'Live now'}</h3>
+        <h2 id="pk-live-h" className="pk-h">{list?.sessions.length ? `Live now · ${list.sessions.length}` : 'Live now'}</h2>
         {!list ? <div className="pk-wait" aria-busy="true" /> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
           {list.sessions.map(x => <li key={x.id} className="pk-tile">
             <span className="pk-sn">{x.name}</span>

@@ -68,6 +68,7 @@ export function App() {
   const gated = useStore(s => s.gate !== null);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn(), report = useStore(s => s.v.report ? s.cur?.id ?? null : null), repOn = useRepOn();
   const portfolio = useStore(s => s.v.portfolio);
+  const histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros'), tool = useStore(s => s.v.tool), suOn = moduleOn(p, 'standup'), hcOn = moduleOn(p, 'health'), idOn = moduleOn(p, 'ideas'), pio = useStore(s => s.v.pio), pioOn = calOn && moduleOn(p, 'objectives');
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
   if (gated) return <SignIn />;
@@ -82,8 +83,11 @@ export function App() {
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
-    <History />
-    <PanelEdge pw="hpw" controls="hp" label="History width" />
+    {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
+    <div role={histOpen ? 'complementary' : undefined} aria-label={histOpen ? 'History' : undefined}>
+      <History />
+      <PanelEdge pw="hpw" controls="hp" label="History width" />
+    </div>
     <BulkBar />
     <HitBar />
     <ContextMenus />
