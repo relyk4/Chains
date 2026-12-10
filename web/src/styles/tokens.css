@@ -133,7 +133,7 @@
  /* Retrospectives (#359): a column's least width, its accent stripe, the timer's size; each column's accent (tone 1–3
     the default columns, 4–6 added ones, any of them picked in the column's menu since #368) from the feature palette,
     which is themed for 3:1 in both; a column's most width; a hole (a vote against, #368): a ring, its line and colour. */
- --kn-cell:light-dark(var(--slate-3),var(--slate-2));--kn-col-w:240px;--kn-stripe:3px;--kn-card-h:80px;
+ --kn-cell:light-dark(var(--slate-3),var(--slate-2));--kn-col-w:240px;--kn-col-shut:44px;--kn-stripe:3px;--kn-card-h:80px;
  --rt-col-w:260px;--rt-col-max:440px;--rt-hole-w:2px;--rt-hole:var(--red);--rt-stripe:3px;--rt-timer-t:28px;
  --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
  /* Item comments (#376): the thread's height before it scrolls. */

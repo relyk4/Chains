@@ -16,9 +16,12 @@ export interface BkCal { upcoming: readonly string[]; avail: Readonly<Record<str
 
 /** The tasks it lists: not done, in the plan's filter (C.fs), ranked ones first by rank, then the rest in plan order. */
 export function backlogTasks(C: Computed): Item[] {
-  const ts = C.order.filter(t => t.type === 'task' && t.status !== 'done' && (!C.fs || C.fs.has(t.id)));
-  return [...ts.filter(t => C.rank[t.id]).sort((a, b) => C.rank[a.id]! - C.rank[b.id]!), ...ts.filter(t => !C.rank[t.id])];
+  return byRank(C, C.order.filter(t => t.type === 'task' && t.status !== 'done' && (!C.fs || C.fs.has(t.id))));
 }
+
+/** Tasks in rank order: ranked ones first by rank (S.prio), then the rest in the order given. */
+export const byRank = (C: Computed, ts: readonly Item[]): Item[] =>
+  [...ts.filter(t => C.rank[t.id]).sort((a, b) => C.rank[a.id]! - C.rank[b.id]!), ...ts.filter(t => !C.rank[t.id])];
 
 /** The tasks in sections: each upcoming Calendar sprint (empty ones too, so there is somewhere to drag to), then any
  * other sprint a task names, in rank order of its first task, then Unplanned. */
@@ -47,7 +50,13 @@ export function backlogPlace(S: Plan, C: Computed, list: readonly Item[], id: st
   const t = S.items.find(i => i.id === id);
   if (!t || t.type !== 'task') return;
   if (to) t.sprint = to; else delete t.sprint;
-  const sec = list.filter(x => x.id !== id && (x.sprint || UNPLANNED) === to).map(x => x.id);
+  rankPlace(S, C, list.filter(x => x.id !== id && (x.sprint || UNPLANNED) === to).map(x => x.id), id, before);
+}
+
+/** Ranks task id just before `before` in `sec` (the ids of a list as shown, in rank order, without id); the tasks above
+ * it in sec are ranked too, if they weren't, so it lands where it was dropped. At the end (before null) only it is
+ * ranked, after sec's last ranked task. Edits S.prio in place; call inside mutate(). */
+export function rankPlace(S: Plan, C: Computed, sec: readonly string[], id: string, before: string | null) {
   const p0 = S.prio.filter(x => x !== id && C.rank[x]);
   if (before === null || !sec.includes(before)) {
     const last = sec.findLast(x => C.rank[x]);

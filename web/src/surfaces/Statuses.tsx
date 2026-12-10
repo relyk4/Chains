@@ -3,7 +3,7 @@
 // first status of its category.
 import { useState } from 'react';
 import { nid } from '../model/core';
-import { DEF_ST, MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, type PStatus, type StCat } from '../model/statuses';
+import { DEF_ST, MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, stDupName, stMissingCat, stUsed, type PStatus, type StCat } from '../model/statuses';
 import type { Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { mutate } from '../state/store';
@@ -46,13 +46,13 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
   const dirty = JSON.stringify(rows.map(({ id, name, cat }) => ({ id, name, cat }))) !== JSON.stringify(was);
   const set = (i: number, p: Partial<Row>) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...p } : r));
   const mv = (id: string, to: number) => setRows(rs => { const o = rs.filter(r => r.id !== id); o.splice(to, 0, rs.find(r => r.id === id)!); return o });
-  const used = (id: string) => S.items.filter(it => it.type === 'task' && (it.st ?? was.find(s => s.cat === it.status)?.id) === id).length;
+  const used = (id: string) => stUsed(S, was, id);
   const submit = () => {
     const names = rows.map(r => r.name.replace(/\s+/g, ' ').trim());
     if (names.some(n => !n)) { setErr('Give every status a name.'); return }
-    const dup = names.find((n, i) => names.findIndex(m => m.toLowerCase() === n.toLowerCase()) !== i);
+    const dup = stDupName(names);
     if (dup) { setErr(`Two statuses are named ${dup}.`); return }
-    const miss = ST_CATS.find(([c]) => !rows.some(r => r.cat === c));
+    const miss = stMissingCat(rows);
     if (miss) { setErr(`Keep at least one status in ${miss[1]}: every task needs somewhere to go.`); return }
     save(rows.map((r, i) => ({ id: r.id, name: names[i]!.slice(0, ST_NAME), cat: r.cat })));
     onClose();

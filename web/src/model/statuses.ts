@@ -46,6 +46,13 @@ export function stOf(L: readonly PStatus[], it: Pick<Item, 'status' | 'st'>): PS
   return own ?? L.find(s => s.cat === it.status) ?? L.find(s => s.cat === 'todo') ?? DEF_ST[0]!;
 }
 
+/** How many of the plan's tasks have status id. */
+export const stUsed = (S: Pick<Plan, 'items'>, L: readonly PStatus[], id: string) => S.items.filter(it => it.type === 'task' && stOf(L, it).id === id).length;
+/** The first name given twice, in any case; undefined when all differ. */
+export const stDupName = (names: readonly string[]) => names.find((n, i) => names.findIndex(m => m.toLowerCase() === n.toLowerCase()) !== i);
+/** A category no status in rows has (every task needs somewhere to go), as [category, its name]; undefined when none. */
+export const stMissingCat = (rows: readonly Pick<PStatus, 'cat'>[]) => ST_CATS.find(([c]) => !rows.some(r => r.cat === c));
+
 /** Keeps only `st` that names a status of the task's category other than its first (the stored default). */
 export function tidySt(L: readonly PStatus[], it: Item) {
   if (it.st === undefined) return;
