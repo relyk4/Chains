@@ -75,7 +75,9 @@ export function Portfolio() {
     <div className="content pf-content">
       {mine?.err ? <section className="pk-hero pio-empty"><h1>Couldn't load the portfolio</h1><p>{mine.err}</p><button className="btn pri" id="pf-retry" onClick={() => setTries(tries + 1)}><Ico n="reset" />Retry</button></section>
         : !P ? <div className="pk-wait" aria-busy="true" />
-        : !P.plans.length ? <section className="pk-hero pio-empty" id="pf-empty"><h1>No plans picked</h1><p>Pick the plans to show with the Plans button above.</p></section>
+        : !P.plans.length ? <section className="pk-hero pio-empty" id="pf-empty"><Ico n="gantt" c="pf-empty-ico" />
+          {pick === null ? <><h1>No plans yet</h1><p>Make a plan and it shows here with its objectives, features and releases.</p></>
+            : <><h1>No plans picked</h1><p>Pick the plans to show with the Plans button above.</p><button className="btn" onClick={all}>Show every plan</button></>}</section>
         : <Chart plans={P.plans} lo={P.lo} hi={P.hi} />}
     </div>
   </main>;
@@ -93,16 +95,20 @@ function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null
   const x = (n: number) => `${((n - lo) / w) * 100}%`;
   return <div className="pf-chart" id="pf-chart" role="table" aria-label="Portfolio timeline">
     <div className="pf-row pf-axis" role="row"><span className="pf-name" role="columnheader">Plan and item</span>
+      <span className="pf-num" role="columnheader">Done</span><span className="pf-flag" role="columnheader"><span className="vh">Status</span></span>
       <span className="pf-track" role="columnheader" aria-label="Timeline">
         {months(lo, hi).map(m => <span key={m} className="pf-mo" style={{ left: x(m) }}>{MON[new Date(m * 864e5).getUTCMonth()]}</span>)}
       </span></div>
     {plans.map(p => <div key={p.id} className="pf-plan" role="rowgroup" data-pf-plan={p.id}>
       <div className="pf-row pf-ph" role="row">
-        <span className="pf-name" role="rowheader"><b>{p.name}</b><Tip tip={`${p.done} of ${pl(p.total, 'task')} done`}><span className="pf-pct">{`${p.pct}%`}</span></Tip><LateFlag od={p.od} ls={p.ls} rk={p.rk} /></span>
+        <span className="pf-name" role="rowheader"><b>{p.name}</b></span>
+        <span className="pf-num" role="cell"><Tip tip={`${p.done} of ${pl(p.total, 'task')} done`}><span className="pf-pct" tabIndex={0}>
+          <span className="pf-meter" aria-hidden="true"><i style={{ width: `${p.pct}%` }} /></span>{`${p.pct}%`}</span></Tip></span>
+        <span className="pf-flag" role="cell"><LateFlag od={p.od} ls={p.ls} rk={p.rk} /></span>
         <span className="pf-track" role="cell"><span className="pf-now" style={{ left: x(t) }} /></span>
       </div>
       {p.rows.length ? p.rows.map(r => <PfLine key={r.id} plan={p.id} r={r} x={x} now={x(t)} />)
-        : <div className="pf-row" role="row"><span className="pf-name muted" role="cell">No objectives or releases yet</span><span className="pf-track" role="cell" /></div>}
+        : <div className="pf-row" role="row"><span className="pf-name muted" role="cell">No objectives or releases yet</span></div>}
     </div>)}
   </div>;
 }
@@ -112,9 +118,10 @@ function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) =>
   const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : `${fd(r.a)} – ${fd(r.b)}`;
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">
-      <button className="lnk pf-open" onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
-      <span className="pf-prog">{`${r.done}/${r.total}`}</span><LateFlag od={r.od} ls={r.ls} rk={r.rk} />
+      <button className="lnk pf-open" title={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
     </span>
+    <span className="pf-num" role="cell"><span className="pf-prog">{`${r.done}/${r.total}`}</span></span>
+    <span className="pf-flag" role="cell"><LateFlag od={r.od} ls={r.ls} rk={r.rk} /></span>
     <span className="pf-track" role="cell">
       <span className="pf-now" style={{ left: now }} />
       {r.a !== null && r.b !== null ? <Tip tip={`${what} ${r.name}: ${when}, ${r.done} of ${pl(r.total, 'task')} done`}>
