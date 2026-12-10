@@ -116,10 +116,14 @@ function view(con: Database, b: Board, me: Person, t: number): Dict {
   };
 }
 
-const summary = (con: Database, r: Row) => {
+/** A board in the list: its facts, and its columns with their card counts for the lobby's preview (#394). A column with no
+ * tone of its own has tone null and takes the page's default. */
+const summary = (con: Database, r: Row, me: Person) => {
   const b = fromRow(r);
   return { id: b.id, name: b.name, team_id: b.team_id, team: teamName(con, b.team_id), sprint_id: b.sprint_id, sprint: sprintName(con, b.sprint_id),
-    created: b.created, finished: b.finished, archived: b.archived, cards: b.cards.length, actions: b.cards.filter(c => c.col === "actions").length };
+    created: b.created, finished: b.finished, archived: b.archived, cards: b.cards.length, actions: b.cards.filter(c => c.col === "actions").length,
+    columns: b.cols.map(c => ({ id: c.id, name: c.name, tone: c.tone ?? null, cards: b.cards.filter(x => x.col === c.id).length })),
+    can_facilitate: b.by === me.id || me.role === "admin" };
 };
 function listJson(con: Database, me: Person, team: string | undefined, t: number) {
   // Boards of teams `me` can see, and boards with no team; ?team= (an id, or none) narrows it.
@@ -130,9 +134,9 @@ function listJson(con: Database, me: Person, team: string | undefined, t: number
   const open = rows("finished IS NULL", "created");
   return {
     live: open.filter(r => present(r.id, t).length).length,
-    boards: open.map(r => ({ ...summary(con, r), here: present(r.id, t).length })),
-    finished: rows("finished IS NOT NULL AND archived IS NULL", "finished").map(r => summary(con, r)),
-    archived: rows("archived IS NOT NULL", "archived").map(r => summary(con, r)),
+    boards: open.map(r => ({ ...summary(con, r, me), here: present(r.id, t).length })),
+    finished: rows("finished IS NOT NULL AND archived IS NULL", "finished").map(r => summary(con, r, me)),
+    archived: rows("archived IS NOT NULL", "archived").map(r => summary(con, r, me)),
   };
 }
 
@@ -147,8 +151,13 @@ function lastActions(con: Database, team: number | null): Carried[] {
 }
 
 function create(con: Database, b: Dict, me: Person, t: number): Reply {
-  let team: number | null = me.team_id, sprint: number | null = null, name = txt(b.name, 120);
-  if (b.sprint_id !== undefined && b.sprint_id !== null) {
+  let team: number | null = me.team_id, sprint: number | null = null, name = txt(b.name, 120), src: Board | null = null;
+  // Clone (#394): a new board with another's columns (names, colours, prompts) for the same team; no cards, no sprint.
+  if (b.clone !== undefined) {
+    src = typeof b.clone === "string" ? load(con, b.clone) : null;
+    if (!src || !sees(me, src.team_id)) return err(404, "Retro not found");
+    team = src.team_id; name ||= txt(`${src.name} (copy)`, 120);
+  } else if (b.sprint_id !== undefined && b.sprint_id !== null) {
     if (!moduleOn(con, "calendar")) return err(400, "Sprints come from the Calendar, which is off; name the retro instead");
     const s = typeof b.sprint_id === "number" ? sprintById(con, b.sprint_id) : null;
     if (!s) return err(404, "Sprint not found");
@@ -162,8 +171,8 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
   if ((con.query("SELECT COUNT(*) n FROM retros WHERE created_by=? AND finished IS NULL").get(me.id) as { n: number }).n >= OPEN_MAX) {
     return err(409, `You have ${OPEN_MAX} open retros; finish one first`);
   }
-  let cols: RetroCol[] = COLS.map(([cid, n]) => ({ id: cid, name: n }));
-  if (b.template !== undefined && b.template !== "default") {
+  let cols: RetroCol[] = src ? src.cols.map(c => ({ ...c })) : COLS.map(([cid, n]) => ({ id: cid, name: n }));
+  if (!src && b.template !== undefined && b.template !== "default") {
     const builtin = RETRO_TEMPLATES.find(x => x.id === b.template);
     const own = builtin || typeof b.template !== "string" ? null : con.query("SELECT * FROM retro_templates WHERE id=?").get(b.template) as TplRow | null;
     if (builtin) cols = builtin.cols.map(c => ({ ...c }));
