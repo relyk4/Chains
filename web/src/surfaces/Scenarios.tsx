@@ -61,7 +61,7 @@ export function ScenarioBar() {
       <button type="button" className="btn sm" id="sc-discard" onClick={() => setAsk('discard')}>Discard</button>
       {on ? <button type="button" className="btn sm pri" id="sc-apply" onClick={() => setAsk('apply')}>Apply to live plan</button> : null}
     </> : null}
-    <BaselineBar hidden={false} nested />
+    <BaselineBar nested />
     {ask ? <DialogShell open onClose={() => setAsk(null)} className="sc-dlg" id="sc-confirm" labelledBy="sc-ch" dismiss="form" dirty={false}>
       <h2 id="sc-ch">{ask === 'apply' ? `Apply to ${live}?` : 'Discard this scenario?'}</h2>
       <p>{ask === 'apply'

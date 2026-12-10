@@ -20,19 +20,24 @@ const PAGE = 50;
 
 export function AuditLog() {
   const [list, setList] = useState<Entry[] | null>(null), [total, setTotal] = useState(0), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null);
+  // seq tags each load so a late reply can't land over a newer one; shown is how many entries are on screen.
+  const seq = useRef(0), inFlight = useRef(false), shown = useRef(0);
+  useEffect(() => { shown.current = list?.length ?? 0 }, [list]);
   const load = async (offset: number) => {
-    setBusy(true);
+    const n = ++seq.current; inFlight.current = true; setBusy(true);
     try {
       const p = await api<Page>('GET', `/api/audit?limit=${PAGE}&offset=${offset}`);
+      if (n !== seq.current) return;
       setList(l => offset && l ? [...l, ...p.entries] : p.entries); setTotal(p.total);
-    } catch (e) { toast('Couldn\'t load the audit log: ' + (e as Error).message); setList(l => l ?? []) } finally { setBusy(false) }
+    } catch (e) { if (n === seq.current) { toast('Couldn\'t load the audit log: ' + (e as Error).message); setList(l => l ?? []) } }
+    finally { if (n === seq.current) { inFlight.current = false; setBusy(false) } }
   };
   // Settings is one long page, so changes made further up land while this stays mounted: it loads afresh each time it
-  // scrolls into view (no polling), and Refresh reloads on demand.
+  // scrolls into view (no polling), unless a load is under way or older pages are shown; Refresh reloads on demand.
   useEffect(() => {
     const el = box.current;
     if (!el || typeof IntersectionObserver === 'undefined') { void load(0); return }
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) void load(0) });
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && !inFlight.current && shown.current <= PAGE) void load(0) });
     io.observe(el);
     return () => io.disconnect();
   }, []);

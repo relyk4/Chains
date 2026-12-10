@@ -44,10 +44,12 @@ export function ChangeCell({ id }: { id: string }) {
 /** The baseline's name as History lists it. */
 export const baseName = (note: string) => note || 'Autosaved edits';
 
-/** The summary bar while comparing: what moved, the removed items, and the way out. Hidden on Releases. A scenario
- * compared with its live plan shows it inside the scenario's bar (nested), one bar instead of two. */
-export function BaselineBar({ hidden, nested = false }: { hidden: boolean; nested?: boolean }) {
-  const c = compared.use(), of = useStore(s => s.cur?.scenario?.of);
+/** The summary bar while comparing: what moved, the removed items, and the way out. Hidden on views that show no
+ * dates (Releases, Metrics, Board, Backlog, Story map). A scenario compared with its live plan shows it inside the
+ * scenario's bar (nested), one bar instead of two. */
+export function BaselineBar({ nested = false }: { nested?: boolean }) {
+  const c = compared.use(), of = useStore(s => s.cur?.scenario?.of), view = useStore(s => s.v.view);
+  const hidden = view === 'rel' || view === 'metrics' || view === 'board' || view === 'backlog' || view === 'story';
   if (!c || nested !== (!!of && c.meta.plan === of)) return null;
   const t = c.totals, gone = c.items.filter(d => d.kind === 'removed');
   const counts = `${t.later} moved later, ${t.earlier} earlier, ${t.added} added, ${t.removed} removed`;

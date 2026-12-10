@@ -6,7 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { RM_KINDS } from '../model/roadmap';
-import { rmLayout, RMS, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { LBL_IN, LBL_OUT, rmLayout, RMS, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import { shiftEntry } from '../state/roadmap';
 import { palCss } from '../styles/palette';
 import { useChartWidth } from '../ui/chartWidth';
@@ -77,12 +77,13 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   function bar(p: RmPlaced) {
     const d = off(p), part = drag?.id === p.e.id ? drag.part : 'move';
     const x = part === 'b' ? p.x : p.x + d, w = Math.max(8, part === 'a' ? p.w - d : part === 'b' ? p.w + d : p.w), ah = Math.min(10, w / 2);
-    const inside = p.inside, e = p.e, mov = can(p);
+    // While a bar's end is dragged, its label moves in or out as the bar's width allows.
+    const inside = part === 'move' ? p.inside : (tw?.get(p.e.label) ?? p.e.label.length * RMS.CH) + LBL_IN <= w, e = p.e, mov = can(p);
     return <g key={e.id} className={'rm-bar' + (e.gone ? ' gone' : '') + (mov ? ' mov' : '') + (drag?.id === e.id ? ' drag' : '')} style={tone(e.color)}
       transform={`translate(${x},${p.y})`} onPointerDown={down(p, 'move')} {...common(p)}>
       <polygon className="rm-shape" points={`0,0 ${w - ah},0 ${w},${BAR / 2} ${w - ah},${BAR} 0,${BAR}`} />
       <circle className={'rm-rag ' + e.rag} cx={12} cy={BAR / 2} r={7} /><text className="rm-ragl" x={12} y={BAR / 2} aria-hidden="true">{e.rag[0]!.toUpperCase()}</text>
-      <text className={inside ? 'rm-bl in' : 'rm-bl'} x={inside ? 24 : w + 6} y={BAR / 2}>{e.label}</text>
+      <text className={inside ? 'rm-bl in' : 'rm-bl'} x={inside ? 24 : w + LBL_OUT} y={BAR / 2}>{e.label}</text>
       {mov ? <><rect className="rm-rz rm-act" x={-3} y={0} width={8} height={BAR} onPointerDown={down(p, 'a')} />
         <rect className="rm-rz rm-act" x={w - 5} y={0} width={8} height={BAR} onPointerDown={down(p, 'b')} /></> : null}
     </g>;

@@ -83,6 +83,9 @@ try {
   // switching people and the People & teams page (#102)
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
   ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
+  $('#inbox-btn').click(); await until(() => $('#inbox-none'), 'the empty inbox');
+  ok($('#inbox-none h4')?.textContent === 'Nothing yet' && $('#inbox-watch')?.textContent === 'Watch this plan', 'an empty inbox says how to watch, with Watch this plan (#518)');
+  $('#inbox-btn').click(); await settle();
   await A.pick($('#demo-as'), SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
   await A.pick($('#demo-as'), MO);

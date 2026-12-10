@@ -125,7 +125,7 @@ export const RM_PPD: Record<RmZoom, number> = { month: 3.4, quarter: 1.3, year: 
  * inside: a bar's label fits in the bar (else it sits just after it, and counts as part of the bar). */
 export interface RmPlaced { e: RmShown; x: number; w: number; y: number; lx: number; cut: boolean; inside: boolean }
 /** A bar's label inside it needs room for the RAG dot before it and the arrow head after it. */
-const LBL_IN = 30, LBL_OUT = 6;
+export const LBL_IN = 30, LBL_OUT = 6;
 export interface RmLaneLaid { lane: RmLaneShown; y: number; h: number; placed: RmPlaced[]; off: number }
 export interface RmLayout { lw: number; ppd: number; span: number; H: number; lanes: RmLaneLaid[]; units: TlUnit[]; tx: number | null; x: (d: number) => number }
 
