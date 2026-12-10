@@ -162,7 +162,7 @@ const STATES: State[] = [
     document.dispatchEvent(new Event('visibilitychange'));
   }); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(400) } },
   // Team states (--demo-users, signed in as Mo): the Calendar's tabs, and a Scrum poker round while voting and revealed.
-  ...['team', 'week', 'month', 'year', 'timeoff', 'cap'].map((k): State => ({ name: 'cal-' + k, team: true, run: async p => { await press('#cal-btn')(p); await p.waitForSelector('#calendar'); await press('#cal-tab-' + k)(p); await p.waitForSelector('#cal-p-' + k); await p.waitForTimeout(300) } })),
+  ...['team', 'week', 'month', 'year', 'timeoff', 'cap'].map((k): State => ({ name: 'cal-' + k, team: true, prep: k === 'timeoff' || k === 'cap' ? asPat : undefined, run: async p => { await p.waitForSelector('#cal-btn'); await press('#cal-btn')(p); await p.waitForSelector('#calendar'); await press('#cal-tab-' + k)(p); await p.waitForSelector('#cal-p-' + k); await p.waitForTimeout(300) } })),
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
   { name: 'retro-lobby', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.waitForTimeout(150) } },
   // Before #394 the lobby has no list view: the reference page shows its lobby as is.
