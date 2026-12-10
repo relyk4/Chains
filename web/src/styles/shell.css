@@ -7,11 +7,11 @@
    edge (--s4 padding, items inset --s3) and one row height (--ctl-sm) for plans and releases. */
 .rail{position:sticky;top:0;z-index:var(--z-rail);display:flex;flex-direction:column;gap:var(--s3);height:100vh;overflow:auto;padding:var(--s4);background:var(--rail);border-right:1px solid var(--railedge);color:var(--railink);color-scheme:dark}
 .rail .btn{border-color:var(--railline);background:transparent;color:inherit}
-.rail .btn:hover{background:var(--railhi)}
+@media(hover:hover){.rail .btn:hover{background:var(--railhi)}}
 .rail .btn.pri{background:var(--brand);border-color:var(--brand);color:var(--railstrong)}
-.rail .btn.pri:hover{background:var(--brandhi)}
+@media(hover:hover){.rail .btn.pri:hover{background:var(--brandhi)}}
 .rail .btn.icon{color:var(--railmute)}
-.rail .btn.icon:hover{color:var(--railstrong)}
+@media(hover:hover){.rail .btn.icon:hover{color:var(--railstrong)}}
 .rail .btn[aria-pressed=true]{background:var(--railon);color:var(--railstrong);border-color:transparent}
 .brand{display:flex;align-items:center;gap:var(--s3);padding:var(--s1) var(--s3) var(--s2);font-size:var(--t-lg)}
 .brand h1{margin:0;font-size:inherit;font-weight:var(--w-bold);line-height:inherit}
@@ -35,14 +35,16 @@
 .rsec>summary::-webkit-details-marker{display:none}
 .rsec>summary>.cv{font-size:var(--ico-sm);transition:transform var(--dur)}
 .rsec[open]>summary>.cv{transform:rotate(90deg)}
-.rsec>summary:hover{color:var(--railstrong)}
+@media(hover:hover){.rsec>summary:hover{color:var(--railstrong)}}
 .rsec>summary>span:last-child{margin-left:auto;font-weight:var(--w-regular);letter-spacing:0;font-variant-numeric:tabular-nums}
 .rsh .rsec>summary>span:last-child{margin-right:26px}
 .plans,.rail-rel-l{display:flex;flex-direction:column;gap:var(--s1);overflow:auto;margin-top:var(--s1)}
 .plans{max-height:45vh}.rail-rel-l{max-height:40vh}
 #rail-rel{margin-top:var(--s3)}
 .rli{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border:0;border-radius:var(--r-2);background:none;color:inherit;text-align:left;font-size:var(--t-sm);cursor:pointer}
-.rli:hover{background:var(--railhi)}
+/* Rows sit in a scrolling list, which would clip a ring drawn outside them. */
+.rli:focus-visible{outline-offset:-2px}
+@media(hover:hover){.rli:hover{background:var(--railhi)}}
 .rli.on{background:var(--railon);box-shadow:var(--sel-bar)}
 .rln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rlt{font-size:var(--t-xs);color:var(--railmute);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -66,19 +68,19 @@
 .appbar{position:sticky;top:0;z-index:var(--z-appbar);display:flex;align-items:center;gap:var(--s2);min-height:52px;padding:var(--s2) var(--s5);background:var(--bg);border-bottom:1px solid var(--hair)}
 .appbar>.btn{flex:none;min-height:var(--ctl-sm);font-size:var(--t-sm)}
 .appbar>.btn.quiet{color:var(--mute)}
-.appbar>.btn.quiet:hover{color:var(--ink)}
+@media(hover:hover){.appbar>.btn.quiet:hover{color:var(--ink)}}
 /* The search box (#242): a button that looks like a field; just its icon on narrow windows. */
 .appbar .srch-box{flex:0 1 var(--w-grow);min-width:0;justify-content:flex-start;min-height:var(--ctl-sm);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
-.appbar .srch-box:hover{color:var(--ink)}
+@media(hover:hover){.appbar .srch-box:hover{color:var(--ink)}}
 .srch-ph{flex:1;text-align:left}
 .appbar>.btn.icon{width:var(--ctl-sm)}
 #rail-tg{display:none}
 .ttl{flex:0 1 auto;field-sizing:content;min-width:8ch;max-width:min(460px,50%);padding:var(--s2) var(--s3);border:1px solid transparent;border-radius:var(--r-2);background:none;font-size:var(--t-lg);font-weight:var(--w-bold);line-height:1.25}
-.ttl:hover{border-color:var(--hair)}
-.ttl:focus{border-color:var(--accent);outline:none}
+@media(hover:hover){.ttl:hover{border-color:var(--hair)}}
+.ttl:focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
 /* Save state: one dot left of History, in the state's colour; the words are its tooltip and accessible name. */
 .save{flex:none;display:grid;place-items:center;width:var(--ctl-sm);height:var(--ctl-sm);padding:0;border:0;border-radius:var(--r-full);background:none;cursor:pointer}
-.save:hover,.save[aria-expanded=true]{background:var(--hover)}
+.save[aria-expanded=true]{background:var(--hover)}@media(hover:hover){.save:hover{background:var(--hover)}}
 .save::before{content:'';width:8px;height:8px;border-radius:var(--r-full);background:var(--k,var(--mute))}
 .save.ok{--k:var(--ok)}.save.saving{--k:var(--doing)}.save.pend{--k:var(--todo)}.save.err{--k:var(--red)}.save.conflict{--k:var(--late)}
 /* Not by colour alone: unsaved is a ring, an error a "!" and a conflict a "↻", and both of those also say "Not saved". */
@@ -101,7 +103,7 @@
    name" and a small dot until one is set) and opens the account menu upward; the gear opens Settings (#apd). */
 .rail-ft{position:sticky;bottom:calc(-1*var(--s4));z-index:1;display:flex;align-items:center;gap:var(--s2);margin:auto calc(-1*var(--s4)) calc(-1*var(--s4));padding:var(--s3) var(--s4);background:var(--rail);border-top:1px solid var(--railline)}
 .rail-me{position:relative;flex:1;display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:0 var(--s3) 0 var(--s1);border:0;border-radius:var(--r-2);background:none;color:inherit;font-size:var(--t-sm);font-weight:var(--w-medium);text-align:left;cursor:pointer}
-.rail-me:hover,.rail-me[aria-expanded=true]{background:var(--railhi)}
+.rail-me[aria-expanded=true]{background:var(--railhi)}@media(hover:hover){.rail-me:hover{background:var(--railhi)}}
 .rail-mn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rail-me.nudge .rail-mn{color:var(--railmute);font-weight:var(--w-regular)}
 .rail-me>.cv{font-size:var(--ico-sm);color:var(--railmute)}
@@ -143,7 +145,7 @@
  .setp-wrap>.setp-col.wide{grid-column:1/-1;width:min(var(--set-wide),100%)}
  .setp-idx{display:flex;flex-direction:column;gap:1px;position:sticky;top:calc(var(--ab,0px) + var(--s6));align-self:start;justify-self:end;width:var(--set-idx);margin-top:var(--s6);padding-right:var(--s5)}
  .setp-idx>.rli{grid-template-columns:minmax(0,1fr) auto;color:var(--mute);background:none;border:0;text-align:left;cursor:pointer}
- .setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}
+ @media(hover:hover){.setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}}
  .setp-idx>.rli.on{background:var(--accent-soft);color:var(--accent);box-shadow:var(--sel-bar)}
 }
 .apsec-hd h3{flex:0 1 auto}
@@ -166,7 +168,7 @@
 .apmod.off .aprow-l{color:var(--mute)}
 /* A row that opens a sub-page (People & teams): the whole row is the button, its summary and a chevron on the right. */
 .aprow.aprow-go{grid-template-columns:var(--set-lbl) minmax(0,1fr) auto;width:calc(100% + 2*var(--s3));margin:0 calc(-1*var(--s3));padding:var(--s2) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.aprow-go:hover{background:var(--hover)}
+@media(hover:hover){.aprow-go:hover{background:var(--hover)}}
 .aprow-go>.aprow-sum{font-size:var(--t-sm);color:var(--mute)}
 .aprow-go>.ico{color:var(--mute)}
 .apmod>.aprow~.aprow>.aprow-l{padding-left:var(--s4)}
@@ -237,7 +239,7 @@
 /* Filter chips: quiet rounded squares the height of the toolbar's fields; a picked one takes the soft accent and an ×. */
 .pt-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .pt-chip{display:inline-flex;align-items:center;min-height:var(--ctl-sm);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-sm);transition:background var(--dur),border-color var(--dur)}
-.pt-chip:hover{border-color:var(--edge)}
+@media(hover:hover){.pt-chip:hover{border-color:var(--edge)}}
 .pt-chip .ico{color:var(--mute)}
 .pt-chip.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .pt-chip.on .ico{color:inherit}
@@ -253,7 +255,7 @@
 .pt-gh .cnt{margin-left:var(--s2)}
 .pt-tbl .pt-c-act{width:var(--ctl-sm);padding-block:0;text-align:right}
 .pt-click{cursor:pointer}
-.pt-click:hover>td{background:var(--hover)}
+@media(hover:hover){.pt-click:hover>td{background:var(--hover)}}
 .pt-who{display:flex;align-items:center;gap:var(--s3);min-width:0}
 .pt-tbl td.pt-who{display:table-cell}
 .pt-tbl td.pt-who>*{vertical-align:middle}
@@ -324,7 +326,7 @@
 /* Filter menu: status checkboxes with counts, quick picks and a note. */
 .menu.fl{min-width:280px;padding:var(--s3)}
 .fo{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:0 var(--s3);border-radius:var(--r-2);cursor:pointer}
-.fo:hover{background:var(--hover)}
+@media(hover:hover){.fo:hover{background:var(--hover)}}
 .fo:focus-within:has(:focus-visible){background:var(--hover)}
 .fo .dot{margin:0}
 .fo .fl1{flex:1}
@@ -345,7 +347,7 @@
 .fltsum{margin:calc(-1*var(--s3)) 0 0 var(--s3);font-size:var(--t-sm);color:var(--mute)}
 .fltsum b{color:var(--ink)}
 .fltsum button{padding:var(--s2);border:0;background:none;color:var(--accent);font-size:var(--t-sm);font-weight:var(--w-medium);cursor:pointer}
-.fltsum button:hover{text-decoration:underline}
+@media(hover:hover){.fltsum button:hover{text-decoration:underline}}
 /* Legend container (contents further down). Placed by Radix (Pop in ui/menus.tsx) like a menu. */
 .lgd{width:min(1120px,calc(100vw - 16px));font-size:var(--t-sm);line-height:1.35;color:var(--mute)}
 .lgd-hd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s2) var(--s2) var(--s5);background:var(--chrome);border-bottom:1px solid var(--hair)}
@@ -362,7 +364,7 @@
 .pb{display:flex;align-items:stretch;gap:var(--s1);width:clamp(90px,8vw,140px);height:18px;flex:none}
 .pbs{position:relative;flex:1 1 0;min-width:6px;padding:0;border:0;border-radius:var(--r-1);background:none;cursor:pointer;--c:var(--mute)}
 .pbs::before{content:'';position:absolute;inset:6px 0;border-radius:var(--r-1);background:var(--c);transition:inset var(--dur)}
-.pbs:hover::before{inset:4px 0}
+@media(hover:hover){.pbs:hover::before{inset:4px 0}}
 .pbs[aria-pressed=true]::before{inset:3px 0;box-shadow:var(--ring-on)}
 .pb:has([aria-pressed=true]) .pbs:not([aria-pressed=true])::before{opacity:.35}
 .pbs.done{--c:var(--ok)}
@@ -376,7 +378,7 @@
 .ptx{white-space:nowrap;color:var(--mute)}
 .ptx b{color:var(--ink);font-variant-numeric:tabular-nums}
 .pmx{border:0;border-radius:var(--r-1);background:none;padding:var(--s1) var(--s2);margin:calc(-1*var(--s1)) calc(-1*var(--s2));color:inherit;font-size:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
-.pmx:hover{color:var(--accent);text-decoration-style:solid}
+@media(hover:hover){.pmx:hover{color:var(--accent);text-decoration-style:solid}}
 .pmx[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);text-decoration:none}
 .att{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4)}
 #smd-btn{min-height:var(--ctl-xs);color:var(--mute)}
@@ -391,7 +393,7 @@
 .chip.alert>span::before{content:'';flex:none;width:6px;height:6px;border-radius:var(--r-full);background:var(--k)}
 /* Quiet text; only the dot and the count take the problem's colour. */
 .chip.alert b{color:var(--k);font-weight:var(--w-bold);font-variant-numeric:tabular-nums}
-.chip.alert:hover>span{text-decoration:underline;text-underline-offset:3px}
+@media(hover:hover){.chip.alert:hover>span{text-decoration:underline;text-underline-offset:3px}}
 .chip.alert[aria-pressed=true]{background:color-mix(in srgb,var(--k) 10%,transparent)}
 .chip.alert[aria-pressed=true]>span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .chip.alert.a-late{--k:var(--late)}
@@ -431,7 +433,7 @@
 .pwf{position:relative;margin-top:var(--s2)}
 .pwf>input{padding-right:var(--ctl)}
 .pwf-t{position:absolute;top:0;right:0;bottom:0;width:var(--ctl);display:grid;place-items:center;padding:0;border:0;border-radius:var(--r-2);background:none;color:var(--mute);cursor:pointer}
-.pwf-t:hover{color:var(--ink)}
+@media(hover:hover){.pwf-t:hover{color:var(--ink)}}
 .pwf-t:focus-visible{outline:var(--focus);outline-offset:-2px}
 .otp{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
 .otp>input{width:var(--ctl);padding:0;text-align:center;font-family:var(--mono);font-size:var(--t-lg);text-transform:uppercase}
@@ -448,7 +450,7 @@
 .inbox-hd{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:0 var(--s2)}
 .inbox-l{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
 .inbox-e{display:grid;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);border:0;border-left:var(--s1) solid transparent;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.inbox-e:hover{background:var(--pane)}
+@media(hover:hover){.inbox-e:hover{background:var(--pane)}}
 .inbox-e.unread{border-left-color:var(--accent);font-weight:var(--w-medium)}
 .inbox-c{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inbox-m{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}

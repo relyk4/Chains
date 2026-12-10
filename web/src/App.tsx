@@ -1,5 +1,6 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
+import type { MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
 import { openSettings, useSettingsRoute } from './state/route';
@@ -49,8 +50,18 @@ function Conflict() {
 
 function Toast() {
   const t = useStore(s => s.toast);
-  return <div id="toast" className="toast" role="status" hidden={!t}>{t?.msg}
-    {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div>;
+  // The live region is always there, so a toast that appears is announced; only the box inside it hides.
+  return <div role="status"><div id="toast" className="toast" hidden={!t}>{t?.msg}
+    {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div></div>;
+}
+
+/** The skip link goes to the plan's views, or to whichever screen holds <main> (Settings, the Calendar, a module). */
+function skipToMain(e: MouseEvent) {
+  const to = document.getElementById('views') ?? document.querySelector<HTMLElement>('main');
+  if (!to) return;
+  e.preventDefault();
+  if (!to.hasAttribute('tabindex')) to.tabIndex = -1;
+  to.focus();
 }
 
 export function App() {
@@ -62,7 +73,7 @@ export function App() {
   if (gated) return <SignIn />;
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
-    <a className="skip" href="#views">Skip to the plan</a>
+    <a className="skip" href="#views" onClick={skipToMain}>Skip to main content</a>
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>

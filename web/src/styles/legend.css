@@ -16,12 +16,12 @@
 .lgd .lgw>*{margin:0;flex:none;cursor:default}
 .lgd :is(.b,.mk,.xk,.xb,.xd,.sp,.lk,.gapl,.fcs,.tk,.tmk,.tsum,.tln,.rmk,.rgl){position:relative;left:auto;top:auto}
 .lgd .b{display:inline-block;width:36px;height:18px;padding:0 var(--s2);line-height:14px}
-.lgd .b:hover{filter:none}
+@media(hover:hover){.lgd .b:hover{filter:none}}
 .lgd .lgw>.mk{margin:0 var(--s2)}
 .lgd .lgw>.dia{margin:0 var(--s1)}
 .lgd .lgw>.rmk{--rpx:0px;--rpy:0px;margin:0 var(--s1)}
 .lgd .rgl{display:inline-block;height:20px}
-.lgd .lk,.lgd .lk:hover{transform:none}
+.lgd .lk{transform:none}@media(hover:hover){.lgd .lk:hover{transform:none}}
 .lgd .xb{display:inline-block;width:30px}
 .lgd .sp{display:inline-block;width:52px;height:16px}
 .lgd .gapl,.lgd .fcs{display:inline-block;height:20px}
