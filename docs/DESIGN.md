@@ -302,7 +302,7 @@ The plan title (`.ttl`) is as wide as its text (`field-sizing:content`, up to
 half the bar), so *As of* sits right after the name.
 
 ### Toolbar `.toolbar`
-The one row of plan tools above the view (decision 16), never wrapped and never clipped (#514). The view tabs
+The plan tools above the view (decision 173, which replaces 16 and 44): one row, never scrolled sideways and never clipped. The view tabs
 (`.tabw`) take the room the tools leave; tabs that don't fit move, from the end, into a **More** menu
 (`#tab-more-btn`) after the tab list, and the chosen view always stays a tab. The tools (`.tools`) are pinned right
 in one order on every view: the map's Rows switch, Filter, View, map zoom (`#zm-grp`), then Add, Undo, Legend and
@@ -310,7 +310,9 @@ Full screen (`.zm`), so Undo and the controls after it sit at the same place on 
 on the current view is off with a tooltip saying why (Filter on Releases, Metrics and the Grid, which has its own;
 View on the list views), not hidden; only the map's own controls (Rows, zoom) leave other views. A toolbar under
 1000px wide (a container query) shows the tools icon-only, their words kept in a `.tbl` span for screen readers and in
-each tooltip; on phones only the chosen view tab keeps its name.
+each tooltip; on phones only the chosen view tab keeps its name, and the map's zoom moves into the View menu. The tab
+row always keeps the chosen tab and More; when that leaves the tools no room, they take a second row, still at the
+right.
 
 ### Context menu `#cm`
 `surfaces/ContextMenus.tsx` (decision 55): the `.menu` shell at the pointer (or

@@ -309,25 +309,28 @@
 .pt-say{font-size:var(--t-sm)}
 .field>.srch{margin-top:var(--s2)}
 
-/* Toolbar: one row directly above the view (decision 16), sticky under the app bar; it scrolls sideways rather than wrap.
-   Labelled controls (view tabs, Filter, Add, View) keep their words; Undo, zoom, Legend and Full screen are icon-only.
-   Phones wrap it onto two rows instead, with Filter, View and Add icon-only (decision 44). */
-.toolbar{position:sticky;top:var(--ab,0px);z-index:var(--z-toolbar);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--s2);padding:var(--s1) var(--s2);background:var(--chrome);border:1px solid var(--hair);border-radius:var(--r-3);container-type:inline-size}
+/* Toolbar (decision 173): above the view, sticky under the app bar, never scrolled sideways. Labelled controls (view
+   tabs, Filter, Add, View) keep their words until the toolbar is narrow; Undo, zoom, Legend and Full screen are icon-only. */
+.toolbar{position:sticky;top:var(--ab,0px);z-index:var(--z-toolbar);display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);padding:var(--s1) var(--s2);background:var(--chrome);border:1px solid var(--hair);border-radius:var(--r-3);container-type:inline-size}
 .toolbar .btn{min-height:var(--ctl-sm);font-size:var(--t-sm)}
 .toolbar .btn.icon{width:var(--ctl-sm);color:var(--ink)}
 .toolbar .btn.quiet .cv{color:var(--mute);margin-left:calc(-1*var(--s1))}
 .toolbar .tabs{border:0;background:none;padding:0}
 .toolbar .tabs>button{min-height:var(--ctl-sm)}
 /* The view tabs take the room the tools leave; tabs past it go into More (Main.tsx, fitTabs), measured in a hidden
-   copy of the row (.tabs-m). The tools (.tools) are pinned right and never clipped (#514). */
-.tabw{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:var(--s1);overflow:hidden;padding:var(--s1);margin:calc(-1*var(--s1))}
+   copy of the row (.tabs-m), which keeps at least the chosen tab and More. The tools (.tools) are pinned right and never
+   clipped (#514); when even that doesn't leave them room (a phone's map), they take a second row, still at the right. */
+.tabw{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--s1);overflow:hidden;padding:var(--s1);margin:calc(-1*var(--s1))}
 .tabw>.tabs{flex:none}
 .tabs-m{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none}
-.tools{flex:none;display:flex;align-items:center;gap:var(--s1);margin-left:auto}
+.tools{flex:0 1 auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--s1);max-width:100%;margin-left:auto}
+.tools>*{flex:none}
 .tsep{flex:none;width:1px;height:20px;margin:0 var(--s1);background:var(--hair)}
 .seg[hidden],.tsep[hidden],.toolbar .btn[hidden]{display:none}
 .zm{display:flex;align-items:center;gap:var(--s1)}
 .zmg{border:0;background:none;padding:0}
+/* The View menu's zoom items stand in for the zoom buttons on phones only. */
+@media(min-width:601px){.menu .vw-zm{display:none}}
 .zmg>button{justify-content:center;min-width:var(--ctl-sm);min-height:var(--ctl-sm);color:var(--ink);font-variant-numeric:tabular-nums}
 /* A narrow toolbar keeps every tool, icon-only: the words stay for screen readers and in each tooltip. */
 @container (max-width:1000px){

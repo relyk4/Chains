@@ -158,14 +158,18 @@ const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid
 const VNAME = Object.fromEntries(TABS.map(([v, , l]) => [v, l])) as Record<View, string>;
 const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
 const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
-/** The views that fit the tab row: every tab is measured in a hidden copy of the row (`.tabs-m`), then the ones past
+/** The views that fit the tab row (and the row's least width, set on it): every tab is measured in a hidden copy of the row (`.tabs-m`), then the ones past
  *  the room left (keeping the chosen view, in order) move into More. */
 function fitTabs(box: HTMLElement, view: View): View[] {
   const m = box.querySelector<HTMLElement>('.tabs-m');
   if (!m) return [];
   const gap = parseFloat(getComputedStyle(m).columnGap) || 0, ws = [...m.children].map(c => (c as HTMLElement).offsetWidth + gap), more = ws.pop() ?? 0, bs = getComputedStyle(box), room = box.clientWidth - (parseFloat(bs.paddingLeft) || 0) - (parseFloat(bs.paddingRight) || 0);
+  const pad = box.offsetWidth - box.clientWidth + (parseFloat(bs.paddingLeft) || 0) + (parseFloat(bs.paddingRight) || 0), cur = ws[TABS.findIndex(t => t[0] === view)] ?? 0;
+  // The chosen tab and More never shrink away: the tab row keeps their width, and the tools take a row of their own
+  // instead (a phone's map toolbar, #514).
+  box.style.minWidth = `${Math.ceil(cur + more + pad)}px`;
   if (ws.reduce((a, w) => a + w, 0) <= room) return [];
-  let used = more + (ws[TABS.findIndex(t => t[0] === view)] ?? 0);
+  let used = more + cur;
   const out: View[] = [];
   TABS.forEach(([v], i) => { if (v === view) return; if (out.length === 0 && used + ws[i]! <= room) used += ws[i]!; else out.push(v) });
   return out;
@@ -266,6 +270,11 @@ function Toolbar({ C }: { C: Computed }) {
         <Check id="lines" checked={v.linesOn} disabled={!map} tip={withKey('Dependency lines', 'lines')} onSelect={() => setLines(!v.linesOn)}>Dependency lines<kbd className="vkb">L</kbd></Check>
         <Check id="tags" checked={v.tagsOn} disabled={rv || !v.linesOn} tip={v.linesOn ? '' : 'Turn on Dependency lines to see link tags'} onSelect={() => setTags(!v.tagsOn)}>Link tags<kbd className="vkb">T</kbd></Check>
         <Item id="unnudge" disabled={rv} onSelect={unnudge}><Ico n="reset" />Reset line positions</Item>
+        {/* On phones the map's zoom buttons give their toolbar room to these items (styles/responsive.css). */}
+        {map ? <><p className="fh vw-zm" aria-hidden="true">Zoom</p>
+          <Item id="vw-zm-in" className="vw-zm" disabled={v.mapZ >= ZMAX - 1e-3} onSelect={() => zoomBy(1)}><Ico n="zoom-in" />Zoom in</Item>
+          <Item id="vw-zm-out" className="vw-zm" disabled={v.mapZ <= ZMIN + 1e-3} onSelect={() => zoomBy(-1)}><Ico n="zoom-out" />Zoom out</Item>
+          <Item id="vw-zm-0" className="vw-zm" onSelect={() => zoomTo(1)}><Ico n="reset" />{`Reset zoom (${Math.round(v.mapZ * 100)}%)`}</Item></> : null}
         <Sep />
         <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
       </Menu>

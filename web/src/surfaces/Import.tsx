@@ -18,6 +18,10 @@ import { Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { ImportPick, type Res } from './ImportPick';
 
+/** The files Import reads, for the file picker's accept and the check of a dropped file (#514). */
+const IMPORT_EXT = ['.csv', '.tsv', '.txt', '.xlsx', '.json'];
+const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().endsWith(x));
+
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
 interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: { name: string; say: string } | null }
@@ -199,7 +203,7 @@ function DropZone({ name, onFile }: { name: string; onFile: (f: File) => void })
     onDrop={e => { e.preventDefault(); setOver(false); const fl = e.dataTransfer.files[0]; if (fl) onFile(fl) }}>
     <Ico n="upload" c="dropz-i" />
     <p className="dropz-t">{name ? <><b id="impfn">{name}</b><span className="muted">Drop another file or browse to change it</span></> : <><b>Drop a file here</b><span className="muted">CSV, Excel (.xlsx) or a plan file (.json), up to 20 MB</span></>}</p>
-    <label className="btn dropz-b"><input type="file" id="impf" className="vh" accept=".csv,.tsv,.txt,.xlsx,.json" aria-label="Choose a CSV, Excel or plan file" onChange={e => { const fl = e.target.files?.[0]; if (fl) onFile(fl) }} /><Ico n="folder-open" />{name ? 'Choose another' : 'Browse files'}</label>
+    <label className="btn dropz-b"><input type="file" id="impf" className="vh" accept={IMPORT_EXT.join(',')} aria-label="Choose a CSV, Excel or plan file" onChange={e => { const fl = e.target.files?.[0]; if (fl) onFile(fl) }} /><Ico n="folder-open" />{name ? 'Choose another' : 'Browse files'}</label>
   </div>;
 }
 
@@ -227,7 +231,7 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>
     <p>Works with Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday and Shortcut exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
-    <DropZone name={name} onFile={fl => { setName(fl.name); void file(fl) }} />
+    <DropZone name={name} onFile={fl => { if (!canImport(fl.name)) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return } setName(fl.name); void file(fl) }} />
     <p id="impmsg" className="muted imp-msg" role="status">{msg}</p>
     <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
     {f ? <Loaded key={fn} f={f} /> : <><div id="impmap"></div><Foot off /></>}
