@@ -36,8 +36,8 @@ export function useWeekDays(meId: number, start: string): { days: string[]; step
   const [mode, set] = useState<'7' | '5'>(() => (LS.get(K.weekMode(meId)) === '5' ? '5' : '7')), n = useNarrow();
   const setMode = (m: '7' | '5') => { set(m); LS.set(K.weekMode(meId), m) };
   if (!start) return { days: [], step: 7, mode, setMode };
-  const a = dayNum(start)!, mon = a - weekday(a);
-  const days = n ? Array.from({ length: n }, (_, i) => isoDay(a + i)) : Array.from({ length: mode === '5' ? 5 : 7 }, (_, i) => isoDay(mon + i));
+  const a = dayNum(start)!, sun = a - (weekday(a) + 1) % 7;
+  const days = n ? Array.from({ length: n }, (_, i) => isoDay(a + i)) : Array.from({ length: mode === '5' ? 5 : 7 }, (_, i) => isoDay(sun + (mode === '5' ? 1 : 0) + i));
   return { days, step: n ?? 7, mode, setMode };
 }
 

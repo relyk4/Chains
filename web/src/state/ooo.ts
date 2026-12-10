@@ -50,19 +50,19 @@ export const calPick = cell<{ month: string; week: string; view: CalView; team?:
 export const calendar = cell<CalData | null>(null);
 
 const monthEnd = (m: string) => `${m}-${String(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}`;
-/** The days the Month view shows for `m`: from the Monday on or before the 1st to the Sunday on or after the last. */
+/** The days the Month view shows for `m`: from the Sunday on or before the 1st to the Saturday on or after the last. */
 export function monthWeeks(m: string): [string, string] {
   const a = dayNum(m + '-01')!, b = dayNum(monthEnd(m))!;
-  return [isoDay(a - weekday(a)), isoDay(b + 6 - weekday(b))];
+  return [isoDay(a - (weekday(a) + 1) % 7), isoDay(b + (12 - weekday(b)) % 7)];
 }
 
 // The server's today from the first load, before any calendar is loaded: the Week view's first week needs it.
 let asked = 0, serverToday = '';
-/** The Monday on or before day `d`: weeks start on Monday everywhere, as in the Team grid and the PI plan. */
-export const mondayOf = (d: string) => { const n = dayNum(d)!; return isoDay(n - weekday(n)) };
-/** The Week view's first day: the one picked, else the Monday of today's week in this month, else of the 1st. */
+/** The Sunday on or before day `d`. */
+export const sundayOf = (d: string) => { const n = dayNum(d)!; return isoDay(n - (weekday(n) + 1) % 7) };
+/** The Week view's first day: the one picked, else the Sunday of today's week in this month, else of the 1st. */
 function weekStart(p: { month: string; week: string }, today: string): string {
-  return p.week || mondayOf(today && today.startsWith(p.month) ? today : p.month + '-01');
+  return p.week || sundayOf(today && today.startsWith(p.month) ? today : p.month + '-01');
 }
 
 /** Load the month picked; a reply to an older request is dropped. */
@@ -77,10 +77,10 @@ export async function loadOoo(): Promise<void> {
     return;
   }
   const t = team === undefined || team === null ? '' : '&team=' + team;
-  // The Month view loads its first and last weeks too; the Week view two weeks from the Monday, as a phone's three
-  // days may run past Sunday; the Year view the whole year. The banks are the year shown.
+  // The Month view loads its first and last weeks too; the Week view two weeks from the Sunday, as a phone's three
+  // days may run past Saturday; the Year view the whole year. The banks are the year shown.
   const wk = pick.view === 'week' ? weekStart(pick, calendar.get()?.today ?? serverToday) : '';
-  const [from, to] = pick.view === 'team' && pick.span ? [pick.span.from, pick.span.to] : pick.view === 'year' ? [`${month.slice(0, 4)}-01-01`, `${month.slice(0, 4)}-12-31`] : pick.view === 'month' ? monthWeeks(month) : wk ? [mondayOf(wk), isoDay(dayNum(mondayOf(wk))! + 13)] : [`${month}-01`, monthEnd(month)];
+  const [from, to] = pick.view === 'team' && pick.span ? [pick.span.from, pick.span.to] : pick.view === 'year' ? [`${month.slice(0, 4)}-01-01`, `${month.slice(0, 4)}-12-31`] : pick.view === 'month' ? monthWeeks(month) : wk ? [sundayOf(wk), isoDay(dayNum(sundayOf(wk))! + 13)] : [`${month}-01`, monthEnd(month)];
   const r = await api<CalData>('GET', `/api/ooo?from=${from}&to=${to}&year=${(pick.view === 'team' && pick.span ? from : wk || month).slice(0, 4)}${t}`);
   if (n === asked) calendar.set(r);
 }

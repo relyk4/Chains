@@ -294,7 +294,7 @@ try {
     $('#cal-tab-month').click(); await settle();
     ok($('#ooo-month') && !$('#ooo-grid') && bar('Mo · Vacation'), 'Month shows weeks with a bar for an existing entry');
     ok(A.w.localStorage.getItem('planner.oooview.' + ids[MO]) === 'month', 'the view is remembered for me');
-    ok($('#ooo-month .om-week .om-day').dataset.date <= days[0] && new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 1, 'weeks start on Monday, from the week of the 1st');
+    ok($('#ooo-month .om-week .om-day').dataset.date <= days[0] && new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 0, 'weeks start on Sunday, from the week of the 1st');
     A.ptr(box(at(11)), 'pointerdown'); await settle(); A.ptr(box(at(12)), 'pointerover'); await settle();
     ok(box(at(11)).classList.contains('drag') && box(at(12)).classList.contains('drag'), 'dragging across days marks them');
     A.ptr(box(at(12)), 'pointerup'); await settle();
@@ -369,7 +369,7 @@ try {
     $('#cal-tab-month').click(); await settle(); $('#cal-tab-week').click(); await settle();
     ok(top() === 9 * 40, 'and so does coming back to the tab, with the saved range: ' + top());
     await A.pick($('#wk-from'), '7'); await A.pick($('#wk-to'), '19');
-    ok(shown.length === 7 && new Date(shown[0] + 'T00:00:00Z').getUTCDay() === 1, 'it shows seven days from Monday: ' + $('#cal-month').textContent);
+    ok(shown.length === 7 && new Date(shown[0] + 'T00:00:00Z').getUTCDay() === 0, 'it shows seven days from Sunday: ' + $('#cal-month').textContent);
     $('#wk-mode [data-mode="5"]').click(); await settle();
     ok($$('#ooo-week .wk-col').length === 5 && new Date($('#ooo-week .wk-col').dataset.date + 'T00:00:00Z').getUTCDay() === 1, 'Work week shows Monday to Friday');
     $('#wk-mode [data-mode="7"]').click(); await settle();
