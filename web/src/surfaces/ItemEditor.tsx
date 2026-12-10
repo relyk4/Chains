@@ -43,14 +43,14 @@ let edSec: Record<string, boolean> | null = null;
 const edSecs = () => { if (!edSec) { try { edSec = JSON.parse(LS.get(K.edsec) || '{}') as Record<string, boolean> || {} } catch { edSec = {} } } return edSec };
 const edOpen = (k: string) => k === 'more' ? LS.get(K.edmore) === '1' : !!edSecs()[k];
 /** A collapsed section, open or closed per viewer; its summary names what is set inside. */
-function EdBox({ k, title, say, n, children }: { k: string; title: string; say?: string | false | 0; n?: number; children: ReactNode }) {
+function EdBox({ k, title, say, n, unit, children }: { k: string; title: string; say?: string | false | 0; n?: number; unit?: string; children: ReactNode }) {
   const [open, setOpen] = useState(() => edOpen(k));
   const toggle = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
     const o = e.currentTarget.open; if (o === open) return; setOpen(o);
     if (k === 'more') LS.set(K.edmore, o ? '1' : '0'); else { edSecs()[k] = o; LS.set(K.edsec, JSON.stringify(edSec)) }
   };
   return <details className="more" data-sec={k} id={k === 'more' ? 'ed-more' : undefined} open={open} onToggle={toggle}>
-    <summary><Ico n="chev-right" c="cv" /><span className="edl">{title}</span>{n ? <Count n={n} label={`${n} ${n === 1 ? 'comment' : 'comments'}`} /> : null}{say ? <>{' '}<span className="muted">{'· ' + say}</span></> : null}</summary>{children}
+    <summary><Ico n="chev-right" c="cv" /><span className="edl">{title}</span>{n ? <Count n={n} label={`${n} ${unit}${n === 1 ? '' : 's'}`} /> : null}{say ? <>{' '}<span className="muted">{'· ' + say}</span></> : null}</summary>{children}
   </details>;
 }
 
@@ -348,7 +348,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>
       <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>
       <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
-      {decs ? <EdBox k="dec" title="Decisions" say={decs.length ? String(decs.length) : ''}><ItemDecisions ds={decs} id={id} /></EdBox> : null}
+      {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
       <Files id={id} />
@@ -363,11 +363,11 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
 /** Comments (#376): only behind a sign-in, since they say who wrote them. */
 function Comments({ id }: { id: string }) {
   const pid = useStore(s => (s.signin !== null ? s.cur?.id : null)), n = useCommentCount(id);
-  return pid ? <EdBox k="comments" title="Comments" n={n}><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
+  return pid ? <EdBox k="comments" title="Comments" n={n} unit="comment"><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
 }
 /** Files (#417): on the server, so only for a plan stored there. */
 function Files({ id }: { id: string }) {
-  const pid = useStore(s => s.cur?.id);
-  return pid ? <EdBox k="files" title="Files"><ItemFiles key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
+  const pid = useStore(s => s.cur?.id), [n, setN] = useState(0);
+  return pid ? <EdBox k="files" title="Files" n={n} unit="file"><ItemFiles key={pid + ':' + id} pid={pid} id={id} onCount={setN} /></EdBox> : null;
 }
 function Frag({ children }: { children: ReactNode }) { return <>{children}</> }

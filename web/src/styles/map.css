@@ -58,8 +58,9 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 /* Owner out (#200): the name gives way, and a date flag beside it is its compact dot, so both fit. */
 .lr:has([data-oo]) .nm,.lr.pm:has([data-oo]) .nm{min-width:0}
 .lr:has([data-oo]) .chip.late:not([data-oo]){width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}
-/* One meta per row (owner, note or state). It never shrinks to a stub: it keeps ~6ch or the narrow column hides it. */
-.lr .ow{flex:0 1 auto;min-width:6ch;max-width:8em;overflow:hidden;text-overflow:ellipsis;font-size:calc(var(--t-xs)*var(--z,1));color:var(--mute);font-weight:var(--w-regular)}
+/* One meta per row (owner, note or state). It gives way before the name does (#515), but never shrinks to a stub: it
+   keeps ~6ch or the narrow column hides it. A cut-off name shows in full as a hint (data-tipcut). */
+.lr .ow{flex:0 1000 auto;min-width:6ch;max-width:8em;overflow:hidden;text-overflow:ellipsis;font-size:calc(var(--t-xs)*var(--z,1));color:var(--mute);font-weight:var(--w-regular)}
 .lr>.chip{flex:none}
 @container wbs (max-width:299px){.lr .ow{display:none}}
 .car{flex:none;width:max(24px,calc(24px*var(--z,1)));height:max(24px,calc(24px*var(--z,1)));padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:pointer;font-size:calc(var(--t-md)*var(--z,1));display:grid;place-items:center}
@@ -176,10 +177,10 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .rmn:hover b{text-decoration:underline}
 /* A release's gate line, from under its triangle down the map: faint dashes (solid once released, late colour when
    overdue), full strength while the release is selected or hovered. */
-.rgl{position:absolute;top:0;z-index:1;width:calc(2px*var(--z,1));pointer-events:none;--rc:color-mix(in srgb,var(--mark) 35%,transparent);background:repeating-linear-gradient(to bottom,var(--rc) 0 calc(6px*var(--z,1)),transparent 0 calc(10px*var(--z,1)))}
-.rgl.released{background:var(--rc);--rc:color-mix(in srgb,var(--mark) 22%,transparent)}
+.rgl{position:absolute;top:0;z-index:1;width:calc(2px*var(--z,1));pointer-events:none;--rc:color-mix(in srgb,var(--mark-quiet) 35%,transparent);background:repeating-linear-gradient(to bottom,var(--rc) 0 calc(6px*var(--z,1)),transparent 0 calc(10px*var(--z,1)))}
+.rgl.released{background:var(--rc);--rc:color-mix(in srgb,var(--mark-quiet) 22%,transparent)}
 .rgl.late{--rc:color-mix(in srgb,var(--late) 70%,transparent)}
-.rgl.on,.rgl.hov{--rc:var(--mark)}
+.rgl.on,.rgl.hov{--rc:var(--mark-quiet)}
 .rgl.late:is(.on,.hov){--rc:var(--late)}
 .sp.feat{background:color-mix(in srgb,var(--conc) 55%,var(--bg))}
 /* Objective span: a thin summary bracket in the Gantt summary tones (bar plus end ticks turned down toward the rows below), drawn inside a transparent hit area. --p is the share of features done. */
@@ -327,6 +328,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .xd.late{color:var(--late);font-weight:var(--w-bold)}
 .xk{position:absolute;z-index:3;width:calc(14px*var(--z,1));height:calc(14px*var(--z,1));border:2px solid var(--mark);border-radius:var(--r-1);background:var(--bg);cursor:pointer}
 .xk.lchain{border-color:var(--late)}
+.xq,.xk{--mark:var(--mark-quiet)}
 .xq.delivered,.xk.delivered{background:var(--mark)}
 .xq.committed,.xk.committed{background:linear-gradient(135deg,var(--bg) 50%,var(--mark) 50%)}
 .xq.atrisk,.xk.atrisk{border-color:var(--late)}
@@ -339,7 +341,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .xb.delivered{background:var(--conc)}
 .xb.blocked{background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--red) 70%,var(--bg)) 0 6px,transparent 6px 10px)}
 .xb.atrisk{background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--late) 70%,var(--bg)) 0 6px,transparent 6px 10px)}
-.today{stroke:var(--late);stroke-width:2}
+.today{stroke:var(--today-line);stroke-width:2}
 
 /* Row pill on the selected item's chain: Upstream (it waits on this) outlined, Downstream (this waits on it) filled; with a
    release selected, Needed (dashed) on work outside it that it waits on. It takes the place of the owner and release pills
@@ -373,3 +375,6 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .cmpb.earlier,.cmpb.new{color:var(--ok)}
 /* The Gantt's baseline bar: thin, under the row's own bar. */
 .tbase{position:absolute;height:var(--cmp-base-h);border-radius:var(--r-full);background:var(--mute);opacity:var(--cmp-base-o)}
+/* With an item's drawer open on a wide screen the map ends at the drawer's edge, so its whole width can be scrolled to
+   (#515); narrower, the drawer covers the map as an overlay. */
+@media(min-width:900px){:root:has(#dr.open) .board{margin-right:var(--pw)}}
