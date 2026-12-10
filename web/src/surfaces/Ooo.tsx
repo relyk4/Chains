@@ -17,7 +17,8 @@ import { SubscribeDialog } from './Subscribe';
 import { CalSyncDialog, SyncedEntry } from './CalSync';
 import { checkPto, type PtoCheck } from '../state/timeoff';
 import { IconButton, Segmented } from '../ui/controls';
-import { Check, Item, Menu, Sep } from '../ui/menus';
+import { Check, Item, Sep } from '../ui/menus';
+import { Meter, RowMenu } from '../ui/parts';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -130,7 +131,7 @@ export function Ooo() {
 
 /** The Calendar tabs' one overflow menu: the rarely used actions, their dialogs and display options. */
 export function CalMore({ tip, children }: { tip: string; children: ReactNode }) {
-  return <Menu id="cal-more" label="More" trigger={<Tip tip={tip}><button className="btn quiet icon" id="cal-more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>{children}</Menu>;
+  return <RowMenu id="cal-more" label="More" tip={tip} triggerId="cal-more-btn">{children}</RowMenu>;
 }
 
 /** After an OOO change that moved someone's capacity (#106): "This reduces your Sprint 14 capacity from 10 to 7 SP". */
@@ -370,7 +371,7 @@ function PtoNote({ person, days, entry }: { person: number; days: readonly DaySp
   const keep = c.before > 0 ? Math.max(0, Math.min(1, c.after / c.before)) : 0, pct = Math.round(keep * 100);
   return <div className={'pto-sum' + (c.short ? ' bad' : '')} id="ooo-pto" role="status">
     <span className="pto-bal"><span className="pto-who">{`${first} on ${on}:`}</span>{' '}<b>{h(c.before)}</b>{` − ${h(c.hours)} → `}<b>{h(c.after)}</b></span>{' '}
-    <span className="pto-meter"><span className="pto-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Balance left after this booking"><i style={{ width: `${pct}%` }}></i></span>
+    <span className="pto-meter"><Meter className="pto-bar" value={pct} max={100} label="Balance left after this booking" />
       <span className="pto-pct">{`${pct}% left`}</span></span>
     {c.short ? <span className="pto-warn"><Ico n="alert" />{` Short by ${h(c.short)}. You can still save; it shows as Short in Time off.`}</span> : null}
   </div>;

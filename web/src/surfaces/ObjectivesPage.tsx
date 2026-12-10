@@ -17,9 +17,9 @@ import { moduleOn, people } from '../state/team';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
-import { AppBarStart } from './Main';
+import { Empty, ErrorRetry, Skeleton } from '../ui/parts';
 import { ObjectiveDialog, ObjectiveList, predPct, VotePanel } from './PiObjectives';
-import { SearchBox } from './Search';
+import { ToolPage } from './ToolPage';
 
 /** The sidebar's Objectives button, under the Calendar's, while both modules are on. */
 export function ObjectivesButton() {
@@ -61,33 +61,26 @@ export function ObjectivesPage() {
       toast(`Objectives are now set per ${v === 'pi' ? 'PI' : v}. Objectives at other levels are kept.`);
     }, (e: Error) => toast('Couldn\'t change the level: ' + e.message));
   };
-  return <main className="main pio-page" id="pio">
-    <header className="appbar">
-      <AppBarStart />
-      <h2 className="cal-ttl" id="pio-h"><Ico n="flag" />Objectives</h2>
+  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" bar={<>
       {teams.length > 1 && team !== null ? <Select id="pio-team" aria-label="Team" value={String(team)} options={teams.map(x => ({ v: String(x.id), l: x.name }))}
         onChange={v => objPick.set({ team: Number(v), period: null })} /> : null}
       {d?.level.can_edit ? <Tip tip="The time level this team sets its objectives at"><Select id="pio-level" aria-label="Level" value={level}
         options={LEVELS.map(v => ({ v, l: `Per ${v === 'pi' ? 'PI' : v}` }))} onChange={v => setLevel(v as Level)} /></Tip> : null}
       {list?.length && period ? <Select id="pio-pi" aria-label={LEVEL_NAME[level]} value={period.key} options={list.map(x => ({ v: x.key, l: x.name }))}
         onChange={v => objPick.set({ team, period: v })} /> : null}
-      <span className="grow"></span>
-      <SearchBox />
-    </header>
-    <div className="content pio-content">
+    </>}>
       {team === null ? (p?.me.role === 'admin'
-        ? <Empty title="No teams yet" text="Objectives belong to a team. Add teams in Settings > People & teams."><button className="btn pri" id="pio-teams" onClick={() => openSettings('people')}><Ico n="users" />People &amp; teams</button></Empty>
-        : <Empty title="You're not on a team yet" text="Objectives belong to a team. Ask an admin to add you to one." />)
-        : mine?.err ? <Empty title="Couldn't load the team's periods" text={mine.err}><button className="btn pri" id="pio-retry" onClick={() => { setGot({ team: -1, data: null, err: '' }); setTries(tries + 1) }}><Ico n="reset" />Retry</button></Empty>
-        : !d ? <div className="pk-wait" aria-busy="true" />
-        : !period ? <Empty title={level === 'pi' ? 'No PIs yet' : 'No sprints yet'} text={`This team has no ${level === 'pi' ? 'PIs' : 'sprints'}. A PM or admin adds them on the Calendar's Team tab, with Edit sprints${d.level.can_edit ? ', or sets objectives per quarter or year instead' : ''}.`} />
+        ? <PioEmpty title="No teams yet" text="Objectives belong to a team. Add teams in Settings > People & teams."><button className="btn pri" id="pio-teams" onClick={() => openSettings('people')}><Ico n="users" />People &amp; teams</button></PioEmpty>
+        : <PioEmpty title="You're not on a team yet" text="Objectives belong to a team. Ask an admin to add you to one." />)
+        : mine?.err ? <ErrorRetry className="pio-empty" retryId="pio-retry" onRetry={() => { setGot({ team: -1, data: null, err: '' }); setTries(tries + 1) }}>{`Couldn't load the team's periods: ${mine.err}`}</ErrorRetry>
+        : !d ? <Skeleton label="Loading objectives" />
+        : !period ? <PioEmpty title={level === 'pi' ? 'No PIs yet' : 'No sprints yet'} text={`This team has no ${level === 'pi' ? 'PIs' : 'sprints'}. A PM or admin adds them on the Calendar's Team tab, with Edit sprints${d.level.can_edit ? ', or sets objectives per quarter or year instead' : ''}.`} />
         : <SetPage key={team + ' ' + period.key} team={team} period={period} />}
-    </div>
-  </main>;
+  </ToolPage>;
 }
 
-function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return <section className="pk-hero pio-empty" id="pio-empty" aria-labelledby="pio-eh"><h1 id="pio-eh">{title}</h1><p>{text}</p>{children}</section>;
+function PioEmpty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+  return <Empty className="pio-empty" id="pio-empty" title={title} level={2} action={children}>{text}</Empty>;
 }
 
 /** One period's set: the stat cards, the objectives and the vote, kept live. */
@@ -95,7 +88,7 @@ function SetPage({ team, period }: { team: number; period: Period }) {
   const sec = piSection.use(), [open, setOpen] = useState<number | 'new' | null>(null);
   useEffect(() => watchObjectives(team, period.key), [team, period.key]);
   const s = sec?.team_id === team && sec.period === period.key ? sec : null;
-  if (!s) return <div className="pk-wait" aria-busy="true" />;
+  if (!s) return <Skeleton label="Loading objectives" />;
   const obj = typeof open === 'number' ? s.objectives.find(o => o.id === open) : undefined, v = s.vote;
   const add = s.can_edit ? <button className="btn pri" id="pio-add" onClick={() => setOpen('new')}><Ico n="plus" />Add objective</button> : null;
   return <>
@@ -112,7 +105,7 @@ function SetPage({ team, period }: { team: number; period: Period }) {
         </section>
         <VotePanel s={s} />
       </div>
-    </> : <Empty title={`No objectives for ${s.name} yet`} text={s.can_edit ? 'Add the team\'s committed and stretch objectives for this period, then open the confidence vote.' : 'The team\'s PM adds the objectives for this period.'}>{add}</Empty>}
+    </> : <PioEmpty title={`No objectives for ${s.name} yet`} text={s.can_edit ? 'Add the team\'s committed and stretch objectives for this period, then open the confidence vote.' : 'The team\'s PM adds the objectives for this period.'}>{add}</PioEmpty>}
     {open !== null && (open === 'new' || obj) ? <ObjectiveDialog key={open} s={s} o={obj ?? null} onClose={() => setOpen(null)} /> : null}
   </>;
 }
