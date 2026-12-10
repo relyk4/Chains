@@ -131,6 +131,14 @@ try {
   const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
   ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.indexOf($('#su-btn')) && kids.indexOf(cal) + 5 === kids.indexOf($('#id-btn')) && kids.indexOf(cal) + 6 === kids.indexOf($('#db-btn')) && kids.indexOf(cal) + 7 === kids.findIndex(k => k.contains($('#acct-btn'))),
     'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410), directly above your name');
+  // the Dashboard (#486): a widget added from the gallery joins the grid, kept for this person and team
+  $('#db-btn').click(); await settle();
+  await until(() => $('#db-add') && !$('#db-add').disabled, 'the dashboard loads');
+  $('#db-add').click(); await settle();
+  ok($$('#db-add-dlg .dw-kind').length === 4 && $$('#db-add-dlg .dw-ka').every(d => d.textContent.length > 0), 'Add widget opens a gallery of the four widget types, each described');
+  $('#db-add-dlg [data-kind=velocity]').click(); await settle(); $('#db-pin').click(); await settle();
+  {const ls = A.w.localStorage, k = [...Array(ls.length).keys()].map(i => ls.key(i)).find(x => x.startsWith(`planner.dashboard.${ids[MO]}.`));
+    ok(!$('#db-add-dlg') && $('#db-pins .dw[data-kind=velocity] .drag-handle') && k && JSON.parse(ls.getItem(k)).widgets.some(w => w.kind === 'velocity'), 'the widget joins the grid with its grip, and the layout is kept for this person and team')}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;

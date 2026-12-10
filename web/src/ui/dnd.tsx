@@ -1,6 +1,6 @@
 // The shared drag and drop layer (#480) on @dnd-kit (decision 166). Every sortable surface uses it, so pointer, touch
 // and keyboard drags, the screen reader's words, auto-scroll and the lifted overlay behave the same everywhere.
-// SortableList orders one list; SortableGroups moves items within and between containers (kanban columns). Items
+// SortableList orders one list (or a wrapping grid); SortableGroups moves items within and between containers (kanban columns). Items
 // call useSortableItem(id) and spread `handle` on their grip; drops are reported once, on release, so the caller
 // makes one mutate() and Undo sees one step.
 import {
@@ -8,7 +8,7 @@ import {
   useSensor, useSensors, type Announcements, type DragEndEvent, type DragOverEvent, type Modifier, type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
-  arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable,
+  arrayMove, horizontalListSortingStrategy, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -96,7 +96,8 @@ function Overlay({ id, ms, render }: { id: Id | null; ms: number; render: (id: I
 export function SortableList({ ids, onMove, axis = 'y', name, overlay, children }: Shared & {
   ids: readonly Id[];
   onMove: (id: Id, toIndex: number) => void;
-  axis?: 'x' | 'y';
+  /** 'grid': items wrap in rows and columns (a dashboard), so the drag moves freely. */
+  axis?: 'x' | 'y' | 'grid';
 }) {
   const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
   const end = ({ active: a, over }: DragEndEvent) => {
@@ -105,10 +106,10 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
     const to = ids.indexOf(sid(over.id));
     if (to >= 0) onMove(sid(a.id), to);
   };
-  return <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[axis === 'y' ? onlyY : onlyX]}
+  return <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={axis === 'grid' ? [] : [axis === 'y' ? onlyY : onlyX]}
     accessibility={{ announcements: announcements(name), screenReaderInstructions: INSTRUCTIONS }}
     onDragStart={({ active: a }) => { setMs(durMs()); setActive(sid(a.id)) }} onDragEnd={end} onDragCancel={() => setActive(null)}>
-    <DurCtx value={ms}><SortableContext items={ids as Id[]} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>{children}</SortableContext></DurCtx>
+    <DurCtx value={ms}><SortableContext items={ids as Id[]} strategy={axis === 'grid' ? rectSortingStrategy : axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>{children}</SortableContext></DurCtx>
     <Overlay id={active} ms={ms} render={overlay} />
   </DndContext>;
 }
