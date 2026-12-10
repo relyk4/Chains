@@ -13,6 +13,8 @@ import type { RmShownAll } from './roadmapView';
 
 export type Rag = 'red' | 'amber' | 'green';
 export const RAGS: Record<Rag, string> = { red: 'Red', amber: 'Amber', green: 'Green' };
+/** A RAG status as a chip: its classes, on the shared status tones (docs/DESIGN.md, Chip). */
+export const ragChip = (r: Rag) => `chip rag ${r}${r === 'red' ? ' bad' : r === 'green' ? ' ok' : ''}`;
 
 /** One line of a section: the item's label and name, its type and owner, and what to say about it. */
 export interface ReportRow { id: string; type: ItemType | 'raid' | 'dec'; label: string; name: string; owner: string; note: string }

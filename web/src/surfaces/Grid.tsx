@@ -93,6 +93,8 @@ const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
 // Reads and writes an item's text fields by column id.
 const fld = (it: Item) => it as Item & Record<string, string>;
+/** The Type cell's text: an external's team follows its kind. */
+const kindTxt = (it: Item) => KIND[it.type] + (it.type === 'ext' && it.team ? ' · ' + it.team : '');
 
 const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); return C.refC.get(t) || C.refK.get(t) || null };
 // The shown ID, unless typing it back would not find this item (duplicate key, or a key that reads as an outline number).
@@ -133,7 +135,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   if (it.xref && FOLLOWED_KEYS.includes(k)) return <span className="gxref" data-tip={FOLLOWED_HINT}><Ico n="link" />{k === 'status' ? <StatusCell C={C} it={it} /> : dv(fld(it)[k])}</span>;
   switch (k) {
     case 'key': return <Tk S={S} it={it}>{(it.type === 'ext' ? it.ref : it.key) || ''}</Tk>;
-    case 'kind': return <>{KIND[it.type] + (it.type === 'ext' && it.team ? ' · ' + it.team : '')}</>;
+    case 'kind': return <>{kindTxt(it)}</>;
     case 'owner': return <>{it.owner}</>;
     case 'status': return <StatusCell C={C} it={it} />;
     case 'startBy': case 'startedOn': return it.type === 'task' ? dv(fld(it)[k]) : null;
@@ -367,7 +369,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, r
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
       if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span><CommentBadge id={it.id} />{it.name || <span className="muted">Untitled</span>}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : undefined} data-tipcut={c.k === 'notes' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
+      return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : c.k === 'kind' ? kindTxt(it) : undefined} data-tipcut={c.k === 'notes' || c.k === 'kind' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
     })}</tr>;
   });
 }

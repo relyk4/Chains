@@ -564,6 +564,8 @@ try {
       'the page names its PI, shows predictability as a stat card, and the vote has its own card with an info button');
     const inl = B.$('#pio-list [data-group=committed] .pio-in'); inl.focus(); B.typeTo(inl, '6'); inl.blur();
     await until(async () => (await api(PAT, 'GET', 'objectives?pi=' + piId)).objectives[0].actual_bv === 6, 'the actual BV typed in the row');
+    // The server has it before the page does: the row's status changes once the save's reply lands (#526).
+    await until(() => B.$('#pio-list [data-state=part]'), 'the row\'s status after the save');
     ok(B.$('#pio-level') && B.$('#pio-list [data-state=part]'), 'the PM types the actual BV in the row, its status says partly met, and the PM can change the level');
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');

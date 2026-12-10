@@ -138,7 +138,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {$('[data-view=grid]').click(); await settle();
     const heads = () => $$('#gridv thead th').map(th => th.dataset.col || (th.classList.contains('nmc') ? 'name' : '')).filter(Boolean).join();
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
-    ok(btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default view: every column and the breakdown');
+    ok(btn().startsWith('Saved view:') && btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default saved view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
     ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
     $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
@@ -773,6 +773,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(opts.length >= 1 && opts[0].querySelector('.qf-nm').textContent === name && opts[0].querySelector('mark') && q.getAttribute('aria-activedescendant') === opts[0].id, `typing a task name filters to it (${opts.length} match)`);
     key('Enter', {}, q); await settle();
     ok(!dlg() && isOpen() && $('#f-name')?.value === name, 'Enter opens the match in the editor');
+    key('Escape'); await settle(); const shutEsc = !isOpen();
+    key('k', {ctrlKey: true}); await settle(); setv($('#qf-q'), name); await settle(); key('Enter', {}, $('#qf-q')); await settle();
+    ok(shutEsc && isOpen() && $('#f-name')?.value === name, 'after Esc closes the editor, going to the same item again reopens it');
     $('#dr [data-act=close]').click(); await settle();
     back.focus(); key('/'); await settle();
     ok(dlg(), '/ also opens Quick find');
@@ -806,6 +809,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const noted = S.items.find(i => i.type === 'task' && /\w{6,}/.test(i.notes || '')), nw = noted && (noted.notes.match(/\w{6,}/g) || []).find(x => !noted.name.toLowerCase().includes(x.toLowerCase()));
     if (nw) {setv($('#qf-q'), nw); await settle();
       ok($$('#qf-list [role=option] .qf-sn mark').some(m => m.textContent.toLowerCase() === nw.toLowerCase()), 'a word only in an item\'s notes finds it, with a notes snippet')}
+    setv($('#qf-q'), 'ing'); await settle(); const qfg = () => $$('#qf-list [id^=qf-g-]').map(g => g.id).filter(g => g === 'qf-g-tp' || g === 'qf-g-cmd').join();
+    const itemsFirst = qfg(); setv($('#qf-q'), '>sett'); await settle();
+    ok(itemsFirst === 'qf-g-tp,qf-g-cmd' && qfg() === 'qf-g-cmd', 'Quick find lists plan items above actions, unless the search starts with >');
     setv($('#qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[aria-labelledby=qf-g-tp] .qf-ic .dot').length === 8 && $('[aria-labelledby=qf-g-tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);

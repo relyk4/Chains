@@ -6,7 +6,7 @@ import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
 import { localStart } from '../model/burndown';
 import { fd } from '../model/core';
 import { UNIT_NAME, type BurnUnit } from '../model/burndown';
-import { FC_WEEKS, PACE_WEEKS, burnUnit, forecast, type Forecast } from '../model/forecast';
+import { FC_WEEKS, PACE_WEEKS, burnUnit, forecast, charted, type FcPoint, type Forecast } from '../model/forecast';
 import type { Computed, RelStat } from '../model/types';
 import { round1 } from '../model/velocity';
 import { usePlanHistory } from '../state/burndown';
@@ -14,7 +14,7 @@ import { usePlan } from '../state/hooks';
 import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
-import { SectionHead, Skeleton } from '../ui/parts';
+import { Empty, SectionHead, Skeleton } from '../ui/parts';
 
 const { H, LEFT, RIGHT, TOP, BOTTOM } = FRAME, W = 720;
 
@@ -24,13 +24,15 @@ export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
   const from = localStart(isoDay(T - weekday(T) - FC_WEEKS * 7)), log = usePlanHistory(from, 'the release forecast');
   const f = useMemo(() => (log ? forecast(x.ids, S.items, log.rows, today, unit, localStart, log.base) : null), [log, x.ids, S.items, today, unit]);
   const due = x.due ?? null, u = UNIT_NAME[unit];
+  const shown = f ? charted(f) : [];
   return <section className="vel relfc" aria-labelledby="relfc-h">
     <SectionHead className="vel-hd" title="Forecast" headingId="relfc-h">
       <Segmented id="relfc-unit" aria-label="Count" attr="data-unit" value={unit} onPick={setPick} choices={[{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' }]} />
     </SectionHead>
-    {!f ? <Skeleton label="Loading the plan's history" /> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p> : <>
+    {!f ? <Skeleton label="Loading the plan's history" /> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p>
+      : f.finish === null || !shown.length ? <Empty icon="chart" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, null, due, u)}</Empty> : <>
       <p className="vel-sum" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, f.finish, due, u)}</p>
-      <FcChart f={f} due={due} T={T} />
+      <FcChart f={f} shown={shown} fin={dayNum(f.finish)!} due={due} T={T} />
       <p className="hint vel-note">{`The pace is the ${u} this release finished over the last ${PACE_WEEKS} whole weeks; work added or removed since counts as it is now.`}</p>
     </>}
   </section>;
@@ -45,20 +47,24 @@ function say(left: number, pace: number, finish: string | null, due: number | nu
   return `${p}: finishing around ${fd(fin)}` + (d === null ? '.' : d > 0 ? `, ${d} ${d === 1 ? 'day' : 'days'} after the due date.` : ', by the due date.');
 }
 
-function FcChart({ f, due, T }: { f: Forecast; due: number | null; T: number }) {
-  const id = useId(), [fig, w] = useChartWidth(W, LEFT * 8);
-  const a = dayNum(f.points[0]!.at)!, fin = f.finish === null ? null : dayNum(f.finish)!, b = Math.max(T, fin ?? T, due ?? T) + 3;
-  const { ticks, y } = scale(Math.max(...f.points.map(p => p.remaining))), x = (d: number) => LEFT + (w - LEFT - RIGHT) * (d - a) / (b - a);
-  const pts = f.points.map(p => [dayNum(p.at)!, p.remaining] as const), now = pts[pts.length - 1]!;
+/** The chart of `shown`, the weeks of f with work in the release (at least two), and the projection to `fin`. */
+function FcChart({ f, shown, fin, due, T }: { f: Forecast; shown: readonly FcPoint[]; fin: number; due: number | null; T: number }) {
+  const id = useId(), [fig, w] = useChartWidth(W, LEFT * 8), skip = f.points.length - shown.length;
+  const a = dayNum(shown[0]!.at)!, b = Math.max(T, fin, due ?? T) + 3;
+  const { ticks, y } = scale(Math.max(...shown.map(p => p.remaining))), x = (d: number) => LEFT + (w - LEFT - RIGHT) * (d - a) / (b - a);
+  const pts = shown.map(p => [dayNum(p.at)!, p.remaining] as const), now = pts[pts.length - 1]!;
   const every = Math.max(1, Math.ceil(64 / ((w - LEFT - RIGHT) * 7 / (b - a))));
-  const labels = f.points.slice(0, -1).filter((_, i) => (FC_WEEKS - 1 - i) % every === 0);
+  const labels = shown.slice(0, -1).filter((_, i) => (FC_WEEKS - 1 - i - skip) % every === 0);
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Remaining ${UNIT_NAME[f.unit]} per week, with the projected finish`}>
       <Axis w={w} ticks={ticks} y={y} labels={labels.map(p => ({ x: x(dayNum(p.at)!), t: monDay(p.at) }))} />
       {due !== null ? <g><line className="relfc-due" x1={x(due)} x2={x(due)} y1={TOP} y2={H - BOTTOM} /><text className="vel-ax" x={x(due) - 4} y={TOP - 4} textAnchor="end">{`Due ${monDay(isoDay(due))}`}</text></g> : null}
       <path className="burn-left" d={pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d)},${y(v)}`).join('')}><title>Remaining</title></path>
-      {fin !== null && now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`}><title>Projection</title></path>
-        <circle className="relfc-fin" cx={x(fin)} cy={y(0)} r="4" /><text className="vel-ax" x={x(fin) + 4} y={y(0) - 6}>{monDay(isoDay(fin))}</text></g> : null}
+      {now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`}><title>Projection</title></path>
+        <circle className="relfc-fin" cx={x(fin)} cy={y(0)} r="4" />
+        {/* Near the right edge the finish date moves down to the date row and reads leftwards, clear of the projection. */}
+        {x(fin) > w - LEFT * 2 ? <text className="vel-ax" x={x(fin) + 4} y={H - 8} textAnchor="end">{monDay(isoDay(fin))}</text>
+          : <text className="vel-ax" x={x(fin) + 4} y={y(0) - 6}>{monDay(isoDay(fin))}</text>}</g> : null}
     </svg>
     <figcaption className="vel-key"><span><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><line className="burn-left" x1="0" y1="5" x2="10" y2="5" /></svg>Remaining</span>
       <span><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><line className="burn-ideal" x1="0" y1="5" x2="10" y2="5" /></svg>Projected at the recent pace</span>

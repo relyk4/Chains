@@ -150,13 +150,19 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   const groups: Group[] = [], sg = suggestions(ctx.q, S, ctx.planNames, ctx.setQ);
   if (sg) groups.push(sg);
   if (empty) groups.push(...recentGroups(ctx, rec));
+  // Actions follow the plan's items, unless the query asks for one: it starts with ">" or names one exactly.
+  let acts: Group | null = null, actsFirst = false;
   if (!only && !f.plan) {
-    const ws = query.words, cs = COMMANDS.filter(c => c.on() && ws.every(w => c.name.toLowerCase().includes(w)));
-    if (cs.length) groups.push(capped('cmd', 'Actions', cs.map(c => ({ key: 'cmd' + c.id, icon: ico(c.icon), name: c.name, kbd: c.key, label: c.name, run: () => ctx.runCmd(c.run) })), ctx));
+    const raw = ctx.q.trim().toLowerCase(), gt = raw.startsWith('>'), ws = gt ? raw.slice(1).split(/\s+/).filter(Boolean) : query.words;
+    const cs = COMMANDS.filter(c => c.on() && ws.every(w => c.name.toLowerCase().includes(w)));
+    actsFirst = gt || cs.some(c => c.name.toLowerCase() === raw);
+    if (cs.length) acts = capped('cmd', 'Actions', cs.map(c => ({ key: 'cmd' + c.id, icon: ico(c.icon), name: c.name, kbd: c.key, label: c.name, run: () => ctx.runCmd(c.run) })), ctx);
   }
+  if (acts && actsFirst) groups.push(acts);
   const planHits = ctx.cur && !empty && (!f.plan || (S.title || '').toLowerCase().includes(f.plan)) ? rankHits(ctx.pool, query) : [];
   if (planHits.length) groups.push(capped('tp', 'This plan', planOpts(planHits, ctx), ctx));
-  else if (ctx.cur && !empty && !sg) groups.push({ key: 'tp', title: 'This plan', total: 0, rows: [], note: 'Nothing matches in this plan.' });
+  else if (ctx.cur && !empty && !sg && !(acts && actsFirst)) groups.push({ key: 'tp', title: 'This plan', total: 0, rows: [], note: 'Nothing matches in this plan.' });
+  if (acts && !actsFirst) groups.push(acts);
   if (!empty && tooLong(ctx.q, query)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: `${TOO_LONG}, so other plans aren't searched. Shorten it to search them too.` });
   else if (!empty && (query.late || query.risk)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: 'Late and at risk only apply to the open plan: other plans work out their dates when opened.' });
   else if (!empty) groups.push(...remoteGroups(ctx));
