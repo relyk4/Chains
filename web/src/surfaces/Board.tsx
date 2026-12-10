@@ -19,7 +19,7 @@ import { Count, IconButton } from '../ui/controls';
 import { Item, Menu, Sep } from '../ui/menus';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { BoardMenu, ColDialogHost, ColHead, moveCol } from './BoardCols';
+import { BoardMenu, ColDialogHost, ColHead, moveCol, noDelete } from './BoardCols';
 import { openItem } from './QuickEdit';
 import { fcol } from './rowbits';
 
@@ -54,6 +54,7 @@ function Body() {
   const { S, C } = usePlan(), pick = useStore(s => s.v.bdSprint), sel = useStore(s => s.v.sel), cal = calNames.use(), edit = useCanEdit();
   const b = S.board, by: BLanes = b?.lanes ?? 'none', sprint = pick ?? cal?.now ?? ALL, L = statuses(S);
   const cols = useMemo(() => shownCols(L, b), [L, b]);
+  const why = useMemo(() => Object.fromEntries(cols.map(s => [s.id, edit ? noDelete(S, L, s) : 'View only'])), [S, L, cols, edit]);
   const names = useMemo(() => sprintNames(C, cal?.sprints ?? null), [C, cal]);
   const lanes = useMemo(() => boardLanes(C, boardTasks(C, sprint), by, L), [C, sprint, by, L]);
   const counts = useMemo(() => colCounts(lanes, L), [lanes, L]);
@@ -71,7 +72,7 @@ function Body() {
     <div className="kn-scroll" role="region" aria-label="Board" tabIndex={-1}>
       <SortableList ids={cols.map(s => s.id)} axis="x" onMove={(id, to) => { const t = cols[to]; if (edit && t) moveCol(id, t.id) }} name={nameOf}
         overlay={id => <div className="drag-card"><Ico n="grip" />{nameOf(id)}</div>}>
-        <div className="kn-head" style={grid}>{cols.map((s, i) => <ColHead key={s.id} st={s} n={counts[s.id] ?? 0} b={b} i={i} last={i === cols.length - 1} collapsed={shut.includes(s.id)} />)}</div>
+        <div className="kn-head" style={grid}>{cols.map((s, i) => <ColHead key={s.id} st={s} n={counts[s.id] ?? 0} b={b} i={i} last={i === cols.length - 1} collapsed={shut.includes(s.id)} why={why[s.id] ?? ''} />)}</div>
       </SortableList>
       {lanes.length ? lanes.map(l => <Lane key={l.id} C={C} L={L} cols={cols} shut={shut} l={l} by={by} grid={grid} sel={sel} edit={edit} />) : <p className="muted kn-empty">{total ? '' : 'No tasks here. Pick another sprint, or clear the filter.'}</p>}
     </div>
@@ -95,7 +96,7 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
         {cols.map(({ id: c, name }) => <SortableGroup key={c} id={c}>{(ids, drop, over) => shut.includes(c)
           ? <div ref={drop} className={'kn-cell shut' + (over ? ' over' : '')} data-col={c} role="group" aria-label={`${name}${lane}, collapsed`}></div>
           : <ul ref={drop} className={'kn-cell' + (over ? ' over' : '')} data-col={c} data-name={name} aria-label={`${name}${lane}`}>
-            {ids.map(id => C.map[id] ? <CardItem key={id} id={id} edit={edit} render={card} col={c} cols={cols} cell={ids} /> : null)}
+            {ids.map(id => C.map[id] ? <CardItem key={id} id={id} name={C.map[id]?.name || 'Untitled'} edit={edit} render={card} col={c} cols={cols} cell={ids} /> : null)}
           </ul>}</SortableGroup>)}
       </div>
     </SortableGroups>
@@ -103,14 +104,14 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
 }
 
 type Handle = ReturnType<typeof useSortableItem>['handle'];
-function CardItem({ id, edit, render, col, cols, cell }: { id: string; edit: boolean; render: (id: string, h?: Handle) => ReactNode; col: BCol; cols: readonly PStatus[]; cell: readonly string[] }) {
+function CardItem({ id, name, edit, render, col, cols, cell }: { id: string; name: string; edit: boolean; render: (id: string, h?: Handle) => ReactNode; col: BCol; cols: readonly PStatus[]; cell: readonly string[] }) {
   const { setNode, style, dragging, handle } = useSortableItem(id, 'Move card');
-  return <li ref={setNode} style={style} className={dragging ? 'drag-gap' : undefined}>{render(id, edit ? handle : undefined)}{edit ? <CardMenu id={id} col={col} cols={cols} cell={cell} /> : null}</li>;
+  return <li ref={setNode} style={style} className={dragging ? 'drag-gap' : undefined}>{render(id, edit ? handle : undefined)}{edit ? <CardMenu id={id} nm={name} col={col} cols={cols} cell={cell} /> : null}</li>;
 }
 
 /** Moving a card without dragging (WCAG 2.5.7): to another column, or a place up or down in its own. */
-function CardMenu({ id, col, cols, cell }: { id: string; col: BCol; cols: readonly PStatus[]; cell: readonly string[] }) {
-  const i = cell.indexOf(id), rest = cell.filter(x => x !== id), nm = store.get().plan.C.map[id]?.name || 'Untitled';
+function CardMenu({ id, nm, col, cols, cell }: { id: string; nm: string; col: BCol; cols: readonly PStatus[]; cell: readonly string[] }) {
+  const i = cell.indexOf(id), rest = cell.filter(x => x !== id);
   return <Menu id={'kn-mv-' + id} label={`Move ${nm}`} trigger={<IconButton icon="more" className="quiet sm kn-mv" data-mv={id} label={`Move ${nm}…`} />}>
     <Item data-act="up" disabled={i <= 0} onSelect={() => placeCard(id, col, rest, i - 1)}><Ico n="arrow-up" />Move up</Item>
     <Item data-act="down" disabled={i >= rest.length} onSelect={() => placeCard(id, col, rest, i + 1)}><Ico n="arrow-down" />Move down</Item>

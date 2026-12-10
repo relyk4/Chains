@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { MAX_WIP, normBoard, type BCol, type BLanes, type BoardCfg } from '../model/board';
 import { nid } from '../model/core';
-import { MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, type PStatus, type StCat } from '../model/statuses';
+import { MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, stDupName, stMissingCat, stUsed, type PStatus, type StCat } from '../model/statuses';
 import type { Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { useCanEdit } from '../state/hooks';
@@ -41,13 +41,12 @@ export function moveCol(id: BCol, to: BCol) {
     setStatuses(S, rows);
   });
 }
-/** How many tasks of the whole plan have status id (not just those the filter shows). */
-const tasksIn = (S: Plan, L: readonly PStatus[], id: BCol) => S.items.filter(it => it.type === 'task' && (it.st ?? L.find(s => s.cat === it.status)?.id) === id).length;
-/** Why column id can't be deleted, or '' when it can. */
-function noDelete(S: Plan, L: readonly PStatus[], st: PStatus) {
-  const n = tasksIn(S, L, st.id);
+/** Why column st can't be deleted, or '' when it can: it still has tasks (in the whole plan, not just the filter's),
+ * or it is the last of its category. */
+export function noDelete(S: Plan, L: readonly PStatus[], st: PStatus) {
+  const n = stUsed(S, L, st.id), miss = stMissingCat(L.filter(s => s.id !== st.id));
   if (n) return `Move its ${n === 1 ? 'task' : `${n} tasks`} out first`;
-  return L.filter(s => s.cat === st.cat).length < 2 ? `The only ${ST_CATS.find(c => c[0] === st.cat)![1]} column: every task needs somewhere to go` : '';
+  return miss ? `The only ${miss[1]} column: every task needs somewhere to go` : '';
 }
 function delCol(id: BCol) { mutate(S => setStatuses(S, statuses(S).filter(s => s.id !== id))) }
 
@@ -55,7 +54,7 @@ function delCol(id: BCol) { mutate(S => setStatuses(S, statuses(S).filter(s => s
 const dlg = cell<{ col: BCol } | { after: BCol | null } | null>(null);
 export const addCol = (after: BCol | null) => dlg.set({ after });
 
-export function ColHead({ st, n, b, i, last, collapsed }: { st: PStatus; n: number; b: BoardCfg | undefined; i: number; last: boolean; collapsed: boolean }) {
+export function ColHead({ st, n, b, i, last, collapsed, why }: { st: PStatus; n: number; b: BoardCfg | undefined; i: number; last: boolean; collapsed: boolean; why: string }) {
   const col = st.id, nm = st.name, wip = b?.wip?.[col], over = !!wip && n > wip, edit = useCanEdit(), color = b?.color?.[col];
   const { setNode, style, dragging, handle } = useSortableItem(col, `Reorder column ${nm}`);
   const cnt = <Count n={n} tone={over ? 'late' : undefined} label={`${n} ${n === 1 ? 'task' : 'tasks'}${wip ? `, WIP limit ${wip}${over ? ', over the limit' : ''}` : ''}`} />;
@@ -66,14 +65,14 @@ export function ColHead({ st, n, b, i, last, collapsed }: { st: PStatus; n: numb
       : <><span className={'dot ' + st.cat} aria-hidden="true"></span><h3>{nm}</h3></>}
     {cnt}
     {wip && !collapsed ? <Tip tip={over ? `Over its WIP limit of ${wip}` : `WIP limit ${wip}`}><span className={'kn-wip' + (over ? ' over' : '')} aria-hidden="true">{`/ ${wip}`}</span></Tip> : null}
-    {collapsed ? null : <ColMenu st={st} i={i} last={last} />}
+    {collapsed ? null : <ColMenu st={st} i={i} last={last} why={why} />}
   </div>;
 }
 
-function ColMenu({ st, i, last }: { st: PStatus; i: number; last: boolean }) {
+/** why: the reason Delete column is off, or ''. */
+function ColMenu({ st, i, last, why }: { st: PStatus; i: number; last: boolean; why: string }) {
   const col = st.id, nm = st.name, edit = useCanEdit();
   const mv = (d: -1 | 1) => { const S = store.get().plan.S, L = statuses(S), shown = L.filter(s => !S.board?.hidden?.includes(s.id)), to = shown[i + d]; if (to) moveCol(col, to.id) };
-  const why = edit ? noDelete(store.get().plan.S, statuses(store.get().plan.S), st) : 'View only';
   return <Menu id={'kn-cm-' + col} label={`${nm} column`}
     trigger={<IconButton icon="more" className="quiet sm" data-colm={col} label={`${nm} column options`} tip="Column options" />}>
     <Item data-act="settings" onSelect={() => dlg.set({ col })}><Ico n="settings" />Column settings…</Item>
@@ -119,8 +118,9 @@ function ColDialog({ S, st, after, onClose }: { S: Plan; st: PStatus | undefined
   const submit = () => {
     const L = statuses(S), name = f.name.replace(/\s+/g, ' ').trim().slice(0, ST_NAME), wip = f.wip.trim() === '' ? 0 : Math.floor(Number(f.wip));
     if (!name) { setErr('Give the column a name.'); return }
-    if (L.some(s => s.id !== st?.id && s.name.toLowerCase() === name.toLowerCase())) { setErr(`There is already a column named ${name}.`); return }
-    if (st && f.cat !== st.cat && L.filter(s => s.cat === st.cat).length < 2) { setErr(`Keep at least one ${ST_CATS.find(c => c[0] === st.cat)![1]} column: every task needs somewhere to go.`); return }
+    if (stDupName([...L.filter(s => s.id !== st?.id).map(s => s.name), name])) { setErr(`There is already a column named ${name}.`); return }
+    const miss = st ? stMissingCat(L.map(s => s.id === st.id ? { cat: f.cat } : s)) : undefined;
+    if (miss) { setErr(`Keep at least one ${miss[1]} column: every task needs somewhere to go.`); return }
     if (!Number.isFinite(wip) || wip < 0) { setErr('The WIP limit is a whole number, or blank for none.'); return }
     const id = st?.id ?? nid();
     if (!st || name !== st.name || f.cat !== st.cat) {

@@ -308,6 +308,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(card().closest('.kn-cell').dataset.col === 'doing', 'one undo puts the card back')
     $('[data-colm=doing]').click(); await settle(); $('#kn-cm-doing [data-act=right]').click(); await settle();
     ok($$('#kanv .kn-ch').map(h => h.dataset.col).join() === 'todo,blocked,doing,done', 'a column\'s menu moves it right, reordering the statuses');
+    $('#undo').click(); await settle();
+    $('[data-colm=doing]').click(); await settle();
+    ok($('#kn-cm-doing [data-act=delete]').getAttribute('aria-disabled') === 'true', 'Delete column is off while the column has tasks');
+    $('[data-colm=doing]').click(); await settle();
+    $(`[data-mv="${card().dataset.id}"]`).click(); await settle(); $(`#kn-mv-${card().dataset.id} [data-to=done]`).click(); await settle();
+    ok(card().closest('.kn-cell').dataset.col === 'done', 'a card\'s menu moves it to another column without dragging');
     $('#undo').click(); await settle()}
   // the Backlog (#377): the ranked list; Shift+Down on the top task moves it one place down the ranking
   $('[data-view=backlog]').click(); await settle();
