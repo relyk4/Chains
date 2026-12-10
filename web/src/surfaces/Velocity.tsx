@@ -21,7 +21,7 @@ const MIN_LABEL = CHAR * 8;
 
 export function Velocity({ list, today }: { list: Sprints; today: string }) {
   const v = velocity(list.sprints, today), people = perPerson.use(), [asTable, setAsTable] = useState(false);
-  if (v.average === null) return <section className="vel" aria-labelledby="vel-h"><h3 id="vel-h" className="vel-h">Velocity</h3>
+  if (v.average === null) return <section className="vel" aria-labelledby="vel-h"><SectionHead className="vel-hd" title="Velocity" headingId="vel-h" />
     <Empty id="vel-none" icon="chart">Velocity shows once a sprint has ended and its completed SP are in.</Empty></section>;
   const next = v.next, over = v.over === 1 ? 'sprint' : `${v.over} sprints`;
   return <section className="vel" aria-labelledby="vel-h">

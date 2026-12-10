@@ -10,6 +10,7 @@ import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { LOCKS } from '../../../shared/locks';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 import { Arm } from './edparts';
 
 interface Grant { person?: number; team?: number; name: string | null; level: PlanLevel }
@@ -65,7 +66,7 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
   const left = teams.filter(t => !a?.grants.some(g => g.team === t.id));
   return <DialogShell open onClose={onClose} className="acc-dlg" id="acc-dlg" labelledBy="acc-h" dismiss="form" dirty={dirty}>
     <h2 id="acc-h">Who can open this plan</h2>
-    {!a && !err ? <p className="hint">Loading…</p> : null}
+    {!a && !err ? <Skeleton label="Loading" /> : null}
     {a ? <>
       <p className="acc-own" id="acc-own"><Ico n="user" /><span>{'Owner: '}<b>{a.creator ? a.creator.name ?? '(removed)' : 'Not recorded'}</b></span>
         {a.can_transfer ? <button type="button" className="btn sm quiet" id="acc-xfer" aria-pressed={xfer} onClick={() => { setXfer(x => !x); setQ(''); setFound([]) }}>{xfer ? 'Cancel transfer' : 'Transfer…'}</button> : null}</p>

@@ -126,13 +126,11 @@ function Trend({ rounds, questions }: { rounds: Round[]; questions: string[] }) 
   const [q, setQ] = useState('all'), [table, setTable] = useState(false);
   const shown = rounds.slice(0, TREND).reverse(), pick = q === 'all' || questions.includes(q) ? q : 'all';
   return <section className="vel" aria-labelledby="hc-trend-h">
-    <div className="vel-hd">
-      <h3 id="hc-trend-h" className="vel-h">Trend</h3>
-      <span className="grow"></span>
+    <SectionHead className="vel-hd" title="Trend" headingId="hc-trend-h">
       {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...questions.map(x => ({ v: x, l: x }))]} /> : null}
       {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
         choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
-    </div>
+    </SectionHead>
     {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} />
       : <Chart shown={shown} q={pick} />}
   </section>;

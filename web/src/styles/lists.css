@@ -195,7 +195,6 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
    its feature's colour as its left edge, key and SP, the name, then owner and flags. Dragged, it follows the pointer and
    the cell it would land in takes the accent. */
 .kanv{display:flex;flex-direction:column;gap:var(--s3)}
-.kn-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s5)}
 .kn-f{display:inline-flex;align-items:center;gap:var(--s3);color:var(--mute);font-size:var(--t-sm);white-space:nowrap}
 .kn-f>span{flex:none}
 .kn-f .sel{width:auto;min-width:10em}
@@ -227,8 +226,6 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .kn-ch .cnt{margin-left:0}
 .kn-wip{color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
 .kn-wip.over{color:var(--late);font-weight:var(--w-bold)}
-.kn-wipm{display:flex;flex-direction:column;gap:var(--s2);max-width:18em;padding:var(--s3)}
-.kn-wipm .fn{margin:0}
 .kn-lane{display:flex;flex-direction:column;gap:var(--s2)}
 .kn-lh{display:flex;align-items:center;gap:var(--s2);margin:var(--s3) 0 0;font-size:var(--t-sm);font-weight:var(--w-bold);color:var(--mute)}
 .kn-lh .cnt{margin-left:0}
