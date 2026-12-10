@@ -208,10 +208,10 @@
  --focus-w:2px;--focus:var(--focus-w) solid var(--accent);--dur:.18s;--dur-hover:.12s;--dur-flash:1.2s;
  /* Layers (z-index), one scale for the page, lowest first: the sticky toolbar and app bar, side panels (an .aux panel
     over the editor), the rail, the phone drawer's scrim and drawer, menus (over panels and the drawer the account menu
-    opens from), dialogs, pop-ups opened from inside a dialog (.menu.indlg), then tooltips, toasts and the skip link.
+    opens from), dialogs, pop-ups opened from inside a dialog (.menu.indlg), the lifted copy of a dragged item, then tooltips, toasts and the skip link.
     Inside a view (.board, .ganttv, .gridv isolate their own stack) and inside one component, plain 1-8 order the
     layers locally and never meet this scale. */
- --z-lift:5;--z-toolbar:15;--z-appbar:16;--z-panel:22;--z-panel-aux:23;--z-rail:30;--z-scrim:44;--z-drawer:45;--z-menu:47;--z-dlg:50;--z-menu-dlg:52;--z-tip:55;--z-toast:60;
+ --z-lift:5;--z-toolbar:15;--z-appbar:16;--z-panel:22;--z-panel-aux:23;--z-rail:30;--z-scrim:44;--z-drawer:45;--z-menu:47;--z-dlg:50;--z-menu-dlg:52;--z-drag:53;--z-tip:55;--z-toast:60;
  /* Glyphs CSS draws: --chk, the sprite's check as a mask (painted in any colour), --dash the same for a partly ticked
     box; --chev, the sprite's chev-down as a select's background in the --mute of the theme in use (a background image
     can't take currentColor). */
