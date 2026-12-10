@@ -8,7 +8,7 @@ import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { monDay } from '../../../shared/dates';
 import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
 import { newItem } from '../model/addAt';
-import { ownKey } from '../model/compute';
+import { planOwners } from '../model/compute';
 import type { Computed, Item } from '../model/types';
 import { addHome } from '../state/actions';
 import { cell } from '../state/cell';
@@ -54,12 +54,8 @@ function Body() {
   const ps = useStore(s => s.ownerOut?.people);
   const tasks = useMemo(() => backlogTasks(C), [C]);
   const secs = useMemo(() => backlogSections(tasks, cal), [tasks, cal]);
-  // Who a task can go to: the people the user may see, then every other owner the plan names, by name.
-  const owners = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const n of [...(ps ?? []).map(p => p.name), ...C.order.map(t => t.owner.trim())]) if (n && !m.has(ownKey(n))) m.set(ownKey(n), n);
-    return [...m.values()].sort((a, b) => a.localeCompare(b));
-  }, [ps, C]);
+  // Who a task can go to: every owner the plan names and the people the user may see.
+  const owners = useMemo(() => planOwners(C, ps?.map(p => p.name)), [ps, C]);
   const groups = useMemo(() => Object.fromEntries(secs.map(s => [SEC + s.sprint, closed.has(s.sprint) ? [] : s.tasks.map(t => t.id)])), [secs, closed]);
   const sp = secs.reduce((n, s) => n + s.sp, 0);
   const move = (id: string, c: string, at: number) => { const rest = groups[c]!.filter(x => x !== id); bkMove(id, c.slice(SEC.length), rest[at] ?? null) };
@@ -85,13 +81,13 @@ function Body() {
 
 /** The backlog's secondary actions, out of the way of the list. */
 function BarMenu({ secs }: { secs: BkSection[] }) {
-  const cal = moduleOn(people.use(), 'calendar');
+  const cal = moduleOn(people.use(), 'calendar'), any = useStore(s => s.v.msel.length > 0);
   return <Menu id="bk-more" label="Backlog actions" trigger={<IconButton icon="more" id="bk-more-btn" label="Backlog actions" tip="More" />}>
     <MItem onSelect={() => shut.set(new Set())}><Ico n="unfold" />Expand all sections</MItem>
     <MItem onSelect={() => shut.set(new Set(secs.map(s => s.sprint)))}><Ico n="fold" />Collapse all sections</MItem>
     {cal ? <><Sep /><MItem onSelect={goCalendar} tip="Sprints, their dates and the team's capacity live in the Calendar"><Ico n="calendar" />Plan sprints in the Calendar</MItem></> : null}
     <Sep />
-    <MItem onSelect={() => setView({ msel: [] })} disabled={!store.get().v.msel.length}><Ico n="x" />Clear the selection</MItem>
+    <MItem onSelect={() => setView({ msel: [] })} disabled={!any}><Ico n="x" />Clear the selection</MItem>
   </Menu>;
 }
 
@@ -135,7 +131,7 @@ function Section({ s, secs, C, cal, edit, open, owners }: SecP) {
       </h3>
       {open
         ? <ol className="bk-list" aria-label={name}>
-          {ids.map(id => { const t = C.map[id]; return t ? <Row key={id} t={t} C={C} secs={secs} edit={edit} owners={owners} /> : null })}
+          {ids.map(id => { const t = C.map[id]; return t ? <Row key={id} t={t} C={C} cal={cal} secs={secs} edit={edit} owners={owners} /> : null })}
           {ids.length ? null : <li className="bk-empty">{edit ? (s.sprint === UNPLANNED ? 'Nothing unplanned. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</li>}
         </ol>
         : null}
@@ -143,8 +139,8 @@ function Section({ s, secs, C, cal, edit, open, owners }: SecP) {
   </SortableGroup>;
 }
 
-interface RowP { t: Item; C: Computed; secs: BkSection[]; edit: boolean; owners: readonly string[] }
-function Row({ t, C, secs, edit, owners }: RowP) {
+interface RowP { t: Item; C: Computed; cal: CalNames | null; secs: BkSection[]; edit: boolean; owners: readonly string[] }
+function Row({ t, C, cal, secs, edit, owners }: RowP) {
   const l = label(C, t), { setNode, style, dragging, handle } = useSortableItem(t.id, `Move ${l}`);
   const picked = useStore(s => s.v.msel.includes(t.id)), sel = useStore(s => s.v.sel === t.id);
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -168,7 +164,20 @@ function Row({ t, C, secs, edit, owners }: RowP) {
       <PointsPick t={t} label={l} edit={edit} />
       <OwnerPick t={t} label={l} edit={edit} owners={owners} />
     </span>
+    {edit ? <RowMenu t={t} l={l} secs={secs} cal={cal} /> : null}
   </li>;
+}
+
+/** The row's moves for a single click or tap (WCAG 2.5.7): up, down, or to the end of another sprint. */
+function RowMenu({ t, l, secs, cal }: { t: Item; l: string; secs: BkSection[]; cal: CalNames | null }) {
+  const si = secs.findIndex(s => s.tasks.some(x => x.id === t.id)), s = secs[si], i = s ? s.tasks.findIndex(x => x.id === t.id) : -1;
+  return <Menu id={'bk-mv-' + t.id} label={`Move ${l}`} trigger={<IconButton icon="more" className="bk-mv" label={`Move ${l}`} tip="Move" />}>
+    <MItem data-mv="up" disabled={si <= 0 && i <= 0} onSelect={() => step(secs, t.id, -1)}><Ico n="chev-up" />Move up</MItem>
+    <MItem data-mv="down" disabled={!s || (si === secs.length - 1 && i === s.tasks.length - 1)} onSelect={() => step(secs, t.id, 1)}><Ico n="chev-down" />Move down</MItem>
+    <Sep />
+    <p className="fh">Move to sprint</p>
+    {secs.filter(x => x !== s).map(x => <MItem key={x.sprint} data-mv-to={x.sprint} onSelect={() => bkMove(t.id, x.sprint, null)}><Ico n="rank" />{secName(x.sprint, cal)}</MItem>)}
+  </Menu>;
 }
 
 /** Shift+Up or Down: one place up or down the list; past a section's first or last row, into the section before or after. */
