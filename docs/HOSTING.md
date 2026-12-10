@@ -235,8 +235,10 @@ holds a GitLab sign-in secret.
    ```
 
    `--oidc-issuer-url` is your GitLab's own address (`https://gitlab.com` for
-   GitLab.com). `--gitlab-group` lets in only members of that group; leave it
-   out to let in anyone your GitLab lets sign in. The client secret goes in the
+   GitLab.com). `--gitlab-group` lets in only members of that group. **On GitLab.com
+   it is required** (or a real `--email-domain=agency.mil` instead of `'*'`):
+   without it anyone with a GitLab.com account can sign in. Leave it out only
+   on a self-managed GitLab whose users are all people you trust with Chains. The client secret goes in the
    environment as in Keycloak's step 3, and the TLS, cookie and sign-out options
    as in its step 4. Chains keeps `--trust-user-header X-Forwarded-Email`.
 3. If you already run Keycloak, you can instead add GitLab to Keycloak as an
