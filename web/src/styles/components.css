@@ -145,7 +145,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .chip{flex:none;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 calc(var(--s3)*var(--z,1));border:1px solid var(--mark);border-radius:var(--r-1);background:var(--bg);color:var(--ink);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-style:normal;line-height:calc(18px*var(--z,1))}
 .chip.rel{max-width:7em}
 .labs{display:inline-flex;flex-wrap:wrap;gap:var(--s1);min-width:0;max-width:100%;overflow:hidden}
-.chip.lab{max-width:12em;border-color:var(--lc);color:var(--lc)}
+.chip.lab{max-width:12em;border-color:var(--lc);background:color-mix(in srgb,var(--lc) 12%,var(--bg));color:var(--ink)}
 .labed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .labed .chip.lab{display:inline-flex;align-items:center;gap:var(--s1)}
 .labed input{flex:1;min-width:8em}
@@ -163,9 +163,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Count badge (ui/controls.tsx Count): a pill after a label in place of "(3)"; .late for a count of problems. */
 .cnt{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--cnt-h);height:var(--cnt-h);margin-left:var(--s2);padding:0 var(--s2);border-radius:var(--r-1);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);font-style:normal;line-height:1;font-variant-numeric:tabular-nums;vertical-align:middle}
 .cnt.late{background:var(--late);color:var(--onfill)}
-/* inv: a coloured container's ink as the ground and its ground as the text; it sets --cnt-ink and --cnt-ground. */
-.cnt.inv{background:var(--cnt-ink,var(--accent));color:var(--cnt-ground,var(--bg))}
-:is([aria-pressed=true],[aria-selected=true]) .cnt:not(.late,.inv){background:var(--accent);color:var(--onfill)}
+:is([aria-pressed=true],[aria-selected=true]) .cnt:not(.late){background:var(--accent);color:var(--onfill)}
 /* Info button and its popover (ui/Info.tsx): the explanation floats over the page instead of opening into it. */
 .btn.icon.infob{width:var(--ctl-xs);min-height:var(--ctl-xs);font-size:var(--ico-sm);vertical-align:middle}
 .btn.icon.infob[aria-expanded=true]{color:var(--accent)}

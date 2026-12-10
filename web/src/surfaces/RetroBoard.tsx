@@ -13,7 +13,8 @@ import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Info } from '../ui/Info';
-import { Meta, RowMenu } from '../ui/parts';
+import { Meta, RowMenu, SectionHead } from '../ui/parts';
+import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
 import { when } from './Retro';
 import { CardView, drag, taskSay } from './RetroCard';
@@ -47,9 +48,12 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         <h2 className="pk-ttl" id="rt-ttl">{b.name}</h2>
         {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${when(b.archived)}` : `Finished ${when(b.finished!)}`}</span>
           : <span className="pk-pill live" id="rt-here" aria-label={`Live, ${b.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${b.here} here`}</span><span className="pk-narrow-only">{String(b.here)}</span></span>}
-        {ro ? null : <span className="pk-pill rt-left" id="rt-dots" aria-label={`${pl(b.dots_left, 'dot')} left of ${b.dots}, ${pl(b.downs_left, 'hole')} left of ${b.downs}`}>
-          <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'dot')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span><span className="rt-dl"><span className="rt-hole" />{String(b.downs_left)}</span>
-        </span>}
+        {ro ? null : <Tip tip={`${pl(b.dots_left, 'dot')} left of ${b.dots} to vote for cards, ${pl(b.downs_left, 'hole')} left of ${b.downs} to vote against`}>
+          <span className="pk-pill rt-left" id="rt-dots" tabIndex={0} aria-label={`${pl(b.dots_left, 'dot')} left of ${b.dots}, ${pl(b.downs_left, 'hole')} left of ${b.downs}`}>
+            <span className="pk-dot" /><span className="pk-wide-only">{`${pl(b.dots_left, 'dot')} left`}</span><span className="pk-narrow-only">{String(b.dots_left)}</span>
+            <span className="rt-dl"><span className="rt-hole" /><span className="pk-wide-only">{`${pl(b.downs_left, 'hole')} left`}</span><span className="pk-narrow-only">{String(b.downs_left)}</span></span>
+          </span>
+        </Tip>}
         {ro ? null : <Info id="rt-votes-info" label="About votes">{VOTE_TIP}</Info>}
       </div>
       <SearchBox />
@@ -79,7 +83,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         {b.ends_in !== null && !ro ? <Countdown key={`${b.rev}`} left={b.ends_in} at={at} /> : null}
       </div>
       {b.carried.length ? <section className="rt-carried" id="rt-carried" aria-labelledby="rt-car-h">
-        <h3 className="pk-h" id="rt-car-h">{`Open actions from last time · ${b.carried.length}`}</h3>
+        <SectionHead headingId="rt-car-h" title="Open actions from last time" count={b.carried.length} countLabel={pl(b.carried.length, 'open action')} />
         <ul>{b.carried.map(c => <li key={c.id}><Ico n="list-checks" /><span className="rt-ct">{c.text}</span>
           {c.owner ? <Meta as="span">{c.owner}</Meta> : null}{c.task ? <Meta as="span">{taskSay(c.task)}</Meta> : null}<Meta as="span">{c.from}</Meta></li>)}</ul>
       </section> : null}
@@ -176,8 +180,15 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
   onGrip: (e: RPointerEvent, id: string) => void; mark: 'l' | 'r' | null; lifted: boolean }) {
   const [text, setText] = useState(''), [naming, setNaming] = useState<string | null>(null), [over, setOver] = useState(false), [menu, setMenu] = useState(false), [rm, setRm] = useState(false);
   const roots = b.cards.filter(c => c.col === col.id && (!c.group || !b.cards.some(x => x.id === c.group)));
-  const n = b.cards.filter(c => c.col === col.id).length, last = b.columns.length - 1;
-  const add = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t) void addCard(col.id, t).then(ok => { if (ok) setText('') }) };
+  const n = b.cards.filter(c => c.col === col.id).length, last = b.columns.length - 1, sending = useRef(false);
+  // Enter pressed again before the first card is in would post it twice.
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || sending.current) return;
+    sending.current = true;
+    void addCard(col.id, t).then(ok => { sending.current = false; if (ok) setText('') });
+  };
   const name = () => { const v = naming?.trim(); setNaming(null); if (v && v !== col.name) void renameColumn(col.id, v) };
   const remove = () => { if (n) setRm(true); else void removeColumn(col.id) };
   const drop = (e: DragEvent) => {
@@ -192,7 +203,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
       {naming !== null ? <input className="rt-cn" aria-label="Column name" maxLength={60} autoFocus value={naming} onChange={e => setNaming(e.target.value)} onBlur={name}
         onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter') name(); else if (e.key === 'Escape') setNaming(null) }} />
         : <h3 className="pk-h" id={`rt-ch-${col.id}`}>{col.name}</h3>}
-      {naming === null ? <Count n={n} tone="inv" label={pl(n, 'card')} /> : null}
+      {naming === null ? <Count n={n} label={pl(n, 'card')} /> : null}
       {ro || naming !== null ? null : b.can_facilitate
         ? <RowMenu id={`rt-colm-${col.id}`} label={`${col.name} column actions`} className="rt-cmb" data-colmenu={col.id} open={menu} onOpenChange={setMenu}>
           <Item data-rename={col.id} onSelect={() => setNaming(col.name)}><Ico n="pencil" />Rename</Item>

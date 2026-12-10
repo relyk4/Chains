@@ -8,11 +8,11 @@ import { useState } from 'react';
 import { K, LS } from '../state/prefs';
 import { archiveRetro, cloneRetro, copyRetroLink, deleteRetro, openRetro, retroList, type Summary } from '../state/retro';
 import { people } from '../state/team';
-import { Count, IconButton, Segmented, CheckRow } from '../ui/controls';
+import { IconButton, Segmented, CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
-import { Empty, RowMenu, Skeleton } from '../ui/parts';
+import { Empty, Meta, RowMenu, SectionHead, Skeleton } from '../ui/parts';
 import { when } from './Retro';
 import { toneOf } from './RetroBoard';
 import { StartDialog } from './RetroStart';
@@ -53,7 +53,7 @@ export function Lobby() {
     <PageHeader icon="note" title="Retrospectives" />
     <div className="content rt-lobby">
       <div className="rt-tools" role="toolbar" aria-label="Boards">
-        <span className="chip" id="rt-nteams">{pl(teams, 'team')}</span><span className="chip" id="rt-nboards">{pl(all.length, 'board')}</span>
+        <Meta as="span" id="rt-nteams">{pl(teams, 'team')}</Meta><Meta as="span" id="rt-nboards">{pl(all.length, 'board')}</Meta>
         <label className="srch rt-q"><Ico n="search" /><input id="rt-q" type="search" placeholder="Filter your boards" aria-label="Filter boards by name or sprint" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></label>
         <span className="grow"></span>
         <Segmented id="rt-view" aria-label="View" attr="data-rtview" choices={VIEWS} value={view} onPick={pickView} />
@@ -63,12 +63,10 @@ export function Lobby() {
       {!list ? <Skeleton label="Loading the boards" /> : <div id="rt-boards" className="rt-secs">
         {all.length ? null : <Empty id="rt-none" icon="users">{needle ? 'No boards match the filter.' : 'No retros yet. Add a board and share the link; anyone who can see it can join.'}</Empty>}
         {secs.map(s => <section key={s.key} className="rt-sec" aria-labelledby={`rt-sh-${s.key}`} data-team={s.key}>
-          <div className="rt-sh">
-            <h3 className="pk-h" id={`rt-sh-${s.key}`}>{s.name}</h3><Count n={s.boards.length} label={pl(s.boards.length, 'board')} />
-            <span className="grow"></span>
+          <SectionHead className="rt-sh" headingId={`rt-sh-${s.key}`} title={s.name} count={s.boards.length} countLabel={pl(s.boards.length, 'board')}>
             <button className="btn quiet sm" data-fold={s.key} aria-expanded={!folded.has(s.key)} aria-controls={`rt-sl-${s.key}`} onClick={() => fold(s.key)}>
               <Ico n={folded.has(s.key) ? 'chev-right' : 'chev-down'} />{folded.has(s.key) ? 'Show boards' : 'Hide boards'}</button>
-          </div>
+          </SectionHead>
           {folded.has(s.key) ? null : <ul className={'rt-ws ' + view} id={`rt-sl-${s.key}`}>
             {needle ? null : <li className="rt-add-w"><button className="rt-addb" id={s.key === (mine ?? 'none') ? 'rt-new' : undefined} data-addboard={s.key}
               aria-label={`Add a board for ${s.name}`} onClick={() => setStart(s.key)}><Ico n="plus" />Add board</button></li>}

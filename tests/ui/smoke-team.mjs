@@ -1060,8 +1060,11 @@ try {
       w.querySelector('[data-join]').click()}
     await live(() => Q.$('#rt-ttl'), 'Sam on the board');
     await live(() => P.$('#rt-here')?.getAttribute('aria-label') === 'Live, 2 here', 'Sam here, on Mo\'s page');
-    Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook'); Q.$('[data-col="actions"] .rt-add button').click();
-    await live(() => Q.$$('[data-col="actions"] .rt-card').length === 1, 'Sam\'s card');
+    Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook');
+    {const f = Q.$('[data-col="actions"] .rt-add'); f.requestSubmit(); f.requestSubmit()}
+    await live(() => Q.$$('[data-col="actions"] .rt-card').length === 1 && !Q.$('[data-add="actions"]').value, 'Sam\'s card');
+    await settle(); await settle();
+    ok(Q.$$('[data-col="actions"] .rt-card').length === 1, 'pressing Enter twice in the card field posts the card once');
     await live(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
     P.$('#rt-reveal').click();
