@@ -2,6 +2,7 @@
 // Kept in this browser per person and team (prefs K.dash), never in a plan; the team's pins (server/dashboard.ts) are
 // the default it starts from and goes back to on Reset.
 import { K, LS } from './prefs';
+import { nid } from '../model/core';
 
 export type Kind = 'velocity' | 'burndown' | 'flow' | 'progress';
 export const KINDS: readonly Kind[] = ['progress', 'burndown', 'flow', 'velocity'];
@@ -22,7 +23,7 @@ export interface Pin { id: string; kind: Kind; plan: string | null; plan_name: s
 const ID = /^[\w-]{1,64}$/;
 const WIDE: Record<Kind, Width> = { velocity: 2, burndown: 2, flow: 2, progress: 1 };
 
-export const newWidget = (kind: Kind, plan: string | null, id = 'w' + crypto.randomUUID().replace(/-/g, '').slice(0, 11)): Widget =>
+export const newWidget = (kind: Kind, plan: string | null, id = 'w' + Date.now().toString(36) + nid()): Widget =>
   ({ id, kind, plan: kind === 'velocity' ? null : plan, w: WIDE[kind], tall: false });
 
 /** The layout the team's pins give: each pin a widget at its kind's usual width. */

@@ -4,6 +4,7 @@
 // browser (state/dashboard.ts). The team's PM or an admin can make their layout the team's default. Behind a sign-in.
 import { arrayMove } from '@dnd-kit/sortable';
 import { useEffect, useState } from 'react';
+import { pl } from '../model/core';
 import { api } from '../state/api';
 import { fromPins, loadLayout, MAX_WIDGETS, saveLayout, type Kind, type Pin, type Widget, type Width } from '../state/dashboard';
 import { useStore } from '../state/hooks';
@@ -73,8 +74,14 @@ export function Dashboard() {
   };
   const share = () => {
     if (!b || !widgets) return;
-    api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins: widgets.map(w => ({ id: w.id, kind: w.kind, plan: w.plan })) })
-      .then(n => { if (store.get().v.tool === 'dashboard') { setB(n); toast('The team\'s default layout now has these widgets.') } }, (e: Error) => toast('Couldn\'t change the team\'s default: ' + e.message));
+    // A widget of a plan that's gone or hidden from this person would make the server refuse the whole list.
+    const ok = widgets.filter(w => w.kind === 'velocity' || planName(w.plan) !== null), skip = widgets.length - ok.length;
+    api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins: ok.map(w => ({ id: w.id, kind: w.kind, plan: w.plan })) })
+      .then(n => {
+        if (store.get().v.tool !== 'dashboard') return;
+        setB(n);
+        toast(skip ? `The team's default layout now has these widgets, less ${pl(skip, 'widget')} whose plan you can't open.` : 'The team\'s default layout now has these widgets.');
+      }, (e: Error) => toast('Couldn\'t change the team\'s default: ' + e.message));
   };
 
   const full = (widgets?.length ?? 0) >= MAX_WIDGETS, off: Partial<Record<Kind, string>> = {};
@@ -131,7 +138,6 @@ function WidgetCard({ w, at, last, move, team, planName, size, settings, remove 
           <p className="fh">Size</p>
           {SIZES.map(([n, l]) => <Check key={n} id={`dw-${w.id}-w${n}`} checked={w.w === n} onSelect={() => size({ w: n })}>{l}</Check>)}
           <Check id={`dw-${w.id}-tall`} checked={w.tall} onSelect={() => size({ tall: !w.tall })}>Tall</Check>
-          <Sep />
           <Sep />
           <Item data-act="earlier" disabled={at === 0} onSelect={() => move(at - 1)}><Ico n="arrow-up" />Move earlier</Item>
           <Item data-act="later" disabled={at === last} onSelect={() => move(at + 1)}><Ico n="arrow-down" />Move later</Item>
