@@ -364,6 +364,9 @@
 .pb{display:flex;align-items:stretch;gap:var(--s1);width:clamp(90px,8vw,140px);height:18px;flex:none}
 .pbs{position:relative;flex:1 1 0;min-width:6px;padding:0;border:0;border-radius:var(--r-1);background:none;cursor:pointer;--c:var(--mute)}
 .pbs::before{content:'';position:absolute;inset:6px 0;border-radius:var(--r-1);background:var(--c);transition:inset var(--dur)}
+/* Hit area: at least --ctl-xs (24px) tall, growing only up and down so it never covers a neighbour; a thin part stays
+   narrow so the bar keeps its proportions. */
+.pbs::after{content:'';position:absolute;inset:min(0px,calc(50% - var(--ctl-xs)/2)) 0}
 @media(hover:hover){.pbs:hover::before{inset:4px 0}}
 .pbs[aria-pressed=true]::before{inset:3px 0;box-shadow:var(--ring-on)}
 .pb:has([aria-pressed=true]) .pbs:not([aria-pressed=true])::before{opacity:.35}
