@@ -1,6 +1,6 @@
 // The filter's people part (#333): My work, owners and teams. In the toolbar's Filter menu and in the Grid's Default
 // view, which share the status filter (decision 101).
-import { ownKey } from '../model/compute';
+import { ownKey, planOwners } from '../model/compute';
 import { labKey, planLabels } from '../model/labels';
 import { stOf } from '../model/statuses';
 import { QueryFilter } from './QueryFilter';
@@ -21,10 +21,9 @@ export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
   const S = useStore(s => s.plan.S), who = useStore(s => s.who), teams = people.use()?.teams;
   // Owners as the filter matches them (ownKey), each shown as first written; saved ones gone from the plan stay, at 0,
   // so they can be unticked.
-  const oc = new Map<string, number>(), nm = new Map<string, string>();
-  C.order.forEach(t => { const k = ownKey(t.owner); oc.set(k, (oc.get(k) || 0) + 1); if (!nm.has(k)) nm.set(k, t.owner.trim()) });
-  for (const o of flt.owners ?? []) if (!nm.has(ownKey(o))) nm.set(ownKey(o), o.trim());
-  const owners = [...nm.values()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  const oc = new Map<string, number>();
+  C.order.forEach(t => { const k = ownKey(t.owner); oc.set(k, (oc.get(k) || 0) + 1) });
+  const owners = planOwners(C, flt.owners);
   const picked = new Set((flt.owners ?? []).map(ownKey)), has = (o: string) => picked.has(ownKey(o));
   const untick = (o: string) => (flt.owners ?? []).filter(x => ownKey(x) !== ownKey(o));
   const mine = typeof flt.mine === 'string' ? flt.mine : '', mineOpts = mine && !owners.some(o => ownKey(o) === ownKey(mine)) ? [...owners, mine] : owners;
