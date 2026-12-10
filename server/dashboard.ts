@@ -7,11 +7,16 @@ import type { Database } from "bun:sqlite";
 import { can, canSee, type Person } from "./access";
 import { isDict, loads, now, type Dict } from "./compat";
 import { needPlan } from "./planaccess";
+import { layoutOf, MAX_WIDGETS } from "../shared/dashboard";
 import { err, type Reply } from "./routes";
 
 export const DASHBOARD_SCHEMA = `
 CREATE TABLE IF NOT EXISTS dashboards(team_id INTEGER PRIMARY KEY, pins TEXT NOT NULL, updated REAL NOT NULL, updated_by INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS person_prefs(person_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated REAL NOT NULL, PRIMARY KEY(person_id, key));
 `;
+
+/** The most a stored preference's JSON may take: twelve widgets with long titles fit several times over. */
+export const MAX_PREF_BYTES = 16384;
 
 export const KINDS = ["velocity", "burndown", "flow", "progress"] as const;
 type Kind = (typeof KINDS)[number];
@@ -63,15 +68,37 @@ function save(con: Database, me: Person, team: { id: number; name: string }, b: 
   return [json(con, me, team), 200];
 }
 
-/** GET / PUT /api/dashboard?team=<id>: the team's dashboard (your own team without one). */
+/** One person's own layout of a team's dashboard (#517): `{widgets}`, null while they use the team's pins. Only ever
+ * their own row; checked by the page's own check (shared/dashboard.ts), so what's stored is what the page keeps. */
+function layout(method: string, con: Database, me: Person, team: number, b: Dict): Reply {
+  const key = `dash:${team}`;
+  if (method === "GET") {
+    const r = con.query("SELECT value FROM person_prefs WHERE person_id=? AND key=?").get(me.id, key) as { value: string } | null;
+    return [{ team_id: team, widgets: r ? layoutOf(loads(r.value)) : null }, 200];
+  }
+  if (method !== "PUT") return err(404, "Unknown endpoint");
+  if (b.widgets === null) {
+    con.query("DELETE FROM person_prefs WHERE person_id=? AND key=?").run(me.id, key);
+    return [{ team_id: team, widgets: null }, 200];
+  }
+  const w = Array.isArray(b.widgets) && b.widgets.length <= MAX_WIDGETS ? layoutOf(b.widgets) : null, value = JSON.stringify(w);
+  if (!w) return err(400, `widgets must be null or a list of at most ${MAX_WIDGETS} widgets with different ids`);
+  if (new TextEncoder().encode(value).length > MAX_PREF_BYTES) return err(413, "That layout is too large");
+  con.query("INSERT INTO person_prefs(person_id, key, value, updated) VALUES(?,?,?,?) ON CONFLICT(person_id, key) DO UPDATE SET value=excluded.value, updated=excluded.updated")
+    .run(me.id, key, value, now());
+  return [{ team_id: team, widgets: w }, 200];
+}
+
+/** GET / PUT /api/dashboard?team=<id>: the team's dashboard (your own team without one). /api/dashboard/layout: your own layout of it. */
 export function routeDashboard(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
   if (p[0] !== "dashboard") return null;
   if (!me) return err(404, "Dashboards need a sign-in proxy (--trust-user-header)");
-  if (p.length !== 1) return err(404, "Unknown endpoint");
+  if (p.length > 2 || (p.length === 2 && p[1] !== "layout")) return err(404, "Unknown endpoint");
   const tid = q.has("team") ? Number(q.get("team")) : me.team_id;
   if (tid === null || !Number.isInteger(tid)) return err(400, "Pick a team");
   const t = con.query("SELECT id, name FROM teams WHERE id=?").get(tid) as { id: number; name: string } | null;
   if (!t || !canSee(me, { team_id: t.id })) return err(404, "Team not found");
+  if (p.length === 2) return layout(method, con, me, t.id, b);
   if (method === "GET") return [json(con, me, t), 200];
   if (method === "PUT") return save(con, me, t, b);
   return err(404, "Unknown endpoint");

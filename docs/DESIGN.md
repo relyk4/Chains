@@ -72,7 +72,7 @@ them.
 | Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
 | PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
-| Velocity | `--vel-w` the chart's most width, `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
+| Velocity | `--sheet-w` the most width of a tool page's tables and charts (Capacity, Velocity, Burndown, Metrics), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
@@ -760,7 +760,7 @@ available (3 days OOO)" with Accept, Edit and Keep anyway; a kept one
 gives planned, available and the flagged count in `--late`. A PM's Calendar
 button carries a `Count` badge (`tone="late"`) with the count, and the OOO tab shows the
 change to capacity in a `.cal-note` line with a `--late` icon. Velocity
-(`.vel`) sits under the table, at most `--vel-w` wide: a plain SVG bar chart,
+(`.vel`) sits under the table, at most `--sheet-w` wide, as the tables above it: a plain SVG bar chart,
 three bars a sprint in `--vel-planned`, `--vel-avail` and `--vel-done` (step 9,
 Grass 10 in light, so each bar is 3:1 on the page), grid
 lines in `--line` and labels in `--mute` at `--t-xs`, a key below, and a Chart/Table

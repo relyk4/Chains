@@ -6,8 +6,7 @@
 import { kl } from '../state/platform';
 import { KEY, setSingleKeys, singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { sample } from '../model/core';
-import { withRoadmap } from '../model/roadmap';
+import { appSample } from '../model/appSample';
 import { today } from '../../../shared/dates';
 import { db, download } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -81,7 +80,7 @@ function PlansPrefs() {
     <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
       <button className="btn sm" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button></SetRow>
     <SetRow label="Sample plan" help="A plan that shows every feature, to try things out.">
-      <button className="btn sm" id="ap-sample" onClick={async () => { if (leaveSettings()) await newPlan(withRoadmap(sample()), 'Sample plan') }}><Ico n="plus" />New sample plan</button></SetRow>
+      <button className="btn sm" id="ap-sample" onClick={async () => { if (leaveSettings()) await newPlan(appSample(), 'Sample plan') }}><Ico n="plus" />New sample plan</button></SetRow>
   </>;
 }
 

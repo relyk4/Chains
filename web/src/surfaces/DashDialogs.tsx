@@ -6,6 +6,7 @@ import { CheckRow, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { FieldGroup } from '../ui/parts';
 import { KIND, titleOf } from './DashWidgets';
 
 const WIDTHS = [{ v: '1', label: 'Narrow' }, { v: '2', label: 'Wide' }, { v: '3', label: 'Full' }] as const;
@@ -52,13 +53,13 @@ export function WidgetSettings({ w, onSave, onClose }: { w: Widget; onSave: (w: 
       <label className="field">Title<input id="db-title" value={d.title ?? ''} placeholder={KIND[w.kind].name} maxLength={80} onChange={e => set({ title: e.target.value })} /></label>
       {w.kind !== 'velocity' ? <label className="field">Plan<Select id="db-set-plan" value={d.plan ?? ''} onChange={v => set({ plan: v })}
         options={plans.some(x => x.v === d.plan) ? plans : [{ v: d.plan ?? '', l: 'Pick a plan' }, ...plans]} /></label> : null}
-      {w.kind === 'flow' ? <div className="field"><span id="db-weeks-l">Time window</span>
+      {w.kind === 'flow' ? <FieldGroup label="Time window" labelId="db-weeks-l">
         <Segmented aria-labelledby="db-weeks-l" attr="data-weeks" value={String(d.weeks ?? 4)} onPick={v => set({ weeks: +v })}
-          choices={WEEKS.map(n => ({ v: String(n), label: `${n} weeks` }))} /></div> : null}
-      {w.kind === 'burndown' ? <div className="field"><span id="db-unit-l">Count</span>
-        <Segmented aria-labelledby="db-unit-l" attr="data-unit" value={d.unit ?? 'sp'} onPick={v => set({ unit: v })} choices={UNITS} /></div> : null}
-      <div className="field"><span id="db-w-l">Width</span>
-        <Segmented aria-labelledby="db-w-l" attr="data-w" value={String(d.w) as '1'} onPick={v => set({ w: +v as Width })} choices={WIDTHS} /></div>
+          choices={WEEKS.map(n => ({ v: String(n), label: `${n} weeks` }))} /></FieldGroup> : null}
+      {w.kind === 'burndown' ? <FieldGroup label="Count" labelId="db-unit-l">
+        <Segmented aria-labelledby="db-unit-l" attr="data-unit" value={d.unit ?? 'sp'} onPick={v => set({ unit: v })} choices={UNITS} /></FieldGroup> : null}
+      <FieldGroup label="Width" labelId="db-w-l">
+        <Segmented aria-labelledby="db-w-l" attr="data-w" value={String(d.w) as '1'} onPick={v => set({ w: +v as Width })} choices={WIDTHS} /></FieldGroup>
       <CheckRow cls="ckf" id="db-tall" checked={d.tall} onChange={v => set({ tall: v })} inner={<span>Tall: twice the height</span>} />
       <div className="btns">
         <span className="grow"></span>

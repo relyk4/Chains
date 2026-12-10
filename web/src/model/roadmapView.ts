@@ -40,6 +40,9 @@ export function itemRag(C: Computed, n: Item): Rag {
   return r;
 }
 
+/** The whole plan's RAG by the same rule: the worst of its tasks, milestones and externals. A new Status report's default. */
+export const planRag = (C: Computed): Rag => worst([...C.order, ...C.mss, ...C.exts].map(n => itemRag(C, n)));
+
 const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' · ');
 const decSub = (open: boolean, from?: string) => join(open ? 'Decision open' : 'Decided', from ? 'from ' + from : '');
 

@@ -20,7 +20,7 @@ export const KIND: Record<Kind, { name: string; icon: string; about: string }> =
   progress: { name: 'Progress', icon: 'list-checks', about: 'A plan\'s tasks by status, with what is done, blocked and late.' },
   burndown: { name: 'Sprint burndown', icon: 'chart', about: 'Work left in the team\'s current sprint for one plan, day by day.' },
   flow: { name: 'Cumulative flow', icon: 'gantt', about: 'How a plan\'s tasks moved through each status over the last weeks.' },
-  velocity: { name: 'Velocity', icon: 'scale', about: 'Story points the team planned and finished, sprint by sprint.' },
+  velocity: { name: 'Velocity', icon: 'bar-chart', about: 'Story points the team planned and finished, sprint by sprint.' },
 };
 /** Kinds that read the team's sprints, so need the Calendar module. */
 export const SPRINTY: readonly Kind[] = ['velocity', 'burndown'];
@@ -69,19 +69,19 @@ function PlanChart({ w, team, name }: { w: Widget; team: number; name: string })
   if (g?.err || (g && !g.S)) return <ErrorRetry onRetry={() => { setGot(null); setN(x => x + 1) }}>{`Couldn't load ${name}${g.err ? ': ' + g.err : '.'}`}</ErrorRetry>;
   if (!g?.S) return <Skeleton size="fill" label={`Loading ${name}`} />;
   if (w.kind === 'flow') return <PinnedFlow of={{ id: pid, rev: g.rev }} items={g.S.items} weeks={w.weeks ?? 4} />;
-  if (w.kind === 'burndown') return <Burn id={pid} rev={g.rev} items={g.S.items} team={team} unit={w.unit ?? 'sp'} />;
+  if (w.kind === 'burndown') return <Burn id={pid} name={name} rev={g.rev} items={g.S.items} team={team} unit={w.unit ?? 'sp'} />;
   return <Progress S={g.S} />;
 }
 
 /** The team's sprint running today (else its last started one), burned down in this plan. */
-function Burn({ id, rev, items, team, unit }: { id: string; rev: number; items: Item[]; team: number; unit: 'sp' | 'count' }) {
+function Burn({ id, name, rev, items, team, unit }: { id: string; name: string; rev: number; items: Item[]; team: number; unit: 'sp' | 'count' }) {
   const sp = useSprints(team), l = sp.l, day = todayOf();
   const s = l ? l.sprints.find(x => x.start <= day && day <= x.end) ?? l.sprints.filter(x => x.start <= day).at(-1) ?? null : null;
   const ref = useMemo(() => ({ id, rev, items }), [id, rev, items]);
   const b = useBurn(s, day, unit, ref);
   if (sp.err) return <ErrorRetry onRetry={sp.retry}>{`Couldn't load the team's sprints: ${sp.err}`}</ErrorRetry>;
   if (l && !s) return <Empty icon="calendar">The team has no sprint that has started yet. Plan one in the Calendar.</Empty>;
-  return b ? <BurnView b={b} mode="down" /> : b === null ? <Empty icon="calendar">The burndown starts on the sprint's first day.</Empty> : <Skeleton size="fill" label="Loading the sprint" />;
+  return b ? <BurnView b={b} mode="down" plan={name} /> : b === null ? <Empty icon="calendar">The burndown starts on the sprint's first day.</Empty> : <Skeleton size="fill" label="Loading the sprint" />;
 }
 
 /** The plan's tasks by status, as the plan summary's bar, with what's done, blocked and late. */
