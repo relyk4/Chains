@@ -82,7 +82,7 @@ try {
 
   // switching people and the People & teams page (#102)
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
-  ok($('#inbox-btn'), 'signed in, the sidebar has the inbox (#384)');
+  ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
   await A.pick($('#demo-as'), SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
   await A.pick($('#demo-as'), MO);
@@ -142,7 +142,8 @@ try {
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
-  ok(cal.getAttribute('aria-label') === `Calendar, ${outN} out today`, 'its label says how many are out today: ' + cal.getAttribute('aria-label'));
+  const calName = cal.textContent.replace(/\s+/g, ' ').trim();
+  ok(calName.startsWith(`Calendar, ${outN ? outN : 'no one'} out today`), 'its name says how many are out today: ' + calName);
   {const cw = cal.ownerDocument.defaultView; cw.dispatchEvent(new cw.KeyboardEvent('keydown', {key: 'Tab'}))} cal.focus(); await settle();
   ok($('.tip')?.textContent.startsWith(`${outN} out today`), `its tooltip says "${outN} out today"`);
   ok($('.tip #cal-tip-out')?.textContent.length > 0, "and lists who's out in the next two weeks: " + $('.tip #cal-tip-out')?.textContent);
