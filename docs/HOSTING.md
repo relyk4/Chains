@@ -523,6 +523,24 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   - *A CI job posting to Chains* is possible but not recommended yet: Chains'
     API saves a whole plan at once (with `base_rev`), so a job would overwrite
     edits made at the same time.
+- **GitLab webhook** (#541, optional): checking on a schedule stays the
+  default. To have plans follow GitLab sooner, type a secret token under
+  *Webhook* in the GitLab card and Save, then in GitLab open the project's
+  *Settings* > *Webhooks*, paste the card's *Webhook URL*
+  (`https://<your server>/api/integrations/gitlab/hook`) and the same secret
+  token, and tick *Issues*, *Merge request* and *Milestone* events (group
+  webhooks, on GitLab Premium, work too). GitLab must reach this server over
+  the network: sites split across enclaves often can't allow that, and then the
+  schedule is the only way. On a self-managed GitLab an administrator must also
+  tick *Allow requests to the local network from webhooks and integrations*
+  (*Admin* > *Settings* > *Network* > *Outbound requests*) when Chains sits on
+  the local network. A call only says "something changed in acme/shop": the
+  server then pulls each plan following that project once, a couple of seconds
+  after the last call in a burst, through the same allow-list and token as any
+  pull. Nothing in the call is stored or followed. Without a token, or without
+  `--integrations`, the address answers 404; behind `--allowed-hosts` the host
+  GitLab calls must be on the list. GitLab 19's signed webhooks (a signing
+  token, `whsec_…`) work with the same field.
 - For GitHub and GitLab the allow-list holds `owner/repo` (or `group/project`)
   entries, or an owner or group on its own to allow everything under it
   (`acme` allows `acme/shop` and `acme/tools/cli`, not `acme-labs/x`). Paths

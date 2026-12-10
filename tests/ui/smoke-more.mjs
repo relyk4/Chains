@@ -583,6 +583,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(gp('cloud').hidden && gp('server').querySelector('[data-ik=base_url]').placeholder === 'https://github.example.mil/api/v3' && gp('server').querySelector('[data-ik=ca_file]') && [...gh().querySelectorAll('[data-idep]')].map(b => b.textContent).join('|') === 'GitHub.com|Enterprise Server', 'the Enterprise Server tab swaps in its own address and the certificate options');
       gh().querySelector('[data-ion]').click(); await settle();
       ok(!gh().querySelector('[data-ik]'), 'switching GitHub off folds it again')}
+    {const gl = () => $('#ap-intb [data-int=gitlab]'); gl().querySelector('[data-ion]').click(); await settle();
+      ok(gl().querySelector('[data-ihook-url]').value.endsWith('/api/integrations/gitlab/hook') && gl().querySelector('[data-ik=hook_token]') && /schedule above stays the default/.test(gl().textContent) && !$('#ap-intb [data-int=github] [data-ihook-url]'), 'the GitLab card shows its webhook address, a token field and that polling stays the default');
+      gl().querySelector('[data-ion]').click(); await settle()}
     $('#ap-x').click(); await settle();
     ok($('#apd') && /Not saved/.test(card().textContent) && d.activeElement === card().querySelector('[data-ia=save]'), 'Back with unsaved card edits keeps Settings open, says so and moves to Save');
     $('#ap-x').click(); await settle();
