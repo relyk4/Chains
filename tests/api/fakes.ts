@@ -270,7 +270,7 @@ export class Base {
 
   async setupJira(kw: Json = {}): Promise<Json> {
     // Data Center by default: the fake speaks plain http, which only an on-premises deployment may use.
-    const body = { enabled: true, deployment: "server", base_url: this.fake.url, token: TOKEN, start_field: "customfield_10015", sprint_field: "customfield_10020",
+    const body = { enabled: true, deployment: "server", base_url: this.fake.url, token: TOKEN, start_field: "customfield_10015", sprint_field: "customfield_10020", sp_field: "customfield_10016",
       allow: "PLAT, INI", allow_http: true, ...kw };
     const [code, j] = await this.call("PUT", "/api/integrations/jira", body);
     expect([code, j]).toEqual([200, j]);
