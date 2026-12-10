@@ -3,6 +3,7 @@
 // handlers.js, actions.js (moveRow, gateRow, relGateRow, underRow) and the outside click in wiring.js.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { usePlan, useStore } from '../state/hooks';
+import { hsReveal } from '../state/hscroll';
 import { setView, store, type ViewState } from '../state/store';
 import { ItemEditor } from './ItemEditor';
 import { ReleaseEditor } from './ReleaseEditor';
@@ -21,6 +22,13 @@ export function closeEditor() {
   const a = document.activeElement as HTMLElement | null, dr = document.getElementById('dr');
   if (a && dr && a !== dr && dr.contains(a)) { a.blur(); backNext = true }
   setView({ sel: null, selRel: null, calOpen: false });
+}
+/** Escape with an item's editor open: closes the drawer but keeps the item selected, and focus goes back to its row. */
+export function shutEditor() {
+  const v = store.get().v, a = document.activeElement as HTMLElement | null, dr = document.getElementById('dr');
+  if (a && dr && a !== dr && dr.contains(a)) a.blur();
+  setView({ drShut: v.sel });
+  edBack(v, v.sel, null, false);
 }
 /** Focus goes back to where the editor was opened from (editor.js edBack). */
 export function edBack(v: ViewState, id: string | null, rid: string | null, cal: boolean) {
@@ -53,9 +61,9 @@ function useOutsideClose() {
 
 // ------------------------------------------------------------------ the drawer
 export function Editor({ openSettings }: { openSettings: () => void }) {
-  const { S, C } = usePlan(), sel = useStore(s => s.v.sel), qe = useStore(s => s.v.qe), selRel = useStore(s => s.v.selRel), calOpen = useStore(s => s.v.calOpen);
+  const { S, C } = usePlan(), sel = useStore(s => s.v.sel), qe = useStore(s => s.v.qe), shut = useStore(s => s.v.drShut), selRel = useStore(s => s.v.selRel), calOpen = useStore(s => s.v.calOpen);
   // An item in quick edit (v.qe) shows in its popover, not here.
-  const it = sel && qe !== sel ? C.map[sel] : undefined, rx = selRel ? C.rel.find(x => x.r.id === selRel) : undefined, open = !!(it || rx || calOpen);
+  const it = sel && qe !== sel && shut !== sel ? C.map[sel] : undefined, rx = selRel ? C.rel.find(x => x.r.id === selRel) : undefined, open = !!(it || rx || calOpen);
   useOutsideClose();
   // Focus return: when the editor closes with focus inside it, focus goes back to where it was opened from.
   const was = useRef<[string | null, string | null, boolean]>([null, null, false]), ref = useRef<HTMLElement>(null), gone = useRef(false);
@@ -64,6 +72,8 @@ export function Editor({ openSettings }: { openSettings: () => void }) {
     gone.current = false;
     if (!open) backNext = false;
     if (!open && (id || rid || cal) && inside) edBack(store.get().v, id, rid, cal);
+    // The map ends at the drawer's edge on wide screens (map.css): bring the item's bar out from under it.
+    if (it && it.id !== id && store.get().v.view === 'map') for (const b of document.querySelectorAll(`#grid .b[data-id="${it.id}"]`)) hsReveal('map', b);
     was.current = [it ? it.id : null, rx ? rx.r.id : null, calOpen && !it && !rx];
   });
   let body: ReactNode = null;

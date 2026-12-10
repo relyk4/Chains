@@ -321,7 +321,7 @@ function linkDraw(kx: K) {
     if (!h || !C.map[h.id]) { toast(`To link ${a}, drop the arrow on a task, milestone or external item.`); return }
     const bb = C.lbl[h.id];
     if (h.why) { toast(`Can't link ${a} to ${bb}: ${h.why.msg}.`); return }
-    edLk.add(h.id + '>' + l.id); mutate((_, C) => { C.map[h.id]!.deps.push(link(l.id, h.type)) }); setView({ sel: h.id, selRel: null, calOpen: false });
+    edLk.add(h.id + '>' + l.id); mutate((_, C) => { C.map[h.id]!.deps.push(link(l.id, h.type)) }); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
     requestAnimationFrame(() => { const c = document.getElementById('dep-' + l.id); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); document.getElementById('lt-' + l.id)?.focus({ preventScroll: true }) } });
     toast(`${bb} now depends on ${a}: ${h.type}, ${TYPES[h.type]!.toLowerCase()}. Change the type or lag in the editor.`);
   }
