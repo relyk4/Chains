@@ -2,25 +2,25 @@
 /* Button: .btn, plus .pri (the one main action), .quiet (toolbar and app bar), .danger (delete), .icon (square, a glyph),
    .sm (compact). aria-pressed=true shows a toggle as on; data-armed is the "click again to confirm" state (arm()). */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--ctl);padding:0 var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-medium);line-height:1.2;white-space:nowrap;cursor:pointer;text-decoration:none}
-.btn:hover{background:var(--chrome)}
-.btn:disabled{opacity:.4;cursor:default;background:var(--bg)}
+@media(hover:hover){.btn:hover{background:var(--chrome)}}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:var(--bg)}
 .btn.pri{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
-.btn.pri:hover{background:var(--solid-hover)}
+@media(hover:hover){.btn.pri:hover{background:var(--solid-hover)}}
 .btn.quiet{border-color:transparent;background:none;padding:0 var(--s3)}
-.btn.quiet:hover{background:var(--hover)}
+@media(hover:hover){.btn.quiet:hover{background:var(--hover)}}
 .btn.quiet:disabled{background:none}
 .btn[aria-pressed=true]{background:var(--pick);color:var(--accent);border-color:var(--pick-line)}
 .btn.danger{color:var(--red)}
-.btn.danger:hover{background:var(--red-soft);border-color:var(--red)}
-.btn[data-armed],.btn[data-armed]:hover{background:var(--red);border-color:var(--red);color:var(--onfill)}
+@media(hover:hover){.btn.danger:hover{background:var(--red-soft);border-color:var(--red)}}
+.btn[data-armed]{background:var(--red);border-color:var(--red);color:var(--onfill)}@media(hover:hover){.btn[data-armed]:hover{background:var(--red);border-color:var(--red);color:var(--onfill)}}
 .btn.icon{width:var(--ctl);padding:0;border-color:transparent;background:none;color:var(--mute);font-size:var(--t-md);font-weight:var(--w-regular);line-height:1}
-.btn.icon:hover{background:var(--hover);color:var(--ink)}
-.btn.icon.danger:hover{background:var(--red-soft);color:var(--red)}
+@media(hover:hover){.btn.icon:hover{background:var(--hover);color:var(--ink)}}
+@media(hover:hover){.btn.icon.danger:hover{background:var(--red-soft);color:var(--red)}}
 .btn.sm{min-height:var(--ctl-sm);padding:0 var(--s3);font-size:var(--t-sm)}
 .btn.icon.sm{width:var(--ctl-sm);font-size:var(--t-xl)}
 /* Link button: a button that reads as text (names in lists, "plan settings" in a sentence). .inl sits inside a sentence. */
 .lnk{flex:1;text-align:left;border:0;background:none;padding:var(--s3) var(--s2);color:inherit;cursor:pointer;font-size:var(--t-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lnk:hover{text-decoration:underline}
+@media(hover:hover){.lnk:hover{text-decoration:underline}}
 .lnk:is(.inl,.rlp){display:inline;flex:none;padding:0;font-size:inherit;text-decoration:underline;white-space:normal}
 .lnk.rlp[aria-expanded=true]{font-weight:var(--w-bold)}
 /* .bare: words inside a line of text (a table head, a lane band), with no padding or size of their own; .accent: in the
@@ -34,9 +34,14 @@
    has aria-pressed=true (or aria-selected=true for tabs). */
 .seg{display:inline-flex;align-items:center;gap:var(--s1);padding:var(--s1);background:var(--bg);border:1px solid var(--hair);border-radius:var(--r-3)}
 .seg>button{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-width:max-content;min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium);white-space:nowrap;cursor:pointer}
-.seg>button:hover{color:var(--ink);background:var(--hover)}
+@media(hover:hover){.seg>button:hover{color:var(--ink);background:var(--hover)}}
 .seg>button:is([aria-pressed=true],[aria-selected=true]){background:var(--pick);color:var(--accent);box-shadow:inset 0 0 0 1px var(--pick-line)}
-.seg>button:disabled{opacity:.4;cursor:default;background:none}
+.seg>button:disabled{opacity:.4;cursor:not-allowed;background:none}
+/* Interaction states (#481): colour changes ease over --dur-hover (none with reduced motion), and a press lays --press
+   over whatever ground the control has, so default, quiet, primary, danger, icon, segment, menu and rail rows all
+   answer a click the same way. */
+:is(.btn,.seg>button,.rli,.rail-me,.save,.numf-b,.datef-b){transition:background-color var(--dur-hover),border-color var(--dur-hover),color var(--dur-hover)}
+:is(.btn,.seg>button,.menu [role^=menuitem],.sel-m [role=option],.rli,.rail-me,.save,.numf-b,.datef-b,:is(.more,.impp)>summary):not(:disabled,[aria-disabled=true],[data-disabled]):active{background-image:linear-gradient(var(--press),var(--press))}
 
 /* Menu: a popover list under its button, opened, closed and placed by Radix (Menu and Pop in ui/menus.tsx). One family with the
    fields: items are --ctl-sm rows at the fields' radius and inset, hover is the --hover tint, keyboard focus the same
@@ -60,8 +65,8 @@
 .menu [role^=menuitem]:has(>:is(.ico,.cm-mk):first-child:not(.cm-on)) .msub{padding-left:calc(var(--ico-md) + var(--s3))}
 .menu .cm-mk{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--ico-md);height:var(--ico-md)}
 .menu .cm-mk>*{margin:0;--z:.85}
-.menu [role^=menuitem]:is(:hover,:focus-visible){background:var(--hover)}
-.menu [role^=menuitem]:is(:hover,:focus-visible,[data-highlighted],[data-state=open])>.ico:first-child{color:inherit}
+.menu [role^=menuitem]:focus-visible{background:var(--hover)}@media(hover:hover){.menu [role^=menuitem]:hover{background:var(--hover)}}
+.menu [role^=menuitem]:is(:focus-visible,[data-highlighted],[data-state=open])>.ico:first-child{color:inherit}@media(hover:hover){.menu [role^=menuitem]:hover>.ico:first-child{color:inherit}}
 .menu [role^=menuitem]:focus-visible{outline-offset:-2px}
 .menu [role^=menuitem]:is(:disabled,[aria-disabled=true]){color:var(--mute);cursor:default;background:none}
 .menu .msub{flex-basis:100%;font-size:var(--t-xs);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -100,7 +105,7 @@
 .sep::after{content:'';position:absolute}
 .sep-v::after{top:0;bottom:0;left:4px;width:4px}
 .sep:focus{outline:none}
-.sep:is(:hover,:focus-visible)::after,.grid:has(.lbw:hover) .lbw::after,html.drdrag .drh::after,html.lbdrag .lbw::after,html.stdrag .stw::after,html.tzdrag .tlrz::after,html.gndrag .gnw::after{background:var(--accent)}
+.sep:focus-visible::after,html.drdrag .drh::after,html.lbdrag .lbw::after,html.stdrag .stw::after,html.tzdrag .tlrz::after,html.gndrag .gnw::after{background:var(--accent)}@media(hover:hover){.sep:hover::after,.grid:has(.lbw:hover) .lbw::after{background:var(--accent)}}
 html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* Under 629px (440 / 70%) there's no room to widen a panel, so no edge. */
 @media(max-width:629px){.panel.open+.drh{display:none}}
@@ -190,12 +195,12 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 :where(.panel,.gt) :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range]),.sel,.numf){--fh:var(--ctl-sm)}
 :where(textarea),.lt-view{min-height:var(--ta-h);padding:var(--s2) var(--s3);line-height:1.45;resize:vertical}
 :where(input,textarea)::placeholder{color:var(--mute);opacity:1}
-:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):hover{border-color:var(--mute)}
+@media(hover:hover){:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):hover{border-color:var(--mute)}}
 :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
 :where(input,.sel,textarea):disabled{border-color:var(--hair);background:var(--pane);color:var(--mute);cursor:not-allowed}
 /* A fixed value (GitHub.com's API address): plain text on the pane, no field border, so it doesn't read as editable. */
 :where(input,textarea)[readonly]{border-color:transparent;background:var(--pane);color:var(--mute);cursor:default}
-:where(input,textarea)[readonly]:hover{border-color:transparent}
+@media(hover:hover){:where(input,textarea)[readonly]:hover{border-color:transparent}}
 :where(input,.sel,textarea):is(:user-invalid,[aria-invalid=true]){border-color:var(--red)}
 :where(input,.sel,textarea):is(:user-invalid,[aria-invalid=true]):focus{outline-color:var(--red)}
 /* Links in text (#353, LinkTextArea): the field's wrapper, the caret anchor, the view of text with links (drawn as the
@@ -204,9 +209,9 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 :is(.field,.drow label)>.lt{margin-top:var(--s2)}
 .lt-at{position:absolute;width:0;height:0;pointer-events:none}
 .lt-view{display:block;border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);resize:none;white-space:pre-wrap;overflow-wrap:break-word;cursor:text}
-.lt-view:hover{border-color:var(--mute)}
+@media(hover:hover){.lt-view:hover{border-color:var(--mute)}}
 .lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
-button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
+@media(hover:hover){button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}}
 .lt-chip.gone{border-style:dashed;color:var(--mute);cursor:default}
 .lt-pop{min-width:var(--lt-pop-min);max-width:min(var(--lt-pop-w),calc(100vw - var(--s4)*2));padding:var(--s1) 0}
 .lt-o{display:flex;align-items:baseline;gap:var(--s3);padding:var(--s2) var(--s3);cursor:pointer;font-size:var(--t-sm)}
@@ -223,6 +228,7 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .sel-m [role=option]::before{content:'';flex:none;width:var(--ico-md);height:var(--ico-md);background:var(--accent);-webkit-mask:var(--chk) center/contain no-repeat;mask:var(--chk) center/contain no-repeat;visibility:hidden}
 .sel-m [role=option][data-state=checked]::before{visibility:visible}
 .sel-m [role=option][data-highlighted]{background:var(--hover)}
+.sel-m [role=option]:focus-visible{outline:var(--focus);outline-offset:-2px}
 .sel-m [role=option][data-disabled]{color:var(--mute);cursor:default}
 @media(pointer:coarse){.sel-m [role=option]{min-height:var(--ctl)}}
 :where(.numf){--fh:var(--ctl)}
@@ -230,14 +236,14 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .numf>input{flex:1;min-width:0;font-variant-numeric:tabular-nums}
 .numf-b{flex:none;display:grid;place-items:center;width:var(--fh);height:var(--fh);padding:0;border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--mute);cursor:pointer;transition:border-color var(--dur)}
 .numf-b.dn{order:-1}
-.numf-b:hover:not(:disabled){border-color:var(--mute);color:var(--ink)}
+@media(hover:hover){.numf-b:hover:not(:disabled){border-color:var(--mute);color:var(--ink)}}
 .numf-b:disabled{border-color:var(--hair);color:var(--hair);cursor:not-allowed}
 @media(pointer:coarse){.numf,.numf>input{--fh:var(--ctl)}}
 .datef{--db:var(--ctl-xs);display:flex;align-items:center;position:relative}
 .datef>input{flex:1;min-width:0;padding-right:calc(var(--s2) + 2*var(--db))}
 .datef-b{position:absolute;right:var(--s1);display:grid;place-items:center;width:var(--db);height:var(--db);padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:pointer}
 .datef-b:not(:last-child){right:calc(var(--s1) + var(--db))}
-.datef-b:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+@media(hover:hover){.datef-b:hover:not(:disabled){background:var(--hover);color:var(--ink)}}
 .datef-b:disabled{cursor:not-allowed}
 .dcal{min-width:0;width:max-content;padding:var(--s3)}
 .dcal-hd{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s2)}
@@ -245,7 +251,7 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 .dcal table{border-collapse:collapse}
 .dcal th{width:var(--ctl-sm);padding:0 0 var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);text-align:center}
 .dcal td{width:var(--ctl-sm);height:var(--ctl-sm);padding:0;border-radius:var(--r-2);text-align:center;font-size:var(--t-sm);font-variant-numeric:tabular-nums;cursor:pointer}
-.dcal td:hover{background:var(--hover)}
+@media(hover:hover){.dcal td:hover{background:var(--hover)}}
 .dcal td:focus-visible{outline:var(--focus);outline-offset:-2px}
 .dcal td.out{color:var(--mute)}
 .dcal td.tdy{box-shadow:inset 0 0 0 1px var(--accent-line);color:var(--accent);font-weight:var(--w-bold)}
@@ -260,7 +266,7 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 :where(input[type=radio]){border-radius:var(--r-full)}
 :where(.ck)::before{content:'';width:12px;height:12px;background:var(--on-solid);-webkit-mask:var(--chk) center/contain no-repeat;mask:var(--chk) center/contain no-repeat;transform:scale(0);transition:transform var(--dur)}
 :where(input[type=radio])::before{content:'';width:6px;height:6px;border-radius:var(--r-full);background:var(--on-solid);transform:scale(0);transition:transform var(--dur)}
-:where(.ck,input[type=radio]):hover{border-color:var(--mute)}
+@media(hover:hover){:where(.ck,input[type=radio]):hover{border-color:var(--mute)}}
 :where(.ck[data-state=checked],input[type=radio]:checked){border-color:var(--solid);background:var(--solid)}
 :where(.ck[data-state=checked],input[type=radio]:checked)::before{transform:none}
 :where(.ck[data-state=indeterminate]){border-color:var(--solid);background:var(--solid)}
@@ -269,7 +275,7 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
 /* File input: its button is a .btn; the file name beside it is muted. */
 :where(input[type=file]){max-width:100%;color:var(--mute);font-size:var(--t-sm)}
 :where(input[type=file])::file-selector-button{min-height:var(--ctl);margin-right:var(--s3);padding:0 var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--t-md);font-weight:var(--w-medium);cursor:pointer}
-:where(input[type=file])::file-selector-button:hover{background:var(--chrome)}
+@media(hover:hover){:where(input[type=file])::file-selector-button:hover{background:var(--chrome)}}
 .field{display:block;margin-top:var(--s4);color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-medium)}
 :is(.field,.drow label)>:is(input,.sel,.numf,.datef,textarea){margin-top:var(--s2)}
 .field #f-name{min-height:40px;font-size:var(--t-lg);font-weight:var(--w-bold)}
@@ -298,7 +304,7 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
    summary leads with the sprite's chev-right (icn('chev-right','cv')), turned down while open; never the browser's ▶. */
 :is(.more,.impp)>summary{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);margin:0 calc(-1*var(--s2));padding:0 var(--s2);border-radius:var(--r-2);list-style:none;cursor:pointer}
 :is(.more,.impp)>summary::-webkit-details-marker{display:none}
-:is(.more,.impp)>summary:hover{background:var(--hover)}
+@media(hover:hover){:is(.more,.impp)>summary:hover{background:var(--hover)}}
 :is(.more,.impp)>summary>.cv{flex:none;font-size:var(--ico-sm);color:var(--mute);transition:transform var(--dur)}
 :is(.more,.impp)[open]>summary>.cv{transform:rotate(90deg)}
 .impp textarea{height:var(--imp-paste-h)}
@@ -355,7 +361,7 @@ button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}
    where each option lands or why it can't, in full. */
 .menu .cm-seg{display:flex;margin:var(--s1) var(--s2)}
 .menu .cm-seg>[role^=menuitem]{flex:1;justify-content:center;min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.menu .cm-seg>[role^=menuitem]:is(:hover,[data-highlighted]){color:var(--ink)}
+.menu .cm-seg>[role^=menuitem][data-highlighted]{color:var(--ink)}@media(hover:hover){.menu .cm-seg>[role^=menuitem]:hover{color:var(--ink)}}
 .menu .cm-seg>[aria-checked=true]{background:var(--pick);color:var(--accent);box-shadow:inset 0 0 0 1px var(--pick-line)}
 .menu .msub.cm-at{white-space:normal}
 /* Per-plan access (#375): an editor's fields as one fieldset, off for a viewer; the app bar's View only badge; Access… */

@@ -10,8 +10,10 @@
     Violet and Plum, none of them blue, so a line never reads as an in-progress task (#76). Text-strength colours
     are step 11, which Radix tunes to 4.5:1 on its grounds. Late is Brown 11 in light (Amber and Orange 11 miss 4.5:1
     on --chrome and --pane)
-    and Orange 11 in dark (dark Amber 11 is yellow and would read as ready). --edge: a field's border, step 9 since
-    step 8 is under 3:1 against the ground. --solid/--on-solid:
+    and Orange 11 in dark (dark Amber 11 is yellow and would read as ready). --edge: a field's border, step 10 since
+    step 9 is under 3:1 on the pane and raised grounds (#481).
+    --ok and --doing in light lean a sixth toward step 12 so their text keeps 4.5:1 on --pane.
+    --solid/--on-solid:
     the primary button, the selected tab and a ticked box, Indigo 9 with white text in both themes. --onfill: text on
     the step-11 fills (red, late, the accent as a fill), pale in dark mode so they take dark text. --onyel: ink on
     safety yellow, the same in both themes. --raised/--raised2: the ground and inner ground of menus, dialogs and
@@ -27,7 +29,7 @@
  --mark:var(--slate-12);
  /* Row and column rules: a step stronger in dark, where step 6 and 7 all but vanish on the page (#158). */
  --line:light-dark(var(--slate-6),var(--slate-7));--hair:light-dark(var(--slate-7),var(--slate-8));
- --edge:var(--slate-9);--conc:var(--slate-7);
+ --edge:var(--slate-10);--conc:var(--slate-7);
  --accent:var(--indigo-11);--accent-soft:var(--indigo-3);--accent-line:var(--indigo-6);
  /* --pick/--pick-line: the ground and border of a picked segment or pressed toggle. Light keeps the soft accent; dark
     takes a neutral raised ground (with accent text) so the indigo fills stay for the primary action (#158). */
@@ -42,7 +44,7 @@
  /* Dark state colours are step 11 mixed a fifth of the way to Slate 11: still 4.5:1 text, without the pastel neon of
     raw dark step 11 on a dark ground. */
  --red:light-dark(var(--red-11),color-mix(in oklab,var(--red-11) 80%,var(--slate-11)));--red-soft:var(--red-3);--ok-soft:var(--grass-3);
- --ok:light-dark(var(--grass-11),color-mix(in oklab,var(--grass-11) 80%,var(--slate-11)));
+ --ok:light-dark(color-mix(in oklab,var(--grass-11) 84%,var(--grass-12)),color-mix(in oklab,var(--grass-11) 80%,var(--slate-11)));
  --late:light-dark(var(--brown-11),color-mix(in oklab,var(--orange-11) 80%,var(--slate-11)));
  /* Dark --late-soft is Orange 4 pulled more than halfway to the page, so a flagged row is a calm amber tint, not a brown
     flood, and field borders on it keep 3:1 (#158). */
@@ -50,13 +52,17 @@
  /* An at-risk chip: dashed in light; solid on a --late-soft ground in dark, where a dash reads as disabled (#158). The
     style is set by theme at the foot of this file. */
  --rk-bg:light-dark(transparent,var(--late-soft));--rk-style:dashed;
- --doing:light-dark(var(--blue-11),color-mix(in oklab,var(--blue-11) 80%,var(--slate-11)));--todo:light-dark(var(--slate-9),var(--slate-10));
+ --doing:light-dark(color-mix(in oklab,var(--blue-11) 84%,var(--blue-12)),color-mix(in oklab,var(--blue-11) 80%,var(--slate-11)));--todo:light-dark(var(--slate-9),var(--slate-10));
  --FS:var(--mark);--SS:light-dark(color-mix(in srgb,var(--teal-11) 80%,var(--teal-12)),var(--teal-11));--FF:var(--violet-11);
  --SF:var(--plum-11);
  /* Roles. --plan/--planb: timeline plan bars; --planb outlines the bar, so it is step 9 for 3:1 on the page (#158).
-    --hover: Slate's alpha step 4, so it shows on any ground. */
+    --hover and --press: see Interaction states below. */
  --plan:light-dark(var(--slate-4),var(--slate-5));--planb:var(--slate-9);
- --hover:var(--slate-a4);
+ /* Interaction states (#481), one set for every control: --hover a tint laid on hover (only where a pointer can hover),
+    --press the stronger tint while pressed, laid over any ground as a background-image so it works on .pri and the rail
+    too; selected is --pick/--pick-line above; focus is --focus below. Dark takes a step stronger, where step 4 barely
+    lifts off the page. Alpha steps, so they show on any ground. */
+ --hover:light-dark(var(--slate-a4),var(--slate-a5));--press:light-dark(var(--slate-a6),var(--slate-a7));
  /* The sample-plan note: a soft indigo band in light, a plain band in dark. */
  --note:light-dark(var(--indigo-3),var(--slate-3));
  /* The Calendar (#103): weekends a step down, team holidays amber (#207, as in the mockups; violet is OOO's now) and
@@ -103,7 +109,7 @@
  /* Product discovery (#422): the least width of a board column. */
  --id-col:180px;
  /* The Portfolio (#379): its name column, a row, a bar, a release marker, the chart's least width. */
- --pf-name:340px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:720px;
+ --pf-name:340px;--pf-name-sm:220px;--pf-num:88px;--pf-flag:128px;--pf-meter:40px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:940px;--pf-min-sm:820px;
  /* The Settings page (#250): its column, its label column, the most a text field there grows, its help's measure, and the section index's width. */
  --set-col:680px;--set-wide:960px;--set-lbl:200px;--set-field:320px;--set-idx:200px;
  /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, and the paste box's height. */
@@ -199,7 +205,7 @@
  --hit-ring:2px solid var(--yel);--hit-ring-at:3px solid var(--accent);--hit-dim:.22;--hit-clear:96px;
  --hit-bg:color-mix(in srgb,var(--yel) 22%,var(--bg));--hit-bg-at:var(--accent-soft);
  /* --focus-w: the focus ring's width, also for focus drawn as an inset box-shadow (the Grid's selected cell). */
- --focus-w:2px;--focus:var(--focus-w) solid var(--accent);--dur:.18s;--dur-flash:1.2s;
+ --focus-w:2px;--focus:var(--focus-w) solid var(--accent);--dur:.18s;--dur-hover:.12s;--dur-flash:1.2s;
  /* Layers (z-index), one scale for the page, lowest first: the sticky toolbar and app bar, side panels (an .aux panel
     over the editor), the rail, the phone drawer's scrim and drawer, menus (over panels and the drawer the account menu
     opens from), dialogs, pop-ups opened from inside a dialog (.menu.indlg), the lifted copy of a dragged item, then tooltips, toasts and the skip link.
@@ -217,4 +223,4 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-5);--rk-style:solid}
 /* A dark page takes a neutral rail a step below it, not the navy one that frames the light page. */
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-5);--rk-style:solid}}
-@media(prefers-reduced-motion:reduce){:root{--dur:0s;--dur-flash:0s}}
+@media(prefers-reduced-motion:reduce){:root{--dur:0s;--dur-flash:0s;--dur-hover:0s}}

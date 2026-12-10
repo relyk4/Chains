@@ -33,7 +33,7 @@ import { DashboardButton } from './Dashboard';
 import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
-import { InboxEntryButton } from './Inbox';
+import { InboxBell } from './Inbox';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
 function CalendarEntry() {
@@ -43,23 +43,23 @@ function CalendarEntry() {
 /** The open plan's Decision log (#330), under its releases, while the module is on. */
 function DecisionsEntry() {
   const on = useDecOn(), cur = useStore(s => s.cur) !== null, decs = useStore(s => s.plan.S.decisions), n = live(decs).length, open = useStore(s => s.v.decisions), setOn = useSettingsRoute() !== null;
-  return on && cur ? <nav className="rail-dec" aria-label="Decision log"><Tip tip="What was decided in this plan, by whom and why" side="right">
+  return on && cur ? <div className="rail-dec"><Tip tip="What was decided in this plan, by whom and why" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="dec-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showDecisions() }}>
-      <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n ? <Count n={n} label={n === 1 ? '1 decision' : `${n} decisions`} /> : null}</span></button></Tip></nav> : null;
+      <Ico n="scale" /><span className="rln">Decision log</span><span className="rlt">{n ? <Count n={n} label={n === 1 ? '1 decision' : `${n} decisions`} /> : null}</span></button></Tip></div> : null;
 }
 /** The open plan's Status report (#332), under Risks & issues, while the module is on. */
 function ReportEntry() {
   const on = useRepOn(), cur = useStore(s => s.cur) !== null, open = useStore(s => s.v.report), setOn = useSettingsRoute() !== null;
-  return on && cur ? <nav className="rail-dec" aria-label="Status report"><Tip tip="A one-page report of this plan to save, print or send" side="right">
+  return on && cur ? <div className="rail-dec"><Tip tip="A one-page report of this plan to save, print or send" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="rpt-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showReport() }}>
-      <Ico n="list-checks" /><span className="rln">Status report</span></button></Tip></nav> : null;
+      <Ico n="list-checks" /><span className="rln">Status report</span></button></Tip></div> : null;
 }
 /** The open plan's Risks & issues log (#328), under the Decision log, while the module is on; the count is its open entries. */
 function RaidEntry() {
   const on = useRaidOn(), cur = useStore(s => s.cur) !== null, n = live(useStore(s => s.plan.S.raid)).filter(r => r.status === 'open').length, open = useStore(s => s.v.raid), setOn = useSettingsRoute() !== null;
-  return on && cur ? <nav className="rail-dec" aria-label="Risks and issues"><Tip tip="This plan's risks, assumptions, issues and dependencies" side="right">
+  return on && cur ? <div className="rail-dec"><Tip tip="This plan's risks, assumptions, issues and dependencies" side="right">
     <button className={'rli rail-cal' + (open && !setOn ? ' on' : '')} id="raid-btn" aria-current={open && !setOn ? 'page' : undefined} onClick={() => { if (leaveSettings()) showRaid() }}>
-      <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n ? <Count n={n} label={`${n} open`} /> : null}</span></button></Tip></nav> : null;
+      <Ico n="alert" /><span className="rln">Risks &amp; issues</span><span className="rlt">{n ? <Count n={n} label={`${n} open`} /> : null}</span></button></Tip></div> : null;
 }
 /** The Scrum poker button, under the Calendar's: behind a sign-in only and while its module is on (#157). */
 function PokerEntry() {
@@ -129,11 +129,11 @@ function Plans() {
   return <>
     <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></label>
     <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>
-      <nav id="plans" className="plans" aria-label="Plan list">
+      <div id="plans" className="plans" role="group" aria-label="Plan list">
         {mine.length ? <><p className="rgh" id="plans-mine">My team's plans</p>{mine.map(row)}{rest.length ? <p className="rgh">Other plans</p> : null}</> : null}
         {list.length ? rest.map(row)
           : <p className="pe">{showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
-      </nav>
+      </div>
     </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
   </>;
 }
@@ -142,10 +142,10 @@ function Releases() {
   const { C } = useStore(s => s.plan), view = useStore(s => s.v.view), relPage = useStore(s => s.v.relPage);
   const setOn = useSettingsRoute() !== null, on = (id: string | null) => !setOn && view === 'rel' && relPage === id;
   return <RailSec id="rail-rel" ls={K.relRail} summary={<><span>Releases</span><span id="rail-rel-n">{C.rel.length}</span></>}>
-    <nav className="rail-rel-l" id="rail-rel-l" aria-label="Releases in this plan">
+    <div className="rail-rel-l" id="rail-rel-l" aria-label="Releases in this plan" role="group">
       <RailButton on={on(null)} data-rp="" name="All releases" onClick={() => { if (leaveSettings()) openRel(null) }} />
       {C.rel.map(x => <RailButton key={x.r.id} on={on(x.r.id)} data-rp={x.r.id} tip={x.r.name + (x.od ? ', overdue' : x.rk ? ', at risk' : '')} dot={`rail-rel-d ${x.r.status}${x.od || x.rk ? ' bad' : ''}`} name={x.r.name || 'Untitled release'} trail={`${x.done}/${x.ts.length}`} onClick={() => { if (leaveSettings()) openRel(x.r.id) }} />)}
-    </nav>
+    </div>
   </RailSec>;
 }
 
@@ -157,7 +157,7 @@ function Account({ openSettings }: { openSettings: () => void }) {
   const me = useStore(s => s.me), si = useStore(s => s.signin) !== null, theme = useStore(s => s.theme), out = useStore(s => s.signOut), local = useStore(s => s.localVia === 'local'), [open, setOpen] = useState(false), [pwd, setPwd] = useState(false);
   const n = me.trim(), ini = initials(n), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
   return <><Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
-    trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true" aria-label={tip}><span className="avi" id="avi">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
+    trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true"><span className="avi" id="avi" aria-hidden="true">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><span className="vh">{n ? (si ? ', signed in. Change your theme or connection' : '. Change your name, theme or connection') : ' and choose a theme'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
     <label className="field">Your name<NameInput id="me" placeholder="Shown next to your changes in History" /></label>
     <MeHint id="me-h" />
     <p className="fh" id="thm-l">Theme</p>
@@ -186,8 +186,8 @@ function DemoSwitch() {
 }
 
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
-  return <aside className="rail" id="rail" aria-label="Plans, releases and settings">
-    <div className="brand"><Logo /><h1>Relyk Chains</h1></div>
+  return <nav className="rail" id="rail" aria-label="Plans, releases and tools">
+    <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={async () => { if (!leaveSettings()) return; await newPlan(blank(), 'Untitled plan'); const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
@@ -203,7 +203,6 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pf-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
       <PortfolioButton />
-      <InboxEntryButton />
       <CalendarEntry />
       <ObjectivesButton />
       <PokerEntry />
@@ -215,5 +214,5 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
       <Account openSettings={openSettings} />
       <SettingsEntry openSettings={openSettings} />
     </div>
-  </aside>;
+  </nav>;
 }
