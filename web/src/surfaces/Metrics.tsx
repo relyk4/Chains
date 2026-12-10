@@ -75,15 +75,15 @@ function Body() {
   </section>;
 }
 
-/** A plan's cumulative flow over the last 4 weeks, as pinned to a dashboard (#410). */
-export function PinnedFlow({ of, items }: { of: PlanRef; items: Item[] }) {
-  const log = usePlanHistory(0, 'the dashboard', of), [start, end] = rangeOf(4, today());
+/** A plan's cumulative flow over the last `weeks` weeks, as pinned to a dashboard (#410, #486). */
+export function PinnedFlow({ of, items, weeks = 4 }: { of: PlanRef; items: Item[]; weeks?: number }) {
+  const log = usePlanHistory(0, 'the dashboard', of), [start, end] = rangeOf(weeks, today());
   const m = useMemo(() => {
     if (!log) return null;
     const days = dayRange(start, end);
     return { days, cfd: cumulativeFlow(items, log.rows, days, localStart, () => true, log.base) };
   }, [log, items, start, end]);
-  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <p className="muted">Loading the plan's history…</p>;
+  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <div className="dw-skel" role="status" aria-label="Loading the plan's history" />;
 }
 
 /** The page's own day of an epoch second. */
