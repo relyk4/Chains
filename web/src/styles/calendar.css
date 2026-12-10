@@ -685,6 +685,8 @@ button.plan-cb:hover{background:var(--hover)}
 /* The Portfolio (#379): plans' objectives, features and releases on one timeline, a name column beside a track. */
 .pf-page .appbar .btn{flex:none}
 .pf-picks{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);max-width:var(--pf-name)}
+.pf-pn{display:flex;flex-direction:column;min-width:0}
+.pf-pn>.muted{font-size:var(--t-xs)}
 .pf-chart{min-width:var(--pf-min);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
 .pf-page{height:100dvh}
 .pf-content{flex:1;min-height:0;overflow:auto}

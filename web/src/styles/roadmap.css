@@ -8,6 +8,8 @@
 .rm-ph{display:none}
 .rm-hint{max-width:var(--log-pane);margin:var(--s3) 0 0}
 .rm .pg-ttl,.rm .appbar .seg{flex:none}
+/* The header keeps the other pages' height: small buttons, and a scale switch as tall as they are. */
+.rm-tbar>.seg{padding:0}
 .rm-ragb{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s1);border:0;background:none}
 .rm-rangef{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3)}
 
@@ -88,6 +90,7 @@
 
 @media(max-width:900px){
   .rm .appbar .bl,.rm .log-pn{display:none}
+  .rm-tbar>.btn:has(.bl){min-width:var(--ctl-sm);padding:0 var(--s2)}
   .rm .appbar{flex-wrap:wrap;row-gap:var(--s2)}
   .rm .appbar .seg{order:9}
   .rm-lr{flex-wrap:wrap}

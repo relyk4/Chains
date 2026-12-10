@@ -3,7 +3,7 @@
 // - the trigger is your own <button> with its id and classes; it toggles on click (as
 //   tests/ui/smoke.mjs drives it), and Enter, Space or ArrowDown open a Menu on its first item;
 // - the content is portalled into <body>, carries the classic id, class (.menu) and aria-label, sits 6px under its
-//   button and stays 8px inside the window, opening upward when there's more room above (the account menu);
+//   button and stays POP_PAD inside the window, opening upward when there's more room above (the account menu);
 // - it's mounted only while open, so a closed menu's id is absent.
 import * as CM from '@radix-ui/react-context-menu';
 import * as DM from '@radix-ui/react-dropdown-menu';
@@ -19,8 +19,10 @@ function useOpen(p: Common) {
   const open = p.open ?? own;
   return [open, (o: boolean) => { if (p.open === undefined) setOwn(o); p.onOpenChange?.(o) }] as const;
 }
+/** How far every pop-up stays inside the window: --s5 (16px), clear of a classic scrollbar drawn over the page's edge. */
+export const POP_PAD = 16;
 // sticky always: a menu slides fully into the window even off its button's edge.
-const place = { side: 'bottom', align: 'start', sideOffset: 6, collisionPadding: 8, sticky: 'always' } as const;
+const place = { side: 'bottom', align: 'start', sideOffset: 6, collisionPadding: POP_PAD, sticky: 'always' } as const;
 /** .menu is position:fixed for its own placement. Inside Radix's positioned wrapper it must stay in flow,
  * or the wrapper measures 0×0: no collision handling, and the menu shrinks to its min-width. */
 export const inFlow = (avail: string) => ({ position: 'relative', maxHeight: `max(160px, var(--radix-${avail}-content-available-height))` } as const);
@@ -80,6 +82,6 @@ export const CtxSep = () => <CM.Separator asChild><hr /></CM.Separator>;
 export function CtxSub({ label, icon, id, className, children }: { label: string; icon?: string; id: string; className?: string; children: ReactNode }) {
   return <CM.Sub>
     <CM.SubTrigger asChild><button data-sub={id} className={className}>{icon ? <Ico n={icon} /> : null}{label}<Ico n="chev-right" c="sub-chev" /></button></CM.SubTrigger>
-    <CM.Portal><CM.SubContent id={'cm-' + id} className="menu" sideOffset={4} collisionPadding={8} loop style={inFlow('context-menu')}>{children}</CM.SubContent></CM.Portal>
+    <CM.Portal><CM.SubContent id={'cm-' + id} className="menu" sideOffset={4} collisionPadding={POP_PAD} loop style={inFlow('context-menu')}>{children}</CM.SubContent></CM.Portal>
   </CM.Sub>;
 }

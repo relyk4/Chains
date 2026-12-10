@@ -17,9 +17,9 @@ interface P { t: Item; label: string; edit: boolean }
 export function StatusPick({ t, label, edit }: P) {
   const L = statuses(useStore(s => s.plan.S)), cur = stOf(L, t);
   const face = <><span className={'dot ' + cur.cat}></span><span className="bk-stn">{cur.name}</span></>;
-  if (!edit) return <span className="bk-pk bk-stb">{face}</span>;
+  if (!edit) return <span className="bk-pk bk-stb" data-tip={`Status: ${cur.name}`}>{face}</span>;
   return <Menu id={'bk-st-' + t.id} label={`Status of ${label}`}
-    trigger={<button type="button" className="bk-pk bk-stb" data-st={cur.id} aria-label={`Status of ${label}: ${cur.name}`}>{face}</button>}>
+    trigger={<button type="button" className="bk-pk bk-stb" data-st={cur.id} data-tip={`Status: ${cur.name}`} aria-label={`Status of ${label}: ${cur.name}`}>{face}</button>}>
     {L.map(s => <MItem key={s.id} data-st={s.id} onSelect={() => { if (s.id !== cur.id) setStatus(t.id, s.id) }}>
       <span className="cm-mk"><span className={'dot ' + s.cat}></span></span>{s.name}{s.id === cur.id ? <Ico n="check" c="cm-on" /> : null}
     </MItem>)}
@@ -62,7 +62,10 @@ export function OwnerPick({ t, label, edit, owners }: P & { owners: readonly str
   };
   const toggle = (o: boolean) => {
     setOpen(o); setQ('');
-    if (o) requestAnimationFrame(() => box.current?.querySelector('input')?.focus());
+    if (o) requestAnimationFrame(() => {
+      box.current?.querySelector('input')?.focus();
+      box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+    });
   };
   // Up and Down walk the search box and the options; Enter in the box takes the first option.
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {

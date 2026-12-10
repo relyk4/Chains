@@ -131,8 +131,9 @@ function ColDialog({ S, st, after, onClose }: { S: Plan; st: PStatus | undefined
     if (f.color !== was.color || f.wip !== was.wip) setCfg(b => ({ ...b, color: { ...b.color, [id]: f.color }, wip: { ...b.wip, [id]: wip } }));
     onClose();
   };
+  // No colour of its own: the column shows its category's dot, so that swatch shows the same dot.
   const sw = (c: string, label: string) => <Tip key={c || 'none'} tip={label}><button type="button" className={'sw2' + (c ? '' : ' none') + (f.color === c ? ' on' : '')} data-col={c}
-    style={c ? { background: palCss(c) } : undefined} aria-label={label} aria-pressed={f.color === c} onClick={() => set({ color: c })}>{c ? null : <Ico n="x" />}</button></Tip>;
+    style={c ? { background: palCss(c) } : undefined} aria-label={label} aria-pressed={f.color === c} onClick={() => set({ color: c })}>{c ? null : <span className={'dot ' + f.cat} />}</button></Tip>;
   return <DialogShell open onClose={onClose} className="kn-dlg" id="kn-dlg" labelledBy="kn-dlg-h" dismiss="form" dirty={dirty}>
     <h2 id="kn-dlg-h">{st ? 'Column settings' : 'Add column'}</h2>
     <form onSubmit={e => { e.preventDefault(); submit() }}>
@@ -140,8 +141,8 @@ function ColDialog({ S, st, after, onClose }: { S: Plan; st: PStatus | undefined
       <label className="field">Category<Select id="kn-dlg-cat" value={f.cat} disabled={!edit} onChange={v => set({ cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
       <p className="hint">Each column is one of the plan&apos;s task statuses; its category decides what it means for dates, links and progress. Renaming it renames the status everywhere.</p>
       <div className="field"><span id="kn-dlg-cl">Colour</span>
-        <div className="sws" role="group" aria-labelledby="kn-dlg-cl">{PAL.map(c => sw(c, 'Colour ' + c))}{sw('', 'No colour')}</div></div>
-      <label className="field">WIP limit<NumberField id="kn-dlg-wip" value={f.wip} min={0} max={MAX_WIP} onInput={v => set({ wip: v })} onCommit={v => set({ wip: v })} /></label>
+        <div className="sws" role="group" aria-labelledby="kn-dlg-cl">{PAL.map(c => sw(c, 'Colour ' + c))}{sw('', 'Category colour')}</div></div>
+      <label className="field">WIP limit<NumberField id="kn-dlg-wip" className="kn-wipf" value={f.wip} min={0} max={MAX_WIP} onInput={v => set({ wip: v })} onCommit={v => set({ wip: v })} /></label>
       <p className="hint">Its count turns orange past this many tasks. Blank or 0: no limit.</p>
       {err ? <p className="ferr" id="kn-dlg-err" role="alert">{err}</p> : null}
       <div className="btns">

@@ -337,7 +337,7 @@ export function Main() {
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
       <ScenarioBar />
-      <BaselineBar hidden={rv || view === 'board' || view === 'backlog' || view === 'story'} />
+      <BaselineBar />
       {view === 'grid' ? <GridViewBar /> : null}
       {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
       <div id="views" tabIndex={-1}>

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FocusEventHandler, t
 import { dn, dObj, DOW, MONTHS } from '../model/core';
 import { isoDay, MON, today, weekday as wd, ymdNum } from '../../../shared/dates';
 import { Ico } from './Icon';
-import { inFlow, usePopClass } from './menus';
+import { inFlow, POP_PAD, usePopClass } from './menus';
 import { Tip } from './Tip';
 
 type Data = Partial<Record<`data-${string}`, string>>;
@@ -80,7 +80,7 @@ export function DateField({ value, onChange, onCommit, onFocus, min, max, cleara
       <Tip tip="Pick from a calendar"><PO.Trigger asChild><button type="button" className="datef-b" aria-label={'Choose date' + (value ? ', ' + longDate(dn(value)!) : '')} disabled={disabled}><Ico n="calendar" /></button></PO.Trigger></Tip>
     </span></PO.Anchor>
     <PO.Portal>
-      <PO.Content className={cls} role="dialog" aria-label="Choose date" side="bottom" align="end" sideOffset={4} collisionPadding={8} style={inFlow('popover')}
+      <PO.Content className={cls} role="dialog" aria-label="Choose date" side="bottom" align="end" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}
         onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => { e.preventDefault(); inp.current?.focus() }}>
         <Calendar value={value} min={min} max={max} onPick={v => { put(v); setOpen(false) }} />
       </PO.Content>

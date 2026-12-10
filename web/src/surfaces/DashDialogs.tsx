@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { WEEKS, newWidget, type Kind, type Widget, type Width } from '../state/dashboard';
 import { useStore } from '../state/hooks';
+import { planOptions } from '../state/planNames';
 import { CheckRow, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -13,7 +14,7 @@ const UNITS = [{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' 
 
 /** The kinds on offer, each with why it can't be added when it can't. */
 export function AddWidget({ off, onAdd, onClose }: { off: Partial<Record<Kind, string>>; onAdd: (w: Widget) => void; onClose: () => void }) {
-  const plans = useStore(s => s.plans).map(x => ({ v: x.id, l: x.name })), kinds = (Object.keys(KIND) as Kind[]);
+  const plans = planOptions(useStore(s => s.plans)), kinds = (Object.keys(KIND) as Kind[]);
   const [kind, setKind] = useState<Kind | null>(kinds.find(k => !off[k]) ?? null), [plan, setPlan] = useState('');
   const pid = plans.some(x => x.v === plan) ? plan : plans[0]?.v ?? '', needPlan = kind !== null && kind !== 'velocity';
   const ok = kind !== null && !off[kind] && (!needPlan || !!pid);
@@ -43,7 +44,7 @@ export function AddWidget({ off, onAdd, onClose }: { off: Partial<Record<Kind, s
 
 /** One widget's settings: its title, plan, time window or unit, and size. */
 export function WidgetSettings({ w, onSave, onClose }: { w: Widget; onSave: (w: Widget) => void; onClose: () => void }) {
-  const plans = useStore(s => s.plans).map(x => ({ v: x.id, l: x.name })), [d, setD] = useState(w), dirty = d !== w;
+  const plans = planOptions(useStore(s => s.plans)), [d, setD] = useState(w), dirty = d !== w;
   const set = (x: Partial<Widget>) => setD(o => ({ ...o, ...x }));
   const save = () => { const t = d.title?.trim(); const n = { ...d }; if (t) n.title = t; else delete n.title; onSave(n) };
   return <DialogShell open onClose={onClose} className="dw-dlg" id="db-set-dlg" labelledBy="db-set-h" dismiss="form" dirty={dirty}>

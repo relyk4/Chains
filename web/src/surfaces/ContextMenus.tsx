@@ -21,7 +21,7 @@ import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
-import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow } from '../ui/menus';
+import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow, POP_PAD } from '../ui/menus';
 import { bulkStatus, chainAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { statuses, stOf } from '../model/statuses';
 import { openCal } from './Editor';
@@ -128,7 +128,7 @@ export function ContextMenus() {
   return <CM.Root modal={false} onOpenChange={o => { if (!o) setTgt(null) }}>
     <CM.Trigger asChild><span ref={trig} className="cm-anchor" aria-hidden="true"></span></CM.Trigger>
     <CM.Portal>
-      <CM.Content id="cm" className="menu" aria-label="Actions" collisionPadding={8} loop style={inFlow('context-menu')}
+      <CM.Content id="cm" className="menu" aria-label="Actions" collisionPadding={POP_PAD} loop style={inFlow('context-menu')}
         // Focus goes back to what was right-clicked when it can hold focus; an action that moved focus keeps it.
         onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body || a === trig.current) backTo(from.current) }}>
         {tgt ? <Body t={tgt} /> : null}

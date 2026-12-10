@@ -10,6 +10,7 @@ import { dtFmt, openPlan, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
+import { BaselineBar } from './Baseline';
 
 export function ScenariosDialog({ onClose }: { onClose: () => void }) {
   const id = useStore(s => s.cur?.id), edit = useCanEdit();
@@ -60,6 +61,7 @@ export function ScenarioBar() {
       <button type="button" className="btn sm" id="sc-discard" onClick={() => setAsk('discard')}>Discard</button>
       {on ? <button type="button" className="btn sm pri" id="sc-apply" onClick={() => setAsk('apply')}>Apply to live plan</button> : null}
     </> : null}
+    <BaselineBar nested />
     {ask ? <DialogShell open onClose={() => setAsk(null)} className="sc-dlg" id="sc-confirm" labelledBy="sc-ch" dismiss="form" dirty={false}>
       <h2 id="sc-ch">{ask === 'apply' ? `Apply to ${live}?` : 'Discard this scenario?'}</h2>
       <p>{ask === 'apply'
