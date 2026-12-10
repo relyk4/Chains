@@ -139,6 +139,7 @@ export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number
   const { HEAD, BAR, GAP, MK, PAD, MIN_H } = RMS, narrow = width < 640, lw = narrow ? RMS.LW_NARROW : RMS.LW, FOLD = narrow ? RMS.FOLD_NARROW : RMS.FOLD;
   const ppd = Math.max(RM_PPD[v.zoom], (width - lw) / (v.hi - v.lo)), span = Math.round((v.hi - v.lo) * ppd);
   const x = (d: number) => (d - v.lo) * ppd;
+  const tx = v.T >= v.lo && v.T < v.hi ? x(v.T) + ppd / 2 : null;
   let y = HEAD;
   const lanes = v.lanes.map(lane => {
     const inR = lane.entries.filter(e => e.a !== null && e.a < v.hi && (e.b ?? e.a) >= v.lo), off = lane.entries.length - inR.length;
@@ -154,7 +155,13 @@ export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number
     const my = y + PAD + rows * (BAR + GAP);
     for (const e of mks) {
       const cx = x(e.a!) + ppd / 2, half = Math.max(10, Math.max(tw(e.label), tw(e.sub)) / 2 + 4);
-      const lx = Math.max(half - cx, Math.min(0, span - cx - half)), r = pm(cx + lx - half, cx + lx + half); mrows = Math.max(mrows, r + 1);
+      let lx = Math.max(half - cx, Math.min(0, span - cx - half));
+      // A label across the Time now line is hard to read: slide it to the marker's side of the line, if it still fits.
+      if (tx !== null && Math.abs(cx - tx) > 8 && cx + lx - half < tx && cx + lx + half > tx) {
+        const m = cx > tx ? tx - cx + half + 4 : tx - cx - half - 4;
+        if (cx + m - half >= 0 && cx + m + half <= span) lx = m;
+      }
+      const r = pm(cx + lx - half, cx + lx + half); mrows = Math.max(mrows, r + 1);
       placed.push({ e, x: cx, w: 0, y: my + r * MK, lx, cut: false });
     }
     const h = Math.max(MIN_H, PAD * 2 + rows * (BAR + GAP) + mrows * MK - (mrows ? 0 : rows ? GAP : 0));
@@ -163,5 +170,5 @@ export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number
     return l;
   });
   const [u] = UNIT[v.zoom], units = tlUnits({ z: { top: 'year', bot: u }, lo: v.lo, hi: v.hi, T: v.T }).filter(c => v.zoom !== 'year' || c.cls === 'lo');
-  return { lw, ppd, span, H: y, lanes, units, tx: v.T >= v.lo && v.T < v.hi ? x(v.T) + ppd / 2 : null, x };
+  return { lw, ppd, span, H: y, lanes, units, tx, x };
 }
