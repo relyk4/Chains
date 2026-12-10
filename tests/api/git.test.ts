@@ -92,9 +92,10 @@ describe("GitTest", () => {
       const r = by["acme/shop#7"];
       expect([r.status_category, r.assignee, r.due, r.release, r.parent_key, r.blocks])
         .toEqual(["doing", "Lee Park", "2027-03-01", "M1", "acme&2", ["acme/shop#8"]]);
+      expect([r.labels, by["acme/shop#8"].labels]).toEqual([["Doing"], []]);
       expect([by["acme&2"].type, by["acme&2"].title, by["acme/shop#8"].status_category]).toEqual(["Epic", "Discovery", "done"]);
       expect(git.reqs.every((q) => q.headers.get("private-token") === TOKEN)).toBe(true);
-      expect(st.owns).toEqual(["name", "status", "owner", "due"]);
+      expect(st.owns).toEqual(["name", "status", "owner", "due", "labels"]);
     },
 
     async test_gitlab_write_path() {
