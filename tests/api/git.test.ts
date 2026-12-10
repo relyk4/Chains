@@ -137,6 +137,26 @@ describe("GitTest", () => {
       await setupGit("gitlab", { can_write: false });
     },
 
+    async test_gitlab_epics_fall_back_to_work_items_only_when_rest_epics_are_gone() {
+      await setupGit("gitlab");
+      const pid = await planFor("gitlab", "acme/shop");
+      const epic = async () => byKey((await b.call("POST", `/api/plans/${pid}/sync`))[1].records)["acme&2"];
+      const gql = () => git.reqs.filter((q) => q.path.endsWith("/api/graphql")).length;
+      // REST epics first: GraphQL isn't asked while they answer.
+      expect([(await epic()).title, gql()]).toEqual(["Discovery", 0]);
+      try {
+        for (const gone of [404, 410]) {
+          git.epicsGone = gone;
+          const e = await epic();
+          expect([e.title, e.status_category, e.due, e.url]).toEqual(["Discovery (work item)", "done", "2027-04-30",
+            "https://gl.example/groups/acme/-/work_items/2"]);
+        }
+        expect(git.reqs.filter((q) => q.path.endsWith("/api/graphql")).every((q) => q.headers.get("private-token") === TOKEN)).toBe(true);
+      } finally {
+        git.epicsGone = 0;
+      }
+    },
+
     async test_gitlab_under_a_sub_path_keeps_its_keys() {
       for (const i of [...git.gl.values(), ...[...git.glLinks.values()].flat()]) i.web_url = i.web_url.replace("gl.example/", "gl.example/gitlab/");
       await setupGit("gitlab", { base_url: git.url + "/gitlab", can_write: true });

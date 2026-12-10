@@ -1,5 +1,6 @@
 // GitLab self-managed or gitlab.com, REST v4 with a PRIVATE-TOKEN. Scope: group/project, optionally milestone:Title.
-// Epics (Premium) become features over their issues; "blocks" issue links become links.
+// Epics (Premium) become features over their issues; "blocks" issue links become links. Epics come from the REST epics
+// API, deprecated since GitLab 17.0; only when it answers 404 or 410 is the epic read as a work item through GraphQL (#540).
 // Keys are group/project#iid; epics are group&iid.
 import { get, isDict, or, quote, str, strip, truthy, urlencode, urlparse, type JsonVal } from "../compat";
 import {
@@ -27,6 +28,27 @@ async function user(cfg: IntCfg, who: string): Promise<unknown> {
   const pick = exact.length ? exact : found.length === 1 ? found : [];
   if (!pick.length) throw new IntError(`No single GitLab user matches "${who}"`);
   return at(pick[0], "id");
+}
+
+const EPIC_Q = `query($path: ID!, $iid: String!) { group(fullPath: $path) { workItems(iid: $iid, types: [EPIC]) { nodes {
+  title state webUrl widgets { ... on WorkItemWidgetStartAndDueDate { dueDate } } } } } }`;
+
+/** An epic as a work item (GitLab 17.2+, GA in 18.1), in the REST epic's shape: {title, state, web_url, due_date}.
+ * Empty when GraphQL has no such epic or answers with errors; the same token, cap and deadline as every read. */
+async function workItemEpic(cfg: IntCfg, path: string, iid: string): Promise<JsonVal> {
+  const r = await http(cfg, "POST", String(cfg.base_url).replace(/\/+$/, "") + "/api/graphql",
+    { "PRIVATE-TOKEN": str(or(cfg.token, "")) }, { query: EPIC_Q, variables: { path, iid } });
+  const n = iter(or(og(og(og(og(r, "data"), "group"), "workItems"), "nodes"), []))[0];
+  if (!isDict(n)) return {};
+  const due = iter(or(get(n, "widgets"), [])).map(w => og(w, "dueDate")).find(d => typeof d === "string");
+  return { title: or(get(n, "title"), ""), state: str(or(get(n, "state"), "")).toUpperCase() === "CLOSED" ? "closed" : "opened",
+    web_url: or(get(n, "webUrl"), ""), due_date: due ?? null };
+}
+
+/** The epic's group path from the issue's epic.url (/groups/acme/sub/-/epics/2), else the project's group. */
+function epicGroup(ep: JsonVal, proj: string): string {
+  const m = /\/groups\/(.+?)\/-\/epics\//.exec(str(or(get(ep, "url"), "")));
+  return m ? m[1]! : proj.replace(/\/[^/]+$/, "");
 }
 
 export const GitLab: Provider = {
@@ -96,6 +118,13 @@ export const GitLab: Provider = {
         } catch (e) {
           if (!(e instanceof IntError)) throw e;
           full = {}; // epics need Premium; without them the issues still come in, ungrouped
+          if (e.status === 404 || e.status === 410) {
+            try {
+              full = await workItemEpic(cfg, epicGroup(ep, proj), str(at(ep, "iid")));
+            } catch (e2) {
+              if (!(e2 instanceof IntError)) throw e2;
+            }
+          }
         }
       }
       recs.push(rec({
