@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../state/api';
 import { ago, toast } from '../state/store';
+import { Empty, Skeleton } from '../ui/parts';
 
 interface Entry { id: number; at: number; who: string; action: string; target: string; plan?: { id: string; name: string | null }; before: string; after: string }
 interface Page { entries: Entry[]; total: number; offset: number; limit: number }
@@ -27,8 +28,8 @@ export function AuditLog() {
   };
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a fetch on mount
   useEffect(() => { void load(0) }, []);
-  if (!list) return <p className="hint">Loading…</p>;
-  if (!list.length) return <p className="hint" id="aud-none">Nothing recorded yet.</p>;
+  if (!list) return <Skeleton label="Loading the audit log" />;
+  if (!list.length) return <Empty id="aud-none" icon="history">Nothing recorded yet.</Empty>;
   return <>
     <table className="aud-t" id="aud-t">
       <thead><tr><th>When</th><th>Who</th><th>What</th><th>Change</th></tr></thead>

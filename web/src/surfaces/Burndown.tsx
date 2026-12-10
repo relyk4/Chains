@@ -14,6 +14,7 @@ import { toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { Axis, scale, type Frame } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
+import { Empty, SectionHead, Skeleton } from '../ui/parts';
 
 export type BurnMode = 'down' | 'up';
 const W = 640, F: Frame = { H: 200, LEFT: 36, BOTTOM: 28, TOP: 8, RIGHT: 8 }, { H, LEFT, RIGHT } = F;
@@ -45,14 +46,12 @@ export function SprintBurn({ sprint, today }: { sprint: SprintSpan; today: strin
   const b = useBurn(sprint, today, unit), open = useStore(s => !!s.cur);
   if (!open) return null;
   return <section className="vel burn" aria-labelledby="burn-h">
-    <div className="vel-hd">
-      <h3 id="burn-h" className="vel-h">{mode === 'down' ? 'Burndown' : 'Burnup'}</h3>
-      <span className="grow"></span>
+    <SectionHead className="vel-hd" title={mode === 'down' ? 'Burndown' : 'Burnup'} headingId="burn-h">
       <Segmented id="burn-mode" aria-label="Chart" attr="data-mode" value={mode} onPick={setMode} choices={[{ v: 'down', label: 'Burndown' }, { v: 'up', label: 'Burnup' }]} />
       <Segmented id="burn-unit" aria-label="Count" attr="data-unit" value={unit} onPick={setUnit} choices={[{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' }]} />
-    </div>
-    {b === null ? <p className="hint" id="burn-none">The burndown starts on the sprint's first day.</p>
-      : b === undefined ? <p className="muted">Loading the plan's history…</p>
+    </SectionHead>
+    {b === null ? <Empty id="burn-none" icon="clock">The burndown starts on the sprint's first day.</Empty>
+      : b === undefined ? <Skeleton label="Loading the plan's history" />
       : <BurnView b={b} mode={mode} />}
   </section>;
 }
@@ -61,7 +60,7 @@ export function SprintBurn({ sprint, today }: { sprint: SprintSpan; today: strin
 export function BurnView({ b, mode }: { b: Burn; mode: BurnMode }) {
   // The Capacity tab and a Status report can both show one: ids per instance.
   const id = useId(), last = b.points[b.points.length - 1], u = UNIT_NAME[b.unit];
-  if (!last || !b.points[0]!.scope && !last.scope) return <p className="hint burn-empty">{`No tasks in this plan are in ${b.sprint}. Set a task's sprint to see it here.`}</p>;
+  if (!last || !b.points[0]!.scope && !last.scope) return <Empty className="burn-empty">{`No tasks in this plan are in ${b.sprint}. Set a task's sprint to see it here.`}</Empty>;
   const added = round1(b.added.reduce((n, a) => n + (b.unit === 'sp' ? a.sp : 1), 0));
   return <>
     <p className="vel-sum burn-sum" id={id + 'sum'}>{`${round1(last.remaining)} of ${round1(last.scope)} ${u} left in ${b.sprint}, ${round1(last.done)} done`}

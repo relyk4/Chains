@@ -131,7 +131,6 @@
    rules, each heading with its scope on the right. .aprow is a short label column and its control; an Info button in the
    label holds any longer help. .ckf is a checkbox field: the box, then its label. */
 .rail-ft>.btn.icon.on{background:var(--railon);color:var(--railacc)}
-.setp-ttl{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
 .setp-ttl:focus{outline:0}
 .setp-col{width:min(var(--set-col),100%);margin:0 auto;padding:var(--s6) var(--s6) var(--s7)}
 .setp-col[hidden]{display:none}
