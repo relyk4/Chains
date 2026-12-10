@@ -67,7 +67,7 @@ const STATE: Record<BvState, { l: string; cls: string; tip: string }> = {
   open: { l: 'Open', cls: '', tip: 'No actual BV yet' },
   met: { l: 'Met', cls: ' ok', tip: 'Actual BV at or above planned' },
   part: { l: 'Partly met', cls: ' late', tip: 'Some of the planned BV delivered' },
-  missed: { l: 'Missed', cls: ' late bad', tip: 'No BV delivered' },
+  missed: { l: 'Missed', cls: ' bad', tip: 'No BV delivered' },
 };
 
 /** The objectives, committed first and stretch under them, each group with its count and planned BV. */

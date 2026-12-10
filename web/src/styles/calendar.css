@@ -645,7 +645,7 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-in{display:inline-block;width:var(--obj-in);min-height:0;height:var(--ctl-sm);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--bg);color:inherit;font:inherit;text-align:right}
 .pio-t tr:hover .pio-in{border-color:var(--mute)}
 .pio-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
-.pio-state:not(.ok,.late){color:var(--mute)}
+.pio-state:not(.ok,.late,.bad){border-color:var(--hair);color:var(--mute)}
 .pio-t .cnt{margin-left:0}
 .pio-fist{margin-bottom:var(--s3)}
 .pio-fist button{min-width:var(--ctl)}
