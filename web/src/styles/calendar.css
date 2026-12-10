@@ -74,7 +74,10 @@
 .tt-seg.ooo .who-dot{box-shadow:none}
 .tt-tag{flex:none;font-weight:var(--w-bold);letter-spacing:.02em}
 .tt-l,.tt-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tt-t{display:flex;align-items:center;gap:var(--s1)}
+/* One run of text (a part-day chip's name and times): it ends in an ellipsis as a whole instead of its pieces overlapping. */
+.tt-t{display:block;white-space:nowrap}
+.tt-t .who-dot{margin-right:var(--s1);vertical-align:middle}
+.tt-t .om-nm,.tt-t .ooo-syn{margin-right:var(--s1)}
 .ooo-b.mv:hover .tt-seg,.ooo-b:focus-visible .tt-seg{box-shadow:inset 0 0 0 1px var(--ink)}
 .ooo-b.dragging{cursor:grabbing}
 /* A one-day block: no side padding, so its tag or first letters still show; the tooltip has the rest. */
