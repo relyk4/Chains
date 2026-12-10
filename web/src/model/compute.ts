@@ -166,6 +166,8 @@ const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof
 /** Is this item the viewer's for My work: owned by the signed-in person, or by the owner text picked without one? */
 /** Owner text as the Owner filter and My work compare it: trimmed, in any case. */
 export const ownKey = (o: string) => o.trim().toLowerCase();
+/** A name's initials for an avatar: the first letter of its first two words (a login splits at @ . _ -). */
+export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
  return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : ownKey(it.owner) === ownKey(mine);
 }

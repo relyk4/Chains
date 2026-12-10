@@ -1,27 +1,37 @@
-// The Backlog view (#377): the plan's unfinished tasks as one ranked list to groom (model/backlog.ts), in a section per
-// upcoming sprint of the plan team's Calendar plus Unplanned. A row is dragged (or moved with Shift+Up and Down) to
-// rank it and, across sections, to set its sprint; each move is one plan edit, one Undo step. Story points, owner and
-// sprint are edited in the row; a new task is added at the top. Each sprint's SP total is held to the team's
-// available SP from Capacity. The row checkboxes pick tasks for the bulk bar (Bulk.tsx).
-import { useMemo, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+// The Backlog view (#377, #483): the plan's unfinished tasks as one ranked list to groom (model/backlog.ts), in a
+// collapsible section per upcoming sprint of the plan team's Calendar plus Unplanned. A row is dragged by its grip, with
+// the mouse, touch or keys (ui/dnd.tsx), or moved with Shift+Up and Down, to rank it and, across sections, to set its
+// sprint; each move is one plan edit, one Undo step. Status, story points and owner are picked in the row
+// (bkPickers.tsx); a new task is added at the top. Each sprint's SP total is held to the team's available SP from
+// Capacity. The row checkboxes pick tasks for the bulk bar (Bulk.tsx).
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { monDay } from '../../../shared/dates';
 import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
 import { newItem } from '../model/addAt';
+import { ownKey } from '../model/compute';
 import type { Computed, Item } from '../model/types';
 import { addHome } from '../state/actions';
 import { cell } from '../state/cell';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
-import { calNames, psNames, psOpts, type CalNames } from '../state/planCal';
-import { mutate, store, toast } from '../state/store';
-import { Count } from '../ui/controls';
-import { Checkbox, NumberField, Select } from '../ui/fields';
+import { calNames, type CalNames } from '../state/planCal';
+import { mutate, setView, store, toast } from '../state/store';
+import { moduleOn, people } from '../state/team';
+import { IconButton } from '../ui/controls';
+import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
+import { Checkbox } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Item as MItem, Menu, Sep } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { mselToggle } from './Bulk';
-import { OwnerF, setSp } from './ItemEditor';
+import { goCalendar } from './commands';
+import { OwnerPick, PointsPick, StatusPick } from './bkPickers';
 import { openItem } from './QuickEdit';
+import { KindGlyph } from './rowbits';
 
-/** Where a dragged row would land: its section and the row it goes before (null: the section's end). */
-const drop = cell<{ id: string; to: string; before: string | null } | null>(null);
+/** The sections folded shut, by sprint; for this visit. */
+const shut = cell<ReadonlySet<string>>(new Set());
+/** A section's drag container id: '' (Unplanned) can't be one, and a prefix keeps it apart from task ids. */
+const SEC = 'sec:';
 
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it. */
 export function bkMove(id: string, to: string, before: string | null) {
@@ -36,18 +46,53 @@ export function Backlog() {
   return <div id="bkv" className="bkv" hidden={!on} role="tabpanel" aria-labelledby="tab-backlog">{on ? <Body /> : null}</div>;
 }
 
+const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Unplanned' : cal?.titles[s] ?? s;
+const label = (C: Computed, t: Item) => `${C.lbl[t.id] ?? ''} ${t.name || 'Untitled'}`.trim();
+
 function Body() {
-  const { C } = usePlan(), cal = calNames.use(), edit = useCanEdit(), msel = useStore(s => s.v.msel), dr = drop.use();
+  const { C } = usePlan(), cal = calNames.use(), edit = useCanEdit(), closed = shut.use();
+  const ps = useStore(s => s.ownerOut?.people);
   const tasks = useMemo(() => backlogTasks(C), [C]);
   const secs = useMemo(() => backlogSections(tasks, cal), [tasks, cal]);
+  // Who a task can go to: the people the user may see, then every other owner the plan names, by name.
+  const owners = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const n of [...(ps ?? []).map(p => p.name), ...C.order.map(t => t.owner.trim())]) if (n && !m.has(ownKey(n))) m.set(ownKey(n), n);
+    return [...m.values()].sort((a, b) => a.localeCompare(b));
+  }, [ps, C]);
+  const groups = useMemo(() => Object.fromEntries(secs.map(s => [SEC + s.sprint, closed.has(s.sprint) ? [] : s.tasks.map(t => t.id)])), [secs, closed]);
   const sp = secs.reduce((n, s) => n + s.sp, 0);
+  const move = (id: string, c: string, at: number) => { const rest = groups[c]!.filter(x => x !== id); bkMove(id, c.slice(SEC.length), rest[at] ?? null) };
   return <>
     <div className="bk-bar">
       {edit ? <QuickAdd C={C} /> : null}
       <span className="muted bk-n">{`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${sp} SP`}</span>
+      <BarMenu secs={secs} />
     </div>
-    {secs.map(s => <Section key={s.sprint} s={s} secs={secs} C={C} cal={cal} edit={edit} msel={msel} dr={dr} />)}
+    {tasks.length || secs.length > 1
+      ? <SortableGroups groups={groups} onMove={move} name={id => { const t = C.map[id]; return t ? label(C, t) : '' }}
+        groupName={c => secName(c.slice(SEC.length), cal)}
+        overlay={id => { const t = C.map[id]; return t ? <div className="drag-card"><Ico n="grip" />{label(C, t)}</div> : null }}>
+        {secs.map(s => <Section key={s.sprint} s={s} secs={secs} C={C} cal={cal} edit={edit} open={!closed.has(s.sprint)} owners={owners} />)}
+      </SortableGroups>
+      : <div className="bk-none">
+        <Ico n="rank" />
+        <p>{C.fs ? 'No unfinished tasks match the filter.' : 'Every task is done, or there are none yet.'}</p>
+        <p className="muted">{edit ? 'Add a task above. The backlog lists the tasks not done yet, ranked, by sprint.' : 'The backlog lists the tasks not done yet, ranked, by sprint.'}</p>
+      </div>}
   </>;
+}
+
+/** The backlog's secondary actions, out of the way of the list. */
+function BarMenu({ secs }: { secs: BkSection[] }) {
+  const cal = moduleOn(people.use(), 'calendar');
+  return <Menu id="bk-more" label="Backlog actions" trigger={<IconButton icon="more" id="bk-more-btn" label="Backlog actions" tip="More" />}>
+    <MItem onSelect={() => shut.set(new Set())}><Ico n="unfold" />Expand all sections</MItem>
+    <MItem onSelect={() => shut.set(new Set(secs.map(s => s.sprint)))}><Ico n="fold" />Collapse all sections</MItem>
+    {cal ? <><Sep /><MItem onSelect={goCalendar} tip="Sprints, their dates and the team's capacity live in the Calendar"><Ico n="calendar" />Plan sprints in the Calendar</MItem></> : null}
+    <Sep />
+    <MItem onSelect={() => setView({ msel: [] })} disabled={!store.get().v.msel.length}><Ico n="x" />Clear the selection</MItem>
+  </Menu>;
 }
 
 /** A new task, ranked first, in the feature of the selected item or else the plan's last; Unplanned. */
@@ -70,38 +115,38 @@ function QuickAdd({ C }: { C: Computed }) {
   </form>;
 }
 
-interface SecP { s: BkSection; secs: BkSection[]; C: Computed; cal: CalNames | null; edit: boolean; msel: string[]; dr: { id: string; to: string; before: string | null } | null }
-function Section({ s, secs, C, cal, edit, msel, dr }: SecP) {
-  const name = s.sprint === UNPLANNED ? 'Unplanned' : cal?.titles[s.sprint] ?? s.sprint, over = s.cap !== null && s.sp > s.cap, here = dr?.to === s.sprint;
-  const over$ = (e: DragEvent<HTMLElement>) => {
-    const id = dr?.id; if (!id) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    // The row under the pointer: before it in its top half, after it in its bottom half.
-    const row = (e.target as HTMLElement).closest<HTMLElement>('.bk-row'), ids = s.tasks.map(t => t.id).filter(x => x !== id);
-    let before: string | null = null;
-    if (row && row.dataset.id !== id) { const b = row.getBoundingClientRect(), k = ids.indexOf(row.dataset.id!); before = e.clientY < b.top + b.height / 2 ? row.dataset.id! : ids[k + 1] ?? null }
-    else if (row) return; // over itself: where it was last
-    if (dr.to !== s.sprint || dr.before !== before) drop.set({ id, to: s.sprint, before });
-  };
-  const drop$ = (e: DragEvent<HTMLElement>) => { e.preventDefault(); const d = drop.get(); drop.set(null); if (d && d.before !== d.id) bkMove(d.id, d.to, d.before) };
-  return <section className={'bk-sec' + (here ? ' over' : '')} data-sprint={s.sprint} aria-label={name} onDragOver={edit ? over$ : undefined} onDrop={edit ? drop$ : undefined}>
-    <h3 className="bk-sh">
-      <span className="bk-st">{name}</span><Count n={s.tasks.length} label={`${s.tasks.length} ${s.tasks.length === 1 ? 'task' : 'tasks'}`} />
-      {s.cap !== null
-        ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
-        : <span className="bk-cap">{`${s.sp} SP`}</span>}
-    </h3>
-    <ol className="bk-list" aria-label={name}>
-      {s.tasks.map(t => <Row key={t.id} t={t} C={C} cal={cal} secs={secs} edit={edit} picked={msel.includes(t.id)} lifted={dr?.id === t.id} mark={here && dr.before === t.id && dr.id !== t.id} />)}
-      {here && dr.before === null ? <li className="bk-mark" aria-hidden="true"></li> : null}
-      {s.tasks.length ? null : <li className="muted bk-empty">{edit ? 'No tasks. Drag one here to put it in this sprint.' : 'No tasks.'}</li>}
-    </ol>
-  </section>;
+interface SecP { s: BkSection; secs: BkSection[]; C: Computed; cal: CalNames | null; edit: boolean; open: boolean; owners: readonly string[] }
+function Section({ s, secs, C, cal, edit, open, owners }: SecP) {
+  const name = secName(s.sprint, cal), over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], n = s.tasks.length;
+  const now = s.sprint !== UNPLANNED && cal?.now === s.sprint, hid = 'bk-h-' + secs.indexOf(s);
+  const toggle = () => { const x = new Set(shut.get()); if (open) x.add(s.sprint); else x.delete(s.sprint); shut.set(x) };
+  return <SortableGroup id={SEC + s.sprint}>{(ids, dropRef, isOver) =>
+    <section ref={dropRef} className={'bk-sec' + (isOver ? ' over' : '') + (open ? '' : ' shut')} data-sprint={s.sprint} aria-labelledby={hid}>
+      <h3 className="bk-sh">
+        <button type="button" id={hid} className="bk-tog" aria-expanded={open} onClick={toggle}>
+          <Ico n={open ? 'chev-down' : 'chev-right'} /><span className="bk-st">{name}</span>
+        </button>
+        {now ? <span className="chip bk-now">Current</span> : null}
+        <span className="bk-cnt">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span>
+        {span ? <span className="bk-dt">{`${monDay(span.start)} – ${monDay(span.end)}`}</span> : null}
+        {s.cap !== null
+          ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
+          : <span className="bk-cap">{`${s.sp} SP`}</span>}
+      </h3>
+      {open
+        ? <ol className="bk-list" aria-label={name}>
+          {ids.map(id => { const t = C.map[id]; return t ? <Row key={id} t={t} C={C} secs={secs} edit={edit} owners={owners} /> : null })}
+          {ids.length ? null : <li className="bk-empty">{edit ? (s.sprint === UNPLANNED ? 'Nothing unplanned. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</li>}
+        </ol>
+        : null}
+    </section>}
+  </SortableGroup>;
 }
 
-interface RowP { t: Item; C: Computed; cal: CalNames | null; secs: BkSection[]; edit: boolean; picked: boolean; lifted: boolean; mark: boolean }
-function Row({ t, C, cal, secs, edit, picked, lifted, mark }: RowP) {
-  const rk = C.rank[t.id], label = `${C.lbl[t.id] ?? ''} ${t.name || 'Untitled'}`.trim();
+interface RowP { t: Item; C: Computed; secs: BkSection[]; edit: boolean; owners: readonly string[] }
+function Row({ t, C, secs, edit, owners }: RowP) {
+  const l = label(C, t), it = useSortableItem(t.id, `Move ${l}`);
+  const picked = useStore(s => s.v.msel.includes(t.id)), sel = useStore(s => s.v.sel === t.id);
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
@@ -109,32 +154,21 @@ function Row({ t, C, cal, secs, edit, picked, lifted, mark }: RowP) {
     const all = [...document.querySelectorAll<HTMLElement>('#bkv .bk-name')], i = all.indexOf(e.currentTarget);
     all[i + (e.key === 'ArrowUp' ? -1 : 1)]?.focus();
   };
-  return <>
-    {mark ? <li className="bk-mark" aria-hidden="true"></li> : null}
-    <li className={'bk-row' + (lifted ? ' lift' : '')} data-id={t.id} draggable={edit}
-      onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', label); drop.set({ id: t.id, to: t.sprint || UNPLANNED, before: t.id }) }}
-      onDragEnd={() => drop.set(null)}>
-      {edit ? <Checkbox className="bk-pick" checked={picked} aria-label={`Select ${label}`} onChange={() => mselToggle(t.id)} /> : null}
-      {edit ? <span className="bk-grip" aria-hidden="true"><Ico n="grip" /></span> : null}
-      <span className="bk-rk" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'}>{rk ? `#${rk}` : '–'}</span>
-      <button type="button" className="bk-name" onClick={e => openItem(t.id, { el: e.currentTarget })} onKeyDown={key}>
-        <span className="bk-key">{C.lbl[t.id]}</span>{t.name || 'Untitled'}
-      </button>
-      <NumberField className="bk-sp" aria-label={`Story points of ${label}`} value={t.sp === undefined ? '' : String(t.sp)} min={0} step={0.5} disabled={!edit} placeholder="SP" onCommit={v => { setSp(t.id, v) }} />
-      <OwnerF it={t} id={'bk-ow-' + t.id} className="bk-ow" aria-label={`Owner of ${label}`} placeholder="Owner" disabled={!edit} />
-      <SprintF t={t} cal={cal} label={label} edit={edit} />
-    </li>
-  </>;
-}
-
-/** The row's sprint: a pick from the team's Calendar, or free text kept when it is left. */
-function SprintF({ t, cal, label, edit }: { t: Item; cal: CalNames | null; label: string; edit: boolean }) {
-  const names = psNames(cal, 'sprint'), v = t.sprint || '';
-  const set = (x: string) => { const s = x.trim().slice(0, 120); if (s !== v) mutate((_, C) => { const o = C.map[t.id]; if (!o) return; if (s) o.sprint = s; else delete o.sprint }) };
-  return names
-    ? <Select className="bk-spr" aria-label={`Sprint of ${label}`} value={v} disabled={!edit} options={psOpts(names, v, cal?.titles)} onChange={set} />
-    : <input key={v} className="bk-spr" aria-label={`Sprint of ${label}`} defaultValue={v} maxLength={120} placeholder="Sprint" disabled={!edit}
-      onBlur={e => set(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />;
+  const rk = C.rank[t.id];
+  return <li ref={it.setNode} style={it.style} data-id={t.id} aria-current={sel ? 'true' : undefined}
+    className={'bk-row' + (it.dragging ? ' drag-gap' : '') + (picked ? ' picked' : '') + (sel ? ' sel' : '')}>
+    {edit ? <DragHandle {...it.handle} /> : null}
+    {edit ? <Checkbox className="bk-pick" checked={picked} aria-label={`Select ${l}`} onChange={() => mselToggle(t.id)} /> : null}
+    <KindGlyph C={C} n={t} rich />
+    <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'} onClick={e => openItem(t.id, { el: e.currentTarget })} onKeyDown={key}>
+      <span className="bk-key">{C.lbl[t.id]}</span><span className="bk-tt">{t.name || 'Untitled'}</span>
+    </button>
+    <span className="bk-side">
+      <StatusPick t={t} label={l} edit={edit} />
+      <PointsPick t={t} label={l} edit={edit} />
+      <OwnerPick t={t} label={l} edit={edit} owners={owners} />
+    </span>
+  </li>;
 }
 
 /** Shift+Up or Down: one place up or down the list; past a section's first or last row, into the section before or after. */
