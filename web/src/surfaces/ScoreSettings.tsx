@@ -51,7 +51,7 @@ export function ScoreSettings({ S }: { S: Plan }) {
       {c ? <button className="btn" data-act="score-rank" disabled={!scored} onClick={rank}><Ico n="rank" />Rank by score</button> : null}
     </div>
     {c ? <p className="hint">{scored ? `Rank by score puts the ${scored} unfinished ${scored === 1 ? 'task' : 'tasks'} with a score at the top of the priority list, highest first. The rest keep their order below. You can still reorder by hand.` : 'No unfinished task has a score yet: fill in its fields in the editor or the Grid.'}</p> : null}
-    <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="score-dlg" labelledBy="score-h" describedBy="score-p" dismiss="backdrop">
+    <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="score-dlg" labelledBy="score-h" describedBy="score-p" dismiss="backdrop" live>
       {open ? <ScoreForm S={S} onClose={() => setOpen(false)} /> : null}
     </DialogShell>
   </EditOnly>;

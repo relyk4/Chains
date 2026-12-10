@@ -55,7 +55,7 @@ export function Rules({ S }: { S: Plan }) {
     {rs.length ? <ul className="rules" id="rules-sum">{rs.map(r => <li key={r.id} className={r.off ? 'muted' : undefined}>{sentence(r) + (r.off ? ' (off)' : '')}</li>)}</ul>
       : <p className="hint">No rules yet. A rule changes a task when its status or labels change.</p>}
     <div className="btns"><button className="btn" data-act="rules" onClick={() => setOpen(true)}><Ico n="pencil" />{rs.length ? 'Edit rules…' : 'Add rules…'}</button></div>
-    <DialogShell open={open} onClose={() => setOpen(false)} className="wide" id="rules-dlg" labelledBy="rules-h" describedBy="rules-p" dismiss="backdrop">
+    <DialogShell open={open} onClose={() => setOpen(false)} className="wide" id="rules-dlg" labelledBy="rules-h" describedBy="rules-p" dismiss="backdrop" live>
       {open ? <RulesForm S={S} onClose={() => setOpen(false)} /> : null}
     </DialogShell>
   </>;

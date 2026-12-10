@@ -274,7 +274,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#dr [data-act=rules]').click(); await settle();
     $('#rules-dlg [data-act=rule-add]').click(); await settle();
     ok($$('#rules-dlg [data-rule] [data-rk]').length === 2 && $('#dr #rules-sum')?.textContent.includes('then remove the label review'), 'Plan settings > Add rules… opens the rules dialog; Add a rule adds a When/Then row, shown as a sentence in the panel (#414, #487)');
-    $('#rules-dlg [data-rule] [aria-label="Delete this rule"]').click(); $('#rules-dlg [data-act=rules-done]').click(); await settle();
+    $('#rules-dlg').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(!$('#rules-dlg [data-rule]') && $('#rules-dlg'), 'Ctrl+Z in the rules dialog, which saves as you go, undoes the new rule and leaves the dialog open (#487)');
+    $('#rules-dlg [data-act=rules-done]').click(); await settle();
     $('#dr [data-act=close]').click(); await settle()}
   {const y = (el, type, yy) => at(el, type, 300, yy);
     ok([...$('#grid .hdr').children].map(c => c.className).join() === 'hst,tl,hrl', 'the map header shows the step row, then the timeline, then the Releases row');
