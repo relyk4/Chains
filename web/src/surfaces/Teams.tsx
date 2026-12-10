@@ -1,5 +1,5 @@
 // People & teams > Teams (#428): a table of teams with their size, PMs and sign-in group. A row its viewer may change
-// opens the team's dialog: the rename, the sign-in group mapping (#212) and, for admins, Delete team. Admins add a
+// opens the team's dialog: the rename, its members (#489), the sign-in group mapping (#212) and, for admins, Delete team. Admins add a
 // team from the toolbar; a typed but not yet added name holds Settings once on closing (#211).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from '../state/store';
@@ -8,6 +8,7 @@ import { IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { CommitInput } from './edparts';
+import { Members } from './TeamMembers';
 
 /** Run a change; its error, if any, goes to a toast. */
 const run = (p: Promise<void>) => { p.catch((e: Error) => toast(e.message)) };
@@ -26,8 +27,8 @@ function TeamGroups({ t }: { t: Team }) {
 }
 
 /** A team's dialog; its fields save as each one is left, as before. */
-function TeamDialog({ t, groups, onClose }: { t: Team; groups: boolean; onClose: () => void }) {
-  const canRename = t.can.includes('rename'), canDelete = t.can.includes('delete'), map = (groups || t.source === 'group') && t.can.includes('map');
+function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => void }) {
+  const canRename = t.can.includes('rename'), canDelete = t.can.includes('delete'), map = (data.settings.groups || t.source === 'group') && t.can.includes('map');
   const [sure, setSure] = useState(false);
   return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy="pt-team-h" dismiss="backdrop">
     <h2 id="pt-team-h">{t.name}</h2>
@@ -35,6 +36,7 @@ function TeamDialog({ t, groups, onClose }: { t: Team; groups: boolean; onClose:
       {canRename ? <label className="field">Team name<CommitInput className="pt-tn" aria-label={`Team name, ${t.name}`} value={t.name} onCommit={v => { if (v.trim() && v.trim() !== t.name) run(renameTeam(t, v)) }} /></label> : null}
       {map ? <TeamGroups t={t} /> : null}
     </div>
+    <Members t={t} data={data} onLeft={onClose} />
     <div className="btns">
       {canDelete ? sure ? <><span className="hint">Its people and plans are left with no team.</span>
         <button className="btn danger" data-del={t.id} aria-label={`Delete team ${t.name}`} onClick={() => deleteTeam(t).then(onClose, (e: Error) => toast(e.message))}><Ico n="trash" />Delete team</button></>
@@ -87,6 +89,6 @@ export function TeamsTab({ data, onDraft, warn }: { data: P; onDraft: (name: str
         </tr>;
       })}</tbody>
     </table> : <p className="hint">No teams yet.</p>}
-    {cur ? <TeamDialog key={cur.id} t={cur} groups={groups} onClose={() => setOpen(null)} /> : null}
+    {cur ? <TeamDialog key={cur.id} t={cur} data={data} onClose={() => setOpen(null)} /> : null}
   </>;
 }

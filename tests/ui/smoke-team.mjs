@@ -688,8 +688,42 @@ try {
     ok(C.$('#pt-new-open') && C.$$('#pt-teams [data-team] .pt-mo').length === C.$$('#pt-teams [data-team]').length, 'an admin can add a team and open every team');
     C.$('#pt-teams [data-team] .pt-mo').click(); await settle();
     ok(C.$('#pt-team-dlg [aria-label^="Team name,"]') && C.$('#pt-del-ask'), 'a team\'s dialog holds its rename and Delete team');
+    // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.
+    const rm = () => C.$(`#pt-mem-list [data-rm="${ids[SAM]}"]`);
+    await until(rm, 'the team\'s members');
+    rm().click(); await until(() => !C.$(`#pt-mem-list [data-member="${ids[SAM]}"]`), 'Sam taken off the team');
+    C.$('#pt-add-people').click(); await settle();
+    C.typeTo(C.$('#pt-pick-q'), 'Sam'); await until(() => C.$(`#pt-pick-list [data-pick="${ids[SAM]}"] [role=checkbox]`), 'Sam in the picker');
+    C.$(`#pt-pick-list [data-pick="${ids[SAM]}"] [role=checkbox]`).click(); await settle();
+    const addLabel = C.$('#pt-pick-add').textContent;
+    C.$('#pt-pick-add').click(); await until(() => !C.$('#pt-pick') && C.$(`#pt-mem-list [data-member="${ids[SAM]}"]`), 'Sam added back');
+    ok(addLabel === 'Add 1 person to Data platform', 'an admin removes a member from the team dialog and adds them back with Add people: ' + addLabel);
     C.$('#pt-team-close').click(); await settle();
+    C.$('#pt-tab-people').click(); await until(() => C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`), 'the People tab\'s ticks');
+    C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-rm'), 'the bulk bar');
+    C.$('#pt-bulk-rm').click(); (await until(() => C.$('#pt-bulk-go'), 'the bulk dialog')).click();
+    await until(async () => (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).team_id === null, 'Sam off his team in bulk');
+    await until(() => !C.$('#pt-bulk'), 'the selection cleared');
+    C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-move'), 'the bulk bar');
+    C.$('#pt-bulk-move').click(); (await until(() => C.$('#pt-bulk-go'), 'the bulk dialog')).click();
+    await until(async () => (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).team_id !== null, 'Sam moved back in bulk');
+    ok(await until(() => !C.$('#pt-bulk'), 'the bulk bar to go'), 'an admin removes and moves people in bulk from the People tab');
     C.$('#ap-x').click(); await settle()}
+  {// #489: Pat (the PM) takes Mo off the team, then adds him back; the picker offers only people with no team.
+    const E = await page(PAT, html);
+    E.$('#app-set').click(); await settle(); E.$('#ap-people').click(); await settle();
+    E.$('#pt-tab-teams').click(); await settle();
+    E.$('#pt-teams [data-team] .pt-mo').click(); await until(() => E.$(`#pt-mem-list [data-rm="${ids[MO]}"]`), 'Pat sees Mo in Members');
+    ok(E.$(`#pt-mem-list [data-member="${ids[PAT]}"] [data-rm]`) && !E.$(`#pt-mem-list [data-member="${ids['ada@demo.example']}"] [data-rm]`), 'a PM gets Remove for their members, not for an admin');
+    E.$(`#pt-mem-list [data-rm="${ids[MO]}"]`).click(); await until(() => !E.$(`#pt-mem-list [data-member="${ids[MO]}"]`), 'Mo taken off');
+    E.$('#pt-add-people').click(); await until(() => E.$(`#pt-pick-list [data-pick="${ids[MO]}"] [role=checkbox]`), 'Mo in Pat\'s picker');
+    const offered = E.$$('#pt-pick-list [data-pick]'), onTeam = offered.filter(li => li.querySelector('.pt-on')).length;
+    E.$(`#pt-pick-list [data-pick="${ids[MO]}"] [role=checkbox]`).click(); await settle();
+    E.$('#pt-pick-add').click(); await until(() => E.$(`#pt-mem-list [data-member="${ids[MO]}"]`), 'Mo added back');
+    ok(offered.length >= 1 && onTeam === 0, 'a PM removes a member and adds them back, picking only from people with no team: ' + offered.length);
+    E.$(`#pt-mem-list [data-rm="${ids[PAT]}"]`).click(); await settle();
+    ok(/You'll lose PM access to Data platform/.test(E.$('.pt-ask')?.textContent ?? '') && E.$(`#pt-mem-list [data-member="${ids[PAT]}"]`), 'a PM taking themselves off asks first');
+    E.close()}
   C.$('#cal-btn').click(); await settle(); await december(C);
   await C.more('hol-btn');
   const sw = () => C.$(`#hol-fed li[data-date="${xmas}"] [role=switch]`);

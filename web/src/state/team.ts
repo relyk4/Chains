@@ -84,6 +84,18 @@ export const addTeam = (name: string) => change('POST', '/api/teams', { name }, 
 export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams/' + t.id, { name, rev: t.rev }, t.name);
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
 export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
+/** Put several people on a team, or on none (#489): one PATCH each, so each is its own logged change, then the lists
+ * once. You go last, since taking yourself off your team ends your say over the rest. Says who wasn't changed and why. */
+export async function setTeams(list: Person[], team: number | null, me: number): Promise<string[]> {
+  const failed: string[] = [];
+  for (const p of [...list].sort((a, b) => Number(a.id === me) - Number(b.id === me))) {
+    try { await api('PATCH', '/api/people/' + p.id, { team_id: team, rev: p.rev }) } catch (e) {
+      failed.push(`${p.name || p.login}: ${e instanceof ApiError && e.status === 409 ? 'someone else changed them just now' : (e as Error).message}`);
+    }
+  }
+  await loadPeople();
+  return failed;
+}
 /** Built-in sign-in (#395): an admin or PM adds someone with a temporary password; a PM's join the PM's team. */
 export const addPerson = (b: { login: string; name: string; password: string; team_id: number | null; role?: Role }) => change('POST', '/api/people', b, 'the people');
 /** A temporary password they must change at their next sign-in; their sessions end. */

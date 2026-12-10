@@ -16,10 +16,13 @@
  .pt-tbl td{padding:0;border:0}
  .pt-tbl td.pt-who{flex:0 0 calc(100% - var(--ctl-sm) - var(--s2));min-width:0;order:1;overflow:hidden}
  .pt-tbl .pt-c-act{order:2;width:var(--ctl-sm)}
- .pt-person>td:nth-child(2){margin-left:calc(var(--ctl-sm) + var(--s3))}
+ .pt-person>td.pt-c-role{margin-left:calc(var(--ctl-sm) + var(--s3))}
+ .pt-tbl .pt-c-sel{order:0;width:auto}
+ .pt-tbl tr:has(>.pt-c-sel) td.pt-who{flex-basis:calc(100% - var(--ctl-sm) - var(--ctl-xs) - 2*var(--s2))}
+ .pt-person:has(>.pt-c-sel)>td.pt-c-role{margin-left:calc(var(--ctl-sm) + var(--ctl-xs) + var(--s2) + var(--s3))}
  .pt-q{flex-basis:100%}
- .pt-tbl td:not(.pt-who,.pt-c-act){order:3;color:var(--mute);font-size:var(--t-sm)}
- .pt-tbl td:not(.pt-who,.pt-c-act)+td:not(.pt-c-act)::before{content:'·';margin-right:var(--s2)}
+ .pt-tbl td:not(.pt-who,.pt-c-act,.pt-c-sel){order:3;color:var(--mute);font-size:var(--t-sm)}
+ .pt-tbl td:not(.pt-who,.pt-c-act,.pt-c-sel)+td:not(.pt-c-act)::before{content:'·';margin-right:var(--s2)}
  .pt-tbl tr.pt-gh{display:block}
 }
 /* The map's Rows switch is icon-only below 1440px so the toolbar still fits a laptop screen; the words stay for screen readers and in the tooltip. */

@@ -2,17 +2,16 @@
 // The team filter and the search run on the server a page at a time (#212); role, password sign-in, last seen and
 // grouping aren't server filters, so while one is on the page loads every page of the team filter and search, then
 // filters, groups and pages here. A row its viewer may change opens Edit; its ⋯ menu holds the rest.
-import { useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import { initials } from '../model/compute';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { ago, toast } from '../state/store';
 import { editPerson, peopleAll, peoplePage, ROLE_LABEL, type People as P, type PeopleFilter, type Person, type Role } from '../state/team';
 import { Count, IconButton } from '../ui/controls';
-import { Select } from '../ui/fields';
+import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
-import { whoColor } from './OooMonth';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
+import { Avatar, BulkBar } from './TeamMembers';
 
 /** People per page of the list. */
 const PAGE = 25;
@@ -30,7 +29,6 @@ function seenIn(ts: number | null | undefined, s: Seen) {
   const now = Date.now() / 1000, midnight = new Date().setHours(0, 0, 0, 0) / 1000;
   return s === 'today' ? ts >= midnight : s === 'week' ? ts >= now - 7 * DAY : s === 'old' ? ts < now - 30 * DAY : false;
 }
-const pInitials = (p: Person) => initials(p.name || p.login);
 
 /** One filter chip: a button naming the filter (and its pick) that opens its choices; once picked, an × beside it
  * removes it. Picking the current choice again also clears it. */
@@ -44,7 +42,7 @@ function Chip<K extends string>({ id, label, value, choices, onPick }: { id: str
   </span>;
 }
 
-function PersonRow({ p, data }: { p: Person; data: P }) {
+function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: boolean | null; onPick: (p: Person, on: boolean) => void }) {
   const [dlg, setDlg] = useState<'' | 'edit' | 'set' | 'off'>('');
   const may = (k: Person['can'][number]) => p.can.includes(k), { me } = data;
   // A PM adds someone with no team to their own team in one click.
@@ -55,7 +53,8 @@ function PersonRow({ p, data }: { p: Person; data: P }) {
   // dialogs: React passes their clicks up through the portal, but they aren't inside the row's DOM.
   const open = (e: MouseEvent<HTMLTableRowElement>) => { const t = e.target as Element; if (!dlg && e.currentTarget.contains(t) && !t.closest('button')) setDlg('edit') };
   return <tr className={'pt-person' + (edit ? ' pt-click' : '')} data-person={p.id} onClick={edit ? open : undefined}>
-    <td className="pt-who"><span className="pt-av" aria-hidden="true" style={{ '--who': whoColor(p.id) } as CSSProperties}>{pInitials(p)}</span>
+    {picked === null ? null : <td className="pt-c-sel"><Checkbox checked={picked} aria-label={`Select ${who}`} onChange={v => onPick(p, v)} /></td>}
+    <td className="pt-who"><Avatar p={p} />
       <span className="pt-nm"><span className="pt-name">{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
     <td className="pt-c-role"><span className={'pt-role ' + p.role + (p.role === 'member' ? '' : ' chip')}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>
@@ -73,14 +72,14 @@ function PersonRow({ p, data }: { p: Person; data: P }) {
 }
 
 /** Rows, under a header per group (with its count across every page) when grouped. */
-function Rows({ list, data, group, counts }: { list: Person[]; data: P; group: Group; counts: Map<string, number> }) {
+function Rows({ list, data, group, counts, sel, onPick }: { list: Person[]; data: P; group: Group; counts: Map<string, number>; sel: Map<number, Person> | null; onPick: (p: Person, on: boolean) => void }) {
   const out: ReactNode[] = [];
   let last: string | null = null;
   for (const p of list) {
     const k = groupKey(p, group, data);
-    if (group !== 'none' && k !== last) out.push(<tr key={'g' + k} className="pt-gh" data-group={k}><th colSpan={5} scope="colgroup">{groupLabel(k, group, data)}<span className="cnt">{counts.get(k) ?? 0}</span></th></tr>);
+    if (group !== 'none' && k !== last) out.push(<tr key={'g' + k} className="pt-gh" data-group={k}><th colSpan={sel ? 6 : 5} scope="colgroup">{groupLabel(k, group, data)}<span className="cnt">{counts.get(k) ?? 0}</span></th></tr>);
     last = k;
-    out.push(<PersonRow key={p.id} p={p} data={data} />);
+    out.push(<PersonRow key={p.id} p={p} data={data} picked={sel ? sel.has(p.id) : null} onPick={onPick} />);
   }
   return <>{out}</>;
 }
@@ -102,6 +101,10 @@ export function PeopleList({ data }: { data: P }) {
     return () => { live = false };
   }, [filter, team, q, offset, local, data]);
   const set = (patch: Partial<Filters>) => { setF({ ...f, ...patch }); setOffset(0) };
+  // Ticked people (#489), kept across pages and searches; admins and PMs only. Each one as the list now has them.
+  const [ticked, setTicked] = useState<Map<number, Person>>(() => new Map()), bulk = data.me.role === 'admin' || data.me.role === 'pm';
+  const pick = (p: Person, on: boolean) => setTicked(t => { const m = new Map(t); if (on) m.set(p.id, p); else m.delete(p.id); return m });
+  const picked = [...ticked.values()].map(p => got?.people.find(x => x.id === p.id) ?? p);
   // Filtered, then sorted by group (stable, so names stay in order inside each), then this page of it.
   const rows = got?.all ? got.people.filter(p => (!f.role || p.role === f.role) && (!f.pwd || !!p.has_password === (f.pwd === 'on')) && (!f.seen || seenIn(p.last_seen, f.seen))) : got?.people ?? [];
   const order = group === 'team' ? data.teams.map(t => String(t.id)).concat('') : ROLES as string[];
@@ -131,9 +134,11 @@ export function PeopleList({ data }: { data: P }) {
         {data.canAddPerson ? <AddPerson data={data} /> : null}
       </div>
     </div>
+    {bulk && ticked.size ? <BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /> : null}
     {!got ? <p className="hint">Loading…</p> : shown.length ? <table className="pt-tbl" id="pt-people">
-      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
-      <tbody><Rows list={shown} data={data} group={group} counts={counts} /></tbody>
+      <thead><tr>{bulk ? <th scope="col" className="pt-c-sel"><Checkbox aria-label="Select everyone on this page" checked={shown.every(p => ticked.has(p.id)) ? true : shown.some(p => ticked.has(p.id)) ? 'indeterminate' : false}
+        onChange={v => { const m = new Map(ticked); for (const p of shown) { if (v) m.set(p.id, p); else m.delete(p.id) } setTicked(m) }} /></th> : null}<th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
+      <tbody><Rows list={shown} data={data} group={group} counts={counts} sel={bulk ? ticked : null} onPick={pick} /></tbody>
     </table> : <p className="hint" id="pt-none">{q.trim() || filtered ? 'Nobody matches.' : 'Nobody here.'}</p>}
     {got && total > PAGE ? <div className="pt-pager" id="pt-pager">
       <span className="pt-meta">{`${offset + 1}–${end} of ${total}`}</span>

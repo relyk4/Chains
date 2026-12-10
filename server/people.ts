@@ -293,6 +293,9 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       // Moving someone needs the say of both teams: the one they leave and the one they join.
       if (team !== x.team_id && (!allowed.includes("team") || (team !== null && !can(me, "team", { team_id: team })))) return err(403, NOT_ALLOWED);
       set.team_id = team;
+      // A PM's role belongs to the team they lead (as followGroups does): leaving it makes them a member, unless the
+      // same request names their role.
+      if (team !== x.team_id && x.team_id !== null && x.role === "pm" && !Object.hasOwn(b, "role")) set.role = "member";
     }
     if (Object.hasOwn(b, "role")) {
       const role = b.role as Role;
