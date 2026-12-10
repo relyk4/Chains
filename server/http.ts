@@ -201,7 +201,7 @@ export function makeHandler(files: StaticFiles) {
     }
     // GitLab's webhook (#541) has no sign-in: it proves itself with its own token, after the Host and Origin gate above.
     if (parts.length === 4 && parts[0] === "api" && parts[1] === "integrations" && parts[2] === "gitlab" && parts[3] === "hook" && method === "POST") {
-      const [code, msg, read] = await gitlabHook(req);
+      const [code, msg, read] = await gitlabHook(req, server.requestIP(req)?.address ?? "");
       return code === 204 ? sendBytes(204, "", "text/plain", "no-store", clientClose) : fail(code, msg, !read);
     }
     if (!parts.length || parts[0] !== "api") {

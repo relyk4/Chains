@@ -6,7 +6,7 @@ import { Base, FakeGit, TOKEN } from "./fakes";
 import { http, inOrder, type Json } from "./helpers";
 
 const HOOK = "/api/integrations/gitlab/hook";
-const SECRET = "hook-s3cret-541";
+const SECRET = "hook-s3cret-541-long-enough";
 const EVENT = { object_kind: "issue", project: { path_with_namespace: "acme/shop" }, object_attributes: { title: "x" } };
 
 const hook = (port: number, body: string | Uint8Array, headers: Record<string, string> = { "X-Gitlab-Token": SECRET }) =>
@@ -39,6 +39,8 @@ describe("GitLabHookTest", () => {
       let [code, j] = await setup();
       expect([code, j.has_hook]).toEqual([200, false]);
       expect((await hook(b.port, JSON.stringify(EVENT))).status).toBe(404);
+      [code, j] = await setup({ hook_token: "too-short" });
+      expect([code, j.error]).toEqual([400, "The webhook token must be at least 16 characters"]);
       [code, j] = await setup({ hook_token: SECRET });
       expect([code, j.has_hook]).toEqual([200, true]);
       const [, , raw] = await b.call("GET", "/api/integrations");
@@ -96,13 +98,14 @@ describe("GitLabHookTest", () => {
 describe("GitLabHookRateTest", () => {
   const b = new Base();
 
-  test("a flood of calls is rate limited", async () => {
+  test("a flood of bad calls is limited per address and never blocks GitLab's own", async () => {
     const [code] = await b.call("PUT", "/api/integrations/gitlab", { deployment: "server", base_url: "https://gl.example", hook_token: SECRET });
     expect(code).toBe(200);
     const got: number[] = [];
     for (let i = 0; i < 30; i++) got.push((await hook(b.port, "{}", { "X-Gitlab-Token": "nope" })).status);
     expect(got.slice(0, 10)).toEqual(Array(10).fill(401));
     expect(got).toContain(429);
+    expect((await hook(b.port, "{}")).status).toBe(204);
   });
 });
 

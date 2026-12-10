@@ -100,8 +100,9 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
         // After the row, so a failed save rolls it back; the token column stays empty (see the secrets file).
         // Boards first: a bad one throws, rolling back the row, before the token is written outside the transaction.
         if (kind === "jira" && Object.hasOwn(b, "boards")) setJiraBoards(con, b.boards);
-        setSecretToken(kind, token);
+        // Before the token, so a refused hook token leaves both unchanged.
         const hookMoved = kind === "gitlab" && putHookToken(b);
+        setSecretToken(kind, token);
         audit(con, me ?? user, "integration", prov.label, r ? (r.enabled ? "On" : "Off") : "Not set up",
           `${on ? "On" : "Off"}${tok !== null ? ", token changed" : token ? "" : ", no token"}${moved ? ", address changed" : ""}${hookMoved ? ", webhook token changed" : ""}`);
         return withBoards(con, kind, intPublic(kind, intRow(con, kind)));

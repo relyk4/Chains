@@ -25,7 +25,7 @@ export function GitlabHook({ has, locked, ck }: { has: boolean; locked: boolean;
     <div className="icard-f">
       <div><label className="field">Webhook URL<input data-ihook-url readOnly value={url} onFocus={e => e.currentTarget.select()} /></label>
         <p className="hint"><button type="button" className="btn" data-ia="hook-copy" onClick={copy}><Ico n="copy" />Copy</button> {say}</p></div>
-      <div><label className="field">Secret token<input data-ik="hook_token" type="password" defaultValue="" placeholder={has ? 'Saved. Type a new token to replace it' : 'Make one up and paste it in GitLab too'} autoComplete="new-password" disabled={locked} /></label>
+      <div><label className="field">Secret token<input data-ik="hook_token" type="password" defaultValue="" placeholder={has ? 'Saved. Type a new token to replace it' : 'At least 16 characters; paste the same in GitLab'} autoComplete="new-password" disabled={locked} /></label>
         <p className="hint">{has ? <><Ico n="check" /> A webhook token is saved on the server. </> : null}In GitLab: Settings &gt; Webhooks, this URL, the same secret token, and Issues, Merge request and Milestone events.</p></div>
       {has ? ck('clear_hook', 'Remove the webhook token', 'GitLab\'s calls are then refused, and plans update on the schedule only.') : null}
     </div>
