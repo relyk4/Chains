@@ -124,6 +124,10 @@ export function spField(cfg: IntCfg): string | null {
   return /^[A-Za-z0-9_]{1,60}$/.test(f) ? f : null;
 }
 
+/** The story points field a pull fills tasks from (#538): only one the admin set, never the sprint sync's default, so
+ * plans whose admin never chose a field keep their typed story points (and Data Center isn't read at a Cloud id). */
+const pullSp = (cfg: IntCfg) => (truthy(cfg.sp_field) ? spField(cfg) : null);
+
 function norm(cfg: IntCfg, baseUrl: string, i: Dict, maps: [FieldMapRow, string][]): Rec {
   const f = or(get(i, "fields"), {});
   const st = or(get(f, "status"), {});
@@ -145,7 +149,7 @@ function norm(cfg: IntCfg, baseUrl: string, i: Dict, maps: [FieldMapRow, string]
     blocks, labels: iter(or(get(f, "labels"), [])).map(x => str(x)), release: vers.length ? vers[0] : "",
     sprint: truthy(cfg.sprint_field) ? sprintOf(get(f, str(cfg.sprint_field))) : "",
     notes: jiraText(get(f, "description"), str(or(cfg.api_version, "2")) !== "3"),
-    sp: spField(cfg) ? spOf(get(f, spField(cfg)!)) : null,
+    sp: pullSp(cfg) ? spOf(get(f, pullSp(cfg)!)) : null,
     custom: Object.fromEntries(maps.map(([m, id]) => [m.name, cfVal(get(f, id), m.type, str(or(cfg.api_version, "2")) !== "3")]).filter(([, v]) => v !== undefined)),
   });
 }
@@ -191,7 +195,7 @@ export const Jira: Provider = {
 
   /** Plan fields Jira is the source of truth for: a sync overwrites them, even with a blank. */
   owns(cfg) {
-    return ["name", "status", "owner", "due", "labels", "sp", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
+    return ["name", "status", "owner", "due", "labels", ...(pullSp(cfg) ? ["sp"] : []), ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
   },
 
   async test(cfg) {
@@ -204,7 +208,7 @@ export const Jira: Provider = {
     const maps = fieldMapOf(cfg), warnings: string[] = [], ids = await jiraFields(cfg, maps, false, warnings);
     const mapped = maps.flatMap(m => { const f = ids.get(m.name); return f ? [[m, f.id] as [FieldMapRow, string]] : [] });
     const fields = [...new Set(["summary", "description", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
-      "fixVersions", "resolutiondate", ...(spField(cfg) ? [spField(cfg)!] : []), ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
+      "fixVersions", "resolutiondate", ...(pullSp(cfg) ? [pullSp(cfg)!] : []), ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
       ...mapped.map(([, id]) => id)])];
     const issues: JsonVal[] = [];
     const ver = str(or(cfg.api_version, "2"));

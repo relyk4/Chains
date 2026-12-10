@@ -46,6 +46,20 @@ describe("JiraTest", () => {
   }
 
   inOrder({
+    async test_story_points_follow_jira_only_with_a_story_points_field_set() {
+      // Opt-in (#538): without the admin's field, Jira neither owns story points nor is asked for them, so typed SP stay.
+      await b.setupJira({ sp_field: "" });
+      try {
+        const pid = await b.newPlan(linkedPlan("project = PLAT"));
+        b.fake.reqs.length = 0;
+        const [code, st] = await b.call("POST", `/api/plans/${pid}/sync`);
+        expect([code, st.owns.includes("sp"), st.records.map((r: Json) => r.sp).filter((v: unknown) => v !== null)]).toEqual([200, false, []]);
+        expect(b.fake.reqs.some((q) => q.path.includes("customfield_10016"))).toBe(false);
+      } finally {
+        await b.setupJira();
+      }
+    },
+
     async test_token_is_stored_but_never_echoed() {
       let j = await b.setupJira();
       expect(j.has_token).toBe(true);
