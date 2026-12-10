@@ -21,7 +21,7 @@ export function Lobby() {
     <PageHeader icon="cards" title="Scrum poker" />
     <div className="content pg-narrow">
       <Hero />
-      <Section title="Live now" level={2} count={list?.sessions.length || undefined} countLabel="live sessions">
+      <Section title="Live now" level={2} count={list?.sessions.length || undefined} countLabel={`${list?.sessions.length ?? 0} live ${list?.sessions.length === 1 ? 'session' : 'sessions'}`}>
         {!list ? <Skeleton label="Loading the sessions" /> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
           {list.sessions.map(x => <Card as="li" compact key={x.id}>
             <span className="card-t">{x.name}</span>
@@ -77,7 +77,7 @@ function ArchiveList({ items }: { items: ArchivedSummary[] }) {
   const [open, setOpen] = useState(true), [view, setView] = useState<Archived | null>(null);
   const show = (id: string) => { getArchived(id).then(setView, (e: Error) => toast('Couldn\'t open that session: ' + e.message)) };
   return <Section title={<button className="pk-fold" id="pk-arch" aria-expanded={open} aria-controls="pk-archive" onClick={() => setOpen(o => !o)}>
-      <Ico n={open ? 'chev-down' : 'chev-right'} />Archive</button>} count={items.length} countLabel="ended sessions">
+      <Ico n={open ? 'chev-down' : 'chev-right'} />Archive</button>} count={items.length} countLabel={`${items.length} ended ${items.length === 1 ? 'session' : 'sessions'}`}>
     {open ? <ul className="pk-arch" id="pk-archive">
       {items.map(a => <li key={a.id}>
         <button className="pk-arow" data-archived={a.id} onClick={() => show(a.id)}>

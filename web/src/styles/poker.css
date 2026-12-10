@@ -12,6 +12,9 @@
 .pk-hero h1{margin:0;font-size:var(--pk-hero-t);font-weight:var(--w-bold);text-wrap:balance}
 .pk-hero p{max-width:52ch;margin:0;color:var(--mute);text-wrap:pretty}
 .pk-start{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3);width:100%;max-width:var(--pk-start);margin-top:var(--s4)}
+/* In a module page's reading column the hero lines up with the sections under it. */
+.pg-narrow>.pk-hero{align-items:flex-start;text-align:left}
+.pg-narrow>.pk-hero .pk-start{justify-content:flex-start}
 .pk-start input{flex:1 1 14em;min-width:0;min-height:var(--ctl)}
 .pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pk-tile),1fr));gap:var(--s4);margin:0;padding:0;list-style:none}
 .pk-tacts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}
@@ -177,7 +180,6 @@
  .pk-btns>.btn{flex:1}
  .pk-arow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1)}
  .pk-arow>.ico{display:none}
- .pk-arow .pk-sm{white-space:normal}
  .pk-inv span,.pk-deckpill{display:none}
  .pk-inv{width:var(--ctl);padding:0;justify-content:center}
  #pk-add-dlg .seg .ico{display:none}
