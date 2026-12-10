@@ -47,3 +47,10 @@ export function forecast(ids: ReadonlySet<string>, items: readonly Item[], rows:
 
 /** The unit a release is best counted in: story points once any of its tasks has some, else tasks. */
 export const burnUnit = (ts: readonly Item[]): BurnUnit => (ts.some(t => (t.sp ?? 0) > 0) ? 'sp' : 'count');
+
+/** The weeks worth charting: from the first with any work in the release (before it, its tasks weren't in it or didn't
+ * exist, and a run of zeros would read as work suddenly appearing). Empty under two such points: nothing to draw. */
+export function charted(f: Forecast): FcPoint[] {
+  const s = f.points.findIndex(p => p.remaining + p.done > 0);
+  return s < 0 || f.points.length - s < 2 ? [] : f.points.slice(s);
+}

@@ -6,7 +6,7 @@ import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
 import { localStart } from '../model/burndown';
 import { fd } from '../model/core';
 import { UNIT_NAME, type BurnUnit } from '../model/burndown';
-import { FC_WEEKS, PACE_WEEKS, burnUnit, forecast, type FcPoint, type Forecast } from '../model/forecast';
+import { FC_WEEKS, PACE_WEEKS, burnUnit, forecast, charted, type FcPoint, type Forecast } from '../model/forecast';
 import type { Computed, RelStat } from '../model/types';
 import { round1 } from '../model/velocity';
 import { usePlanHistory } from '../state/burndown';
@@ -24,16 +24,13 @@ export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
   const from = localStart(isoDay(T - weekday(T) - FC_WEEKS * 7)), log = usePlanHistory(from, 'the release forecast');
   const f = useMemo(() => (log ? forecast(x.ids, S.items, log.rows, today, unit, localStart, log.base) : null), [log, x.ids, S.items, today, unit]);
   const due = x.due ?? null, u = UNIT_NAME[unit];
-  // The chart starts at the first week the release had any work: before that its tasks weren't in it (or didn't
-  // exist), and a run of zeros would read as work that suddenly appeared. Under two weeks of that, or no pace to
-  // project, there's nothing to draw.
-  const s = f ? f.points.findIndex(p => p.remaining + p.done > 0) : -1, shown = f && s >= 0 ? f.points.slice(s) : [];
+  const shown = f ? charted(f) : [];
   return <section className="vel relfc" aria-labelledby="relfc-h">
     <SectionHead className="vel-hd" title="Forecast" headingId="relfc-h">
       <Segmented id="relfc-unit" aria-label="Count" attr="data-unit" value={unit} onPick={setPick} choices={[{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' }]} />
     </SectionHead>
     {!f ? <Skeleton label="Loading the plan's history" /> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p>
-      : f.finish === null || shown.length < 2 ? <Empty icon="chart" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, null, due, u)}</Empty> : <>
+      : f.finish === null || !shown.length ? <Empty icon="chart" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, null, due, u)}</Empty> : <>
       <p className="vel-sum" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, f.finish, due, u)}</p>
       <FcChart f={f} shown={shown} fin={dayNum(f.finish)!} due={due} T={T} />
       <p className="hint vel-note">{`The pace is the ${u} this release finished over the last ${PACE_WEEKS} whole weeks; work added or removed since counts as it is now.`}</p>
