@@ -59,6 +59,7 @@ describe("DashboardTest", () => {
       expect(await call(SAM, "PUT", url, { widgets: [w, w] })).toEqual(bad);
       expect(await call(SAM, "PUT", url, { widgets: Array.from({ length: 13 }, (_, i) => ({ ...w, id: "w" + i })) })).toEqual(bad);
       expect(await call(NIA, "GET", url)).toEqual([404, { error: "Team not found" }]);
+      expect(await call(SAM, "PUT", url, { widgets: [{ ...w, title: "x".repeat(17000) }] })).toEqual([413, { error: "That layout is too large" }]);
       expect(await as(SAM, "PUT", url, { widgets: null })).toEqual({ team_id: team, widgets: null });
       expect(await as(SAM, "GET", url)).toEqual({ team_id: team, widgets: null });
       expect(await call(SAM, "GET", "/api/dashboard/other")).toEqual([404, { error: "Unknown endpoint" }]);

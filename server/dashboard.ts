@@ -81,11 +81,11 @@ function layout(method: string, con: Database, me: Person, team: number, b: Dict
     con.query("DELETE FROM person_prefs WHERE person_id=? AND key=?").run(me.id, key);
     return [{ team_id: team, widgets: null }, 200];
   }
-  const w = Array.isArray(b.widgets) && b.widgets.length <= MAX_WIDGETS ? layoutOf(b.widgets) : null, value = JSON.stringify(w);
+  if (new TextEncoder().encode(JSON.stringify(b.widgets)).length > MAX_PREF_BYTES) return err(413, "That layout is too large");
+  const w = Array.isArray(b.widgets) && b.widgets.length <= MAX_WIDGETS ? layoutOf(b.widgets) : null;
   if (!w) return err(400, `widgets must be null or a list of at most ${MAX_WIDGETS} widgets with different ids`);
-  if (new TextEncoder().encode(value).length > MAX_PREF_BYTES) return err(413, "That layout is too large");
   con.query("INSERT INTO person_prefs(person_id, key, value, updated) VALUES(?,?,?,?) ON CONFLICT(person_id, key) DO UPDATE SET value=excluded.value, updated=excluded.updated")
-    .run(me.id, key, value, now());
+    .run(me.id, key, JSON.stringify(w), now());
   return [{ team_id: team, widgets: w }, 200];
 }
 

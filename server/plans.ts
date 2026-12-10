@@ -98,6 +98,8 @@ export function logChange(con: Database, row: unknown[]): void {
   con.query(CHANGE_SQL).run(...(row as never[]));
 }
 
+/** Who the made-up history of a sample plan is by: never a real person, so nobody seems to have done it back then. */
+const SAMPLE_AUTHOR = "Sample data";
 const DATED = /^\d{4}-\d{2}-\d{2}$/;
 /** A day's moment for a made-up log row: midday UTC, which is that day from UTC-11 to UTC+11. */
 const noon = (day: string, h: number) => Date.parse(`${day}T${String(h).padStart(2, "0")}:00:00Z`) / 1000;
@@ -132,9 +134,9 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
   // A sample plan's first version and log start back when its history does, so a sprint's report finds it.
   const log = sampleLog(data), t0 = log?.t0 ?? ts;
   con.query("INSERT INTO versions(plan_id,rev,ts,user,note,nchanges,data,created) VALUES(?,?,?,?,?,?,?,?)")
-    .run(pid, 1, t0, user, "Created", 0, blob, t0);
+    .run(pid, 1, t0, log ? SAMPLE_AUTHOR : user, "Created", 0, blob, t0);
   logChange(con, [pid, 1, t0, user, "plan", "plan", data.title, "Plan created", "", data.title]);
-  for (const [at, n, from, to] of log?.rows ?? []) logChange(con, [pid, 1, at, user, n.id, "task", clip(String(n.name ?? ""), 200), "Status", from, to]);
+  for (const [at, n, from, to] of log?.rows ?? []) logChange(con, [pid, 1, at, SAMPLE_AUTHOR, n.id, "task", clip(String(n.name ?? ""), 200), "Status", from, to]);
   return pid;
 }
 
