@@ -398,6 +398,19 @@ points (SP) per person: planned, days off, available and completed.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change.
+- **Sprints from Jira or GitLab**: with integrations on, an admin can pick,
+  per team, a Jira board (Jira card, *Sprints for the Calendar*) or a GitLab
+  group (GitLab card, the same heading) the team's sprints come from. For
+  GitLab, type the group path, like `acme/web`, and add `cadence:12` to use
+  one iteration cadence only. Each sync brings the sprints' names and dates
+  and, for current and finished ones, completed SP: Jira's story points of
+  done issues, or GitLab's weight of closed issues, per assignee. An
+  iteration with no title is named by its dates (`2026-11-02 to
+  2026-11-13`). A strip above the table says when it last synced; the PM
+  has *Sync now*, and a value typed by hand stays until the PM uses the
+  tracker's. GitLab iterations need Premium or Ultimate: on GitLab Free the
+  strip says there are none, and nothing else happens. A team's own sprint
+  cadence makes no sprints while either is set.
 
 ## Metrics
 

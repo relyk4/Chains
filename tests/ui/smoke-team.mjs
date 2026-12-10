@@ -771,7 +771,7 @@ try {
   {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
     A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
     await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
-    ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
+    ok(/Couldn't load the sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
     A.w.fetch = f0}
   ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,OOO days,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);

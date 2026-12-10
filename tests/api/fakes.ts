@@ -296,6 +296,10 @@ export class FakeGit {
   gh = new Map<number, GhIssue>();
   gl = new Map<number, Json>();
   glLinks = new Map<number, Json[]>();
+  /** Group acme's iterations (#539) and the closed issues in each; free: answer 403, like GitLab Free. */
+  glIters: Json[] = [];
+  glIterIssues = new Map<number, Json[]>();
+  glFree = false;
   srv: Bun.Server<undefined>;
   url: string;
 
@@ -337,6 +341,19 @@ export class FakeGit {
         epic: { iid: 2, group_id: 55, title: "Discovery" } }],
     ]);
     this.glLinks = new Map([[7, [{ iid: 8, link_type: "blocks", web_url: web(8) }]]]);
+    this.glFree = false;
+    this.glIters = [
+      { id: 501, iid: 1, title: null, state: 3, start_date: "2026-11-02", due_date: "2026-11-13", iteration_cadence_id: 4 },
+      { id: 502, iid: 2, title: "Iteration 2", state: 2, start_date: "2026-11-16", due_date: "2026-11-27", iteration_cadence_id: 4 },
+      { id: 503, iid: 3, title: "Iteration 3", state: 1, start_date: "2026-11-30", due_date: "2026-12-11", iteration_cadence_id: 4 },
+      { id: 601, iid: 1, title: "Other cadence", state: 1, start_date: "2026-11-30", due_date: "2026-12-04", iteration_cadence_id: 5 },
+    ];
+    const who = (username: string, name: string) => [{ username, name }];
+    this.glIterIssues = new Map([
+      [501, [{ iid: 7, weight: 5, assignees: who("kim", "Kim Diaz"), web_url: web(7) }, { iid: 8, weight: 3, assignees: who("x", "Lee Park"), web_url: web(8) },
+        { iid: 9, weight: 2, assignees: who("zoe", "Zoe Park"), web_url: web(9) }, { iid: 3, weight: 8, assignees: who("kim", "Kim Diaz"), web_url: "https://gl.example/other/x/-/issues/3" }]],
+      [502, [{ iid: 10, weight: 1, assignees: who("kim", "Kim Diaz"), web_url: web(10) }, { iid: 11, weight: null, assignees: who("kim", "Kim Diaz"), web_url: web(11) }]],
+    ]);
   }
 
   close(): void {
@@ -384,6 +401,10 @@ export class FakeGit {
     const q = query(u);
     const path = u.pathname.slice("/api/v4/".length);
     if (path === "user") return [200, { name: "GL Admin", username: "gladmin" }];
+    if (path === "groups/acme/iterations") return this.glFree ? [403, { message: "403 Forbidden" }] : [200, (q.page ?? "1") === "1" ? this.glIters : []];
+    if (path === "groups/acme/issues") {
+      return [200, (q.page ?? "1") === "1" && q.state === "closed" ? this.glIterIssues.get(Number(q.iteration_id)) ?? [] : []];
+    }
     if (path === "groups/55/epics/2") return [200, { iid: 2, title: "Discovery", state: "opened", web_url: "https://gl.example/groups/acme/-/epics/2" }];
     if (path === "users") {
       if (this.badUsers) return [200, [{ name: "Ana Ruiz", username: "ana" }]];

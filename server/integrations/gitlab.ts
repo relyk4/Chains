@@ -8,11 +8,11 @@ import {
 } from "./common";
 import { http, IntError, type IntCfg } from "./http";
 
-const call = (cfg: IntCfg, method: string, path: string, body?: unknown) =>
+export const call = (cfg: IntCfg, method: string, path: string, body?: unknown) =>
   http(cfg, method, String(cfg.base_url).replace(/\/+$/, "") + "/api/v4/" + path, { "PRIVATE-TOKEN": str(or(cfg.token, "")) }, body);
 
 /** group/project#iid from an issue's web_url, below the base URL's own path (GitLab under https://host/gitlab). */
-function keyOf(cfg: IntCfg, i: JsonVal): string {
+export function keyOf(cfg: IntCfg, i: JsonVal): string {
   let path = urlparse(str(or(get(i, "web_url"), ""))).path;
   const pre = urlparse(str(or(cfg.base_url, ""))).path.replace(/\/+$/, "");
   if (pre && path.startsWith(pre + "/")) path = path.slice(pre.length);

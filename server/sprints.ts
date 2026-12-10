@@ -379,8 +379,9 @@ export function ownSprint(con: Database, s: SprintRow, ts: number): void {
  * of the next unused one by position (#359). */
 function fillCadence(con: Database, team: number, me: Person, replaced: Pick<SprintRow, "start" | "label">[] = []): void {
   const c = cadenceRow(con, team);
-  // A team whose sprints come from a Jira board (#201) gets them from there: the cadence makes none meanwhile.
-  if (!c || con.query("SELECT 1 FROM jira_boards WHERE team_id=?").get(team)) return;
+  // A team whose sprints come from a Jira board (#201) or GitLab iterations (#539) gets them from there: the cadence
+  // makes none meanwhile.
+  if (!c || con.query("SELECT 1 FROM jira_boards WHERE team_id=?1 UNION ALL SELECT 1 FROM gitlab_iterations WHERE team_id=?1").get(team)) return;
   const by = (c.updated_by === null ? null : personById(con, c.updated_by)) ?? me, ts = now(), day = today(CFG.timezone);
   const slots = slotsFor(c, day), used = new Set(replaced.filter(r => slots.some(s => s.start === r.start)));
   let k = 0;

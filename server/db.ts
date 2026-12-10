@@ -60,6 +60,10 @@ CREATE TABLE IF NOT EXISTS integrations(
 CREATE TABLE IF NOT EXISTS jira_boards(
   team_id INTEGER PRIMARY KEY REFERENCES teams(id) ON DELETE CASCADE, board_id TEXT NOT NULL, ts REAL, result TEXT,
   error TEXT, error_ts REAL);
+-- The GitLab group (optionally " cadence:N") each team's sprints come from as iterations (#539), and its last sync.
+CREATE TABLE IF NOT EXISTS gitlab_iterations(
+  team_id INTEGER PRIMARY KEY REFERENCES teams(id) ON DELETE CASCADE, scope TEXT NOT NULL, ts REAL, result TEXT,
+  error TEXT, error_ts REAL);
 CREATE TABLE IF NOT EXISTS int_pulls(
   int_id TEXT NOT NULL, scope TEXT NOT NULL, ts REAL, records TEXT, error TEXT, error_ts REAL,
   PRIMARY KEY(int_id, scope));

@@ -7,6 +7,7 @@ import { dumps, isDict, loads, now, strip, type Dict } from "../compat";
 import { IntError } from "./http";
 import { INT_KINDS, intCfg, intRow } from "./registry";
 import { syncAllTeams } from "./jirasprints";
+import { syncAllIterations } from "./gitlabsprints";
 import { fieldMapOf } from "./fieldmap";
 
 const INT_SCOPES = 50;                    // distinct scopes per integration that plans may follow
@@ -142,6 +143,7 @@ async function pollOnce(at = now()): Promise<void> {
   for (const kind of due) {
     INT_POLLED.set(kind, at);
     if (kind === "jira") await syncAllTeams();
+    if (kind === "gitlab") await syncAllIterations();
     for (const scope of links.get(kind) ?? []) {
       try { // one failing scope must not stop the others
         await intPull(kind, scope);

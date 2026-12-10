@@ -45,12 +45,12 @@ export interface PersonVelocity { person_id: number; name: string; in_team: bool
 export interface TeamVelocity { sprints: { id: number; name: string; start: string; end: string }[]; people: PersonVelocity[] }
 export const perPerson = cell<TeamVelocity | null>(null);
 
-/** One Jira value that differs from what's in Chains now (#201): a sprint's name, start or end, or a person's
- * completed SP. The PM accepts it, or leaves the hand-typed value. */
+/** One tracker value that differs from what's in Chains now (#201, #539): a sprint's name, start or end, or a person's
+ * completed SP. The PM accepts it, or leaves the hand-typed value. jira holds GitLab's value too. */
 export interface JiraPending { sprint_id: number; sprint: string; field: 'name' | 'start' | 'end' | 'completed_sp'; person_id?: number; name?: string; have: string | number | null; jira: string | number }
-/** The team's Jira sprint sync (#201): null when integrations are off or the team has no board. unmatched and skipped
- * are only for the PM. */
-export interface JiraSync { team_id: number; enabled: boolean; board_id: string | null; can_sync: boolean; ts: number | null; error: string | null;
+/** The team's sprint sync from a Jira board (#201) or GitLab iterations (#539, board_id holding the group): null when
+ * integrations are off or the team has neither. unmatched and skipped are only for the PM. note: why GitLab sent none. */
+export interface JiraSync { source: 'jira' | 'gitlab'; note?: string; team_id: number; enabled: boolean; board_id: string | null; can_sync: boolean; ts: number | null; error: string | null;
   error_ts: number | null; unmatched: { sprint: string; who: string; sp: number }[]; skipped: { sprint: string; why: string }[]; trimmed?: { sprint: string; end: string }[]; pending: JiraPending[] }
 export const jiraSync = cell<JiraSync | null>(null);
 
@@ -59,13 +59,19 @@ export function currentSprint(list: readonly Sprint[], today: string): Sprint | 
   return list.find(s => s.end >= today) ?? list[list.length - 1];
 }
 
-/** The team's Jira sync, asked only when integrations are on (#255), so a server without them logs no 403; null then,
- * or with no board. With Jira itself turned off the line still shows, saying so. */
+/** The team's sprint sync, asked only when integrations are on (#255), so a server without them logs no 403; null then,
+ * or with neither a Jira board nor a GitLab group. A Jira board wins over a GitLab group. With the tracker itself turned
+ * off the line still shows, saying so. */
 async function jiraFor(team: number): Promise<JiraSync | null> {
   try {
     const on = await api<{ enabled: boolean }>('GET', '/api/integrations');
-    return on.enabled ? await api<JiraSync>('GET', '/api/integrations/jira/sprints?team=' + team) : null;
-  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the Jira sprint sync: ' + (e as Error).message); return null }
+    if (!on.enabled) return null;
+    const j = await api<Omit<JiraSync, 'source'>>('GET', '/api/integrations/jira/sprints?team=' + team);
+    if (j.board_id) return { ...j, source: 'jira' };
+    type GlPending = Omit<JiraPending, 'jira'> & { gitlab: string | number };
+    const g = await api<Omit<JiraSync, 'source' | 'board_id' | 'pending'> & { scope: string | null; pending: GlPending[] }>('GET', '/api/integrations/gitlab/sprints?team=' + team);
+    return g.scope ? { ...g, source: 'gitlab', board_id: g.scope, pending: g.pending.map(({ gitlab, ...p }) => ({ ...p, jira: gitlab })) } : null;
+  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the sprint sync: ' + (e as Error).message); return null }
 }
 
 let asked = 0;
@@ -146,11 +152,11 @@ export const deletePi = (p: Pi) => change('DELETE', '/api/pis/' + p.id, { rev: p
 export const copyForward = (s: Sprint) => change('POST', `/api/capacity/${s.id}/copy`, {}, 'the SP');
 
 /** Sync the team's sprints from Jira now (#201). A failed sync still loads, so its error shows on the line. */
-export async function syncJira(team: number) {
-  try { await api('POST', '/api/integrations/jira/sprints', { team_id: team }) } finally { await loadSprints() }
+export async function syncJira(team: number, src: JiraSync['source']) {
+  try { await api('POST', `/api/integrations/${src}/sprints`, { team_id: team }) } finally { await loadSprints() }
 }
 /** Take Jira's value for one pending difference. */
-export async function acceptJira(team: number, p: JiraPending) {
-  await api('POST', '/api/integrations/jira/sprints/accept', { team_id: team, sprint_id: p.sprint_id, field: p.field, ...(p.person_id === undefined ? {} : { person_id: p.person_id }) });
+export async function acceptJira(team: number, src: JiraSync['source'], p: JiraPending) {
+  await api('POST', `/api/integrations/${src}/sprints/accept`, { team_id: team, sprint_id: p.sprint_id, field: p.field, ...(p.person_id === undefined ? {} : { person_id: p.person_id }) });
   await loadSprints();
 }
