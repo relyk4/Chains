@@ -227,6 +227,7 @@ points are done.
   With the keyboard, focus the grip, press Space, move with the arrow keys
   and press Space to drop (Esc cancels); or focus the card and press Shift
   with an arrow key: left and right change its feature, up and down its slice.
+  Or right-click it and pick *Move to*, a feature, then a slice.
   One Undo puts it back.
 - **+ Add** in a cell (shown when you point at it) adds a task to that
   feature and slice.

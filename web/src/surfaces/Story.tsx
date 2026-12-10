@@ -28,14 +28,14 @@ export function Story() {
 const SLICES = [{ v: 'rel', label: 'Releases' }, { v: 'sprint', label: 'Sprints' }] as const;
 const sliceOf = (S: Plan): SmSlice => S.story?.slice ?? 'rel';
 /** The map as the page shows it now, for handlers. */
-function current() {
+export function current() {
   const { S, C } = store.get().plan, slice = sliceOf(S);
   return { S, C, slice, M: storyMap(S, C, slice, slice === 'sprint' ? sprintNames(C, calNames.get()?.sprints ?? null) : []) };
 }
 const rowName = (M: StoryMap, row: string) => M.rows.find(r => r.id === row)?.name ?? '';
 
 /** Moves task id to the cell (feat, row), before or after task `at` when given; says so and keeps focus on the card. */
-function move(id: string, feat: string, row: string, at?: { id: string; after: boolean }) {
+export function move(id: string, feat: string, row: string, at?: { id: string; after: boolean }) {
   const { C, slice, M } = current(), t = C.map[id];
   if (!t) return;
   const same = t.parent === feat && M.cell(feat, row).some(x => x.id === id);
