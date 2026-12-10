@@ -1,6 +1,7 @@
-// Plan settings, Automation (#414): the plan's rules, one row each: "When a task's [status becomes | gets the label] X,
+// Plan settings, Automation (#414): the plan's rules, shown as sentences and changed in a dialog, one row each: "When a task's [status becomes | gets the label] X,
 // [then …]". Each change is one plan edit; the rules themselves run in state/rules.ts.
-import { BCOL_NAME } from '../model/board';
+import { useState } from 'react';
+import { BCOL_NAME, type BCat } from '../model/board';
 import { nid } from '../model/core';
 import { MAX_RULES, RULE_ST, RULE_THEN, RULE_WHEN, ruleLock, type Rule, type RuleThen, type RuleWhen } from '../model/rules';
 import { LOCKS } from '../../../shared/locks';
@@ -8,6 +9,7 @@ import { useStore } from '../state/hooks';
 import type { Plan } from '../model/types';
 import { mutate } from '../state/store';
 import { CheckRow, IconButton } from '../ui/controls';
+import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { CommitInput } from './edparts';
@@ -41,16 +43,35 @@ function Row({ r, off, locks }: { r: Rule; off: boolean; locks: readonly string[
   </li>;
 }
 
+const val = (k: string, v: string) => k === 'unsprint' ? '' : ' ' + (k === 'status' ? BCOL_NAME[v as BCat] : k === 'owner' && !v ? 'nobody' : v);
+/** "When its status becomes Done, then remove the label review". */
+const sentence = (r: Rule) => `When ${RULE_WHEN.find(w => w[0] === r.when)?.[1] ?? ''}${val(r.when, r.wv)}, then ${RULE_THEN.find(t => t[0] === r.then)?.[1] ?? ''}${val(r.then, r.tv)}`;
+
+/** Plan settings shows the rules as sentences; they're changed in a dialog. */
 export function Rules({ S }: { S: Plan }) {
+  const rs = S.rules ?? [], [open, setOpen] = useState(false);
+  return <>
+    <h3>Automation</h3>
+    {rs.length ? <ul className="rules" id="rules-sum">{rs.map(r => <li key={r.id} className={r.off ? 'muted' : undefined}>{sentence(r) + (r.off ? ' (off)' : '')}</li>)}</ul>
+      : <p className="hint">No rules yet. A rule changes a task when its status or labels change.</p>}
+    <div className="btns"><button className="btn" data-act="rules" onClick={() => setOpen(true)}><Ico n="pencil" />{rs.length ? 'Edit rules…' : 'Add rules…'}</button></div>
+    <DialogShell open={open} onClose={() => setOpen(false)} className="wide" id="rules-dlg" labelledBy="rules-h" describedBy="rules-p" dismiss="backdrop">
+      {open ? <RulesForm S={S} onClose={() => setOpen(false)} /> : null}
+    </DialogShell>
+  </>;
+}
+
+function RulesForm({ S, onClose }: { S: Plan; onClose: () => void }) {
   const rs = S.rules ?? [], my = useStore(s => s.cur?.my), locks = useStore(s => s.cur?.locks) ?? [];
   // On a restricted plan only its managers change the rules (#421); everyone else sees them.
   const off = !!my && my !== 'manage';
   const add = () => mutate(S => { (S.rules ??= []).push({ id: nid(), when: 'status', wv: 'done', then: 'drop', tv: 'review' }) });
   return <>
-    <h3>Automation</h3>
-    <p className="hint">Each rule reads "When a task's status becomes Done, then remove the label review". Rules act on a task right after an edit changes it, as part of that edit: one Undo takes both back. A rule's own change never sets off another rule.</p>
+    <h2 id="rules-h">Automation rules</h2>
+    <p id="rules-p">Each rule reads "When a task's status becomes Done, then remove the label review". Rules act on a task right after an edit changes it, as part of that edit: one Undo takes both back. A rule's own change never sets off another rule. Changes save as you make them.</p>
     {off ? <p className="hint">Only this plan's managers can change its rules.</p> : null}
     {rs.length ? <ul className="rules">{rs.map(r => <Row key={r.id} r={r} off={off} locks={locks} />)}</ul> : null}
-    <div className="btns"><button className="btn" data-act="rule-add" disabled={off || rs.length >= MAX_RULES} onClick={add}><Ico n="plus" />Add a rule</button></div>
+    <div className="btns"><button className="btn" data-act="rule-add" disabled={off || rs.length >= MAX_RULES} onClick={add}><Ico n="plus" />Add a rule</button>
+      <span className="grow"></span><button className="btn pri" data-act="rules-done" onClick={onClose}>Done</button></div>
   </>;
 }

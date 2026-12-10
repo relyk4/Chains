@@ -7,8 +7,8 @@ import { deleteTemplate, newRetro, openRetro, retroBoard, retroList, retroTempla
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
+import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
-import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
@@ -58,6 +58,19 @@ function Lobby() {
 
 /** Start a retro: for one of your team's sprints when the Calendar is on, else (or by choice) under a free name. */
 function Hero() {
+  const [open, setOpen] = useState(false);
+  return <section className="pk-hero" aria-labelledby="rt-hero-h">
+    <h1 id="rt-hero-h">Look back together</h1>
+    <p>Everyone adds cards, you reveal them together, vote with dots, and actions become tasks on the plan.</p>
+    <div className="pk-start"><button className="btn pri lg" id="rt-new" onClick={() => setOpen(true)}><Ico n="plus" />Start retro</button></div>
+    <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="rt-start" labelledBy="rt-start-h" describedBy="rt-start-p" dismiss="backdrop">
+      {open ? <StartForm onClose={() => setOpen(false)} /> : null}
+    </DialogShell>
+  </section>;
+}
+
+/** The retro's sprint (or name and who sees it) and template. */
+function StartForm({ onClose }: { onClose: () => void }) {
   const p = people.use(), calOn = moduleOn(p, 'calendar'), team = p?.me.team_id ?? null;
   const [sp, setSp] = useState<Sprints | null>(null);
   useEffect(() => {
@@ -82,25 +95,27 @@ function Hero() {
     setBusy(true);
     const template = picked && tpl !== 'default' ? { template: tpl } : {};
     newRetro(sprint !== 'name' ? { sprint_id: Number(sprint), ...template } : { name: name.trim() || defaultName(), team_id: team !== null && who === 'team' ? team : null, ...template })
-      .then(() => toast('Retro started. Copy the link to bring people in.'), (x: Error) => toast('Couldn\'t start the retro: ' + x.message)).finally(() => setBusy(false));
+      .then(() => { toast('Retro started. Copy the link to bring people in.'); onClose() }, (x: Error) => { toast('Couldn\'t start the retro: ' + x.message); setBusy(false) });
   };
-  return <section className="pk-hero" aria-labelledby="rt-hero-h">
-    <h1 id="rt-hero-h">Look back together</h1>
-    <p>Everyone adds cards, you reveal them together, vote with dots, and actions become tasks on the plan.</p>
-    <form className="pk-start" onSubmit={create}>
-      {sprints.length ? <Select id="rt-sprint" aria-label="Sprint" value={sprint} onChange={setSprint}
-        options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /> : null}
-      {/* A team's retro is for whoever can see the team; one for anyone signed in has no team. */}
-      {sprint === 'name' && team !== null ? <Select id="rt-team" aria-label="Who can see it" value={who} onChange={setWho}
-        options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /> : null}
-      {sprint !== 'name' ? null : <input id="rt-name" aria-label="Retro name (optional)" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} />}
-      {tpls.length ? <Select id="rt-tpl" aria-label="Template" value={picked ? tpl : 'default'} onChange={setTpl}
-        options={tpls.map(x => ({ v: x.id, l: x.builtin ? x.name : `${x.name} (${x.team ?? 'Anyone'})` }))} /> : null}
-      {picked?.can_delete ? <IconButton icon="trash" id="rt-tpl-del" label={`Delete the template ${picked.name}`}
-        onClick={() => { void deleteTemplate(picked).then(ok => { if (ok) { setTpl('default'); setTplN(n => n + 1) } }) }} /> : null}
-      <button className="btn pri lg" id="rt-new" type="submit" disabled={busy}><Ico n="plus" />Start retro</button>
-    </form>
-  </section>;
+  return <>
+    <h2 id="rt-start-h">Start a retro</h2>
+    <p id="rt-start-p">Pick the sprint it looks back on, or give it a name. Anyone who can see it can join from the link.</p>
+    <form onSubmit={create}>
+    {sprints.length ? <label className="field">Sprint<Select id="rt-sprint" value={sprint} onChange={setSprint}
+      options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label> : null}
+    {sprint !== 'name' ? null : <label className="field">Name<input id="rt-name" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} /></label>}
+    {/* A team's retro is for whoever can see the team; one for anyone signed in has no team. */}
+    {sprint === 'name' && team !== null ? <label className="field">Who can see it<Select id="rt-team" value={who} onChange={setWho}
+      options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
+    {tpls.length ? <label className="field">Template<Select id="rt-tpl" value={picked ? tpl : 'default'} onChange={setTpl}
+      options={tpls.map(x => ({ v: x.id, l: x.builtin ? x.name : `${x.name} (${x.team ?? 'Anyone'})` }))} /></label> : null}
+    {picked?.can_delete ? <div className="btns"><button type="button" className="btn sm" id="rt-tpl-del"
+      onClick={() => { void deleteTemplate(picked).then(ok => { if (ok) { setTpl('default'); setTplN(n => n + 1) } }) }}><Ico n="trash" />{`Delete the template ${picked.name}`}</button></div> : null}
+    <div className="btns"><span className="grow"></span>
+      <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      <button className="btn pri" id="rt-go" type="submit" disabled={busy}><Ico n="plus" />Start retro</button>
+    </div>
+  </form></>;
 }
 
 /** Finished (or archived) retros, read-only, by team; each opens the board as it was. */

@@ -921,8 +921,9 @@ try {
     S.w.location.hash = '#settings'; await settle();
     ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
     P.$('#pk-btn').click(); await settle();
-    ok(P.$('#pk-none') && !P.$('#pk-new').disabled && P.$('#pk-name').placeholder.startsWith('Estimating, '), 'it lists no sessions yet, and Start needs no name (one is made up)');
-    P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-new').click(); await live(() => P.$('#pk-ttl'), 'the new session');
+    P.$('#pk-new').click(); await settle();
+    ok(P.$('#pk-none') && P.$('#pk-start #pk-name')?.placeholder.startsWith('Estimating, '), 'it lists no sessions yet; Start session opens a dialog that needs no name (one is made up)');
+    P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-go').click(); await live(() => P.$('#pk-ttl') && !P.$('#pk-start'), 'the new session');
     ok(P.$('#pk-add-empty') && P.$('#pk-quick'), 'an empty session offers Add stories and Just vote');
     P.$('#pk-add').click(); await settle();
     await P.pick(P.$('#pk-plan'), pl.id); await live(() => P.$('#pk-tasks'), 'the plan\'s tasks');
@@ -1003,8 +1004,9 @@ try {
     ok(P.$('#pk-btn').compareDocumentPosition(P.$('#rt-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Retrospectives button sits under Scrum poker\'s');
     P.$('#rt-btn').click(); await settle();
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
-    P.typeTo(P.$('#rt-name'), 'Sprint 15 retro');
-    P.$('#rt-new').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
+    P.$('#rt-new').click(); await settle();
+    P.typeTo(P.$('#rt-start #rt-name'), 'Sprint 15 retro');
+    P.$('#rt-go').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');

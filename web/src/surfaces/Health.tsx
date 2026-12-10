@@ -49,8 +49,21 @@ export function Health() {
   </main>;
 }
 
-/** Start a round: for one of the team's sprints when the Calendar is on, else under a free name. */
+/** Start a round: the hero, and its form in a dialog. */
 function Start({ d }: { d: Pulse }) {
+  const [open, setOpen] = useState(false);
+  return <section className="pk-hero" aria-labelledby="hc-hero-h">
+    <h1 id="hc-hero-h">How is the team doing?</h1>
+    <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. Answers are anonymous: the team sees only the averages, once the round is closed.`}</p>
+    <div className="pk-start"><button className="btn pri lg" id="hc-new" onClick={() => setOpen(true)}><Ico n="plus" />Start round</button></div>
+    <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="hc-start" labelledBy="hc-start-h" describedBy="hc-start-p" dismiss="backdrop">
+      {open ? <StartForm d={d} onClose={() => setOpen(false)} /> : null}
+    </DialogShell>
+  </section>;
+}
+
+/** For one of the team's sprints when the Calendar is on, else under a free name. */
+function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
   const p = people.use(), calOn = moduleOn(p, 'calendar'), [sp, setSp] = useState<Sprints | null>(null);
   useEffect(() => {
     if (!calOn) return;
@@ -65,18 +78,21 @@ function Start({ d }: { d: Pulse }) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    void startRound(sprint !== 'name' ? { sprint_id: Number(sprint) } : { name: name.trim() || def, team_id: d.team_id }).then(() => setBusy(false));
+    void startRound(sprint !== 'name' ? { sprint_id: Number(sprint) } : { name: name.trim() || def, team_id: d.team_id }).then(ok => { if (ok) onClose(); else setBusy(false) });
   };
-  return <section className="pk-hero" aria-labelledby="hc-hero-h">
-    <h1 id="hc-hero-h">How is the team doing?</h1>
-    <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. Answers are anonymous: the team sees only the averages, once the round is closed.`}</p>
-    <form className="pk-start" onSubmit={submit}>
-      {sprints.length ? <Select id="hc-sprint" aria-label="Sprint" value={sprint} onChange={setSprint}
-        options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /> : null}
-      {sprint === 'name' ? <input id="hc-name" aria-label="Round name (optional)" maxLength={120} placeholder={def} value={name} onChange={e => setName(e.target.value)} /> : null}
-      <button className="btn pri lg" id="hc-new" type="submit" disabled={busy}><Ico n="plus" />Start round</button>
+  return <>
+    <h2 id="hc-start-h">Start a round</h2>
+    <p id="hc-start-p">The round asks the team's current questions and stays open until you close it.</p>
+    <form onSubmit={submit}>
+      {sprints.length ? <label className="field">Sprint<Select id="hc-sprint" value={sprint} onChange={setSprint}
+        options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label> : null}
+      {sprint === 'name' ? <label className="field">Name<input id="hc-name" maxLength={120} placeholder={def} value={name} onChange={e => setName(e.target.value)} /></label> : null}
+      <div className="btns"><span className="grow"></span>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn pri" id="hc-go" type="submit" disabled={busy}><Ico n="plus" />Start round</button>
+      </div>
     </form>
-  </section>;
+  </>;
 }
 
 function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boolean }) {

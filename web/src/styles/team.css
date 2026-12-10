@@ -49,3 +49,5 @@
 .dash-plan{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dash-pb{width:100%;height:var(--s5)}
 .dash-add{display:flex;flex-direction:column;gap:var(--s3);min-width:var(--dash-pop)}
+/* A short prose textarea in a dialog (New idea): not the tall monospace one .dlg gives pasted text. */
+.dlg textarea.su-ta{height:auto;font:inherit;background:var(--bg)}

@@ -271,9 +271,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#dr').textContent.includes('3 steps have their own width'), 'Plan settings counts the steps with their own width');
     $('#dr [data-act=st-reset]').click(); await settle();
     ok(ws().every(x => x === c0) && $('#dr [data-act=st-reset]').disabled, 'Plan settings > Reset step widths puts every step back to the default');
-    $('#dr [data-act=rule-add]').click(); await settle();
-    ok($$('#dr [data-rule] [data-rk]').length === 2, 'Plan settings > Add a rule adds a When/Then row (#414)');
-    $('#dr [data-rule] [aria-label="Delete this rule"]').click(); await settle();
+    $('#dr [data-act=rules]').click(); await settle();
+    $('#rules-dlg [data-act=rule-add]').click(); await settle();
+    ok($$('#rules-dlg [data-rule] [data-rk]').length === 2 && $('#dr #rules-sum')?.textContent.includes('then remove the label review'), 'Plan settings > Add rules… opens the rules dialog; Add a rule adds a When/Then row, shown as a sentence in the panel (#414, #487)');
+    $('#rules-dlg [data-rule] [aria-label="Delete this rule"]').click(); $('#rules-dlg [data-act=rules-done]').click(); await settle();
     $('#dr [data-act=close]').click(); await settle()}
   {const y = (el, type, yy) => at(el, type, 300, yy);
     ok([...$('#grid .hdr').children].map(c => c.className).join() === 'hst,tl,hrl', 'the map header shows the step row, then the timeline, then the Releases row');
