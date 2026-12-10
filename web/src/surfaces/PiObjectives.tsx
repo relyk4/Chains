@@ -20,6 +20,7 @@ import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
+import { Meter } from '../ui/parts';
 import { Arm } from './edparts';
 
 const FIST = [1, 2, 3, 4, 5] as const;
@@ -87,11 +88,11 @@ function KrSum({ ks }: { ks: readonly KeyResult[] }) {
   const p = krProgress(ks);
   if (p === null) return null;
   return <Tip tip={ks.map(k => `${k.name}: ${k.current} of ${k.target} (${krPct(k)}%)`).join('\n')}>
-    <span className="pio-kr" data-kr={p}><span className="pio-bvt" aria-hidden="true"><i style={{ width: `${p}%` }}></i></span>{`${pl(ks.length, 'key result')} · ${p}%`}</span></Tip>;
+    <span className="pio-kr" data-kr={p}><Meter className="pio-bvt" value={p} max={100} label={`Key results ${p}% done`} />{`${pl(ks.length, 'key result')} · ${p}%`}</span></Tip>;
 }
 
 /** Planned BV as a bar out of BV_MAX with its number. */
-const Bv = ({ n }: { n: number }) => <span className="pio-bv"><span className="pio-bvt" aria-hidden="true"><i style={{ width: `${(n / BV_MAX) * 100}%` }}></i></span><b>{n}</b></span>;
+const Bv = ({ n }: { n: number }) => <span className="pio-bv"><Meter className="pio-bvt" value={n} max={BV_MAX} label={`Business value ${n} of ${BV_MAX}`} /><b>{n}</b></span>;
 
 function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen: (id: number) => void }) {
   const st = STATE[bvState(o.planned_bv, o.actual_bv)];
@@ -141,8 +142,8 @@ export function VotePanel({ s }: { s: PiSection }) {
     </form> : null}
     <p className="pio-avg" id="pio-avg">{v.count ? `Average ${v.average} · ${v.count} ${v.count === 1 ? 'vote' : 'votes'}` : 'No votes yet'}</p>
     <div className="pio-spread" aria-label="Votes per value">
-      {FIST.map(n => <div key={n} className="pio-bar" data-n={n} aria-label={`${n}: ${v.counts[n - 1]}`}>
-        <span className="pio-bn">{n}</span><span className="pio-bt"><i style={{ width: `${(v.counts[n - 1]! / max) * 100}%` }}></i></span><span className="pio-bc">{v.counts[n - 1]}</span>
+      {FIST.map(n => <div key={n} className="pio-bar" data-n={n}>
+        <span className="pio-bn">{n}</span><Meter className="pio-bt" value={v.counts[n - 1]!} max={max} tone={n <= 2 ? 'late' : undefined} label={`${n}: ${pl(v.counts[n - 1]!, 'vote')}`} /><span className="pio-bc">{v.counts[n - 1]}</span>
       </div>)}
     </div>
     {s.can_edit && v.reasons.length ? <ul className="pio-reasons" id="pio-reasons" aria-label="Why some voted low">
@@ -174,7 +175,7 @@ function KrEdit({ ks, edit, onChange }: { ks: KrRow[]; edit: boolean; onChange: 
         <span className="muted">of</span>
         <input className="pio-in" inputMode="decimal" aria-label={`Target of key result ${i + 1}`} placeholder="Target" value={k.t} onChange={e => set(k, { t: e.target.value })} />
         <IconButton type="button" icon="x" className="quiet" label={`Remove key result ${i + 1}`} onClick={() => onChange(ks.filter(x => x !== k))} />
-      </> : <><span className="pio-krn">{k.name}</span><span className="pio-bvt" aria-hidden="true"><i style={{ width: `${krPct(k)}%` }}></i></span>
+      </> : <><span className="pio-krn">{k.name}</span><Meter className="pio-bvt" value={krPct(k)} max={100} label={`${k.name}: ${krPct(k)}% done`} />
         <span className="muted">{`${k.current} of ${k.target} · ${krPct(k)}%`}</span></>}
     </div>) : <p className="hint">None yet.</p>}
     {edit && ks.length < MAX_KRS ? <button type="button" className="btn sm" id="pio-kr-add" onClick={() => onChange([...ks, { key: Math.max(-1, ...ks.map(x => x.key)) + 1, name: '', target: 0, current: 0, t: '', c: '' }])}><Ico n="plus" />Add key result</button> : null}

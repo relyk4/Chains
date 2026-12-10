@@ -9,6 +9,7 @@ import { calPick } from '../state/ooo';
 import { sprints } from '../state/sprints';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
+import { Meter } from '../ui/parts';
 import { dayRange } from './Ooo';
 
 interface Cell { available_sp: number | null; planned_sp: number | null; assigned_sp: number; tasks: number; done: number }
@@ -64,10 +65,10 @@ export function Workload() {
 }
 
 function WlCell({ c, sprint }: { c: Cell; sprint: string }) {
-  const over = c.available_sp !== null && c.assigned_sp > c.available_sp, pct = c.available_sp ? Math.min(100, Math.round(c.assigned_sp / c.available_sp * 100)) : 0;
+  const over = c.available_sp !== null && c.assigned_sp > c.available_sp;
   const tip = `${round1(c.assigned_sp)} SP assigned in ${pl(c.tasks, 'task')}${c.done ? ` (${c.done} done)` : ''}; ${c.available_sp === null ? 'no SP planned on Capacity' : `${c.available_sp} SP available`}`;
   return <td data-l={sprint} title={tip} className={over ? 'wl-over' : undefined}>
     <span className="wl-n">{`${round1(c.assigned_sp)} / ${c.available_sp ?? '–'}`}</span>
-    {c.available_sp ? <span className="wl-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span> : null}
+    {c.available_sp ? <Meter className="wl-bar" value={c.assigned_sp} max={c.available_sp} tone={over ? 'late' : undefined} label={`${round1(c.assigned_sp)} of ${c.available_sp} SP assigned`} /> : null}
   </td>;
 }

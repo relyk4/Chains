@@ -21,6 +21,7 @@ import { pl } from '../model/core';
 import { timeOffCsv } from '../model/timeOffCsv';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
+import { Meter } from '../ui/parts';
 import { CalMore } from './Ooo';
 
 const h1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
@@ -145,7 +146,7 @@ function Summary({ data }: { data: Data }) {
       <span className="to-ck">Holiday bank</span>
       <b>{`${used} / ${size}`}</b>
       <span className="to-cs">{`days used${out ? ` · ${pl(out, 'person', 'people')} with none left` : ''}`}</span>
-      <span className="to-meter" aria-hidden="true"><i style={{ width: `${size ? Math.min(100, used / size * 100) : 0}%` }}></i></span>
+      <Meter className="to-meter" value={used} max={size} label={`${used} of ${size} holiday bank days used`} />
     </div></div>
   </div>;
 }

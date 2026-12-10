@@ -99,7 +99,7 @@
     PI dialog's sprint list, and the PI's title row: dark in both themes, as in the mockup. */
  --plan-tally:148px;--plan-tally-sm:104px;--plan-list:240px;
  --plan-head:light-dark(var(--slate-12),var(--slate-6));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
- --cap-num:136px;--cap-min:720px;--cap-flag:300px;--wl-cell:7em;--wl-bar-h:4px;
+ --cap-num:136px;--cap-min:720px;--cap-flag:300px;--wl-cell:7em;
  /* Objectives table (#370): a BV column, the status column, the items column, the inline actual BV field, the table's least width. */
  /* Team dashboards (#410): the least width of a pinned chart's card, and of the Pin a chart menu. */
  --dash-row:180px;--dash-kind:200px;
