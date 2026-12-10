@@ -130,11 +130,11 @@ describe("OooTest", () => {
       await bad([ooo, ooo].map(d => ({ ...d, day: "2030-01-17" })), "2030-01-17 is listed twice");
       // Only whole days off reduce capacity: part-day OOO doesn't (1 working day = 1 SP).
       const s = await as(PAT, "POST", "/api/sprints", { team_id: dp, name: "Types sprint", start: "2030-01-14", end: "2030-01-25" });
-      await as(PAT, "PATCH", `/api/capacity/${s.id}/${id[MO]}`, { planned_sp: 10 });
+      // 9 working days (Mon 21 is Martin Luther King Jr. Day); Mo's planned SP is auto, so it follows
       const row = async () => (await as(PAT, "GET", `/api/capacity?sprint=${s.id}`)).rows.find((x: Json) => x.person_id === id[MO]);
-      expect([(await row()).ooo_days, (await row()).available_sp]).toEqual([4, 6]); // Fri 18, Tue 22, Wed 23, Thu 24
+      expect([(await row()).ooo_days, (await row()).available_sp, (await row()).planned_sp]).toEqual([4, 5, 5]); // Fri 18, Tue 22, Wed 23, Thu 24
       const all = await as(MO, "PATCH", `/api/ooo/${o.id}`, { days: [], type: "pto", rev: r.rev });
-      expect([all.capacity.map((c: Json) => [c.from, c.to]), (await row()).ooo_days]).toEqual([[[6, 5]], 5]);
+      expect([all.capacity.map((c: Json) => [c.from, c.to]), (await row()).ooo_days]).toEqual([[[5, 4]], 5]);
       await as(MO, "DELETE", `/api/ooo/${o.id}`, {});
       await as(PAT, "DELETE", `/api/sprints/${s.id}`, {});
     },

@@ -118,15 +118,15 @@ describe("BankTest", () => {
       // Thanksgiving 2032 is Nov 25: booked for everyone, so the sprint has 9 working days.
       const s = await as(PAT, "POST", "/api/sprints", { team_id: team, name: "Thanksgiving sprint", start: "2032-11-22", end: "2032-12-03" });
       expect(s.workdays).toBe(9);
-      await as(PAT, "PATCH", `/api/capacity/${s.id}/${id[SAM]}`, { planned_sp: 10 });
+      // Sam's planned SP is auto (#493): it follows the worked day.
       const row = async () => (await as(PAT, "GET", `/api/capacity?sprint=${s.id}`)).rows.find((r: Json) => r.person_id === id[SAM]);
-      expect([(await row()).available_sp, (await row()).worked_days]).toEqual([10, 0]);
+      expect([(await row()).available_sp, (await row()).planned_sp, (await row()).worked_days]).toEqual([9, 9, 0]);
       const w = await as(SAM, "POST", "/api/ooo/worked", { day: "2032-11-25" });
-      expect(w.capacity.map((c: Json) => [c.from, c.to])).toEqual([[10, 11]]);
-      expect([(await row()).available_sp, (await row()).worked_days]).toEqual([11, 1]);
+      expect(w.capacity.map((c: Json) => [c.from, c.to, c.planned_sp, c.auto])).toEqual([[9, 10, 10, true]]);
+      expect([(await row()).available_sp, (await row()).planned_sp, (await row()).worked_days]).toEqual([10, 10, 1]);
       // A day off on another day takes it back.
       await as(SAM, "POST", "/api/ooo", { start: "2032-11-26", end: "2032-11-26", type: "holiday" });
-      expect((await row()).available_sp).toBe(10);
+      expect([(await row()).available_sp, (await row()).planned_sp]).toEqual([9, 9]);
     },
     async test_8_a_federal_day_inside_time_off_cant_be_marked_either_way() {
       // Jul 4, 2033 is a Monday inside Mo's week of PTO: the entry decides that day's type, so worked is refused both ways.

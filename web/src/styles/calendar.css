@@ -172,6 +172,7 @@
 .cap-sug{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--accent-line);border-radius:var(--r-2);background:var(--accent-soft);font-size:var(--t-sm)}
 .cap-plan{display:flex;align-items:center;gap:var(--s1)}
 .cap-plan .cap-n{flex:1}
+.cap-auto{flex:none;color:var(--mute);font-size:var(--t-xs);cursor:default}
 .cap-ooo,.cap-av{color:var(--mute)}
 #cap-ro{margin-top:var(--s3)}
 /* The Jira sprint sync (#201): one quiet line with Sync now; the values waiting on the PM listed under it. */

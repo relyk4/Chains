@@ -488,17 +488,20 @@ those semantics.
   for editors (members get neither `capacity_pct` nor the rate). The page
   computes `suggestSp()`/`suggestWhy()` per row and sends accepted ones
   through `setSp()`.
-- **Capacity flags** (#106, decision 68): `capacityFlag()` in
-  `server/sprints.ts` is the one rule: available = full SP (`base_sp`, else
-  `planned_sp`) − days off (PTO and Holiday working days), never below 0; `open` when planned is
-  above it, `ack` while `capacity_ack(sprint_id, person_id, ack_ooo_days)`
-  matches today's OOO days; never on an ended sprint. `sprintTable()` puts
-  it on every row and totals; `/api/sprints` adds each sprint's totals (the
-  PM's Calendar-button badge sums `flagged`). Accept and Edit send
-  `resolve`, which keeps `base_sp`; it stays while later plans are at or
-  below it, and a plan above it resets it. OOO
-  changes call `availableIn()` before and after and return `capacity`, which
-  `oooCapNote` shows on the OOO tab.
+- **Capacity and flags** (#106, #493, decision 68): `capacityFlag()` in
+  `server/sprints.ts` is the one rule: available = the person's working
+  days in the sprint − days off (PTO and Holiday working days), never below
+  0. With no stored `planned_sp`, a team member's row in a sprint that
+  hasn't ended is auto (`planned_auto`, planned = available); a stored value
+  is pinned, and PATCH with `planned_sp: null` resets it. Only a pinned row
+  is flagged: `open` when planned is above available, `ack` while
+  `capacity_ack(sprint_id, person_id, ack_ooo_days)` matches today's OOO
+  days; never on an ended sprint, which is never auto either. `base_sp` is
+  no longer read. `sprintTable()` puts it on every row and totals;
+  `/api/sprints` adds each sprint's totals (the PM's Calendar-button badge
+  sums `flagged`; Velocity, Workload and the Backlog's `planCal` read the
+  same totals). OOO changes call `availableIn()` before and after and return
+  `capacity`, which `oooCapNote` shows on the OOO tab.
 - **Velocity** (#107, decision 69; `web/src/model/velocity.ts`,
   `surfaces/Velocity.tsx`): the team's numbers are the sprint list's
   `totals`; `velocity()` picks the last 8 ended sprints for the chart, the

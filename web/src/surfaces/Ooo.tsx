@@ -138,7 +138,7 @@ function CapNote({ data, meId }: { data: CalData; meId: number }) {
   const n = oooCapNote.use();
   if (!n) return null;
   const whose = n.person === meId ? 'your' : `${data.people.find(p => p.id === n.person)?.name ?? 'their'}'s`;
-  const text = n.moves.map(m => `${m.to < m.from ? 'reduces' : 'raises'} ${whose} ${m.sprint} capacity from ${m.from} to ${m.to} SP`).join(', and ');
+  const text = n.moves.map(m => `${m.to < m.from ? 'reduces' : 'raises'} ${whose} ${m.sprint} capacity from ${m.from} to ${m.to} SP${m.auto ? `; planned follows: now ${m.planned_sp} SP` : ''}`).join(', and ');
   return <div className="cal-note" role="status" id="ooo-capnote">
     <Ico n="alert" /><p>This {text}.</p>
     <IconButton icon="x" className="quiet sm" label="Dismiss" onClick={() => oooCapNote.set(null)} />

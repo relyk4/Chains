@@ -173,7 +173,7 @@ function CapCell({ s, r, who, ip, edit, cols }: { s: Sprint; r: CapRow | undefin
   if (!r) return <td colSpan={cols} className="plan-c"><span className="muted">–</span></td>;
   const off = r.ooo_days - r.worked_days, offTxt = `${pl(off, 'day')} off`;
   const label = r.planned_sp === null ? `${who}, ${s.name}: ${ip ? 'IP, ' : ''}not planned`
-    : `${who}, ${s.name}: planned ${r.planned_sp}, available ${r.available_sp}${off ? ', ' + offTxt : ''}${r.flag === 'ack' ? ', kept' : ''}`;
+    : `${who}, ${s.name}: planned ${r.planned_sp}${r.planned_auto ? ' (auto)' : ''}, available ${r.available_sp}${off ? ', ' + offTxt : ''}${r.flag === 'ack' ? ', kept' : ''}`;
   const cls = 'plan-c' + (r.flag === 'open' ? ' flag' : r.flag === 'ack' ? ' kept' : '');
   const body = r.planned_sp === null ? <span className="muted">{ip ? 'IP · not planned' : 'Not planned'}</span>
     : <><b>{`${r.planned_sp} → ${r.available_sp}`}</b>{r.flag ? <span className="plan-fl"><Ico n="flag" />{r.flag === 'ack' ? 'kept' : offTxt}</span> : null}</>;

@@ -83,8 +83,8 @@ describe("SprintsTest", () => {
       await as(ADA, "PATCH", `/api/capacity/${s1}/${id[ADA]}`, { planned_sp: 0 });
       const t = await as(MO, "GET", `/api/capacity?sprint=${s1}`);
       expect(t.sprint).toMatchObject({ id: s1, workdays: 9 });
-      expect(t.rows.map((x: Json) => [x.name, x.planned_sp, x.ooo_days])).toEqual([["Ada Admin", 0, 0], ["Mo Member", 10, 2], ["Pat Manager", 7.5, 0], ["Sam Member", null, 0]]);
-      expect(t.totals).toEqual({ planned_sp: 17.5, available_sp: 15.5, completed_sp: 0, flagged: 1, completed_n: 0 });
+      expect(t.rows.map((x: Json) => [x.name, x.planned_sp, x.planned_auto, x.ooo_days])).toEqual([["Ada Admin", 0, false, 0], ["Mo Member", 10, false, 2], ["Pat Manager", 7.5, false, 0], ["Sam Member", 9, true, 0]]);
+      expect(t.totals).toEqual({ planned_sp: 26.5, available_sp: 34, completed_sp: 0, flagged: 1, completed_n: 0 });
       for (const v of [-1, 2.25, "3", 1000]) {
         await refused(PAT, "PATCH", `/api/capacity/${s1}/${id[MO]}`, { planned_sp: v }, 400, "planned_sp must be a number of story points from 0 to 999, in halves");
       }
@@ -107,7 +107,7 @@ describe("SprintsTest", () => {
       await as(PAT, "PATCH", `/api/capacity/${s2}/${id[PAT]}`, { planned_sp: 4, completed_sp: 1 });
       const r = await as(PAT, "POST", `/api/capacity/${s2}/copy`, {});
       expect(r.copied_from).toBe(s1);
-      expect(r.rows.map((x: Json) => [x.name, x.planned_sp])).toEqual([["Ada Admin", 0], ["Mo Member", 9], ["Pat Manager", 7.5], ["Sam Member", null]]);
+      expect(r.rows.map((x: Json) => [x.name, x.planned_sp])).toEqual([["Ada Admin", 0], ["Mo Member", 9], ["Pat Manager", 7.5], ["Sam Member", 10]]);
       // completed SP is left alone
       expect(row(r, PAT).completed_sp).toBe(1);
       await refused(ADA, "POST", `/api/capacity/${other}/copy`, {}, 400, "There is no earlier sprint to copy from");
