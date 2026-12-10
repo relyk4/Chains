@@ -1,12 +1,11 @@
 /* ======================================================================= The logs (#355)
    The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the app bar with the title
-   and count (.log-h); the list (.log-list) of filters and rows (.log-row) beside the entry's panel (.log-pane);
+   and count (PageHeader); the list (.log-list) of filters and rows (.log-row) beside the entry's panel (.log-pane);
    under 900px the panel replaces the list while one is open. With no entry at all the page shows one centered empty
-   state (.log-empty), Scrum poker's lobby pattern. The Status report's list reuses .log-h, .log-ul and .log-row.
+   state (Empty, placed by .log-empty). The Status report's list reuses .log-ul and .log-row.
    Colour: a row's left edge and its chips say the status (Decided done green, Superseded muted) or the RAID type
    (--raid-*); an overdue date is .chip.late.bad. The sidebar rows reuse the Calendar's (.rail-cal). */
 .rail-dec{display:flex;flex-direction:column;margin-top:var(--s2)}
-.log-h{margin:0;font-size:var(--t-lg);font-weight:var(--w-bold);white-space:nowrap}
 .log-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* The page is one screen tall, so the list and the panel each scroll on their own. */
 .log{height:100vh;height:100dvh;overflow:hidden}
@@ -33,7 +32,6 @@
 .log-row.arch{background:var(--pane);color:var(--mute)}
 .log-rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
 .log-rm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
-.log-none{margin:var(--s4) var(--s2);color:var(--mute);font-size:var(--t-sm);text-wrap:pretty}
 
 /* RAID types: the row edge, the chip and the pressed choice in the form. */
 [data-tone=risk]{--tone:var(--raid-risk);--tone-ink:var(--raid-risk-ink);--tone-soft:var(--raid-risk-soft)}
@@ -49,10 +47,8 @@
 .chip.log-st.superseded{text-decoration:line-through}
 .chip.log-arch{background:var(--pane);font-size:var(--t-sm)}
 
-/* The first-run state, centered in the page both ways. */
-.log-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s4);min-height:0;padding:var(--s6);color:var(--mute);text-align:center}
-.log-empty p{max-width:var(--log-empty-w);margin:0;font-size:var(--t-md);text-wrap:pretty}
-.log-empty-i{display:inline-flex;align-items:center;justify-content:center;width:calc(var(--log-empty-i)*1.6);height:calc(var(--log-empty-i)*1.6);border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);font-size:var(--log-empty-i)}
+/* The first-run state (Empty), centered in the page both ways. */
+.log-empty{flex:1;justify-content:center;min-height:0}
 
 /* The panel: a bar (Back, archived note, Archive, Delete), then titled sections, two columns where it is wide. */
 .log-pane{width:100%;max-width:var(--log-pane);min-height:0;padding:var(--s4) var(--s6) var(--s7);overflow:auto;container-type:inline-size}

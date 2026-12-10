@@ -24,10 +24,11 @@ import { baseName } from './Baseline';
 import { Arm } from './edparts';
 import { LinkText, LinkTextArea } from './LinkText';
 import { freezeLinks } from '../model/textLinks';
-import { AppBarStart } from './Main';
 import { showRoadmap } from '../model/roadmapView';
 import { useRmOn } from '../state/roadmap';
 import { RoadmapChart } from './RoadmapChart';
+import { Empty, ErrorRetry, Meter, SectionHead, Skeleton } from '../ui/parts';
+import { PageHeader } from './ToolPage';
 
 interface Version { id: number; ts: number; note: string }
 const RAG_KEYS = Object.keys(RAGS) as Rag[];
@@ -55,20 +56,16 @@ export function Report({ plan }: { plan: string }) {
       <span className="log-rm"><RagChip rag={m.rag} />{m.user ? <span>{m.user}</span> : null}</span>
     </button></li>;
   const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
-    <h3 className="rpt-lh" id="rpt-saved-h">Saved reports<Count n={cur.length} /></h3>
-    {list === null ? <p className="rpt-empty muted">Loading…</p> : cur.length ? <ul className="log-ul" id="rpt-ul">{cur.map(row)}</ul>
-      : <p className="rpt-empty muted" id="rpt-none">{arch.length ? 'No current reports. Archived ones are below.' : (mayChange ? 'None yet. Save one to keep it as it was sent.' : 'No saved reports yet.')}</p>}
+    <SectionHead title="Saved reports" headingId="rpt-saved-h" count={cur.length} />
+    {list === null ? <Skeleton label="Loading the saved reports" /> : cur.length ? <ul className="log-ul" id="rpt-ul">{cur.map(row)}</ul>
+      : <Empty id="rpt-none" icon="list-checks">{arch.length ? 'No current reports. Archived ones are below.' : (mayChange ? 'None yet. Save one to keep it as it was sent.' : 'No saved reports yet.')}</Empty>}
     {arch.length ? <>
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
       {archOpen ? <ul className="log-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
-    <header className="appbar">
-      <AppBarStart />
-      <h2 className="log-h" id="rpt-h">Status report</h2><span className="log-pn muted">{title}</span>
-      <span className="grow"></span>
-      <button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>
-    </header>
+    <PageHeader icon="list-checks" title="Status report" titleId="rpt-h" search={false} bar={<span className="log-pn muted">{title}</span>}
+      end={<button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>} />
     <div className="rpt-body">
       {open !== null ? <SavedView key={open} plan={plan} id={open} back={() => setOpen(null)} saves={saves} onChange={changed} onGone={gone} />
         : list ? <Draft plan={plan} lastAt={cur[0]?.at_vid ?? list[0]?.at_vid ?? null} onSaved={saved} saves={saves} />
@@ -81,7 +78,7 @@ export function Report({ plan }: { plan: string }) {
 function Stage({ label, note, children }: { label: string; note?: ReactNode; children?: ReactNode }) {
   return <section className="rpt-stage" aria-labelledby="rpt-stage-h">
     <div className="rpt-stage-h"><Ico n="eye" /><h3 id="rpt-stage-h">{label}</h3>{note}</div>
-    {children ?? <p className="rpt-empty muted">Loading…</p>}
+    {children ?? <Skeleton label="Loading the report" className="rpt-skel" />}
   </section>;
 }
 
@@ -167,11 +164,13 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
 /** A saved report, read-only, as it was saved, with Archive (or Restore) and Delete. */
 function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; id: number; back: () => void; saves: ReactNode; onChange: (m: SavedMeta) => void; onGone: (id: number) => void }) {
   const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false), mayChange = usePlanModCan('reports');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     getReport(plan, id).then(x => { if (live) setR(x) }).catch((e: Error) => { if (live) setBad('Couldn\'t open that report: ' + e.message) });
     return () => { live = false };
-  }, [plan, id]);
+  }, [plan, id, tries]);
+  const retry = () => { setBad(''); setTries(t => t + 1) };
   const archive = async (on: boolean) => {
     setBusy(true);
     try {
@@ -200,7 +199,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
       {saves}
     </aside>
     <Stage label="Saved report" note={<span className="hint">As it was sent.</span>}>
-      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : bad ? <p className="rpt-empty muted">{bad}</p> : null}</Stage>
+      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : bad ? <ErrorRetry onRetry={retry}>{bad}</ErrorRetry> : null}</Stage>
   </>;
 }
 
@@ -212,7 +211,7 @@ function Rows({ rows, note }: { rows: ReportRow[]; note: string }) {
 
 /** A section: its heading and count over its rows, or one quiet line when it has none. */
 function Sec({ id, title, n, none, children }: { id: string; title: string; n?: number; none?: string; children: ReactNode }) {
-  if (n === 0 && none) return <section className="rpt-sec rpt-quiet" id={'rpt-' + id}><h4>{title}</h4><p className="rpt-empty">{none}</p></section>;
+  if (n === 0 && none) return <section className="rpt-sec rpt-quiet" id={'rpt-' + id}><h4>{title}</h4><Empty>{none}</Empty></section>;
   return <section className="rpt-sec" id={'rpt-' + id}><h4>{title}{n !== undefined ? <Count n={n} /> : null}</h4>{children}</section>;
 }
 
@@ -231,7 +230,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     </div>
     <Sec id="progress" title="Overall progress">
       <div className="rpt-prog"><strong className="rpt-pct">{`${p.pct}%`}</strong>
-        <div className="rpt-bar" role="img" aria-label={`${p.pct}% of tasks done`}><span style={{ width: `${p.pct}%` }} /></div></div>
+        <Meter className="rpt-bar" tone="ok" value={p.pct} max={100} label={`${p.pct}% of tasks done`} /></div>
       <p id="rpt-prog">{`${p.pct}% done: ${p.done} of ${p.tasks} tasks done, ${p.doing} in progress, ${p.blocked} blocked, ${p.todo} not started. ${p.msDone} of ${p.ms} milestones reached, ${p.extDone} of ${p.ext} externals delivered.`}</p>
     </Sec>
     {S('finished', 'Finished', d.finished, 'Finished', 'Nothing finished since.')}

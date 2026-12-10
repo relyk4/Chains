@@ -192,7 +192,7 @@ export function Settings({ sec }: { sec: string }) {
     <header className="appbar">
       <AppBarStart />
       <IconButton icon="chev-left" id="ap-x" label={page ? 'Back to Settings' : 'Back'} tip={page ? 'Back to Settings (Esc)' : 'Back (Esc)'} onClick={close} />
-      <h2 className="setp-ttl" id="aph" tabIndex={-1}>{page ? 'People & teams' : 'Settings'}</h2>
+      <h2 className="pg-ttl setp-ttl" id="aph" tabIndex={-1}>{page ? 'People & teams' : 'Settings'}</h2>
       <span className="grow"></span>
       <SearchBox />
     </header>

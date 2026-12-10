@@ -20,6 +20,7 @@ import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
+import { Empty } from '../ui/parts';
 import { openFind } from './Find';
 import { buildGroups, type Ctx, type Group, type Opt } from './searchGroups';
 
@@ -110,14 +111,14 @@ export function QuickFind() {
       {groups.map(g => <div key={g.key} role="group" className="qf-g" aria-labelledby={'qf-g-' + g.key}>
         <div className="qf-gh" role="presentation"><span id={'qf-g-' + g.key}>{g.total ? `${g.title} · ${g.total}` : g.title}</span>
           {g.key === 'tp' && planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>{KEY.onMap}</kbd></button> : null}</div>
-        {g.note ? <div className="qf-none" role="presentation">{g.note}</div> : null}
+        {g.note ? <Empty className="qf-none" role="presentation">{g.note}</Empty> : null}
         {[...g.rows, ...(g.more ? [g.more] : [])].map(o => { const i = idx++; return <div key={o.key} id={'qf-o' + i} className={'qf-o' + (i === sel ? ' on' : '') + (o === g.more ? ' qf-more' : '')} role="option" aria-selected={i === sel} aria-label={o.label}
           onClick={() => pick(i)} onMouseMove={() => { if (i !== sel) setAt(i) }}>
           {o.icon}{o.code !== undefined ? <span className="qf-cd">{o.code}</span> : null}
           <span className="qf-tx"><span className="qf-nm">{hi(o.name, query.words)}</span>{o.snip ? <span className="qf-sn">{hi(o.snip, query.words)}</span> : null}</span>
           {o.sub ? <span className="qf-ow">{hi(o.sub, query.words)}</span> : null}{o.kbd ? <kbd className="vkb">{o.kbd}</kbd> : o.st ? <span className="qf-st">{o.st}</span> : null}</div> })}
       </div>)}
-      {!groups.length ? <div className="qf-none" role="presentation">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</div> : null}
+      {!groups.length ? <Empty className="qf-none" role="presentation" icon="search">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</Empty> : null}
     </div>
     <p className="qf-foot"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' next group · '}</span><kbd>Enter</kbd>{' open · '}<span className="qf-fk"><kbd>{KEY.onMap}</kbd>{' show on map · '}</span><kbd>Esc</kbd>{' close'}</p>
   </DialogShell>;

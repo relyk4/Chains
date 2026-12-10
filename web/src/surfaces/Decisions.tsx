@@ -23,15 +23,15 @@ export function Decisions() {
   const all = S.decisions ?? [], d = all.find(x => x.id === selDec), nArch = all.filter(x => x.archived).length;
   const ql = q.trim().toLowerCase(), list = all.filter(x => (arch || !x.archived) && (!only || x.status === only)
     && (!ql || [x.title, x.by, x.decision, x.why, x.options, DST[x.status]].join('\n').toLowerCase().includes(ql)));
-  return <LogPage pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={add} sel={!!d} q={q} setQ={setQ}
-    empty={all.length ? null : <LogEmpty pre="dec" icon="scale" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={add} />}
+  return <LogPage icon="scale" pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={add} sel={!!d} q={q} setQ={setQ}
+    empty={all.length ? null : <LogEmpty pre="dec" icon="scale" title="No decisions yet" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={add} />}
     filters={<Segmented className="log-seg" id="dec-fs" aria-label="Status" attr="data-st" value={only || 'all'} onPick={v => setOnly(v === 'all' ? '' : v)}
       choices={[{ v: 'all' as const, label: 'All' }, ...STS.map(s => ({ v: s, label: DST[s] }))]} />}
     archived={{ n: nArch, on: arch, set: setArch }}
     list={<LogList pre="dec" data="data-dec" sel={selDec} pick={id => setView({ selDec: id })} none={nArch === all.length ? 'Every decision is archived.' : 'No decisions match.'}
       rows={list.map(x => ({ id: x.id, name: decName(x), tone: x.status, archived: !!x.archived,
         meta: <><DecChip st={x.status} />{x.date ? <span>{longDate(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</> }))} />}
-    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogEmpty pre="dec" id="dec-nosel" icon="scale" say="Select a decision, or add a new one." add={add} />} />;
+    pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogEmpty pre="dec" id="dec-nosel" icon="scale" title="No decision selected" say="Select a decision, or add a new one." add={add} />} />;
 }
 
 function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
