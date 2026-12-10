@@ -5,6 +5,7 @@ import { fd, dn, KIND, XSL } from '../model/core';
 import { DATE_KEYS, stepTxt, type DateKey, type ItemDiff } from '../model/compare';
 import { compared, stopCompare } from '../state/baseline';
 import { dtFmt } from '../state/store';
+import { useStore } from '../state/hooks';
 import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
@@ -43,13 +44,14 @@ export function ChangeCell({ id }: { id: string }) {
 /** The baseline's name as History lists it. */
 export const baseName = (note: string) => note || 'Autosaved edits';
 
-/** The summary bar while comparing: what moved, the removed items, and the way out. Hidden on Releases. */
-export function BaselineBar({ hidden }: { hidden: boolean }) {
-  const c = compared.use();
-  if (!c) return null;
+/** The summary bar while comparing: what moved, the removed items, and the way out. Hidden on Releases. A scenario
+ * compared with its live plan shows it inside the scenario's bar (nested), one bar instead of two. */
+export function BaselineBar({ hidden, nested = false }: { hidden: boolean; nested?: boolean }) {
+  const c = compared.use(), of = useStore(s => s.cur?.scenario?.of);
+  if (!c || nested !== (!!of && c.meta.plan === of)) return null;
   const t = c.totals, gone = c.items.filter(d => d.kind === 'removed');
   const counts = `${t.later} moved later, ${t.earlier} earlier, ${t.added} added, ${t.removed} removed`;
-  return <div className="cmpbar" id="cmpbar" role="status" hidden={hidden}>
+  return <div className={'cmpbar' + (nested ? ' nest' : '')} id="cmpbar" role="status" hidden={hidden}>
     <Ico n="swap" c="nti" />
     <p><span className="muted">Compared with </span><b>{baseName(c.meta.note)}</b><span className="muted">{`, ${dtFmt(c.meta.ts)}: `}</span>{counts}{t.changed > t.later + t.earlier ? <span className="muted">{` · ${plural(t.changed - t.later - t.earlier, 'other item changed', 'other items changed')}`}</span> : null}</p>
     {gone.length ? <Pop id="cmp-gone" label="Removed since the baseline" className="menu cmpgone" trigger={<button className="btn sm" id="cmp-gone-btn"><Ico n="trash" />Removed<Count n={gone.length} /></button>}>

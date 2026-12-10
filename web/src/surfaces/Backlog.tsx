@@ -69,6 +69,7 @@ function Body() {
       ? <SortableGroups groups={groups} onMove={move} name={id => { const t = C.map[id]; return t ? label(C, t) : '' }}
         groupName={c => secName(c.slice(SEC.length), cal)}
         overlay={id => { const t = C.map[id]; return t ? <div className="drag-card"><Ico n="grip" />{label(C, t)}</div> : null }}>
+        <div className={edit ? 'bk-cols ed' : 'bk-cols'} aria-hidden="true"><span className="bk-ct">Task</span><span className="bk-stb">Status</span><span className="bk-pts">Points</span><span className="bk-own">Owner</span>{edit ? <span className="bk-cm" /> : null}</div>
         {secs.map(s => <Section key={s.sprint} s={s} secs={secs} C={C} cal={cal} edit={edit} open={!closed.has(s.sprint)} owners={owners} />)}
       </SortableGroups>
       : <Empty icon="rank" framed title={C.fs ? 'No unfinished tasks match the filter' : 'Every task is done, or there are none yet'}>

@@ -23,7 +23,8 @@ const STATE: Record<string, string> = { reached: 'reached', decided: 'decided', 
 
 function says(p: RmPlaced, moves: boolean) {
   const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' ? fr(e.a, e.b ?? e.a) : fd(e.a);
-  return `${RM_KINDS[e.kind]}: ${e.label}, ${when}${e.kind !== 'bar' && STATE[e.state] ? ', ' + STATE[e.state] : ''}${e.sub ? ', ' + e.sub : ''}, ${RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+  // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line.
+  return `${e.label}${e.sub ? ', ' + e.sub : ''}. ${RM_KINDS[e.kind]}, ${when}${e.kind !== 'bar' && STATE[e.state] ? ', ' + STATE[e.state] : ''}, ${RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
 export function RoadmapChart({ v, pick, laneTools, edit = false }: {
@@ -42,7 +43,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   }, [v]);
   const L = useMemo(() => rmLayout(v, width, tw ? s => tw.get(s) ?? s.length * RMS.CH : undefined), [v, width, tw]);
   const [drag, setDrag] = useState<Drag | null>(null), moved = useRef(false);
-  const { HEAD, BAR } = RMS, H = L.H + 22;
+  const { HEAD, BAR } = RMS, H = L.H + 26;
   const can = (p: RmPlaced) => edit && !!pick && !p.e.linked;
   const down = (p: RmPlaced, part: Drag['part']) => (ev: PointerEvent<SVGElement>) => {
     if (!can(p) || ev.button !== 0) return;
@@ -76,7 +77,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   function bar(p: RmPlaced) {
     const d = off(p), part = drag?.id === p.e.id ? drag.part : 'move';
     const x = part === 'b' ? p.x : p.x + d, w = Math.max(8, part === 'a' ? p.w - d : part === 'b' ? p.w + d : p.w), ah = Math.min(10, w / 2);
-    const inside = (tw?.get(p.e.label) ?? p.e.label.length * RMS.CH) + 30 <= w, e = p.e, mov = can(p);
+    const inside = p.inside, e = p.e, mov = can(p);
     return <g key={e.id} className={'rm-bar' + (e.gone ? ' gone' : '') + (mov ? ' mov' : '') + (drag?.id === e.id ? ' drag' : '')} style={tone(e.color)}
       transform={`translate(${x},${p.y})`} onPointerDown={down(p, 'move')} {...common(p)}>
       <polygon className="rm-shape" points={`0,0 ${w - ah},0 ${w},${BAR / 2} ${w - ah},${BAR} 0,${BAR}`} />
@@ -118,7 +119,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
             {top ? null : <line className="rm-grid" x1={x} x2={x} y1={HEAD} y2={L.H} />}
           </g> })}
         {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '')} x={0} y={l.y} width={L.span} height={l.h} />)}
-        {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={L.tx} y={L.H + 15}>Time now</text></g>}
+        {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={L.tx} y={L.H + 16}>Time now</text></g>}
         {L.lanes.flatMap(l => l.placed.map(p => p.e.kind === 'bar' ? bar(p) : marker(p)))}
       </svg>
     </div>

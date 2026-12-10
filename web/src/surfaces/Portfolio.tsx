@@ -9,6 +9,7 @@ import { openRel } from '../state/actions';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
+import { planDupNote } from '../state/planNames';
 import { K, LS } from '../state/prefs';
 import { leaveSettings, useSettingsRoute } from '../state/route';
 import { openPlan, setView, store, toast } from '../state/store';
@@ -45,7 +46,7 @@ function openRow(plan: string, r: PfRow) {
 interface Got { key: string; P: PfData | null; err: string }
 
 export function Portfolio() {
-  const plans = useStore(s => s.plans), [pick, setPick] = useState(loadPick);
+  const plans = useStore(s => s.plans), [pick, setPick] = useState(loadPick), dup = useMemo(() => planDupNote(plans), [plans]);
   const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), key = ids.join(',');
   const [got, setGot] = useState<Got>({ key: '', P: null, err: '' }), [tries, setTries] = useState(0);
   useEffect(() => {
@@ -66,7 +67,7 @@ export function Portfolio() {
       <Pop id="pf-pick" label="Plans in the portfolio" trigger={<button className="btn sm" id="pf-pick-btn"><Ico n="filter" />{`Plans: ${pick === null ? 'all' : ids.length}`}<Ico n="chev-down" c="cv" /></button>}>
         <div className="pf-picks">
           <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={all}>Show every plan</button>
-          {plans.map(p => <CheckRow key={p.id} cls="fo" data-pf={p.id} checked={ids.includes(p.id)} onChange={(v: boolean) => toggle(p.id, v)} inner={<span>{p.name || 'Untitled plan'}</span>} />)}
+          {plans.map(p => <CheckRow key={p.id} cls="fo" data-pf={p.id} checked={ids.includes(p.id)} onChange={(v: boolean) => toggle(p.id, v)} inner={<span className="pf-pn">{p.name || 'Untitled plan'}{dup(p) ? <span className="muted">{dup(p)}</span> : null}</span>} />)}
         </div>
       </Pop>} />
     <div className="content pf-content">

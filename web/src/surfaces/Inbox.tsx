@@ -2,7 +2,7 @@
 // item and marking it read. Behind a sign-in only.
 import { useState, type KeyboardEvent } from 'react';
 import { go } from '../state/items';
-import { inboxN, loadInbox, markRead, type InboxEntry } from '../state/inbox';
+import { inboxN, loadInbox, markRead, setWatch, watching, type InboxEntry } from '../state/inbox';
 import { leaveSettings } from '../state/route';
 import { ago, openPlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
@@ -28,7 +28,7 @@ function arrows(ev: KeyboardEvent<HTMLElement>) {
 }
 
 export function InboxBell() {
-  const n = inboxN.use(), [open, setOpen] = useState(false), [list, setList] = useState<InboxEntry[] | null>(null);
+  const n = inboxN.use(), w = watching.use(), [open, setOpen] = useState(false), [list, setList] = useState<InboxEntry[] | null>(null);
   if (n === null) return null;
   const toggle = (o: boolean) => {
     setOpen(o);
@@ -49,7 +49,9 @@ export function InboxBell() {
     {/* Around the header too, so Down from Mark all read reaches the first entry. */}
     <div className="inbox-b" onKeyDown={arrows}>
     <div className="inbox-hd"><p className="fh">Inbox</p>{list?.some(e => !e.read) ? <button className="btn sm quiet" id="inbox-all" onClick={() => { void markRead(); setList(l => l && l.map(e => ({ ...e, read: true }))) }}>Mark all read</button> : null}</div>
-    {!list ? <Skeleton label="Loading your inbox" /> : !list.length ? <Empty id="inbox-none" icon="bell">Nothing yet. Watch a plan or an item to hear of its changes here.</Empty>
+    {!list ? <Skeleton label="Loading your inbox" /> : !list.length ? <Empty id="inbox-none" icon="bell" title="Nothing yet" level={4}
+      action={w && !w.whole ? <button type="button" className="btn sm" id="inbox-watch" onClick={() => void setWatch(true)}><Ico n="eye" />Watch this plan</button> : undefined}>
+      Watch a plan from its More menu, or an item from its comments, to hear of its changes here.</Empty>
       : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)} aria-label={`${e.read ? '' : 'Unread: '}${says(e)}, ${e.plan.name}, ${ago(e.at)}`}>
         <span className="inbox-t">{says(e)}</span>
         {e.comment ? <span className="inbox-c">{e.comment}</span> : null}

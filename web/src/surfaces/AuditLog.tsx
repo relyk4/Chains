@@ -1,9 +1,10 @@
 // Settings > Audit log (#420, decision 150), admins only: who changed a module, an integration, someone's role or team,
 // a team, or a plan's access or team, and when, newest first, a page at a time. The server keeps the newest entries.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/api';
 import { ago, toast } from '../state/store';
 import { Empty, Skeleton } from '../ui/parts';
+import { Ico } from '../ui/Icon';
 
 interface Entry { id: number; at: number; who: string; action: string; target: string; plan?: { id: string; name: string | null }; before: string; after: string }
 interface Page { entries: Entry[]; total: number; offset: number; limit: number }
@@ -18,7 +19,7 @@ const WHAT: Record<string, string> = {
 const PAGE = 50;
 
 export function AuditLog() {
-  const [list, setList] = useState<Entry[] | null>(null), [total, setTotal] = useState(0), [busy, setBusy] = useState(false);
+  const [list, setList] = useState<Entry[] | null>(null), [total, setTotal] = useState(0), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null);
   const load = async (offset: number) => {
     setBusy(true);
     try {
@@ -26,20 +27,31 @@ export function AuditLog() {
       setList(l => offset && l ? [...l, ...p.entries] : p.entries); setTotal(p.total);
     } catch (e) { toast('Couldn\'t load the audit log: ' + (e as Error).message); setList(l => l ?? []) } finally { setBusy(false) }
   };
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- a fetch on mount
-  useEffect(() => { void load(0) }, []);
-  if (!list) return <Skeleton label="Loading the audit log" />;
-  if (!list.length) return <Empty id="aud-none" icon="history">Nothing recorded yet.</Empty>;
-  return <>
-    <table className="aud-t" id="aud-t">
-      <thead><tr><th>When</th><th>Who</th><th>What</th><th>Change</th></tr></thead>
-      <tbody>{list.map(e => <tr key={e.id} data-aud={e.action}>
-        <td data-tip={new Date(e.at * 1000).toLocaleString()}>{ago(e.at)}</td>
-        <td>{e.who || 'Unknown'}</td>
-        <td>{`${WHAT[e.action] ?? e.action}: ${e.plan?.name ?? e.target}`}</td>
-        <td>{e.before && e.after ? `${e.before} → ${e.after}` : e.after || e.before}</td>
-      </tr>)}</tbody>
-    </table>
-    {list.length < total ? <div className="btns"><button className="btn sm" id="aud-more" disabled={busy} onClick={() => void load(list.length)}>{`Show more (${total - list.length} older)`}</button></div> : null}
-  </>;
+  // Settings is one long page, so changes made further up land while this stays mounted: it loads afresh each time it
+  // scrolls into view (no polling), and Refresh reloads on demand.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { void load(0); return }
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) void load(0) });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const refresh = <div className="btns aud-bar"><button className="btn sm" id="aud-refresh" disabled={busy} onClick={() => void load(0)}><Ico n="reset" />Refresh</button></div>;
+  return <div ref={box}>
+    {!list ? <Skeleton label="Loading the audit log" />
+      : !list.length ? <>{refresh}<Empty id="aud-none" icon="history">Nothing recorded yet.</Empty></>
+        : <>
+          {refresh}
+          <table className="aud-t" id="aud-t">
+            <thead><tr><th>When</th><th>Who</th><th>What</th><th>Change</th></tr></thead>
+            <tbody>{list.map(e => <tr key={e.id} data-aud={e.action}>
+              <td data-tip={new Date(e.at * 1000).toLocaleString()}>{ago(e.at)}</td>
+              <td>{e.who || 'Unknown'}</td>
+              <td>{`${WHAT[e.action] ?? e.action}: ${e.plan?.name ?? e.target}`}</td>
+              <td>{e.before && e.after ? `${e.before} → ${e.after}` : e.after || e.before}</td>
+            </tr>)}</tbody>
+          </table>
+          {list.length < total ? <div className="btns"><button className="btn sm" id="aud-more" disabled={busy} onClick={() => void load(list.length)}>{`Show more (${total - list.length} older)`}</button></div> : null}
+        </>}
+  </div>;
 }

@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
-import { rollup, showEntry, showRoadmap } from '../src/model/roadmapView';
+import { rmLayout, RMS, rollup, showEntry, showRoadmap, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -124,5 +124,33 @@ describe('roadmap-only entries stay out of the plan', () => {
     const pick = (S: Plan) => { const C = planCalc(S); return { order: C.order.map(n => n.id), mss: C.mss.map(n => n.id), exts: C.exts.map(n => n.id), step: C.step, df: C.df, rel: C.rel.length, N: C.N, map: Object.keys(C.map) } };
     expect(pick(b)).toEqual(pick(a));
     expect(Object.keys(planCalc(b).map)).not.toContain('x2');
+  });
+});
+
+describe('rmLayout packs entries clear of each other', () => {
+  // 10px a day from day 0 (the lane column is RMS.LW wide) and 10px a character, so the sums are easy to follow.
+  const ent = (id: string, kind: RmShown['kind'], label: string, a: number, b = a, sub = ''): RmShown =>
+    ({ id, kind, label, sub, a, b, color: 'blue', rag: 'green', auto: true, linked: false, gone: false, open: [], state: 'open' });
+  const lay = (...entries: RmShown[]) => {
+    const v: RmShownAll = { lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' };
+    const L = rmLayout(v, RMS.LW + 1000, s => s.length * 10);
+    return Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p]));
+  };
+  test('a label that fits goes inside its bar, and the next bar shares the row', () => {
+    const P = lay(ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 21, 40));
+    expect(P.a!.inside).toBe(true);
+    expect(P.b!.y).toBe(P.a!.y);
+  });
+  test("a label that doesn't fit sits after its bar and pushes a bar it would cover to the next row", () => {
+    const P = lay(ent('a', 'bar', 'A long label', 0, 1), ent('b', 'bar', 'abc', 5, 30));
+    expect(P.a!.inside).toBe(false);
+    expect(P.b!.y).toBe(P.a!.y + RMS.BAR + RMS.GAP);
+  });
+  test('markers go under every bar, and markers whose labels would overlap stack', () => {
+    const P = lay(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 40), ent('m', 'ms', 'First marker', 20), ent('n', 'ms', 'Second marker', 22), ent('o', 'ms', 'x', 80));
+    const barsEnd = Math.max(P.a!.y, P.b!.y) + RMS.BAR;
+    for (const k of ['m', 'n', 'o']) expect(P[k]!.y).toBeGreaterThan(barsEnd);
+    expect(P.n!.y).toBe(P.m!.y + RMS.MK);
+    expect(P.o!.y).toBe(P.m!.y);
   });
 });

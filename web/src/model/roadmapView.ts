@@ -117,12 +117,15 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 // ------------------------------------------------------------------ layout, in CSS pixels
 /** Sizes: label column (narrower on a phone), header, bar height and gap, a marker row, lane padding, a folded lane, the width a character of
  * small text takes on average (to keep labels from overlapping without measuring them). */
-export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, MK: 48, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: 44 };
+export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, MK: 56, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: 44 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { month: 3.4, quarter: 1.3, year: 0.45 };
 
-/** x and w: a bar's left and width, a marker's centre (w 0); lx: how far a marker's label is moved to stay inside. */
-export interface RmPlaced { e: RmShown; x: number; w: number; y: number; lx: number; cut: boolean }
+/** x and w: a bar's left and width, a marker's centre (w 0); lx: how far a marker's label is moved to stay inside;
+ * inside: a bar's label fits in the bar (else it sits just after it, and counts as part of the bar). */
+export interface RmPlaced { e: RmShown; x: number; w: number; y: number; lx: number; cut: boolean; inside: boolean }
+/** A bar's label inside it needs room for the RAG dot before it and the arrow head after it. */
+const LBL_IN = 30, LBL_OUT = 6;
 export interface RmLaneLaid { lane: RmLaneShown; y: number; h: number; placed: RmPlaced[]; off: number }
 export interface RmLayout { lw: number; ppd: number; span: number; H: number; lanes: RmLaneLaid[]; units: TlUnit[]; tx: number | null; x: (d: number) => number }
 
@@ -148,9 +151,9 @@ export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number
     const placed: RmPlaced[] = [], pb = packer(), pm = packer();
     let rows = 0, mrows = 0;
     for (const e of bars) {
-      const x0 = Math.max(0, x(e.a!)), x1 = Math.min(span, x(e.b! + 1)), w = Math.max(8, x1 - x0), lw = tw(e.label) + 28;
-      const r = pb(x0, x0 + Math.max(w, lw)); rows = Math.max(rows, r + 1);
-      placed.push({ e, x: x0, w, y: y + PAD + r * (BAR + GAP), lx: 0, cut: x(e.a!) < 0 || x(e.b! + 1) > span });
+      const x0 = Math.max(0, x(e.a!)), x1 = Math.min(span, x(e.b! + 1)), w = Math.max(8, x1 - x0), t = tw(e.label), inside = t + LBL_IN <= w;
+      const r = pb(x0, x0 + (inside ? w : w + LBL_OUT + t)); rows = Math.max(rows, r + 1);
+      placed.push({ e, x: x0, w, y: y + PAD + r * (BAR + GAP), lx: 0, cut: x(e.a!) < 0 || x(e.b! + 1) > span, inside });
     }
     const my = y + PAD + rows * (BAR + GAP);
     for (const e of mks) {
@@ -162,7 +165,7 @@ export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number
         if (cx + m - half >= 0 && cx + m + half <= span) lx = m;
       }
       const r = pm(cx + lx - half, cx + lx + half); mrows = Math.max(mrows, r + 1);
-      placed.push({ e, x: cx, w: 0, y: my + r * MK, lx, cut: false });
+      placed.push({ e, x: cx, w: 0, y: my + r * MK, lx, cut: false, inside: false });
     }
     const h = Math.max(MIN_H, PAD * 2 + rows * (BAR + GAP) + mrows * MK - (mrows ? 0 : rows ? GAP : 0));
     const l = { lane, y, h, placed, off };

@@ -6,7 +6,7 @@
 import * as PO from '@radix-ui/react-popover';
 import { useEffect, useId, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import { Ico } from './Icon';
-import { inFlow, usePopClass } from './menus';
+import { inFlow, POP_PAD, usePopClass } from './menus';
 
 const OPEN = 400, CLOSE = 150;
 
@@ -28,7 +28,7 @@ export function Info({ label, children, id, className, side = 'bottom' }: { labe
         <Ico n="info" /></button>
     </PO.Trigger>
     <PO.Portal>
-      <PO.Content id={cid} className={cls} aria-label={label} side={side} align="start" sideOffset={6} collisionPadding={8} style={inFlow('popover')}
+      <PO.Content id={cid} className={cls} aria-label={label} side={side} align="start" sideOffset={6} collisionPadding={POP_PAD} style={inFlow('popover')}
         onPointerEnter={enter} onPointerLeave={leave}
         onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
         {children}

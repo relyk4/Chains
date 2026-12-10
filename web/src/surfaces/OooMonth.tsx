@@ -13,7 +13,7 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import { monthWeeks, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { K, LS } from '../state/prefs';
 import { CheckRow } from '../ui/controls';
-import { inFlow, usePopClass } from '../ui/menus';
+import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 import { addMonth, dayRange, type Form } from './Ooo';
 import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
@@ -149,7 +149,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   function moreDay(d: string, col: number, n: number, out: OooEntry[]) {
     return <PO.Root>
       <PO.Trigger asChild><button className="om-more" style={{ gridColumn: col }} data-more={d} aria-label={`${n} more out on ${dayRange(d, d)}. Show everyone`}>+{n}<span className="om-more-w"> more</span></button></PO.Trigger>
-      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`Out on ${dayRange(d, d)}`} side="bottom" align="start" sideOffset={4} collisionPadding={8} style={inFlow('popover')}>
+      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`Out on ${dayRange(d, d)}`} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
         <p className="om-pop-h">{`Out on ${dayRange(d, d)}`}</p>
         <ul className="om-pop-l">{out.map(o => {
           const p = byId.get(o.person_id)!;
