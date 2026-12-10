@@ -1,13 +1,13 @@
-// The inbox (#384): a bell in the sidebar with the unread count; it opens the newest entries, each opening its plan and
+// The inbox (#384, #488): a bell at the top of the sidebar with the unread count; it opens the newest entries, each opening its plan and
 // item and marking it read. Behind a sign-in only.
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { go } from '../state/items';
 import { inboxN, loadInbox, markRead, type InboxEntry } from '../state/inbox';
 import { leaveSettings } from '../state/route';
 import { ago, openPlan, setView, store, toast } from '../state/store';
-import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
+import { Tip } from '../ui/Tip';
 
 const WHAT: Record<InboxEntry['kind'], string> = { change: 'changed', comment: 'commented on', mention: 'mentioned you on', assign: 'gave you' };
 
@@ -18,7 +18,15 @@ function says(e: InboxEntry) {
   return `${e.by} ${WHAT[e.kind]} ${what}`;
 }
 
-export function InboxEntryButton() {
+/** Up, Down, Home and End move between the entries. */
+function arrows(ev: KeyboardEvent<HTMLElement>) {
+  const all = [...ev.currentTarget.querySelectorAll<HTMLButtonElement>('.inbox-e')], i = all.indexOf(document.activeElement as HTMLButtonElement);
+  const to = ev.key === 'ArrowDown' ? Math.min(i + 1, all.length - 1) : ev.key === 'ArrowUp' ? Math.max(i - 1, 0) : ev.key === 'Home' ? 0 : ev.key === 'End' ? all.length - 1 : null;
+  if (to === null) return;
+  ev.preventDefault(); all[to]?.focus();
+}
+
+export function InboxBell() {
   const n = inboxN.use(), [open, setOpen] = useState(false), [list, setList] = useState<InboxEntry[] | null>(null);
   if (n === null) return null;
   const toggle = (o: boolean) => {
@@ -36,13 +44,16 @@ export function InboxEntryButton() {
   };
   const label = n ? `Inbox, ${n} unread` : 'Inbox';
   return <Pop id="inbox" className="menu inbox" label="Inbox" open={open} onOpenChange={toggle}
-    trigger={<button className="rli rail-cal" id="inbox-btn" aria-label={label}><Ico n="bell" /><span className="rln">Inbox</span><span className="rlt">{n ? <Count n={n} label={`${n} unread`} /> : null}</span></button>}>
+    trigger={<Tip tip={label}><button className="btn icon sm inbox-bell" id="inbox-btn" aria-label={label}><Ico n="bell" />{n ? <span className="inbox-n" aria-hidden="true">{n > 9 ? '9+' : n}</span> : null}</button></Tip>}>
+    {/* Around the header too, so Down from Mark all read reaches the first entry. */}
+    <div className="inbox-b" onKeyDown={arrows}>
     <div className="inbox-hd"><p className="fh">Inbox</p>{list?.some(e => !e.read) ? <button className="btn sm quiet" id="inbox-all" onClick={() => { void markRead(); setList(l => l && l.map(e => ({ ...e, read: true }))) }}>Mark all read</button> : null}</div>
     {!list ? <p className="hint">Loading…</p> : !list.length ? <p className="hint" id="inbox-none">Nothing yet. Watch a plan or an item to hear of its changes here.</p>
-      : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)}>
+      : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)} aria-label={`${e.read ? '' : 'Unread: '}${says(e)}, ${e.plan.name}, ${ago(e.at)}`}>
         <span className="inbox-t">{says(e)}</span>
         {e.comment ? <span className="inbox-c">{e.comment}</span> : null}
         <span className="inbox-m">{`${e.plan.name} · ${ago(e.at)}`}</span>
       </button></li>)}</ul>}
+    </div>
   </Pop>;
 }

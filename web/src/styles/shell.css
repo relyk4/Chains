@@ -14,7 +14,7 @@
 @media(hover:hover){.rail .btn.icon:hover{color:var(--railstrong)}}
 .rail .btn[aria-pressed=true]{background:var(--railon);color:var(--railstrong);border-color:transparent}
 .brand{display:flex;align-items:center;gap:var(--s3);padding:var(--s1) var(--s3) var(--s2);font-size:var(--t-lg)}
-.brand h1{margin:0;font-size:inherit;font-weight:var(--w-bold);line-height:inherit}
+.brand h1{flex:1;min-width:0;margin:0;font-size:inherit;font-weight:var(--w-bold);line-height:inherit}
 /* Skip link: off screen until focused, then the first thing on the page. Its shadow comes with focus, or it would
    reach down into the page from above the top edge. */
 .skip{position:fixed;left:var(--s3);top:var(--s3);z-index:var(--z-toast);padding:var(--s2) var(--s4);background:var(--bg);color:var(--accent);border:1px solid var(--hair);border-radius:var(--r-2);font-weight:var(--w-medium);transform:translateY(calc(-100% - var(--s4)))}
@@ -451,6 +451,10 @@
 .inbox-l{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
 .inbox-e{display:grid;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);border:0;border-left:var(--s1) solid transparent;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 @media(hover:hover){.inbox-e:hover{background:var(--pane)}}
+.inbox-e:focus-visible{background:var(--pane)}
+.inbox-e:active{background-image:linear-gradient(var(--press),var(--press))}
+.inbox-bell{position:relative}
+.inbox-n{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2));display:grid;place-items:center;min-width:var(--cnt-h);height:var(--cnt-h);padding:0 var(--s1);border-radius:var(--r-full);background:var(--brand);color:var(--railstrong);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}
 .inbox-e.unread{border-left-color:var(--accent);font-weight:var(--w-medium)}
 .inbox-c{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inbox-m{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
