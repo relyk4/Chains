@@ -156,7 +156,7 @@ const fail = (e: Error) => toast(e.message);
 export function commitSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: string) {
   const n = v.trim() === '' ? null : Number(v);
   if (n !== null && (!Number.isFinite(n) || n < 0 || !Number.isInteger(n * 2))) { toast('Story points are whole or half numbers, 0 or more.'); return }
-  if (n !== r[k]) setSp(s, r, k, n).catch(fail);
+  if (n !== r[k] || (k === 'planned_sp' && r.planned_auto && n !== null)) setSp(s, r, k, n).catch(fail);
 }
 
 /** A flag's Accept and Keep anyway (or Kept · undo) (#106); `edit` goes between them. Accept sends a team member's

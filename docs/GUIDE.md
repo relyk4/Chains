@@ -379,7 +379,8 @@ points (SP) per person: planned, days off, available and completed.
   *Edit* lets you type another number, and *Keep anyway* quiets the flag
   until their days off change.
 - **Ended sprints** never fill themselves in or flag: they keep what was
-  entered, so velocity history doesn't change.
+  entered, and their available SP is still counted the old way (planned SP
+  less days off), so velocity history doesn't change.
 
 ## Metrics
 

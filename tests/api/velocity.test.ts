@@ -20,8 +20,13 @@ describe("VelocityTest", () => {
         expect(p.sprints[0]).toEqual({ planned_sp: row.planned_sp, completed_sp: row.completed_sp });
         expect(p.sprints.length).toBe(8);
       }
-      // available is 1 SP per working day less the sample history's OOO, so it differs from the planned SP stored
-      expect(all.some((s: Json) => s.end < today && s.totals.available_sp !== s.totals.planned_sp)).toBe(true);
+      // the sample history has OOO in past sprints, so available is below planned in some of them: ended sprints keep
+      // the old rule (planned less days off, #106), so velocity history doesn't change under #493
+      expect(all.some((s: Json) => s.end < today && s.totals.available_sp < s.totals.planned_sp)).toBe(true);
+      for (const s of all.filter((x: Json) => x.end < today)) {
+        const t = await as(PAT, "GET", `/api/capacity?sprint=${s.id}`);
+        for (const r of t.rows) if (r.planned_sp !== null) expect(r.available_sp).toBe(Math.max(0, (r.base_sp ?? r.planned_sp) - r.ooo_days + r.worked_days));
+      }
     },
 
     async test_2_only_the_teams_pm_and_admins_see_it() {

@@ -135,14 +135,16 @@ function sprintPeople(con: Database, s: SprintRow): Person[] {
 /** One person's planned and available SP and flag in a sprint (#106, #493), the one rule every page shows:
  * - available = 1 SP per working day: their working days in the sprint (weekends and team holidays left out, but a
  *   federal holiday they worked counts, #208) − their days off in it (PTO and Holiday days, a half-day PTO as half,
- *   #202/#207), never below 0; null when nothing is planned (an ended sprint's empty row);
+ *   #202/#207), never below 0; null when nothing is planned (an ended sprint's empty row). An ended sprint keeps the
+ *   old rule (#106): its full SP (base_sp, else planned) less days off plus federal holidays worked;
  * - planned is auto (follows available) for a team member in a sprint that hasn't ended with no stored planned SP;
  *   a stored value is pinned and kept as typed. Ended sprints show what is stored, never auto;
  * - only a pinned row is flagged: "open" when planned > available, "ack" while a PM's *Keep anyway* still holds (it
  *   recorded this many OOO days; any change to them re-raises it), "" otherwise. Ended sprints are never flagged. */
-function capacityFlag(stored: number | null, days: number, canAuto: boolean, ooo: number, ack: number | null, ended: boolean):
+function capacityFlag(stored: number | null, base: number | null, days: number, canAuto: boolean, ooo: number, ack: number | null, ended: boolean):
   { planned_sp: number | null; planned_auto: boolean; available_sp: number | null; flag: "" | "open" | "ack" } {
-  const available = Math.max(0, days);
+  // An ended sprint keeps the rule it was planned under (full SP less net days off), so velocity history doesn't move.
+  const available = Math.max(0, ended && stored !== null ? (base ?? stored) - ooo : days);
   if (stored === null) return canAuto ? { planned_sp: available, planned_auto: true, available_sp: available, flag: "" } : { planned_sp: null, planned_auto: false, available_sp: null, flag: "" };
   return { planned_sp: stored, planned_auto: false, available_sp: available, flag: ended || available >= stored ? "" : ack === ooo ? "ack" : "open" };
 }
@@ -168,7 +170,7 @@ export function sprintTable(con: Database, s: SprintRow): Dict {
       ext_id: c?.ext_id ?? null, rev: c?.rev ?? 0, ooo_days: off, worked_days: worked,
       // Their working days in the sprint less days off, and their default capacity (#204): what a suggestion uses.
       days, capacity_pct: p.capacity_pct ?? 100,
-      ...capacityFlag(c?.planned_sp ?? null, days, !ended && p.team_id === s.team_id, net, acks.get(p.id) ?? null, ended) };
+      ...capacityFlag(c?.planned_sp ?? null, c?.base_sp ?? null, days, !ended && p.team_id === s.team_id, net, acks.get(p.id) ?? null, ended) };
   });
   const sum = (k: "planned_sp" | "completed_sp" | "available_sp") => rows.reduce((n, r) => n + (r[k] ?? 0), 0);
   return { sprint: sprintJson(con, s), ended, rows,

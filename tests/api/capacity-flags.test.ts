@@ -122,9 +122,9 @@ describe("CapacityFlagsTest", () => {
       expect(r.capacity).toEqual([]);
       const t = await table(past);
       expect(t.ended).toBe(true);
-      expect(await row(MO, past)).toEqual([2, 9, false, 8, ""]);
+      expect(await row(MO, past)).toEqual([2, 9, false, 7, ""]); // the old rule: 9 planned less 2 days off
       expect(await row(ADA, past)).toEqual([0, null, false, null, ""]);
-      expect(t.totals).toMatchObject({ planned_sp: 9, available_sp: 8, flagged: 0 });
+      expect(t.totals).toMatchObject({ planned_sp: 9, available_sp: 7, flagged: 0 });
     },
 
     async test_9c_dans_case_ten_days_four_off() {
