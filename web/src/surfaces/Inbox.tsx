@@ -45,12 +45,15 @@ export function InboxBell() {
   const label = n ? `Inbox, ${n} unread` : 'Inbox';
   return <Pop id="inbox" className="menu inbox" label="Inbox" open={open} onOpenChange={toggle}
     trigger={<Tip tip={label}><button className="btn icon sm inbox-bell" id="inbox-btn" aria-label={label}><Ico n="bell" />{n ? <span className="inbox-n" aria-hidden="true">{n > 9 ? '9+' : n}</span> : null}</button></Tip>}>
+    {/* Around the header too, so Down from Mark all read reaches the first entry. */}
+    <div className="inbox-b" onKeyDown={arrows}>
     <div className="inbox-hd"><p className="fh">Inbox</p>{list?.some(e => !e.read) ? <button className="btn sm quiet" id="inbox-all" onClick={() => { void markRead(); setList(l => l && l.map(e => ({ ...e, read: true }))) }}>Mark all read</button> : null}</div>
     {!list ? <p className="hint">Loading…</p> : !list.length ? <p className="hint" id="inbox-none">Nothing yet. Watch a plan or an item to hear of its changes here.</p>
-      : <ul className="inbox-l" onKeyDown={arrows}>{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)} aria-label={`${e.read ? '' : 'Unread: '}${says(e)}, ${e.plan.name}, ${ago(e.at)}`}>
+      : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)} aria-label={`${e.read ? '' : 'Unread: '}${says(e)}, ${e.plan.name}, ${ago(e.at)}`}>
         <span className="inbox-t">{says(e)}</span>
         {e.comment ? <span className="inbox-c">{e.comment}</span> : null}
         <span className="inbox-m">{`${e.plan.name} · ${ago(e.at)}`}</span>
       </button></li>)}</ul>}
+    </div>
   </Pop>;
 }
