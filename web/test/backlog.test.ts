@@ -1,6 +1,6 @@
 // The Backlog view (#377): which tasks it lists, its sections, and where a move puts a task (model/backlog.ts).
 import { describe, expect, test } from 'bun:test';
-import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED } from '../src/model/backlog';
+import { backlogPlace, backlogSame, backlogSections, backlogTasks, rankPlace, UNPLANNED } from '../src/model/backlog';
 import { recalc } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import type { Plan, ViewCtx } from '../src/model/types';
@@ -59,5 +59,19 @@ describe('backlogPlace', () => {
   });
   test('to the top of a section with no ranked tasks: ranked last of all', () => {
     expect(place('a', UNPLANNED, 'b').prio).toEqual(['c', 'a']);
+  });
+});
+
+describe('rankPlace', () => {
+  test('ranks the tasks above the drop too, so it lands where dropped; at the end only it, after the last ranked', () => {
+    const S = plan(), c = C(S);
+    rankPlace(S, c, ['c', 'a', 'b'], 'e', 'b');
+    expect(S.prio).toEqual(['c', 'a', 'e']);
+    const T = plan();
+    rankPlace(T, C(T), ['c', 'a', 'b'], 'e', null);
+    expect(T.prio).toEqual(['c', 'a', 'e']);
+    const U = plan();
+    rankPlace(U, C(U), ['c', 'a'], 'b', 'c');
+    expect(U.prio).toEqual(['b', 'c', 'a']);
   });
 });

@@ -1,6 +1,8 @@
 // The Board view (#374): the plan's tasks in one column per status, for one sprint or all, optionally in swimlanes by
 // owner, feature or objective. Objectives and features show only as swimlanes; milestones and externals not at all.
-import type { Computed, Item } from './types';
+import { byRank, rankPlace } from './backlog';
+import { stampStatus } from './core';
+import type { Computed, Item, Plan } from './types';
 import { DEF_ST, MAX_ST, stOf, type PStatus } from './statuses';
 
 /** A column: one of the plan's statuses (#389) by id, in their order; a task's own status, never its computed one. */
@@ -13,20 +15,30 @@ export type BLanes = 'none' | 'owner' | 'feat' | 'obj' | 'label';
 /** The highest WIP limit a column takes. */
 export const MAX_WIP = 999;
 
-/** The Board's settings kept in the plan as a view field (VIEW_KEYS): its swimlanes and each column's WIP limit. */
-export interface BoardCfg { lanes?: Exclude<BLanes, 'none'>; wip?: Record<BCol, number> }
+/** The Board's settings kept in the plan as a view field (VIEW_KEYS): its swimlanes, and per column (by status id) a
+ * WIP limit, a colour (a hex, as features keep theirs), and whether it is hidden or collapsed. A column's name and
+ * order are its status's (S.statuses), never kept here. */
+export interface BoardCfg { lanes?: Exclude<BLanes, 'none'>; wip?: Record<BCol, number>; color?: Record<BCol, string>; hidden?: BCol[]; collapsed?: BCol[] }
+const okCol = (c: string) => /^[\w-]{1,64}$/.test(c);
+const cols = (v: unknown): BCol[] => Array.isArray(v) ? [...new Set(v.filter((c): c is string => typeof c === 'string' && okCol(c)))].slice(0, MAX_ST) : [];
 
 /** A stored Board setting as the page uses it; null when nothing is set. Anything unknown is dropped. */
 export function normBoard(v: unknown): BoardCfg | null {
   if (!v || typeof v !== 'object') return null;
-  const b = v as { lanes?: unknown; wip?: Partial<Record<string, unknown>> };
+  const b = v as { lanes?: unknown; wip?: Partial<Record<string, unknown>>; color?: Partial<Record<string, unknown>>; hidden?: unknown; collapsed?: unknown };
   const out: BoardCfg = {};
   if (b.lanes === 'owner' || b.lanes === 'feat' || b.lanes === 'obj' || b.lanes === 'label') out.lanes = b.lanes;
   // Keyed by status id; a limit on a status since removed is kept harmlessly until the plan has it again.
   const wip: Record<BCol, number> = {};
-  for (const [c, v] of Object.entries(b.wip && typeof b.wip === 'object' ? b.wip : {}).slice(0, MAX_ST)) { const n = Math.floor(Number(v)); if (/^[\w-]{1,64}$/.test(c) && n > 0) wip[c] = Math.min(n, MAX_WIP) }
+  for (const [c, v] of Object.entries(b.wip && typeof b.wip === 'object' ? b.wip : {}).slice(0, MAX_ST)) { const n = Math.floor(Number(v)); if (okCol(c) && n > 0) wip[c] = Math.min(n, MAX_WIP) }
   if (Object.keys(wip).length) out.wip = wip;
-  return out.lanes || out.wip ? out : null;
+  const color: Record<BCol, string> = {};
+  for (const [c, v] of Object.entries(b.color && typeof b.color === 'object' ? b.color : {}).slice(0, MAX_ST)) if (okCol(c) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) color[c] = v.toLowerCase();
+  if (Object.keys(color).length) out.color = color;
+  const hidden = cols(b.hidden), collapsed = cols(b.collapsed);
+  if (hidden.length) out.hidden = hidden;
+  if (collapsed.length) out.collapsed = collapsed;
+  return Object.keys(out).length ? out : null;
 }
 
 /** The sprint pick: every task, or the tasks without a sprint; else a sprint's name. */
@@ -39,9 +51,10 @@ export function sprintNames(C: Computed, cal: readonly string[] | null): string[
   return [...out];
 }
 
-/** The tasks the Board shows: the filter's (C.fs), in the sprint picked, in plan order. */
+/** The tasks the Board shows: the filter's (C.fs), in the sprint picked, in rank order (S.prio, as the Backlog), then
+ * plan order. */
 export function boardTasks(C: Computed, sprint: string): Item[] {
-  return C.order.filter(t => t.type === 'task' && (!C.fs || C.fs.has(t.id)) && (sprint === ALL || (sprint === NO_SPRINT ? !t.sprint : t.sprint === sprint)));
+  return byRank(C, C.order.filter(t => t.type === 'task' && (!C.fs || C.fs.has(t.id)) && (sprint === ALL || (sprint === NO_SPRINT ? !t.sprint : t.sprint === sprint))));
 }
 
 export interface BLane { id: string; name: string; cells: Record<BCol, Item[]>; n: number }
@@ -86,3 +99,18 @@ export function colCounts(lanes: readonly BLane[], L: readonly PStatus[] = DEF_S
 
 /** The column one step left (-1) or right (1) of col; null past either end. */
 export const stepCol = (L: readonly PStatus[], col: BCol, d: -1 | 1): BCol | null => { const i = L.findIndex(s => s.id === col); return i < 0 ? null : L[i + d]?.id ?? null };
+
+/** The columns shown: the plan's statuses, in their order, less the hidden ones. */
+export const shownCols = (L: readonly PStatus[], b: BoardCfg | undefined): PStatus[] => L.filter(s => !b?.hidden?.includes(s.id));
+
+/** Drops task id into column `col` at `at` of `cell` (its tasks as shown, without id): sets its status if the column
+ * is another, and ranks it (S.prio) only when `at` is given and its place would differ from where it lands anyway. Call inside
+ * mutate(). */
+export function boardPlace(S: Plan, C: Computed, L: readonly PStatus[], cell: readonly string[], id: string, col: BCol, at: number | null) {
+  const t = S.items.find(x => x.id === id);
+  if (!t || t.type !== 'task') return;
+  if (stOf(L, t).id !== col) stampStatus(t, col, L);
+  const pos = new Map(C.order.map((x, i) => [x.id, i]));
+  const own = byRank(C, [...cell, id].map(x => C.map[x]!).filter(Boolean).sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0)));
+  if (at !== null && own.findIndex(x => x.id === id) !== at) rankPlace(S, C, cell, id, cell[at] ?? null);
+}

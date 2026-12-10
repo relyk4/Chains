@@ -1,6 +1,6 @@
 // The Board view (#374): which tasks it shows, their columns and swimlanes, and its stored settings (model/board.ts).
 import { describe, expect, test } from 'bun:test';
-import { ALL, boardLanes, boardTasks, colCounts, NO_SPRINT, normBoard, sprintNames, stepCol } from '../src/model/board';
+import { ALL, boardLanes, boardPlace, boardTasks, colCounts, NO_SPRINT, normBoard, sprintNames, stepCol } from '../src/model/board';
 import { recalc } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import { DEF_ST } from '../src/model/statuses';
@@ -64,6 +64,10 @@ describe('normBoard', () => {
     expect(normBoard({ lanes: 'none', wip: { doing: -1 } })).toBeNull();
     expect(normBoard('x')).toBeNull();
   });
+  test('keeps column colours as lowercase hex and hidden or collapsed columns once each', () => {
+    expect(normBoard({ color: { doing: '#AB6400', done: 'red', 'no good': '#000000' }, hidden: ['done', 'done', 7], collapsed: ['todo'] }))
+      .toEqual({ color: { doing: '#ab6400' }, hidden: ['done'], collapsed: ['todo'] });
+  });
   test('an old plan has none, and a saved one survives norm()', () => {
     expect(S.board).toBeUndefined();
     expect(norm({ items: [], board: { lanes: 'feat', wip: { doing: 2 } } })!.board).toEqual({ lanes: 'feat', wip: { doing: 2 } });
@@ -72,4 +76,19 @@ describe('normBoard', () => {
 
 test('stepCol follows the plan\'s statuses and stops at either end', () => {
   expect([stepCol(DEF_ST, 'todo', -1), stepCol(DEF_ST, 'todo', 1), stepCol(DEF_ST, 'done', 1)]).toEqual([null, 'doing', null]);
+});
+
+describe('boardPlace', () => {
+  const fresh = () => { const P = structuredClone(S); return { P, C: recalc(P, V).C } };
+  test('a drop where its rank would put it anyway changes the status only, not the priority list', () => {
+    const { P, C } = fresh();
+    boardPlace(P, C, DEF_ST, ['a'], 'b', 'doing', 1);
+    expect([P.items.find(x => x.id === 'b')!.status, P.prio]).toEqual(['doing', []]);
+  });
+  test('a drop above a card ranks it there', () => {
+    const { P, C } = fresh();
+    boardPlace(P, C, DEF_ST, ['a'], 'b', 'doing', 0);
+    expect(P.prio).toEqual(['b']);
+    expect(ids(boardTasks(recalc(P, V).C, ALL)).slice(0, 2)).toEqual(['b', 'a']);
+  });
 });
