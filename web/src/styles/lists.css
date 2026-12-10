@@ -1,17 +1,23 @@
 /* ======================================================================= releases, grid, history, import */
 .rh{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);margin-bottom:var(--s3)}
 .rh h2{margin:0;font-size:var(--t-xl);letter-spacing:-.01em}
-.rl{border-top:1px solid var(--hair)}
-.rr{display:grid;grid-template-columns:minmax(11em,1.5fr) minmax(6em,1fr) repeat(4,max-content) 7.5em;gap:var(--s3) var(--s5);align-items:center;width:100%;padding:var(--s3) var(--s2);border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;font-size:var(--t-md)}
-.rr:hover{background:var(--pane)}
+/* The release list: one grid whose rows (subgrid) share fixed tracks, so every column lines up under its header. Each
+   row's first line is a chip tall (--chip-h): name, status and date flag, the bar and the counts; a second, quieter
+   line holds the target and any external count. */
+.rl{display:grid;grid-template-columns:minmax(14em,2fr) minmax(6em,1fr) repeat(5,max-content);column-gap:var(--s5);border-top:1px solid var(--hair)}
+.rr,.rl-hd{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:start;width:100%;padding:var(--s3) var(--s2);border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;font-size:var(--t-md)}
+@media(hover:hover){button.rr:hover{background:var(--pane)}}
 .rr.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
-.rn{display:flex;flex-direction:column;line-height:1.25}
-.rn b{font-size:var(--t-md);font-weight:var(--w-medium)}
-.rn span{color:var(--mute);font-size:var(--t-sm)}
-.pg{height:8px;border:1px solid var(--hair);border-radius:var(--r-1);background:var(--pane);overflow:hidden}
-.pg i{display:block;height:100%;background:var(--ok)}
+.rl .rl-hd{align-items:center;padding-block:var(--s2);background:var(--chrome);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium);white-space:nowrap;cursor:default}
+:is(.rr,.rl-hd) .num{justify-self:end;text-align:right;font-variant-numeric:tabular-nums;line-height:var(--chip-h)}
+.rr .rn{display:flex;flex-direction:column;gap:var(--s1);min-width:0;line-height:1.25}
+.rn-t{display:flex;align-items:center;gap:var(--s2);min-width:0;min-height:var(--chip-h)}
+.rn-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
+.rn>span:last-child,.rf-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm);line-height:1.25}
+.rf-s{display:block;margin-top:var(--s1)}
+.rr>.meter{margin-top:calc((var(--chip-h) - var(--meter-h)) / 2)}
 .rf{white-space:nowrap;color:var(--mute)}
-.rf b{color:var(--ink);font-variant-numeric:tabular-nums}
+.rf b{color:var(--ink)}
 .rf.red,.rf.red b{color:var(--red)}
 
 /* releases view: list of releases, and one page per release */
@@ -19,15 +25,15 @@
 .relv .rh{padding:var(--s3) var(--s4);margin:0;background:var(--chrome);border-bottom:1px solid var(--hair);border-radius:var(--r-3) var(--r-3) 0 0}
 .relv .rh h2{font-size:var(--t-lg)}
 .relv .rl{border-top:0}
-.relv .rr{padding:var(--s3) var(--s4)}
+.relv :is(.rr,.rl-hd){padding-inline:var(--s4)}
+.relv .rr{padding-block:var(--s3)}
 .relv>.muted{margin:0;padding:var(--s3) var(--s4)}
-.rn .chip.late{align-self:flex-start;margin-top:var(--s1)}
+.relp>.meter{margin-top:var(--s4)}
 .relp{padding:var(--s3) var(--s5) var(--s5)}
 .relp-h{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s4);margin-top:var(--s3)}
 .relp-a{display:flex;gap:var(--s3)}
 .relp-h h2{margin:0;font-size:var(--t-xl);line-height:1.2}
 .relp-k{margin-top:var(--s4)}
-.relp>.pg{margin-top:var(--s4)}
 .relp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--w-pop),1fr));gap:0 var(--s6)}
 .relp-tw{overflow-x:auto}
 .dlg.sched-dlg{width:min(720px,100%)}
@@ -47,6 +53,8 @@
 .gt th{position:sticky;top:var(--stk,0px);z-index:3;background:var(--chrome);border-bottom:1px solid var(--hair);border-right:1px solid var(--line);padding:var(--s3);text-align:left;font-weight:var(--w-medium);color:var(--mute);white-space:nowrap;font-size:var(--t-sm)}
 .gt td{position:relative;vertical-align:middle;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 var(--s3);height:var(--ctl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;background:var(--bg);scroll-margin:calc(var(--stk,0px) + 44px) 0 28px}
 .gt tr>:last-child{border-right:0}
+/* Type stays narrow (an external's team is cut, its tip shows it), so Owner and Status stay in view on a narrow screen. */
+.gt td[data-k=kind]{max-width:var(--g-kind-w)}
 .gt .rn{display:table-cell;z-index:2;width:48px;min-width:48px;text-align:right;color:var(--mute);background:var(--chrome);font-variant-numeric:tabular-nums;cursor:pointer;padding:0 var(--s3)}
 .gt th.rn{z-index:4}
 .gt td.rn:hover{color:var(--accent);text-decoration:underline}

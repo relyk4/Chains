@@ -8,6 +8,7 @@ import { go } from '../state/items';
 import { relShow } from '../state/releases';
 import { setView, store } from '../state/store';
 import { LateFlag } from '../ui/controls';
+import { Meter } from '../ui/parts';
 import { Ico } from '../ui/Icon';
 import { Flags, StatusCell } from './Grid';
 import { FeatDot, ItemChip, RelSay } from './edparts';
@@ -18,24 +19,27 @@ import { ReleaseForecast } from './ReleaseForecast';
 const RelFlag = ({ x }: { x: RelStat }) => <LateFlag od={x.od} rk={x.rk} tips={{ rk: 'Work due after the release date' }} />;
 const when = (x: RelStat) => `${x.r.target || 'No target set'}${x.due != null ? ` · due ${fd(x.due)}` : ''}`;
 const pctOf = (x: RelStat) => x.ts.length ? Math.round(x.done / x.ts.length * 100) : 0;
+/** A release's status as a chip on the shared tones: planned neutral, in progress, released done. */
+const TONE: Record<string, string> = { planned: '', active: ' doing', released: ' ok' };
+const RelStatus = ({ s }: { s: string }) => <span className={'chip st ' + s + TONE[s]}>{RST[s]}</span>;
 
 function List({ C }: { C: Computed }) {
   const un = C.order.filter(t => !C.relOf[t.id]).length, edit = useCanEdit();
   return <>
     <div className="rh"><h2>Releases <span className="muted">{C.rel.length}</span></h2>{edit ? <button className="btn" data-act="add-rel"><Ico n="plus" />Add release</button> : null}</div>
     {C.rel.length ? <>
-      <div className="rl">{C.rel.map(x => {
-        const pct = pctOf(x);
-        return <button key={x.r.id} className="rr" data-rel={x.r.id}>
-          <span className="rn"><b>{x.r.name || 'Untitled release'}</b><span>{when(x)}</span><RelFlag x={x} /></span>
-          <span data-tip={`${pct}% of tasks done`} className="pg" role="img" aria-label={`${pct}% of tasks done`}><i style={{ width: pct + '%' }}></i></span>
-          <span className="rf"><b>{x.done}</b>{` of ${x.ts.length} done`}</span>
-          <span className="rf">{x.land ? <>Lands after step <b>{x.land}</b></> : 'No tasks yet'}</span>
-          <span className={'rf' + (x.blk ? ' red' : '')}><b>{x.blk}</b> blocked</span>
-          <span className="rf"><b>{x.up.length}</b> needed from outside{x.xt.length ? <>, <b>{x.xt.length}</b> external</> : null}</span>
-          <span className={'chip st ' + x.r.status}>{RST[x.r.status]}</span>
-        </button>;
-      })}</div>
+      <div className="rl">
+        <div className="rl-hd" aria-hidden="true"><span>Release</span><span>Progress</span><span className="num">Done</span><span className="num">Lands after step</span><span className="num">Blocked</span><span className="num">From outside</span><span className="num">Due</span></div>
+        {C.rel.map(x => <button key={x.r.id} className="rr" data-rel={x.r.id}>
+          <span className="rn"><span className="rn-t"><b>{x.r.name || 'Untitled release'}</b><RelStatus s={x.r.status} /><RelFlag x={x} /></span><span>{x.r.target || 'No target set'}</span></span>
+          <Meter className="rr-m" tone="ok" value={x.done} max={x.ts.length} label={`${pctOf(x)}% of tasks done`} data-tip={`${pctOf(x)}% of tasks done`} />
+          <span className="rf num"><b>{x.done}</b>{` of ${x.ts.length}`}<span className="vh"> done</span></span>
+          <span className="rf num">{x.land ? <><span className="vh">Lands after step </span><b>{x.land}</b></> : 'No tasks'}</span>
+          <span className={'rf num' + (x.blk ? ' red' : '')}><b>{x.blk}</b><span className="vh"> blocked</span></span>
+          <span className="rf num"><b>{x.up.length}</b><span className="vh"> needed from outside</span>{x.xt.length ? <span className="rf-s">{`${x.xt.length} external`}</span> : null}</span>
+          <span className="rf num">{x.due != null ? <><span className="vh">Due </span>{fd(x.due)}</> : <span className="vh">No due date</span>}</span>
+        </button>)}
+      </div>
       <p className="muted">{`${un ? `${un} ${un === 1 ? 'task is' : 'tasks are'} not in any release.` : 'Every task is in a release.'} Click a release to open its page.`}</p>
     </> : <p className="muted">No releases yet. Add one, then assign features or tasks to it from their editor.</p>}
   </>;
@@ -46,10 +50,10 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
   const k = (v: string | number, l: string, c?: string) => <div className={'kpi' + (c ? ' ' + c : '')}><b>{v}</b><span>{l}</span></div>;
   const chips = (ids: string[], none: string) => <div className="ilist">{ids.length ? ids.map(d => <ItemChip key={d} C={C} d={d} all />) : <p className="muted">{none}</p>}</div>;
   return <div className="relp"><button className="btn quiet" data-act="rel-back"><Ico n="chev-left" />All releases</button>
-    <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><span className={'chip st ' + r.status}>{RST[r.status]}</span><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}><Ico n="map" />Show on map</button><button className="btn pri" data-act="rel-edit"><Ico n="pencil" />Edit release</button></span></div>
+    <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><RelStatus s={r.status} /><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}><Ico n="map" />Show on map</button><button className="btn pri" data-act="rel-edit"><Ico n="pencil" />Edit release</button></span></div>
     <p className="muted">{when(x)}</p>
     <div className="kpis relp-k">{k(`${x.done}/${x.ts.length}`, 'tasks done')}{k(pct + '%', 'complete')}{x.land ? k('Step ' + x.land, 'last task lands') : null}{k(x.blk, 'blocked or held up', x.blk ? 'bad' : '')}{k(x.up.length, 'needed from outside')}{x.xt.length ? k(x.xt.length, 'external, not delivered') : null}</div>
-    <div data-tip={`${pct}% of tasks done`} className="pg" role="img" aria-label={`${pct}% of tasks done`}><i style={{ width: pct + '%' }}></i></div><RelSay C={C} x={x} />
+    <Meter className="relp-m" tone="ok" value={x.done} max={x.ts.length} label={`${pct}% of tasks done`} data-tip={`${pct}% of tasks done`} /><RelSay C={C} x={x} />
     <ReleaseForecast C={C} x={x} />
     <h3>Tasks <span>{x.ts.length}</span></h3>
     {x.ts.length ? <div className="relp-tw"><table className="relp-t"><thead><tr><th>Code</th><th>Task</th><th>Owner</th><th>Status</th><th>Step</th><th>Due</th><th>Flags</th></tr></thead><tbody>

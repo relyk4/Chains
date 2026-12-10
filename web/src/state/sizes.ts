@@ -9,7 +9,7 @@ import { K, LS } from './prefs';
 import { setView, store } from './store';
 
 export const LBMIN = 120, LBNARROW = 240, TLMIN = 103, DRMIN = 440, GNMIN = 160;
-const STMIN = 60, TLAUTO = 380, GNDEF = 320;
+const STMIN = 60, TLAUTO = 380, GNDEF = 320, GNNARROW = 220;
 // Geometry the stylesheet and the scripts both use is defined here once and written onto <html> as custom properties
 // for the CSS: --dr-min a side panel's least width, --gn-def the Grid's default Name column, --tla-h the timeline's
 // header height (.tla).
@@ -41,9 +41,10 @@ export const lbMax = (W: number) => Math.max(LBMIN, Math.floor(W * .6 / store.ge
 const lbClamp = (v: number, W: number) => Math.min(lbMax(W), Math.max(LBMIN, Math.round(v)));
 export const lbWidth = (W: number) => sz.lbW === null ? (W < 600 ? 170 : W < 900 ? 250 : 330) : lbClamp(sz.lbW, W);
 export function setLbW(w: number | null, W: number) { const v = w === null ? null : lbClamp(w, W); LS.set('planner.lbw', v === null ? '' : String(v)); put({ lbW: v }) }
-// The Grid's Name column: between GNMIN and 70% of the Grid's visible width (W).
+// The Grid's Name column: between GNMIN and 70% of the Grid's visible width (W); by default narrower in a narrow window
+// (the window, not the Grid, so opening a side panel doesn't resize it), so Owner and Status stay in view.
 export const gnMax = (W: number) => Math.max(GNMIN, Math.floor((W || 960) * .7));
-export const gnWidth = (W: number) => Math.min(gnMax(W), Math.max(GNMIN, Math.round(sz.gnW ?? GNDEF)));
+export const gnWidth = (W: number) => Math.min(gnMax(W), Math.max(GNMIN, Math.round(sz.gnW ?? (innerWidth < 900 ? GNNARROW : GNDEF))));
 /** Name column width to w (null: the default), within the limits unless exact (a cancelled drag restores as it was). */
 export function setGnW(w: number | null, W: number, exact?: boolean) {
   const v = w === null || exact ? w : Math.min(gnMax(W), Math.max(GNMIN, Math.round(w)));

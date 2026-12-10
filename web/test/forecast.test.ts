@@ -1,7 +1,7 @@
 // Release forecast (#412): remaining work per week from the change log, the pace over the last whole weeks, and the
 // projected finish.
 import { describe, expect, test } from 'bun:test';
-import { forecast, burnUnit } from '../src/model/forecast';
+import { burnUnit, charted, forecast } from '../src/model/forecast';
 import type { LogRow } from '../src/model/history';
 import type { Item } from '../src/model/types';
 
@@ -30,5 +30,20 @@ describe('forecast', () => {
     expect(forecast(new Set(['a']), items, rows, '2027-03-17', 'count', utc).finish).toBe('2027-03-17');
     expect(forecast(new Set(['e']), items, rows, '2027-03-17', 'count', utc).finish).toBeNull();
     expect([burnUnit([items[3]!]), burnUnit([items[4]!])]).toEqual(['sp', 'count']);
+  });
+});
+
+describe('charted', () => {
+  const created = (d: string, id: string): LogRow => ({ id: n--, ts: utc(d) + 43200, item_id: id, item_type: 'task', item_name: id, field: 'Created', old: '', new: '' });
+  const fc = (rs: LogRow[]) => forecast(new Set(['e']), [task('e')], rs, '2027-03-17', 'count', utc);
+  test('no work in any week charts nothing', () => {
+    expect(charted(forecast(new Set(['zz']), items, rows, '2027-03-17', 'count', utc))).toEqual([]);
+  });
+  test('work only this week charts nothing: one point is not a line', () => {
+    expect(charted(fc([created('2027-03-16', 'e')]))).toEqual([]);
+  });
+  test('work starting partway through charts from its first week on', () => {
+    const c = charted(fc([created('2027-02-17', 'e')]));
+    expect([c.length, c[0]!.week, c[0]!.remaining]).toEqual([5, '2027-02-15', 1]);
   });
 });

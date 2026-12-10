@@ -4,7 +4,7 @@
 // Every change goes through state/roadmap.ts. Print shows only the chart, on white (roadmap.css).
 import { useMemo, useState } from 'react';
 import { dObj, fd } from '../model/core';
-import { RAGS, type Rag } from '../model/report';
+import { ragChip, RAGS, type Rag } from '../model/report';
 import { okRange, RM_KINDS, RM_ZOOMS } from '../model/roadmap';
 import { showRoadmap, type RmLaneShown } from '../model/roadmapView';
 import type { RmKind, RmZoom } from '../model/types';
@@ -94,7 +94,7 @@ export function Roadmap() {
 
 /** The overall status in the header: the worst of the entries shown, or one set by hand. */
 function RagMenu({ rag, auto, edit }: { rag: Rag; auto: boolean; edit: boolean }) {
-  const chip = <span className={'chip rag ' + rag} id="rm-rag">{`Overall: ${RAGS[rag]}${auto ? '' : ' (set)'}`}</span>;
+  const chip = <span className={ragChip(rag)} id="rm-rag">{`Overall: ${RAGS[rag]}${auto ? '' : ' (set)'}`}</span>;
   if (!edit) return chip;
   return <Menu id="rm-ragm" label="Overall status" trigger={<button className="btn sm rm-ragb" id="rm-rag-btn" aria-label={`Overall status ${RAGS[rag]}. Change`}>{chip}<Ico n="chev-down" /></button>}>
     <Item data-rm-rag="auto" onSelect={() => setRag(null)}>{auto ? <Ico n="check" /> : <span className="ico" />}From the entries</Item>
