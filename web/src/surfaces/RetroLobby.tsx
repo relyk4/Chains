@@ -11,12 +11,12 @@ import { people } from '../state/team';
 import { Count, IconButton, Segmented, CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
-import { Item, Menu, Sep } from '../ui/menus';
-import { AppBarStart } from './Main';
+import { Item, Sep } from '../ui/menus';
+import { Empty, RowMenu, Skeleton } from '../ui/parts';
 import { when } from './Retro';
 import { toneOf } from './RetroBoard';
 import { StartDialog } from './RetroStart';
-import { SearchBox } from './Search';
+import { PageHeader } from './ToolPage';
 
 type View = 'grid' | 'list';
 type Order = 'new' | 'old';
@@ -50,7 +50,7 @@ export function Lobby() {
   const fold = (k: number | 'none') => setFolded(s => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n });
   const teams = secs.filter(s => s.key !== 'none').length;
   return <>
-    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="note" />Retrospectives</h2><span className="grow"></span><SearchBox /></header>
+    <PageHeader icon="note" title="Retrospectives" />
     <div className="content rt-lobby">
       <div className="rt-tools" role="toolbar" aria-label="Boards">
         <span className="chip" id="rt-nteams">{pl(teams, 'team')}</span><span className="chip" id="rt-nboards">{pl(all.length, 'board')}</span>
@@ -60,8 +60,8 @@ export function Lobby() {
         <Segmented id="rt-order" aria-label="Order" attr="data-rtorder" choices={ORDERS} value={order} onPick={setOrder} />
         <CheckRow cls="ckf rt-arch" id="rt-show-arch" checked={arch} onChange={setArch} inner={<span>Show archived</span>} />
       </div>
-      {!list ? <div className="pk-wait" aria-busy="true" /> : <div id="rt-boards" className="rt-secs">
-        {all.length ? null : <p className="pk-none" id="rt-none"><Ico n="users" />{needle ? 'No boards match the filter.' : 'No retros yet. Add a board and share the link; anyone who can see it can join.'}</p>}
+      {!list ? <Skeleton label="Loading the boards" /> : <div id="rt-boards" className="rt-secs">
+        {all.length ? null : <Empty id="rt-none" icon="users">{needle ? 'No boards match the filter.' : 'No retros yet. Add a board and share the link; anyone who can see it can join.'}</Empty>}
         {secs.map(s => <section key={s.key} className="rt-sec" aria-labelledby={`rt-sh-${s.key}`} data-team={s.key}>
           <div className="rt-sh">
             <h3 className="pk-h" id={`rt-sh-${s.key}`}>{s.name}</h3><Count n={s.boards.length} label={pl(s.boards.length, 'board')} />
@@ -105,14 +105,14 @@ function Widget({ x, onDelete }: { x: Summary; onDelete: (x: Summary) => void })
       <span className="grow"></span>
       <IconButton icon="link" className="sm quiet" label={`Share ${x.name}`} tip="Share: copy the invite link" data-share={x.id} onClick={() => copyRetroLink(x.id)} />
       <IconButton icon="copy" className="sm quiet" label={`Clone ${x.name}`} tip="Clone: a new board with these columns" data-clone={x.id} onClick={() => void cloneRetro(x.id)} />
-      <Menu id={`rt-wmenu-${x.id}`} label={`${x.name} actions`} trigger={<button className="btn icon sm quiet" data-wmore={x.id} aria-label={`More for ${x.name}`}><Ico n="more" /></button>}>
+      <RowMenu id={`rt-wmenu-${x.id}`} label={`More for ${x.name}`} tip="More" data-wmore={x.id}>
         <Item onSelect={() => void openRetro(x.id)}><Ico n={done ? 'eye' : 'log-in'} />{done ? 'Open' : 'Join'}</Item>
         {done && x.can_facilitate ? <>
           <Sep />
           <Item data-warchive={x.id} onSelect={() => { void archiveRetro(x.id, !x.archived) }}><Ico n="archive" />{x.archived ? 'Unarchive' : 'Archive'}</Item>
           <Item data-wdelete={x.id} className="danger" onSelect={() => onDelete(x)}><Ico n="trash" />Delete retro…</Item>
         </> : null}
-      </Menu>
+      </RowMenu>
     </div>
   </li>;
 }

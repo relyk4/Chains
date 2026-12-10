@@ -8,6 +8,7 @@ import { toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
+import { Meta } from '../ui/parts';
 
 export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const decks = pokerDecks.use();
@@ -26,7 +27,7 @@ export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => v
     {editing === null ? <>
       <p>Your team's own card values, next to the built-in decks. Anyone on the team can change them; a session keeps the cards it picked.</p>
       {decks?.length ? <ul className="pk-decks" id="pk-decks">{decks.map(d => <li key={d.id}>
-        <span className="pk-sn">{d.name}</span><span className="pk-sm">{deckText(d.cards, d.sp)}</span>
+        <span className="pk-sn">{d.name}</span><Meta as="span">{deckText(d.cards, d.sp)}</Meta>
         <IconButton icon="pencil" className="sm" data-deckedit={d.id} label={`Edit ${d.name}`} onClick={() => edit(d)} />
         <IconButton icon="trash" className="sm" data-deckdel={d.id} label={`Delete ${d.name}`} onClick={() => void deleteDeck(d)} />
       </li>)}</ul> : <p className="hint">No team decks yet.</p>}

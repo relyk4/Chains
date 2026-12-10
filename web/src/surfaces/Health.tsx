@@ -12,9 +12,9 @@ import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
+import { Card, Empty, FieldGroup, Meta, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
-import { AppBarStart } from './Main';
-import { SearchBox } from './Search';
+import { ToolPage } from './ToolPage';
 import { when } from './Retro';
 
 const SCALE = ['1', '2', '3', '4', '5'] as const;
@@ -31,22 +31,19 @@ export function HealthButton({ on }: { on: boolean }) {
 export function Health() {
   const d = pulse.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
   const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
-  return <main className="main hc" id="health">
-    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="status" />Health check</h2><span className="grow"></span><SearchBox /></header>
-    <div className="content pk-lobby su-page">
-      <div className="su-bar">
+  return <ToolPage id="health" className="hc" icon="status" title="Health check" narrow>
+      <Toolbar>
         {p?.me.role === 'admin' && teams.length ? <Select id="hc-team" aria-label="Team" value={team || String(p?.me.team_id ?? '')} onChange={v => pickPulseTeam(v === String(p?.me.team_id) ? '' : v)}
-          options={teams.map(t => ({ v: String(t.id), l: t.name }))} /> : <h3 className="pk-h">{d?.team ?? p?.team?.name ?? ''}</h3>}
+          options={teams.map(t => ({ v: String(t.id), l: t.name }))} /> : <h3 className="sec-h">{d?.team ?? p?.team?.name ?? ''}</h3>}
         <span className="grow"></span>
         {d?.can_manage ? <button className="btn sm" id="hc-qs" onClick={() => setEdit(true)}><Ico n="pencil" />Questions</button> : null}
-      </div>
-      {!d ? (p && p.me.team_id === null && !team ? <p className="pk-none" id="hc-noteam"><Ico n="users" />Health checks are per team; you're not on one.</p> : <div className="pk-wait" aria-busy="true" />) : <>
+      </Toolbar>
+      {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty> : <Skeleton label="Loading the health check" />) : <>
         {d.open ? <OpenRound key={d.open.id} r={d.open} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
         <Trend rounds={d.rounds} questions={d.questions} />
       </>}
-    </div>
     {d ? <QuestionsDialog open={edit} d={d} onClose={() => setEdit(false)} /> : null}
-  </main>;
+  </ToolPage>;
 }
 
 /** Start a round: the hero, and its form in a dialog. */
@@ -104,20 +101,19 @@ function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boole
     setBusy(true);
     void answerRound(r.id, s.map(Number)).then(ok => { setBusy(false); if (ok) toast('Thanks, your answer is in.') });
   };
-  return <form className="su-mine" id="hc-open" onSubmit={submit} aria-labelledby="hc-open-h">
-    <div className="su-ch"><h3 className="pk-h grow" id="hc-open-h">{`${r.name} · open`}</h3><span className="pk-sm" id="hc-count">{`${r.answers} answered`}</span></div>
-    {mine ? r.questions.map((q, i) => <div className="field su-col hc-q" key={q}>
-      <span id={`hc-q${i}`}>{q}</span>
+  return <Card as="form" id="hc-open" onSubmit={submit} aria-labelledby="hc-open-h">
+    <SectionHead headingId="hc-open-h" title={`${r.name} · open`}><Meta as="span" id="hc-count">{`${r.answers} answered`}</Meta></SectionHead>
+    {mine ? r.questions.map((q, i) => <FieldGroup className="hc-q" key={q} label={q} labelId={`hc-q${i}`}>
       <Segmented aria-labelledby={`hc-q${i}`} attr="data-score" value={s[i] ?? ''} onPick={v => setS(xs => xs.map((x, j) => j === i ? v : x))}
         choices={SCALE.map(v => ({ v, label: v, tip: v === '1' ? 'Not at all' : v === '5' ? 'Completely' : undefined }))} />
-    </div>) : <p className="hint">Only the team's people answer its health check.</p>}
+    </FieldGroup>) : <p className="hint">Only the team's people answer its health check.</p>}
     <p className="hint">1: not at all, 5: completely. You can change your answer until the round is closed.</p>
     <div className="btns">
       {mine ? <button className="btn pri" id="hc-send" type="submit" disabled={busy || !full}><Ico n="check" />{r.mine ? 'Update answer' : 'Send answer'}</button> : null}
       {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => void closeRound(r.id)}><Ico n="lock" />Close round</button> : null}
       {manage ? <button className="btn" type="button" id="hc-del" onClick={() => void deleteRound(r.id)}><Ico n="trash" />Delete</button> : null}
     </div>
-  </form>;
+  </Card>;
 }
 
 /** One question's average, or the average of all, per closed round. */
@@ -172,7 +168,7 @@ function TrendTable({ shown }: { shown: Round[] }) {
   const qs = [...new Set(shown.flatMap(r => r.questions))];
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="hc-table" aria-label="Average score per question and round">
     <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}</tr></thead>
-    <tbody>{shown.map(r => <tr key={r.id}><th scope="row" className="cap-who">{r.name}<span className="pk-sm">{` · ${when(r.closed ?? r.created)}`}</span></th><td data-l="Answers">{r.answers}</td>
+    <tbody>{shown.map(r => <tr key={r.id}><th scope="row" className="cap-who">{r.name}<Meta as="span">{` · ${when(r.closed ?? r.created)}`}</Meta></th><td data-l="Answers">{r.answers}</td>
       {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
   </table></div>;
 }
