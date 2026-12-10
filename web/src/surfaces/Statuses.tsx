@@ -8,6 +8,7 @@ import type { Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { mutate } from '../state/store';
 import { IconButton } from '../ui/controls';
+import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -17,6 +18,21 @@ export const openStatuses = () => open.set(true);
 
 interface Row extends PStatus { fresh?: boolean }
 
+const label = (r: Row) => r.name.trim() || 'this status';
+
+/** One status: drag it by its grip (or pick it up with Space) to reorder. */
+function StatusRow({ r, set, remove, used }: { r: Row; set: (p: Partial<Row>) => void; remove: () => void; used: number }) {
+  const s = useSortableItem(r.id, `Reorder ${label(r)}`);
+  return <li ref={s.setNode} style={s.style} className={'cf-row st-row' + (s.dragging ? ' drag-gap' : '')} data-str={r.id}>
+    <DragHandle {...s.handle} />
+    <label className="field">Name<input data-stn="" maxLength={ST_NAME} value={r.name} autoFocus={r.fresh} placeholder="e.g. In review" onChange={e => set({ name: e.target.value })} /></label>
+    <label className="field">Category<Select data-stc="" value={r.cat} onChange={v => set({ cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
+    <span className="st-acts">
+      <IconButton icon="trash" className="sm" label={`Remove ${label(r)}${used ? ` (${used} tasks)` : ''}`} onClick={remove} />
+    </span>
+  </li>;
+}
+
 function save(rows: readonly PStatus[]) {
   mutate(S => setStatuses(S, rows));
 }
@@ -25,7 +41,7 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
   const was = statuses(S), [rows, setRows] = useState<Row[]>(() => was.map(s => ({ ...s }))), [err, setErr] = useState('');
   const dirty = JSON.stringify(rows.map(({ id, name, cat }) => ({ id, name, cat }))) !== JSON.stringify(was);
   const set = (i: number, p: Partial<Row>) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...p } : r));
-  const mv = (i: number, d: -1 | 1) => setRows(rs => { const o = [...rs], [x] = o.splice(i, 1); o.splice(i + d, 0, x!); return o });
+  const mv = (id: string, to: number) => setRows(rs => { const o = rs.filter(r => r.id !== id); o.splice(to, 0, rs.find(r => r.id === id)!); return o });
   const used = (id: string) => S.items.filter(it => it.type === 'task' && (it.st ?? was.find(s => s.cat === it.status)?.id) === id).length;
   const submit = () => {
     const names = rows.map(r => r.name.replace(/\s+/g, ' ').trim());
@@ -40,16 +56,11 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
   return <DialogShell open onClose={onClose} className="cf-dlg" id="st-dlg" labelledBy="st-h" dismiss="form" dirty={dirty}>
     <h2 id="st-h">Statuses</h2>
     <form onSubmit={e => { e.preventDefault(); submit() }}>
-      <p className="hint">The statuses a task can have in this plan, in Board column order. Each belongs to a category, which decides what it means for dates, links and progress. Changing a status's category moves its tasks with it; a removed status's tasks take the first status of their category.</p>
-      <ul className="cf-rows">{rows.map((r, i) => <li key={r.id} className="cf-row st-row" data-str={r.id}>
-        <label className="field">Name<input data-stn="" maxLength={ST_NAME} value={r.name} autoFocus={r.fresh} placeholder="e.g. In review" onChange={e => set(i, { name: e.target.value })} /></label>
-        <label className="field">Category<Select data-stc="" value={r.cat} onChange={v => set(i, { cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
-        <span className="st-acts">
-          <IconButton icon="arrow-up" className="sm" label={`Move ${r.name.trim() || 'this status'} up`} disabled={!i} onClick={() => mv(i, -1)} />
-          <IconButton icon="arrow-down" className="sm" label={`Move ${r.name.trim() || 'this status'} down`} disabled={i === rows.length - 1} onClick={() => mv(i, 1)} />
-          <IconButton icon="trash" className="sm" label={`Remove ${r.name.trim() || 'this status'}${used(r.id) ? ` (${used(r.id)} tasks)` : ''}`} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} />
-        </span>
-      </li>)}</ul>
+      <p className="hint">The statuses a task can have in this plan, in Board column order; drag a status by its grip to reorder. Each belongs to a category, which decides what it means for dates, links and progress. Changing a status's category moves its tasks with it; a removed status's tasks take the first status of their category.</p>
+      <SortableList ids={rows.map(r => r.id)} onMove={mv} name={id => rows.find(r => r.id === id)?.name.trim() || 'Status'}
+        overlay={id => { const r = rows.find(x => x.id === id); return r ? <div className="drag-card"><Ico n="grip" />{`${label(r)} · ${ST_CATS.find(([c]) => c === r.cat)?.[1] ?? ''}`}</div> : null }}>
+        <ul className="cf-rows">{rows.map((r, i) => <StatusRow key={r.id} r={r} used={used(r.id)} set={p => set(i, p)} remove={() => setRows(rs => rs.filter((_, j) => j !== i))} />)}</ul>
+      </SortableList>
       <div className="btns">
         <button type="button" className="btn sm" id="st-add" disabled={rows.length >= MAX_ST} onClick={() => setRows(rs => [...rs, { id: nid(), name: '', cat: 'doing', fresh: true }])}><Ico n="plus" />Add status</button>
         <button type="button" className="btn sm quiet" id="st-reset" onClick={() => setRows(DEF_ST.map(s => ({ ...s })))}>Use the defaults</button>

@@ -66,7 +66,7 @@ web/
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
     ui/                 Dialog (the modal shell), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
-                        picker), Tip (tooltips), Icon (the sprite), back (focus return)
+                        picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
                         qePlace), Timeline, Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog, Editor (+ ItemEditor,
                         ReleaseEditor, PlanSettings, edparts), PanelEdge, History, Import (+ ImportPick), Find, Search
@@ -175,6 +175,25 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
   and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
   (`resolve()`) and opens the menu through a zero-size anchor; an unresolved target or a text field keeps the browser's
   menu. A new right-click target is a case in `resolve()` and a body that calls actions the page already has.
+
+## Drag and drop
+
+Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166); the map and the Calendar keep
+their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list items.
+
+- `SortableList` (ids, `axis`, `onMove(id, toIndex)`) orders one list; `SortableGroups` (`groups` as container id to
+  item ids, `onMove(id, toContainer, toIndex)`, `groupName`) moves items within and between containers, each one a
+  `<SortableGroup id>` whose render function gets the live ids, a drop-zone ref (so an empty one takes a drop) and
+  `isOver`. Both take `name(id)` for the screen reader and `overlay(id)` for the lifted copy (`.drag-card` is a plain
+  one: grip and name).
+- An item calls `useSortableItem(id, label)`: `setNode` as its `ref`, `style`, `dragging` (add `.drag-gap`), and
+  `handle` for `<DragHandle {...handle} />`, the shared `.drag-handle` grip. Only the grip starts a drag, so fields and
+  buttons in the row work as usual.
+- The layer brings the sensors (pointer after 4 px, touch after a 200 ms press, keyboard: Space or Enter picks up and
+  drops, arrows move, Esc cancels), auto-scroll, plain-words announcements and the drop animation, timed by `--dur`
+  and so off under reduced motion.
+- `onMove` fires once, on drop: make one `mutate()` there (or, in a dialog that saves on *Save*, update its draft), so
+  Undo sees one step. First user: the Statuses dialog.
 
 ## Markup parity
 
