@@ -173,6 +173,8 @@
 .cap-auto{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:var(--ctl-xs);min-height:var(--ctl-xs);padding:0 var(--s1);color:var(--mute);font-size:var(--t-xs);cursor:default}
 /* Completed SP mid-sprint: a dash until it's focused, then the field. */
 .cap-dash{width:100%;min-height:var(--ctl-sm);padding:0 var(--s2);border:0;border-radius:var(--r-1);background:none;color:var(--mute);font:inherit;text-align:right;cursor:text}
+/* Holds the field so leaving it can bring the dash back; no box of its own. */
+.cap-done{display:contents}
 @media(hover:hover){.cap-dash:hover{background:var(--hover)}}
 .cap-ooo,.cap-av{color:var(--mute)}
 #cap-ro{margin-top:var(--s3)}

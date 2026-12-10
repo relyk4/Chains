@@ -177,7 +177,7 @@ function accept(s: Sprint, r: CapRow) { setSp(s, r, 'planned_sp', r.in_team ? nu
  * row stays as narrow as the others. */
 function FlagMenu({ s, r }: { s: Sprint; r: CapRow }) {
   // After the menu closes and hands focus back to its button.
-  const editPlan = () => requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#cap-table tr[data-person="${r.person_id}"] input[data-k=planned_sp]`)?.select());
+  const editPlan = () => requestAnimationFrame(() => setTimeout(() => document.querySelector<HTMLInputElement>(`#cap-table tr[data-person="${r.person_id}"] input[data-k=planned_sp]`)?.select()));
   return <Menu id={'cap-res-' + r.person_id} label={`Resolve ${r.name}'s flag`}
     trigger={<button className="btn sm quiet cap-res" data-act="resolve" aria-label={`Resolve ${r.name}'s flag`}>Resolve<Ico n="chev-down" /></button>}>
     <Item data-act="accept" onSelect={() => accept(s, r)}><Ico n="check" />{`Accept ${r.available_sp} SP`}</Item>
@@ -203,8 +203,10 @@ function AutoMark({ s, r, edit, live }: { s: Sprint; r: CapRow; edit: boolean; l
 function Completed({ s, r }: { s: Sprint; r: CapRow }) {
   const [on, setOn] = useState(false);
   if (!on) return <button className="cap-dash" aria-label={`Completed SP, ${r.name}: not entered yet`} onClick={() => setOn(true)} onFocus={() => setOn(true)}>–</button>;
-  return <NumberField className="cap-n" autoFocus value="" min={0} max={999} step={0.5} aria-label={`Completed SP, ${r.name}`} data-k="completed_sp"
-    onCommit={v => { commitSp(s, r, 'completed_sp', v); if (v.trim() === '') setOn(false) }} />;
+  // Leaving it still empty turns it back into the dash.
+  return <span className="cap-done" onBlur={e => { const el = e.currentTarget; if (!el.contains(e.relatedTarget) && !el.querySelector('input')?.value.trim()) setOn(false) }}>
+    <NumberField className="cap-n" autoFocus value="" min={0} max={999} step={0.5} aria-label={`Completed SP, ${r.name}`} data-k="completed_sp" onCommit={v => commitSp(s, r, 'completed_sp', v)} />
+  </span>;
 }
 
 function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; live: boolean; sug: { sp: number; why: string } | null }) {
