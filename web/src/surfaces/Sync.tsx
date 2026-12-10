@@ -14,6 +14,7 @@ import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 import { reloadHist } from './History';
 import { Chip, type Intg } from './Integrations';
 import { Tip } from '../ui/Tip';
@@ -123,7 +124,7 @@ export function LiveSync() {
   };
   const h = <h3>Live sync</h3>;
   if (!up) return <>{h}<p className="hint">Following issues from a tracker needs the Relyk Chains server. This page is open from disk, so the plan stays as it is.</p></>;
-  if (!i) return <>{h}<p className="hint">Loading…</p></>;
+  if (!i) return <>{h}<Skeleton label="Loading" /></>;
   if (!i.enabled) return <>{h}<p className="hint">Integrations are off on this server. To find out how to turn them on, see <Appset /> &gt; <i>Integrations</i>.</p></>;
   const on = i.items.filter(p => p.enabled || p.kind === ln.int), p = i.items.find(x => x.kind === ln.int), st = lst && lst.int === ln.int && lst.scope === ln.scope ? lst : null;
   const pick = <label className="field">Follow issues from<Select id="c-sync" data-sf="int" value={ln.int || ''} onChange={setInt} options={[{ v: '', l: 'Nothing (not linked)' }, ...on.map(p => ({ v: p.kind, l: p.label + (p.enabled ? '' : ' (turned off)') }))]} /></label>;

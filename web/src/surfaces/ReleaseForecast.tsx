@@ -14,6 +14,7 @@ import { usePlan } from '../state/hooks';
 import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
+import { SectionHead, Skeleton } from '../ui/parts';
 
 const { H, LEFT, RIGHT, TOP, BOTTOM } = FRAME, W = 720;
 
@@ -24,12 +25,10 @@ export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
   const f = useMemo(() => (log ? forecast(x.ids, S.items, log.rows, today, unit, localStart, log.base) : null), [log, x.ids, S.items, today, unit]);
   const due = x.due ?? null, u = UNIT_NAME[unit];
   return <section className="vel relfc" aria-labelledby="relfc-h">
-    <div className="vel-hd">
-      <h3 id="relfc-h" className="vel-h">Forecast</h3>
-      <span className="grow"></span>
+    <SectionHead className="vel-hd" title="Forecast" headingId="relfc-h">
       <Segmented id="relfc-unit" aria-label="Count" attr="data-unit" value={unit} onPick={setPick} choices={[{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' }]} />
-    </div>
-    {!f ? <p className="muted">Loading the plan's history…</p> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p> : <>
+    </SectionHead>
+    {!f ? <Skeleton label="Loading the plan's history" /> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p> : <>
       <p className="vel-sum" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, f.finish, due, u)}</p>
       <FcChart f={f} due={due} T={T} />
       <p className="hint vel-note">{`The pace is the ${u} this release finished over the last ${PACE_WEEKS} whole weeks; work added or removed since counts as it is now.`}</p>

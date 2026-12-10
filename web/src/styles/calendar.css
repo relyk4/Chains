@@ -6,8 +6,6 @@
 .rail-cal.on>.ico{color:var(--railacc)}
 .rail-cal .rlt{color:var(--railmute)}
 
-.cal-ttl{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
-.cal-ttl .ico{color:var(--mute)}
 .cal-tabs{align-self:flex-start}
 @media(max-width:600px){.cal-tabs{display:flex;align-self:stretch}.cal-tabs>button{flex:1 1 auto;min-width:0;padding-inline:var(--s2)}}
 
@@ -122,7 +120,6 @@
 .ooo-dlg .ooo-full{flex-basis:100%;color:var(--mute)}
 .ooo-full .lnk{padding:0}
 .ooo-uses{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1)}
-.ooo-fl-left.bad{color:var(--red)}
 .menu .cm-mk .tt-sw{margin:0}
 @media(max-width:600px){
  .ooo-dates{grid-template-columns:1fr}
@@ -228,7 +225,6 @@
    and the per-person table for PMs; under-delivery there is the late colour. */
 .vel{margin-top:var(--s5)}
 .vel-hd{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
-.vel-h{margin:0;font-size:var(--t-md);font-weight:var(--w-bold)}
 .vel-h4{margin:var(--s4) 0 var(--s1);font-size:var(--t-sm);font-weight:var(--w-bold)}
 .vel-sum{max-width:var(--vel-w);margin:0 0 var(--s3)}
 .vel-fig{max-width:var(--vel-w);margin:0;overflow-x:auto}
@@ -258,15 +254,11 @@
 
 /* Floating holidays (#149): the balance under the name. */
 .ooo-g tbody .ooo-who{line-height:1.25}
-.ooo-nm,.ooo-fl{display:block;overflow:hidden;text-overflow:ellipsis}
-.ooo-fl{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
-.ooo-fln{color:var(--fl-num)}
+.ooo-nm{display:block;overflow:hidden;text-overflow:ellipsis}
 .fl-set{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .fl-set .numf{width:7.5em}
 .fl-all{margin-bottom:var(--s3);font-weight:var(--w-medium)}
-.ooo-fl .ico{display:none;width:11px;height:11px;margin-right:2px;vertical-align:-1px}
 #fl-people .pt-meta{white-space:normal}
-@media(max-width:600px){.ooo-fl .ooo-lg{display:none}.ooo-fl .ico{display:inline-block}}
 
 /* Moving and resizing a block (#189): grab the middle, or the handle at either end that shows on hover. */
 .ooo-wrap{position:relative}

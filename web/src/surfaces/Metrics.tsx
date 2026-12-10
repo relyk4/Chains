@@ -15,7 +15,7 @@ import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { Empty, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 
 const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';
@@ -54,7 +54,7 @@ function Body() {
   const rangeOpts = [...WEEKS.map(w => ({ v: String(w), l: `Last ${w} weeks` })), ...(names.length ? [{ v: 'sprints', l: 'Sprints…' }] : [])];
   const sprintOpts = names.map(n => ({ v: n, l: cal?.titles[n] ?? n }));
   return <section className="met" aria-label="Metrics">
-    <div className="kn-bar met-bar" role="toolbar" aria-label="Metrics range">
+    <Toolbar className="met-bar" label="Metrics range">
       <label className="kn-f"><span>Range</span><Select id="met-range" aria-label="Range" value={range} options={rangeOpts} onChange={setRange} /></label>
       {range === 'sprints' ? <>
         <label className="kn-f"><span>From</span><Select id="met-from" aria-label="From sprint" value={sf} options={sprintOpts} onChange={setFrom} /></label>
@@ -64,7 +64,7 @@ function Body() {
         options={[{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t, l: t })), { v: NONE, l: 'No team' }]} /></label> : null}
       <span className="grow"></span>
       <span className="hint" id="met-span">{`${monDay(start)} to ${monDay(end)}`}</span>
-    </div>
+    </Toolbar>
     {!m ? <Skeleton label="Loading the plan's history" /> : <>
       <Card id="cfd" title="Cumulative flow" note="Tasks in each status at the end of each day."><Cfd days={m.days} cfd={m.cfd} /></Card>
       <Card id="ct" title={time === 'cycle' ? 'Cycle time' : 'Lead time'} tools={<Segmented id="met-time" aria-label="Time" attr="data-time" value={time} onPick={setTime}

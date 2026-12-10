@@ -10,6 +10,7 @@ import { SetRow } from '../ui/controls';
 import { Checkbox, NumberField } from '../ui/fields';
 import { PeopleList } from './PeopleList';
 import { TeamsTab } from './Teams';
+import { Skeleton } from '../ui/parts';
 
 /** An admin decides who People & teams lists (#212): people inactive for a while, and people in no mapped group. */
 function Listed({ data }: { data: P }) {
@@ -33,7 +34,7 @@ function Recent({ data, scope }: { data: P; scope: number | null }) {
     return () => { live = false };
   }, [scope, seq, data]);
   return <section className="pt-sec" id="pt-recent"><h4 className="pt-h">{scope === null ? 'Recent changes, all teams' : 'Recent changes in your team'}</h4>
-    {!list ? <p className="hint">Loading…</p> : list.length ? <ul className="pt-list pt-log" id="pt-log">{list.map(c => <li key={c.seq} className="pt-row"><span className="pt-say">{c.summary}</span><span className="pt-meta">{ago(c.at)}</span></li>)}</ul> : <p className="hint">No changes yet.</p>}
+    {!list ? <Skeleton label="Loading" /> : list.length ? <ul className="pt-list pt-log" id="pt-log">{list.map(c => <li key={c.seq} className="pt-row"><span className="pt-say">{c.summary}</span><span className="pt-meta">{ago(c.at)}</span></li>)}</ul> : <p className="hint">No changes yet.</p>}
   </section>;
 }
 

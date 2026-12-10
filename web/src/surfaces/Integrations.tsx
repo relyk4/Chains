@@ -10,6 +10,7 @@ import { useStore } from '../state/hooks';
 import { CheckRow, Segmented } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Skeleton } from '../ui/parts';
 import { FieldMap, readFieldMap, type FieldMapRow } from './IntFieldMap';
 import { CalHosts, type CalAdmin } from './IntCalendar';
 import { HookCard, type HookAdmin } from './IntWebhook';
@@ -200,7 +201,7 @@ export function Integrations({ api: a }: { api: IntApi }) {
   let body: React.ReactNode;
   if (!up) body = <p className="hint">Integrations need the Relyk Chains server, and it cannot be reached.</p>;
   else if (a.err) body = <p className="hint" role="alert">{'Could not load the integrations: ' + a.err}</p>;
-  else if (!g) body = <p className="hint">Loading…</p>;
+  else if (!g) body = <Skeleton label="Loading" />;
   else if (!g.enabled) body = <p className="hint">Integrations are off on this server, so it doesn't contact any other system. To use Jira, GitHub or GitLab, an administrator starts the server with <code>--integrations</code> (or <code>PLANNER_INTEGRATIONS=1</code>) and an admin token.</p>;
   else {
     const locked = g.admin && !g.admin_ok;
