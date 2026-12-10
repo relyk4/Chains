@@ -7,7 +7,7 @@
 import * as PO from '@radix-ui/react-popover';
 import { Fragment, useEffect, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../../shared/dates';
-import { DAY_TYPES, offCount, type DayType } from '../../../shared/timeoff';
+import { offCount, type DayType } from '../../../shared/timeoff';
 import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { monthWeeks, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
@@ -57,8 +57,8 @@ export function PeoplePanel({ data, meId, panel: { hidden, show, hide, setShown 
     })}</ul>
     <h4 className="om-h">Show</h4>
     <div className="om-shows">
-      <CheckRow cls="om-show" id="om-hol" checked={show.hol} onChange={v => setShown({ ...show, hol: v })} inner={<><span className="om-sw hol"></span>Holidays</>} />
-      {DAY_TYPES.map(t => <CheckRow key={t} cls="om-show" id={'om-' + t} checked={show[t]} onChange={v => setShown({ ...show, [t]: v })} inner={<><i className={'tt-sw ' + t}></i>{t === 'ooo' ? 'OOO (part day)' : TYPE_NAME[t]}</>} />)}
+      {(['pto', 'holiday', 'ooo'] as const).map(t => <CheckRow key={t} cls="om-show" id={'om-' + t} checked={show[t]} onChange={v => setShown({ ...show, [t]: v })} inner={<><i className={'tt-sw ' + t}></i>{t === 'ooo' ? 'OOO (part day)' : TYPE_NAME[t]}</>} />)}
+      <CheckRow cls="om-show" id="om-hol" checked={show.hol} onChange={v => setShown({ ...show, hol: v })} inner={<><i className="tt-sw fed"></i>Federal holidays</>} />
     </div>
   </aside>;
 }
@@ -102,7 +102,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
 
   return <div className={'om' + (drag ? ' adding' : '')}>
     <div className="om-cal" id="ooo-month" role="group" aria-label={`Out of office, ${MON[+month.slice(5) - 1]} ${month.slice(0, 4)}, by week`}>
-      <div className="om-dows" aria-hidden="true">{SUN_FIRST.map(i => <span key={i}>{DOW[i]!.slice(0, 3)}</span>)}</div>
+      <div className="om-dows" aria-hidden="true">{SUN_FIRST.map(i => <span key={DOW[i]}>{DOW[i]!.slice(0, 3)}</span>)}</div>
       {weeks.map(week)}
     </div>
     <PeoplePanel data={data} meId={meId} panel={panel} daysOut={daysOut} span="month" />

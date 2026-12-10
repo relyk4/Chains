@@ -5,7 +5,7 @@
 .scrim{display:none}
 /* The rail. color-scheme:dark keeps its native controls, scrollbars and var() colours on their dark values. One left
    edge (--s4 padding, items inset --s3) and one row height (--ctl-sm) for plans and releases. */
-.rail{position:sticky;top:0;z-index:var(--z-rail);display:flex;flex-direction:column;gap:var(--s3);height:100vh;overflow:auto;padding:var(--s4);background:var(--rail);border-right:1px solid var(--railedge);color:var(--railink);color-scheme:dark}
+.rail{position:sticky;top:0;z-index:var(--z-rail);display:flex;flex-direction:column;gap:var(--s3);height:100vh;overflow:clip;padding:var(--s4) var(--s4) 0;background:var(--rail);border-right:1px solid var(--railedge);color:var(--railink);color-scheme:dark}
 .rail .btn{border-color:var(--railline);background:transparent;color:inherit}
 @media(hover:hover){.rail .btn:hover{background:var(--railhi)}}
 .rail .btn.pri{background:var(--brand);border-color:var(--brand);color:var(--railstrong)}
@@ -36,11 +36,11 @@
 .rsec>summary>.cv{font-size:var(--ico-sm);transition:transform var(--dur)}
 .rsec[open]>summary>.cv{transform:rotate(90deg)}
 @media(hover:hover){.rsec>summary:hover{color:var(--railstrong)}}
-.rsec>summary>span:last-child{margin-left:auto;font-weight:var(--w-regular);letter-spacing:0;font-variant-numeric:tabular-nums}
-.rsh .rsec>summary>span:last-child{margin-right:26px}
-.plans,.rail-rel-l{display:flex;flex-direction:column;gap:var(--s1);overflow:auto;margin-top:var(--s1)}
-.plans{max-height:45vh}.rail-rel-l{max-height:40vh}
-#rail-rel{margin-top:var(--s3)}
+.rsec>summary>span+span:last-child{margin-left:auto;font-weight:var(--w-regular);letter-spacing:0;font-variant-numeric:tabular-nums}
+.rsh .rsec>summary>span+span:last-child{margin-right:26px}
+/* The one scroll area between the actions and the footer: plans, releases, the plan's pages and the team tools. */
+.rail-sc{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s3);overflow:auto;margin:0 calc(-1*var(--s4));padding:0 var(--s4) var(--s3);scrollbar-width:thin}
+.plans,.rail-rel-l,.rail-grp{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s1)}
 .rli{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border:0;border-radius:var(--r-2);background:none;color:inherit;text-align:left;font-size:var(--t-sm);cursor:pointer}
 /* Rows sit in a scrolling list, which would clip a ring drawn outside them. */
 .rli:focus-visible{outline-offset:-2px}
@@ -56,7 +56,7 @@
 /* Group headings inside the plan list (behind a sign-in: My team's plans first, #102), and the no-team note. */
 .rgh{margin:var(--s2) var(--s3) 0;color:var(--railmute);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .rgh:first-child{margin-top:0}
-.rail-noteam{display:flex;gap:var(--s2);align-items:flex-start;margin-top:auto}
+.rail-noteam{display:flex;gap:var(--s2);align-items:flex-start}
 .rail-noteam .ico{flex:none;margin-top:2px}
 .rail-rel-d{width:8px;height:8px;border-radius:var(--r-full);border:1.5px solid var(--railmute)}
 .rail-rel-d.active{background:linear-gradient(90deg,var(--railmute) 50%,transparent 50%)}
@@ -98,10 +98,10 @@
 .savep-h{flex:none;margin:var(--s1) var(--s3) var(--s2);padding:0}
 .appbar .asof{font-weight:var(--w-regular)}
 .appbar .asof .ico{font-size:var(--ico-sm)}
-/* Rail footer (decision 34): you and the app, pinned to the bottom of the rail (and of the phone drawer) however far
-   the plan list scrolls. The account button shows the initials in a round avatar and the name (a person icon, "Add your
+/* Rail footer (decision 34): you and the app, pinned to the bottom of the rail (and of the phone drawer) under its
+   scroll area. The demo sign-in's "Signed in as" sits in the account menu. The account button shows the initials in a round avatar and the name (a person icon, "Add your
    name" and a small dot until one is set) and opens the account menu upward; the gear opens Settings (#apd). */
-.rail-ft{position:sticky;bottom:calc(-1*var(--s4));z-index:1;display:flex;align-items:center;gap:var(--s2);margin:auto calc(-1*var(--s4)) calc(-1*var(--s4));padding:var(--s3) var(--s4);background:var(--rail);border-top:1px solid var(--railline)}
+.rail-ft{flex:none;display:flex;align-items:center;gap:var(--s2);margin:0 calc(-1*var(--s4));padding:var(--s3) var(--s4);background:var(--rail);border-top:1px solid var(--railline)}
 .rail-me{position:relative;flex:1;display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:0 var(--s3) 0 var(--s1);border:0;border-radius:var(--r-2);background:none;color:inherit;font-size:var(--t-sm);font-weight:var(--w-medium);text-align:left;cursor:pointer}
 .rail-me[aria-expanded=true]{background:var(--railhi)}@media(hover:hover){.rail-me:hover{background:var(--railhi)}}
 .rail-mn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -110,9 +110,7 @@
 .avi{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r-full);background:var(--railon);color:var(--railink);font-size:var(--t-xs);font-weight:var(--w-bold);letter-spacing:.02em}
 .avi .ico{font-size:var(--ico-md)}
 .rail-me.nudge::after{content:'';position:absolute;top:5px;left:25px;width:8px;height:8px;border-radius:var(--r-full);background:var(--railacc);box-shadow:0 0 0 2px var(--rail)}
-.rail-ft:has(.rail-demo){flex-wrap:wrap}
-.field.rail-demo{flex:1 0 100%;margin:0;color:var(--railmute)}
-.rail-demo>.sel{width:100%}
+.acct-demo>.sel{width:100%}
 /* Demo sign-in warning (--demo-users): the app bar's first row, edge to edge. */
 .appbar:has(>.demo-bar){flex-wrap:wrap}
 .appbar>.demo-bar{order:-1;flex:1 0 100%;margin:calc(-1*var(--s2)) calc(-1*var(--s5)) 0}
@@ -136,13 +134,14 @@
 .setp-col[hidden]{display:none}
 /* People & teams holds tables, so its page is wider than the Settings column. */
 .setp-col.wide{width:min(var(--set-wide),100%)}
-/* The section index sits in the left margin from 1200px, sticky under the app bar; narrower screens leave it out. */
+/* The section index sits beside the column from 1200px, sticky under the app bar, the two centred as one block up to
+   --set-wide of content (#514); narrower screens leave it out. */
 .setp-idx{display:none}
 @media (min-width:1200px){
- .setp-wrap{display:grid;grid-template-columns:minmax(0,1fr) var(--set-col) minmax(0,1fr)}
- .setp-wrap>.setp-col{grid-column:2;width:100%}
- .setp-wrap>.setp-col.wide{grid-column:1/-1;width:min(var(--set-wide),100%)}
- .setp-idx{display:flex;flex-direction:column;gap:1px;position:sticky;top:calc(var(--ab,0px) + var(--s6));align-self:start;justify-self:end;width:var(--set-idx);margin-top:var(--s6);padding-right:var(--s5)}
+ .setp-wrap{display:grid;grid-template-columns:var(--set-idx) minmax(0,var(--set-wide));justify-content:center;column-gap:var(--s5);padding:0 var(--s5)}
+ .setp-wrap>.setp-col{grid-column:2;width:100%;padding-left:0;padding-right:0}
+ .setp-wrap>.setp-col.wide{grid-column:1/-1;justify-self:center;width:min(var(--set-wide),100%)}
+ .setp-idx{display:flex;flex-direction:column;gap:1px;position:sticky;top:calc(var(--ab,0px) + var(--s6));align-self:start;width:var(--set-idx);margin-top:var(--s6)}
  .setp-idx>.rli{grid-template-columns:minmax(0,1fr) auto;color:var(--mute);background:none;border:0;text-align:left;cursor:pointer}
  @media(hover:hover){.setp-idx>.rli:hover{background:var(--hover);color:var(--ink)}}
  .setp-idx>.rli.on{background:var(--accent-soft);color:var(--accent);box-shadow:var(--sel-bar)}
@@ -217,6 +216,9 @@
 .ck.tgl{width:32px;height:18px;border-radius:var(--r-full);place-content:center start;padding:0 2px}
 .ck.tgl::before{width:12px;height:12px;border-radius:var(--r-full);background:var(--edge);-webkit-mask:none;mask:none;transform:none;transition:transform var(--dur),background-color var(--dur)}
 .ck.tgl[data-state=checked]::before{background:var(--onfill);transform:translateX(14px)}
+/* Off, the track's edge and knob use --mute so the switch keeps 3:1 against the page in both themes (#514). */
+.ck.tgl:not([data-state=checked]){border-color:var(--mute)}
+.ck.tgl:not([data-state=checked])::before{background:var(--mute)}
 .chip>.ico{margin-right:var(--s1);vertical-align:-2px}
 .ckf .vkb{margin-left:var(--s2)}
 /* Settings > People & teams (#102, #428): tabs for People, Teams and Activity. People is a toolbar (search, Group by,
@@ -307,22 +309,34 @@
 .pt-say{font-size:var(--t-sm)}
 .field>.srch{margin-top:var(--s2)}
 
-/* Toolbar: one row directly above the view (decision 16), sticky under the app bar; it scrolls sideways rather than wrap.
-   Labelled controls (view tabs, Filter, Add, View) keep their words; Undo, zoom, Legend and Full screen are icon-only.
-   Phones wrap it onto two rows instead, with Filter, View and Add icon-only (decision 44). */
-.toolbar{position:sticky;top:var(--ab,0px);z-index:var(--z-toolbar);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--s1);padding:var(--s1) var(--s2);overflow-x:auto;scrollbar-width:thin;background:var(--chrome);border:1px solid var(--hair);border-radius:var(--r-3)}
-.toolbar>*{flex:none}
+/* Toolbar (decision 173): above the view, sticky under the app bar, never scrolled sideways. Labelled controls (view
+   tabs, Filter, Add, View) keep their words until the toolbar is narrow; Undo, zoom, Legend and Full screen are icon-only. */
+.toolbar{position:sticky;top:var(--ab,0px);z-index:var(--z-toolbar);display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);padding:var(--s1) var(--s2);background:var(--chrome);border:1px solid var(--hair);border-radius:var(--r-3);container-type:inline-size}
 .toolbar .btn{min-height:var(--ctl-sm);font-size:var(--t-sm)}
 .toolbar .btn.icon{width:var(--ctl-sm);color:var(--ink)}
 .toolbar .btn.quiet .cv{color:var(--mute);margin-left:calc(-1*var(--s1))}
 .toolbar .tabs{border:0;background:none;padding:0}
 .toolbar .tabs>button{min-height:var(--ctl-sm)}
-.tsep{width:1px;height:20px;margin:0 var(--s2);background:var(--hair)}
-.seg[hidden],.tsep[hidden],.toolbar>.btn[hidden]{display:none}
-/* Zoom, Legend and Full screen stay pinned to the right end of the toolbar while the rest scrolls under them. */
-.zm{position:sticky;right:calc(-1*var(--s2));z-index:1;display:flex;align-items:center;gap:var(--s1);margin-left:auto;padding-left:var(--s2);background:var(--chrome);box-shadow:-1px 0 0 var(--hair)}
-.zm .seg{border:0;background:none;padding:0}
-.zm .seg>button{justify-content:center;min-width:var(--ctl-sm);min-height:var(--ctl-sm);color:var(--ink);font-variant-numeric:tabular-nums}
+/* The view tabs take the room the tools leave; tabs past it go into More (Main.tsx, fitTabs), measured in a hidden
+   copy of the row (.tabs-m), which keeps at least the chosen tab and More. The tools (.tools) are pinned right and never
+   clipped (#514); when even that doesn't leave them room (a phone's map), they take a second row, still at the right. */
+.tabw{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--s1);overflow:hidden;padding:var(--s1);margin:calc(-1*var(--s1))}
+.tabw>.tabs{flex:none}
+.tabs-m{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none}
+.tools{flex:0 1 auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--s1);max-width:100%;margin-left:auto}
+.tools>*{flex:none}
+.tsep{flex:none;width:1px;height:20px;margin:0 var(--s1);background:var(--hair)}
+.seg[hidden],.tsep[hidden],.toolbar .btn[hidden]{display:none}
+.zm{display:flex;align-items:center;gap:var(--s1)}
+.zmg{border:0;background:none;padding:0}
+/* The View menu's zoom items stand in for the zoom buttons on phones only. */
+@media(min-width:601px){.menu .vw-zm{display:none}}
+.zmg>button{justify-content:center;min-width:var(--ctl-sm);min-height:var(--ctl-sm);color:var(--ink);font-variant-numeric:tabular-nums}
+/* A narrow toolbar keeps every tool, icon-only: the words stay for screen readers and in each tooltip. */
+@container (max-width:1000px){
+ .tools .btn.quiet .tbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .tools .btn.quiet:has(.tbl){gap:var(--s1);padding:0 var(--s2)}
+}
 #zm-0{min-width:48px}
 #fs-btn .fs-off,#fs-btn[aria-pressed=true] .fs-on{display:none}
 #fs-btn[aria-pressed=true] .fs-off{display:inline}
@@ -397,7 +411,8 @@
 .pmx{border:0;border-radius:var(--r-1);background:none;padding:var(--s1) var(--s2);margin:calc(-1*var(--s1)) calc(-1*var(--s2));color:inherit;font-size:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 @media(hover:hover){.pmx:hover{color:var(--accent);text-decoration-style:solid}}
 .pmx[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);text-decoration:none}
-.att{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4)}
+/* The chips reach --s2 past their text on each side (.chip.alert), so the group pads that back in rather than overflow. */
+.att{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);min-width:0;padding:0 var(--s2);margin:0 calc(-1*var(--s2))}
 #smd-btn{min-height:var(--ctl-xs);color:var(--mute)}
 /* Details: every problem with its full counts, then milestones and externals. */
 .smd{gap:0}

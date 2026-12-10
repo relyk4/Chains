@@ -69,8 +69,8 @@ them.
 | Person colours | `--who-1`, `--who-2`, `--who-3`, `--who-4`, `--who-5`, `--who-6`, `--who-7`, `--who-8`, `--who-9` | A person's dot in the Calendar, by person id (`whoColor`); feature palette hues without Slate, the same in both themes |
 | Time off types | `--tt-pto`, `--tt-hol`, `--tt-ooo`, `--on-tt`; `--tt-pto-soft`, `--tt-hol-soft`, `--tt-ooo-soft` and `--tt-pto-ink`, `--tt-hol-ink`, `--tt-ooo-ink` | PTO (blue) and Holiday (pink) day blocks with white labels, part-day OOO a dashed violet tag; the soft ground and ink for chips; the same in every calendar view |
 | Holiday bank | `--hb-fed`, `--hb-left`; `--pay` | The bank's pips (#208): a federal date booked (amber) and a day left; Holiday on another day uses `--tt-hol`. `--pay` is a PTO payout figure (Amber 12) |
-| Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
-| PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes); `--cap-num` a capacity number column, `--cap-min` the capacity table's least width, `--cap-flag` a flagged availability cell's least width | the Team tab's PI plan (#227) |
+| Calendar | `--cal-wk` weekends, `--cal-hol` / `--cal-holink` team holidays and their date, `--cal-hatch` the holiday hatching (stronger in dark), `--cal-tdy` the lines round today, `--cal-who` / `--cal-who-sm` the names column (wide, phone), `--cal-day` a day column's least width, `--fl-num` the floating-holiday balance's numbers; `--om-head` / `--om-bar` / `--om-side` the Month view's day-number line, bar lane and side column; `--oy-mid` / `--oy-mid-ink` and `--oy-max` / `--oy-max-ink` the Year view's middle and top tint steps and their ink | the Calendar's grounds and sizes |
+| PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes), `--plan-band` a sprint's header band (calmer in dark); `--cap-num` a capacity number column, `--cap-num-sm` the same between 600 and 900px, `--cap-min` the capacity table's least width | the Team tab's PI plan (#227) |
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
 | Velocity | `--vel-w` the most width of a chart's summary line and empty state (the chart fills its panel), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
@@ -302,13 +302,17 @@ The plan title (`.ttl`) is as wide as its text (`field-sizing:content`, up to
 half the bar), so *As of* sits right after the name.
 
 ### Toolbar `.toolbar`
-The one row of plan tools above the view (decision 16): view tabs, the map's
-Rows switch, Filter, View, Add, Undo, then zoom, Legend and Full screen pinned
-right (`.zm`). Above 600px it scrolls sideways rather than wrap. On phones it
-wraps onto two rows (decision 44): the chosen view tab keeps its name, every
-other control is icon-only (its words stay in a `.tbl` span for screen readers),
-and the `.tsep` separators drop out. A control that does nothing on the current
-view is hidden, not disabled (Filter and View on Releases).
+The plan tools above the view (decision 173, which replaces 16 and 44): one row, never scrolled sideways and never clipped. The view tabs
+(`.tabw`) take the room the tools leave; tabs that don't fit move, from the end, into a **More** menu
+(`#tab-more-btn`) after the tab list, and the chosen view always stays a tab. The tools (`.tools`) are pinned right
+in one order on every view: the map's Rows switch, Filter, View, map zoom (`#zm-grp`), then Add, Undo, Legend and
+Full screen (`.zm`), so Undo and the controls after it sit at the same place on every view. A tool that does nothing
+on the current view is off with a tooltip saying why (Filter on Releases, Metrics and the Grid, which has its own;
+View on the list views), not hidden; only the map's own controls (Rows, zoom) leave other views. A toolbar under
+1000px wide (a container query) shows the tools icon-only, their words kept in a `.tbl` span for screen readers and in
+each tooltip; on phones only the chosen view tab keeps its name, and the map's zoom moves into the View menu. The tab
+row always keeps the chosen tab and More; when that leaves the tools no room, they take a second row, still at the
+right.
 
 ### Context menu `#cm`
 `surfaces/ContextMenus.tsx` (decision 55): the `.menu` shell at the pointer (or
@@ -360,8 +364,9 @@ left edge (`.drh`, a Resize edge).
 App scope (decisions 40, 94): a page at `#settings` in place of the plan, so it
 can be linked to; Back, Escape or the header's back button (`#ap-x`) leave it,
 and `#settings/<section>` opens it at one section. The sidebar's gear goes to
-it and is marked as the page shown. One centered column (`.setp-col`,
-`--set-col`) of sections (`section.apsec[data-apsec]`), ruled off from each
+it and is marked as the page shown. One column of sections (`.setp-col`, up to `--set-wide`) centred together with the section
+index (`.setp-idx`, from 1200px), which marks the section in view and the last one at the foot of the page. On/off
+settings are switches (`.ck.tgl`) everywhere; a turned-off module's access picker is off too. The column holds sections (`section.apsec[data-apsec]`), ruled off from each
 other, each heading (`h3`) with its scope on the right (`.apsec-sc`: This
 browser, Everyone on this plan, This server). Inside a section, `.aprow` (from
 `<SetRow>` in `ui/controls.tsx`) is a short label column (`--set-lbl`) and its
@@ -515,7 +520,7 @@ tall. `defaultValue` makes it uncontrolled (integration cards read it back by
 `<Checkbox checked onChange>` on `@radix-ui/react-checkbox`: a `button` with
 `role="checkbox"` and `aria-checked`, drawn as the field checkbox (`--edge`
 border, `--solid` fill and `--on-solid` check when on). `role="switch"` with
-class `.tgl` makes the integration switch. `checked="indeterminate"` draws a
+class `.tgl` makes a switch, the one on/off control in Settings and integrations; off, its track and knob are `--mute` for 3:1 contrast. `checked="indeterminate"` draws a
 partly ticked group (`--dash` on the `--solid` fill, `aria-checked="mixed"`);
 a click on it ticks. Use it through `CheckRow` unless it stands alone.
 

@@ -10,10 +10,21 @@
 .fgroup>.su-brow{align-self:stretch}
 .hc .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
 .id-vote.on{color:var(--accent)}
-#id-filter{align-self:center}
-/* Product discovery (#422): the now/next/later board's columns and the value/effort matrix's quadrants. */
+.ideas .tbar>.sel{--fh:var(--ctl-sm);flex:none;min-width:0;font-size:var(--t-sm)}
+/* A card's status: a small picker, the same height as its vote button. */
+.card-hd>.sel.id-st{--fh:var(--ctl-sm);min-width:0;font-size:var(--t-sm)}
+/* Product discovery (#422): the now/next/later board's columns and the value/effort matrix's quadrants. A board card is
+   dragged by its grip to another column, or moved with its menu. */
 .id-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--id-col),1fr));gap:var(--s4);align-items:start}
 .id-col{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane);min-height:100%}
+.id-col.over{border-color:var(--accent-line);background:var(--accent-soft)}
+.id-col>.empty-state{padding:var(--s2) 0}
+.id-cards{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+.id-bc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"h t m" ". x .";align-items:start;column-gap:var(--s1)}
+.id-bc>.drag-handle{grid-area:h;align-self:start}
+.id-bc>.card-t{grid-area:t;align-self:center}
+.id-bc>.meta{grid-area:x}
+.id-bc>.btn{grid-area:m}
 .id-score{display:flex;gap:var(--s3)}
 .id-score .field{flex:1}
 .id-matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);position:relative;padding-top:var(--s5)}
@@ -63,4 +74,4 @@
 @media(max-width:1200px){.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.dash-grid{grid-template-columns:minmax(0,1fr)}.dw.w2,.dw.w3{grid-column:auto}}
 /* A short prose textarea in a dialog (New idea): not the tall monospace one .dlg gives pasted text. */
-.dlg textarea.su-ta{height:auto;font:inherit;background:var(--bg)}
+.dlg textarea.su-ta{height:auto;font:inherit;font-weight:var(--w-regular);background:var(--bg)}

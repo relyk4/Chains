@@ -77,6 +77,7 @@
     dark page otherwise (#158). --cal-tdy: the lines either side of today's column, 3:1 in dark (the accent's border
     step, --accent-line, is under 2:1 there). */
  --cal-wk:light-dark(var(--slate-3),var(--slate-5));--cal-hol:light-dark(var(--amber-3),var(--amber-4));--cal-holink:var(--amber-11);
+ --cal-hatch:light-dark(color-mix(in srgb,var(--amber-11) 22%,transparent),color-mix(in srgb,var(--amber-11) 40%,transparent));
  --cal-tdy:light-dark(var(--indigo-6),var(--indigo-9));
  /* Time off types (#207), the same in every calendar view: PTO blue and Holiday pink as solid blocks with white labels
     (Indigo 9 is 4.6:1 and the pink 5.3:1 against white, in both themes, so a block reads the same on either page);
@@ -105,8 +106,8 @@
  /* The Team tab's PI plan (#227): the pinned tally column (narrower on a phone), the summary cards' least width, the
     PI dialog's sprint list, and the PI's title row: dark in both themes, as in the mockup. */
  --plan-tally:148px;--plan-tally-sm:104px;--plan-list:240px;
- --plan-head:light-dark(var(--slate-12),var(--slate-6));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
- --cap-num:136px;--cap-min:720px;--cap-flag:300px;--wl-cell:7em;
+ --plan-head:light-dark(var(--slate-12),var(--slate-4));--plan-band:light-dark(var(--indigo-3),var(--indigo-2));--plan-head-ink:light-dark(var(--slate-1),var(--slate-12));
+ --cap-num:136px;--cap-num-sm:96px;--cap-min:720px;--wl-cell:7em;
  /* Objectives table (#370): a BV column, the status column, the items column, the inline actual BV field, the table's least width. */
  /* Team dashboards (#410): the least width of a pinned chart's card, and of the Pin a chart menu. */
  --dash-row:180px;--dash-kind:200px;
@@ -234,7 +235,7 @@
  --chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2360646c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
  --chev-d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b0b4ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
  --chev:var(--chev-l)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-5);--rk-style:solid}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-7);--rk-style:solid}
 /* A dark page takes a neutral rail a step below it, not the navy one that frames the light page. */
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-5);--rk-style:solid}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-7);--rk-style:solid}}
 @media(prefers-reduced-motion:reduce){:root{--dur:0s;--dur-flash:0s;--dur-hover:0s}}

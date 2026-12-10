@@ -1,7 +1,9 @@
 /* The shared drag and drop layer (web/src/ui/dnd.tsx): the grip that starts a drag, the gap an item leaves behind and
    the lifted copy that follows the pointer. */
-.drag-handle{display:inline-grid;place-items:center;align-self:center;width:var(--s5);height:var(--s6);padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:grab;touch-action:none;transition:background var(--dur),color var(--dur)}
-.drag-handle:hover{background:var(--hover);color:var(--ink)}
+.drag-handle{position:relative;display:inline-grid;place-items:center;align-self:center;width:var(--s5);height:var(--s6);padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:grab;touch-action:none;transition:background var(--dur),color var(--dur)}
+/* The grip draws 16 wide; this widens what a pointer can hit to 24 square without moving anything. */
+.drag-handle::after{content:'';position:absolute;inset:0 calc(-1 * var(--s2))}
+@media(hover:hover){.drag-handle:hover{background:var(--hover);color:var(--ink)}}
 .drag-handle:focus-visible{outline:var(--focus);outline-offset:1px;color:var(--ink)}
 .drag-handle:active,.drag-handle[aria-pressed="true"]{cursor:grabbing}
 .drag-gap{opacity:.4}

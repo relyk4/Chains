@@ -67,7 +67,9 @@ async function page(who, html) {
   // The Calendar's secondary actions sit in its More menu (#249): open it, then pick one by id.
   const more = async id => {$('#cal-more-btn').click(); await settle(); $('#' + id).click(); await settle()};
   const inMore = async id => {$('#cal-more-btn').click(); await settle(); const has = !!$('#' + id); $('#cal-more-btn').click(); await settle(); return has};
-  return {w, d, $, $$, ptr, typeTo, commit, pick, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
+  // The demo switcher sits in the account menu (#514): open it, pick the person, close it again.
+  const as = async id => {$('#acct-btn').click(); await settle(); await pick($('#demo-as'), id); $('#acct-btn').click(); await settle()};
+  return {w, d, $, $$, ptr, typeTo, commit, pick, as, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
 }
 
 try {
@@ -86,9 +88,9 @@ try {
   $('#inbox-btn').click(); await until(() => $('#inbox-none'), 'the empty inbox');
   ok($('#inbox-none h4')?.textContent === 'Nothing yet' && $('#inbox-watch')?.textContent === 'Watch this plan', 'an empty inbox says how to watch, with Watch this plan (#518)');
   $('#inbox-btn').click(); await settle();
-  await A.pick($('#demo-as'), SAM);
+  await A.as(SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
-  await A.pick($('#demo-as'), MO);
+  await A.as(MO);
   $('#app-set').click(); await settle();
   ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
   ok(!$('#ap-audit'), 'the Audit log section is for admins only (#420)');
@@ -130,10 +132,12 @@ try {
   ok(A.w.document.activeElement === $('#ap-people'), 'Back from People & teams focuses the row that opened it');
   $('#ap-x').click(); await settle();
 
-  // the Calendar button (#103)
-  const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
-  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.indexOf($('#su-btn')) && kids.indexOf(cal) + 5 === kids.indexOf($('#id-btn')) && kids.indexOf(cal) + 6 === kids.indexOf($('#db-btn')) && kids.indexOf(cal) + 7 === kids.findIndex(k => k.contains($('#acct-btn'))),
-    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410), directly above your name');
+  // the Calendar button (#103), with the other team tools under the rail's Team heading (#514); the footer holds only you and Settings
+  const teamIds = [...$('#rail-team .rail-grp').children].map(k => k.id), cal = $('#cal-btn');
+  ok(cal && teamIds.join() === 'pf-btn,cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 2 && $('.rail-ft #acct-btn') && $('.rail-ft #app-set'),
+    'Team lists Portfolio, the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you and Settings');
+  $('#dec-btn')?.click(); await settle();
+  ok(!$('#dec-btn') || $$('#rail .rli.on').length === 1, 'one sidebar row shows as the page at a time');
   // the Dashboard (#486): a widget added from the gallery joins the grid, kept for this person and team
   $('#db-btn').click(); await settle();
   await until(() => $('#db-add') && !$('#db-add').disabled, 'the dashboard loads');
@@ -747,10 +751,10 @@ try {
   C.close();
   // an admin's team pick doesn't stay with the next person signed in
   await api('ada@demo.example', 'POST', 'teams', {name: 'Web'});
-  await A.pick($('#demo-as'), 'ada@demo.example'); await settle();
+  await A.as('ada@demo.example'); await settle();
   await A.pick($('#cal-team'), String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id));
   ok($$('#ooo-grid tbody tr').length === 0, 'an admin can look at another team\'s calendar');
-  await A.pick($('#demo-as'), MO); await settle();
+  await A.as(MO); await settle();
   ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
 
   // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
@@ -761,10 +765,10 @@ try {
   // The Jira sprint sync failing to load says so instead of leaving the line out (#290).
   {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
     A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
-    await A.pick($('#demo-as'), 'ada@demo.example'); await settle(); await A.pick($('#demo-as'), MO); await settle();
+    await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
     A.w.fetch = f0}
-  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
+  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,OOO days,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);
     ok(D.$('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || D.$('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
   ok(/^Sprint \d+ · .+ · \d+ working days?$/.test(D.$('#cap-ttl').textContent), 'the sprint shows its working days: ' + D.$('#cap-ttl').textContent);
@@ -799,11 +803,15 @@ try {
     ok($('#ooo-capnote')?.textContent === `This raises your ${inSpr.name} capacity from ${to} to ${from} SP; planned follows: now ${from} SP.` && A.blockOn(ids[MO], free)?.querySelector('.tt-seg.ooo'), 'turning it into part-day OOO raises capacity back: ' + $('#ooo-capnote')?.textContent);
     A.blockOn(ids[MO], free).click(); await settle(); $('#ooo-one [data-type=pto]').click(); await settle(); $('#ooo-save').click(); await saved()}
   await D.refresh();
-  capRow(D, ids[MO]).querySelector('[data-act=keep]').click(); await settle();
+  // A flag's Accept, Edit and Keep anyway sit in the row's one Resolve menu.
+  const resolve = async act => {capRow(D, ids[MO]).querySelector('[data-act=resolve]').click(); await settle(); D.$(`#cap-res-${ids[MO]} [data-act=${act}]`).click(); await settle()};
+  ok(capRow(D, ids[MO]).querySelector('[data-act=resolve]')?.getAttribute('aria-label').startsWith('Resolve ') && !capRow(D, ids[MO]).querySelector('[data-act=keep]'), 'a flagged row has one Resolve button, its actions in a menu');
+  ok(D.$$('#cap-table thead th').map(t => t.textContent).join() === 'Person,Planned SP,Available SP,OOO days,Completed SP' && capRow(D, ids[MO]).querySelector('.cap-dash')?.textContent === '–' && !capRow(D, ids[MO]).querySelector('input[data-k=completed_sp]'), 'Available sits next to Planned, and a running sprint\'s completed SP is a dash until it is entered');
+  await resolve('keep');
   ok(capRow(D, ids[MO]).classList.contains('cap-ack'), 'Keep anyway leaves the number and quiets the flag');
-  capRow(D, ids[MO]).querySelector('[data-act=unkeep]').click(); await settle();
+  await resolve('unkeep');
   const av = (await api(PAT, 'GET', 'capacity?sprint=' + spr.id)).rows.find(r => r.person_id === ids[MO]).available_sp;
-  capRow(D, ids[MO]).querySelector('[data-act=accept]').click(); await settle();
+  await resolve('accept');
   ok(!capRow(D, ids[MO]).dataset.flag && capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === String(av), 'Accept sets planned SP to the available number and clears the flag: ' + av);
   // velocity (#107): a chart of the last ended sprints with a table fallback, the average and the next sprint
   ok(D.$$('#vel-chart g[data-sprint]').length === 8 && D.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
@@ -1065,8 +1073,11 @@ try {
       w.querySelector('[data-join]').click()}
     await live(() => Q.$('#rt-ttl'), 'Sam on the board');
     await live(() => P.$('#rt-here')?.getAttribute('aria-label') === 'Live, 2 here', 'Sam here, on Mo\'s page');
-    Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook'); Q.$('[data-col="actions"] .rt-add button').click();
-    await live(() => Q.$$('[data-col="actions"] .rt-card').length === 1, 'Sam\'s card');
+    Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook');
+    {const f = Q.$('[data-col="actions"] .rt-add'); f.requestSubmit(); f.requestSubmit()}
+    await live(() => Q.$$('[data-col="actions"] .rt-card').length === 1 && !Q.$('[data-add="actions"]').value, 'Sam\'s card');
+    await settle(); await settle();
+    ok(Q.$$('[data-col="actions"] .rt-card').length === 1, 'pressing Enter twice in the card field posts the card once');
     await live(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
     P.$('#rt-reveal').click();

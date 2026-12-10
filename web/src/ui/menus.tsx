@@ -55,12 +55,13 @@ export function Check({ id, checked, onSelect, disabled, tip, children }: { id: 
 export const Sep = () => <DM.Separator asChild><hr /></DM.Separator>;
 
 /** A popover; labelledBy names its heading instead of label, data its data-* attributes (the Legend's data-view). */
-export function Pop(p: Common & { role?: string; labelledBy?: string; data?: Partial<Record<`data-${string}`, string>> }) {
+/** side 'right' opens beside its trigger (the sidebar's Inbox, so it covers the page rather than the sidebar's buttons). */
+export function Pop(p: Common & { role?: string; labelledBy?: string; side?: 'right'; data?: Partial<Record<`data-${string}`, string>> }) {
   const [open, setOpen] = useOpen(p), cls = usePopClass(p.className ?? 'menu');
   return <PO.Root open={open} onOpenChange={setOpen}>
     <PO.Trigger asChild aria-controls={p.id}>{p.trigger}</PO.Trigger>
     <PO.Portal>
-      <PO.Content {...p.data} id={p.id} className={cls} aria-label={p.label} aria-labelledby={p.labelledBy} role={p.role ?? 'dialog'} tabIndex={-1} {...place}
+      <PO.Content {...p.data} id={p.id} className={cls} aria-label={p.label} aria-labelledby={p.labelledBy} role={p.role ?? 'dialog'} tabIndex={-1} {...place} {...(p.side ? { side: p.side, sideOffset: 12 } : {})}
         style={inFlow('popover')}
         // Popovers focus themselves, not their first field.
         onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}>
