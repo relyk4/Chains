@@ -1105,7 +1105,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const w2 = dom2.window, $2 = s => w2.document.querySelector(s); await ld2; await saved();
     $2('#acct-btn').click(); await settle();
     $2('#me').focus(); $2('#me').dispatchEvent(new w2.Event('change', {bubbles: true}));
-    ok($2('#me').readOnly && $2('#me').value === 'Alex Kim' && $2('#me-n').textContent === 'Alex Kim' && $2('#avi').textContent === 'AK' && $2('#acct-btn').getAttribute('aria-label').startsWith('Signed in as Alex Kim') && $2('#me-h').textContent.includes('sign-in') && w2.localStorage.getItem('planner.user') === 'Smoke test', 'signed in through a proxy, Your name shows the sign-in name read only and leaves the typed one alone');
+    ok($2('#me').readOnly && $2('#me').value === 'Alex Kim' && $2('#me-n').textContent === 'Alex Kim' && $2('#avi').textContent === 'AK' && $2('#acct-btn').textContent.includes('Alex Kim, signed in') && $2('#me-h').textContent.includes('sign-in') && w2.localStorage.getItem('planner.user') === 'Smoke test', 'signed in through a proxy, Your name shows the sign-in name read only and leaves the typed one alone');
     ok($2('#acct-out')?.getAttribute('href') === '/oauth2/sign_out' && $2('#acct-out').textContent === 'Sign out', 'with --sign-out-url the account menu has Sign out, going to the proxy');
     w2.close();
     $('#acct-btn').click(); await settle();

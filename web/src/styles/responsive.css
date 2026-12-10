@@ -61,7 +61,9 @@
  .lr .chip.late:not(.raid-f),.tll .chip.late:not(.raid-f){flex:none;width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}
  .qf-st,.qf-fk,.qf-onmap kbd{display:none}
  .appbar .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
- .srch-box :is(.srch-ph,.vkb){display:none}
+ .srch-box .vkb{display:none}
+ /* Its words stay as the button's name, only hidden from sight (as .vh). */
+ .srch-box .srch-ph{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .appbar .bl{display:none}
  .appbar>.btn:has(.bl){width:var(--ctl-sm);padding:0}
 }
