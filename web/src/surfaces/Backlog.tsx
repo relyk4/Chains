@@ -80,7 +80,7 @@ function Body() {
 /** The backlog's secondary actions, out of the way of the list. */
 function BarMenu({ secs }: { secs: BkSection[] }) {
   const cal = moduleOn(people.use(), 'calendar'), any = useStore(s => s.v.msel.length > 0);
-  return <RowMenu id="bk-more" triggerId="bk-more-btn" label="Backlog actions" tip="More">
+  return <RowMenu id="bk-more" triggerId="bk-more-btn" size="md" label="Backlog actions" tip="More">
     <MItem onSelect={() => shut.set(new Set())}><Ico n="unfold" />Expand all sections</MItem>
     <MItem onSelect={() => shut.set(new Set(secs.map(s => s.sprint)))}><Ico n="fold" />Collapse all sections</MItem>
     {cal ? <><Sep /><MItem onSelect={goCalendar} tip="Sprints, their dates and the team's capacity live in the Calendar"><Ico n="calendar" />Plan sprints in the Calendar</MItem></> : null}

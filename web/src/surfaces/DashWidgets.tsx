@@ -45,7 +45,7 @@ export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number
   const calOn = moduleOn(people.use(), 'calendar');
   if (SPRINTY.includes(w.kind) && !calOn) return <Empty icon="calendar">{`${KIND[w.kind].name} needs sprints, and the Calendar is turned off. An admin can turn it on in Settings.`}</Empty>;
   if (w.kind === 'velocity') return <TeamVelocity team={team} />;
-  if (planName === null) return <Empty icon="alert" title="Plan not available" level={4} action={<button type="button" className="btn sm" onClick={fix}><Ico n="pencil" />Pick a plan</button>}>
+  if (planName === null) return <Empty role="alert" className="err" icon="alert" title="Plan not available" level={4} action={<button type="button" className="btn sm" onClick={fix}><Ico n="pencil" />Pick a plan</button>}>
     The plan for this widget was deleted, or you can't open it.</Empty>;
   return <PlanChart w={w} team={team} name={planName} />;
 }

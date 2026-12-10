@@ -127,7 +127,7 @@ function RowHead({ r }: { r: SmRow }) {
   return <span className="sm-rh" role="rowheader">
     <span className="sm-rname">{r.name}<Count n={r.n} label={`${r.n} ${r.n === 1 ? 'task' : 'tasks'}`} /></span>
     <span className="sm-rmeta">{`${r.done} of ${r.n} done${r.sp ? ` · ${r.spDone} of ${r.sp} SP` : ''}`}</span>
-    {r.n ? <Meter value={r.done} max={r.n} tone="ok" label={`${r.name}: ${r.done} of ${r.n} done`} /> : null}
+    {r.n ? <span aria-hidden="true"><Meter value={r.done} max={r.n} tone="ok" label={`${r.name}: ${r.done} of ${r.n} done`} /></span> : null}
   </span>;
 }
 

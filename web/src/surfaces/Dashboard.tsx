@@ -97,7 +97,7 @@ export function Dashboard() {
         {own ? <span className="hint" id="db-own">Your layout</span> : null}
         <span className="grow"></span>
         {addBtn}
-        <RowMenu id="db-menu" triggerId="db-more" label="Dashboard options" disabled={!widgets}>
+        <RowMenu id="db-menu" triggerId="db-more" size="md" label="Dashboard options" disabled={!widgets}>
           <Item id="db-reset" disabled={!own} onSelect={reset}><Ico n="reset" />Reset to the team's layout</Item>
           {b?.can_edit ? <Item id="db-share" onSelect={share}><Ico n="users" />Make this the team's default</Item> : null}
         </RowMenu>
