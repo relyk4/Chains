@@ -30,7 +30,7 @@
  #rows-sw .tbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #rows-sw>button{width:var(--ctl-sm);justify-content:center;padding:0}
 }
-/* Phones: the plan title gets its own line under the buttons; the zoom group stops pinning itself over the view tabs. */
+/* Phones: the plan title gets its own line under the buttons; non-chosen view tabs and the tools go icon-only. */
 @media(max-width:600px){
  /* Modules (#429): the access column takes only its words on a phone, so the name keeps room. */
  .apmod-acc{width:auto}
@@ -38,7 +38,6 @@
  .ttl{order:9;flex:1 0 100%;max-width:none;font-size:var(--t-lg)}
  .appbar .asof,.imex{display:none}
  .icard-f{grid-template-columns:minmax(0,1fr)}
- .zm{position:static;margin-left:auto;box-shadow:none}
  .lr .ow{display:none}
  .imt{grid-template-columns:minmax(0,1fr)}
  .drow{grid-template-columns:repeat(2,minmax(0,1fr))}.drow>:first-child{grid-column:1/-1}
@@ -54,10 +53,9 @@
  .rr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rn{grid-column:1/-1}.rr .rf{white-space:normal}
  .smry .asof{display:inline}
  .pb{flex:1 1 90px;width:auto;max-width:200px}
- .toolbar .tabs>button:not([aria-selected=true]) .tbl,.toolbar>.btn.quiet .tbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .toolbar .tabs>button:not([aria-selected=true]),.toolbar>.btn.quiet:has(.tbl){width:var(--ctl-sm);justify-content:center;padding:0}
- .toolbar{flex-wrap:wrap;overflow:visible}
- .toolbar .tsep,.toolbar>.btn.quiet .cv{display:none}
+ .toolbar .tabs>button:not([aria-selected=true]) .tbl,.tabw>.btn.quiet .tbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .toolbar .tabs>button:not([aria-selected=true]),.toolbar .btn.quiet:has(.tbl){width:var(--ctl-sm);justify-content:center;padding:0}
+ .toolbar .tsep,.toolbar .btn.quiet .cv{display:none}
  .relp-a{flex-basis:100%;flex-direction:row-reverse;justify-content:flex-end}
  .relp-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .relp-k .kpi{min-width:0;flex-direction:column;align-items:flex-start;gap:var(--s1)}.relp-k .kpi span{white-space:normal}

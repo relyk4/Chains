@@ -140,9 +140,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
     ok(btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
-    ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
+    ok($('#flt-btn').disabled && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
     $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
-    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
+    $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').disabled; $('[data-view=grid]').click(); await settle();
     ok(mapFlt, 'the toolbar Filter is back on the map');
     $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle();
     ok(!heads().includes('notes') && btn().includes('Default · edited') && !$('#gv-save') && $('#gv-saveas') && $('#gv-discard'), 'unticking Notes hides the column and marks Default edited; Default can\'t be saved over, only saved as a new view');
@@ -194,7 +194,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#gv-btn').click(); await settle(); $('#gv-' + vid).click(); await settle(); $('#gv-btn').click(); await settle(); $('#gv-del').click(); await settle();
       ok(!mineLS().length, 'deleting a private view takes it out of my views')}
     $('#gv-btn').click(); await settle(); $('#gv-default').click(); await settle();
-    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').hidden && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
+    ok(heads() === h0 && btn().includes('Default') && $('#gridv tr.addr') && !$('#gridv th[aria-sort]') && $('#flt-btn').disabled && $('#gvf-btn') && !btn().includes('edited'), 'switching to Default brings back every column and the breakdown');
     {const g0 = w.localStorage.getItem('planner.gnotes'); $('#gridv [data-gwrap]').click(); await settle();
       ok(!btn().includes('edited') && w.localStorage.getItem('planner.gnotes') !== g0 && !$('#gvg-wrap'), 'in Default the Notes header\'s Wrap is the one wrap control, kept per browser');
       $('#gridv [data-gwrap]').click(); await settle()}

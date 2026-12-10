@@ -3,7 +3,7 @@
 // The drawn views (map, Gantt, Grid rows, releases) have hundreds of hinted elements, so they carry data-tip instead and
 // share TipLayer's one tooltip, which follows the pointer or keyboard focus to them.
 import * as T from '@radix-ui/react-tooltip';
-import { useEffect, useState, type FocusEvent as RFocusEvent, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type FocusEvent as RFocusEvent, type MouseEvent as RMouseEvent, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
 /** True while focus is moving by Tab: only then does focus show a tip. Focus put back on a menu's button as it closes,
@@ -37,7 +37,11 @@ export function Tip({ tip, side = 'top', wrap, children, ...pass }: { tip?: Reac
     return () => window.removeEventListener('keydown', esc, true);
   }, [open]);
   return <T.Root open={has && open} onOpenChange={setOpen}>
-    <T.Trigger asChild {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (!tabbed) e.preventDefault() }}>{wrap ? <span className="tipw">{children}</span> : children}</T.Trigger>
+    <T.Trigger asChild {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (!tabbed) e.preventDefault() }}
+      // Blur, or a click by key (Enter, which Radix doesn't close on as it does a press), ends the tip: the control may
+      // have moved away under it (the phone sidebar closing).
+      onBlur={(e: RFocusEvent<HTMLElement>) => { (pass.onBlur as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); setOpen(false) }}
+      onClick={(e: RMouseEvent<HTMLElement>) => { (pass.onClick as ((e: RMouseEvent<HTMLElement>) => void) | undefined)?.(e); setOpen(false) }}>{wrap ? <span className="tipw">{children}</span> : children}</T.Trigger>
     {has ? <T.Portal><T.Content className="tip" side={side} sideOffset={6} collisionPadding={8}>{tip}</T.Content></T.Portal> : null}
   </T.Root>;
 }

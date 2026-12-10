@@ -227,7 +227,7 @@
  --chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2360646c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
  --chev-d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b0b4ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
  --chev:var(--chev-l)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-5);--rk-style:solid}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-7);--rk-style:solid}
 /* A dark page takes a neutral rail a step below it, not the navy one that frames the light page. */
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-5);--rk-style:solid}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-7);--rk-style:solid}}
 @media(prefers-reduced-motion:reduce){:root{--dur:0s;--dur-flash:0s;--dur-hover:0s}}

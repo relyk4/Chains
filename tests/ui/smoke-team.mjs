@@ -67,7 +67,9 @@ async function page(who, html) {
   // The Calendar's secondary actions sit in its More menu (#249): open it, then pick one by id.
   const more = async id => {$('#cal-more-btn').click(); await settle(); $('#' + id).click(); await settle()};
   const inMore = async id => {$('#cal-more-btn').click(); await settle(); const has = !!$('#' + id); $('#cal-more-btn').click(); await settle(); return has};
-  return {w, d, $, $$, ptr, typeTo, commit, pick, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
+  // The demo switcher sits in the account menu (#514): open it, pick the person, close it again.
+  const as = async id => {$('#acct-btn').click(); await settle(); await pick($('#demo-as'), id); $('#acct-btn').click(); await settle()};
+  return {w, d, $, $$, ptr, typeTo, commit, pick, as, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
 }
 
 try {
@@ -83,9 +85,9 @@ try {
   // switching people and the People & teams page (#102)
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
   ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
-  await A.pick($('#demo-as'), SAM);
+  await A.as(SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
-  await A.pick($('#demo-as'), MO);
+  await A.as(MO);
   $('#app-set').click(); await settle();
   ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
   ok(!$('#ap-audit'), 'the Audit log section is for admins only (#420)');
@@ -127,10 +129,12 @@ try {
   ok(A.w.document.activeElement === $('#ap-people'), 'Back from People & teams focuses the row that opened it');
   $('#ap-x').click(); await settle();
 
-  // the Calendar button (#103)
-  const kids = [...$('.rail-ft').children], cal = $('#cal-btn');
-  ok(cal && kids.indexOf(cal) + 1 === kids.indexOf($('#pio-btn')) && kids.indexOf(cal) + 2 === kids.indexOf($('#pk-btn')) && kids.indexOf(cal) + 3 === kids.indexOf($('#rt-btn')) && kids.indexOf(cal) + 4 === kids.indexOf($('#su-btn')) && kids.indexOf(cal) + 5 === kids.indexOf($('#id-btn')) && kids.indexOf(cal) + 6 === kids.indexOf($('#db-btn')) && kids.indexOf(cal) + 7 === kids.findIndex(k => k.contains($('#acct-btn'))),
-    'the Calendar button sits above Objectives (#357), Scrum poker (#157), then Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410), directly above your name');
+  // the Calendar button (#103), with the other team tools under the rail's Team heading (#514); the footer holds only you and Settings
+  const teamIds = [...$('#rail-team .rail-grp').children].map(k => k.id), cal = $('#cal-btn');
+  ok(cal && teamIds.join() === 'pf-btn,cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 2 && $('.rail-ft #acct-btn') && $('.rail-ft #app-set'),
+    'Team lists Portfolio, the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you and Settings');
+  $('#dec-btn')?.click(); await settle();
+  ok(!$('#dec-btn') || $$('#rail .rli.on').length === 1, 'one sidebar row shows as the page at a time');
   // the Dashboard (#486): a widget added from the gallery joins the grid, kept for this person and team
   $('#db-btn').click(); await settle();
   await until(() => $('#db-add') && !$('#db-add').disabled, 'the dashboard loads');
@@ -742,10 +746,10 @@ try {
   C.close();
   // an admin's team pick doesn't stay with the next person signed in
   await api('ada@demo.example', 'POST', 'teams', {name: 'Web'});
-  await A.pick($('#demo-as'), 'ada@demo.example'); await settle();
+  await A.as('ada@demo.example'); await settle();
   await A.pick($('#cal-team'), String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id));
   ok($$('#ooo-grid tbody tr').length === 0, 'an admin can look at another team\'s calendar');
-  await A.pick($('#demo-as'), MO); await settle();
+  await A.as(MO); await settle();
   ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
 
   // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
@@ -756,7 +760,7 @@ try {
   // The Jira sprint sync failing to load says so instead of leaving the line out (#290).
   {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
     A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
-    await A.pick($('#demo-as'), 'ada@demo.example'); await settle(); await A.pick($('#demo-as'), MO); await settle();
+    await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
     A.w.fetch = f0}
   ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');

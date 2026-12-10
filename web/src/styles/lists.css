@@ -388,3 +388,15 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .sm-scroll.dense .sm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-scroll.dense .sm-top .chip{display:none}
 @media(max-width:900px){.sm-scroll{--sm-rh:var(--sm-rh-sm)}}
+/* Import's drop zone (#514): a dashed box a file can be dropped on, its words, and Browse (a label around the real
+   file input, so the keyboard reaches it and its focus ring shows on the button). Dragging a file over it tints it. */
+.dropz{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s4);margin-top:var(--s4);padding:var(--s4) var(--s5);border:1.5px dashed var(--edge);border-radius:var(--r-3);background:var(--pane);transition:background-color var(--dur-hover),border-color var(--dur-hover)}
+.dropz.over{border-color:var(--accent);background:var(--accent-soft)}
+.dropz-i{flex:none;font-size:var(--ico-lg);color:var(--mute)}
+.dropz.over .dropz-i{color:var(--accent)}
+.dropz-t{flex:1 1 var(--w-grow);display:flex;flex-direction:column;gap:var(--s1);min-width:0;margin:0}
+.dropz-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dropz-t .muted{font-size:var(--t-sm)}
+.dropz-b:has(input:focus-visible){outline:var(--focus);outline-offset:2px}
+.imp-msg{margin:var(--s2) 0 0;font-size:var(--t-sm)}
+.imp-msg:empty{display:none}

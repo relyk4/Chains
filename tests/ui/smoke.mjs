@@ -479,15 +479,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#zm-0').textContent === '110%' && w.localStorage.getItem('planner.mapzoom') === '1.1', 'zoom in shows the level and remembers it');
   $('#zm-0').click(); await settle();
   ok($('#zm-0').textContent === '100%', 'reset zoom returns to 100%');
-  {const tb = [...$('.toolbar').children].map(e => e.id), at = id => tb.indexOf(id);
-    ok(at('flt-btn') < at('vw-btn') && at('vw-btn') < at('add-btn') && at('add-btn') < at('undo'), 'the toolbar groups what you see (Filter, View) before what you change (Add, Undo)');
+  {const tb = [...$('.tools').children].map(e => e.id), at = id => tb.indexOf(id);
+    ok(at('flt-btn') < at('vw-btn') && at('vw-btn') < at('add-btn') && at('add-btn') < at('undo'), 'the toolbar groups what you see (Filter, View) before what you change (Add, Undo), with Legend and Full screen last');
+    ok(at('undo') === tb.length - 3, 'Undo keeps its place from the right end on every view (#514)');
     $('.tabs [data-view=gantt]').click(); await settle();
-    ok($('.zm>.seg').hidden && !$('#lgd-btn').hidden && !$('#ganttv').hidden && $('#board').hidden && $('#tab-gantt').getAttribute('aria-selected') === 'true' && $('#tab-gantt').tabIndex === 0 && $('#tab-map').tabIndex === -1, 'Gantt shows its panel; map zoom hides off the map; the legend stays');
+    ok($('#zm-grp').hidden && !$('#lgd-btn').hidden && !$('#ganttv').hidden && $('#board').hidden && $('#tab-gantt').getAttribute('aria-selected') === 'true' && $('#tab-gantt').tabIndex === 0 && $('#tab-map').tabIndex === -1, 'Gantt shows its panel; map zoom hides off the map; the legend stays');
     $('#tab-gantt').focus(); key('ArrowRight'); await settle();
     ok(!$('#relv').hidden && d.activeElement === $('#tab-rel'), 'arrow keys move along the view tabs and show the view');
-    ok($('#flt-btn').hidden && $('#vw-btn').hidden && $('#flt-sep').hidden && $('#rows-sw').hidden, 'Filter, View and Rows are hidden on Releases, where they do not apply');
+    ok($('#flt-btn').disabled && $('#vw-btn').disabled && !$('#flt-btn').hidden && $('#rows-sw').hidden, 'Filter and View stay in place but are off on Releases, where they do not apply; Rows is the map\'s');
     $('.tabs [data-view=map]').click(); await settle();
-    ok(!$('.zm>.seg').hidden && !$('#flt-btn').hidden && !$('#vw-btn').hidden && !$('#rows-sw').hidden, 'and come back on the map')}
+    ok(!$('#zm-grp').hidden && !$('#flt-btn').disabled && !$('#vw-btn').disabled && !$('#rows-sw').hidden, 'and come back on the map')}
   $('#fs-btn').click(); await settle();
   ok($('#app').classList.contains('fullmap') && $('#fs-btn').getAttribute('aria-pressed') === 'true', 'Full screen hides the sidebar and header');
   $('#fs-btn').click(); await settle();
@@ -611,9 +612,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#dr [data-act=close]').click(); await settle();
   $('#relv [data-act=rel-back]')?.click();
   $('[data-view=rel]').click(); await settle();
-  ok($('#flt-btn').hidden && $('#vw-btn').hidden && $('#flt-sep').hidden, 'Filter and View are hidden on Releases, where they do not apply');
+  ok($('#flt-btn').disabled && $('#vw-btn').disabled, 'Filter and View are off on Releases, where they do not apply');
   $('[data-view=map]').click(); await settle();
-  ok(!$('#flt-btn').hidden && !$('#vw-btn').hidden, 'and come back on the map');
+  ok(!$('#flt-btn').disabled && !$('#vw-btn').disabled, 'and come back on the map');
 
   // "+" on objective and feature rows; Add > Task and Feature go under the selection
   {const lc = r => r.querySelector('.cd').textContent, feat = $$('#grid .lr.feat')[1], fc = lc(feat), bars0 = $$('#grid .b').length;
