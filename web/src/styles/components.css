@@ -288,6 +288,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .srch>.ico{position:absolute;left:var(--s3);top:50%;transform:translateY(-50%);font-size:var(--ico-sm);color:var(--mute);pointer-events:none}
 .srch>input{padding-left:calc(var(--s3) + var(--ico-sm) + var(--s2))}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+/* A step field's status (#506): Auto or Pinned, and Unpin, beside the number and level with it. */
+.btns.stpst{align-self:end;margin-top:0;min-height:var(--ctl)}
 
 /* Callout: .info is a state summary box (.blocked red, .ready yellow); .info.warn a red-ruled warning. */
 .info{margin-top:var(--s4);padding:var(--s3) var(--s4);background:var(--pane);border-radius:var(--r-2)}

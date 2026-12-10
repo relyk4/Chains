@@ -558,13 +558,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#grid .lr[data-id]').getAttribute('aria-roledescription') === 'item row' && $('#row-hint')?.textContent === 'Press Enter to open' && $$('#grid .b').every(b => b.getAttribute('role') === 'img'), 'map rows say they open with Enter, and bars are labelled images');
   {const x2 = () => $$('#grid .xk').find(e => e.getAttribute('aria-label').startsWith('X2')), bar221 = () => barOf('2.2.1').style.left, left0 = bar221();
     x2().click(); await settle();
-    $('#dr [data-act=mvr]').click(); await settle();
-    ok(x2().getAttribute('aria-label').includes('pinned to the gate after step 1') && $('#dr [data-act=unpin]') && bar221() !== left0, 'Later gate pins an external item and pushes what waits on it');
+    commit($('#f-step'), '1'); await settle();
+    ok(x2().getAttribute('aria-label').includes('pinned to the gate after step 1') && $('#dr [data-act=unpin]') && $('#f-stepst').textContent.startsWith('Pinned') && bar221() !== left0, 'a gate typed in the step field pins an external item and pushes what waits on it');
     $('#dr [data-act=unpin]').click(); await settle();
     ok(!x2().getAttribute('aria-label').includes('pinned') && !$('#dr [data-act=unpin]') && bar221() === left0, 'Reset to auto clears the pin');
     $('#undo').click(); await settle();
     ok(x2().getAttribute('aria-label').includes('pinned'), 'undo restores the pin');
     $('#undo').click(); await settle();
+    $('#dr [data-act=close]').click(); await settle()}
+  // A task's step typed in the popup (#506): one edit, one Undo
+  {barOf('2.2.1').click(); await settle(); const f = () => $('#f-step'), s0 = +f().value;
+    commit(f(), String(s0 + 3)); await settle();
+    ok(f().value === String(s0 + 3) && $('#f-stepst').textContent.startsWith('Pinned') && $('#dr [data-act=unpin]'), 'a step typed in the popup moves the task there and pins it');
+    $('#undo').click(); await settle();
+    ok(f().value === String(s0) && $('#f-stepst').textContent === `Auto (step ${s0})`, 'one Undo puts it back');
     $('#dr [data-act=close]').click(); await settle()}
 
   // View menu: toggles are per-browser preferences

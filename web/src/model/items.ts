@@ -70,3 +70,18 @@ export function prioAt(S: Plan, C: Computed, id: string, dir: number): number | 
 export { prioPut };
 export const gateTxt = (g: number) => g > 0 ? 'the gate after step ' + g : 'the gate before step 1';
 export const allowTxt = (mn: number) => mn > 0 ? 'Its links allow ' + gateTxt(mn) : 'Without the pin it would sit at the start';
+
+/** Where a typed step (a task) or gate (a milestone or external) puts item id (#506): the value to store in `earliest`
+ * or `gate` (null: auto, at the earliest its links allow), and whether tgt was before that earliest and snapped to it. */
+export function stepPin(C: Computed, id: string, tgt: number) {
+  const mn = C.minOf(id), at = Math.max(tgt, mn);
+  return { at, pin: at > mn ? at : null, snap: tgt < mn };
+}
+/** stepPin for each task, milestone and external in ids that isn't followed from another plan; the rest are left out. */
+export function stepPins(C: Computed, ids: readonly string[], tgt: number) {
+  const out = new Map<string, ReturnType<typeof stepPin>>();
+  for (const id of ids) { const n = C.map[id]; if (n && !n.xref && (n.type === 'task' || C.isP(id))) out.set(id, stepPin(C, id, tgt)) }
+  return out;
+}
+/** What a step pins: a task's `earliest`, a milestone's or external's `gate`. */
+export const pinOf = (C: Computed, n: Item) => n.type === 'task' ? (n.earliest && n.earliest > C.minOf(n.id) ? n.earliest : null) : n.gate || null;
