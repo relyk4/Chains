@@ -24,6 +24,10 @@ const ACCESS_HINT: Record<string, string> = {
   reports: 'With "Members view only", members can build and print a report; only PMs and admins save, archive or delete one.',
 };
 
+/** The sidebar's order: the team tools, then the plan's pages. A module not listed goes last, as the server lists it. */
+const ORDER = ['calendar', 'objectives', 'poker', 'retros', 'standup', 'ideas', 'health', 'decisions', 'raid', 'reports', 'roadmap'];
+const rank = (m: Module) => { const i = ORDER.indexOf(m.id); return i < 0 ? ORDER.length : i };
+
 function Row({ m, admin, onSay, all }: { m: Module; admin: boolean; onSay: (s: string) => void; all: Module[] }) {
   // A module that builds on another (#331) is off while that one is, and says so.
   const base = m.needs ? all.find(x => x.id === m.needs) : undefined, blocked = !!base && !base.on;
@@ -52,7 +56,7 @@ export function Modules() {
     const admin = ps.me.role === 'admin';
     body = <>
       <div className="apmod-hd" aria-hidden="true"><span>Module</span><span className="grow"></span><span className="apmod-acc">Who can use it</span><span>On</span></div>
-      {ps.modules.map(m => <Row key={m.id} m={m} all={ps.modules} admin={admin} onSay={setSay} />)}
+      {[...ps.modules].sort((a, b) => rank(a) - rank(b)).map(m => <Row key={m.id} m={m} all={ps.modules} admin={admin} onSay={setSay} />)}
       {say ? <p className="hint ferr" role="alert">{say}</p> : null}
     </>;
   }

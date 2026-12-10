@@ -57,7 +57,7 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
     {picked === null ? null : <td className="pt-c-sel"><Checkbox checked={picked} aria-label={`Select ${who}`} onChange={v => onPick(p, v)} /></td>}
     <td className="pt-who"><Avatar p={p} />
       <span className="pt-nm"><span className="pt-name">{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
-    <td className="pt-c-role"><span className={'pt-role ' + p.role + (p.role === 'member' ? '' : ' chip')}>{ROLE_LABEL[p.role]}</span>
+    <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>
     <td className={'pt-c-team' + (team ? '' : ' pt-ro')}>{team ?? 'No team'}</td>
     <td className="pt-c-seen pt-ro">{p.last_seen ? ago(p.last_seen) : 'Never signed in'}</td>
@@ -135,10 +135,13 @@ export function PeopleList({ data }: { data: P }) {
         {data.canAddPerson ? <AddPerson data={data} /> : null}
       </div>
     </div>
-    {bulk && ticked.size ? <BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /> : null}
+    {/* With people ticked, their toolbar takes the header row's place, so the list doesn't move. */}
+    {bulk && ticked.size && !(got && shown.length) ? <BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /> : null}
     {!got ? <Skeleton label="Loading" /> : shown.length ? <table className="pt-tbl" id="pt-people">
       <thead><tr>{bulk ? <th scope="col" className="pt-c-sel"><Checkbox aria-label="Select everyone on this page" checked={shown.every(p => ticked.has(p.id)) ? true : shown.some(p => ticked.has(p.id)) ? 'indeterminate' : false}
-        onChange={v => { const m = new Map(ticked); for (const p of shown) { if (v) m.set(p.id, p); else m.delete(p.id) } setTicked(m) }} /></th> : null}<th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></tr></thead>
+        onChange={v => { const m = new Map(ticked); for (const p of shown) { if (v) m.set(p.id, p); else m.delete(p.id) } setTicked(m) }} /></th> : null}{bulk && ticked.size
+        ? <td colSpan={5} className="pt-bulk-cell"><BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /></td>
+        : <><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></>}</tr></thead>
       <tbody><Rows list={shown} data={data} group={group} counts={counts} sel={bulk ? ticked : null} onPick={pick} /></tbody>
     </table> : <p className="hint" id="pt-none">{q.trim() || filtered ? 'Nobody matches.' : 'Nobody here.'}</p>}
     {got && total > PAGE ? <div className="pt-pager" id="pt-pager">

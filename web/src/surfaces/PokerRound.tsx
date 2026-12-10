@@ -112,7 +112,8 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
       <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
       <span className="pk-sp" />
       <span className="pk-btns">
-        <Tip tip="Reveal cards (R)"><button className="btn pri" id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
+        {/* Reveal leads only once there's a card to show. */}
+        <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
         <button className="btn" id="pk-skip" onClick={() => { void skip().then(ok => { if (ok) toast('Story skipped.') }) }}><Ico n="skip" />Skip</button>
       </span>
     </div>
@@ -175,7 +176,7 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
       <Tip tip="Save and go to the next story (Enter)"><button className="btn pri" id="pk-save" aria-describedby="pk-where" aria-keyshortcuts="Enter" onClick={save}><Ico n="check" />{`Save ${spText(sp)} SP and next story`}</button></Tip>
       <Tip tip="Vote again (V)"><button className="btn" id="pk-revote" aria-keyshortcuts="V" onClick={() => void revote()}><Ico n="reset" />Vote again</button></Tip>
     </div>
-    <p className="hint pk-where" id="pk-where">{st.plan ? `Saves ${spText(sp)} SP to task ${where} in ${st.plan.name}` : 'Kept in this session only'}</p>
+    <p className="hint pk-where" id="pk-where">{st.plan ? `Saves ${spText(sp)} SP to task ${where} in ${st.plan.name}` : 'No plan task is linked, so the points stay in this session.'}</p>
   </>;
 }
 

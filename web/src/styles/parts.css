@@ -7,6 +7,10 @@
 .pg-ttl{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--t-lg);font-weight:var(--w-bold)}
 .pg-ttl .ico{color:var(--mute)}
 .content.pg-narrow{gap:var(--pg-gap);width:100%;max-width:var(--pg-w);margin:0 auto;padding:var(--pg-gap) var(--s6)}
+/* The wide column: tables and grids that need the room, centred once the window is wider still. */
+.content.pg-wide{width:100%;max-width:var(--pg-w-wide);margin:0 auto}
+/* A page's <main> takes focus from the skip link only; no ring round the whole page. */
+main.main[tabindex="-1"]:focus{outline:none}
 
 /* Toolbar: one wrapping row; a picker in it keeps a readable width instead of the field's full one. */
 .tbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}

@@ -60,7 +60,7 @@ export function ObjectivesPage() {
       toast(`Objectives are now set per ${v === 'pi' ? 'PI' : v}. Objectives at other levels are kept.`);
     }, (e: Error) => toast('Couldn\'t change the level: ' + e.message));
   };
-  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" bar={<>
+  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide bar={<>
       {teams.length > 1 && team !== null ? <Select id="pio-team" aria-label="Team" value={String(team)} options={teams.map(x => ({ v: String(x.id), l: x.name }))}
         onChange={v => objPick.set({ team: Number(v), period: null })} /> : null}
       {d?.level.can_edit ? <Tip tip="The time level this team sets its objectives at"><Select id="pio-level" aria-label="Level" value={level}
