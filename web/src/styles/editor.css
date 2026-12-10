@@ -82,3 +82,11 @@
 .rule-row{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:var(--s2);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
 .rule-w{color:var(--mute);text-align:right}
 .rule-lk{grid-column:1/-1;margin:0}
+/* A GitLab task's merge requests (#542): a ruled row like its sibling sections, one line per request. */
+.edsecs>.ed-mrs{gap:var(--s1);padding:var(--s1) 0 var(--s4);border-top:1px solid var(--line)}
+/* Its heading reads as the rows around it: their size and ink, in line with their titles after the chevron. */
+.edsecs>.ed-mrs .sec-h{display:flex;align-items:center;min-height:var(--ctl-sm);margin:0;padding-left:calc(var(--ico-sm) + var(--s2));font-size:inherit;color:var(--ink)}
+.mr-list{display:flex;flex-direction:column;gap:var(--s1);margin:0;padding:0;list-style:none}
+.mr-row{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.mr-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr-ref{color:var(--mute);font-variant-numeric:tabular-nums}
