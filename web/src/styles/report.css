@@ -76,6 +76,6 @@
  body:has(#rpt-doc)>:not(#root),#root:has(#rpt-doc)>:not(#app),#app:has(#rpt-doc)>:not(#rpt),#rpt>.appbar,.rpt-side,.rpt-stage-h{display:none !important}
  #app:has(#rpt-doc),.rpts,.rpt-body,.rpt-stage{display:block;height:auto;max-width:none;padding:0;border:0;background:none;overflow:visible}
  .rpt-doc{max-width:none;padding:0;border:0;background:none;box-shadow:none}
- .rpt-bar{print-color-adjust:exact}
+ .rpt-bar,.rpt-bar>.meter-f{print-color-adjust:exact}
  .rpt-sec{margin-top:var(--s5)}
 }

@@ -16,7 +16,7 @@ import { mutate, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Empty, Skeleton, Toolbar } from '../ui/parts';
+import { Empty, SectionHead, Skeleton } from '../ui/parts';
 
 const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
 
@@ -42,11 +42,9 @@ export function SprintReportView({ sprint, later, today }: { sprint: Sprint; lat
   const open = S.items.filter(n => inSprint(n, sprint.name) && !C.done(n.id)).length;
   if (!plan) return null;
   return <section className="vel sprep" aria-labelledby="sprep-h">
-    <Toolbar className="vel-hd">
-      <h3 id="sprep-h" className="vel-h">Sprint report</h3>
-      <span className="grow"></span>
+    <SectionHead className="vel-hd" title="Sprint report" headingId="sprep-h">
       {edit && open ? <button className="btn sm" id="sprep-complete" onClick={() => setDone(true)}><Ico n="check" />Complete sprint…</button> : null}
-    </Toolbar>
+    </SectionHead>
     {!r ? <Skeleton label="Loading the sprint report" /> : <>
       <p className="vel-sum" id="sprep-sum">{`${ended ? 'At its end' : 'So far'}: ${r.done.length} done (${sum(r.done)} SP), ${r.notDone.length} not done (${sum(r.notDone)} SP)`
         + (fresh?.B ? `; ${r.added.length} added after the start, ${r.removed.length} removed.` : '. No version is older than the sprint, so what was added or removed is unknown.')}</p>

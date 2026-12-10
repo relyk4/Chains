@@ -15,7 +15,7 @@ import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { Empty, Skeleton, Toolbar } from '../ui/parts';
+import { Empty, SectionHead, Skeleton } from '../ui/parts';
 
 const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';
@@ -92,7 +92,7 @@ const localDay = (ts: number) => { const d = new Date(ts * 1000); return `${d.ge
 
 function Card({ id, title, note, tools, children }: { id: string; title: string; note: string; tools?: ReactNode; children: ReactNode }) {
   return <section className="vel met-card" aria-labelledby={`met-${id}-h`} id={'met-' + id}>
-    <Toolbar className="vel-hd"><h3 className="vel-h" id={`met-${id}-h`}>{title}</h3><span className="grow"></span>{tools}</Toolbar>
+    <SectionHead className="vel-hd" title={title} headingId={`met-${id}-h`}>{tools}</SectionHead>
     <p className="hint vel-sum">{note}</p>
     {children}
   </section>;

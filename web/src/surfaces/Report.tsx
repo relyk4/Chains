@@ -24,7 +24,7 @@ import { baseName } from './Baseline';
 import { Arm } from './edparts';
 import { LinkText, LinkTextArea } from './LinkText';
 import { freezeLinks } from '../model/textLinks';
-import { Empty, Meter, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, ErrorRetry, Meter, SectionHead, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
 interface Version { id: number; ts: number; note: string }
@@ -157,11 +157,13 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
 /** A saved report, read-only, as it was saved, with Archive (or Restore) and Delete. */
 function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; id: number; back: () => void; saves: ReactNode; onChange: (m: SavedMeta) => void; onGone: (id: number) => void }) {
   const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false), mayChange = usePlanModCan('reports');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     getReport(plan, id).then(x => { if (live) setR(x) }).catch((e: Error) => { if (live) setBad('Couldn\'t open that report: ' + e.message) });
     return () => { live = false };
-  }, [plan, id]);
+  }, [plan, id, tries]);
+  const retry = () => { setBad(''); setTries(t => t + 1) };
   const archive = async (on: boolean) => {
     setBusy(true);
     try {
@@ -190,7 +192,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
       {saves}
     </aside>
     <Stage label="Saved report" note={<span className="hint">As it was sent.</span>}>
-      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : bad ? <Empty icon="alert">{bad}</Empty> : null}</Stage>
+      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : bad ? <ErrorRetry onRetry={retry}>{bad}</ErrorRetry> : null}</Stage>
   </>;
 }
 
