@@ -1,12 +1,16 @@
 // GitLab self-managed or gitlab.com, REST v4 with a PRIVATE-TOKEN. Scope: group/project, optionally milestone:Title.
 // Epics (Premium) become features over their issues; "blocks" issue links become links.
 // Keys are group/project#iid; epics are group&iid.
-import { get, isDict, or, quote, str, strip, truthy, urlencode, urlparse, type JsonVal } from "../compat";
+import { get, isDict, or, quote, str, strip, truthy, urlencode, urlparse, type Dict, type JsonVal } from "../compat";
 import {
-  at, day, gitAllowed, gitCat, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, spOf, step,
+  at, day, gitAllowed, gitCat, gitKeyOk, INT_MAX, iter, iterName, num, og, pages, rec, refKey, refScope, spOf, step,
   type Provider, type Rec, type StepResult,
 } from "./common";
+import { db } from "../db";
 import { http, IntError, type IntCfg } from "./http";
+
+/** Some team takes its Calendar sprints from GitLab iterations (#539). */
+const iterLinked = () => !!db().query("SELECT 1 FROM gitlab_iterations LIMIT 1").get();
 
 export const call = (cfg: IntCfg, method: string, path: string, body?: unknown) =>
   http(cfg, method, String(cfg.base_url).replace(/\/+$/, "") + "/api/v4/" + path, { "PRIVATE-TOKEN": str(or(cfg.token, "")) }, body);
@@ -48,8 +52,9 @@ export const GitLab: Provider = {
   },
 
   key_ok: (cfg, key) => gitKeyOk(cfg, key),
-  // Labels (#382, #396) and weight as story points (#538) follow GitLab on pull; neither is written back.
-  owns: () => ["name", "status", "owner", "due", "labels", "sp"],
+  // Labels (#382, #396) and weight as story points (#538) follow GitLab on pull; neither is written back. The sprint
+  // follows the issue's iteration only once a team takes its sprints from GitLab (#539), so Free never blanks them.
+  owns: () => ["name", "status", "owner", "due", "labels", "sp", ...(iterLinked() ? ["sprint"] : [])],
 
   async test(cfg) {
     const me = or(await call(cfg, "GET", "user"), {});
@@ -64,7 +69,7 @@ export const GitLab: Provider = {
     if (ms) q.push(["milestone", ms]);
     const issues = await pages(page => call(cfg, "GET", `projects/${pq}/issues?${urlencode([...q, ["page", page]])}`),
       "GitLab answered with something other than a list of issues", isDict);
-    const recs: Rec[] = [];
+    const recs: Rec[] = [], linked = iterLinked();
     const epics = new Map<string, JsonVal>();
     for (const i of issues.slice(0, INT_MAX)) {
       const key = keyOf(cfg, i);
@@ -85,6 +90,7 @@ export const GitLab: Provider = {
         done: day(get(i, "closed_at")), parent_key: ek, blocks, labels,
         release: truthy(get(i, "milestone")) ? og(get(i, "milestone"), "title", "") : "",
         sp: spOf(get(i, "weight")), // Premium; Free sends none
+        sprint: linked && isDict(get(i, "iteration")) ? iterName(get(i, "iteration") as Dict) : "",
       }));
     }
     for (const [ek, ep] of epics) {

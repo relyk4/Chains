@@ -63,15 +63,17 @@ export function currentSprint(list: readonly Sprint[], today: string): Sprint | 
  * or with neither a Jira board nor a GitLab group. A Jira board wins over a GitLab group. With the tracker itself turned
  * off the line still shows, saying so. */
 async function jiraFor(team: number): Promise<JiraSync | null> {
+  let from = 'Jira';
   try {
     const on = await api<{ enabled: boolean }>('GET', '/api/integrations');
     if (!on.enabled) return null;
     const j = await api<Omit<JiraSync, 'source'>>('GET', '/api/integrations/jira/sprints?team=' + team);
     if (j.board_id) return { ...j, source: 'jira' };
+    from = 'GitLab';
     type GlPending = Omit<JiraPending, 'jira'> & { gitlab: string | number };
     const g = await api<Omit<JiraSync, 'source' | 'board_id' | 'pending'> & { scope: string | null; pending: GlPending[] }>('GET', '/api/integrations/gitlab/sprints?team=' + team);
     return g.scope ? { ...g, source: 'gitlab', board_id: g.scope, pending: g.pending.map(({ gitlab, ...p }) => ({ ...p, jira: gitlab })) } : null;
-  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the sprint sync: ' + (e as Error).message); return null }
+  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast(`Couldn't load the ${from} sprint sync: ` + (e as Error).message); return null }
 }
 
 let asked = 0;

@@ -44,6 +44,12 @@ export function day(v: unknown): string {
   return DAY_RE.test(s) ? Array.from(s).slice(0, 10).join("") : "";
 }
 
+/** A GitLab iteration's name (#539): its title, or its dates when it has none (iterations in a cadence often don't). */
+export function iterName(it: Dict): string {
+  const title = typeof it.title === "string" ? it.title.trim() : "";
+  return Array.from(title).slice(0, 80).join("") || `${day(it.start_date)} to ${day(it.due_date)}`;
+}
+
 export interface Rec {
   key: string; url: string; title: string; type: string; status: string; status_category: string; assignee: string;
   due: string; start: string; done: string; parent_key: string; blocks: string[]; labels: string[]; release: string;

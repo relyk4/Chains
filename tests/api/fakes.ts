@@ -300,6 +300,9 @@ export class FakeGit {
   glIters: Json[] = [];
   glIterIssues = new Map<number, Json[]>();
   glFree = false;
+  /** The token can't see group acme (404), or lacks read_api (403 insufficient_scope on everything). */
+  glNoGroup = false;
+  glNoScope = false;
   srv: Bun.Server<undefined>;
   url: string;
 
@@ -336,12 +339,14 @@ export class FakeGit {
     const web = (n: number) => `https://gl.example/acme/shop/-/issues/${n}`;
     this.gl = new Map<number, Json>([
       [7, { iid: 7, title: "Search", state: "opened", labels: ["Doing", "needs, review"], weight: 3, assignees: [{ name: "Lee Park" }], due_date: "2027-03-01",
-        milestone: { title: "M1" }, epic: { iid: 2, group_id: 55, title: "Discovery" }, web_url: web(7), issue_type: "issue" }],
+        milestone: { title: "M1" }, iteration: { id: 501, title: null, start_date: "2026-11-02", due_date: "2026-11-13" }, epic: { iid: 2, group_id: 55, title: "Discovery" }, web_url: web(7), issue_type: "issue" }],
       [8, { iid: 8, title: "Filters", state: "closed", labels: [], closed_at: "2027-03-05T00:00:00Z", web_url: web(8), issue_type: "issue",
         epic: { iid: 2, group_id: 55, title: "Discovery" } }],
     ]);
     this.glLinks = new Map([[7, [{ iid: 8, link_type: "blocks", web_url: web(8) }]]]);
     this.glFree = false;
+    this.glNoGroup = false;
+    this.glNoScope = false;
     this.glIters = [
       { id: 501, iid: 1, title: null, state: 3, start_date: "2026-11-02", due_date: "2026-11-13", iteration_cadence_id: 4 },
       { id: 502, iid: 2, title: "Iteration 2", state: 2, start_date: "2026-11-16", due_date: "2026-11-27", iteration_cadence_id: 4 },
@@ -401,6 +406,9 @@ export class FakeGit {
     const q = query(u);
     const path = u.pathname.slice("/api/v4/".length);
     if (path === "user") return [200, { name: "GL Admin", username: "gladmin" }];
+    if (this.glNoScope && path.startsWith("groups/acme")) return [403, { error: "insufficient_scope", error_description: "The request requires higher privileges than provided by the access token." }];
+    if (path === "groups/acme") return this.glNoGroup ? [404, { message: "404 Group Not Found" }] : [200, { id: 77, full_path: "acme" }];
+    if (path === "groups/acme/iterations" && this.glNoGroup) return [404, { message: "404 Group Not Found" }];
     if (path === "groups/acme/iterations") return this.glFree ? [403, { message: "403 Forbidden" }] : [200, (q.page ?? "1") === "1" ? this.glIters : []];
     if (path === "groups/acme/issues") {
       return [200, (q.page ?? "1") === "1" && q.state === "closed" ? this.glIterIssues.get(Number(q.iteration_id)) ?? [] : []];

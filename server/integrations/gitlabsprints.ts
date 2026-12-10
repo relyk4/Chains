@@ -9,7 +9,7 @@ import type { Reply } from "../routes";
 import { MAX_DAYS } from "../sprints";
 import { dayNum } from "../../shared/dates";
 import { isDict, lower, stripChars, urlencode, BadValue, type Dict, type JsonVal } from "../compat";
-import { allow, day, gitKeyOk, needAllow, pages } from "./common";
+import { allow, day, gitKeyOk, iterName, needAllow, pages } from "./common";
 import { call, keyOf } from "./gitlab";
 import { IntError, type IntCfg } from "./http";
 import { KEEP, routeSprintSync, setTeamLink, syncAll, teamLinks, type Done, type ExtSprint, type SprintSrc } from "./sprintsync";
@@ -17,6 +17,7 @@ import { KEEP, routeSprintSync, setTeamLink, syncAll, teamLinks, type Done, type
 /** "group/sub" or "group/sub cadence:12". */
 const SCOPE_RE = /^([\w.-]{1,100}(?:\/[\w.-]{1,100}){0,19})(?:\s+cadence:\s*(\d{1,18}))?$/;
 const ID_RE = /^\d{1,18}$/;
+const SCOPE = "The GitLab token needs the read_api scope to read iterations.";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -36,8 +37,6 @@ function groupAllowed(cfg: IntCfg, group: string): void {
   })) throw new IntError(`${group} is not in the projects an admin allowed for GitLab`);
 }
 
-/** An iteration's name: its title, or its dates when it has none (iterations in a cadence often don't). */
-const nameOf = (it: Dict, start: string, end: string) => Array.from(text(it.title).trim()).slice(0, 80).join("") || `${start} to ${end}`;
 
 /** Started or over: GitLab's REST sends state 2 (current) or 3 (closed); newer ones may send the word. */
 const begun = (v: unknown) => v === 2 || v === 3 || v === "current" || v === "started" || v === "closed";
@@ -53,10 +52,18 @@ async function fetchIterations(cfg: IntCfg, scope: string): Promise<ExtSprint[] 
     raw = await pages(page => call(cfg, "GET", `groups/${gid}/iterations?` + urlencode([["per_page", 100], ["page", page]])),
       "GitLab answered the iteration list with something other than a list", isDict);
   } catch (e) {
-    if (e instanceof IntError && (e.status === 403 || e.status === 404)) {
-      return `GitLab has no iterations for ${group}. Iterations need GitLab Premium or Ultimate, the group path must be right, and the token needs read_api.`;
+    if (!(e instanceof IntError) || (e.status !== 403 && e.status !== 404)) throw e;
+    // Free answers 403 or 404 for iterations; so do a wrong group and a token without access. Only a group the token
+    // can read makes it "no iterations".
+    if (e.message.includes("insufficient_scope")) throw new IntError(SCOPE);
+    try {
+      await call(cfg, "GET", `groups/${gid}`);
+    } catch (p) {
+      if (p instanceof IntError && p.message.includes("insufficient_scope")) throw new IntError(SCOPE);
+      if (p instanceof IntError && (p.status === 403 || p.status === 404)) throw new IntError(`GitLab can't see the group ${group} with this token. Check the group path and the token's access.`);
+      throw p;
     }
-    throw e;
+    return `GitLab has no iterations for ${group}. Iterations need GitLab Premium or Ultimate.`;
   }
   const its = raw.filter(isDict);
   if (cadence && its.some(it => !Object.hasOwn(it, "iteration_cadence_id"))) {
@@ -65,7 +72,7 @@ async function fetchIterations(cfg: IntCfg, scope: string): Promise<ExtSprint[] 
   const list = its.filter(it => !cadence || String(it.iteration_cadence_id) === cadence)
     .map(it => {
       const start = day(it.start_date), end = day(it.due_date);
-      return { id: "gl:" + String(it.id), raw: String(it.id), name: nameOf(it, start, end), begun: begun(it.state), start, end, done: null as Map<string, Done> | null };
+      return { id: "gl:" + String(it.id), raw: String(it.id), name: iterName(it), begun: begun(it.state), start, end, done: null as Map<string, Done> | null };
     })
     .filter(s => ID_RE.test(s.raw) && s.start && s.end && s.end >= s.start && dayNum(s.end)! - dayNum(s.start)! < MAX_DAYS)
     .sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0)).slice(-KEEP);
@@ -102,6 +109,9 @@ export function setGitlabIterations(con: Database, v: unknown): void {
     const team = Number(k), scope = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : null;
     if (!Number.isInteger(team) || !con.query("SELECT 1 FROM teams WHERE id=?").get(team)) throw new BadValue(`No team ${k}`);
     if (scope === null || (scope && !parseScope(scope))) throw new BadValue("Enter a GitLab group path, like acme/web, optionally followed by cadence:12");
+    if (scope && con.query("SELECT 1 FROM jira_boards WHERE team_id=?").get(team)) {
+      throw new BadValue("This team's sprints come from a Jira board. Clear its board on the Jira card first.");
+    }
     setTeamLink(con, GITLAB, team, scope);
   }
 }

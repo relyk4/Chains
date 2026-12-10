@@ -80,6 +80,9 @@ export function setJiraBoards(con: Database, v: unknown): void {
     const team = Number(k), board = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : null;
     if (!Number.isInteger(team) || !con.query("SELECT 1 FROM teams WHERE id=?").get(team)) throw new BadValue(`No team ${k}`);
     if (board === null || (board && !BOARD_RE.test(board))) throw new BadValue("A Jira board id is a number, like 12");
+    if (board && con.query("SELECT 1 FROM gitlab_iterations WHERE team_id=?").get(team)) {
+      throw new BadValue("This team's sprints come from GitLab iterations. Clear its group on the GitLab card first.");
+    }
     setTeamLink(con, JIRA, team, board);
   }
 }

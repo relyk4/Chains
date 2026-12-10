@@ -44,6 +44,9 @@ describe("GitLabSprintsTest", () => {
       const j = await setup({ iterations: { [team]: "acme  cadence:4", [other]: "acme" } });
       expect(j.iterations).toEqual([{ team_id: other, team: "Apps", scope: "acme" }, { team_id: team, team: "Web", scope: "acme cadence:4" }]);
       expect(git.reqs).toEqual([]);
+      // One tracker per team: a team with a GitLab group can't also take a Jira board, nor the other way round.
+      const [c2, r2] = await b.call("PUT", "/api/integrations/jira", { boards: { [team]: "7" } });
+      expect([c2, r2.error]).toEqual([400, "This team's sprints come from GitLab iterations. Clear its group on the GitLab card first."]);
     },
 
     async test_2_sync_fills_sprints_and_completed_sp_from_weight() {
@@ -58,6 +61,10 @@ describe("GitLabSprintsTest", () => {
       expect(await cap("Iteration 2")).toEqual({ pat: 0, kim: 1, "Lee Park": 0 });
       expect(st.unmatched).toEqual([{ sprint: "2026-11-02 to 2026-11-13", who: "Zoe Park", sp: 2 }]);
       expect(git.writes()).toEqual([]);
+      // With a team linked, a pull fills each issue's Sprint from its iteration, named as the Calendar names it.
+      const [, p] = await b.call("POST", "/api/plans", { name: "gl", data: { title: "gl", sync: { int: "gitlab", scope: "acme/shop" }, items: [] } });
+      const [, pull] = await b.call("POST", `/api/plans/${p.id}/sync`);
+      expect([pull.owns.includes("sprint"), pull.records.find((r: Json) => r.key === "acme/shop#7").sprint]).toEqual([true, "2026-11-02 to 2026-11-13"]);
     },
 
     async test_3_hand_edits_wait_for_the_pm() {
@@ -74,12 +81,26 @@ describe("GitLabSprintsTest", () => {
       git.glFree = true;
       const [code, st] = await as("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: other });
       expect([code, st.error, st.ts > 0, st.created]).toEqual([200, null, true, 0]);
-      expect(st.note).toBe("GitLab has no iterations for acme. Iterations need GitLab Premium or Ultimate, the group path must be right, and the token needs read_api.");
+      expect(st.note).toBe("GitLab has no iterations for acme. Iterations need GitLab Premium or Ultimate.");
+      // The same 403 or 404 from a token that can't see the group, or lacks read_api, is an error, not "no iterations".
+      git.glFree = false;
+      git.glNoGroup = true;
+      let [c, r] = await as("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: other });
+      expect([c, r.error]).toEqual([502, "GitLab can't see the group acme with this token. Check the group path and the token's access."]);
+      git.glNoGroup = false;
+      git.glNoScope = true;
+      [c, r] = await as("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: other });
+      expect([c, r.error]).toEqual([502, "The GitLab token needs the read_api scope to read iterations."]);
+
       expect(await sprints(other)).toEqual([]);
       // No group: nothing to sync.
       await setup({ iterations: { [other]: "" } });
       const [c2, r2] = await as("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: other });
       expect([c2, r2.error]).toEqual([409, "No GitLab group is set for this team's iterations. An admin sets one in Settings > Modules & Integrations > GitLab."]);
+      // A team with a Jira board can't also take a GitLab group.
+      await b.setupJira({ boards: { [other]: "7" } });
+      const [c3, r3] = await b.call("PUT", "/api/integrations/gitlab", { iterations: { [other]: "acme" } });
+      expect([c3, r3.error]).toEqual([400, "This team's sprints come from a Jira board. Clear its board on the Jira card first."]);
     },
   }, test);
 });

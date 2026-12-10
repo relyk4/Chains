@@ -415,7 +415,9 @@ points (SP) per person: planned, days off, available and completed.
   has *Sync now*, and a value typed by hand stays until the PM uses the
   tracker's. GitLab iterations need Premium or Ultimate: on GitLab Free the
   strip says there are none, and nothing else happens. A team's own sprint
-  cadence makes no sprints while either is set.
+  cadence makes no sprints while either is set, and a team takes one or the
+  other, not both. Once a team takes its sprints from GitLab, a GitLab-linked
+  plan's *Sprint* follows each issue's iteration on a pull.
 
 ## Metrics
 
