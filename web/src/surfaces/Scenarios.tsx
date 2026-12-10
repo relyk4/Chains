@@ -9,6 +9,7 @@ import { applyScenario, compareLive, discardScenario, forkScenario, listScenario
 import { dtFmt, openPlan, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
+import { Empty, Skeleton } from '../ui/parts';
 
 export function ScenariosDialog({ onClose }: { onClose: () => void }) {
   const id = useStore(s => s.cur?.id), edit = useCanEdit();
@@ -29,9 +30,9 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
   return <DialogShell open onClose={onClose} className="sc-dlg" id="sc-dlg" labelledBy="sc-h" dismiss="form" dirty={!!name.trim()}>
     <h2 id="sc-h">Scenarios</h2>
     <p>A scenario is a draft copy of this plan for trying a what-if: move dates, change owners, add work. The live plan doesn't change until you apply it.</p>
-    {rows === null ? (err ? null : <p className="muted">Loading scenarios…</p>) : rows.length
+    {rows === null ? (err ? null : <Skeleton label="Loading scenarios" />) : rows.length
       ? <ul className="sc-list" id="sc-list">{rows.map(s => <li key={s.id}><button type="button" className="lnk" data-sc={s.id} onClick={() => open(s.id)}>{s.name}</button><span className="muted">{` · edited ${dtFmt(s.updated)}${s.updated_by ? ' by ' + s.updated_by : ''}`}</span></li>)}</ul>
-      : <p className="muted" id="sc-none">No scenarios yet.</p>}
+      : <Empty id="sc-none" icon="copy">No scenarios yet.</Empty>}
     {edit ? <form onSubmit={fork}>
       <label className="field">New scenario<input id="sc-name" value={name} maxLength={200} autoComplete="off" placeholder="For example: Hire two more" onChange={e => setName(e.target.value)} /></label>
       {err ? <p className="ferr" role="alert">{err}</p> : null}

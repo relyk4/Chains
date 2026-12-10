@@ -28,8 +28,8 @@ export function Raid() {
   const list = all.filter(x => (arch || !x.archived) && (!f.type || x.type === f.type) && (!f.status || x.status === f.status) && (!f.owner || x.owner.trim() === f.owner)
     && (!f.late || raidLate(x, day)) && (!ql || [x.title, x.owner, x.notes, RAIDT[x.type]].join('\n').toLowerCase().includes(ql)));
   const put = (p: Partial<Filt>) => setF({ ...f, ...p });
-  return <LogPage pre="raid" id="raids" title="Risks & issues" n={all.length - nArch} noun="entries" add={add} sel={!!r} q={q} setQ={setQ}
-    empty={all.length ? null : <LogEmpty pre="raid" icon="alert" say="Log the risks, assumptions, issues and dependencies that could hold the plan up, and link them to the items they concern." add={add} />}
+  return <LogPage icon="alert" pre="raid" id="raids" title="Risks & issues" n={all.length - nArch} noun="entries" add={add} sel={!!r} q={q} setQ={setQ}
+    empty={all.length ? null : <LogEmpty pre="raid" icon="alert" title="No risks or issues yet" say="Log the risks, assumptions, issues and dependencies that could hold the plan up, and link them to the items they concern." add={add} />}
     filters={<>
       <Select id="raid-ft" aria-label="Type" value={f.type} onChange={v => put({ type: v as Filt['type'] })} options={[{ v: '', l: 'All types' }, ...TYPES.map(t => ({ v: t, l: RAIDT[t] }))]} />
       <Select id="raid-fs" aria-label="Status" value={f.status} onChange={v => put({ status: v as Filt['status'] })} options={[{ v: '', l: 'Any status' }, ...STS.map(s => ({ v: s, l: RAIDS[s] }))]} />
@@ -46,7 +46,7 @@ export function Raid() {
           {x.owner ? <span>{x.owner}</span> : null}{x.impact ? <span>{`${LEVEL[x.impact]} impact`}</span> : null}
         </> };
       })} />}
-    pane={r ? <Details key={r.id} C={C} r={r} /> : <LogEmpty pre="raid" id="raid-nosel" icon="alert" say="Select an entry, or add a new one." add={add} />} />;
+    pane={r ? <Details key={r.id} C={C} r={r} /> : <LogEmpty pre="raid" id="raid-nosel" icon="alert" title="No entry selected" say="Select an entry, or add a new one." add={add} />} />;
 }
 
 function Details({ C, r }: { C: Computed; r: Entry }) {

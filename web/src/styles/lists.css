@@ -159,7 +159,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-ow{flex:none;max-width:22%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
 .qf-st{flex:none;color:var(--mute);font-size:var(--t-xs);white-space:nowrap}
 .qf-o mark{background:var(--yel);color:var(--onyel);border-radius:var(--r-1)}
-.qf-none{padding:var(--s3) var(--s5);color:var(--mute);font-size:var(--t-sm)}
+.qf-none{padding:var(--s3) var(--s5);font-size:var(--t-sm)}
 .qf-chips{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
 .qf-chip{cursor:pointer;color:var(--mute);border-color:var(--hair)}
 .qf-chip:hover{color:var(--ink);border-color:var(--mute)}
@@ -203,6 +203,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .metv{display:flex;flex-direction:column}
 .met-bar{max-width:var(--vel-w)}
 .met-card{margin-top:var(--s4)}
+.vel .empty-state{max-width:var(--vel-w)}
 .met-todo{fill:var(--todo)}
 .met-doing{fill:var(--doing)}
 .met-blocked{fill:var(--red)}

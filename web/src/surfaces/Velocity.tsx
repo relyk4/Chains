@@ -8,6 +8,7 @@ import { perPerson, type Sprints, type TeamVelocity } from '../state/sprints';
 import { sp } from './Capacity';
 import { useChartWidth } from '../ui/chartWidth';
 import { Ico } from '../ui/Icon';
+import { Empty, Toolbar } from '../ui/parts';
 
 const SERIES = [['planned_sp', 'Planned', 'vel-planned'], ['available_sp', 'Available', 'vel-avail'], ['completed_sp', 'Completed', 'vel-done']] as const;
 // The chart is drawn at its box's width in pixels, so its text stays the small-text size on a phone: margins for the
@@ -21,17 +22,17 @@ const MIN_LABEL = CHAR * 8;
 export function Velocity({ list, today }: { list: Sprints; today: string }) {
   const v = velocity(list.sprints, today), people = perPerson.use(), [asTable, setAsTable] = useState(false);
   if (v.average === null) return <section className="vel" aria-labelledby="vel-h"><h3 id="vel-h" className="vel-h">Velocity</h3>
-    <p className="hint" id="vel-none">Velocity shows once a sprint has ended and its completed SP are in.</p></section>;
+    <Empty id="vel-none" icon="chart">Velocity shows once a sprint has ended and its completed SP are in.</Empty></section>;
   const next = v.next, over = v.over === 1 ? 'sprint' : `${v.over} sprints`;
   return <section className="vel" aria-labelledby="vel-h">
-    <div className="vel-hd">
+    <Toolbar className="vel-hd">
       <h3 id="vel-h" className="vel-h">Velocity</h3>
       <span className="grow"></span>
       <div className="seg" role="group" aria-label="Show velocity as">
         <button className="btn sm" id="vel-chart-btn" aria-pressed={!asTable} onClick={() => setAsTable(false)}><Ico n="gantt" />Chart</button>
         <button className="btn sm" id="vel-table-btn" aria-pressed={asTable} onClick={() => setAsTable(true)}><Ico n="grid" />Table</button>
       </div>
-    </div>
+    </Toolbar>
     <p className="vel-sum" id="vel-avg">Average velocity: <b>{v.average} SP</b> a sprint over the last {over}{v.ratio !== null ? `, ${Math.round(v.ratio * 100)}% of the SP available after OOO` : ''}.</p>
     {next ? <p className="vel-sum vel-next" id="vel-next">Based on the last {over}, the team completes about {v.average} SP. {next.name}, {v.current ? 'the sprint in progress' : 'the next sprint'}, has {next.totals.available_sp} SP available after OOO
       {next.totals.planned_sp > v.average ? <>, and <b className="vel-over">{next.totals.planned_sp} SP planned</b></> : null}.</p> : null}

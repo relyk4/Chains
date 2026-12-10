@@ -7,28 +7,23 @@ import { useStore } from '../state/hooks';
 import { beginEdit } from '../state/store';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
+import { Empty } from '../ui/parts';
 import { Arm } from './edparts';
 import { LinkTextArea } from './LinkText';
-import { AppBarStart } from './Main';
-import { SearchBox } from './Search';
+import { PageHeader } from './ToolPage';
 
 interface Add { label: string; run: () => void }
 
 /** The page: header, then the centered empty state while the log has no entry at all, else the list beside the panel.
  * pre names the ids (`${pre}-h`, `-add`, `-filt`, `-q`, `-arch-on`). */
-export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
-  pre: string; id: string; title: string; n: number; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
+export function LogPage({ pre, id, icon, title, n, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
+  pre: string; id: string; icon: string; title: string; n: number; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
   filters: ReactNode; archived: { n: number; on: boolean; set: (on: boolean) => void }; list: ReactNode; pane: ReactNode; sel: boolean;
 }) {
   const plan = useStore(s => s.plan.S.title);
   return <main className={'main log ' + id + (sel ? ' has-sel' : '')} id={id}>
-    <header className="appbar">
-      <AppBarStart />
-      <h2 className="log-h" id={pre + '-h'}>{title}</h2><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted">{plan}</span>
-      <span className="grow"></span>
-      <SearchBox />
-      {add ? <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null}
-    </header>
+    <PageHeader icon={icon} title={title} titleId={pre + '-h'} bar={<><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted">{plan}</span></>}
+      end={add ? <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null} />
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
         <div className="log-filt" id={pre + '-filt'}>
@@ -44,21 +39,18 @@ export function LogPage({ pre, id, title, n, noun, add, empty, q, setQ, filters,
   </main>;
 }
 
-/** The first-run state, centered in the page both ways: an icon, what the log is for, and New. Also the panel while
- * nothing is picked, under its own id. */
-export function LogEmpty({ pre, icon, say, add, id = pre + '-empty' }: { pre: string; icon: string; say: string; add: Add | null; id?: string }) {
-  return <section className="log-empty" id={id}>
-    <span className="log-empty-i"><Ico n={icon} /></span>
-    <p>{say}</p>
-    {add ? <button className="btn pri" id={id === pre + '-empty' ? pre + '-add1' : id + '-add'} onClick={add.run}><Ico n="plus" />{add.label}</button> : null}
-  </section>;
+/** The first-run state, centered in the page both ways: what the log is for, and New. Also the panel while nothing is
+ * picked, under its own id. */
+export function LogEmpty({ pre, icon, title, say, add, id = pre + '-empty' }: { pre: string; icon: string; title: string; say: string; add: Add | null; id?: string }) {
+  return <Empty className="log-empty" id={id} icon={icon} title={title}
+    action={add ? <button className="btn pri" id={id === pre + '-empty' ? pre + '-add1' : id + '-add'} onClick={add.run}><Ico n="plus" />{add.label}</button> : null}>{say}</Empty>;
 }
 
 /** One row of the list. tone: the colour of its edge (a status or a type, matched in logs.css). */
 export interface LogRow { id: string; name: string; tone: string; archived: boolean; meta: ReactNode }
 /** The list's rows, or why there are none. data: the data attribute each row carries its id in. */
 export function LogList({ pre, rows, sel, pick, none, data }: { pre: string; rows: LogRow[]; sel: string | null; pick: (id: string) => void; none: string; data: `data-${string}` }) {
-  if (!rows.length) return <p className="log-none" id={pre + '-none'}>{none}</p>;
+  if (!rows.length) return <Empty id={pre + '-none'} icon="search">{none}</Empty>;
   return <ul className="log-ul" id={pre + '-ul'}>{rows.map(x => <li key={x.id}>
     <button className={'log-row' + (x.id === sel ? ' on' : '') + (x.archived ? ' arch' : '')} data-tone={x.tone} {...{ [data]: x.id }}
       aria-current={x.id === sel ? 'true' : undefined} onClick={() => pick(x.id)}>

@@ -7,6 +7,7 @@ import { leaveSettings } from '../state/route';
 import { ago, openPlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
+import { Empty, Skeleton } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 
 const WHAT: Record<InboxEntry['kind'], string> = { change: 'changed', comment: 'commented on', mention: 'mentioned you on', assign: 'gave you' };
@@ -48,7 +49,7 @@ export function InboxBell() {
     {/* Around the header too, so Down from Mark all read reaches the first entry. */}
     <div className="inbox-b" onKeyDown={arrows}>
     <div className="inbox-hd"><p className="fh">Inbox</p>{list?.some(e => !e.read) ? <button className="btn sm quiet" id="inbox-all" onClick={() => { void markRead(); setList(l => l && l.map(e => ({ ...e, read: true }))) }}>Mark all read</button> : null}</div>
-    {!list ? <p className="hint">Loading…</p> : !list.length ? <p className="hint" id="inbox-none">Nothing yet. Watch a plan or an item to hear of its changes here.</p>
+    {!list ? <Skeleton label="Loading your inbox" /> : !list.length ? <Empty id="inbox-none" icon="bell">Nothing yet. Watch a plan or an item to hear of its changes here.</Empty>
       : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)} aria-label={`${e.read ? '' : 'Unread: '}${says(e)}, ${e.plan.name}, ${ago(e.at)}`}>
         <span className="inbox-t">{says(e)}</span>
         {e.comment ? <span className="inbox-c">{e.comment}</span> : null}

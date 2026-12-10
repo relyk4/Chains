@@ -15,6 +15,7 @@ import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
+import { Empty, Skeleton, Toolbar } from '../ui/parts';
 
 const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';
@@ -64,7 +65,7 @@ function Body() {
       <span className="grow"></span>
       <span className="hint" id="met-span">{`${monDay(start)} to ${monDay(end)}`}</span>
     </div>
-    {!m ? <p className="muted">Loading the plan's history…</p> : <>
+    {!m ? <Skeleton label="Loading the plan's history" /> : <>
       <Card id="cfd" title="Cumulative flow" note="Tasks in each status at the end of each day."><Cfd days={m.days} cfd={m.cfd} /></Card>
       <Card id="ct" title={time === 'cycle' ? 'Cycle time' : 'Lead time'} tools={<Segmented id="met-time" aria-label="Time" attr="data-time" value={time} onPick={setTime}
         choices={[{ v: 'cycle', label: 'Cycle time' }, { v: 'lead', label: 'Lead time' }]} />}
@@ -83,7 +84,7 @@ export function PinnedFlow({ of, items, weeks = 4 }: { of: PlanRef; items: Item[
     const days = dayRange(start, end);
     return { days, cfd: cumulativeFlow(items, log.rows, days, localStart, () => true, log.base) };
   }, [log, items, start, end]);
-  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <div className="dw-skel" role="status" aria-label="Loading the plan's history" />;
+  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <Skeleton label="Loading the plan's history" size="fill" />;
 }
 
 /** The page's own day of an epoch second. */
@@ -91,7 +92,7 @@ const localDay = (ts: number) => { const d = new Date(ts * 1000); return `${d.ge
 
 function Card({ id, title, note, tools, children }: { id: string; title: string; note: string; tools?: ReactNode; children: ReactNode }) {
   return <section className="vel met-card" aria-labelledby={`met-${id}-h`} id={'met-' + id}>
-    <div className="vel-hd"><h3 className="vel-h" id={`met-${id}-h`}>{title}</h3><span className="grow"></span>{tools}</div>
+    <Toolbar className="vel-hd"><h3 className="vel-h" id={`met-${id}-h`}>{title}</h3><span className="grow"></span>{tools}</Toolbar>
     <p className="hint vel-sum">{note}</p>
     {children}
   </section>;
@@ -128,7 +129,7 @@ function Cfd({ days, cfd }: { days: string[]; cfd: FlowCounts[] }) {
 function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; start: string; end: string }) {
   const [fig, w] = useChartWidth(W, LEFT * 8);
   const pts = tasks.flatMap(t => { const from = time === 'cycle' ? t.started : t.created; return from === null ? [] : [{ t, d: daysBetween(from, t.done) }] });
-  if (!pts.length) return <p className="hint" id="met-ct-none">{`No task finished in the range ${time === 'cycle' ? 'went through In progress' : 'was created'} while History was kept.`}</p>;
+  if (!pts.length) return <Empty id="met-ct-none" icon="clock">{`No task finished in the range ${time === 'cycle' ? 'went through In progress' : 'was created'} while History was kept.`}</Empty>;
   const ps = PCTS.map(p => ({ p, v: percentile(pts.map(x => x.d), p)! })), { ticks, y } = scale(Math.max(...pts.map(p => p.d)));
   // One line per value: percentiles that land on the same day count share it ("50/85%").
   const lines = [...new Map(ps.map(p => [p.v, ps.filter(q => q.v === p.v).map(q => q.p).join('/') + '%'])).entries()];

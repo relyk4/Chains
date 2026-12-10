@@ -16,6 +16,7 @@ import { mutate, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Empty, Skeleton, Toolbar } from '../ui/parts';
 
 const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
 
@@ -41,12 +42,12 @@ export function SprintReportView({ sprint, later, today }: { sprint: Sprint; lat
   const open = S.items.filter(n => inSprint(n, sprint.name) && !C.done(n.id)).length;
   if (!plan) return null;
   return <section className="vel sprep" aria-labelledby="sprep-h">
-    <div className="vel-hd">
+    <Toolbar className="vel-hd">
       <h3 id="sprep-h" className="vel-h">Sprint report</h3>
       <span className="grow"></span>
       {edit && open ? <button className="btn sm" id="sprep-complete" onClick={() => setDone(true)}><Ico n="check" />Complete sprint…</button> : null}
-    </div>
-    {!r ? <p className="muted">Loading the sprint report…</p> : <>
+    </Toolbar>
+    {!r ? <Skeleton label="Loading the sprint report" /> : <>
       <p className="vel-sum" id="sprep-sum">{`${ended ? 'At its end' : 'So far'}: ${r.done.length} done (${sum(r.done)} SP), ${r.notDone.length} not done (${sum(r.notDone)} SP)`
         + (fresh?.B ? `; ${r.added.length} added after the start, ${r.removed.length} removed.` : '. No version is older than the sprint, so what was added or removed is unknown.')}</p>
       <Part id="done" title="Done" rows={r.done} none="Nothing done yet." />
@@ -64,7 +65,7 @@ function Part({ id, title, rows, none }: { id: string; title: string; rows: Spri
     {rows.length ? <div className="cap-scroll"><table className="cap-t sprep-t" id={'sprep-' + id} aria-labelledby={`sprep-${id}-h`}>
       <thead><tr><th scope="col" className="cap-who">Item</th><th scope="col">SP</th><th scope="col">Note</th></tr></thead>
       <tbody>{rows.map(x => <tr key={x.id} data-id={x.id}><th scope="row" className="cap-who">{x.name}</th><td>{x.sp || '–'}</td><td>{x.note}</td></tr>)}</tbody>
-    </table></div> : <p className="hint">{none}</p>}
+    </table></div> : <Empty>{none}</Empty>}
   </>;
 }
 
