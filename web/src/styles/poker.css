@@ -276,8 +276,51 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-add input{flex:1;min-width:0}
 .rt-fin{display:flex;flex-direction:column;gap:var(--s5)}
 #rt-tk p{overflow-wrap:anywhere}
+/* The retro lobby (#394): a toolbar, then a section per team holding board widgets (.rt-w) in a grid, or rows in the
+   list (.rt-ws.list). A widget's preview (.rt-pv) is a bar per column in the column's tone, as tall as its share of
+   the busiest column's cards; an empty column keeps a sliver so it still shows. Add board (.rt-addb) is a dashed tile. */
+.rt-lobby{display:flex;flex-direction:column;gap:var(--s6);width:100%;max-width:var(--rt-lobby);margin:0 auto;padding:var(--s6)}
+.rt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.rt-q{flex:0 1 16em}
+.rt-q>input{width:100%}
+.rt-tools .rt-arch{display:flex;align-items:center;gap:var(--s2);margin:0;font-weight:var(--w-regular)}
+.rt-tools .seg .ico{margin-right:var(--s1)}
+.rt-secs{display:flex;flex-direction:column;gap:var(--s7)}
+.rt-sec{display:flex;flex-direction:column;gap:var(--s4)}
+.rt-sh{display:flex;align-items:center;gap:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line)}
+.rt-sh .pk-h{color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold)}
+.rt-ws{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--rt-w),1fr));gap:var(--s4);margin:0;padding:0;list-style:none}
+.rt-w{display:flex;flex-direction:column;gap:var(--s2);min-width:0;padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--raised)}
+.rt-w.arch{background:var(--chrome)}
+.rt-wh{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.rt-wn{flex:1;min-width:0;margin:0;overflow:hidden;font-size:var(--t-md);font-weight:var(--w-bold);text-overflow:ellipsis;white-space:nowrap}
+.rt-here{flex:none}
+.rt-wm{margin:0;color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+.rt-pv{display:flex;align-items:flex-end;gap:var(--s1);height:var(--rt-pv-h);margin:var(--s2) 0}
+.rt-pvb{--rt-tone:var(--rt-tone-1);flex:1;min-height:var(--rt-pv-min);border-radius:var(--r-1);background:var(--rt-tone)}
+.rt-pvb[data-tone="2"]{--rt-tone:var(--rt-tone-2)}
+.rt-pvb[data-tone="3"]{--rt-tone:var(--rt-tone-3)}
+.rt-pvb[data-tone="4"]{--rt-tone:var(--rt-tone-4)}
+.rt-pvb[data-tone="5"]{--rt-tone:var(--rt-tone-5)}
+.rt-pvb[data-tone="6"]{--rt-tone:var(--rt-tone-6)}
+.rt-wf{display:flex;align-items:center;gap:var(--s1)}
+.rt-add-w{display:flex}
+.rt-addb{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--pk-tile-h);padding:var(--s4);border:1px dashed var(--hair);border-radius:var(--r-3);background:none;color:var(--mute);font:inherit;font-weight:var(--w-medium);cursor:pointer}
+.rt-addb>.ico{font-size:var(--t-xl)}
+@media(hover:hover){.rt-addb:hover{border-color:var(--accent);color:var(--accent)}}
+.rt-ws.list{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden}
+.rt-ws.list>li+li{border-top:1px solid var(--line)}
+.rt-ws.list .rt-w{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) var(--rt-w) auto;align-items:center;gap:var(--s4);padding:var(--s2) var(--s4);border:0;border-radius:0}
+.rt-ws.list .rt-pv{height:var(--ctl-sm);margin:0}
+.rt-ws.list .rt-addb{flex-direction:row;min-height:var(--ctl);padding:var(--s2) var(--s4);border:0;border-radius:0}
+.rt-ws.list .rt-addb>.ico{font-size:var(--ico-sm)}
 @media (max-width:900px){
  .rt-body{padding:var(--s4)}
+ .rt-lobby{padding:var(--s4)}
+ .rt-ws{grid-template-columns:minmax(0,1fr)}
+ .rt-ws.list .rt-w{grid-template-columns:minmax(0,1fr) auto}
+ .rt-ws.list .rt-wm,.rt-ws.list .rt-pv{grid-column:1/-1}
+ .rt-q{flex:1 1 100%}
  .rt-cols{flex-direction:column;align-items:stretch;overflow-x:visible}
  .rt-col{flex:none;min-width:0;max-width:none}
  .rt-timer{font-size:var(--t-xl)}

@@ -67,6 +67,19 @@ const asPat: Prep = c => { c.init['planner.demo'] = PAT; return Promise.resolve(
 const openPeople = async (p: Page) => { await p.evaluate(() => { location.hash = '#settings/people' }); await p.waitForSelector('#pt-tab-teams') };
 const openTeam = async (p: Page) => { await openPeople(p); await press('#pt-tab-teams')(p); await press('#pt-teams [data-team] .pt-mo')(p); await p.waitForSelector('#pt-mem-list') };
 
+/** The retro lobby (#394): Sam's open 4Ls board with cards, a finished default board and one for anyone signed in. */
+const retros: Prep = async c => {
+  const mk = async (body: unknown, who: string, cards: [string, string][], finish: boolean) => {
+    const { id } = await api<{ id: string }>(c.url, 'retros', 'POST', body, who);
+    c.undo.push(async () => { if (!finish) await api(c.url, `retros/${id}/finish`, 'POST', {}, who); await api(c.url, 'retros/' + id, 'DELETE', {}, who) });
+    for (const [col, text] of cards) await api(c.url, `retros/${id}/cards`, 'POST', { col, text }, who);
+    if (finish) await api(c.url, `retros/${id}/finish`, 'POST', {}, who);
+  };
+  await mk({ name: 'Sprint 11 retro' }, MO, [['well', 'Fast reviews'], ['well', 'Pairing'], ['improve', 'Flaky tests'], ['actions', 'Fix CI']], true);
+  await mk({ name: 'Sprint 12 retro', template: '4ls' }, SAM, [['liked', 'Demo day'], ['liked', 'New board'], ['learned', 'Bun'], ['lacked', 'Specs'], ['longed', 'Quiet time']], false);
+  await mk({ name: 'Release review', team_id: null }, PAT, [], false);
+};
+
 /** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. `team` states
  * run signed in as Mo on the --demo-users servers; `prep` (by default a fresh copy of the sample plan) runs first. */
 interface State { name: string; run?: (p: Page) => Promise<void>; team?: boolean; prep?: Prep }
@@ -139,6 +152,9 @@ const STATES: State[] = [
   // Team states (--demo-users, signed in as Mo): the Calendar's tabs, and a Scrum poker round while voting and revealed.
   ...['team', 'week', 'month', 'year', 'timeoff', 'cap'].map((k): State => ({ name: 'cal-' + k, team: true, run: async p => { await press('#cal-btn')(p); await p.waitForSelector('#calendar'); await press('#cal-tab-' + k)(p); await p.waitForSelector('#cal-p-' + k); await p.waitForTimeout(300) } })),
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  { name: 'retro-lobby', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.waitForTimeout(150) } },
+  // Before #394 the lobby has no list view: the reference page shows its lobby as is.
+  { name: 'retro-lobby-list', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.evaluate(() => document.querySelector<HTMLElement>('[data-rtview="list"]')?.click()); await p.waitForTimeout(150) } },
   { name: 'poker-revealed', team: true, prep: poker(true), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
   // Team membership (#489), as Pat (the team's PM): the team dialog's Members, Add people, and the People tab's bulk bar.
   { name: 'team-members', team: true, prep: asPat, run: async p => { await openTeam(p); await p.waitForTimeout(300) } },

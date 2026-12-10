@@ -1053,7 +1053,10 @@ try {
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
-    Q.$('#rt-boards [data-join]').click(); await live(() => Q.$('#rt-ttl'), 'Sam on the board');
+    {const w = Q.$('#rt-boards .rt-sec .rt-w'); // #394: the board is a widget in Sam's team's section, the first one
+      ok(w?.querySelector('.rt-wn').textContent === 'Sprint 15 retro' && w.querySelectorAll('.rt-pvb').length === 3 && w.querySelector('.rt-here')?.textContent === '1 here' && w.querySelector('[data-clone]') && Q.$('#rt-boards .rt-sec #rt-new'), 'the lobby shows the board as a widget in your team\'s section, with its column preview, who\'s here, Share and Clone');
+      w.querySelector('[data-join]').click()}
+    await live(() => Q.$('#rt-ttl'), 'Sam on the board');
     await live(() => P.$('#rt-here')?.getAttribute('aria-label') === 'Live, 2 here', 'Sam here, on Mo\'s page');
     Q.typeTo(Q.$('[data-add="actions"]'), 'Write a runbook'); Q.$('[data-col="actions"] .rt-add button').click();
     await live(() => Q.$$('[data-col="actions"] .rt-card').length === 1, 'Sam\'s card');
