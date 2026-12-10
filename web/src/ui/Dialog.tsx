@@ -22,9 +22,16 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   live?: boolean;
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
 }) {
-  const ov = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useBack();
+  const ov = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useBack();
+  // A dialog that names neither its title nor its description takes its first heading and its lead paragraph (#481).
+  const name = () => {
+    const b = box.current; if (!b) return;
+    const link = (attr: string, el: Element | null, pre: string) => { if (!el) return; el.id ||= pre + (b.id || Math.random().toString(36).slice(2)); b.setAttribute(attr, el.id) };
+    if (!label && !labelledBy) link('aria-labelledby', b.querySelector('h2, h3'), 'dlg-t-');
+    if (!describedBy) link('aria-describedby', b.querySelector(':scope > p:not(.dlg-nudge), :scope > .panel-hd + p'), 'dlg-d-');
+  };
   // Without its own close handler a dialog gives focus back to what opened it (useBack): Radix does only for its Trigger.
-  const openFocus = (e: Event) => { if (!onCloseAutoFocus) back.onOpenAutoFocus(e); onOpenAutoFocus?.(e) };
+  const openFocus = (e: Event) => { name(); if (!onCloseAutoFocus) back.onOpenAutoFocus(e); onOpenAutoFocus?.(e) };
   const closeFocus = onCloseAutoFocus ?? back.onCloseAutoFocus;
   // The hint goes once the form is back as it was (or the dialog closes).
   if (nudge && (!dirty || !open)) setNudge(0);
@@ -37,7 +44,7 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   return <Dialog.Root open={open} onOpenChange={o => { if (!o) onClose?.() }}>
     <Dialog.Portal>
       <Dialog.Overlay className={top ? 'ov top' : 'ov'} id={ovId} ref={ov}>
-        <Dialog.Content className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
+        <Dialog.Content ref={box} className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           data-nudge={nudge ? nudge % 2 : undefined} data-live={live ? '' : undefined}
           onEscapeKeyDown={dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
           onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
