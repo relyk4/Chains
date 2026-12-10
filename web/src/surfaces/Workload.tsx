@@ -9,7 +9,7 @@ import { calPick } from '../state/ooo';
 import { sprints } from '../state/sprints';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
-import { Meter } from '../ui/parts';
+import { Empty, Meter } from '../ui/parts';
 import { dayRange } from './Ooo';
 
 interface Cell { available_sp: number | null; planned_sp: number | null; assigned_sp: number; tasks: number; done: number }
@@ -41,6 +41,9 @@ export function Workload() {
   if (typeof w === 'string') return <p className="ferr" id="wl-err" role="alert">{w}</p>;
   if (w.team_id === null) return <p className="hint">You are not on a team yet, so there is no workload to show.</p>;
   if (!w.sprints.length) return <p className="hint" id="wl-none">The team has no sprints from today on. Add them on the Capacity tab.</p>;
+  if (!w.plans) return <Empty icon="info" title="No plans to count" id="wl-noplans" framed>
+    {'Workload counts story points in the team\'s plans, and this team has none you can open. To give a plan a team, open the plan, then More › Plan settings › Team.'}
+  </Empty>;
   return <section className="wl" aria-label="Workload">
     <p className="cal-note" id="wl-note"><Ico n="info" /><span>{`Assigned of available story points, from ${pl(w.plans, 'plan')} of the team you can open. `}
       <button type="button" className="lnk inl" id="wl-how" onClick={() => setHow(true)}>How it's counted</button></span></p>

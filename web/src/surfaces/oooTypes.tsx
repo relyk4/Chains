@@ -74,14 +74,16 @@ export function TypeSegs({ days, lo, hi, label, time, lead, at = n => n - lo }: 
   })}</>;
 }
 
-/** The key to the type colours, under a view. */
-export function TypeLegend({ extra }: { extra?: ReactNode }) {
-  return <p className="tt-legend" id="tt-legend">
-    <span><i className="tt-sw pto" aria-hidden="true"></i>PTO</span>
-    <span><i className="tt-sw holiday" aria-hidden="true"></i>Holiday</span>
-    <span><i className="tt-sw ooo" aria-hidden="true"></i>OOO (part day)</span>
-    <span><i className="tt-sw fed" aria-hidden="true"></i>Federal holiday</span>
-    <span><i className="tt-sw worked" aria-hidden="true"></i>Federal holiday worked</span>
+/** The key under a view: the type colours, or `children` in their place (the Year view's tints). */
+export function TypeLegend({ extra, id = 'tt-legend', className, children }: { extra?: ReactNode; id?: string; className?: string; children?: ReactNode }) {
+  return <p className={'tt-legend' + (className ? ' ' + className : '')} id={id}>
+    {children ?? <>
+      <span><i className="tt-sw pto" aria-hidden="true"></i>PTO</span>
+      <span><i className="tt-sw holiday" aria-hidden="true"></i>Holiday</span>
+      <span><i className="tt-sw ooo" aria-hidden="true"></i>OOO (part day)</span>
+      <span><i className="tt-sw fed" aria-hidden="true"></i>Federal holiday</span>
+      <span><i className="tt-sw worked" aria-hidden="true"></i>Federal holiday worked</span>
+    </>}
     {extra}
   </p>;
 }

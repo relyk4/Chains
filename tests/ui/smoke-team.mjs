@@ -765,7 +765,7 @@ try {
     await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
     A.w.fetch = f0}
-  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,OOO days,Available SP,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
+  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,OOO days,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);
     ok(D.$('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || D.$('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
   ok(/^Sprint \d+ · .+ · \d+ working days?$/.test(D.$('#cap-ttl').textContent), 'the sprint shows its working days: ' + D.$('#cap-ttl').textContent);
@@ -800,11 +800,15 @@ try {
     ok($('#ooo-capnote')?.textContent === `This raises your ${inSpr.name} capacity from ${to} to ${from} SP; planned follows: now ${from} SP.` && A.blockOn(ids[MO], free)?.querySelector('.tt-seg.ooo'), 'turning it into part-day OOO raises capacity back: ' + $('#ooo-capnote')?.textContent);
     A.blockOn(ids[MO], free).click(); await settle(); $('#ooo-one [data-type=pto]').click(); await settle(); $('#ooo-save').click(); await saved()}
   await D.refresh();
-  capRow(D, ids[MO]).querySelector('[data-act=keep]').click(); await settle();
+  // A flag's Accept, Edit and Keep anyway sit in the row's one Resolve menu.
+  const resolve = async act => {capRow(D, ids[MO]).querySelector('[data-act=resolve]').click(); await settle(); D.$(`#cap-res-${ids[MO]} [data-act=${act}]`).click(); await settle()};
+  ok(capRow(D, ids[MO]).querySelector('[data-act=resolve]')?.getAttribute('aria-label').startsWith('Resolve ') && !capRow(D, ids[MO]).querySelector('[data-act=keep]'), 'a flagged row has one Resolve button, its actions in a menu');
+  ok(D.$$('#cap-table thead th').map(t => t.textContent).join() === 'Person,Planned SP,Available SP,OOO days,Completed SP' && capRow(D, ids[MO]).querySelector('.cap-dash')?.textContent === '–' && !capRow(D, ids[MO]).querySelector('input[data-k=completed_sp]'), 'Available sits next to Planned, and a running sprint\'s completed SP is a dash until it is entered');
+  await resolve('keep');
   ok(capRow(D, ids[MO]).classList.contains('cap-ack'), 'Keep anyway leaves the number and quiets the flag');
-  capRow(D, ids[MO]).querySelector('[data-act=unkeep]').click(); await settle();
+  await resolve('unkeep');
   const av = (await api(PAT, 'GET', 'capacity?sprint=' + spr.id)).rows.find(r => r.person_id === ids[MO]).available_sp;
-  capRow(D, ids[MO]).querySelector('[data-act=accept]').click(); await settle();
+  await resolve('accept');
   ok(!capRow(D, ids[MO]).dataset.flag && capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === String(av), 'Accept sets planned SP to the available number and clears the flag: ' + av);
   // velocity (#107): a chart of the last ended sprints with a table fallback, the average and the next sprint
   ok(D.$$('#vel-chart g[data-sprint]').length === 8 && D.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
