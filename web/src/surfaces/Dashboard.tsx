@@ -10,16 +10,15 @@ import { fromPins, loadLayout, MAX_WIDGETS, saveLayout, type Kind, type Pin, typ
 import { useStore } from '../state/hooks';
 import { setView, store, toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
-import { IconButton } from '../ui/controls';
 import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Check, Item, Menu, Sep } from '../ui/menus';
+import { Check, Item, Sep } from '../ui/menus';
+import { Empty, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { AddWidget, WidgetSettings } from './DashDialogs';
-import { KIND, Note, Skeleton, SPRINTY, titleOf, WidgetBody } from './DashWidgets';
-import { AppBarStart } from './Main';
-import { SearchBox } from './Search';
+import { KIND, SPRINTY, titleOf, WidgetBody } from './DashWidgets';
+import { ToolPage } from './ToolPage';
 
 interface Board { team_id: number; team: string; can_edit: boolean; max: number; pins: Pin[] }
 
@@ -91,33 +90,30 @@ export function Dashboard() {
   const editing = dlg && 'set' in dlg ? widgets?.find(w => w.id === dlg.set) ?? null : null;
   const addBtn = <button type="button" className="btn pri" id="db-add" disabled={!widgets || full} title={full ? `A dashboard holds ${MAX_WIDGETS} widgets` : undefined} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button>;
 
-  return <main className="main dash" id="dash">
-    <header className="appbar"><AppBarStart /><h2 className="cal-ttl"><Ico n="chart" />Dashboard</h2><span className="grow"></span><SearchBox /></header>
-    <div className="content dash-page">
-      <div className="kn-bar" role="toolbar" aria-label="Dashboard">
+  return <ToolPage id="dash" className="dash" icon="chart" title="Dashboard" bodyClass="dash-page">
+      <Toolbar label="Dashboard">
         {teams.length > 1 ? <label className="kn-f"><span>Team</span><Select id="db-team" aria-label="Team" value={String(tid ?? '')} onChange={v => setTeam(+v)}
           options={teams.map(t => ({ v: String(t.id), l: t.name }))} /></label> : <span className="dash-team">{b?.team}</span>}
         {own ? <span className="hint" id="db-own">Your layout</span> : null}
         <span className="grow"></span>
         {addBtn}
-        <Menu id="db-menu" label="Dashboard options" trigger={<IconButton icon="more" id="db-more" label="Dashboard options" disabled={!widgets} />}>
+        <RowMenu id="db-menu" triggerId="db-more" label="Dashboard options" disabled={!widgets}>
           <Item id="db-reset" disabled={!own} onSelect={reset}><Ico n="reset" />Reset to the team's layout</Item>
           {b?.can_edit ? <Item id="db-share" onSelect={share}><Ico n="users" />Make this the team's default</Item> : null}
-        </Menu>
-      </div>
-      {tid === null ? <p className="pk-none" id="db-noteam"><Ico n="chart" />You are not on a team yet, so there is no dashboard to show.</p>
-        : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton label="Loading the dashboard" /></div></li>)}</ul>
-        : !widgets.length ? <div className="dw-empty" id="db-none"><Note icon="chart">Your dashboard is empty. Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Note>{addBtn}</div>
+        </RowMenu>
+      </Toolbar>
+      {tid === null ? <Empty id="db-noteam" icon="chart">You are not on a team yet, so there is no dashboard to show.</Empty>
+        : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton size="fill" label="Loading the dashboard" /></div></li>)}</ul>
+        : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
         : <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}
           overlay={id => { const w = widgets.find(x => x.id === id); return w ? <div className="drag-card"><Ico n={KIND[w.kind].icon} />{titleOf(w)}</div> : null }}>
           <ul className="dash-grid" id="db-pins">{widgets.map((w, i) => <WidgetCard key={w.id} w={w} at={i} last={widgets.length - 1} move={to => change(l => arrayMove(l, i, to))} team={tid} planName={planName(w.plan)}
             size={x => edit(w.id, x)} settings={() => setDlg({ set: w.id })} remove={() => remove(w)} />)}</ul>
         </SortableList>}
-    </div>
     {dlg && 'add' in dlg ? <AddWidget off={off} onClose={() => setDlg(null)} onAdd={w => { change(l => [...l, w]); setDlg(null) }} /> : null}
     {editing ? <WidgetSettings key={editing.id} w={editing} onClose={() => setDlg(null)} onSave={w => { edit(w.id, w); setDlg(null) }} /> : null}
-  </main>;
+  </ToolPage>;
 }
 
 const SIZES: readonly [Width, string][] = [[1, 'Narrow: one column'], [2, 'Wide: two columns'], [3, 'Full width']];
@@ -134,7 +130,7 @@ function WidgetCard({ w, at, last, move, team, planName, size, settings, remove 
         {w.plan && planName ? <span className="hint dw-plan">{planName}</span> : null}
         <span className="grow"></span>
         <DragHandle {...handle} />
-        <Menu id={`dw-${w.id}-menu`} label={`${title} options`} trigger={<IconButton icon="more" className="sm quiet dw-more" label={`${title} options`} />}>
+        <RowMenu id={`dw-${w.id}-menu`} className="dw-more" label={`${title} options`}>
           <p className="fh">Size</p>
           {SIZES.map(([n, l]) => <Check key={n} id={`dw-${w.id}-w${n}`} checked={w.w === n} onSelect={() => size({ w: n })}>{l}</Check>)}
           <Check id={`dw-${w.id}-tall`} checked={w.tall} onSelect={() => size({ tall: !w.tall })}>Tall</Check>
@@ -143,7 +139,7 @@ function WidgetCard({ w, at, last, move, team, planName, size, settings, remove 
           <Item data-act="later" disabled={at === last} onSelect={() => move(at + 1)}><Ico n="arrow-down" />Move later</Item>
           <Item data-act="settings" onSelect={settings}><Ico n="pencil" />Settings…</Item>
           <Item data-act="remove" onSelect={remove}><Ico n="x" />Remove</Item>
-        </Menu>
+        </RowMenu>
       </header>
       <div className="dw-body"><WidgetBody w={w} team={team} planName={planName} fix={settings} /></div>
     </section>

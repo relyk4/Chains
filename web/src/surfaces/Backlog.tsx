@@ -16,11 +16,11 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames, type CalNames } from '../state/planCal';
 import { mutate, setView, store, toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
-import { IconButton } from '../ui/controls';
 import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
 import { Checkbox } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Item as MItem, Menu, Sep } from '../ui/menus';
+import { Item as MItem, Sep } from '../ui/menus';
+import { Empty, RowMenu, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { mselToggle } from './Bulk';
 import { goCalendar } from './commands';
@@ -60,35 +60,33 @@ function Body() {
   const sp = secs.reduce((n, s) => n + s.sp, 0);
   const move = (id: string, c: string, at: number) => { const rest = groups[c]!.filter(x => x !== id); bkMove(id, c.slice(SEC.length), rest[at] ?? null) };
   return <>
-    <div className="bk-bar">
+    <Toolbar label="Backlog">
       {edit ? <QuickAdd C={C} /> : null}
       <span className="muted bk-n">{`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${sp} SP`}</span>
       <BarMenu secs={secs} />
-    </div>
+    </Toolbar>
     {tasks.length || secs.length > 1
       ? <SortableGroups groups={groups} onMove={move} name={id => { const t = C.map[id]; return t ? label(C, t) : '' }}
         groupName={c => secName(c.slice(SEC.length), cal)}
         overlay={id => { const t = C.map[id]; return t ? <div className="drag-card"><Ico n="grip" />{label(C, t)}</div> : null }}>
         {secs.map(s => <Section key={s.sprint} s={s} secs={secs} C={C} cal={cal} edit={edit} open={!closed.has(s.sprint)} owners={owners} />)}
       </SortableGroups>
-      : <div className="bk-none">
-        <Ico n="rank" />
-        <p>{C.fs ? 'No unfinished tasks match the filter.' : 'Every task is done, or there are none yet.'}</p>
-        <p className="muted">{edit ? 'Add a task above. The backlog lists the tasks not done yet, ranked, by sprint.' : 'The backlog lists the tasks not done yet, ranked, by sprint.'}</p>
-      </div>}
+      : <Empty icon="rank" framed title={C.fs ? 'No unfinished tasks match the filter' : 'Every task is done, or there are none yet'}>
+        {edit ? 'Add a task above. The backlog lists the tasks not done yet, ranked, by sprint.' : 'The backlog lists the tasks not done yet, ranked, by sprint.'}
+      </Empty>}
   </>;
 }
 
 /** The backlog's secondary actions, out of the way of the list. */
 function BarMenu({ secs }: { secs: BkSection[] }) {
   const cal = moduleOn(people.use(), 'calendar'), any = useStore(s => s.v.msel.length > 0);
-  return <Menu id="bk-more" label="Backlog actions" trigger={<IconButton icon="more" id="bk-more-btn" label="Backlog actions" tip="More" />}>
+  return <RowMenu id="bk-more" triggerId="bk-more-btn" label="Backlog actions" tip="More">
     <MItem onSelect={() => shut.set(new Set())}><Ico n="unfold" />Expand all sections</MItem>
     <MItem onSelect={() => shut.set(new Set(secs.map(s => s.sprint)))}><Ico n="fold" />Collapse all sections</MItem>
     {cal ? <><Sep /><MItem onSelect={goCalendar} tip="Sprints, their dates and the team's capacity live in the Calendar"><Ico n="calendar" />Plan sprints in the Calendar</MItem></> : null}
     <Sep />
     <MItem onSelect={() => setView({ msel: [] })} disabled={!any}><Ico n="x" />Clear the selection</MItem>
-  </Menu>;
+  </RowMenu>;
 }
 
 /** A new task, ranked first, in the feature of the selected item or else the plan's last; Unplanned. */
@@ -132,7 +130,7 @@ function Section({ s, secs, C, cal, edit, open, owners }: SecP) {
       {open
         ? <ol className="bk-list" aria-label={name}>
           {ids.map(id => { const t = C.map[id]; return t ? <Row key={id} t={t} C={C} cal={cal} secs={secs} edit={edit} owners={owners} /> : null })}
-          {ids.length ? null : <li className="bk-empty">{edit ? (s.sprint === UNPLANNED ? 'Nothing unplanned. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</li>}
+          {ids.length ? null : <li><Empty className="bk-empty">{edit ? (s.sprint === UNPLANNED ? 'Nothing unplanned. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</Empty></li>}
         </ol>
         : null}
     </section>}
@@ -164,20 +162,20 @@ function Row({ t, C, cal, secs, edit, owners }: RowP) {
       <PointsPick t={t} label={l} edit={edit} />
       <OwnerPick t={t} label={l} edit={edit} owners={owners} />
     </span>
-    {edit ? <RowMenu t={t} l={l} secs={secs} cal={cal} /> : null}
+    {edit ? <MoveMenu t={t} l={l} secs={secs} cal={cal} /> : null}
   </li>;
 }
 
 /** The row's moves for a single click or tap (WCAG 2.5.7): up, down, or to the end of another sprint. */
-function RowMenu({ t, l, secs, cal }: { t: Item; l: string; secs: BkSection[]; cal: CalNames | null }) {
+function MoveMenu({ t, l, secs, cal }: { t: Item; l: string; secs: BkSection[]; cal: CalNames | null }) {
   const si = secs.findIndex(s => s.tasks.some(x => x.id === t.id)), s = secs[si], i = s ? s.tasks.findIndex(x => x.id === t.id) : -1;
-  return <Menu id={'bk-mv-' + t.id} label={`Move ${l}`} trigger={<IconButton icon="more" className="bk-mv" label={`Move ${l}`} tip="Move" />}>
+  return <RowMenu id={'bk-mv-' + t.id} className="bk-mv" label={`Move ${l}`} tip="Move">
     <MItem data-mv="up" disabled={si <= 0 && i <= 0} onSelect={() => step(secs, t.id, -1)}><Ico n="chev-up" />Move up</MItem>
     <MItem data-mv="down" disabled={!s || (si === secs.length - 1 && i === s.tasks.length - 1)} onSelect={() => step(secs, t.id, 1)}><Ico n="chev-down" />Move down</MItem>
     <Sep />
     <p className="fh">Move to sprint</p>
     {secs.filter(x => x !== s).map(x => <MItem key={x.sprint} data-mv-to={x.sprint} onSelect={() => bkMove(t.id, x.sprint, null)}><Ico n="rank" />{secName(x.sprint, cal)}</MItem>)}
-  </Menu>;
+  </RowMenu>;
 }
 
 /** Shift+Up or Down: one place up or down the list; past a section's first or last row, into the section before or after. */

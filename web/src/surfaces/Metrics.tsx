@@ -15,6 +15,7 @@ import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
+import { Skeleton } from '../ui/parts';
 
 const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';
@@ -83,7 +84,7 @@ export function PinnedFlow({ of, items, weeks = 4 }: { of: PlanRef; items: Item[
     const days = dayRange(start, end);
     return { days, cfd: cumulativeFlow(items, log.rows, days, localStart, () => true, log.base) };
   }, [log, items, start, end]);
-  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <div className="dw-skel" role="status" aria-label="Loading the plan's history" />;
+  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <Skeleton size="fill" label="Loading the plan's history" />;
 }
 
 /** The page's own day of an epoch second. */

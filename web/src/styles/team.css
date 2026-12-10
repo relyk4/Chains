@@ -49,17 +49,11 @@
 .dw:hover .dw-hd>.drag-handle,.dw:focus-within .dw-hd>.drag-handle,.dw:hover .dw-more,.dw:focus-within .dw-more,.dw-more[aria-expanded="true"]{opacity:1}
 @media(hover:none){.dw-hd>.drag-handle,.dw-more{opacity:1}}
 .dw-body{display:flex;flex-direction:column;flex:1;min-width:0}
+.dw-body>.empty-state{flex:1}
 /* Velocity brings its own heading; the widget's header already names it. */
 .dw-body>.vel{margin-top:0}
 .dw-body>.vel>.vel-hd>.vel-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dw-body .vel-hd,.dw-body .vel-sum,.dw-body .vel-fig{max-width:none}
-.dw-skel{flex:1;min-height:var(--dash-skel);border-radius:var(--r-2);background:var(--hover);animation:dw-pulse calc(var(--dur)*8) ease-in-out infinite alternate}
-@keyframes dw-pulse{to{opacity:.45}}
-.dw-note{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:var(--s3);padding:var(--s5) var(--s3);color:var(--mute);text-align:center}
-.dw-note>p{max-width:40ch;margin:0}
-.dw-note.err>.ico{color:var(--late)}
-.dw-note.err>p{color:var(--ink)}
-.dw-empty{display:flex;flex-direction:column;align-items:center;gap:var(--s3);padding:var(--s6) 0;border:1px dashed var(--line);border-radius:var(--r-3)}
 .dash-pb{width:100%;max-width:none;height:var(--s5)}
 .dw-dlg{width:min(560px,100%)}
 .dw-form{display:flex;flex-direction:column;gap:var(--s4)}
