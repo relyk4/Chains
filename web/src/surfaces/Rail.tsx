@@ -32,7 +32,7 @@ import { DashboardButton } from './Dashboard';
 import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
-import { InboxEntryButton } from './Inbox';
+import { InboxBell } from './Inbox';
 
 /** The Calendar button, behind a sign-in only (#103) and while its module is on (#181). */
 function CalendarEntry() {
@@ -186,7 +186,7 @@ function DemoSwitch() {
 
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
   return <aside className="rail" id="rail" aria-label="Plans, releases and settings">
-    <div className="brand"><Logo /><h1>Relyk Chains</h1></div>
+    <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={async () => { if (!leaveSettings()) return; await newPlan(blank(), 'Untitled plan'); const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
@@ -202,7 +202,6 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <div className="rail-ft" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pf-btn, #pk-btn, #rt-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
       <DemoSwitch />
       <PortfolioButton />
-      <InboxEntryButton />
       <CalendarEntry />
       <ObjectivesButton />
       <PokerEntry />
