@@ -1,27 +1,16 @@
-// A person's dashboard layout (#486, decision 167): which widgets, in what order, how wide and with what settings.
-// Kept in this browser per person and team (prefs K.dash), never in a plan; the team's pins (server/dashboard.ts) are
-// the default it starts from and goes back to on Reset.
-import { K, LS } from './prefs';
+// A person's dashboard layout (#486, #517, decision 171): kept on the server per person and team
+// (GET / PUT /api/dashboard/layout), with this browser's copy (prefs K.dash) as an instant first paint. The team's pins
+// (server/dashboard.ts) are the default it starts from and goes back to on Reset.
+import { ID, layoutOf, WIDE, type Kind, type Widget } from '../../../shared/dashboard';
 import { nid } from '../model/core';
+import { api } from './api';
+import { K, LS } from './prefs';
+import { toast } from './store';
 
-export type Kind = 'velocity' | 'burndown' | 'flow' | 'progress';
-export const KINDS: readonly Kind[] = ['progress', 'burndown', 'flow', 'velocity'];
-export type Width = 1 | 2 | 3;
-export type Unit = 'sp' | 'count';
-export const WEEKS = [2, 4, 8, 12] as const;
-/** As many widgets as the team's dashboard holds pins. */
-export const MAX_WIDGETS = 12;
+export { KINDS, MAX_WIDGETS, WEEKS, type Kind, type Unit, type Widget, type Width } from '../../../shared/dashboard';
 
-export interface Widget {
-  id: string; kind: Kind; plan: string | null; w: Width; tall: boolean;
-  /** Settings: a title of one's own (else the kind's name), the flow's weeks, the burndown's unit. */
-  title?: string; weeks?: number; unit?: Unit;
-}
 /** A team pin, as the server sends it. */
 export interface Pin { id: string; kind: Kind; plan: string | null; plan_name: string | null }
-
-const ID = /^[\w-]{1,64}$/;
-const WIDE: Record<Kind, Width> = { velocity: 2, burndown: 2, flow: 2, progress: 1 };
 
 export const newWidget = (kind: Kind, plan: string | null, id = 'w' + Date.now().toString(36) + nid()): Widget =>
   ({ id, kind, plan: kind === 'velocity' ? null : plan, w: WIDE[kind], tall: false });
@@ -29,33 +18,57 @@ export const newWidget = (kind: Kind, plan: string | null, id = 'w' + Date.now()
 /** The layout the team's pins give: each pin a widget at its kind's usual width. */
 export const fromPins = (pins: readonly Pin[]): Widget[] => pins.map(p => newWidget(p.kind, p.plan, ID.test(p.id) ? p.id : undefined));
 
-/** One stored widget, checked: anything this version doesn't know is dropped. */
-function widgetOf(x: unknown): Widget | null {
-  if (!x || typeof x !== 'object') return null;
-  const o = x as Record<string, unknown>;
-  if (typeof o.id !== 'string' || !ID.test(o.id) || !KINDS.includes(o.kind as Kind)) return null;
-  const kind = o.kind as Kind, plan = kind === 'velocity' ? null : typeof o.plan === 'string' && ID.test(o.plan) ? o.plan : null;
-  if (kind !== 'velocity' && !plan) return null;
-  const w: Widget = { id: o.id, kind, plan, w: o.w === 1 || o.w === 2 || o.w === 3 ? o.w : WIDE[kind], tall: o.tall === true };
-  if (typeof o.title === 'string' && o.title.trim()) w.title = o.title.trim().slice(0, 80);
-  if (kind === 'flow' && WEEKS.includes(o.weeks as 4)) w.weeks = o.weeks as number;
-  if (kind === 'burndown' && (o.unit === 'sp' || o.unit === 'count')) w.unit = o.unit;
-  return w;
-}
-
-/** The saved layout, or null when this person hasn't changed the team's. */
-export function loadLayout(person: number, team: number): Widget[] | null {
+/** This browser's copy: the widgets (null: the team's), and whether the server has them. A copy from before #517
+ * has no `synced`, so it is uploaded once when the server has no layout yet. */
+export function cachedLayout(person: number, team: number): { w: Widget[] | null; synced: boolean } {
   const raw = LS.get(K.dash(person, team));
-  if (!raw) return null;
+  if (!raw) return { w: null, synced: true };
   try {
-    const v = JSON.parse(raw) as { widgets?: unknown };
-    if (!Array.isArray(v.widgets)) return null;
-    const out = v.widgets.map(widgetOf).filter((w): w is Widget => w !== null), ids = new Set(out.map(w => w.id));
-    return ids.size === out.length ? out.slice(0, MAX_WIDGETS) : null;
-  } catch { return null }
+    const v = JSON.parse(raw) as { widgets?: unknown; synced?: unknown };
+    return { w: layoutOf(v.widgets), synced: v.synced === true };
+  } catch { return { w: null, synced: true } }
 }
 
-export function saveLayout(person: number, team: number, widgets: readonly Widget[] | null) {
-  if (widgets) LS.set(K.dash(person, team), JSON.stringify({ widgets }));
+function cache(person: number, team: number, w: readonly Widget[] | null, synced: boolean) {
+  if (w) LS.set(K.dash(person, team), JSON.stringify({ widgets: w, synced }));
   else LS.del(K.dash(person, team));
+}
+
+/** The server's layout for this person and team: null while they use the team's. */
+export const fetchLayout = (team: number) => api<{ widgets: Widget[] | null }>('GET', '/api/dashboard/layout?team=' + team).then(r => layoutOf(r.widgets));
+
+interface Pending { person: number; team: number; w: Widget[] | null; t: ReturnType<typeof setTimeout> }
+const pending = new Map<string, Pending>();
+const DEBOUNCE = 800;
+
+function send(key: string) {
+  const p = pending.get(key);
+  if (!p) return;
+  clearTimeout(p.t);
+  pending.delete(key);
+  api('PUT', '/api/dashboard/layout?team=' + p.team, { widgets: p.w }).then(() => {
+    // A newer change waits its turn; this one only marks the copy synced when it is still the copy.
+    if (!pending.has(key)) cache(p.person, p.team, p.w, true);
+  }, (e: Error) => toast('Couldn\'t save your dashboard layout: ' + e.message));
+}
+
+/** Keeps a change: this browser's copy now, the server's after a pause (one PUT for a burst of changes). */
+export function saveLayout(person: number, team: number, w: Widget[] | null) {
+  const key = `${person}.${team}`, was = pending.get(key);
+  if (was) clearTimeout(was.t);
+  cache(person, team, w, false);
+  pending.set(key, { person, team, w, t: setTimeout(() => send(key), DEBOUNCE) });
+}
+
+/** Sends every change still waiting, as the page leaves the dashboard. */
+export function flushLayouts() { for (const k of [...pending.keys()]) send(k) }
+
+/** Settles this browser's copy against the server's: the server's wins; an unsynced copy is uploaded only while the
+ * server has none (a layout from before #517, or a change the page left before sending). Returns what to show. */
+export function reconcile(person: number, team: number, server: Widget[] | null): Widget[] | null {
+  if (pending.has(`${person}.${team}`)) return cachedLayout(person, team).w;
+  const mine = cachedLayout(person, team);
+  if (server === null && mine.w && !mine.synced) { saveLayout(person, team, mine.w); return mine.w }
+  cache(person, team, server, true);
+  return server;
 }

@@ -44,5 +44,25 @@ describe("DashboardTest", () => {
       await as(PAT, "PUT", "/api/dashboard", { pins: [mine[1]] });
       expect((await as(ADA, "GET", `/api/dashboard?team=${team}`)).pins.map((p: Json) => p.kind)).toEqual(["burndown"]);
     },
+
+    async test_4_each_person_keeps_their_own_layout() {
+      const url = `/api/dashboard/layout?team=${team}`, w = { id: "w1", kind: "flow", plan: open, w: 3, tall: true, weeks: 8, title: " Flow " };
+      expect(await as(SAM, "GET", url)).toEqual({ team_id: team, widgets: null });
+      // checked as the page checks it: unknown fields and widgets dropped, the title trimmed
+      const got = await as(SAM, "PUT", url, { widgets: [w, { id: "w2", kind: "pie" }, { id: "w3", kind: "velocity", plan: open, unit: "sp" }] });
+      expect(got).toEqual({ team_id: team, widgets: [{ id: "w1", kind: "flow", plan: open, w: 3, tall: true, weeks: 8, title: "Flow" }, { id: "w3", kind: "velocity", plan: null, w: 2, tall: false }] });
+      expect(await as(SAM, "GET", url)).toEqual(got);
+      // only their own: Mo, on the same team, still has none
+      expect(await as(MO, "GET", url)).toEqual({ team_id: team, widgets: null });
+      const bad: [number, Json] = [400, { error: "widgets must be null or a list of at most 12 widgets with different ids" }];
+      expect(await call(SAM, "PUT", url, { widgets: "x" })).toEqual(bad);
+      expect(await call(SAM, "PUT", url, { widgets: [w, w] })).toEqual(bad);
+      expect(await call(SAM, "PUT", url, { widgets: Array.from({ length: 13 }, (_, i) => ({ ...w, id: "w" + i })) })).toEqual(bad);
+      expect(await call(NIA, "GET", url)).toEqual([404, { error: "Team not found" }]);
+      expect(await call(SAM, "PUT", url, { widgets: [{ ...w, title: "x".repeat(17000) }] })).toEqual([413, { error: "That layout is too large" }]);
+      expect(await as(SAM, "PUT", url, { widgets: null })).toEqual({ team_id: team, widgets: null });
+      expect(await as(SAM, "GET", url)).toEqual({ team_id: team, widgets: null });
+      expect(await call(SAM, "GET", "/api/dashboard/other")).toEqual([404, { error: "Unknown endpoint" }]);
+    },
   }, test);
 });

@@ -36,8 +36,8 @@ export const K = {
    * they show (JSON {hol, pto, holiday, ooo}); the Week view's days ("7" or "5") and hours shown (JSON {from, to}). */
   oooView: (p: number) => 'planner.oooview.' + p, oooHide: (p: number) => 'planner.ooohide.' + p, oooShow: (p: number) => 'planner.oooshow.' + p,
   weekMode: (p: number) => 'planner.weekmode.' + p, weekHours: (p: number) => 'planner.weekhours.' + p,
-  /** Per signed-in person and team (#486): their dashboard layout, JSON {widgets: [{id, kind, plan, w, tall, …}]};
-   * absent: the team's default pins. */
+  /** Per signed-in person and team (#486): this browser's copy of their dashboard layout (the server keeps it, #517),
+   * JSON {widgets: [{id, kind, plan, w, tall, …}], synced}; absent: the team's default pins. */
   dash: (p: number, team: number) => `planner.dashboard.${p}.${team}`,
 } as const;
 

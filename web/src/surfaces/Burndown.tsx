@@ -43,7 +43,7 @@ export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit
 /** The Capacity tab's burndown of the picked sprint. */
 export function SprintBurn({ sprint, today }: { sprint: SprintSpan; today: string }) {
   const [mode, setMode] = useState<BurnMode>('down'), [unit, setUnit] = useState<BurnUnit>('sp');
-  const b = useBurn(sprint, today, unit), open = useStore(s => !!s.cur);
+  const b = useBurn(sprint, today, unit), open = useStore(s => !!s.cur), title = usePlan().S.title;
   if (!open) return null;
   return <section className="vel burn" aria-labelledby="burn-h">
     <SectionHead className="vel-hd" title={mode === 'down' ? 'Burndown' : 'Burnup'} headingId="burn-h">
@@ -52,15 +52,15 @@ export function SprintBurn({ sprint, today }: { sprint: SprintSpan; today: strin
     </SectionHead>
     {b === null ? <Empty id="burn-none" icon="clock">The burndown starts on the sprint's first day.</Empty>
       : b === undefined ? <Skeleton label="Loading the plan's history" />
-      : <BurnView b={b} mode={mode} />}
+      : <BurnView b={b} mode={mode} plan={title} />}
   </section>;
 }
 
 /** The chart, its summary and the scope added, for a computed burndown; the Status report shows a frozen one. */
-export function BurnView({ b, mode }: { b: Burn; mode: BurnMode }) {
+export function BurnView({ b, mode, plan }: { b: Burn; mode: BurnMode; plan: string }) {
   // The Capacity tab and a Status report can both show one: ids per instance.
   const id = useId(), last = b.points[b.points.length - 1], u = UNIT_NAME[b.unit];
-  if (!last || !b.points[0]!.scope && !last.scope) return <Empty className="burn-empty">{`No tasks in this plan are in ${b.sprint}. Set a task's sprint to see it here.`}</Empty>;
+  if (!last || !b.points[0]!.scope && !last.scope) return <Empty className="burn-empty" icon="clock">{`No tasks in ${plan} are in ${b.sprint}. Set a task's sprint to see it here.`}</Empty>;
   const added = round1(b.added.reduce((n, a) => n + (b.unit === 'sp' ? a.sp : 1), 0));
   return <>
     <p className="vel-sum burn-sum" id={id + 'sum'}>{`${round1(last.remaining)} of ${round1(last.scope)} ${u} left in ${b.sprint}, ${round1(last.done)} done`}

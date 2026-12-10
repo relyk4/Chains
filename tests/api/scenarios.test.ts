@@ -77,5 +77,18 @@ describe("ScenarioTest", () => {
       expect((await as(MO, "GET", `/api/plans/${live}/versions`))[0].note).toBe('Applied scenario "Hire two more"');
       expect((await call(MO, "GET", `/api/plans/${sid}`))[0]).toBe(404);
     },
+
+    async test_5_a_sample_plans_history_is_by_sample_data_and_its_scenarios_get_none() {
+      const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+      const data = { ...plan("Goal"), sample: true };
+      Object.assign(data.items.find((i: Json) => i.type === "task"), { status: "done", startedOn: day(-9), doneOn: day(-3) });
+      const id = (await as(MO, "POST", "/api/plans", { name: "Sample", data })).id;
+      const rows = (await as(MO, "GET", `/api/plans/${id}/changes`)) as Json[];
+      expect(rows.filter(r => r.field === "Status").map(r => [r.user, r.new])).toEqual([["Sample data", "Done"], ["Sample data", "In progress"]]);
+      expect(rows.find(r => r.field === "Plan created").user).toBe("Mo Member");
+      expect((await as(MO, "GET", `/api/plans/${id}/versions`)).map((v: Json) => v.user)).toEqual(["Sample data"]);
+      const sc = await as(MO, "POST", `/api/plans/${id}/scenarios`, { name: "Try" });
+      expect([sc.data.sample, ((await as(MO, "GET", `/api/plans/${sc.id}/changes`)) as Json[]).map(r => r.field)]).toEqual([undefined, ["Plan created"]]);
+    },
   }, test);
 });
