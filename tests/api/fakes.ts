@@ -404,6 +404,13 @@ export class FakeGit {
     }
     const n = Number(rest[0]);
     if (rest.length === 2 && rest[1] === "links" && method === "GET") return [200, this.glLinks.get(n) ?? []];
+    // Merge requests (#542): one in both lists, and one on another host the server must drop.
+    if (rest.length === 2 && method === "GET" && (rest[1] === "related_merge_requests" || rest[1] === "closed_by")) {
+      const mr = (iid: number, state: string, host = this.url) => ({ iid, title: `MR ${iid}`, state, references: { full: `acme/shop!${iid}` },
+        web_url: `${host}/acme/shop/-/merge_requests/${iid}`, merged_at: state === "merged" ? "2027-03-04T10:00:00Z" : null });
+      if (n !== 7) return [200, []];
+      return [200, rest[1] === "closed_by" ? [mr(12, "merged")] : [mr(11, "opened"), mr(12, "merged"), mr(13, "opened", "https://evil.example")]];
+    }
     if (rest.length === 2 && rest[1] === "links" && method === "POST") {
       if (!this.glLinks.has(n)) this.glLinks.set(n, []);
       this.glLinks.get(n)!.push({ iid: Number(body.target_issue_iid), link_type: body.link_type,
