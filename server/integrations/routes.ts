@@ -20,6 +20,8 @@ import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
 import { fieldMapOf } from "./fieldmap";
 import { calAdminPublic, putCalAdmin, routeCalendar } from "./calendar";
 import { hookPublic, putHook, testHook } from "./webhook";
+import { GitLab } from "./gitlab";
+import { gitlabMrs } from "./gitlabmrs";
 
 const unexpected = (kind: string, e: unknown) =>
   process.stderr.write(`integration ${kind}: unexpected reply (${(e as Error)?.constructor?.name ?? "Error"})\n`);
@@ -138,7 +140,8 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   const scope: string = isDict(link) && typeof get(link, "scope") === "string" ? (link.scope as string) : "";
   if (typeof kind !== "string" || !INT_KINDS.has(kind)) return err(400, "This plan isn't linked to an integration. Link it in Plan settings.");
   const prov = INT_KINDS.get(kind)!;
-  if (p[2] === "sync" && method === "GET") return [tx(con => intState(con, kind, scope)), 200];
+  if (p[2] === "sync" && p[3] === "mrs" && method === "GET") return kind === "gitlab" ? mrs(scope, q.get("key") ?? "") : err(404, "Unknown endpoint");
+  if (p[2] === "sync" && p.length === 3 && method === "GET") return [tx(con => intState(con, kind, scope)), 200];
   if (p[2] === "sync" && method === "POST") {
     if (!strip(scope)) return err(400, "Enter which issues to follow in Plan settings > Live sync.");
     // Archived plans don't count toward the scopes pulled (intLinks), so say why instead of "too many scopes".
@@ -165,6 +168,24 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   }
   if (p[2] === "push" && method === "POST") return push(prov, kind, pid, scope, r, b, user);
   return err(404, "Unknown endpoint");
+}
+
+/** A linked issue's merge requests (#542): only for a key this plan's own last pull returned, in an allowed project. */
+async function mrs(scope: string, key: string): Promise<Reply> {
+  const row = tx(con => intRow(con, "gitlab"));
+  if (!row || !row.enabled) return err(409, "GitLab is turned off in Settings > Modules & Integrations");
+  const cached = tx(con => intState(con, "gitlab", scope)).records as Dict[] | null;
+  const low = strip(key).toLowerCase();
+  const rec = (cached ?? []).find(x => str(get(x, "key", "")).toLowerCase() === low);
+  const cfg = intCfg(row);
+  if (!rec || !GitLab.key_ok(cfg, rec.key as string)) return err(404, "Not an issue this plan's last sync returned");
+  cfg._deadline = now() + 30;
+  try {
+    return [{ mrs: await gitlabMrs(cfg, rec.key as string) }, 200];
+  } catch (e) {
+    if (!(e instanceof IntError)) throw e;
+    return err(502, e.message);
+  }
 }
 
 const WAS: Record<string, string> = { status: "status", assignee: "assignee", due: "due" };

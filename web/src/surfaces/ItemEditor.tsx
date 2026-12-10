@@ -34,6 +34,7 @@ import { LabelsField } from './Labels';
 import { statuses, stOf } from '../model/statuses';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
+import { ItemMrs } from './ItemMrs';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
@@ -351,6 +352,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      <ItemMrs itemKey={String(it.key || '')} />
       <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
