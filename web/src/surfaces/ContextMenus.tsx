@@ -50,7 +50,7 @@ function resolve(t: Element): Tgt | null {
   if ((x = d('#grid .lk[data-lk]'))) return { k: 'line', id: x.lk!, from: x.from! };
   if ((x = d('#grid .lnh[data-li]'))) { const l = lineLink(+x.li!); return l ? { k: 'line', ...l } : null }
   if ((x = d('#grid .ch[data-step]'))) return { k: 'step', s: +x.step! };
-  if ((x = d('#grid [data-id],#ganttv [data-id],#kanv [data-id],#gridv [data-open],#gridv td[data-id]'))) {
+  if ((x = d('#grid [data-id],#ganttv [data-id],#kanv [data-id],#smv .sm-card[data-id],#gridv [data-open],#gridv td[data-id]'))) {
     const id = x.id ?? x.open!; if (!C.map[id]) return null;
     return v.msel.length > 1 && v.msel.includes(id) && !ro ? { k: 'multi' } : { k: 'item', id };
   }
