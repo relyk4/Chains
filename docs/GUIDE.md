@@ -728,16 +728,24 @@ Settings) collects the team's ideas.
 
 ## Dashboard
 
-Behind a sign-in, *Dashboard* (in the sidebar) is a page of charts your team
-pins: the team's velocity, and for any plan you can view its sprint burndown,
-cumulative flow over the last 4 weeks, or progress (tasks by status, with how
-many are blocked or late). The charts are the same ones Capacity, Metrics and
-the plan summary draw, worked out fresh each time you open the page.
+Behind a sign-in, *Dashboard* (in the sidebar) is a grid of widgets for your
+team: the team's velocity, and for any plan you can view its sprint burndown,
+cumulative flow, or progress (tasks by status, with how many are blocked or
+late). The charts are the same ones Capacity, Metrics and the plan summary
+draw, worked out fresh each time you open the page.
 
-- The team's PM or an admin uses **Pin a chart**, picks the chart and its
-  plan, and can move a chart earlier or unpin it. Everyone on the team sees
-  the dashboard; someone on several teams picks one.
+- **Add widget** opens a gallery of the widget types; pick one and its plan.
+- **Move** a widget by dragging its grip (top right of the card, beside its
+  ⋯, shown when you point at or tab into it). With the keyboard, focus the
+  grip, press Space, move with the arrow keys and press Space again; Escape
+  cancels.
+- Each widget's **⋯ menu** sets its size (narrow, wide or full width, and
+  tall), opens its **Settings** (title, plan, the flow's time window, the
+  burndown's story points or task count), moves it earlier or later
+  without dragging, and **removes** it (with Undo).
+- Your layout is yours, kept in this browser for each team. It starts from
+  the team's default; the page's ⋯ menu has **Reset to the team's layout**,
+  and the team's PM or an admin can **Make this the team's default**.
 - Velocity and the burndown need the Calendar's sprints; the burndown shows
   the team's sprint running today.
-- A chart of a plan you can't view isn't shown to you, and stays when you
-  change the dashboard.
+- A widget of a plan you can't view says so, and offers to pick another plan.
