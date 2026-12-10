@@ -29,6 +29,7 @@ import { setStatus } from './ItemEditor';
 import { addLine, lineLink } from './mapDrag';
 import { openItem } from './QuickEdit';
 import { moveCard } from './Board';
+import { current as storyNow, move as storyMove } from './Story';
 
 type Tgt = { k: 'item'; id: string } | { k: 'multi' } | { k: 'line'; id: string; from: string } | { k: 'step'; s: number }
   | { k: 'plan'; id: string } | { k: 'rel'; id: string } | { k: 'map' } | { k: 'ooo'; id: number };
@@ -49,7 +50,7 @@ function resolve(t: Element): Tgt | null {
   if ((x = d('#grid .lk[data-lk]'))) return { k: 'line', id: x.lk!, from: x.from! };
   if ((x = d('#grid .lnh[data-li]'))) { const l = lineLink(+x.li!); return l ? { k: 'line', ...l } : null }
   if ((x = d('#grid .ch[data-step]'))) return { k: 'step', s: +x.step! };
-  if ((x = d('#grid [data-id],#ganttv [data-id],#kanv [data-id],#gridv [data-open],#gridv td[data-id]'))) {
+  if ((x = d('#grid [data-id],#ganttv [data-id],#kanv [data-id],#smv .sm-card[data-id],#gridv [data-open],#gridv td[data-id]'))) {
     const id = x.id ?? x.open!; if (!C.map[id]) return null;
     return v.msel.length > 1 && v.msel.includes(id) && !ro ? { k: 'multi' } : { k: 'item', id };
   }
@@ -185,6 +186,7 @@ function ItemMenu({ id }: { id: string }) {
     {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit<kbd className="vkb">Enter</kbd></I> : null}
     <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
     {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{L.filter(s => s.id !== cur).map(s => <I key={s.id} data-mv={s.id} onSelect={() => moveCard(id, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
+      : view === 'story' && n.type === 'task' ? <StoryMove id={id} />
       : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + (L.find(s => s.id === v)?.cat ?? v)} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
     <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency<kbd className="vkb">{KEY.link}</kbd></I>
@@ -329,4 +331,15 @@ function OooMenu({ id }: { id: number }) {
     {one ? <>{halves.map(([h, l]) => <I key={h} data-half={h} onSelect={() => setHalf(h)}>{l}{(one.half ?? '') === h ? <Ico n="check" c="cm-on" /> : null}</I>)}<Sep /></> : null}
     <I data-cm="ooo-open" onSelect={() => later(() => document.querySelector<HTMLElement>(`#ooo-grid button[data-ooo="${id}"]`)?.click())}><Ico n="pencil" />Change or delete…</I>
   </>;
+}
+
+/** The Story map's Move to (#484): a feature, then a slice; the single-pointer way to do what dragging a card does. */
+function StoryMove({ id }: { id: string }) {
+  const { M } = storyNow();
+  return <Sub id="move" label="Move to" icon="storymap">{M.cols.map(c => <Sub key={c.feat.id} id={'mvf-' + c.feat.id} label={c.feat.name || 'Untitled'}>
+    {M.rows.map(r => {
+      const here = M.cell(c.feat.id, r.id).some(x => x.id === id);
+      return <I key={r.id} data-mv={c.feat.id + ':' + r.id} disabled={here} onSelect={() => storyMove(id, c.feat.id, r.id)}>{r.name}{here ? <Ico n="check" c="cm-on" /> : null}</I>;
+    })}
+  </Sub>)}</Sub>;
 }

@@ -1,5 +1,6 @@
 // The model's shapes, as norm() leaves them.
 import type { BoardCfg } from './board';
+import type { StoryCfg } from './storymap';
 import type { ScoreCfg } from './score';
 import type { Xref } from '../../../shared/xref';
 import type { Rule } from './rules';
@@ -102,6 +103,8 @@ export interface Plan {
   fields?: CField[];
   /** The Board view's swimlanes and WIP limits (#374), a view field (VIEW_KEYS); absent: no lanes, no limits. */
   board?: BoardCfg;
+  /** The Story map's slices and density (#484), a view field (VIEW_KEYS). */
+  story?: StoryCfg;
   /** Automation rules (#414), run in the page after each edit; absent: none. */
   rules?: Rule[];
   /** The task statuses (#389), each in a fixed category; absent: the four defaults (statuses.ts DEF_ST). */
