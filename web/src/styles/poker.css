@@ -192,9 +192,9 @@
 
 /* ======================================================================= Retrospectives (#329, #359)
    The lobby is drawn with the shared parts; the board's bar reuses Scrum poker's (.pk-bar). The board: the timer, last
-   sprint's open actions (.rt-carried), then the columns (.rt-col), each with its accent (--rt-tone, by data-tone) as a stripe on top, a
-   tinted ground and its cards' left edge. A group is its cards indented under the first. Hidden cards are dashed, like a
-   card still thinking on the poker table. */
+   sprint's open actions (.rt-carried), then the columns (.rt-col), each with its accent (--rt-tone, by data-tone) as a stripe on top
+   and nothing else: the ground, count and cards stay neutral. A group is its cards indented under the first. Hidden cards
+   are dashed, like a card still thinking on the poker table. A card's vote and comment chips at 0 show on hover or focus. */
 .rt-body{display:flex;flex-direction:column;gap:var(--s5);padding:var(--s5) var(--s6)}
 .rt-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}
 .rt-sub{flex:1 1 16em;margin:0}
@@ -209,10 +209,9 @@
 .rt-carried .rt-ct{flex:1 1 12em}
 /* relative: the counts' screen-reader text (.vh) is placed inside the scrolling row, not the page. */
 .rt-cols{position:relative;display:flex;gap:var(--s5);align-items:flex-start;overflow-x:auto}
-/* A column grows to share the board's width between its least and most; past what fits, the row scrolls. Its count
-   pill is the column inverted: --rt-ink (the accent pulled toward the theme's ink, for contrast) on the column's ground. */
-.rt-col{--rt-tone:var(--rt-tone-1);--rt-ground:color-mix(in srgb,var(--rt-tone) 6%,var(--chrome));--cnt-ink:color-mix(in oklab,var(--rt-tone) 70%,var(--ink));--cnt-ground:var(--rt-ground);
- display:flex;flex:1 1 var(--rt-col-w);flex-direction:column;gap:var(--s3);min-width:var(--rt-col-w);max-width:var(--rt-col-max);min-height:var(--pk-tile-h);padding:var(--s3);border:1px solid var(--line);border-top:var(--rt-stripe) solid var(--rt-tone);border-radius:var(--r-3);background:var(--rt-ground)}
+/* A column grows to share the board's width between its least and most; past what fits, the row scrolls. */
+.rt-col{--rt-tone:var(--rt-tone-1);
+ display:flex;flex:1 1 var(--rt-col-w);flex-direction:column;gap:var(--s3);min-width:var(--rt-col-w);max-width:var(--rt-col-max);min-height:var(--pk-tile-h);padding:var(--s3);border:1px solid var(--line);border-top:var(--rt-stripe) solid var(--rt-tone);border-radius:var(--r-3);background:var(--chrome)}
 .rt-col[data-tone="2"]{--rt-tone:var(--rt-tone-2)}
 .rt-col[data-tone="3"]{--rt-tone:var(--rt-tone-3)}
 .rt-col[data-tone="4"]{--rt-tone:var(--rt-tone-4)}
@@ -241,17 +240,17 @@
 form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-cards,.rt-group{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
 .rt-group{margin-top:var(--s2);padding-left:var(--s5);border-left:2px solid var(--line)}
-.rt-card{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3) var(--s4);border:1px solid var(--hair);border-left:var(--rt-stripe) solid var(--rt-tone);border-radius:var(--r-2);background:var(--bg);box-shadow:var(--e1);cursor:grab}
-.rt-card.mine{background:color-mix(in srgb,var(--rt-tone) 4%,var(--bg))}
+.rt-card{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3) var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);box-shadow:var(--e1);cursor:grab}
 .rt-card[draggable=false]{cursor:default}
 .rt-card.over{border-color:var(--accent-line);box-shadow:inset 0 0 0 1px var(--accent-line)}
 .rt-card.hid{border-style:dashed;background:none;box-shadow:none;color:var(--mute)}
 .rt-ct{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .rt-cf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.rt-by{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-by{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-task{align-self:start;max-width:16em}
 .rt-task.gone{border-color:var(--late);color:var(--late)}
 .rt-vote{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--mute);font:inherit;font-size:var(--t-sm);font-weight:var(--w-bold);cursor:pointer}
+@media(hover:hover){.rt-card:not(:hover,:focus-within) .rt-vote.zero{opacity:0}}
 .rt-vote .pk-dot{background:var(--todo)}
 .rt-vote.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .rt-vote.up.on .pk-dot{background:var(--accent)}
@@ -279,8 +278,7 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-tools .seg .ico{margin-right:var(--s1)}
 .rt-secs{display:flex;flex-direction:column;gap:var(--s7)}
 .rt-sec{display:flex;flex-direction:column;gap:var(--s4)}
-.rt-sh{display:flex;align-items:center;gap:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line)}
-.rt-sh .pk-h{color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold)}
+.rt-sh{gap:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line)}
 .rt-ws{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--rt-w),1fr));gap:var(--s4);margin:0;padding:0;list-style:none}
 .rt-w{display:flex;flex-direction:column;gap:var(--s2);min-width:0;padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-3);background:var(--raised)}
 .rt-w.arch{background:var(--chrome)}
