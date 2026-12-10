@@ -17,6 +17,7 @@ import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
+import { Empty, Meter } from '../ui/parts';
 import { openItem } from './QuickEdit';
 import { fcol } from './rowbits';
 
@@ -78,7 +79,7 @@ function Body() {
   const sprints = useMemo(() => slice === 'sprint' ? sprintNames(C, cal?.sprints ?? null) : [], [slice, C, cal]);
   const M = useMemo(() => storyMap(S, C, slice, sprints), [S, C, slice, sprints]);
   const groups = useMemo(() => Object.fromEntries(M.rows.flatMap(r => M.cols.map(c => [smKey(c.feat.id, r.id), M.cell(c.feat.id, r.id).map(t => t.id)]))), [M]);
-  if (!M.cols.length) return <p className="pk-none sm-none" id="sm-none"><Ico n="storymap" />No features yet. Add objectives and features on the map to lay out the story map.</p>;
+  if (!M.cols.length) return <Empty id="sm-none" icon="storymap">No features yet. Add objectives and features on the map to lay out the story map.</Empty>;
   const total = M.rows.reduce((a, r) => a + r.n, 0), done = M.rows.reduce((a, r) => a + r.done, 0);
   const onMove = (id: string, to: string, i: number) => {
     const [feat, row] = to.split('\n') as [string, string], list = groups[to]!.filter(x => x !== id), next = list[i], prev = list[i - 1];
@@ -126,7 +127,7 @@ function RowHead({ r }: { r: SmRow }) {
   return <span className="sm-rh" role="rowheader">
     <span className="sm-rname">{r.name}<Count n={r.n} label={`${r.n} ${r.n === 1 ? 'task' : 'tasks'}`} /></span>
     <span className="sm-rmeta">{`${r.done} of ${r.n} done${r.sp ? ` · ${r.spDone} of ${r.sp} SP` : ''}`}</span>
-    {r.n ? <span className="sm-prog" aria-hidden="true"><i style={{ inlineSize: `${Math.round(r.done / r.n * 100)}%` }}></i></span> : null}
+    {r.n ? <span aria-hidden="true"><Meter value={r.done} max={r.n} tone="ok" label={`${r.name}: ${r.done} of ${r.n} done`} /></span> : null}
   </span>;
 }
 

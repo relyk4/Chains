@@ -102,7 +102,7 @@
  --cap-num:136px;--cap-min:720px;--cap-flag:300px;--wl-cell:7em;--wl-bar-h:4px;
  /* Objectives table (#370): a BV column, the status column, the items column, the inline actual BV field, the table's least width. */
  /* Team dashboards (#410): the least width of a pinned chart's card, and of the Pin a chart menu. */
- --dash-row:180px;--dash-skel:160px;--dash-kind:200px;
+ --dash-row:180px;--dash-kind:200px;
  /* The Story map (#406): the release label column and the least width of a feature column. */
  --sm-rh:160px;--sm-rh-sm:112px;--sm-col:200px;
  /* Story map feature tints (#484): how much of the feature colour the backbone head and its cells take. */
