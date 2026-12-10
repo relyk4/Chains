@@ -24,6 +24,9 @@ import { baseName } from './Baseline';
 import { Arm } from './edparts';
 import { LinkText, LinkTextArea } from './LinkText';
 import { freezeLinks } from '../model/textLinks';
+import { showRoadmap } from '../model/roadmapView';
+import { useRmOn } from '../state/roadmap';
+import { RoadmapChart } from './RoadmapChart';
 import { Empty, ErrorRetry, Meter, SectionHead, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
@@ -89,7 +92,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
-  const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false);
+  const [rag, setRag] = useState<Rag>('green'), [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false), [withRm, setWithRm] = useState(false);
   // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
   const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) ?? null : null), [sl, day]);
   const burn = useBurn(withBurn ? sprint : null, day, 'sp');
@@ -114,7 +117,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const b = ready && since !== null ? base : null;
   const plain = useMemo(() => !ready ? null : b ? buildReport(b.S, S, { raid: raidOn, dec: decOn }, b.C, C) : buildReport(S, S, { raid: raidOn, dec: decOn }, C, C),
     [ready, b, S, C, raidOn, decOn]);
-  const data = useMemo(() => (plain && withBurn && burn ? { ...plain, burn } : withBurn && burn === undefined ? null : plain), [plain, withBurn, burn]);
+  const rmOn = useRmOn(), rm = rmOn && S.roadmap?.lanes.length ? S.roadmap : null;
+  const roadmap = useMemo(() => (withRm && rm ? showRoadmap(S, C, rm, C.T, { view: S.rmView, dec: decOn, drop: true }) : null), [withRm, rm, S, C, decOn]);
+  const data = useMemo(() => { const d = plain && withBurn && burn ? { ...plain, burn } : withBurn && burn === undefined ? null : plain; return d && roadmap ? { ...d, roadmap } : d }, [plain, withBurn, burn, roadmap]);
   const v = vs?.find(x => x.id === since), sinceMeta = v ? { vid: v.id, ts: v.ts, note: v.note } : null;
   // Members with "Members view only" (#429) build and print a report but don't save one.
   const mayChange = usePlanModCan('reports');
@@ -141,6 +146,8 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
           <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} /></div>
         {sprint && sprint.start <= day ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={setWithBurn}
           inner={<span>{`Sprint burndown: ${sprint.name}`}<span className="hint">The plan's tasks in the sprint, day by day.</span></span>} /> : null}
+        {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={setWithRm}
+          inner={<span>High-level roadmap<span className="hint">The plan's roadmap for stakeholders, read only.</span></span>} /> : null}
         <label className="field">Summary
           <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={setSummary} /></label>
         {mayChange ? <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
@@ -232,6 +239,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
+    {d.roadmap ? <Sec id="roadmap" title="High-level roadmap"><RoadmapChart v={d.roadmap} /></Sec> : null}
     {d.burn ? <Sec id="burn" title={`Sprint burndown: ${d.burn.sprint}`}><BurnView b={d.burn} mode="down" /></Sec> : null}
     {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open} none="No open entries.">
       <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} note="Note" /></Sec> : null}

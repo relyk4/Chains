@@ -14,11 +14,12 @@ const OBJ = { id: "objectives", name: "Objectives", description: expect.any(Stri
 const DEC = { id: "decisions", name: "Decision log", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const RAID = { id: "raid", name: "Risks & issues", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const REP = { id: "reports", name: "Status report", description: expect.any(String), options: [], on: true, locked: false, access: "view", levels: ["all", "view", "pm"], can: BOTH };
+const RM = { id: "roadmap", name: "High-level roadmap", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 /** The modules as Mo, a member, sees them by default: Objectives and the Status report read only. */
 const STAND = { id: "standup", name: "Standup", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const HEALTH = { id: "health", name: "Health check", description: expect.any(String), options: [], on: false, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const IDEAS = { id: "ideas", name: "Ideas", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
-const AS_MO = [{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true, can: ["view"] }, DEC, RAID, { ...REP, can: ["view"] }, STAND, HEALTH, IDEAS];
+const AS_MO = [{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true, can: ["view"] }, DEC, RAID, { ...REP, can: ["view"] }, RM, STAND, HEALTH, IDEAS];
 
 describe("ModulesTest", () => {
   const { call, as, seq } = demoServer();
@@ -28,7 +29,7 @@ describe("ModulesTest", () => {
     async test_1_on_by_default_for_everyone() {
       expect((await as(MO, "GET", "/api/me")).modules).toEqual(AS_MO);
       expect(await as(MO, "GET", "/api/modules")).toEqual(AS_MO);
-      expect(await as(ADA, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
+      expect(await as(ADA, "GET", "/api/modules")).toEqual([{ ...CAL, on: true, locked: false }, POKER, RETROS, { ...OBJ, on: true }, DEC, RAID, REP, RM, STAND, HEALTH, IDEAS]);
       ooo = await as(MO, "POST", "/api/ooo", { start: "2030-02-04", end: "2030-02-08", note: "Trip" });
     },
 
@@ -90,7 +91,7 @@ describe("ModulesTest", () => {
     const srv = await startServer(tmp, ["--demo-users"], { PLANNER_MODULES_OFF: "Calendar" });
     try {
       const h = { "X-Demo-User": ADA };
-      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID, REP, STAND, HEALTH, IDEAS]);
+      expect((await request(srv.port, "GET", "/api/modules", undefined, h))[1]).toEqual([{ ...CAL, on: false, locked: true }, POKER, RETROS, { ...OBJ, on: false }, DEC, RAID, REP, RM, STAND, HEALTH, IDEAS]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: true }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect(await request(srv.port, "PATCH", "/api/modules/calendar", { on: false }, h)).toEqual([409, { error: "Calendar is turned off on this server" }]);
       expect((await request(srv.port, "GET", "/api/ooo", undefined, h))[0]).toBe(404);

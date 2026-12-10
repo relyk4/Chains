@@ -7,6 +7,7 @@ import { cell } from '../state/cell';
 import { go } from '../state/items';
 import { inSettings, leaveSettings, openSettings } from '../state/route';
 import { addDecision, showDecisions } from '../state/decisions';
+import { showRoadmap } from '../state/roadmap';
 import { showReport } from '../state/report';
 import { showObjectives } from '../state/objectives';
 import { addRaid, showRaid } from '../state/raid';
@@ -21,12 +22,12 @@ export const delAsk = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !inSettings() };
+const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !inSettings() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
   const v = store.get().v;
-  setView({ view, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, relPage: view === 'rel' ? null : v.relPage });
+  setView({ view, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, relPage: view === 'rel' ? null : v.relPage });
   if (view === 'grid') requestAnimationFrame(() => document.getElementById('gridv')?.focus({ preventScroll: true }));
 }
 /** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
@@ -119,6 +120,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
   { id: 'go-raid', name: 'Go to Risks & issues', icon: 'alert', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) showRaid() } },
   { id: 'new-raid', name: 'New risk or issue', icon: 'plus', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
+  { id: 'go-roadmap', name: 'Go to the High-level roadmap', icon: 'gantt', on: () => !!document.getElementById('rm-btn'), run: () => { if (leaveSettings()) showRoadmap() } },
   { id: 'go-report', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },

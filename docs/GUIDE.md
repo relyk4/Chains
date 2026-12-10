@@ -126,6 +126,22 @@ Jira. The [README](../README.md) has the short tour.
   Linked items show a small *RAID* flag on the map, the Grid and the Gantt; it
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
+- **High-level roadmap**: under the Status report in the sidebar, a simple,
+  time-based picture of the plan for stakeholders. Name, colour, order and fold
+  *Lanes* (stakeholder categories, separate from objectives), then *Add* phase
+  bars and markers: a release, a milestone, an external dependency or a
+  decision (★) with who it's needed from. Each one either links to the plan,
+  and follows it (a bar can span several features; its status turns red when
+  the work is late or blocked, amber when at risk, unless you set it), or is
+  *roadmap only*: typed in, and shown nowhere else in the plan. *Add to plan*
+  turns a roadmap-only entry into a real item. Drag a roadmap-only entry to
+  move it, or a bar's end to resize it; with the keyboard, the arrow keys move
+  a focused entry (Shift: by a day, Alt: a bar's end), and the entry's editor
+  has its dates. Pick months, quarters or years, set the range, and *Export* a
+  PNG or SVG, or print, on white. To share it read only, tick *High-level
+  roadmap* in a Status report. An entry whose linked item is deleted stays,
+  saying so, until you unlink or delete it. Behind a sign-in an admin can turn
+  it off in *Settings*; the roadmap stays in the plan.
 - **Both logs** look and work the same: a list with search and filters on the
   left, the picked entry's form beside it (two columns on a wide screen), and a
   centered *New decision* or *New risk or issue* button while the log is

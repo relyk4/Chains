@@ -30,7 +30,8 @@ function put(s: ItemState, field: string, v: string): boolean {
 /** Each deleted item as it was when deleted: the baseline's copy, then every later row's new value, oldest first. */
 function atDeletion(rows: readonly LogRow[], base: readonly Item[]): Map<string, ItemState> {
   const gone = new Map<string, ItemState>(), was = new Map(base.map(n => [n.id, n]));
-  for (const r of rows) if (r.field === 'Deleted') gone.set(r.item_id, { id: r.item_id, type: TYPE_KEY[r.item_type] ?? 'task', name: r.item_name, status: 'todo', sprint: '', team: '' });
+  // Only plan items: a deleted release, decision, RAID or roadmap entry (#397) is no task.
+  for (const r of rows) if (r.field === 'Deleted' && (r.item_type === '' || Object.hasOwn(TYPE_KEY, r.item_type))) gone.set(r.item_id, { id: r.item_id, type: TYPE_KEY[r.item_type] ?? 'task', name: r.item_name, status: 'todo', sprint: '', team: '' });
   if (!gone.size) return gone;
   for (const [id, s] of gone) { const b = was.get(id); if (b) gone.set(id, { ...of(b), name: s.name }) }
   // rows come newest first; a deletion row seen marks the rows after it (older) as the item's own history.

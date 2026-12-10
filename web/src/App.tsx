@@ -9,6 +9,8 @@ import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
 import { Decisions } from './surfaces/Decisions';
 import { useDecOn } from './state/decisions';
+import { useRmOn } from './state/roadmap';
+import { Roadmap } from './surfaces/Roadmap';
 import { Raid } from './surfaces/Raid';
 import { useRaidOn } from './state/raid';
 import { Report } from './surfaces/Report';
@@ -66,7 +68,7 @@ function skipToMain(e: MouseEvent) {
 
 export function App() {
   const gated = useStore(s => s.gate !== null);
-  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn(), report = useStore(s => s.v.report ? s.cur?.id ?? null : null), repOn = useRepOn();
+  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), poker = useStore(s => s.v.poker), calendar = useStore(s => s.v.calendar), retro = useStore(s => s.v.retro), decisions = useStore(s => s.v.decisions && s.cur !== null), decOn = useDecOn(), raid = useStore(s => s.v.raid && s.cur !== null), raidOn = useRaidOn(), report = useStore(s => s.v.report ? s.cur?.id ?? null : null), repOn = useRepOn(), roadmap = useStore(s => s.v.roadmap && s.cur !== null), rmOn = useRmOn();
   const portfolio = useStore(s => s.v.portfolio);
   const histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), p = people.use(), calOn = moduleOn(p, 'calendar'), pkOn = moduleOn(p, 'poker'), rtOn = moduleOn(p, 'retros'), tool = useStore(s => s.v.tool), suOn = moduleOn(p, 'standup'), hcOn = moduleOn(p, 'health'), idOn = moduleOn(p, 'ideas'), pio = useStore(s => s.v.pio), pioOn = calOn && moduleOn(p, 'objectives');
@@ -78,7 +80,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : tool === 'standup' && suOn ? <Standup /> : tool === 'health' && hcOn ? <Health /> : tool === 'ideas' && idOn ? <Ideas /> : tool === 'dashboard' && p ? <Dashboard /> : pio && pioOn ? <ObjectivesPage /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : portfolio ? <Portfolio /> : <Main />}
+      {set !== null ? <Settings sec={set} /> : poker && pkOn ? <Poker /> : retro && rtOn ? <Retro /> : tool === 'standup' && suOn ? <Standup /> : tool === 'health' && hcOn ? <Health /> : tool === 'ideas' && idOn ? <Ideas /> : tool === 'dashboard' && p ? <Dashboard /> : pio && pioOn ? <ObjectivesPage /> : calendar && calOn ? <Calendar /> : decisions && decOn ? <Decisions /> : raid && raidOn ? <Raid /> : report !== null && repOn ? <Report key={report} plan={report} /> : roadmap && rmOn ? <Roadmap /> : portfolio ? <Portfolio /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />

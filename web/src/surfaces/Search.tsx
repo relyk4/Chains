@@ -141,9 +141,9 @@ const HIT_CSS = '#app [data-id]{scroll-margin-bottom:var(--hit-clear)}'
 /** Find on map: every match stands out and the rest dims (lists.css, while the bar is up), on the Map, Grid and Gantt;
  * ‹ › step through them, Esc or × clears it. Ids are [\w-] by norm(), so they are safe in a selector. */
 export function HitBar() {
-  const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker, retro, decisions, raid, report, prioRows } = useView(), { S, C } = usePlan(), { V } = useGridView();
+  const h = hits.use(), cur = useStore(s => s.cur?.id), { view, calendar, poker, retro, decisions, raid, report, roadmap, prioRows } = useView(), { S, C } = usePlan(), { V } = useGridView();
   const can = useMemo(() => drawable(S, C, view, prioRows, V), [S, C, view, prioRows, V]);
-  if (!h || h.plan !== cur || view === 'rel' || calendar || poker || retro || decisions || raid || report) return null;
+  if (!h || h.plan !== cur || view === 'rel' || calendar || poker || retro || decisions || raid || report || roadmap) return null;
   const cur1 = h.ids[h.at]!, n = h.ids.length, off = h.ids.filter(id => !can.has(id)).length, where = VIEW_NAME[view] ?? 'view';
   const css = `${HIT_CSS}${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
     + `${h.ids.map(CELL).join(',')}{--hit-o:1;background:var(--hit-bg)}${CELL(cur1)}{background:var(--hit-bg-at)}`;
