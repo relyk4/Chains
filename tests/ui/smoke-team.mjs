@@ -697,7 +697,7 @@ try {
     C.$(`#pt-pick-list [data-pick="${ids[SAM]}"] [role=checkbox]`).click(); await settle();
     const addLabel = C.$('#pt-pick-add').textContent;
     C.$('#pt-pick-add').click(); await until(() => !C.$('#pt-pick') && C.$(`#pt-mem-list [data-member="${ids[SAM]}"]`), 'Sam added back');
-    ok(addLabel === 'Add 1 person to Data platform', 'an admin removes a member from the team dialog and adds them back with Add people: ' + addLabel);
+    ok(addLabel === 'Add 1 person', 'an admin removes a member from the team dialog and adds them back with Add people: ' + addLabel);
     C.$('#pt-team-close').click(); await settle();
     C.$('#pt-tab-people').click(); await until(() => C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`), 'the People tab\'s ticks');
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-rm'), 'the bulk bar');
@@ -970,7 +970,7 @@ try {
     ok(P.$('#pk-none') && P.$('#pk-start #pk-name')?.placeholder.startsWith('Estimating, '), 'it lists no sessions yet; Start session opens a dialog that needs no name (one is made up)');
     P.typeTo(P.$('#pk-name'), 'Sprint 15 refinement'); P.$('#pk-go').click(); await live(() => P.$('#pk-ttl') && !P.$('#pk-start'), 'the new session');
     ok(P.$('#pk-add-empty') && P.$('#pk-quick'), 'an empty session offers Add stories and Just vote');
-    P.$('#pk-add').click(); await settle();
+    P.$('#pk-add-empty').click(); await settle();
     await P.pick(P.$('#pk-plan'), pl.id); await live(() => P.$('#pk-tasks'), 'the plan\'s tasks');
     P.typeTo(P.$('#pk-filter'), 'conn'); await settle();
     ok(P.$('#pk-count').textContent === '0 selected, 1 shown', 'the filter box narrows the tasks, with a count');

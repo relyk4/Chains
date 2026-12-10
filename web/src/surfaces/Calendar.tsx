@@ -11,7 +11,7 @@ import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { Capacity } from './Capacity';
-import { PageHeader } from './ToolPage';
+import { ToolPage } from './ToolPage';
 import { Ooo } from './Ooo';
 import { TimeOff } from './TimeOff';
 import { Workload } from './Workload';
@@ -29,15 +29,12 @@ export function Calendar() {
     showView(next);
     document.getElementById('cal-tab-' + next)?.focus();
   };
-  return <main className="main cal" id="calendar">
-    <PageHeader icon="calendar" title="Calendar" />
-    <div className="content">
+  return <ToolPage id="calendar" className="cal" icon="calendar" title="Calendar" wide>
       <div className="seg tabs cal-tabs" role="tablist" aria-label="Calendar" onKeyDown={key}>
         {TABS.map(([k, l]) => <button key={k} role="tab" id={'cal-tab-' + k} aria-controls={'cal-p-' + k} aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => showView(k)}>{l}</button>)}
       </div>
       <div role="tabpanel" id={'cal-p-' + tab} aria-labelledby={'cal-tab-' + tab}>{tab === 'cap' ? <Capacity /> : tab === 'work' ? <Workload /> : tab === 'timeoff' ? <TimeOff /> : <Ooo />}</div>
-    </div>
-  </main>;
+  </ToolPage>;
 }
 
 /** The sidebar's Calendar button, directly above your name; its tooltip says how many of your team are out today.

@@ -225,7 +225,7 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 
 | Part | Renders | Use for |
 |---|---|---|
-| `ToolPage` / `PageHeader` (`surfaces/ToolPage.tsx`) | `main.main` + `.appbar` (rail toggle, `.pg-ttl` icon and title, `bar`, `.grow`, `end`, Search) + `.content` | A page that fills the main area in place of the plan. `narrow` centres the content in the `--pg-w` reading column (`.pg-narrow`), as the team tools do. `PageHeader` alone for a page that lays out its own body. |
+| `ToolPage` / `PageHeader` (`surfaces/ToolPage.tsx`) | `main.main` + `.appbar` (rail toggle, `.pg-ttl` icon and title, `bar`, `.grow`, `end`, Search) + `.content` | A page that fills the main area in place of the plan. Two page widths, no others: `narrow` centres the content in the `--pg-w` reading column (`.pg-narrow`: Standup, Ideas, Health check, the Scrum poker and Retrospectives lobbies); `wide` in the `--pg-w-wide` column (`.pg-wide`: Objectives, Calendar), for tables and grids. A live session (the poker table, a retro board) and the Dashboard's grid are workspaces and fill the area. The `<main>` has its id and `tabIndex=-1`: it is the skip link's target. `PageHeader` alone for a page that lays out its own body. |
 | `Toolbar` | `.tbar` | The controls over a list: segmented views, filters, sort, then the page's actions after a `.grow`. A `Select` in it keeps `--pick-w`. `label` makes it a named group. |
 | `SectionHead` | `.sec-hd` > `h3.sec-h` (+ `Count`) | A section's quiet heading (muted, small: it labels, it doesn't shout), its count badge, actions at the right. `level` keeps headings in order. `id` is the row's; `headingId` the heading's, to label something by it. |
 | `Section` | `section.sec` | `SectionHead` over its content, the section labelled by its heading. |
@@ -238,7 +238,7 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
 
-Tokens: `--pg-w` and `--pg-gap` (the reading column and its gaps), `--pick-w` (a
+Tokens: `--pg-w`, `--pg-w-wide` and `--pg-gap` (the two page widths and their gaps), `--pick-w` (a
 picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.
 Badges are `Count`; status pills are `.chip` tones.
 

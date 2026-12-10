@@ -638,9 +638,7 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-in{display:inline-block;width:var(--obj-in);min-height:0;height:var(--ctl-sm);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--bg);color:inherit;font:inherit;text-align:right}
 .pio-t tr:hover .pio-in{border-color:var(--mute)}
 .pio-in:focus{border-color:var(--accent);background:var(--bg);outline:none}
-.pio-state:not(.ok,.late,.pio-part){color:var(--mute)}
-/* Partly met: a solid warning tone, not the dashed at-risk chip. */
-.chip.pio-part{border-color:var(--late);background:var(--late-soft);color:var(--late)}
+.pio-state:not(.ok,.late){border-color:var(--hair);color:var(--mute)}
 .pio-t .cnt{margin-left:0}
 .chip.pio-live{border-color:var(--ok);color:var(--ok)}
 .pio-fist{margin-bottom:var(--s3)}
@@ -648,14 +646,19 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-why{display:flex;align-items:flex-end;gap:var(--s2);margin-bottom:var(--s3)}
 .pio-why .field{flex:1;margin-top:0}
 .pio-why input{display:block;width:100%;margin-top:var(--s1)}
-.pio-type{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
+.pio-nums{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--s3) var(--s5);margin-top:var(--s4)}
+.pio-grp{align-self:stretch;font-weight:var(--w-regular);display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
+.pio-grp>:not(.btn){align-self:stretch}
+.pio-nums .field{margin:0}
+.pio-nums .numf{width:var(--w-field-sm)}
+.pio-dlg .field>.ferr{display:block;margin-top:var(--s1);font-size:var(--t-xs)}
 .pio-avg{margin:0 0 var(--s2);font-weight:var(--w-bold)}
 .pio-spread{display:flex;flex-direction:column;gap:var(--s1)}
 .pio-bar{display:grid;grid-template-columns:1em minmax(0,1fr) 2em;align-items:center;gap:var(--s2);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
 .pio-bc{text-align:right}
 .pio-reasons{margin:var(--s3) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s2);font-size:var(--t-sm)}
 .pio-reasons b{display:block}
-.pio-items{margin:var(--s3) 0}
+.pio-items{margin:var(--s4) 0 0}
 .pio-item{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
 .pio-item .muted{font-size:var(--t-xs)}
 .pio-link{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}

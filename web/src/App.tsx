@@ -1,6 +1,6 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
-import type { MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
 import { openSettings, useSettingsRoute } from './state/route';
@@ -57,13 +57,26 @@ function Toast() {
     {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div></div>;
 }
 
-/** The skip link goes to the plan's views, or to whichever screen holds <main> (Settings, the Calendar, a module). */
-function skipToMain(e: MouseEvent) {
-  const to = document.getElementById('views') ?? document.querySelector<HTMLElement>('main');
-  if (!to) return;
-  e.preventDefault();
-  if (!to.hasAttribute('tabindex')) to.tabIndex = -1;
-  to.focus();
+/** Skip to main content: its href names the screen's <main> (or the plan's views), so the link always has a target. */
+function SkipLink() {
+  const [to, setTo] = useState('views');
+  // Follows the screen #app holds as it swaps one <main> for another.
+  useEffect(() => {
+    const app = document.getElementById('app')!;
+    const read = () => setTo(document.getElementById('views') ? 'views' : app.querySelector('main[id]')?.id ?? 'views');
+    const mo = new MutationObserver(read);
+    mo.observe(app, { childList: true });
+    read();
+    return () => mo.disconnect();
+  }, []);
+  const go = (e: MouseEvent<HTMLAnchorElement>) => {
+    const el = document.getElementById(to);
+    if (!el) return;
+    e.preventDefault();
+    if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+    el.focus();
+  };
+  return <a className="skip" href={'#' + to} onClick={go}>Skip to main content</a>;
 }
 
 export function App() {
@@ -76,7 +89,7 @@ export function App() {
   if (gated) return <SignIn />;
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
   return <TipProvider>
-    <a className="skip" href="#views" onClick={skipToMain}>Skip to main content</a>
+    <SkipLink />
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>

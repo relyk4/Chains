@@ -8,7 +8,7 @@
 .su-blockers>li>.ico{color:var(--late)}
 .su-hist{display:flex;flex-direction:column;gap:var(--s4);max-height:60vh;overflow:auto}
 .fgroup>.su-brow{align-self:stretch}
-.hc .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
+.hck .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
 .id-vote.on{color:var(--accent)}
 #id-filter{align-self:center}
 /* Product discovery (#422): the now/next/later board's columns and the value/effort matrix's quadrants. */

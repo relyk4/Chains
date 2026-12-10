@@ -175,7 +175,8 @@
 .apmod .aprow-c{flex-wrap:nowrap}
 .apmod-acc{flex:none;width:var(--w-field-sm)}
 .apmod .apmod-acc.sel{--fh:var(--ctl-sm)}
-.apmod-fixed{padding:0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
+/* A module whose access is fixed shows it in a box the size of the others' pickers, so every row's controls line up. */
+.apmod-fixed{display:flex;align-items:center;height:var(--ctl-sm);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);color:var(--mute);font-size:var(--t-sm);white-space:nowrap}
 .apmod-note{margin:0 0 var(--s2)}
 .apmod-hd{display:flex;gap:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .apmod-hd>.apmod-acc{padding-left:var(--s3)}
@@ -265,10 +266,8 @@
 .pt-meta{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-ro{color:var(--mute);font-size:var(--t-sm)}
 .pt-self{color:var(--mute);font-weight:var(--w-regular)}
-/* Role: admins in the soft accent, PMs a neutral chip, members plain text, so the rarer roles stand out. */
+/* Role: one neutral chip for every role; it labels, it isn't a state. */
 .chip.pt-role{border-color:var(--hair);background:var(--pane);color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-medium)}
-.chip.pt-role.admin{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
-.pt-role.member{color:var(--mute)}
 .chip.pt-follow{margin-left:var(--s2);font-size:var(--t-xs)}
 .pt-c-grp code{font-family:var(--mono);font-size:var(--t-xs)}
 .pt-capchip{margin-left:var(--s2);color:var(--mute);font-variant-numeric:tabular-nums}
@@ -293,7 +292,11 @@
 .pt-dlg .pt-list{max-height:40vh;overflow:auto}
 .pt-dlg .pt-who .pt-av{flex:none;margin-right:0}
 .pt-dlg .pt-who .pt-nm{flex:1 1 auto;max-width:none}
-.pt-dlg .pt-who .pt-role{flex:none}
+.pt-dlg .pt-who .pt-role{flex:none;width:var(--pt-role-w);text-align:center}
+/* Members: the role chips and Remove each keep one column, whether or not a row has Remove. */
+.pt-mem .pt-row{grid-template-columns:minmax(0,1fr) var(--ctl-sm)}
+.pt-pick-h{display:flex;align-items:center;gap:var(--s1);margin-left:calc(var(--s2) * -1)}
+.pt-none{font-size:var(--t-xs)}
 .pt-ask{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;gap:var(--s2)}
 .pt-pick-q{display:flex;margin:var(--s3) 0}
 .pt-pick-row{cursor:pointer}
@@ -301,6 +304,12 @@
 .pt-more{margin-top:var(--s2)}
 .pt-tbl .pt-c-sel{width:var(--ctl-xs);padding-right:0}
 .pt-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--accent-line);border-radius:var(--r-2);background:var(--accent-soft)}
+/* In the header row's place: the row keeps its height, and the bar its tint without a box of its own. */
+.pt-tbl thead:has(.pt-bulk-cell) th,.pt-tbl .pt-bulk-cell{background:var(--accent-soft)}
+.pt-tbl .pt-bulk-cell{padding:0 var(--s3);border-top-right-radius:var(--r-2)}
+.pt-bulk-cell>.pt-bulk{flex-wrap:nowrap;margin:0;padding:0;border:0;border-radius:0;background:none}
+.pt-bulk-cell .btn{min-height:var(--ctl-xs)}
+.pt-bulk .btn[aria-disabled=true]{opacity:.4;cursor:not-allowed}
 .pt-bulk>.pt-meta{color:var(--ink);font-weight:var(--w-medium)}
 /* Recent changes (#135): one line each, what happened and when. */
 .pt-log .pt-row{grid-template-columns:minmax(0,1fr) auto;min-height:0}
