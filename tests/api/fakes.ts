@@ -33,7 +33,7 @@ async function record(reqs: Req[], r: Request): Promise<[Req, URL]> {
 }
 
 interface Issue { summary: string; type: string; status: string; parent?: string; fix?: string; assignee?: string | null;
-  due?: string | null; start?: string; blocks?: string[]; labels?: string[]; resolved?: string; sprints?: Json[];
+  due?: string | null; start?: string; blocks?: string[]; labels?: string[]; resolved?: string; sprints?: Json[]; sp?: number;
   /** The description (Data Center wiki markup) and Acceptance criteria, customfield_10042 (#360). */
   desc?: string; ac?: Json }
 
@@ -42,7 +42,7 @@ function jiraIssues(): Record<string, Issue> {
     "INI-1": { summary: "Customer self-service", type: "Initiative", status: "To Do" },
     "PLAT-10": { summary: "Account portal", type: "Epic", status: "In Progress", parent: "INI-1", fix: "R1" },
     "PLAT-11": { summary: "Login page", type: "Story", status: "Done", parent: "PLAT-10", assignee: "Priya Shah",
-      due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], resolved: "2027-01-14T10:00:00.000+0000",
+      due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], sp: 2.4, resolved: "2027-01-14T10:00:00.000+0000",
       desc: "h2. Goal\n* Sign in with [SSO|https://sso.example.mil]", ac: "Given a user\nwhen they sign in",
       sprints: [{ id: 1, name: "Sprint 1", state: "closed" }, { id: 2, name: "Sprint 2", state: "active" }] },
     "PLAT-12": { summary: "Profile page", type: "Story", status: "In Progress", parent: "PLAT-10", assignee: "Sam Lee",
@@ -125,7 +125,7 @@ class FakeJira {
       assignee: i.assignee ? { displayName: i.assignee } : null,
       duedate: i.due ?? null, labels: i.labels ?? [],
       fixVersions: i.fix ? [{ name: i.fix }] : [],
-      resolutiondate: i.resolved ?? null, customfield_10015: i.start ?? null, customfield_10020: i.sprints ?? null,
+      resolutiondate: i.resolved ?? null, customfield_10015: i.start ?? null, customfield_10020: i.sprints ?? null, customfield_10016: i.sp ?? null,
       description: i.desc ?? null, customfield_10042: i.ac ?? null,
       issuelinks: (i.blocks ?? []).map((b) => ({ type: { name: "Blocks", outward: "blocks" }, outwardIssue: { key: b } })),
     };
@@ -331,7 +331,7 @@ export class FakeGit {
     ]);
     const web = (n: number) => `https://gl.example/acme/shop/-/issues/${n}`;
     this.gl = new Map<number, Json>([
-      [7, { iid: 7, title: "Search", state: "opened", labels: ["Doing"], assignees: [{ name: "Lee Park" }], due_date: "2027-03-01",
+      [7, { iid: 7, title: "Search", state: "opened", labels: ["Doing", "needs, review"], weight: 3, assignees: [{ name: "Lee Park" }], due_date: "2027-03-01",
         milestone: { title: "M1" }, epic: { iid: 2, group_id: 55, title: "Discovery" }, web_url: web(7), issue_type: "issue" }],
       [8, { iid: 8, title: "Filters", state: "closed", labels: [], closed_at: "2027-03-05T00:00:00Z", web_url: web(8), issue_type: "issue",
         epic: { iid: 2, group_id: 55, title: "Discovery" } }],

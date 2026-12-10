@@ -3,7 +3,7 @@
 // Scope: a JQL query. REST v2 search pages with startAt; v3 uses /search/jql with nextPageToken.
 // Field mapping matches the Jira CSV import (web/src, IFIELDS).
 import { get, isDict, lower, or, quote, str, strip, truthy, urlencode, W, WS, type Dict, type JsonVal } from "../compat";
-import { allow, at, day, INT_MAX, INT_PAGES, iter, needAllow, og, rec, step, type Provider, type Rec, type StepResult } from "./common";
+import { allow, at, day, INT_MAX, INT_PAGES, iter, needAllow, og, rec, spOf, step, type Provider, type Rec, type StepResult } from "./common";
 import { http, IntError, type IntCfg } from "./http";
 import { fieldMapOf, JIRA_ID_RE, type FieldMapRow, type FieldType } from "./fieldmap";
 import { jiraText } from "../../shared/jiratext";
@@ -118,6 +118,12 @@ function toJira(m: FieldMapRow, f: JField, v: unknown): JsonVal {
     content: p.split("\n").flatMap((l, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(l ? [{ type: "text", text: l }] : [])]) })) };
 }
 
+/** The story points field (#201, #538): the admin's id, else Jira Cloud's "Story point estimate"; null for a malformed id. */
+export function spField(cfg: IntCfg): string | null {
+  const f = typeof cfg.sp_field === "string" && cfg.sp_field.trim() ? cfg.sp_field.trim() : "customfield_10016";
+  return /^[A-Za-z0-9_]{1,60}$/.test(f) ? f : null;
+}
+
 function norm(cfg: IntCfg, baseUrl: string, i: Dict, maps: [FieldMapRow, string][]): Rec {
   const f = or(get(i, "fields"), {});
   const st = or(get(f, "status"), {});
@@ -139,6 +145,7 @@ function norm(cfg: IntCfg, baseUrl: string, i: Dict, maps: [FieldMapRow, string]
     blocks, labels: iter(or(get(f, "labels"), [])).map(x => str(x)), release: vers.length ? vers[0] : "",
     sprint: truthy(cfg.sprint_field) ? sprintOf(get(f, str(cfg.sprint_field))) : "",
     notes: jiraText(get(f, "description"), str(or(cfg.api_version, "2")) !== "3"),
+    sp: spField(cfg) ? spOf(get(f, spField(cfg)!)) : null,
     custom: Object.fromEntries(maps.map(([m, id]) => [m.name, cfVal(get(f, id), m.type, str(or(cfg.api_version, "2")) !== "3")]).filter(([, v]) => v !== undefined)),
   });
 }
@@ -184,7 +191,7 @@ export const Jira: Provider = {
 
   /** Plan fields Jira is the source of truth for: a sync overwrites them, even with a blank. */
   owns(cfg) {
-    return ["name", "status", "owner", "due", "labels", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
+    return ["name", "status", "owner", "due", "labels", "sp", ...(truthy(cfg.start_field) ? ["startBy"] : []), ...(truthy(cfg.sprint_field) ? ["sprint"] : [])];
   },
 
   async test(cfg) {
@@ -197,7 +204,7 @@ export const Jira: Provider = {
     const maps = fieldMapOf(cfg), warnings: string[] = [], ids = await jiraFields(cfg, maps, false, warnings);
     const mapped = maps.flatMap(m => { const f = ids.get(m.name); return f ? [[m, f.id] as [FieldMapRow, string]] : [] });
     const fields = [...new Set(["summary", "description", "issuetype", "status", "assignee", "duedate", "parent", "issuelinks", "labels",
-      "fixVersions", "resolutiondate", ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
+      "fixVersions", "resolutiondate", ...(spField(cfg) ? [spField(cfg)!] : []), ...["start_field", "epic_field", "sprint_field"].filter(f => truthy(cfg[f])).map(f => str(cfg[f])),
       ...mapped.map(([, id]) => id)])];
     const issues: JsonVal[] = [];
     const ver = str(or(cfg.api_version, "2"));

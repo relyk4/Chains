@@ -227,6 +227,10 @@ can type in.
 - Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
   included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.
+- Live sync fills a task's story points from Jira's *Story points field* (blank
+  means `customfield_10016`) or from GitLab's issue weight (GitLab Premium).
+  An issue with none leaves the task's own story points; they are never sent
+  back.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
 ## Story map
