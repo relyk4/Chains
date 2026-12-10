@@ -79,6 +79,18 @@ const retros: Prep = async c => {
   await mk({ name: 'Sprint 12 retro', template: '4ls' }, SAM, [['liked', 'Demo day'], ['liked', 'New board'], ['learned', 'Bun'], ['lacked', 'Specs'], ['longed', 'Quiet time']], false);
   await mk({ name: 'Release review', team_id: null }, PAT, [], false);
 };
+// Standup and Ideas (#505's reference modules for the shared parts): Sam has checked in today, with a blocker; two ideas.
+const standup: Prep = async c => {
+  const { today } = await api<{ today: string }>(c.url, 'standups', 'GET', undefined, SAM);
+  await api(c.url, 'standups/' + today, 'PUT', { yesterday: 'Wired the import preview.', today: 'Soak test on staging.', mood: 4, blockers: [{ text: 'Waiting on staging access' }] }, SAM);
+  c.undo.push(() => api(c.url, 'standups/' + today, 'DELETE', {}, SAM));
+};
+const ideaList: Prep = async c => {
+  for (const [title, who] of [['Dark mode for reports', PAT], ['Export the board to CSV', SAM]] as const) {
+    const { id } = await api<{ id: string }>(c.url, 'ideas', 'POST', { title, description: 'Asked for at the sprint review.', asked_by: '', team_id: null }, who);
+    c.undo.push(() => api(c.url, 'ideas/' + id, 'DELETE', {}, who));
+  }
+};
 
 /** A state: steps run on a page that has its plan open. Both pages share ids, so one script drives both. `team` states
  * run signed in as Mo on the --demo-users servers; `prep` (by default a fresh copy of the sample plan) runs first. */
@@ -156,6 +168,8 @@ const STATES: State[] = [
   // Before #394 the lobby has no list view: the reference page shows its lobby as is.
   { name: 'retro-lobby-list', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.evaluate(() => document.querySelector<HTMLElement>('[data-rtview="list"]')?.click()); await p.waitForTimeout(150) } },
   { name: 'poker-revealed', team: true, prep: poker(true), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  { name: 'standup', team: true, prep: standup, run: async p => { await press('#su-btn')(p); await p.waitForSelector('#su-entries [data-entry]'); await p.waitForTimeout(150) } },
+  { name: 'ideas', team: true, prep: ideaList, run: async p => { await press('#id-btn')(p); await p.waitForSelector('#id-list [data-idea]'); await p.waitForTimeout(150) } },
   // Team membership (#489), as Pat (the team's PM): the team dialog's Members, Add people, and the People tab's bulk bar.
   { name: 'team-members', team: true, prep: asPat, run: async p => { await openTeam(p); await p.waitForTimeout(300) } },
   { name: 'team-add-people', team: true, prep: asPat, run: async p => { await openTeam(p); await press('#pt-add-people')(p); await p.waitForSelector('#pt-pick-list, #pt-pick-none'); await p.waitForTimeout(300) } },

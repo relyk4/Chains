@@ -111,6 +111,14 @@ Replace the empty container with your component (`<div id="gridv" …>` → `<Gr
 the ids, classes, roles and `hidden` stay exactly as the classic markup had them. Model code (anything that doesn't
 touch the DOM) goes in `src/model/` with a golden test, never in a component.
 
+### Module pages are built from parts
+
+A page in place of `<Main />` (Standup, Ideas, the lobbies, Dashboard…) is a `ToolPage` (`surfaces/ToolPage.tsx`:
+app bar, title, Search, content) filled with the parts in `src/ui/parts.tsx`: `Toolbar`, `Section`/`SectionHead`,
+`Card` and its pieces, `Meta`, `Empty`, `ErrorRetry`, `Skeleton`, `FieldGroup`, `Meter`, `RowMenu`
+(`docs/DESIGN.md`, *Parts*). Use them rather than new `xx-card`/`xx-none`/`xx-wait` classes; a module's stylesheet
+keeps only what is its own. Ids stay on the module's elements (pass `id`/`data-*`), so tests keep their selectors.
+
 ## Reading state
 
 - `usePlan()` gives `{S, C}`; a new object after every edit or recompute. `C.map` and `C.kids` replace the classic

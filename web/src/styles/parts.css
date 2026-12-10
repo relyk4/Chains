@@ -9,7 +9,7 @@
 .content.pg-narrow{gap:var(--pg-gap);width:100%;max-width:var(--pg-w);margin:0 auto;padding:var(--pg-gap) var(--s6)}
 
 /* Toolbar: one wrapping row; a picker in it keeps a readable width instead of the field's full one. */
-.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .tbar>.sel{width:auto;min-width:var(--pick-w)}
 
 /* Section: a quiet heading (it labels, it doesn't shout), its count, and actions at the right. */
