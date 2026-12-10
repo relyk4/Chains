@@ -53,7 +53,8 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
     save(rows.map((r, i) => ({ id: r.id, name: names[i]!.slice(0, ST_NAME), cat: r.cat })));
     onClose();
   };
-  return <DialogShell open onClose={onClose} className="cf-dlg" id="st-dlg" labelledBy="st-h" dismiss="form" dirty={dirty}>
+  return <DialogShell open onClose={onClose} className="cf-dlg" id="st-dlg" labelledBy="st-h" dismiss="form" dirty={dirty}
+    onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>('[data-stn]')?.focus() }}>
     <h2 id="st-h">Statuses</h2>
     <form onSubmit={e => { e.preventDefault(); submit() }}>
       <p className="hint">The statuses a task can have in this plan, in Board column order; drag a status by its grip to reorder. Each belongs to a category, which decides what it means for dates, links and progress. Changing a status's category moves its tasks with it; a removed status's tasks take the first status of their category.</p>

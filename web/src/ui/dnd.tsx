@@ -13,7 +13,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { createContext, use, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Ico } from './Icon';
 
@@ -75,7 +75,18 @@ interface Shared {
   children: ReactNode;
 }
 
+/** While dragging, Esc cancels the drag only: marked handled before a Radix dialog or popover sees it and closes. */
+function useEscGuard(dragging: boolean) {
+  useEffect(() => {
+    if (!dragging) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') e.preventDefault() };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [dragging]);
+}
+
 function Overlay({ id, anim, render }: { id: Id | null; anim: DropAnimation | null; render: (id: Id) => ReactNode }) {
+  useEscGuard(id !== null);
   // Portalled so a transformed ancestor (a dialog) can't offset the fixed-position overlay.
   return createPortal(<DragOverlay dropAnimation={anim} className="drag-overlay">{id === null ? null : render(id)}</DragOverlay>, document.body);
 }
@@ -102,6 +113,7 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
 }
 
 type Groups = Readonly<Record<Id, readonly Id[]>>;
+const NONE: readonly Id[] = [];
 const GroupsCtx = createContext<Groups>({});
 const find = (g: Groups, id: Id) => g[id] ? id : id.startsWith(GROUP) ? id.slice(GROUP.length) : Object.keys(g).find(k => g[k]!.includes(id));
 
@@ -152,7 +164,7 @@ export function SortableGroup({ id, axis = 'y', children }: {
   axis?: 'x' | 'y';
   children: (ids: readonly Id[], dropRef: (el: HTMLElement | null) => void, isOver: boolean) => ReactNode;
 }) {
-  const ids = use(GroupsCtx)[id] ?? [];
+  const ids = use(GroupsCtx)[id] ?? NONE;
   const { setNodeRef, isOver } = useDroppable({ id: GROUP + id, data: { group: id } });
   return <SortableContext id={id} items={ids as Id[]} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>
     {children(ids, setNodeRef, isOver)}
