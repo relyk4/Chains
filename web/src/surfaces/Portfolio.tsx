@@ -16,7 +16,8 @@ import { CheckRow, LateFlag } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
 import { Tip } from '../ui/Tip';
-import { AppBarStart } from './Main';
+import { ErrorRetry, Meter, Skeleton, Empty } from '../ui/parts';
+import { PageHeader } from './ToolPage';
 
 function showPortfolio() {
   setView({ portfolio: true, tool: null, calendar: false, poker: false, retro: false, pio: false, decisions: false, raid: false, report: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
@@ -61,23 +62,19 @@ export function Portfolio() {
   };
   const all = () => { setPick(null); LS.del(K.portfolio) };
   return <main className="main pf-page" id="pf">
-    <header className="appbar">
-      <AppBarStart />
-      <h2 className="cal-ttl" id="pf-h"><Ico n="gantt" />Portfolio</h2>
+    <PageHeader icon="gantt" title="Portfolio" titleId="pf-h" search={false} bar={
       <Pop id="pf-pick" label="Plans in the portfolio" trigger={<button className="btn sm" id="pf-pick-btn"><Ico n="filter" />{`Plans: ${pick === null ? 'all' : ids.length}`}<Ico n="chev-down" c="cv" /></button>}>
         <div className="pf-picks">
           <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={all}>Show every plan</button>
           {plans.map(p => <CheckRow key={p.id} cls="fo" data-pf={p.id} checked={ids.includes(p.id)} onChange={(v: boolean) => toggle(p.id, v)} inner={<span>{p.name || 'Untitled plan'}</span>} />)}
         </div>
-      </Pop>
-      <span className="grow"></span>
-    </header>
+      </Pop>} />
     <div className="content pf-content">
-      {mine?.err ? <section className="pk-hero pio-empty"><h1>Couldn't load the portfolio</h1><p>{mine.err}</p><button className="btn pri" id="pf-retry" onClick={() => setTries(tries + 1)}><Ico n="reset" />Retry</button></section>
-        : !P ? <div className="pk-wait" aria-busy="true" />
-        : !P.plans.length ? <section className="pk-hero pio-empty" id="pf-empty"><Ico n="gantt" c="pf-empty-ico" />
-          {pick === null ? <><h1>No plans yet</h1><p>Make a plan and it shows here with its objectives, features and releases.</p></>
-            : <><h1>No plans picked</h1><p>Pick the plans to show with the Plans button above.</p><button className="btn" onClick={all}>Show every plan</button></>}</section>
+      {mine?.err ? <ErrorRetry className="pio-empty" retryId="pf-retry" onRetry={() => setTries(tries + 1)}>{`Couldn't load the portfolio: ${mine.err}`}</ErrorRetry>
+        : !P ? <Skeleton label="Loading the portfolio" />
+        : !P.plans.length ? (pick === null
+          ? <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans yet">Make a plan and it shows here with its objectives, features and releases.</Empty>
+          : <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={all}>Show every plan</button>}>Pick the plans to show with the Plans button above.</Empty>)
         : <Chart plans={P.plans} lo={P.lo} hi={P.hi} />}
     </div>
   </main>;
@@ -103,7 +100,7 @@ function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null
       <div className="pf-row pf-ph" role="row">
         <span className="pf-name" role="rowheader"><b>{p.name}</b></span>
         <span className="pf-num" role="cell"><Tip tip={`${p.done} of ${pl(p.total, 'task')} done`}><span className="pf-pct" tabIndex={0}>
-          <span className="pf-meter" aria-hidden="true"><i style={{ width: `${p.pct}%` }} /></span>{`${p.pct}%`}</span></Tip></span>
+          <Meter className="pf-meter" value={p.done} max={p.total} label={`${p.name}: ${p.done} of ${p.total} done`} />{`${p.pct}%`}</span></Tip></span>
         <span className="pf-flag" role="cell"><LateFlag od={p.od} ls={p.ls} rk={p.rk} /></span>
         <span className="pf-track" role="cell"><span className="pf-now" style={{ left: x(t) }} /></span>
       </div>

@@ -5,7 +5,8 @@ import { useState, type DragEvent, type FormEvent } from 'react';
 import { addComment, dot, editCard, groupCard, removeCard, removeComment, type Board, type Card, type TaskRef } from '../state/retro';
 import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
-import { Item, Menu, Sep } from '../ui/menus';
+import { Item, Sep } from '../ui/menus';
+import { Meta, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 
 /** The card id being dragged, shared by the columns and cards (one drag at a time). */
@@ -29,7 +30,7 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
     onDragOver={canGroup ? e => { e.preventDefault(); e.stopPropagation(); setOver(true) } : undefined} onDragLeave={() => setOver(false)} onDrop={canGroup ? drop : undefined}>
     <p className="rt-ct">{hidden ? 'Hidden until the reveal' : c.text}</p>
     {c.task ? <span className={'chip rt-task' + (c.task.gone ? ' gone' : '')} data-task={c.task.item}>{taskSay(c.task)}</span> : null}
-    <span className="pk-sm rt-by">{c.by_name ?? 'Someone'}{c.owner ? ` · Owner ${c.owner}` : ''}</span>
+    <Meta as="span" className="rt-by">{c.by_name ?? 'Someone'}{c.owner ? ` · Owner ${c.owner}` : ''}</Meta>
     <div className="rt-cf">
       <Votes c={c} down={false} on={vote} />
       <Votes c={c} down on={vote} />
@@ -37,12 +38,12 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
         <Ico n="message" />{String(n)}
       </button> : null}
       <span className="pk-sp" />
-      {ro || hidden && !c.mine ? null : <Menu id={`rt-cm-${c.id}`} label="Card" open={menu} onOpenChange={setMenu} trigger={<button className="btn sm quiet rt-cmb" aria-label="Card actions"><Ico n="more" /></button>}>
+      {ro || hidden && !c.mine ? null : <RowMenu id={`rt-cm-${c.id}`} label="Card actions" className="rt-cmb" open={menu} onOpenChange={setMenu}>
         {c.col === 'actions' && !c.task && !hidden ? <Item data-mktask={c.id} onSelect={() => onTask(c)}><Ico n="map" />Make a plan task…</Item> : null}
         {c.group ? <Item data-ungroup={c.id} onSelect={() => void groupCard(c.id, null)}><Ico n="unlink" />Take out of the group</Item> : null}
         {b.columns.filter(x => x.id !== c.col).map(x => <Item key={x.id} onSelect={() => void editCard(c.id, { col: x.id })}><Ico n="swap" />{`Move to ${x.name}`}</Item>)}
         {c.mine || b.can_facilitate ? <><Sep /><Item className="danger" data-rmcard={c.id} onSelect={() => void removeCard(c.id)}><Ico n="trash" />Remove card</Item></> : null}
-      </Menu>}
+      </RowMenu>}
     </div>
     {thread && c.comments ? <Thread c={c} ro={ro} /> : null}
   </div>;
@@ -63,10 +64,10 @@ function Thread({ c, ro }: { c: Card; ro: boolean }) {
   const send = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (t) void addComment(c.id, t).then(ok => { if (ok) setText('') }) };
   return <div className="rt-thread" data-thread={c.id}>
     {list.length ? <ul>{list.map(m => <li key={m.id} data-comment={m.id}>
-      <div className="rt-cmh"><span className="rt-cmw"><span className="rt-cma">{m.by_name}</span><span className="pk-sm">{stamp(m.at)}</span></span>
+      <div className="rt-cmh"><span className="rt-cmw"><span className="rt-cma">{m.by_name}</span><Meta as="span">{stamp(m.at)}</Meta></span>
         {!ro && m.can_delete ? <IconButton icon="x" className="sm quiet" data-rmcomment={m.id} label={`Delete ${m.mine ? 'your' : `${m.by_name}'s`} comment`} onClick={() => void removeComment(c.id, m.id)} /> : null}</div>
       <p className="rt-ct">{m.text}</p>
-    </li>)}</ul> : <p className="pk-sm">No comments yet.</p>}
+    </li>)}</ul> : <Meta>No comments yet.</Meta>}
     {ro || list.length >= 50 ? null : <form className="rt-add" onSubmit={send}>
       <input data-comment-add={c.id} aria-label="Add a comment" maxLength={500} placeholder="Add a comment…" value={text} onChange={e => setText(e.target.value)} />
       <IconButton icon="plus" type="submit" label="Add comment" disabled={!text.trim()} />

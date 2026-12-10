@@ -9,6 +9,7 @@ import { Count, IconButton } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
+import { RowMenu } from '../ui/parts';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
 import { Avatar, BulkBar } from './TeamMembers';
@@ -60,13 +61,13 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>
     <td className={'pt-c-team' + (team ? '' : ' pt-ro')}>{team ?? 'No team'}</td>
     <td className="pt-c-seen pt-ro">{p.last_seen ? ago(p.last_seen) : 'Never signed in'}</td>
-    <td className="pt-c-act">{edit || pwd || join ? <Menu id={'pt-pm-' + p.id} label={`Actions for ${who}`} trigger={<IconButton icon="more" className="sm quiet pt-mo" label={`Actions for ${who}`} aria-haspopup="menu" />}>
+    <td className="pt-c-act">{edit || pwd || join ? <RowMenu id={'pt-pm-' + p.id} className="pt-mo" label={`Actions for ${who}`}>
       {edit ? <Item data-pe="edit" onSelect={() => setDlg('edit')}><Ico n="pencil" />Edit…</Item> : null}
       {join ? <Item data-add={String(p.id)} onSelect={() => { editPerson(p, { team_id: me.team_id }).catch((e: Error) => toast(e.message)) }}><Ico n="plus" />{`Add to ${data.team?.name ?? 'your team'}`}</Item> : null}
       {pwd && (edit || join) ? <Sep /> : null}
       {pwd ? <Item data-pwd-set={String(p.id)} onSelect={() => setDlg('set')}><Ico n="lock" />Set temporary password…</Item> : null}
       {pwd && p.has_password ? <Item data-pwd-off={String(p.id)} onSelect={() => setDlg('off')}><Ico n="unlock" />Turn off password sign-in…</Item> : null}
-    </Menu> : null}
+    </RowMenu> : null}
       {dlg === 'edit' ? <PersonEdit p={p} data={data} onClose={() => setDlg('')} /> : dlg ? <PasswordDialog p={p} mode={dlg} onClose={() => setDlg('')} /> : null}</td>
   </tr>;
 }

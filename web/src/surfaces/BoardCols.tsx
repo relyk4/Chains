@@ -17,6 +17,7 @@ import { DragHandle, useSortableItem } from '../ui/dnd';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
+import { RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { openStatuses } from './Statuses';
 
@@ -73,8 +74,7 @@ export function ColHead({ st, n, b, i, last, collapsed, why }: { st: PStatus; n:
 function ColMenu({ st, i, last, why }: { st: PStatus; i: number; last: boolean; why: string }) {
   const col = st.id, nm = st.name, edit = useCanEdit();
   const mv = (d: -1 | 1) => { const S = store.get().plan.S, L = statuses(S), shown = L.filter(s => !S.board?.hidden?.includes(s.id)), to = shown[i + d]; if (to) moveCol(col, to.id) };
-  return <Menu id={'kn-cm-' + col} label={`${nm} column`}
-    trigger={<IconButton icon="more" className="quiet sm" data-colm={col} label={`${nm} column options`} tip="Column options" />}>
+  return <RowMenu id={'kn-cm-' + col} data-colm={col} label={`${nm} column options`} tip="Column options">
     <Item data-act="settings" onSelect={() => dlg.set({ col })}><Ico n="settings" />Column settings…</Item>
     <Item data-act="collapse" onSelect={() => setCollapsed(col, true)}><Ico n="fold" />Collapse</Item>
     <Item data-act="hide" onSelect={() => setHidden(col, true)}><Ico n="eye-off" />Hide</Item>
@@ -85,7 +85,7 @@ function ColMenu({ st, i, last, why }: { st: PStatus; i: number; last: boolean; 
       <Item data-act="add" onSelect={() => addCol(col)}><Ico n="plus" />Add column after</Item>
       <Item data-act="delete" className="danger" disabled={!!why} tip={why || undefined} onSelect={() => delCol(col)}><Ico n="trash" />Delete column</Item>
     </> : null}
-  </Menu>;
+  </RowMenu>;
 }
 
 /** The Board options menu in the bar: swimlanes, hidden columns to show again, adding a column, the statuses. */
