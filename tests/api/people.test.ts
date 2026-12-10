@@ -158,6 +158,10 @@ describe("PeopleTest", () => {
       expect([back.team_id, back.role]).toEqual([a, "pm"]);
       const self = await as("pat@agency.mil", "PATCH", `/api/people/${ids.pat}`, { team_id: null });
       expect([self.team_id, self.role]).toEqual([null, "member"]);
+      // a PM with no team who joins one stays a PM
+      await as("root@agency.mil", "PATCH", `/api/people/${ids.wes}`, { team_id: null, role: "pm" });
+      const joined = await as("root@agency.mil", "PATCH", `/api/people/${ids.wes}`, { team_id: a });
+      expect([joined.team_id, joined.role]).toEqual([a, "pm"]);
     },
   }, test);
 });
