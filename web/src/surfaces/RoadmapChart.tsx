@@ -183,9 +183,11 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
           return <g key={c.cls + c.n} className={'rm-u ' + c.cls + (c.now ? ' now' : '')}>
             <rect x={x} y={y} width={w} height={top || v.zoom !== 'year' ? HEAD / 2 : HEAD} />
             <text x={x + (c.u === 'day' ? 4 : 6)} y={y + (top || v.zoom !== 'year' ? HEAD / 4 : HEAD / 2)}>{say}</text>
-            {top ? null : <line className="rm-grid" x1={x} x2={x} y1={HEAD} y2={L.H} />}
           </g> })}
         {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '') + (l.lane.fill ? ' tint' : '')} style={l.lane.fill ? tone(l.lane.fill) : undefined} x={0} y={l.y} width={L.span} height={l.h} />)}
+        {/* Every column's border runs from the header to the foot of the last lane, over the lanes' backgrounds; where a
+            top-row unit (a month, a year) starts, the line is heavier. */}
+        <g className="rm-gridg" aria-hidden="true">{L.units.filter(c => c.a > v.lo).map(c => <line key={c.cls + c.n} className={'rm-grid ' + c.cls} x1={L.x(c.a)} x2={L.x(c.a)} y1={c.cls === 'up' || v.zoom === 'year' ? 0 : HEAD / 2} y2={L.H} />)}</g>
         {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={L.tx} y={L.H + 16}>Time now</text></g>}
         {layers.map(([, n]) => n)}
         {from && drag ? <line className="rm-linking" x1={isMark(from.e.kind) ? from.x + from.h / 2 : from.x + from.w} y1={from.y + from.h / 2} x2={drag.px} y2={drag.py} /> : null}

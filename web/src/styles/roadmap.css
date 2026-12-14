@@ -31,7 +31,8 @@
 .rm-u.now rect{fill:var(--accent-soft)}
 .rm-u text{dominant-baseline:central;fill:var(--mute)}
 .rm-u.up text{fill:var(--ink);font-weight:var(--w-bold)}
-.rm-grid{stroke:var(--line);stroke-width:1}
+.rm-grid{stroke:var(--line);stroke-width:1;pointer-events:none}
+.rm-grid.up{stroke-width:2}
 .rm-lb{fill:var(--bg);stroke:var(--hair);stroke-width:1}
 .rm-lb.odd{fill:var(--chrome)}
 .rm-lb.tint{fill:color-mix(in srgb,var(--c) 12%,var(--bg))}
