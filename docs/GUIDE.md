@@ -143,7 +143,11 @@ Jira. The [README](../README.md) has the short tour.
     with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
     taller. Drag the dot at an entry's right onto another entry for an arrow
-    between them, which follows both; a line's ends drag too.
+    between them, which follows both; a line's ends drag too. Arrows run
+    behind everything, as a Gantt draws a dependency: down from where one
+    entry ends and across into the next. Drag an arrow sideways to move its
+    upright part (the arrows in an entry's editor move it a week at a time;
+    the reset button puts it back); a click on an arrow opens its entry.
   - **Lane heights.** A lane grows by itself to hold its entries. Drag the
     bottom edge of its name, as you would a spreadsheet row, to make it
     taller (or use the up and down arrow keys there); it still grows past that
