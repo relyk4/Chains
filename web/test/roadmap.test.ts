@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
-import { rmLayout, RMS, rollup, showEntry, showRoadmap, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, rmLayout, RMS, rollup, showEntry, showRoadmap, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -54,6 +54,51 @@ describe('norm() roadmap', () => {
   test('entries need a lane; a marker links one item', () => {
     expect(plan({ lanes: [], entries: [{ id: 'e1', lane: 'l1', kind: 'bar' }] }).roadmap!.entries).toEqual([]);
     expect(plan({ lanes: [lane], entries: [{ id: 'e1', lane: 'l1', kind: 'ms', links: ['m1', 't1'] }] }).roadmap!.entries[0]!.links).toEqual(['m1']);
+  });
+
+  test('how entries look (#554) comes through as it is, and a lane\'s background', () => {
+    const rm = { lanes: [{ ...lane, fill: '#3e9b4f', h: 240 }],
+      arrows: [{ id: 'a1', from: 'e1', to: 'e2', color: '#dc3b5d', dash: 'dashed', route: 'down', leg: '2030-02-10' }],
+      entries: [{ id: 'e1', lane: 'l1', kind: 'bar', label: 'Build', start: '2030-01-06', end: '2030-02-28', color: '#654dc4', y: 40, h: 52, shape: 'rect', fill: 'hatch', lp: 'above', ink: '#123456', dates: true, z: 3 },
+        { id: 'e2', lane: 'l1', kind: 'sym', label: '', start: '2030-02-01', end: '', color: '#ab6400', shape: 'arrow-up', fill: 'outline', h: 30, y: 4 },
+        { id: 'e3', lane: 'l1', kind: 'text', label: 'Dates are assumptions', start: '2030-01-01', end: '', h: 18, color: '#60646c' },
+        { id: 'e4', lane: 'l1', kind: 'line', label: '', start: '2030-01-01', end: '2030-03-01', y: 10, y2: 80, h: 3, dash: 'dotted', ends: 'both' },
+        { id: 'e5', lane: 'l1', kind: 'ms', label: 'Go', start: '2030-03-01', end: '', shape: 'circle', lp: 'right' }] };
+    expect(plan(rm).roadmap).toEqual(rm as never);
+  });
+
+  test('looks an entry can\'t have are dropped; sizes and places are kept in range', () => {
+    const r = plan({ lanes: [lane], entries: [
+      { id: 'e1', lane: 'l1', kind: 'bar', start: '2030-01-01', end: '2030-02-01', shape: 'star', fill: 'plaid', lp: 'left', h: 999, y: 1e9, dates: 'yes', ink: 'blue', dash: 'dashed', ends: 'both' },
+      { id: 'e2', lane: 'l1', kind: 'sym', start: '2030-01-01', shape: 'arrow', links: ['m1'], h: 1, y: 12.6 },
+      { id: 'e3', lane: 'l1', kind: 'text', label: 'x'.repeat(1200), start: '2030-01-01', shape: 'circle', fill: 'hatch', dates: true, rag: 'red' },
+      { id: 'e4', lane: 'l1', kind: 'line', start: '2030-01-01', lp: 'in', h: 50, rag: 'red' }] }).roadmap!;
+    const [bar, sym, note, line] = r.entries;
+    expect(bar).toEqual({ id: 'e1', lane: 'l1', kind: 'bar', label: '', start: '2030-01-01', end: '2030-02-01', color: lane.color, h: 160, y: 4000 });
+    expect(sym).toEqual({ id: 'e2', lane: 'l1', kind: 'sym', label: '', start: '2030-01-01', end: '', h: 10, y: 13 });
+    expect(note!.label).toHaveLength(1000);
+    expect(['shape', 'fill', 'dates', 'rag'].filter(k => k in note!)).toEqual([]);
+    // A line without an end ends where it starts, at its start's height: a short line placed to be dragged out.
+    expect(line).toEqual({ id: 'e4', lane: 'l1', kind: 'line', label: '', start: '2030-01-01', end: '2030-01-01', h: 12, y: 12, y2: 12 });
+  });
+
+  test('a line given backwards turns round, its ends with it', () => {
+    const e = plan({ lanes: [lane], entries: [{ id: 'e1', lane: 'l1', kind: 'line', start: '2030-03-01', end: '2030-01-01', y: 5, y2: 90 }] }).roadmap!.entries[0]!;
+    expect([e.start, e.end, e.y, e.y2]).toEqual(['2030-01-01', '2030-03-01', 90, 5]);
+  });
+
+  test('arrows join two entries that are there, once each way, never to themselves or to a line', () => {
+    const es = ['b1', 'b2'].map(id => ({ id, lane: 'l1', kind: 'bar', start: '2030-01-01', end: '2030-01-10' }));
+    const r = plan({ lanes: [lane], entries: [...es, { id: 'ln', lane: 'l1', kind: 'line', start: '2030-01-01', end: '2030-01-05' }],
+      arrows: [{ id: 'a1', from: 'b1', to: 'b2', route: 'zigzag', color: 'red' }, { id: 'a2', from: 'b1', to: 'b2' }, { id: 'a3', from: 'b2', to: 'b1' },
+        { id: 'a4', from: 'b1', to: 'b1' }, { id: 'a5', from: 'b1', to: 'gone' }, { id: 'a6', from: 'ln', to: 'b1' }, { id: 'a3', from: 'b2', to: 'b1' }, 'x'] }).roadmap!;
+    expect(r.arrows).toEqual([{ id: 'a1', from: 'b1', to: 'b2' }, { id: 'a3', from: 'b2', to: 'b1' }]);
+    expect('arrows' in plan({ lanes: [lane], entries: es, arrows: [] }).roadmap!).toBe(false);
+  });
+
+  test('the view takes days and weeks', () => {
+    expect(norm({ items, rmView: { zoom: 'day', range: null } })!.rmView!.zoom).toBe('day');
+    expect(norm({ items, rmView: { zoom: 'week', range: null } })!.rmView!.zoom).toBe('week');
   });
 });
 
@@ -129,28 +174,88 @@ describe('roadmap-only entries stay out of the plan', () => {
 
 describe('rmLayout packs entries clear of each other', () => {
   // 10px a day from day 0 (the lane column is RMS.LW wide) and 10px a character, so the sums are easy to follow.
-  const ent = (id: string, kind: RmShown['kind'], label: string, a: number, b = a, sub = ''): RmShown =>
-    ({ id, kind, label, sub, a, b, color: 'blue', rag: 'green', auto: true, linked: false, gone: false, open: [], state: 'open' });
-  const lay = (...entries: RmShown[]) => {
-    const v: RmShownAll = { lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' };
-    const L = rmLayout(v, RMS.LW + 1000, s => s.length * 10);
-    return Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p]));
+  const ent = (id: string, kind: RmShown['kind'], label: string, a: number, b = a, o: Partial<RmShown> = {}): RmShown =>
+    ({ id, kind, label, sub: '', a, b, color: 'blue', rag: 'green', auto: true, linked: false, gone: false, open: [], state: 'open', ...o });
+  const layAll = (entries: RmShown[], o: Partial<RmShownAll> = {}) => {
+    const v: RmShownAll = { lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month', ...o };
+    return rmLayout(v, RMS.LW + 1000, s => s.length * 10);
   };
+  const lay = (...entries: RmShown[]) => Object.fromEntries(layAll(entries).lanes[0]!.placed.map(p => [p.e.id, p]));
+  const top = RMS.HEAD;
   test('a label that fits goes inside its bar, and the next bar shares the row', () => {
     const P = lay(ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 21, 40));
     expect(P.a!.inside).toBe(true);
     expect(P.b!.y).toBe(P.a!.y);
   });
-  test("a label that doesn't fit sits after its bar and pushes a bar it would cover to the next row", () => {
+  test("a label that doesn't fit goes above its bar, and a bar it would cover goes to the next row", () => {
     const P = lay(ent('a', 'bar', 'A long label', 0, 1), ent('b', 'bar', 'abc', 5, 30));
-    expect(P.a!.inside).toBe(false);
+    expect([P.a!.inside, P.a!.lp]).toEqual([false, 'above']);
+    expect(P.a!.y).toBe(top + RMS.PAD + RMS.LH + 2);
     expect(P.b!.y).toBe(P.a!.y + RMS.BAR + RMS.GAP);
+  });
+  test('bars in a row line up, the row as tall as its tallest bar and label', () => {
+    const P = lay(ent('a', 'bar', 'A long label', 0, 1), ent('c', 'bar', 'abc', 20, 40, { h: 52 }), ent('d', 'bar', 'abc', 0, 40));
+    expect(P.c!.y).toBe(P.a!.y);
+    expect(P.d!.y).toBe(P.c!.y + 52 + RMS.GAP);
   });
   test('markers go under every bar, and markers whose labels would overlap stack', () => {
     const P = lay(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 40), ent('m', 'ms', 'First marker', 20), ent('n', 'ms', 'Second marker', 22), ent('o', 'ms', 'x', 80));
     const barsEnd = Math.max(P.a!.y, P.b!.y) + RMS.BAR;
     for (const k of ['m', 'n', 'o']) expect(P[k]!.y).toBeGreaterThan(barsEnd);
-    expect(P.n!.y).toBe(P.m!.y + RMS.MK);
+    // Under m's symbol and its label line.
+    expect(P.n!.y).toBeGreaterThanOrEqual(P.m!.y + P.m!.h + RMS.LH);
     expect(P.o!.y).toBe(P.m!.y);
+  });
+  test('an entry placed by hand goes where it was put, over a bar if that is where, and the lane grows to hold it', () => {
+    const L = layAll([ent('a', 'bar', 'abc', 0, 30), ent('s', 'sym', '', 10, 10, { y: RMS.PAD, h: 30 }), ent('far', 'bar', 'abc', 0, 30, { y: 300 })]);
+    const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p]));
+    expect(P.a!.y).toBe(top + RMS.PAD);
+    expect(P.s!.y).toBe(P.a!.y);
+    expect(P.far!.y).toBe(top + 300);
+    expect(L.lanes[0]!.h).toBe(300 + RMS.BAR + RMS.PAD);
+  });
+  test('a line runs between its days and heights; a note starts at its day', () => {
+    const P = lay(ent('ln', 'line', '', 10, 30, { y: 5, y2: 60, h: 3 }), ent('t', 'text', 'Note', 40, 40, { h: 26 }));
+    expect([P.ln!.x, P.ln!.y, P.ln!.x2, P.ln!.y2, P.ln!.h]).toEqual([105, top + 5, 305, top + 60, 3]);
+    expect([P.t!.x, P.t!.w]).toEqual([400, 80]);
+  });
+  test('an arrow goes straight across to the next entry in its row, its head at the target', () => {
+    const L = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60)], { arrows: [{ id: 'r', from: 'a', to: 'b' }, { id: 'x', from: 'a', to: 'gone' }] });
+    expect(L.arrows.map(a => a.a.id)).toEqual(['r']);
+    const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), cy = P.a!.y + RMS.BAR / 2;
+    expect(L.arrows[0]!.d).toBe(`M202,${cy} H392`);
+    expect(L.arrows[0]!.head.split(' ')[0]).toBe(`398,${cy}`);
+  });
+  test('to a lower row, an arrow drops from where the bar ends and goes across into the next, or down into one already started', () => {
+    // a ends at 200px; its arrow point reaches back 10px, so the drop is at 186.
+    const L = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 }), ent('c', 'bar', 'abc', 10, 40, { y: 200 })],
+      { arrows: [{ id: 'ab', from: 'a', to: 'b' }, { id: 'ac', from: 'a', to: 'c' }] });
+    const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), bot = P.a!.y + RMS.BAR, [ab, ac] = L.arrows;
+    expect(ab!.d).toBe(`M186,${bot} V${P.b!.y + RMS.BAR / 2} H392`);
+    expect(ac!.d).toBe(`M186,${bot} V${P.c!.y - 8}`);
+    expect(ac!.head.split(' ')[0]).toBe(`186,${P.c!.y - 2}`);
+  });
+  test('an arrow moved by hand stands its leg on its day, leaving and entering the entries by their sides', () => {
+    // a: 0 to 200px, b: 400 to 600px placed lower; the leg moved to day 30 stands at 305px, between them.
+    const L = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg: '1970-01-31' }] });
+    const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), acy = P.a!.y + RMS.BAR / 2, bcy = P.b!.y + RMS.BAR / 2;
+    expect(L.arrows[0]!.d).toBe(`M202,${acy} H305 V${bcy} H392`);
+    // Moved within a's width, it drops from a's bottom there.
+    const M = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg: '1970-01-06' }] });
+    expect(M.arrows[0]!.d).toBe(`M55,${P.a!.y + RMS.BAR} V${bcy} H392`);
+  });
+  test('arrows lie under every entry', () => {
+    expect(ARROW_Z).toBeLessThan(Math.min(...(['bar', 'line', 'ms', 'sym', 'text'] as const).map(kind => zOf({ kind }))));
+  });
+  test('a lane set taller by hand is that tall, and still grows past it to hold its entries', () => {
+    const v = (h: number | undefined, entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', h, folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
+    const lane = (h: number | undefined, entries: RmShown[] = []) => rmLayout(v(h, entries), RMS.LW + 1000, s => s.length * 10).lanes[0]!;
+    expect([lane(undefined).h, lane(200).h, lane(200).auto]).toEqual([RMS.MIN_H, 200, RMS.MIN_H]);
+    const tall = lane(200, [ent('far', 'bar', 'abc', 0, 30, { y: 400 })]);
+    expect([tall.h, tall.auto]).toEqual([400 + RMS.BAR + RMS.PAD, 400 + RMS.BAR + RMS.PAD]);
+  });
+  test('days and weeks zoom in: a day is at least 24 and 6 pixels wide', () => {
+    const ppd = (zoom: RmShownAll['zoom']) => rmLayout({ lanes: [], rag: 'green', auto: true, lo: 0, hi: 1000, T: 0, zoom }, RMS.LW + 100).ppd;
+    expect([ppd('day'), ppd('week'), ppd('month')]).toEqual([24, 6, 3.4]);
   });
 });

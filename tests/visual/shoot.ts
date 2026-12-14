@@ -136,12 +136,14 @@ const STATES: State[] = [
   { name: 'grid-steps-pinned', run: async p => { await view('grid')(p); for (const i of [0, 2]) { const td = p.locator('#gridv tbody tr.task td[data-k=step]').nth(i), n = +(await td.innerText()); await td.dispatchEvent('dblclick'); const inp = p.locator('#gridv td.editing input'); await inp.fill(String(n + 2)); await inp.press('Enter'); await p.keyboard.press('Escape') } await p.waitForSelector('#gridv .gpin'); await p.waitForTimeout(200) } },
   { name: 'gantt', run: view('gantt') },
   { name: 'rel-list', run: view('rel') },
-  // The High-level roadmap (#397): the sample plan's chart, its zoom, an entry's editor and the Lanes dialog. Its entries
-  // are SVG, which has no click(), so they get a click event.
+  // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
+  // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
   ed('roadmap-quarters', press('#rm-btn'), press('#rm-zoom [data-rm-z=quarter]')),
+  ed('roadmap-days', press('#rm-btn'), press('#rm-zoom [data-rm-z=day]')),
   ed('roadmap-entry', press('#rm-btn'), svgClick('#rm-in .rm-bar'), async p => { await p.waitForSelector('#rm-dlg') }),
   ed('roadmap-star', press('#rm-btn'), svgClick('#rm-in .rm-mk.k-dec'), async p => { await p.waitForSelector('#rm-dlg') }),
+  ed('roadmap-symbol', press('#rm-btn'), svgClick('#rm-in .rm-mk.k-sym'), async p => { await p.waitForSelector('#rm-dlg') }),
   // A lane's menu, in a phone-width window as well (each state is shot at 1440 and 390 wide).
   ed('roadmap-lane-menu', press('#rm-btn'), async p => { await p.click('#rm-in [data-rm-lm]'); await p.waitForSelector('[role=menu]'); await p.waitForTimeout(150) }),
   ed('roadmap-lanes', press('#rm-btn'), press('#rm-lanes-btn'), async p => { await p.waitForSelector('#rm-lanes') }),

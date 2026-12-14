@@ -1,8 +1,9 @@
 /* The High-level roadmap (#397): the page (.rm) is the logs' layout with the chart in its body. The chart (.rm-scroll)
-   scrolls sideways under a sticky lane column (.rm-lanes); the time axis, lanes, bars (.rm-bar, arrows in their colour
-   --c, a RAG dot at the start) and markers (.rm-mk, the map's symbols with a label under them) are one SVG. Colour
-   means state: RAG dots, reached and late markers, open (yellow) and made (green) decisions. .rm-act is editing only,
-   left out of exports and print. */
+   scrolls sideways under a sticky lane column (.rm-lanes); the time axis, lanes, bars (.rm-bar, in their colour --c,
+   a RAG dot at the start), markers and symbols (.rm-mk), notes (.rm-note), lines (.rm-line) and the arrows between
+   entries (.rm-arw) are one SVG. Colour means state on markers left in their usual look (RAG dots, reached and late
+   markers, open and made decisions); an entry given a colour (#554) takes it (.own), its name colour --ink-own
+   (.inked). .rm-act is editing only, left out of exports and print. */
 .rm{height:100vh;height:100dvh;overflow:hidden}
 .rm-body{flex:1;min-height:0;overflow:auto}
 .rm-ph{display:none}
@@ -17,28 +18,44 @@
 .rm-in{position:relative;display:flex}
 .rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
 .rm-corner{box-sizing:border-box;border-bottom:1px solid var(--line)}
-.rm-lh{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
+.rm-lh{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
 .rm-lh.folded{background:var(--pane)}
+/* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and focus. */
+.rm-lrz{position:absolute;left:0;right:0;bottom:0;height:var(--grab);cursor:row-resize;touch-action:none}
+.rm-lrz:is(:hover,:focus-visible){outline:none;background:linear-gradient(var(--accent),var(--accent)) bottom/100% 2px no-repeat}
 .rm-ln{flex:1;min-width:0;font-size:var(--t-sm);font-weight:var(--w-medium);overflow-wrap:break-word}
 .rm-tools{display:inline-flex;flex:none;gap:var(--s1)}
 .rm-off{flex-basis:100%;order:3;color:var(--mute);font-size:var(--t-xs)}
 .rm-in.narrow .rm-ln{flex-basis:100%;order:2}
 .rm-in.narrow .rm-tools{margin-left:auto}
 
-.rm-svg{display:block;flex:none;overflow:visible;font-size:var(--t-sm)}
+.rm-svg{display:block;flex:none;overflow:visible;font-size:var(--t-sm);-webkit-user-select:none;user-select:none}
 .rm-u rect{fill:var(--chrome);stroke:var(--line);stroke-width:1}
 .rm-u.now rect{fill:var(--accent-soft)}
 .rm-u text{dominant-baseline:central;fill:var(--mute)}
 .rm-u.up text{fill:var(--ink);font-weight:var(--w-bold)}
-.rm-grid{stroke:var(--line);stroke-width:1}
+.rm-grid{stroke:var(--line);stroke-width:1;pointer-events:none}
+.rm-grid.up{stroke-width:2}
 .rm-lb{fill:var(--bg);stroke:var(--hair);stroke-width:1}
 .rm-lb.odd{fill:var(--chrome)}
+.rm-lb.tint{fill:color-mix(in srgb,var(--c) 12%,var(--bg))}
 .rm-now line{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 4}
 .rm-now text{fill:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);text-anchor:middle}
 
 .rm-bar .rm-shape{fill:var(--c)}
+.rm-bar.f-outline .rm-shape{fill:var(--bg);stroke:var(--c);stroke-width:2}
+.rm-bar:is(.f-hatch,.f-fade) .rm-shape{stroke:var(--c);stroke-width:1.5}
+/* Hatching: stripes of --c on the page colour; fading: --c to almost nothing. */
+.rm-hb{fill:var(--bg)}
+.rm-hl{stroke:var(--c);stroke-width:2.5}
+.rm-g0{stop-color:var(--c)}
+.rm-g1{stop-color:var(--c);stop-opacity:.12}
 .rm-bl{dominant-baseline:central;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-bl.in{fill:var(--onfill)}
+/* A name off the bar, or on stripes, a fade or an outline, reads in ink with a halo in the page colour. */
+.rm-bl:not(.in),.rm-bar:is(.f-outline,.f-hatch,.f-fade) .rm-bl.in{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.rm-svg .inked :is(.rm-bl,.rm-ml){fill:var(--ink-own)}
+.rm-t-d{font-size:var(--t-xs);font-weight:var(--w-regular)}
 .rm-rag{stroke:var(--onfill);stroke-width:1.5}
 .rm-rag.red{fill:var(--red)}
 .rm-ragl{fill:var(--onfill);font-size:var(--t-xs);font-weight:var(--w-bold);text-anchor:middle;dominant-baseline:central;pointer-events:none}
@@ -52,23 +69,49 @@
 .rm-bar.gone .rm-shape{fill:var(--pane);stroke:var(--mute);stroke-dasharray:4 3}
 .rm-bar.gone .rm-bl.in{fill:var(--mute)}
 .rm-rz{fill:transparent;cursor:ew-resize}
+.rm-rzh{fill:transparent;cursor:ns-resize}
 .rm-hit{fill:transparent}
-.rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2}
+.rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2;stroke-linejoin:round}
+/* A star's points are thin: a lighter outline keeps them from closing up. */
+.rm-mk .rm-sym.rm-star{stroke-width:1.25}
 .rm-mk:is(.reached,.decided) .rm-sym{fill:var(--ok);stroke:var(--ok)}
 .rm-mk.late .rm-sym{fill:var(--late);stroke:var(--late)}
 .rm-mk.risk .rm-sym{stroke:var(--late);stroke-dasharray:3 2}
 .rm-mk.released .rm-sym{fill:var(--mark)}
-.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark);stroke-dasharray:3 2}
+/* An open decision: yellow, with its clock glyph; a dashed outline broke up a shape this small. */
+.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark)}
 .rm-mk.gone .rm-sym{fill:var(--pane);stroke:var(--mute);stroke-dasharray:3 2}
+/* A colour set by hand replaces the state's look; the state's glyph still says it. */
+.rm-mk.own .rm-sym{fill:var(--c);stroke:var(--c);stroke-dasharray:none}
+.rm-mk .f-outline .rm-sym{fill:var(--bg);stroke:var(--c);stroke-width:2}
+.rm-mk :is(.f-hatch,.f-fade) .rm-sym{fill:inherit;stroke:var(--c)}
 /* Marker labels sit over the Time now line and grid: a halo in the page colour keeps them legible. */
-.rm-ml,.rm-ms{text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
-.rm-ml{fill:var(--ink);font-weight:var(--w-medium)}
-.rm-ms{fill:var(--mute);font-size:var(--t-xs)}
+.rm-ml{text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;fill:var(--ink);font-weight:var(--w-medium)}
+.rm-ml.rm-t-s{fill:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.rm-tx{fill:var(--c);dominant-baseline:central;font-weight:var(--w-medium);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.rm-ln{fill:none;stroke:var(--c)}
+.rm-ln.dot{stroke-linecap:round}
+.rm-lhd{fill:var(--c)}
+.rm-hitl{stroke:transparent;stroke-width:12}
+.rm-arw{pointer-events:none}
+/* An arrow's wide, unseen stroke to drag it sideways by (#554). */
+.rm-ahit{fill:none;stroke:transparent;stroke-width:10;pointer-events:stroke;cursor:ew-resize}
+.rm-svg .rm-arw:is(:hover,.drag) .rm-ap{stroke-width:2.5}
+.rm-ap{fill:none;stroke:var(--c);stroke-width:1.5}
+.rm-ah{fill:var(--c)}
+/* Editing handles: a line's ends, and the dot at an entry's right to drag an arrow from; shown on hover and focus. */
+.rm-pt,.rm-lk{fill:var(--bg);stroke:var(--accent);stroke-width:2;opacity:0}
+.rm-pt{cursor:move}
+.rm-lk{cursor:crosshair}
+.rm-svg :is(.rm-line,.rm-bar,.rm-mk,.rm-note):is(:hover,:focus-within,.drag) :is(.rm-pt,.rm-lk){opacity:1}
+.rm-svg .target :is(.rm-shape,.rm-sym,.rm-hit){stroke:var(--accent);stroke-width:3}
+.rm-linking{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 3;pointer-events:none}
 .rm-svg [tabindex]{cursor:pointer}
 .rm-svg .mov{cursor:grab;touch-action:none}
 .rm-svg .drag{cursor:grabbing}
 .rm-svg [tabindex]:focus{outline:none}
 .rm-svg [tabindex]:focus-visible :is(.rm-shape,.rm-sym){stroke:var(--accent);stroke-width:3}
+.rm-svg .rm-line[tabindex]:focus-visible .rm-ln,.rm-svg .rm-note[tabindex]:focus-visible .rm-hit{stroke:var(--accent)}
 @media(hover:hover){
   .rm-bar[tabindex]:hover .rm-shape{stroke:var(--mark);stroke-width:1.5}
   .rm-mk[tabindex]:hover .rm-ml{text-decoration:underline}
@@ -87,6 +130,24 @@
 .rm-lname{flex:1;min-width:0}
 .rm-lfold{margin:0;font-weight:var(--w-regular)}
 .rm-swi{display:block;width:100%;height:100%;border-radius:inherit}
+/* The entry's Look (#554): a heading over its own fields, swatches with "none" and any colour, a size in pixels, the
+   arrows from it; the time frame's quick picks. */
+.rm-look{margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--hair)}
+.rm-sec{margin:0;font-size:var(--t-md);font-weight:var(--w-bold)}
+.rm-auto{color:var(--mute)}
+.rm-cust{position:relative;overflow:hidden}
+.rm-cust input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.rm-cust:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.rm-size{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.rm-px{width:var(--w-num)}
+.rm-place{flex-wrap:wrap;gap:var(--s2)}
+.rm-ars{display:flex;flex-direction:column;gap:var(--s2);width:100%;margin:0;padding:0;list-style:none}
+.rm-ar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.rm-arn{flex:1;min-width:0;font-weight:var(--w-regular);overflow-wrap:anywhere}
+/* An arrow's route and style pick from small fields on its own line. */
+.rm-ar .sel{width:auto;flex:none;--fh:var(--ctl-sm)}
+.rm-bend{display:inline-flex;gap:var(--s1)}
+.rm-quick{display:grid;grid-template-columns:repeat(3,auto);gap:var(--s2)}
 
 @media(max-width:900px){
   .rm .appbar .bl,.rm .log-pn{display:none}

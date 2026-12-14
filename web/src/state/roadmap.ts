@@ -3,10 +3,10 @@
 // it is off the page hides the roadmap and the plan keeps it as it is. Model: model/roadmap.ts, roadmapView.ts.
 import { isoDay } from '../../../shared/dates';
 import { dn, mk, nid } from '../model/core';
-import { laneColor, MAX_ENTRIES, MAX_LANES, RM_KINDS } from '../model/roadmap';
-import { showEntry } from '../model/roadmapView';
+import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
+import { showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
-import type { Plan, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
+import type { Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download, fileSafe } from './api';
 import { cell } from './cell';
 import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
@@ -42,6 +42,11 @@ export function addLane() {
 /** A lane's name as typed: one Undo step per visit (beginEdit on focus). */
 export const typeLane = (id: string, name: string) => soft(S => { const l = lane(S, id); if (l) l.name = name });
 export function setLane(id: string, f: (l: RmLane) => void) { mutate(S => { const l = lane(S, id); if (l) f(l) }) }
+/** A lane's height set by hand (#554): the least it is, as it still grows to hold its entries. At or under `auto`, the
+ * height its entries need, or null, it goes back to following them. */
+export function sizeLane(id: string, h: number | null, auto = 0) {
+  setLane(id, l => { if (h === null || h <= auto) delete l.h; else l.h = Math.max(MIN_LANE, Math.min(MAX_Y, Math.round(h))) });
+}
 /** Folds or unfolds a lane: view state (rmView), so anyone may, and it makes no revision. */
 export const foldLane = (id: string, on: boolean) => editView(S => {
   const v = rmv(S), f = (v.folded ?? []).filter(x => x !== id);
@@ -56,19 +61,31 @@ export function moveLane(id: string, to: number) {
     ls.splice(to, 0, ...ls.splice(at, 1));
   });
 }
-/** Deletes a lane and its entries; the toast's Undo puts them back where they were. */
+/** Deletes a lane, its entries and their arrows; the toast's Undo puts them back where they were. */
 export function deleteLane(id: string) {
   const r0 = store.get().plan.S.roadmap, at = r0?.lanes.findIndex(x => x.id === id) ?? -1, l = r0?.lanes[at];
   if (!r0 || !l) return;
-  const es = r0.entries.filter(e => e.lane === id);
-  mutate(S => { const r = rm(S); r.lanes = r.lanes.filter(x => x.id !== id); r.entries = r.entries.filter(e => e.lane !== id) });
+  const es = r0.entries.filter(e => e.lane === id), gone = new Set(es.map(e => e.id)), as = (r0.arrows ?? []).filter(a => gone.has(a.from) || gone.has(a.to));
+  mutate(S => { const r = rm(S); r.lanes = r.lanes.filter(x => x.id !== id); r.entries = r.entries.filter(e => e.lane !== id); dropArrows(r, gone) });
   if (laneEdit.get() === id) laneEdit.set('');
   toast(`Deleted the lane ${l.name.trim() || 'Untitled'}${es.length ? ' and its entries' : ''}`, { label: 'Undo', run: onThisPlan(() => mutate(S => {
     const r = rm(S);
     if (r.lanes.some(x => x.id === id)) return;
     r.lanes.splice(Math.min(at, r.lanes.length), 0, l);
     r.entries.push(...es.filter(e => !r.entries.some(x => x.id === e.id)));
+    putArrows(r, as);
   })) });
+}
+/** Takes away the arrows to or from the ids. */
+function dropArrows(r: Roadmap, ids: ReadonlySet<string>) {
+  if (!r.arrows) return;
+  r.arrows = r.arrows.filter(a => !ids.has(a.from) && !ids.has(a.to));
+  if (!r.arrows.length) delete r.arrows;
+}
+/** Puts arrows back whose ends are both there again. */
+function putArrows(r: Roadmap, as: readonly RmArrow[]) {
+  const ids = new Set(r.entries.map(e => e.id)), back = as.filter(a => ids.has(a.from) && ids.has(a.to) && !r.arrows?.some(x => x.id === a.id));
+  if (back.length) (r.arrows ??= []).push(...back);
 }
 
 // ------------------------------------------------------------------ entries
@@ -81,10 +98,12 @@ export function addEntry(kind: RmKind, laneId?: string) {
     if (r.entries.length >= MAX_ENTRIES) return false;
     if (!r.lanes.length) r.lanes.push({ id: nid(), name: 'New lane', color: laneColor(0) });
     const l = r.lanes.find(x => x.id === laneId) ?? r.lanes[0]!;
-    const e: RmEntry = { id, lane: l.id, kind, label: kind === 'bar' ? 'New bar' : 'New ' + RM_KINDS[kind].toLowerCase(), start: d, end: kind === 'bar' ? plus(d, 27) : '' };
-    if (kind === 'bar') e.color = l.color;
+    const label = kind === 'bar' ? 'New bar' : kind === 'text' ? 'New note' : kind === 'sym' || kind === 'line' ? '' : 'New ' + RM_KINDS[kind].toLowerCase();
+    const e: RmEntry = { id, lane: l.id, kind, label, start: d, end: kind === 'bar' ? plus(d, 27) : kind === 'line' ? plus(d, 13) : '' };
+    if (kind === 'bar' || kind === 'sym') e.color = l.color;
     if (kind === 'ext') e.xs = 'pending';
     if (kind === 'dec') e.dec = 'open';
+    if (kind === 'line') { e.y = 12; e.y2 = 12 }
     r.entries.push(e);
     return true;
   });
@@ -95,17 +114,45 @@ export function addEntry(kind: RmKind, laneId?: string) {
 export type RmText = 'label' | 'team' | 'ref' | 'from';
 export const typeEntry = (id: string, f: RmText, v: string) => soft(S => { const e = entry(S, id); if (e) { if (v || f === 'label') e[f] = v; else delete e[f] } });
 export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(S => { const e = entry(S, id); if (e) f(e, S) }) }
-/** A roadmap-only entry's dates moved (by = both ends, a drag or an arrow key) or one end moved (a resize); a bar's
- * end never goes before its start. */
-export function shiftEntry(id: string, da: number, db: number) {
-  if (!da && !db) return;
-  setEntry(id, e => {
-    if (e.links) return;
-    const s = plus(e.start, da), t = e.kind === 'bar' ? plus(e.end || e.start, db) : '';
-    if (t && t < s) return;
-    e.start = s; e.end = t;
+/** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */
+export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { const e = entry(S, id); if (e) f(e) });
+/** An entry dropped where it was dragged, in one Undo step: its dates moved (da the start, db a bar's or line's end; a
+ * linked entry's follow the plan), its lane, its place in the lane (y, a line's end y2) and its size (h). A bar's end
+ * never goes before its start; a line turned around swaps its ends. */
+export function dropEntry(id: string, ch: { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }) {
+  const fit = (v: number) => Math.max(-MAX_Y, Math.min(MAX_Y, Math.round(v)));
+  setEntry(id, (e, S) => {
+    if ((ch.da || ch.db) && !e.links) {
+      const span = e.kind === 'bar' || e.kind === 'line', s = plus(e.start, ch.da ?? 0), t = span ? plus(e.end || e.start, ch.db ?? 0) : '';
+      if (e.kind !== 'bar' || !t || t >= s) { e.start = s; e.end = t }
+    }
+    if (ch.lane && lane(S, ch.lane)) e.lane = ch.lane;
+    if (ch.y !== undefined) e.y = fit(ch.y);
+    if (ch.y2 !== undefined) e.y2 = fit(ch.y2);
+    if (ch.h !== undefined) { const [lo, hi] = sizeOf(e.kind); e.h = Math.max(lo, Math.min(hi, Math.round(ch.h))) }
+    if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
   });
 }
+/** Back to stacking automatically with the lane's other entries. */
+export const resetPlace = (id: string) => setEntry(id, e => { if (e.kind !== 'line') delete e.y });
+/** Brings an entry in front of every other, or sends it behind them. */
+export function layer(id: string, front: boolean) {
+  setEntry(id, (e, S) => {
+    const zs = (S.roadmap?.entries ?? []).filter(x => x.id !== id).map(zOf);
+    if (zs.length) e.z = front ? Math.max(...zs) + 1 : Math.min(...zs) - 1;
+  });
+}
+
+// ------------------------------------------------------------------ arrows between entries
+/** An arrow from one entry to another (#554): not to itself, a line or one already there. */
+export function addArrow(from: string, to: string) {
+  const r0 = store.get().plan.S.roadmap, f = r0?.entries.find(e => e.id === from), t = r0?.entries.find(e => e.id === to);
+  if (!r0 || !f || !t || from === to || f.kind === 'line' || t.kind === 'line' || r0.arrows?.some(a => a.from === from && a.to === to)) return;
+  if ((r0.arrows?.length ?? 0) >= MAX_ARROWS) { toast(`A roadmap holds at most ${MAX_ARROWS} arrows.`); return }
+  mutate(S => { (rm(S).arrows ??= []).push({ id: nid(), from, to }) });
+}
+export function setArrow(id: string, f: (a: RmArrow) => void) { mutate(S => { const a = S.roadmap?.arrows?.find(x => x.id === id); if (a) f(a) }) }
+export const deleteArrow = (id: string) => mutate(S => { const r = rm(S); if (r.arrows) { r.arrows = r.arrows.filter(a => a.id !== id); if (!r.arrows.length) delete r.arrows } });
 /** Links the entry to plan ids (none: roadmap-only again), keeping what it shows now as its own dates and the linked
  * name as `was`, so it still says what it was if its items go. */
 export function linkEntry(id: string, ids: string[], decOn: boolean) {
@@ -129,16 +176,18 @@ export function linkEntry(id: string, ids: string[], decOn: boolean) {
     }
   });
 }
-/** Deletes an entry; the toast's Undo puts it back (in its lane, or the first if that lane went too). */
+/** Deletes an entry and its arrows; the toast's Undo puts them back (in its lane, or the first if that lane went too). */
 export function deleteEntry(id: string) {
-  const all = store.get().plan.S.roadmap?.entries ?? [], at = all.findIndex(x => x.id === id), e = all[at];
+  const r0 = store.get().plan.S.roadmap, all = r0?.entries ?? [], at = all.findIndex(x => x.id === id), e = all[at];
   if (!e) return;
-  mutate(S => { const r = rm(S); r.entries = r.entries.filter(x => x.id !== id) });
+  const as = (r0?.arrows ?? []).filter(a => a.from === id || a.to === id);
+  mutate(S => { const r = rm(S); r.entries = r.entries.filter(x => x.id !== id); dropArrows(r, new Set([id])) });
   if (rmEdit.get() === id) rmEdit.set(null);
-  toast(`Deleted ${e.label.trim() || 'the entry'}`, { label: 'Undo', run: onThisPlan(() => mutate(S => {
+  toast(`Deleted ${e.label.trim() || 'the ' + RM_KINDS[e.kind].toLowerCase()}`, { label: 'Undo', run: onThisPlan(() => mutate(S => {
     const r = rm(S), lane = r.lanes.find(l => l.id === e.lane) ?? r.lanes[0];
     if (!lane || r.entries.some(x => x.id === id)) return;
     r.entries.splice(Math.min(at, r.entries.length), 0, { ...e, lane: lane.id });
+    putArrows(r, as);
   })) });
 }
 /** Add to plan: a roadmap-only entry becomes a real plan item (a bar an objective), release or decision, in one Undo
@@ -146,7 +195,7 @@ export function deleteEntry(id: string) {
 export function addToPlan(id: string) {
   mutate(S => {
     const e = entry(S, id);
-    if (!e || e.links) return;
+    if (!e || e.links || !linkable(e.kind)) return;
     const name = e.label.trim() || 'Untitled', pid = nid();
     if (e.kind === 'rel') S.releases.push({ id: pid, name, target: '', status: 'planned', notes: '', due: e.start });
     else if (e.kind === 'dec') (S.decisions ??= []).unshift({ id: pid, title: name, date: e.start, by: '', decision: '', why: '', options: '', status: e.dec === 'decided' ? 'decided' : 'proposed', items: [] });

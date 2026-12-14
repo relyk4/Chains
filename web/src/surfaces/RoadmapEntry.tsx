@@ -1,13 +1,13 @@
 // A roadmap entry's editor (#397), in a dialog whose changes save as they're made (Undo works while it's open): what it
-// links to in the plan (nothing: roadmap-only), its label, lane, dates, colour and RAG, a roadmap-only external's team,
-// ref and status, a decision's state and who it's needed from; then Add to plan, Unlink, Delete. The dates are the
-// keyboard way to do what dragging does on the chart.
+// links to in the plan (nothing: roadmap-only; symbols, notes and lines always are), its name, lane, dates and RAG, a
+// roadmap-only external's team, ref and status, a decision's state and who it's needed from; how it looks and the
+// arrows from it (#554, RoadmapLook.tsx); then Add to plan, Unlink, Delete. The dates are the keyboard way to do what
+// dragging does on the chart.
 import { fr, fd, live, XS } from '../model/core';
 import { RAGS, type Rag } from '../model/report';
-import { RM_KINDS } from '../model/roadmap';
+import { linkable, RM_KINDS } from '../model/roadmap';
 import { showEntry } from '../model/roadmapView';
 import type { Computed, Plan, RmEntry } from '../model/types';
-import { PAL, palCss } from '../styles/palette';
 import { openRel } from '../state/actions';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { usePlan } from '../state/hooks';
@@ -19,6 +19,7 @@ import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Arm, DateIn, LinkedItems } from './edparts';
+import { EntryArrows, EntryLook } from './RoadmapLook';
 
 /** The entry open in the editor, if it still exists. */
 export function EntryDialog({ edit }: { edit: boolean }) {
@@ -51,43 +52,47 @@ function MarkerLink({ e, S, C, decOn }: { e: RmEntry; S: Plan; C: Computed; decO
 }
 
 function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: boolean }) {
-  const decOn = useDecOn(), lane = S.roadmap!.lanes.find(l => l.id === e.lane)!, sh = showEntry(S, C, e, lane.color, decOn), own = !e.links;
+  const decOn = useDecOn(), rm = S.roadmap!, lane = rm.lanes.find(l => l.id === e.lane)!, sh = showEntry(S, C, e, lane.color, decOn), own = !e.links, k = e.kind;
   const at = (S2: Plan) => S2.roadmap?.entries.find(x => x.id === e.id);
   const rags: { v: Rag | 'auto'; label: string }[] = [...(own || sh.gone ? [] : [{ v: 'auto' as const, label: 'From the plan' }]), ...(Object.keys(RAGS) as Rag[]).map(r => ({ v: r, label: RAGS[r] }))];
-  const when = sh.a === null ? 'no dates yet' : e.kind === 'bar' ? fr(sh.a, sh.b ?? sh.a) : fd(sh.a);
+  const when = sh.a === null ? 'no dates yet' : k === 'bar' ? fr(sh.a, sh.b ?? sh.a) : fd(sh.a), span = k === 'bar' || k === 'line';
+  const nameOf = (x: RmEntry) => showEntry(S, C, x, rm.lanes.find(l => l.id === x.lane)?.color ?? lane.color, decOn).label || RM_KINDS[x.kind];
   return <>
-    <h2 id="rm-dlg-h">{`${RM_KINDS[e.kind]}${own ? ', roadmap only' : sh.gone ? ', its item deleted' : ', linked'}`}</h2>
+    <h2 id="rm-dlg-h">{`${RM_KINDS[k]}${!linkable(k) ? '' : own ? ', roadmap only' : sh.gone ? ', its item deleted' : ', linked'}`}</h2>
     <p id="rm-dlg-p">{own ? 'Stored on the roadmap only: it shows nowhere else in the plan. Changes save as you make them.' : 'Its dates, name and status follow the plan. Changes save as you make them.'}</p>
     <fieldset className="edfs rm-form" disabled={!edit}>
       {sh.gone ? <p className="rm-gone" id="rm-gone" role="note"><Ico n="alert" />{'The plan item it followed was deleted. Unlink it to keep it as a roadmap-only entry, or delete it.'}</p> : null}
-      {e.kind === 'bar' ? <LinkedItems C={C} ids={e.links ?? []} pre="rm" title="Linked objectives and features" only={t => t.type === 'obj' || t.type === 'feat'}
-        link={(x, on) => linkEntry(e.id, on ? [...(e.links ?? []), x] : (e.links ?? []).filter(y => y !== x), decOn)} /> : <MarkerLink e={e} S={S} C={C} decOn={decOn} />}
-      <Text e={e} f="label" label={own ? 'Name' : 'Label'} placeholder={own ? 'What stakeholders call it' : sh.gone ? e.was : (showEntry(S, C, { ...e, label: '' }, lane.color, decOn).label)}
-        hint={own ? undefined : 'Leave blank to use the plan\'s name.'} />
-      <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={S.roadmap!.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
+      {k === 'bar' ? <LinkedItems C={C} ids={e.links ?? []} pre="rm" title="Linked objectives and features" only={t => t.type === 'obj' || t.type === 'feat'}
+        link={(x, on) => linkEntry(e.id, on ? [...(e.links ?? []), x] : (e.links ?? []).filter(y => y !== x), decOn)} /> : linkable(k) ? <MarkerLink e={e} S={S} C={C} decOn={decOn} /> : null}
+      <Text e={e} f="label" label={k === 'text' ? 'Text' : own ? 'Name' : 'Label'} placeholder={k === 'line' || k === 'sym' ? 'Optional' : own ? 'What stakeholders call it' : sh.gone ? e.was : (showEntry(S, C, { ...e, label: '' }, lane.color, decOn).label)}
+        hint={own ? (k === 'line' ? 'Not drawn; read out by screen readers.' : undefined) : 'Leave blank to use the plan\'s name.'} />
+      <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={rm.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
       {own ? <div className="rm-dates">
-        <DateIn label={e.kind === 'bar' ? 'Start' : 'Date'} id="rm-start" data-rmf="start" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
-        {e.kind === 'bar' ? <DateIn label="End" id="rm-end" data-rmf="end" value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} /> : null}
+        <DateIn label={span ? 'Start' : 'Date'} id="rm-start" data-rmf="start" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
+        {span ? <DateIn label="End" id="rm-end" data-rmf="end" value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} /> : null}
       </div> : <p className="field" id="rm-when"><span>Dates</span><span>{sh.gone ? `${when}, as last seen` : sh.a === null ? 'The plan has no dates for it yet.' : `${when}, from the plan`}</span></p>}
-      {e.kind === 'bar' ? <div className="field" id="rm-col-l">Colour<div className="sws" role="radiogroup" aria-labelledby="rm-col-l">{PAL.map((c, i) => <button key={c} type="button" role="radio" className={'sw2' + (e.color === c ? ' on' : '')} data-rm-col={c}
-        aria-checked={e.color === c} aria-label={`Colour ${i + 1}`} style={{ background: palCss(c) }} onClick={() => setEntry(e.id, x => { x.color = c })} />)}</div></div> : null}
-      <div className="field" id="rm-rag-l">Status
+      {linkable(k) ? <div className="field" id="rm-rag-l">Status
         <Segmented aria-labelledby="rm-rag-l" id="rm-rag-seg" attr="data-rm-rag" value={e.rag ?? (own || sh.gone ? sh.rag : 'auto')} choices={rags}
           onPick={r => setEntry(e.id, x => { if (r === 'auto') delete x.rag; else x.rag = r })} />
-        {!own && !e.rag && !sh.gone ? <span className="hint">{`${RAGS[sh.rag]} from the plan: late or blocked work is red, work at risk amber.`}</span> : null}</div>
-      {e.kind === 'ext' && own ? <>
+        {!own && !e.rag && !sh.gone ? <span className="hint">{`${RAGS[sh.rag]} from the plan: late or blocked work is red, work at risk amber.`}</span> : null}</div> : null}
+      {k === 'ext' && own ? <>
         <Text e={e} f="team" label="Team" placeholder="Who delivers it" /><Text e={e} f="ref" label="Their ref" placeholder="A ticket or reference" />
         <label className="field" id="rm-xs-l">Their status<Select id="rm-xs" aria-labelledby="rm-xs-l" value={e.xs ?? 'pending'} options={XS.map(([v, l]) => ({ v, l }))} onChange={v => setEntry(e.id, x => { x.xs = v })} /></label>
       </> : null}
-      {e.kind === 'dec' ? <>
+      {k === 'dec' ? <>
         {own ? <div className="field" id="rm-dec-l">Decision<Segmented aria-labelledby="rm-dec-l" id="rm-dec" attr="data-rm-dec" value={e.dec ?? 'open'} choices={[{ v: 'open', label: 'Open' }, { v: 'decided', label: 'Decided' }]}
           onPick={d => setEntry(e.id, x => { x.dec = d })} /></div> : null}
         <Text e={e} f="from" label="Needed from" placeholder="Steering board, the team…" hint="Who has to make the call." />
       </> : null}
     </fieldset>
+    <fieldset className="edfs rm-form rm-look" disabled={!edit} aria-labelledby="rm-look-h">
+      <h3 className="rm-sec" id="rm-look-h">Look</h3>
+      <EntryLook e={e} />
+      {k !== 'line' ? <EntryArrows e={e} rm={rm} nameOf={nameOf} ends={[sh.a, sh.b]} /> : null}
+    </fieldset>
     <div className="btns rm-foot">
-      {sh.open.map(x => <button key={x} className="btn sm" data-rm-open={x} onClick={() => openIn(e.kind, x)}><Ico n="external" />{e.kind === 'bar' && sh.open.length > 1 ? `Open ${C.map[x]?.name ?? ''}` : 'Open in the plan'}</button>)}
-      {edit && own && (e.kind !== 'dec' || decOn) ? <button className="btn sm" id="rm-to-plan" onClick={() => addToPlan(e.id)}><Ico n="plus" />{e.kind === 'bar' ? 'Add to plan as an objective' : 'Add to plan'}</button> : null}
+      {sh.open.map(x => <button key={x} className="btn sm" data-rm-open={x} onClick={() => openIn(k, x)}><Ico n="external" />{k === 'bar' && sh.open.length > 1 ? `Open ${C.map[x]?.name ?? ''}` : 'Open in the plan'}</button>)}
+      {edit && own && linkable(k) && (k !== 'dec' || decOn) ? <button className="btn sm" id="rm-to-plan" onClick={() => addToPlan(e.id)}><Ico n="plus" />{k === 'bar' ? 'Add to plan as an objective' : 'Add to plan'}</button> : null}
       {edit && sh.gone ? <button className="btn sm" id="rm-unlink" onClick={() => linkEntry(e.id, [], decOn)}><Ico n="unlink" />Unlink</button> : null}
       <span className="grow" />
       {edit ? <Arm className="btn sm danger" id="rm-del" icon="trash" tip="Delete this entry" label="Delete" armed="Click again to delete" onFire={() => deleteEntry(e.id)} /> : null}

@@ -386,15 +386,20 @@ those semantics.
   `model/roadmapView.ts`, `state/roadmap.ts`, `surfaces/Roadmap*.tsx`,
   `styles/roadmap.css`): plan data like the Decision log, in the plan's optional
   `roadmap`, edited with `mutate()` (`soft()` while typing); `diff()` writes one
-  line per lane and entry field (`item_type` `roadmap lane`, `roadmap`). View
-  state `roadmap` shows the page. `showRoadmap()` resolves each entry against
-  the plan (`rollup()` dates a linked bar from `tlDates()` of the work under it,
-  `itemRag()` its status) and `rmLayout()` places lanes, bars and markers; the
-  chart is one SVG beside a sticky lane column. Export reuses the map's
-  `snapSvg()` (`state/mapExport.ts`) on the white `--paper`; the Status report
-  can freeze the resolved roadmap into a saved report. Roadmap-only entries are
-  never read outside these files, and deleting an item leaves the links in
-  place so the entry can say it's gone.
+  line per lane, entry field and arrow (`item_type` `roadmap lane`, `roadmap`,
+  `roadmap arrow`). View state `roadmap` shows the page. `showRoadmap()`
+  resolves each entry against the plan (`rollup()` dates a linked bar from
+  `tlDates()` of the work under it, `itemRag()` its status) and `rmLayout()`
+  places lanes, bars, markers, symbols, notes and lines: stacked clear of each
+  other unless placed by hand (an entry's `y` from its lane's top, decision
+  184), and the arrows between entries (`roadmap.arrows`). The chart is one SVG
+  beside a sticky lane column, `RoadmapChart.tsx` placing and dragging what
+  `RoadmapShapes.tsx` draws, each entry in its layer (`zOf()`); an entry's look
+  is edited in `RoadmapLook.tsx`. Export reuses the map's `snapSvg()`
+  (`state/mapExport.ts`) on the white `--paper`; the Status report can freeze
+  the resolved roadmap into a saved report, whose look fields are all optional.
+  Roadmap-only entries are never read outside these files, and deleting an
+  item leaves the links in place so the entry can say it's gone.
 - **The logs' shared layout** (#355, decision 113; `surfaces/logparts.tsx`,
   `styles/logs.css`): both logs are a `LogPage` (header, filters, the list
   beside the panel, or `LogEmpty` while the log is empty), `LogList` rows and a
