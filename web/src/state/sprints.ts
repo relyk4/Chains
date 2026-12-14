@@ -17,9 +17,10 @@ export const sprintTitle = (s: { name: string; label?: string | null }) => (s.la
 /** A PI (#227): a name for consecutive sprints (sprint_ids, in date order), one of them maybe its IP sprint; start, end
  * and workdays span them (null and 0 with none). ext_id: a tracker's id, for later. */
 export interface Pi { id: number; team_id: number; name: string; ext_id: string | null; rev: number; sprint_ids: number[]; ip_sprint_id: number | null; start: string | null; end: string | null; workdays: number }
-/** A sprint's totals; flagged: people whose planned SP is above what's available and not kept (#106); completed_n: how
- * many people have completed SP entered (#107). */
-export interface Totals { planned_sp: number; available_sp: number; completed_sp: number; flagged: number; completed_n: number }
+/** A sprint's totals, over the people counted toward capacity only (#556); flagged: people whose planned SP is above
+ * what's available and not kept (#106); completed_n: how many people have completed SP entered (#107); not_counted:
+ * how many rows are left out. */
+export interface Totals { planned_sp: number; available_sp: number; completed_sp: number; flagged: number; completed_n: number; not_counted: number }
 /** The team's sprint cadence (#203): the server keeps the running sprint and the next `ahead` made. */
 export interface SprintCadence extends Cadence { team_id: number; rev: number }
 export interface Sprints { team_id: number | null; can_edit: boolean; cadence: SprintCadence | null; sprints: (Sprint & { totals: Totals })[]; pis: Pi[] }
@@ -29,7 +30,9 @@ export interface Sprints { team_id: number | null; can_edit: boolean; cadence: S
  * available, 'ack' when the PM kept it anyway. */
 export interface CapRow { person_id: number; name: string; in_team: boolean; planned_sp: number | null; planned_auto: boolean; base_sp: number | null; completed_sp: number | null; ext_id: string | null; rev: number; ooo_days: number; worked_days: number; available_sp: number | null; flag: '' | 'open' | 'ack';
   /** Working days in the sprint less days off, and default capacity % (#204; capacity_pct for the PM and admins only). */
-  days: number; capacity_pct?: number }
+  days: number; capacity_pct?: number;
+  /** Counted toward the team's totals in this sprint (#556), and the person's default (cap_counted, the PM and admins only). */
+  counted: boolean; cap_counted?: boolean }
 /** ended: the sprint is over, so it shows the numbers but no flags. */
 /** sp_per_day (#204, the PM and admins only): the team's SP per available day at full capacity, recently; null with
  * no completed SP to go on. */
@@ -41,7 +44,7 @@ export const capPick = cell<number | null>(null);
 export const capTable = cell<CapTable | null>(null);
 /** Per-person velocity (#107): each person's planned and completed SP over the team's last ended sprints. Only for the
  * team's PM and admins; null for everyone else. */
-export interface PersonVelocity { person_id: number; name: string; in_team: boolean; sprints: { planned_sp: number | null; completed_sp: number | null }[] }
+export interface PersonVelocity { person_id: number; name: string; in_team: boolean; sprints: { planned_sp: number | null; completed_sp: number | null; counted: boolean }[] }
 export interface TeamVelocity { sprints: { id: number; name: string; start: string; end: string }[]; people: PersonVelocity[] }
 export const perPerson = cell<TeamVelocity | null>(null);
 
@@ -122,16 +125,15 @@ export const setCadence = (team: number, c: Cadence, was: SprintCadence | null) 
   change('PUT', '/api/sprints/cadence', { team_id: team, ...c, rev: was?.rev ?? 0 }, 'the sprint cadence');
 /** Stop repeating; every sprint stays. */
 export const stopCadence = (c: SprintCadence) => change('DELETE', '/api/sprints/cadence', { team_id: c.team_id, rev: c.rev }, 'the sprint cadence');
-// One SP edit per row at a time: each waits for the one before and sends the rev that one's reply returned, so quick
+// One edit per row at a time: each waits for the one before and sends the rev that one's reply returned, so quick
 // edits (three ArrowUps) don't conflict with each other.
 const rowRev = new Map<string, number>(), rowQueue = new Map<string, Promise<void>>();
-/** Set one person's planned or completed SP (null clears it; for planned SP, back to auto). */
-export function setSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: number | null): Promise<void> {
+function patchRow(s: Sprint, r: CapRow, body: Partial<Record<'planned_sp' | 'completed_sp', number | null> & { counted: boolean | null }>): Promise<void> {
   const key = `${s.id}:${r.person_id}`;
   const run = async () => {
     const rev = Math.max(rowRev.get(key) ?? 0, r.rev);
     try {
-      const row = await api<CapRow>('PATCH', `/api/capacity/${key.replace(':', '/')}`, { [k]: v, rev });
+      const row = await api<CapRow>('PATCH', `/api/capacity/${key.replace(':', '/')}`, { ...body, rev });
       rowRev.set(key, row.rev);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409) throw e;
@@ -143,6 +145,10 @@ export function setSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v:
   rowQueue.set(key, p.catch(() => {}));
   return p.then(() => loadSprints());
 }
+/** Set one person's planned or completed SP (null clears it; for planned SP, back to auto). */
+export const setSp = (s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: number | null) => patchRow(s, r, { [k]: v });
+/** Count one person toward this sprint's totals or not (#556); null follows their default again. */
+export const setCounted = (s: Sprint, r: CapRow, v: boolean | null) => patchRow(s, r, { counted: v });
 /** Keep anyway (on), or take it back. */
 export const keepAnyway = (s: Sprint, r: CapRow, on: boolean) => change(on ? 'POST' : 'DELETE', `/api/capacity/${s.id}/${r.person_id}/ack`, {}, `${r.name}'s SP`);
 

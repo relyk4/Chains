@@ -18,7 +18,7 @@ import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
-import { commitSp, FlagActs } from './Capacity';
+import { commitSp, FlagActs, NOT_COUNTED_TIP } from './Capacity';
 import { daysOff, Row, showToday, type Form } from './Ooo';
 import { PiSummary } from './PiObjectives';
 import { whoColor } from './OooMonth';
@@ -129,9 +129,12 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
               <span className="plan-tg"><Key n="Planned" short="Plan" tip="Planned SP" /><Key n="Available" short="Avail" tip="Available SP after time off" /><Key n="Free" tip="Available − planned" /></span></th>
           </tr>
           {cap ? who.map(p => {
-            const t = tally(tables, p.id);
-            return <tr key={p.id} data-cap={p.id}>
-              <th scope="row" className="ooo-who"><span className="ooo-nm"><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}</span></th>
+            const t = tally(tables, p.id), rs = tables.flatMap(x => x.rows.filter(r => r.person_id === p.id));
+            // Left out of every sprint's team totals here (#556); a sprint that leaves them out alone mutes its cell.
+            const nc = rs.length > 0 && rs.every(r => !r.counted);
+            return <tr key={p.id} data-cap={p.id} data-counted={nc ? 'no' : undefined} className={nc ? 'cap-nc' : undefined}>
+              <th scope="row" className="ooo-who"><span className="ooo-nm"><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}
+                {nc ? <Tip tip={NOT_COUNTED_TIP}><span className="chip cap-ncc">Not counted</span></Tip> : null}</span></th>
               {bs.map(b => b.sprint ? <CapCell key={b.first} cols={b.cols} s={b.sprint} who={p.name} r={tableOf(b.sprint)?.rows.find(r => r.person_id === p.id)} ip={isIp(plan, b.sprint)} edit={cap.can_edit} />
                 : <td key={b.first} colSpan={b.cols}></td>)}
               <Tally planned={t.planned} available={t.available} label={`${p.name}, ${plan.pi?.name ?? plan.sprints[0]!.name} tally`} />
@@ -186,8 +189,8 @@ function CapCell({ s, r, who, ip, edit, cols }: { s: Sprint; r: CapRow | undefin
   const off = r.ooo_days - r.worked_days, offTxt = `${pl(off, 'day')} off`, idle = ip && r.planned_sp === null;
   const l = r.planned_sp !== null && r.available_sp !== null ? load(r.planned_sp, r.available_sp) : null;
   const label = `${who}, ${s.name}: ` + (idle ? 'IP, not planned' : [r.planned_sp === null ? 'not planned' : `planned ${r.planned_sp}${r.planned_auto ? ' (auto)' : ''}`,
-    r.available_sp !== null && `available ${r.available_sp}`, l?.text, off && offTxt, r.flag === 'ack' && 'kept'].filter(Boolean).join(', '));
-  const cls = 'plan-c' + (r.flag === 'open' ? ' flag' : r.flag === 'ack' ? ' kept' : '');
+    r.available_sp !== null && `available ${r.available_sp}`, l?.text, off && offTxt, r.flag === 'ack' && 'kept', !r.counted && 'not counted in the team total'].filter(Boolean).join(', '));
+  const cls = 'plan-c' + (r.flag === 'open' ? ' flag' : r.flag === 'ack' ? ' kept' : '') + (r.counted ? '' : ' cap-nc');
   const body = idle ? <span className="muted">IP</span> : <span className="plan-pa">
     <span className="plan-pv">{r.planned_sp === null ? <span className="muted" data-n="planned">–</span> : <b data-n="planned">{r.planned_sp}</b>}
       {r.flag ? <span className="plan-fl"><Ico n="flag" />{r.flag === 'ack' ? 'Kept' : 'Short'}</span> : r.planned_auto && r.planned_sp !== null ? <span className="plan-pn">auto</span> : null}</span>

@@ -11,6 +11,7 @@ import { CFG, signinOn } from "./config";
 import { dumps, head, lower, now, strip, toInt, type Dict } from "./compat";
 import { groupArg, groupsOn, listedFilter, routeListSettings, type Source } from "./groups";
 import { err, type Reply } from "./routes";
+import { keepEndedCounted } from "./sprints";
 
 // ids are AUTOINCREMENT so a deleted team's id is never reused; ext_id matches a tracker's user or team later.
 export const PEOPLE_SCHEMA = `
@@ -34,7 +35,7 @@ export const personById = (con: Database, id: number) => con.query("SELECT * FRO
 const teamById = (con: Database, id: number) => con.query("SELECT * FROM teams WHERE id=?").get(id) as TeamRow | null;
 
 // What the change log keeps of each record: enough to say what changed, with the name as it was shown then.
-const personRec = (p: Person): Dict => ({ id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, capacity_pct: p.capacity_pct ?? 100, rev: p.rev });
+const personRec = (p: Person): Dict => ({ id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, capacity_pct: p.capacity_pct ?? 100, cap_counted: p.cap_counted === 1, rev: p.rev });
 const teamRec = (t: TeamRow): Dict => ({ id: t.id, name: t.name, rev: t.rev, group: t.grp, pm_group: t.pm_grp, source: t.source });
 
 /** The teams whose members follow their group right now (#212): none while the server reads no groups header. */
@@ -122,7 +123,8 @@ export function stale(con: Database, b: Dict, kind: string, rev: number, id: num
   return [{ error: "conflict", rev, updated_by: by, current: current() }, 409];
 }
 
-// What `me` may change on a person: their display name, team, role and default capacity (#204: the team's PM or an admin). Admins can only be changed by an admin. On a
+// What `me` may change on a person: their display name, team, role and default capacity (#204: the team's PM or an admin;
+// with it, whether they count toward the team's capacity, #556). Admins can only be changed by an admin. On a
 // team that follows its group (#212), the team and role come from the groups, so neither can be changed here.
 function personCan(me: Person, p: Person, follow: Set<number>): string[] {
   if (p.role === "admin" && me.role !== "admin") return [];
@@ -146,8 +148,8 @@ function personCan(me: Person, p: Person, follow: Set<number>): string[] {
 function personJson(me: Person, p: Person, follow: Set<number>): Dict {
   const j = { id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, ext_id: p.ext_id, created: p.created, rev: p.rev,
     last_seen: p.last_seen, can: personCan(me, p, follow), ...(CFG.local ? { has_password: p.pw_hash !== null } : {}) };
-  // Default capacity (#204) is for the PM and admins only.
-  return j.can.includes("capacity") ? { ...j, capacity_pct: p.capacity_pct ?? 100 } : j;
+  // Default capacity (#204) and whether they count toward the team's capacity (#556) are for the PM and admins only.
+  return j.can.includes("capacity") ? { ...j, capacity_pct: p.capacity_pct ?? 100, cap_counted: p.cap_counted === 1 } : j;
 }
 
 function teamJson(con: Database, me: Person, t: TeamRow): Dict {
@@ -315,10 +317,17 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       if (v !== null && (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 100)) return err(400, "capacity_pct must be a whole percent from 1 to 100");
       set.capacity_pct = v === 100 ? null : v;
     }
+    if (Object.hasOwn(b, "cap_counted")) {
+      if (!allowed.includes("capacity")) return err(403, "Only an admin or the team's PM can change someone's capacity");
+      if (typeof b.cap_counted !== "boolean") return err(400, "cap_counted must be true or false");
+      set.cap_counted = b.cap_counted ? 1 : 0;
+    }
     const conflict = stale(con, b, "person", x.rev, x.id, () => personJson(me, x, follow));
     if (conflict) return conflict;
     const keys = Object.keys(set).filter(k => set[k] !== x[k as keyof Person]);
     if (keys.length) {
+      // Ended sprints keep counting them as they did (#556).
+      if (keys.includes("cap_counted")) keepEndedCounted(con, x.id, x.cap_counted === 1);
       con.query(`UPDATE people SET ${keys.map(k => k + "=?").join(",")}, rev=rev+1 WHERE id=?`).run(...keys.map(k => set[k] as string | number | null), x.id);
       const moved = personById(con, x.id)!;
       logTeamChange(con, me, "person", x.id, moved.team_id ?? x.team_id, personRec(x), personRec(moved), now());

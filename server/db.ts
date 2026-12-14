@@ -270,6 +270,10 @@ export function initDb(): boolean {
     addColumn(c, "people", "pw_temp", "INTEGER NOT NULL DEFAULT 0");
     // How they first signed in: "proxy" or "local" (null: before this was kept). A proxy person's password is an admin's to set.
     addColumn(c, "people", "signin_via", "TEXT");
+    // Who counts toward team capacity (#556): a person's default (1: counted), and a sprint's own say for one person
+    // (null: their default). An ended sprint's row keeps the value it had when the default later changes.
+    addColumn(c, "people", "cap_counted", "INTEGER NOT NULL DEFAULT 1");
+    addColumn(c, "capacity", "counted", "INTEGER");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

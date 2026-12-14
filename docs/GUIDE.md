@@ -430,6 +430,15 @@ points (SP) per person: planned, days off, available and completed.
   the person has available (*Short*). *Accept* puts the row back to auto,
   *Edit* lets you type another number, and *Keep anyway* quiets the flag
   until their days off change.
+- **Who counts toward capacity**: someone the team doesn't plan with (a PM,
+  a manager, someone shared with another team) can be left out of the team's
+  numbers. On their row's ⋯, *Count toward capacity* switches it for every
+  sprint that hasn't ended (also in *People & teams* > *Edit*), and *Count in
+  this sprint* for the one sprint shown. They still show with all their
+  numbers, muted and marked *Not counted*, and their own row is still
+  flagged; they are just left out of the totals, the flagged count, velocity,
+  *Suggest* and the Backlog's sprint limits. Ended sprints keep what they
+  counted.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change.

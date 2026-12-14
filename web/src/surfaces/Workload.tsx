@@ -12,12 +12,13 @@ import { Ico } from '../ui/Icon';
 import { Empty, Meter } from '../ui/parts';
 import { dayRange } from './Ooo';
 
-interface Cell { available_sp: number | null; planned_sp: number | null; assigned_sp: number; tasks: number; done: number }
+/** counted (#556): whether the sprint's team totals include them; muted when not. */
+interface Cell { available_sp: number | null; planned_sp: number | null; counted: boolean; assigned_sp: number; tasks: number; done: number }
 interface Load {
   team_id: number | null; plans: number;
   sprints: { id: number; name: string; title: string; start: string; end: string }[];
   people: { person_id: number; name: string; in_team: boolean; sprints: Cell[] }[];
-  unassigned: Omit<Cell, 'available_sp' | 'planned_sp'>[];
+  unassigned: Omit<Cell, 'available_sp' | 'planned_sp' | 'counted'>[];
 }
 
 /** The team's workload, asked again whenever the sprints change (their SP or OOO moved; the change counter, #135). */
@@ -69,8 +70,8 @@ export function Workload() {
 
 function WlCell({ c, sprint }: { c: Cell; sprint: string }) {
   const over = c.available_sp !== null && c.assigned_sp > c.available_sp;
-  const tip = `${round1(c.assigned_sp)} SP assigned in ${pl(c.tasks, 'task')}${c.done ? ` (${c.done} done)` : ''}; ${c.available_sp === null ? 'no SP planned on Capacity' : `${c.available_sp} SP available`}`;
-  return <td data-l={sprint} title={tip} className={over ? 'wl-over' : undefined}>
+  const tip = `${round1(c.assigned_sp)} SP assigned in ${pl(c.tasks, 'task')}${c.done ? ` (${c.done} done)` : ''}; ${c.available_sp === null ? 'no SP planned on Capacity' : `${c.available_sp} SP available`}${c.counted ? '' : '; not counted in the team\'s capacity'}`;
+  return <td data-l={sprint} title={tip} className={[over && 'wl-over', !c.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>
     <span className="wl-n">{`${round1(c.assigned_sp)} / ${c.available_sp ?? '–'}`}</span>
     {c.available_sp ? <Meter className="wl-bar" value={c.assigned_sp} max={c.available_sp} tone={over ? 'late' : undefined} label={`${round1(c.assigned_sp)} of ${c.available_sp} SP assigned`} /> : null}
   </td>;

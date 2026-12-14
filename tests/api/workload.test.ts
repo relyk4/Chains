@@ -28,7 +28,7 @@ describe("WorkloadTest", () => {
       expect(w.plans).toBeGreaterThanOrEqual(1);
       const row = w.people.find((p: Json) => p.person_id === mo), cap = (await as(PAT, "GET", `/api/capacity?sprint=${running[0].id}`)).rows.find((r: Json) => r.person_id === mo);
       // by person id, then by sign-in id (any case); a task without an owner is unassigned
-      expect(row.sprints[0]).toEqual({ available_sp: cap.available_sp, planned_sp: cap.planned_sp, assigned_sp: 5, tasks: 2, done: 1 });
+      expect(row.sprints[0]).toEqual({ available_sp: cap.available_sp, planned_sp: cap.planned_sp, counted: true, assigned_sp: 5, tasks: 2, done: 1 });
       expect(w.unassigned[0]).toEqual({ assigned_sp: 5, tasks: 1, done: 0 });
     },
 

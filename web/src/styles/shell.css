@@ -289,6 +289,7 @@
 .pt-form .field>input{width:100%}
 .pt-form .seg{max-width:100%;flex-wrap:wrap}
 .pt-form .numf{max-width:var(--w-field-sm)}
+.pt-form .ckf{margin-top:0}
 .pt-dlg .btns{margin-top:var(--s4)}
 .pt-dlg .btns>.hint{margin:0}
 /* Team membership (#489): the team dialog's Members, the Add people picker and the People tab's bulk toolbar. */

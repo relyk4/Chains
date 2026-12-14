@@ -13,6 +13,8 @@ export interface Person { id: number; login: string; name: string; team_id: numb
   has_password?: boolean;
   /** Default capacity in percent (#204); only for the team's PM and admins (with 'capacity' in can). */
   capacity_pct?: number;
+  /** Counted toward the team's capacity totals (#556); likewise only with 'capacity' in can. */
+  cap_counted?: boolean;
   /** Their last sign-in, in seconds; null: never. */
   last_seen?: number | null }
 /** A team; group and pm_group: its sign-in groups (#212); follows: its people come from its group at each sign-in. */
@@ -84,7 +86,10 @@ async function change(method: string, url: string, body: unknown, what: string) 
 export const addTeam = (name: string) => change('POST', '/api/teams', { name }, 'the teams');
 export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams/' + t.id, { name, rev: t.rev }, t.name);
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
-export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
+export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number; cap_counted?: boolean }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
+/** Count someone toward the team's capacity or not (#556), from a Capacity row, which has no person rev: a switch, so
+ * the last one wins. */
+export const setCapCounted = (id: number, name: string, on: boolean) => change('PATCH', '/api/people/' + id, { cap_counted: on }, name);
 /** Put several people on a team, or on none (#489): one PATCH each, so each is its own logged change, then the lists
  * once. You go last, since taking yourself off your team ends your say over the rest. Says who wasn't changed and why. */
 export async function setTeams(list: Person[], team: number | null, me: number): Promise<string[]> {

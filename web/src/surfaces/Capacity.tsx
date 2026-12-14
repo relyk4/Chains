@@ -11,15 +11,16 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
 import { suggestSp, suggestWhy } from '../../../shared/capacity';
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor } from '../../../shared/cadence';
-import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Sprint, type SprintCadence } from '../state/sprints';
+import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Sprint, type SprintCadence } from '../state/sprints';
 import { ago, toast } from '../state/store';
+import { setCapCounted } from '../state/team';
 import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Item, Menu } from '../ui/menus';
-import { Empty } from '../ui/parts';
+import { Check, Item, Menu } from '../ui/menus';
+import { Empty, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
@@ -120,7 +121,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
     <div className="cap-hd">
       <div className="cap-ttl">
         <h3 id="cap-ttl">{sprintLabel(s)}</h3>
-        <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.ended ? ' · Ended' : ''}</p>
+        <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.totals.not_counted ? ` · ${t.totals.not_counted} not counted` : ''}{t.ended ? ' · Ended' : ''}</p>
         {s.goal ? <p className="cap-goal" id="cap-goal"><Ico n="flag" /><span>{`Goal: ${s.goal}`}</span></p> : null}
       </div>
       {edit && !t.ended ? <Tip tip={rate == null ? 'No completed SP in recent sprints to suggest from' : 'Suggest planned SP from recent velocity, each person\'s days and capacity'} wrap={rate == null}>
@@ -188,6 +189,22 @@ function FlagMenu({ s, r }: { s: Sprint; r: CapRow }) {
   </Menu>;
 }
 
+/** What a "Not counted" mark says (#556), on the Capacity tab and the Team tab. */
+export const NOT_COUNTED_TIP = 'Left out of the team\'s totals, flags count, velocity and suggestions.';
+
+/** Who counts toward the team's totals (#556): the person's default, for every sprint that hasn't ended (ended ones keep
+ * what they counted), and this sprint's own say. A sprint's say that matches the default is dropped, so the row follows
+ * the default again. */
+function CountMenu({ s, r, live }: { s: Sprint; r: CapRow; live: boolean }) {
+  const def = r.cap_counted ?? true, next = !r.counted;
+  return <RowMenu id={'cap-mo-' + r.person_id} className="cap-mo" label={`Capacity options for ${r.name}`}>
+    {live && r.in_team ? <Check id={'cap-cc-' + r.person_id} checked={def} tip="Their default for every sprint that hasn't ended"
+      onSelect={() => setCapCounted(r.person_id, r.name, !def).catch(fail)}>Count toward capacity</Check> : null}
+    <Check id={'cap-cs-' + r.person_id} checked={r.counted} tip="Only this sprint"
+      onSelect={() => setCounted(s, r, live && next === def ? null : next).catch(fail)}>Count in this sprint</Check>
+  </RowMenu>;
+}
+
 /** "10 working days − 4 days off": where an auto row's planned SP comes from. */
 const autoWhy = (r: CapRow) => `${pl(r.days + r.ooo_days, 'working day')} − ${pl(r.ooo_days, 'day')} off`;
 
@@ -220,8 +237,12 @@ function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; l
       <Tip tip={`${r.planned_sp} SP planned, ${r.available_sp} available after ${days}`}><span className="cap-flag-t" tabIndex={0}>{r.available_sp} available<span className="cap-flag-d">{days}</span></span></Tip>
       {edit ? <FlagMenu s={s} r={r} /> : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
     </div>;
-  return <tr data-person={r.person_id} data-flag={r.flag || undefined} className={r.flag ? 'cap-' + r.flag : undefined}>
-    <th scope="row" className="cap-who">{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}{r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}</th>
+  const cls = [r.flag && 'cap-' + r.flag, !r.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined;
+  return <tr data-person={r.person_id} data-flag={r.flag || undefined} data-counted={r.counted ? undefined : 'no'} className={cls}>
+    <th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}
+      {r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}
+      {r.counted ? null : <Tip tip={NOT_COUNTED_TIP}><span className="chip cap-ncc">Not counted</span></Tip>}</span>
+      {edit ? <CountMenu s={s} r={r} live={live} /> : null}</span></th>
     <td data-l="Planned SP"><div className="cap-plan">{field('planned_sp', 'Planned SP')}{sug && sug.sp !== r.planned_sp ? <Tip tip={sug.why}>
       <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
     </Tip> : <AutoMark s={s} r={r} edit={edit} live={live} />}</div></td>

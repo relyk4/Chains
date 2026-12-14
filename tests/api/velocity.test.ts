@@ -17,7 +17,7 @@ describe("VelocityTest", () => {
       const first = await as(PAT, "GET", `/api/capacity?sprint=${r.sprints[0].id}`);
       for (const p of r.people) {
         const row = first.rows.find((x: Json) => x.person_id === p.person_id);
-        expect(p.sprints[0]).toEqual({ planned_sp: row.planned_sp, completed_sp: row.completed_sp });
+        expect(p.sprints[0]).toEqual({ planned_sp: row.planned_sp, completed_sp: row.completed_sp, counted: true });
         expect(p.sprints.length).toBe(8);
       }
       // the sample history has OOO in past sprints, so available is below planned in some of them: ended sprints keep

@@ -19,7 +19,7 @@ import { LEVELS, type Level } from "../shared/objectives";
 import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
-import { sprintById } from "./sprints";
+import { keepEndedCounted, sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
 import { exportStandups, restoreStandups } from "./standup";
 import { audit } from "./audit";
@@ -36,7 +36,9 @@ export function exportTeamData(con: Database): Dict | null {
   const all = <T>(sql: string) => con.query(sql).all() as T[];
   const ballots = con.query("SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=? ORDER BY x.id");
   const periodBallots = con.query("SELECT x.login, b.value, b.reason FROM period_ballots b JOIN people x ON x.id=b.person_id WHERE b.team_id=? AND b.period=? ORDER BY x.id");
-  const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id");
+  // cap_counted (#556): an older reader ignores it, an older file has none.
+  const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance, p.cap_counted FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id")
+    .map(p => ({ ...p, cap_counted: p.cap_counted === 1 }));
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
   const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source, obj_level AS objectives_level FROM teams ORDER BY id");
   if (!people.length && !teams.length) return null;
@@ -57,9 +59,11 @@ export function exportTeamData(con: Database): Dict | null {
     sprints: all('SELECT t.name team, s.name, s.label, s.goal, s.start, s."end", s.ext_id, s.board_id, p.name pi FROM sprints s JOIN teams t ON t.id=s.team_id LEFT JOIN pis p ON p.id=s.pi_id ORDER BY s.team_id, s.start'),
     pis: all(`SELECT t.name team, p.name, p.ext_id, s.start ip_start FROM pis p JOIN teams t ON t.id=p.team_id
       LEFT JOIN sprints s ON s.id=p.ip_sprint_id AND s.pi_id=p.id ORDER BY p.team_id, p.id`),
-    capacity: all(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days
+    // counted (#556): true or false, null following the person's default; an older reader ignores it.
+    capacity: all<Dict>(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days, c.counted
       FROM capacity c JOIN sprints s ON s.id=c.sprint_id JOIN teams t ON t.id=s.team_id JOIN people p ON p.id=c.person_id
-      LEFT JOIN capacity_ack a ON a.sprint_id=c.sprint_id AND a.person_id=c.person_id ORDER BY s.team_id, s.start, p.id`),
+      LEFT JOIN capacity_ack a ON a.sprint_id=c.sprint_id AND a.person_id=c.person_id ORDER BY s.team_id, s.start, p.id`)
+      .map(c => ({ ...c, counted: c.counted === null ? null : c.counted === 1 })),
     // PI-level objectives and confidence votes (#331), by team and PI name; an older reader ignores them, an older file has none.
     pi_objectives: all<Dict>(`SELECT t.name team, p.name pi, o.title, o.stretch, o.planned_bv, o.actual_bv, o.items, o.key_results FROM pi_objectives o
       JOIN pis p ON p.id=o.pi_id JOIN teams t ON t.id=o.team_id ORDER BY o.team_id, o.pi_id, o.id`)
@@ -187,6 +191,14 @@ function restorePeople(ctx: Restore): void {
       if (con.query("UPDATE people SET name=?, team_id=?, role=?, ext_id=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR team_id IS NOT ? OR role IS NOT ? OR ext_id IS NOT ?)")
         .run(name, team, r, opt(p.ext_id), id, name, team, r, opt(p.ext_id)).changes) bump("people", false);
     }
+    // Counted toward capacity (#556); an older file has none, so they keep what they have here. Ended sprints keep
+    // counting them as before, as on an edit (the file's capacity rows, restored next, say their own).
+    if (typeof p.cap_counted !== "boolean") continue;
+    const pid = personId(login)!, was = (con.query("SELECT cap_counted FROM people WHERE id=?").get(pid) as { cap_counted: number }).cap_counted;
+    if (was === (p.cap_counted ? 1 : 0)) continue;
+    keepEndedCounted(con, pid, was === 1);
+    con.query("UPDATE people SET cap_counted=?, rev=rev+1 WHERE id=?").run(p.cap_counted ? 1 : 0, pid);
+    if (id !== null) bump("people", false);
   }
 }
 
@@ -347,13 +359,15 @@ function restoreCapacity(ctx: Restore): void {
     // Half days (#202) make it a multiple of 0.5, from 0 to the sprint's length in days; anything else counts as none.
     const sr = sprintById(con, sid)!, a = c.ack_ooo_days;
     const ack = typeof a === "number" && Number.isInteger(a * 2) && a >= 0 && a <= dayNum(sr.end)! - dayNum(sr.start)! + 1 ? a : null;
-    const v = [sp(c.planned_sp), sp(c.base_sp), sp(c.completed_sp), opt(c.ext_id)] as const;
-    const was = con.query("SELECT planned_sp, base_sp, completed_sp, ext_id FROM capacity WHERE sprint_id=? AND person_id=?").get(sid, pid) as Dict | null;
+    const was = con.query("SELECT planned_sp, base_sp, completed_sp, ext_id, counted FROM capacity WHERE sprint_id=? AND person_id=?").get(sid, pid) as Dict | null;
+    // Counted in this sprint (#556): an older file has none, so a row here keeps its own.
+    const counted = typeof c.counted === "boolean" ? (c.counted ? 1 : 0) : c.counted === null ? null : (was?.counted as number | null | undefined) ?? null;
+    const v = [sp(c.planned_sp), sp(c.base_sp), sp(c.completed_sp), opt(c.ext_id), counted] as const;
     if (!was) {
-      con.query("INSERT INTO capacity(sprint_id, person_id, planned_sp, base_sp, completed_sp, ext_id, updated_by, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(sid, pid, ...v, me.id, ts);
+      con.query("INSERT INTO capacity(sprint_id, person_id, planned_sp, base_sp, completed_sp, ext_id, counted, updated_by, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(sid, pid, ...v, me.id, ts);
       bump("capacity", true);
-    } else if (was.planned_sp !== v[0] || was.base_sp !== v[1] || was.completed_sp !== v[2] || was.ext_id !== v[3]) {
-      con.query("UPDATE capacity SET planned_sp=?, base_sp=?, completed_sp=?, ext_id=?, updated_by=?, updated=?, rev=rev+1 WHERE sprint_id=? AND person_id=?").run(...v, me.id, ts, sid, pid);
+    } else if (was.planned_sp !== v[0] || was.base_sp !== v[1] || was.completed_sp !== v[2] || was.ext_id !== v[3] || was.counted !== v[4]) {
+      con.query("UPDATE capacity SET planned_sp=?, base_sp=?, completed_sp=?, ext_id=?, counted=?, updated_by=?, updated=?, rev=rev+1 WHERE sprint_id=? AND person_id=?").run(...v, me.id, ts, sid, pid);
       bump("capacity", false);
     }
     // Keep anyway (#106) as the file has it: set, changed, or (none in the file) taken back.
