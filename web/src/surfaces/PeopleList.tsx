@@ -10,6 +10,8 @@ import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { RowMenu, Skeleton } from '../ui/parts';
+import { Tip } from '../ui/Tip';
+import { NOT_COUNTED_TIP } from './Capacity';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
 import { Avatar, BulkBar } from './TeamMembers';
@@ -58,7 +60,8 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
     <td className="pt-who"><Avatar p={p} />
       <span className="pt-nm"><span className="pt-name">{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
     <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
-      {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}</td>
+      {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}
+      {may('capacity') && p.cap_counted === false ? <Tip tip={NOT_COUNTED_TIP}><span className="pt-capchip" data-capcount={p.id}>Not counted</span></Tip> : null}</td>
     <td className={'pt-c-team' + (team ? '' : ' pt-ro')}>{team ?? 'No team'}</td>
     <td className="pt-c-seen pt-ro">{p.last_seen ? ago(p.last_seen) : 'Never signed in'}</td>
     <td className="pt-c-act">{edit || pwd || join ? <RowMenu id={'pt-pm-' + p.id} className="pt-mo" label={`Actions for ${who}`}>

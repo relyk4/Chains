@@ -886,6 +886,15 @@ try {
   D.$('#cap-suggest').click(); await settle();
   ok(!D.$('#cap-table [data-act=use]') && D.$('#cap-sug-all').disabled, 'Accept all puts every suggestion in the plan');
   D.$('#cap-sug-x').click(); await settle();
+  // who counts toward capacity (#556): the PM switches Mo off on his row's ⋯; the total drops, his row stays, marked
+  {const sid = D.$('#cap-sprint').getAttribute('value'), t0 = await api(PAT, 'GET', 'capacity?sprint=' + sid), mo0 = t0.rows.find(r => r.person_id === ids[MO]);
+    const toggle = async () => {capRow(D, ids[MO]).querySelector('button.cap-mo').click(); await settle(); D.$(`#cap-cc-${ids[MO]}`).click(); await saved()};
+    await toggle(); await until(() => capRow(D, ids[MO])?.dataset.counted === 'no', 'Mo not counted');
+    ok(D.$('#cap-total').textContent === String(t0.totals.planned_sp - mo0.planned_sp) && capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === String(mo0.planned_sp)
+      && capRow(D, ids[MO]).querySelector('.cap-ncc')?.textContent === 'Not counted' && D.$('#cap-sum').textContent.endsWith(' · 1 not counted'),
+    'switching Mo off drops the team total while his row stays, marked Not counted: ' + D.$('#cap-total').textContent + ' | ' + D.$('#cap-sum').textContent);
+    await toggle(); await until(() => !capRow(D, ids[MO])?.dataset.counted, 'Mo counted again');
+    ok(D.$('#cap-total').textContent === String(t0.totals.planned_sp), 'switching him back on restores the total')}
   D.close();
   $('#cal-tab-team').click(); await settle();
 

@@ -1,7 +1,9 @@
-// A person's Edit dialog (#428), from their ⋯ menu in People & teams: display name, role, team and capacity %, each
-// only when it's in the person's `can`. Save sends what changed in one edit and closes once it's taken.
+// A person's Edit dialog (#428), from their ⋯ menu in People & teams: display name, role, team, capacity % and whether
+// they count toward the team's capacity (#556), each only when it's in the person's `can`. Save sends what changed in
+// one edit and closes once it's taken.
 import { useState } from 'react';
 import { editPerson, ROLE_LABEL, type People as P, type Person, type Role } from '../state/team';
+import { CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Tip } from '../ui/Tip';
@@ -10,6 +12,7 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
   const may = (k: Person['can'][number]) => p.can.includes(k);
   const [name, setName] = useState(p.name), [role, setRole] = useState<Role>(p.role), [team, setTeam] = useState(String(p.team_id ?? ''));
   const [cap, setCap] = useState(String(p.capacity_pct ?? 100)), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [counted, setCounted] = useState(p.cap_counted ?? true);
   const roles: Role[] = data.me.role === 'admin' ? ['admin', 'pm', 'member'] : ['pm', 'member'];
   // An admin puts people in any team, a PM only theirs; a team that follows its group takes no one by hand.
   const teams = (data.me.role === 'admin' ? data.teams : data.teams.filter(t => t.id === data.me.team_id || t.id === p.team_id)).filter(t => !t.follows || t.id === p.team_id);
@@ -19,6 +22,7 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
   if (may('team') && team !== String(p.team_id ?? '')) patch.team_id = team ? +team : null;
   const n = Number(cap), capOk = Number.isInteger(n) && n >= 1 && n <= 100;
   if (may('capacity') && capOk && n !== (p.capacity_pct ?? 100)) patch.capacity_pct = n;
+  if (may('capacity') && counted !== (p.cap_counted ?? true)) patch.cap_counted = counted;
   const dirty = Object.keys(patch).length > 0;
   const save = () => {
     if (may('capacity') && !capOk) { setErr('Capacity is a whole percent from 1 to 100.'); return }
@@ -37,6 +41,8 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
         options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div> : null}
       {may('capacity') ? <div className="field"><Tip tip="The share of each working day this person spends on the team's sprints"><span>Capacity %</span></Tip>
         <NumberField value={cap} min={1} max={100} step={5} aria-label={`Capacity % for ${p.name}`} data-cap={p.id} onInput={v => { setCap(v); setErr('') }} /></div> : null}
+      {may('capacity') ? <CheckRow cls="ckf" data-capcount={p.id} checked={counted} onChange={setCounted}
+        inner={<span>Counts toward capacity<span className="hint">Off: still shown with their numbers, but left out of the team's totals, flags count, velocity and suggestions. Ended sprints keep what they counted.</span></span>} /> : null}
       {err ? <p className="ferr" role="alert">{err}</p> : null}
       <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn pri" id="pt-edit-save" disabled={busy}>Save</button></div>
     </form>

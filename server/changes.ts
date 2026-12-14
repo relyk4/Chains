@@ -50,6 +50,8 @@ const KINDS: Record<string, Kind> = {
     if (a.role !== b.role) out.push(n => `made ${n} ${ROLE_AS[String(a.role)] ?? String(a.role)}`);
     // Records from before #204 have no capacity_pct: 100.
     if ((a.capacity_pct ?? 100) !== (b.capacity_pct ?? 100)) out.push(n => `set ${n === "them" ? "their" : n + "'s"} capacity to ${Number(a.capacity_pct ?? 100)}%`);
+    // Records from before #556 have no cap_counted: counted.
+    if ((a.cap_counted ?? true) !== (b.cap_counted ?? true)) out.push(n => (a.cap_counted === false ? `left ${n} out of the team's capacity totals` : `counted ${n} toward the team's capacity again`));
     const parts = out.map((f, i) => f(i === 0 ? String(a.name) : "them"));
     return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
   } },
@@ -161,14 +163,18 @@ const KINDS: Record<string, Kind> = {
   } },
   // "Pat closed the confidence vote on PI 1"
   objective_vote: { directory: false, describe: (who, _b, a) => `${who} ${a!.open ? "reopened" : "closed"} the confidence vote on ${String(a!.pi)}` },
-  // "Pat set Mo's planned SP in Sprint 14 from 8 to 10"
+  // "Pat set Mo's planned SP in Sprint 14 from 8 to 10"; "Pat left Mo out of Sprint 14's capacity totals" (#556)
   capacity: { directory: false, describe: (who, b, a) => {
     const r = (a ?? b)!, sp = (v: unknown) => (typeof v === "number" ? String(v) : "none");
     const parts: string[] = [];
     for (const [k, l] of [["planned_sp", "planned"], ["completed_sp", "completed"]] as const) {
       if ((b?.[k] ?? null) !== (a?.[k] ?? null)) parts.push(`${l} SP in ${String(r.sprint)} ${b?.[k] == null ? "to" : `from ${sp(b[k])} to`} ${sp(a?.[k])}`);
     }
-    return `${who} set ${String(r.name)}'s ${parts.join(" and ") || `SP in ${String(r.sprint)}`}`;
+    const said = parts.length ? [`set ${String(r.name)}'s ${parts.join(" and ")}`] : [];
+    // Records from before #556 have no counted: the person's default.
+    const c = a?.counted ?? null, totals = `${String(r.sprint)}'s capacity totals`;
+    if ((b?.counted ?? null) !== c) said.push(c === false ? `left ${String(r.name)} out of ${totals}` : c === true ? `counted ${String(r.name)} in ${totals}` : `set ${String(r.name)} back to their default in ${totals}`);
+    return `${who} ${said.join(" and ") || `set ${String(r.name)}'s SP in ${String(r.sprint)}`}`;
   } },
   // "Pat kept Mo's 10 SP in Sprint 9 with 3 days OOO"
   capacity_ack: { directory: false, describe: (who, b, a) => {

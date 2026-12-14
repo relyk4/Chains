@@ -39,9 +39,9 @@ describe("TeamDataTest", () => {
     const caps = await Promise.all(sprints.map((s: Json) => ok(call(who, "GET", `/api/capacity?sprint=${s.id}`))));
     const ooo = (await ok(call(who, "GET", `/api/ooo?team=${team}&from=2000-01-01&to=2000-12-31`)));
     return {
-      people: (await ok(call(who, "GET", "/api/people"))).filter((p: Json) => p.login !== ROOT).map((p: Json) => [p.login, p.name, p.role, p.team_id === team]),
+      people: (await ok(call(who, "GET", "/api/people"))).filter((p: Json) => p.login !== ROOT).map((p: Json) => [p.login, p.name, p.role, p.team_id === team, p.cap_counted]),
       sprints: sprints.map((s: Json) => [s.name, s.start, s.end, s.workdays, s.totals]),
-      capacity: caps.map((c: Json) => c.rows.map((r: Json) => [r.name, r.planned_sp, r.completed_sp, r.ooo_days, r.available_sp, r.flag])),
+      capacity: caps.map((c: Json) => c.rows.map((r: Json) => [r.name, r.planned_sp, r.completed_sp, r.ooo_days, r.available_sp, r.flag, r.counted])),
       ooo_people: ooo.people.length,
     };
   }
@@ -56,12 +56,20 @@ describe("TeamDataTest", () => {
       await ok(onDemo(MO, "POST", "/api/ooo", { start: "2027-03-02", end: "2027-03-03", type: "holiday" }));
       // The Holiday bank (#208): a federal holiday Mo worked travels too.
       await ok(onDemo(MO, "POST", "/api/ooo/worked", { day: "2027-07-05" }));
+      // Who counts toward capacity (#556): Mo left out by default, Sam in the first sprint only.
+      const sam = (await ok(onDemo(ADA, "GET", "/api/people"))).find((p: Json) => p.login === "sam@demo.example").id;
+      const first = (await ok(onDemo(PAT, "GET", "/api/sprints"))).sprints[0];
+      await ok(onDemo(PAT, "PATCH", `/api/people/${mo}`, { cap_counted: false }));
+      await ok(onDemo(PAT, "PATCH", `/api/capacity/${first.id}/${sam}`, { counted: false }));
       file = await ok(onDemo(ADA, "GET", "/api/export"));
       const td = file.team_data;
       expect(td.format).toBe(1);
       expect(td.teams).toEqual([{ name: "Data platform", ext_id: null, group: "/teams/data-platform", pm_group: "/teams/data-platform/pms", source: "chains", objectives_level: null }]);
       expect(td.people.map((p: Json) => p.login).sort()).toEqual(["ada@demo.example", "mo@demo.example", "new@demo.example", "pat@demo.example", "sam@demo.example"]);
-      expect(td.people.find((p: Json) => p.login === MO)).toEqual({ login: MO, name: "Mo Member", team: "Data platform", role: "member", ext_id: null, floating_allowance: 3 });
+      expect(td.people.find((p: Json) => p.login === MO)).toEqual({ login: MO, name: "Mo Member", team: "Data platform", role: "member", ext_id: null, floating_allowance: 3, cap_counted: false });
+      // an ended sprint keeps counting Mo, as before the switch; the first sprint leaves Sam out
+      expect(td.capacity.filter((c: Json) => c.start === first.start).map((c: Json) => [c.login, c.counted]).sort())
+        .toEqual([[ADA, null], [MO, first.end < today() ? true : null], ["pat@demo.example", null], ["sam@demo.example", false]]);
       expect(td.floating_default).toBe(2);
       expect(td.ooo.filter((o: Json) => o.login === MO && o.days?.[0]?.type === "holiday").map((o: Json) => [o.start, o.days])).toEqual([["2027-03-02", [{ day: "2027-03-02", type: "holiday" }, { day: "2027-03-03", type: "holiday" }]]]);
       expect([td.sprints.length, td.capacity.length, td.holidays.length]).toEqual([10, 33, 1]);

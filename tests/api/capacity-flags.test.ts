@@ -23,7 +23,7 @@ describe("CapacityFlagsTest", () => {
       sp = (await as(PAT, "POST", "/api/sprints", { name: "Sprint 40", start: "2031-03-03", end: "2031-03-14" })).id;
       const t = await table();
       expect(t.sprint.workdays).toBe(9);
-      expect(t.totals).toEqual({ planned_sp: 36, available_sp: 36, completed_sp: 0, flagged: 0, completed_n: 0 });
+      expect(t.totals).toEqual({ planned_sp: 36, available_sp: 36, completed_sp: 0, flagged: 0, completed_n: 0, not_counted: 0 });
       for (const who of [ADA, MO, SAM, PAT]) expect(await row(who)).toEqual([0, 9, true, 9, ""]);
       for (const [who, n] of [[SAM, 5], [PAT, 2]] as const) await plan(who, { planned_sp: n });
       expect(await row(SAM)).toEqual([0, 5, false, 9, ""]);
@@ -99,7 +99,7 @@ describe("CapacityFlagsTest", () => {
       // Reset to auto
       await plan(MO, { planned_sp: null });
       expect(await row(MO)).toEqual([2, 7, true, 7, ""]);
-      expect((await table()).totals).toEqual({ planned_sp: 20, available_sp: 20, completed_sp: 0, flagged: 0, completed_n: 0 });
+      expect((await table()).totals).toEqual({ planned_sp: 20, available_sp: 20, completed_sp: 0, flagged: 0, completed_n: 0, not_counted: 0 });
     },
 
     async test_8_removing_the_ooo_moves_an_auto_row_back() {

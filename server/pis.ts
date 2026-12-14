@@ -10,7 +10,7 @@ import { head, now, strip, type Dict } from "./compat";
 import { teamHolidays } from "./holidays";
 import { stale } from "./people";
 import { err, type Reply } from "./routes";
-import { ownSprint, sprintById, sprintTable, teamArg, type SprintRow } from "./sprints";
+import { memberView, ownSprint, sprintById, sprintTable, teamArg, type SprintRow } from "./sprints";
 
 export const PIS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pis(
@@ -154,7 +154,7 @@ export function routePis(method: string, p: string[], q: Map<string, string>, b:
     // Each of the PI's sprints' capacity table, the same one the Capacity tab shows, with the same filter for members.
     const tables = piSprints(con, pi.id).map(s => {
       const t = sprintTable(con, s) as { rows: Dict[] };
-      if (!edit) for (const r of t.rows) { delete r.capacity_pct; if (r.person_id !== me.id) r.completed_sp = null }
+      if (!edit) memberView(t, me);
       return t;
     });
     return [{ pi: piJson(con, pi), can_edit: edit, tables }, 200];

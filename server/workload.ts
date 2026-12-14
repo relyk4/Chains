@@ -17,8 +17,9 @@ import { sprintTable, sprintTitle, teamArg, type SprintRow } from "./sprints";
 /** How many sprints from the running one the view covers. */
 export const WORKLOAD_SPRINTS = 6;
 
-interface Cell { available_sp: number | null; planned_sp: number | null; assigned_sp: number; tasks: number; done: number }
-const blank = (): Cell => ({ available_sp: null, planned_sp: null, assigned_sp: 0, tasks: 0, done: 0 });
+/** counted (#556): whether the sprint's team totals include them; their own cell shows either way. */
+interface Cell { available_sp: number | null; planned_sp: number | null; counted: boolean; assigned_sp: number; tasks: number; done: number }
+const blank = (): Cell => ({ available_sp: null, planned_sp: null, counted: true, assigned_sp: 0, tasks: 0, done: 0 });
 
 /** The team's tasks in the sprints named, from every plan of the team `me` may view: [owner id or null, owner name,
  * sprint, SP, done]. */
@@ -58,10 +59,11 @@ export function routeWorkload(method: string, p: string[], q: Map<string, string
     return r;
   };
   sprints.forEach((s, i) => {
-    for (const c of (sprintTable(con, s) as { rows: { person_id: number; name: string; in_team: boolean; planned_sp: number | null; available_sp: number | null }[] }).rows) {
+    for (const c of (sprintTable(con, s) as { rows: { person_id: number; name: string; in_team: boolean; planned_sp: number | null; available_sp: number | null; counted: boolean }[] }).rows) {
       const cell = row(c.person_id, c.name, c.in_team).sprints[i]!;
       cell.planned_sp = c.planned_sp;
       cell.available_sp = c.available_sp;
+      cell.counted = c.counted;
     }
   });
   const login = new Map((con.query("SELECT id, login FROM people").all() as { id: number; login: string }[]).map(x => [x.id, x.login]));

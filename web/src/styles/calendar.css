@@ -209,6 +209,11 @@
 .cap-t tr.cap-open .cap-who{box-shadow:var(--sel-bar-late)}
 .cap-chip{display:inline-flex;align-items:center;gap:var(--s1);margin-left:var(--s2);padding:0 var(--s1);border-radius:var(--r-1);background:var(--late-soft);color:var(--late);font-size:var(--t-xs);font-weight:var(--w-medium);vertical-align:middle}
 .cap-chip .ico{font-size:var(--ico-sm)}
+/* Not counted toward the team's totals (#556): the row keeps its numbers, muted, with a quiet chip; a late number
+   (over, under) stays late. The PM's ⋯ for it sits at the name's end. */
+.cap-t tr.cap-nc>:is(th,td),.cap-t td.cap-nc:not(.wl-over,.vel-under),.plan-c.cap-nc,.ooo-g tr.cap-nc .ooo-nm{color:var(--mute)}
+.chip.cap-ncc{margin-left:var(--s2);border-color:var(--line);color:var(--mute)}
+.cap-whoi{display:flex;align-items:center;justify-content:space-between;gap:var(--s1)}
 /* The sprint line, its copy action and the table share one width, so the action sits at the table's edge. */
 .cap-box{width:fit-content;max-width:100%}
 .cap-t td.cap-av:has(.cap-flag){width:auto}
