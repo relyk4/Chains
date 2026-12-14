@@ -107,8 +107,8 @@ export function LineBody({ e, x1, y1, x2, y2, w }: { e: RmShown; x1: number; y1:
   return <>
     <line className="rm-hitl" x1={x1} y1={y1} x2={x2} y2={y2} />
     <line className={'rm-ln' + (e.dash === 'dotted' ? ' dot' : '')} x1={x1} y1={y1} x2={x2} y2={y2} style={{ strokeWidth: w, strokeDasharray: dashOf(e.dash, w) }} />
-    {ends !== 'none' ? <polygon className="rm-lh" points={arrowHead(x2, y2, ang, s)} /> : null}
-    {ends === 'both' ? <polygon className="rm-lh" points={arrowHead(x1, y1, ang + Math.PI, s)} /> : null}
+    {ends !== 'none' ? <polygon className="rm-lhd" points={arrowHead(x2, y2, ang, s)} /> : null}
+    {ends === 'both' ? <polygon className="rm-lhd" points={arrowHead(x1, y1, ang + Math.PI, s)} /> : null}
   </>;
 }
 

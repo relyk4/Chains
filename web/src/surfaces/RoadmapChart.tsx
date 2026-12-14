@@ -8,9 +8,9 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
-import { isMark, RM_KINDS } from '../model/roadmap';
+import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
 import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
-import { addArrow, dropEntry } from '../state/roadmap';
+import { addArrow, dropEntry, sizeLane } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
 import { ArrowBody, BarBody, LineBody, MarkBody, TextBody, tone } from './RoadmapShapes';
 
@@ -51,7 +51,10 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     setTw(w);
   }, [v]);
   const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;
-  const L = useMemo(() => rmLayout(v, width, tw ? s => tw.get(s) ?? s.length * RMS.CH : undefined), [v, width, tw]);
+  // A lane's bottom edge dragged (#554): its height so far, drawn live; set on release.
+  const [laneDrag, setLaneDrag] = useState<LaneDrag | null>(null);
+  const vv = useMemo(() => laneDrag ? { ...v, lanes: v.lanes.map(l => l.id === laneDrag.id ? { ...l, h: laneDrag.h } : l) } : v, [v, laneDrag]);
+  const L = useMemo(() => rmLayout(vv, width, tw ? s => tw.get(s) ?? s.length * RMS.CH : undefined), [vv, width, tw]);
   const [drag, setDrag] = useState<Drag | null>(null), moved = useRef(false);
   const laneOf = useMemo(() => new Map(L.lanes.flatMap(l => l.placed.map(p => [p.e.id, l] as const))), [L]);
   const { HEAD } = RMS, H = L.H + 26;
@@ -178,6 +181,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
           <span className="rm-ln">{l.lane.name || 'Untitled lane'}</span>
           {l.off ? <span className="rm-off">{l.lane.folded ? `${l.off} folded` : `${l.off} out of range`}</span> : null}
           {laneTools?.(l.lane, i)}
+          {can && !l.lane.folded ? <LaneEdge l={l} drag={laneDrag} setDrag={setLaneDrag} /> : null}
         </div>)}
       </div>
       <svg ref={svg} className="rm-svg" width={L.span} height={H} aria-label="Roadmap time axis">
@@ -198,4 +202,26 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
       </svg>
     </div>
   </figure>;
+}
+
+/** A lane's bottom edge being dragged: from y0 (the pointer's start), at height h0 then, h now. */
+interface LaneDrag { id: string; y0: number; h0: number; h: number }
+
+/** A lane's bottom edge, to drag for its height like a spreadsheet's row (#554): it can be made taller than its entries
+ * need, never shorter, and it still grows to hold them. Its keyboard twin: the up and down arrows (Shift: a pixel);
+ * Delete, or a double click, goes back to following the entries. */
+function LaneEdge({ l, drag, setDrag }: { l: RmLaneLaid; drag: LaneDrag | null; setDrag: (d: LaneDrag | null) => void }) {
+  const id = l.lane.id, name = l.lane.name || 'Untitled lane';
+  const key = (ev: KeyboardEvent) => {
+    const by = ev.shiftKey ? 1 : 8;
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); sizeLane(id, l.h + (ev.key === 'ArrowDown' ? by : -by), l.auto) }
+    else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); sizeLane(id, null) }
+  };
+  return <div className="rm-lrz rm-act" role="separator" aria-orientation="horizontal" tabIndex={0} data-rm-lrz={id}
+    aria-label={`Height of ${name}${l.lane.h ? ', set by hand' : ''}. Up and down arrows change it; Delete follows the entries again`}
+    aria-valuenow={Math.round(l.h)} aria-valuemin={Math.round(l.auto)} aria-valuemax={MAX_Y} onKeyDown={key} onDoubleClick={() => sizeLane(id, null)}
+    onPointerDown={(ev: PointerEvent<HTMLDivElement>) => { if (ev.button !== 0) return; ev.preventDefault(); ev.currentTarget.setPointerCapture(ev.pointerId); setDrag({ id, y0: ev.clientY, h0: l.h, h: l.h }) }}
+    onPointerMove={ev => { if (drag?.id === id) setDrag({ ...drag, h: Math.max(MIN_LANE, drag.h0 + ev.clientY - drag.y0) }) }}
+    onPointerUp={() => { if (drag?.id !== id) return; setDrag(null); if (Math.round(drag.h) !== Math.round(drag.h0)) sizeLane(id, drag.h, l.auto) }}
+    onPointerCancel={() => setDrag(null)} />;
 }

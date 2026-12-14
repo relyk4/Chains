@@ -10,8 +10,10 @@ import type { Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry, RmFill, RmKind
 export const RM_KINDS: Record<RmKind, string> = { bar: 'Bar', rel: 'Release', ms: 'Milestone', ext: 'External dependency', dec: 'Decision', sym: 'Symbol', text: 'Text', line: 'Line' };
 export const RM_ZOOMS: Record<RmZoom, string> = { day: 'Days', week: 'Weeks', month: 'Months', quarter: 'Quarters', year: 'Years' };
 export const MAX_LANES = 50, MAX_ENTRIES = 1000, MAX_LINKS = 50, MAX_ARROWS = 1000;
-/** How far from its lane's top an entry may be placed, in pixels, either way. */
+/** How far from its lane's top an entry may be placed, in pixels, either way; also the tallest a lane is set by hand. */
 export const MAX_Y = 4000;
+/** A lane's least height in pixels. */
+export const MIN_LANE = 44;
 /** Sizes in pixels, [least, most, default] (#554): a bar's height, a marker's or symbol's, a note's text, a line's width. */
 export const RM_SIZE = { bar: [12, 160, 24], mk: [10, 120, 20], text: [9, 72, 13], line: [1, 12, 2] } as const;
 export const sizeOf = (k: RmKind) => k === 'bar' ? RM_SIZE.bar : k === 'text' ? RM_SIZE.text : k === 'line' ? RM_SIZE.line : RM_SIZE.mk;
@@ -112,8 +114,9 @@ export function normRoadmap(v: unknown, sid: (x: unknown) => string): Roadmap | 
     if (!isObj(l) || !l.id) continue;
     const id = sid(l.id);
     if (seen.has(id)) continue; seen.add(id);
-    const ln: RmLane = { id, name: txt(l.name, 200), color: hex(l.color, laneColor(lanes.length)) }, fill = hex(l.fill, '');
+    const ln: RmLane = { id, name: txt(l.name, 200), color: hex(l.color, laneColor(lanes.length)) }, fill = hex(l.fill, ''), h = num(l.h, MIN_LANE, MAX_Y);
     if (fill) ln.fill = fill;
+    if (h !== undefined) ln.h = h;
     lanes.push(ln);
     if (lanes.length === MAX_LANES) break;
   }

@@ -136,8 +136,9 @@ export type RmDash = 'solid' | 'dashed' | 'dotted';
 /** A line's arrowheads (#554): none, at its end, or at both ends. */
 export type RmEnds = 'none' | 'end' | 'both';
 /** A stakeholder category (#397): its own grouping, separate from objectives. color: a PAL hex; fill: its band's
- * background (#554), a hex; absent: the plain stripes. */
-export interface RmLane { id: string; name: string; color: string; fill?: string }
+ * background (#554), a hex; absent: the plain stripes. h: its height in pixels set by hand (#554), the least it is:
+ * it still grows to hold its entries; absent: as tall as they need. */
+export interface RmLane { id: string; name: string; color: string; fill?: string; h?: number }
 /**
  * One roadmap entry. links: the plan ids it follows (a bar: objectives and features; a marker: one milestone,
  * external, release or decision); absent: roadmap-only, stored here and nowhere else (symbols, text and lines always

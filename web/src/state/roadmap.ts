@@ -3,7 +3,7 @@
 // it is off the page hides the roadmap and the plan keeps it as it is. Model: model/roadmap.ts, roadmapView.ts.
 import { isoDay } from '../../../shared/dates';
 import { dn, mk, nid } from '../model/core';
-import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, RM_KINDS, sizeOf } from '../model/roadmap';
+import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
 import { showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
 import type { Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
@@ -42,6 +42,11 @@ export function addLane() {
 /** A lane's name as typed: one Undo step per visit (beginEdit on focus). */
 export const typeLane = (id: string, name: string) => soft(S => { const l = lane(S, id); if (l) l.name = name });
 export function setLane(id: string, f: (l: RmLane) => void) { mutate(S => { const l = lane(S, id); if (l) f(l) }) }
+/** A lane's height set by hand (#554): the least it is, as it still grows to hold its entries. At or under `auto`, the
+ * height its entries need, or null, it goes back to following them. */
+export function sizeLane(id: string, h: number | null, auto = 0) {
+  setLane(id, l => { if (h === null || h <= auto) delete l.h; else l.h = Math.max(MIN_LANE, Math.min(MAX_Y, Math.round(h))) });
+}
 /** Folds or unfolds a lane: view state (rmView), so anyone may, and it makes no revision. */
 export const foldLane = (id: string, on: boolean) => editView(S => {
   const v = rmv(S), f = (v.folded ?? []).filter(x => x !== id);

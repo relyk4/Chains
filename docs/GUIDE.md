@@ -144,6 +144,12 @@ Jira. The [README](../README.md) has the short tour.
     dates; drag a bar's ends for its dates and its bottom edge to make it
     taller. Drag the dot at an entry's right onto another entry for an arrow
     between them, which follows both; a line's ends drag too.
+  - **Lane heights.** A lane grows by itself to hold its entries. Drag the
+    bottom edge of its name, as you would a spreadsheet row, to make it
+    taller (or use the up and down arrow keys there); it still grows past that
+    when its entries need more. Double-click the edge, press Delete on it, or
+    pick *Automatic height* in the lane's menu to let it follow its entries
+    again.
   - **Make it look the way you want.** Click an entry for its *Look*: its
     colour (the palette or any colour), its name's colour, its size (S to XL,
     or any number of pixels), shape (a bar's arrow, box or rounded end; any

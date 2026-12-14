@@ -12,7 +12,7 @@ import { showRoadmap, type RmLaneShown } from '../model/roadmapView';
 import type { RmKind, RmZoom } from '../model/types';
 import { useCanEdit, usePlan } from '../state/hooks';
 import { usePlanModCan } from '../state/planModules';
-import { addEntry, addLane, deleteLane, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmEdit, setRag, setRange, setZoom } from '../state/roadmap';
+import { addEntry, addLane, deleteLane, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmEdit, setRag, setRange, setZoom, sizeLane } from '../state/roadmap';
 import { DateField } from '../ui/DateField';
 import { IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -47,6 +47,7 @@ function LaneTools({ l, i, n, edit }: { l: RmLaneShown; i: number; n: number; ed
     <IconButton icon={l.folded ? 'chev-right' : 'chev-down'} className="sm" data-rm-fold={l.id} label={(l.folded ? 'Unfold ' : 'Fold ') + name} aria-expanded={!l.folded} onClick={() => foldLane(l.id, !l.folded)} />
     {edit ? <RowMenu id={'rm-lm-' + l.id} label={'More for ' + name} data-rm-lm={l.id}>
       <Item data-rm-lane-edit={l.id} onSelect={() => laneEdit.set(l.id)}><Ico n="pencil" />Rename and colour…</Item>
+      {l.h ? <Item data-rm-lauto={l.id} onSelect={() => sizeLane(l.id, null)}><Ico n="reset" />Automatic height</Item> : null}
       <Sep /><AddItems lane={l.id} /><Sep />
       <Item data-rm-up={l.id} disabled={i === 0} onSelect={() => moveLane(l.id, i - 1)}><Ico n="arrow-up" />Move up</Item>
       <Item data-rm-down={l.id} disabled={i === n - 1} onSelect={() => moveLane(l.id, i + 1)}><Ico n="arrow-down" />Move down</Item>

@@ -18,8 +18,11 @@
 .rm-in{position:relative;display:flex}
 .rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
 .rm-corner{box-sizing:border-box;border-bottom:1px solid var(--line)}
-.rm-lh{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
+.rm-lh{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
 .rm-lh.folded{background:var(--pane)}
+/* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and focus. */
+.rm-lrz{position:absolute;left:0;right:0;bottom:0;height:var(--grab);cursor:row-resize;touch-action:none}
+.rm-lrz:is(:hover,:focus-visible){outline:none;background:linear-gradient(var(--accent),var(--accent)) bottom/100% 2px no-repeat}
 .rm-ln{flex:1;min-width:0;font-size:var(--t-sm);font-weight:var(--w-medium);overflow-wrap:break-word}
 .rm-tools{display:inline-flex;flex:none;gap:var(--s1)}
 .rm-off{flex-basis:100%;order:3;color:var(--mute);font-size:var(--t-xs)}
@@ -85,7 +88,7 @@
 .rm-tx{fill:var(--c);dominant-baseline:central;font-weight:var(--w-medium);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 .rm-ln{fill:none;stroke:var(--c)}
 .rm-ln.dot{stroke-linecap:round}
-.rm-lh{fill:var(--c)}
+.rm-lhd{fill:var(--c)}
 .rm-hitl{stroke:transparent;stroke-width:12}
 .rm-arw{pointer-events:none}
 .rm-ap{fill:none;stroke:var(--c);stroke-width:1.5}

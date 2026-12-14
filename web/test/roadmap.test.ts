@@ -57,7 +57,7 @@ describe('norm() roadmap', () => {
   });
 
   test('how entries look (#554) comes through as it is, and a lane\'s background', () => {
-    const rm = { lanes: [{ ...lane, fill: '#3e9b4f' }],
+    const rm = { lanes: [{ ...lane, fill: '#3e9b4f', h: 240 }],
       arrows: [{ id: 'a1', from: 'e1', to: 'e2', color: '#dc3b5d', dash: 'dashed', route: 'down' }],
       entries: [{ id: 'e1', lane: 'l1', kind: 'bar', label: 'Build', start: '2030-01-06', end: '2030-02-28', color: '#654dc4', y: 40, h: 52, shape: 'rect', fill: 'hatch', lp: 'above', ink: '#123456', dates: true, z: 3 },
         { id: 'e2', lane: 'l1', kind: 'sym', label: '', start: '2030-02-01', end: '', color: '#ab6400', shape: 'arrow-up', fill: 'outline', h: 30, y: 4 },
@@ -225,6 +225,13 @@ describe('rmLayout packs entries clear of each other', () => {
     const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), cy = P.a!.y + RMS.BAR / 2;
     expect(L.arrows[0]!.d).toBe(`M202,${cy} H218 V${cy} H392`);
     expect(L.arrows[0]!.head.split(' ')[0]).toBe(`398,${cy}`);
+  });
+  test('a lane set taller by hand is that tall, and still grows past it to hold its entries', () => {
+    const v = (h: number | undefined, entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', h, folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
+    const lane = (h: number | undefined, entries: RmShown[] = []) => rmLayout(v(h, entries), RMS.LW + 1000, s => s.length * 10).lanes[0]!;
+    expect([lane(undefined).h, lane(200).h, lane(200).auto]).toEqual([RMS.MIN_H, 200, RMS.MIN_H]);
+    const tall = lane(200, [ent('far', 'bar', 'abc', 0, 30, { y: 400 })]);
+    expect([tall.h, tall.auto]).toEqual([400 + RMS.BAR + RMS.PAD, 400 + RMS.BAR + RMS.PAD]);
   });
   test('days and weeks zoom in: a day is at least 24 and 6 pixels wide', () => {
     const ppd = (zoom: RmShownAll['zoom']) => rmLayout({ lanes: [], rag: 'green', auto: true, lo: 0, hi: 1000, T: 0, zoom }, RMS.LW + 100).ppd;

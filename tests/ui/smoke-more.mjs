@@ -1141,6 +1141,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-zoom [data-rm-z=day]').click(); await settle(); await saved();
     ok((await mplan()).data.rmView?.zoom === 'day' && $$('.rm-u.lo').length >= 21, 'Days zooms in to a column per day');
     $('#rm-zoom [data-rm-z=month]').click(); await settle();
+    // A lane's height (#554): its bottom edge's keyboard twin makes it taller than its entries need; Delete puts it back
+    const lh = () => Math.round(parseFloat($(`.rm-lh[data-lane="${lane.id}"]`).style.height)), h0 = lh(), edge = $(`[data-rm-lrz="${lane.id}"]`);
+    for (let i = 0; i < 3; i++) {edge.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle()}
+    await saved();
+    ok((await mplan()).data.roadmap.lanes.find(l => l.id === lane.id).h === h0 + 24 && lh() === h0 + 24, 'the down arrow on a lane\'s bottom edge makes it taller, by hand');
+    $(`[data-rm-lrz="${lane.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle(); await saved();
+    ok(!('h' in (await mplan()).data.roadmap.lanes.find(l => l.id === lane.id)) && lh() === h0, 'Delete on the edge puts the lane back to its entries\' height');
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}

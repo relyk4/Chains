@@ -4,7 +4,7 @@
 // between entries. surfaces/RoadmapChart.tsx draws from these.
 import { dn, fd, fr, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
-import { isMark, RM_SIZE } from './roadmap';
+import { isMark, MIN_LANE, RM_SIZE } from './roadmap';
 import { tlUnits, type TlUnit } from './timeline';
 import type { Rag } from './report';
 import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry, RmFill, RmKind, RmLabelAt, RmSymShape, RmView, RmZoom, Roadmap } from './types';
@@ -20,7 +20,8 @@ export interface RmShown {
   y?: number; y2?: number; h?: number; paint?: string; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill;
   lp?: RmLabelAt; dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
 }
-export interface RmLaneShown { id: string; name: string; color: string; fill?: string; folded: boolean; entries: RmShown[] }
+/** A lane as drawn; h: its height set by hand, the least it is (RmLane). */
+export interface RmLaneShown { id: string; name: string; color: string; fill?: string; h?: number; folded: boolean; entries: RmShown[] }
 /** The whole roadmap as drawn: lanes, the arrows between entries, the range lo to hi (day numbers, hi exclusive), the
  * status day T. */
 export interface RmShownAll { lanes: RmLaneShown[]; arrows?: RmArrow[]; rag: Rag; auto: boolean; lo: number; hi: number; T: number; zoom: RmZoom }
@@ -111,7 +112,7 @@ const UNIT: Record<RmZoom, [string, number, string]> = {
  * may not (a saved report's copy). */
 export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { view?: RmView; dec: boolean; drop?: boolean }): RmShownAll {
   const view = o.view ?? { zoom: 'month', range: null }, folded = new Set(view.folded);
-  const lanes = rm.lanes.map(l => ({ id: l.id, name: l.name, color: l.color, fill: l.fill, folded: folded.has(l.id), entries: [] as RmShown[] }));
+  const lanes = rm.lanes.map(l => ({ id: l.id, name: l.name, color: l.color, fill: l.fill, h: l.h, folded: folded.has(l.id), entries: [] as RmShown[] }));
   const at = new Map(lanes.map(l => [l.id, l]));
   for (const e of rm.entries) {
     const l = at.get(e.lane);
@@ -135,7 +136,7 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 /** Sizes: label column (narrower on a phone), header, a bar's height and the gap between rows, lane padding, a folded
  * lane, the width a character of small text takes on average (to keep labels from overlapping without measuring
  * them), a lane's least height, a label line's height and the text size labels are measured in. */
-export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: 44, LH: 14, FS: 13 };
+export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
 /** A label's room after a bar it sits beside. */
@@ -164,7 +165,8 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  * of its shape (a line's start and width); lx: how far a marker's label is moved to stay inside; inside: a bar's label
  * is in it; lp: where its label goes; x2, y2: a line's end. */
 export interface RmPlaced { e: RmShown; x: number; w: number; y: number; h: number; lx: number; cut: boolean; inside: boolean; lp: RmLabelAt; x2?: number; y2?: number }
-export interface RmLaneLaid { lane: RmLaneShown; y: number; h: number; placed: RmPlaced[]; off: number }
+/** A lane laid out: its top y and height h, at least `auto`, the height its entries need. */
+export interface RmLaneLaid { lane: RmLaneShown; y: number; h: number; auto: number; placed: RmPlaced[]; off: number }
 /** An arrow between entries: its path and its head's points. */
 export interface RmArrowLaid { a: RmArrow; d: string; head: string }
 export interface RmLayout { lw: number; ppd: number; span: number; H: number; lanes: RmLaneLaid[]; units: TlUnit[]; tx: number | null; x: (d: number) => number; arrows: RmArrowLaid[] }
@@ -236,7 +238,7 @@ function stackRows(boxes: Box[], y: number, top0: number, out: RmPlaced[]): numb
  * Entries out of range count as `off`. */
 function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid {
   const inR = lane.entries.filter(e => e.a !== null && e.a < c.hi && (e.b ?? e.a) >= c.lo), off = lane.entries.length - inR.length;
-  if (lane.folded) return { lane, y, h: FOLD, placed: [], off: lane.entries.length };
+  if (lane.folded) return { lane, y, h: FOLD, auto: FOLD, placed: [], off: lane.entries.length };
   const { PAD, GAP, MIN_H } = RMS, placed: RmPlaced[] = [], bars: Box[] = [], marks: Box[] = [];
   let bottom = 0;
   for (const e of [...inR].sort((a, b) => a.a! - b.a!)) {
@@ -252,8 +254,9 @@ function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid
     bottom = Math.max(bottom, e.y + b.h + b.below);
   }
   const end = stackRows(marks, y, stackRows(bars, y, PAD, placed), placed);
-  const h = Math.max(MIN_H, bars.length || marks.length ? end - GAP + PAD : 0, bottom + PAD);
-  return { lane, y, h, placed, off };
+  // As tall as its entries need, or the height set by hand when that is more.
+  const auto = Math.max(MIN_H, bars.length || marks.length ? end - GAP + PAD : 0, bottom + PAD);
+  return { lane, y, h: Math.max(auto, lane.h ?? 0), auto, placed, off };
 }
 
 /** Where an arrow leaves an entry (its right) or reaches one (its left), at its middle. */

@@ -305,7 +305,7 @@ const pos = (d: Dict) => (truthy(get(d, "nudge")) ? ", adjusted" : ", automatic"
 
 // The roadmap isn't checked by checkPlan() (the page's norm() makes it whole): only entries with a text id count.
 const arr = (v: unknown): JsonVal[] => (Array.isArray(v) ? v.filter(x => isDict(x) && typeof x.id === "string") : []);
-const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"], ["fill", "Background"]];
+const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"], ["fill", "Background"], ["h", "Height"]];
 const RM_FIELDS: [string, string][] = [["label", "Label"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Color"],
   ["rag", "Status"], ["team", "Team"], ["ref", "Their ticket"], ["xs", "Their status"], ["dec", "Decision"], ["from", "Needed from"],
   ["y", "Place"], ["h", "Size"], ["shape", "Shape"], ["fill", "Fill"], ["lp", "Name position"], ["ink", "Name color"], ["dates", "Dates shown"], ["dash", "Line style"], ["ends", "Arrowheads"]];
@@ -325,7 +325,7 @@ function roadmapChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, rels:
   const ol = byId(arr(get(od, "lanes")), true), nl = byId(arr(get(nd, "lanes")), true);
   // A lane by its name now (its old name if it was deleted), so a renamed lane doesn't read as a move.
   const lname = (v: unknown) => s(get(nl.get(scalarKey(v)) ?? ol.get(scalarKey(v)) ?? {}, "name"));
-  entryChanges(ol, nl, "roadmap lane", RM_LANE_FIELDS, (_f, v) => s(v), out, d => s(get(d, "name", "")));
+  entryChanges(ol, nl, "roadmap lane", RM_LANE_FIELDS, (f, v) => f === "h" ? (blank(v) ? "Automatic" : "Set by hand") : s(v), out, d => s(get(d, "name", "")));
   const decs = byId([...arr(get(old, "decisions")), ...arr(get(nw, "decisions"))], true);
   const linked = (v: unknown) => Array.isArray(v) ? v.map(x => { const k = scalarKey(x); return s(names.get(k) ?? rels.get(k) ?? get(decs.get(k) ?? {}, "title", "?")) }).join(", ") : "";
   const ens = (d: Dict) => byId(arr(get(d, "entries")), true), oe = ens(od), ne = ens(nd);
