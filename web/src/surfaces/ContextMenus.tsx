@@ -22,7 +22,8 @@ import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow, POP_PAD } from '../ui/menus';
-import { bulkStatus, chainAll, deleteAll, mselClear, setRelAll } from './Bulk';
+import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
+import { isGrp } from '../model/grpDates';
 import { statuses, stOf } from '../model/statuses';
 import { openCal } from './Editor';
 import { setStatus } from './ItemEditor';
@@ -151,6 +152,8 @@ function Body({ t }: { t: Tgt }) {
 }
 
 const later = (f: () => void) => requestAnimationFrame(f);
+/** Opens an objective's or feature's panel on its Start (startBy) or Due field. */
+const fieldAt = (id: string, f: 'startBy' | 'due') => later(() => { openItem(id, { full: true, key: true }); later(() => document.querySelector<HTMLElement>(`#dr [data-f="${f}"]`)?.focus()) });
 /** A status mark (docs/DESIGN.md, Status glyphs) in a menu item's icon column. */
 const Mk = ({ c }: { c: string }) => <span className="cm-mk"><span className={c}></span></span>;
 const STMK: Record<string, (v: string) => string> = { ms: v => v === 'done' ? 'dia reached' : 'dia', ext: v => 'xq ' + v };
@@ -195,6 +198,11 @@ function ItemMenu({ id }: { id: string }) {
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
     {grp ? <I data-cm="add" onSelect={() => addItem(n.type === 'obj' ? 'feat' : 'task', id)}><Ico n="plus" />{n.type === 'obj' ? 'Add a feature' : 'Add a task'}</I> : null}
     {fold}
+    {grp ? <Sub id="gd" label="Start and due" icon="calendar">
+      <I data-cm="gd-sb" onSelect={() => fieldAt(id, 'startBy')}><Ico n="calendar" />Set start…</I>
+      <I data-cm="gd-due" onSelect={() => fieldAt(id, 'due')}><Ico n="calendar" />Set due…</I>
+      {n.startBy || n.due ? <I data-cm="gd-clear" onSelect={() => clearGrpAll([id])}><Ico n="x" />Clear dates</I> : null}
+    </Sub> : null}
     {n.type === 'task' || n.type === 'feat' ? <RelSub ids={[id]} feat={n.type === 'feat'} /> : null}
     <Sep />
     <Confirm label="Delete" sure={grp ? `Delete ${C.lbl[id]} with ${under} ${under === 1 ? 'task' : 'tasks'}` : `Delete ${C.lbl[id]}`} onFire={() => del(id)} />
@@ -235,12 +243,18 @@ function AddSub({ id }: { id: string }) {
 
 function MultiMenu() {
   const { S, C } = usePlan(), ids = store.get().v.msel.filter(id => C.map[id]), n = ids.length, bar = (b: string) => later(() => document.getElementById(b)?.click());
+  const grps = ids.filter(id => isGrp(C.map[id]!));
   return <>
     <p className="cm-hd">{`${n} selected`}</p>
     <Sub id="status" label="Status" icon="status">{statuses(S).map(s => <I key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
     <I data-cm="owner" onSelect={() => bar('bulk-ow-btn')}><Ico n="user" />Set owner…</I>
     <RelSub ids={ids} />
     <I data-cm="dates" onSelect={() => bar('bulk-dt-btn')}><Ico n="calendar" />Shift dates…</I>
+    {grps.length ? <>
+      <I data-cm="gd-sb" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set start…</I>
+      <I data-cm="gd-due" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set due…</I>
+      <I data-cm="gd-clear" onSelect={() => clearGrpAll(grps)}><Ico n="x" />Clear dates</I>
+    </> : null}
     <I data-cm="chain" onSelect={() => chainAll(ids)}><Ico n="link" />Link in order</I>
     <Sep />
     <Confirm label="Delete" sure={`Delete ${n} items`} onFire={() => deleteAll(ids)} />

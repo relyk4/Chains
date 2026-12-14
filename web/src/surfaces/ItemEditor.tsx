@@ -6,6 +6,7 @@ import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
 import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
+import { GRP_ORDER, setGrpDate } from '../model/grpDates';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -303,6 +304,16 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
 }
+/** An objective's or feature's own Start and Due (#557), then its tasks' span and its flags. Each field greys out, and
+ * refuses, the days on the wrong side of the other. */
+function GrpDateRow({ C, it }: { C: Computed; it: Item }) {
+  const set = (f: 'startBy' | 'due') => (S: Plan, v: string) => { const o = itm(S, it.id); if (o) setGrpDate(o, f, v) }, no = () => toast(GRP_ORDER);
+  return <>
+    <div className="two"><DateIn label="Start" id="f-startBy" data-f="startBy" value={it.startBy} max={it.due || undefined} onRefuse={no} set={set('startBy')} />
+      <DateIn label="Due" id="f-due" data-f="due" value={it.due} min={it.startBy || undefined} onRefuse={no} set={set('due')} /></div>
+    <DateSay C={C} it={it} />
+  </>;
+}
 function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), own = new Set(ts.map(t => t.id)), up = (d: string) => C.isP(d) ? d : C.map[d]!.parent!;
@@ -312,6 +323,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     const body = <>
       <div className="two">{owner}<label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label></div>{over ? <p className="hint">{`${over} ${over === 1 ? 'task sets' : 'tasks set'} its own release.`}</p> : null}
       <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '', (s => s ? [<br />, `Time: ${s}.`] : null)(sumTxt(timeSum(ts))))}</div>
+      <GrpDateRow C={C} it={it} />
       <div className="btns"><button className="btn sm" data-act="add-task" onClick={() => addItem('task', id)}><Ico n="plus" />Add task</button></div>
       <DepBlock C={C} it={it} title="Feature depends on" say="Every task in it waits on these." />
     </>;
@@ -326,6 +338,7 @@ function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]
     const fs = featsOf(C, it), fdn = fs.filter(f => featDone(C, f)).length, fl = fs.filter(f => featLate(C, f)).length, frk = fs.filter(f => featRisk(C, f)).length;
     const body = <>
       {owner}<div className="info">{J(<b>{`${fdn} of ${fs.length} ${fs.length === 1 ? 'feature' : 'features'} done`}</b>, fl ? [<br />, <span className="ltc">{`${fl} ${fl === 1 ? 'feature has' : 'features have'} late work`}</span>] : null, frk ? [<br />, <span className="ltc">{`${frk} ${frk === 1 ? 'feature is' : 'features are'} at risk`}</span>] : null)}</div>
+      <GrpDateRow C={C} it={it} />
       <h3>{'Features '}<span>{fs.length}</span></h3><div className="ilist">{fs.length ? fs.map(f => { const t = tasksUnder(C, f); return <ItemChip key={f.id} C={C} d={f.id} pre={<FeatDot C={C} f={f} />} meta={<span className="muted">{`${t.filter(x => x.status === 'done').length}/${t.length} tasks`}</span>} /> }) : <p className="muted">No features yet.</p>}</div>
       <div className="btns"><button className="btn sm" data-act="add-feat" onClick={() => addItem('feat', id)}><Ico n="plus" />Add feature</button></div>
     </>;

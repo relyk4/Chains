@@ -49,9 +49,10 @@ describe('boardLanes', () => {
     const ls = boardLanes(C, ts, 'owner');
     expect(ls.map(l => [l.name, l.n])).toEqual([['Al', 2], ['Zoe', 1], ['No owner', 1]]);
   });
-  test('features in plan order, named with their ID; objectives the same', () => {
-    expect(boardLanes(C, ts, 'feat').map(l => [l.id, l.name, l.n])).toEqual([['g:f1', `${C.lbl.f1} Load`, 2], ['g:f2', `${C.lbl.f2} Check`, 2]]);
-    expect(boardLanes(C, ts, 'obj').map(l => [l.id, l.n])).toEqual([['g:o1', 4]]);
+  test('features in plan order, named with their ID; objectives the same; each lane knows its item, for its dates', () => {
+    expect(boardLanes(C, ts, 'feat').map(l => [l.id, l.name, l.n, l.item])).toEqual([['g:f1', `${C.lbl.f1} Load`, 2, 'f1'], ['g:f2', `${C.lbl.f2} Check`, 2, 'f2']]);
+    expect(boardLanes(C, ts, 'obj').map(l => [l.id, l.n, l.item])).toEqual([['g:o1', 4, 'o1']]);
+    expect(boardLanes(C, ts, 'owner').some(l => 'item' in l)).toBe(false);
   });
   test('column counts add up every lane', () => {
     expect(colCounts(boardLanes(C, ts, 'owner'))).toEqual({ todo: 1, doing: 1, blocked: 1, done: 1 });

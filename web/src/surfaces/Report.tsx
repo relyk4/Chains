@@ -11,6 +11,7 @@ import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
+import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
@@ -207,9 +208,10 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
 }
 
 function Rows({ rows, note }: { rows: ReportRow[]; note: string }) {
+  const { C } = usePlan();
   return <table className="rpt-tbl"><thead><tr><th scope="col">Id</th><th scope="col">Name</th><th scope="col">Owner</th><th scope="col">{note}</th></tr></thead>
     <tbody>{rows.map(x => <tr key={x.type + x.id}>
-      <td className="rpt-lbl">{x.label}</td><td className="rpt-nm">{x.name}</td><td className="rpt-own">{x.owner}</td><td className="rpt-note">{x.note}</td></tr>)}</tbody></table>;
+      <td className="rpt-lbl">{(x.type === 'obj' || x.type === 'feat') && C.map[x.id] ? <button type="button" className="lnk inl" data-go={x.id} onClick={() => go(x.id)}>{x.label}</button> : x.label}</td><td className="rpt-nm">{x.name}</td><td className="rpt-own">{x.owner}</td><td className="rpt-note">{x.note}</td></tr>)}</tbody></table>;
 }
 
 /** A section: its heading and count over its rows, or one quiet line when it has none. */
@@ -240,6 +242,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     {S('slipped', 'Slipped', d.slipped, 'What moved', 'Nothing moved later.')}
     {S('ms', 'Late and at-risk milestones', d.milestones, 'Why', 'No milestone is late or at risk.')}
     {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
+    {d.groups ? S('grp', 'Late and at-risk objectives and features', d.groups, 'Why', 'No objective or feature is late or at risk.') : null}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
     {d.roadmap ? <Sec id="roadmap" title="High-level roadmap"><RoadmapChart v={d.roadmap} /></Sec> : null}

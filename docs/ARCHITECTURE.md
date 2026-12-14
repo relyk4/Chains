@@ -742,7 +742,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
     earliest,                    // task pinned to a step (null = auto)
     gate,                        // milestone/external pinned to a gate (null = auto)
     rel,                         // release id; '' = inherit from feature; '-' = none
-    target, due, startBy, startedOn, doneOn,   // ISO dates or ''
+    target, due, startBy, startedOn, doneOn,   // ISO dates or ''; objectives and features use startBy (Start) and due (#557)
     team, ref,                   // externals: team name, their ticket
     url,                         // ticket link override: full http(s) URL or ''
     color                        // features: '#rrggbb'
@@ -798,6 +798,16 @@ selectors) and rewrites every reference to it.
 
 "Today" is `C.T`: the status date if set, else the real date. Releases get
 `od`/`rk` from their tasks and externals.
+
+Objectives and features (#557, `model/grpDates.ts` → `C.gd[id]`) have their own
+Start and Due (`startBy`, `due`; Due never before Start, `setGrpDate()`) beside
+the span their tasks roll up to: `from`, the earliest task start (`startedOn`,
+else `startBy`), and `to`, the latest task end (`doneOn` when done, else `due`);
+an objective's tasks are its features'. Flags: `od`, past its Due and not every
+task done; `run`, its tasks run past its Due; `rk`, an open task is due within
+`GRP_WARN` (7) days before it; `fl`, done after it (info only). `C.endOf()` of
+an objective or feature is its own Due. `C.gd` is kept apart from `C.df`, whose
+shape the golden tests pin against the classic model, which has no such dates.
 
 ### Views
 

@@ -3,7 +3,7 @@
 // Add, Lanes and Export; then the chart (RoadmapChart.tsx). Entries open in a dialog (RoadmapEntry.tsx), lanes in the
 // Lanes dialog (RoadmapLanes.tsx). Every change goes through state/roadmap.ts. Print shows only the chart, on white
 // (roadmap.css).
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { isoDay } from '../../../shared/dates';
 import { dn, dObj, fd, fr, uNext, uStart } from '../model/core';
 import { ragChip, RAGS, type Rag } from '../model/report';
@@ -12,8 +12,9 @@ import { showRoadmap, type RmLaneShown } from '../model/roadmapView';
 import type { RmKind, RmZoom } from '../model/types';
 import { useCanEdit, usePlan } from '../state/hooks';
 import { usePlanModCan } from '../state/planModules';
-import { addEntry, addLane, deleteLane, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmEdit, setRag, setRange, setZoom, sizeLane } from '../state/roadmap';
+import { addEntry, addLane, barDates, confirmBarDates, deleteLane, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmDates, rmEdit, setRag, setRange, setZoom, sizeLane } from '../state/roadmap';
 import { DateField } from '../ui/DateField';
+import { DialogShell } from '../ui/Dialog';
 import { IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Item, Menu, Pop, Sep } from '../ui/menus';
@@ -102,11 +103,36 @@ export function Roadmap() {
       : <div id="rm-doc">
         <p className="rm-ph"><span>{S.title}</span><span className="muted">{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span></p>
         <RoadmapChart v={v} edit={edit} pick={id => rmEdit.set(id)} laneTools={(l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />} />
-        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit its look, colour and size. Drag anything up or down to place it, even on a bar or in another lane; drag a roadmap-only entry across to change its dates, a bar\'s ends for its dates and its bottom edge for its height, and the dot at an entry\'s right onto another for an arrow. With the keyboard: arrow keys move a focused entry (Shift: by a day or a pixel; Alt: a bar\'s end or its size). Linked entries\' dates follow the plan.' : 'Click an entry to see it.'}</p>
+        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit its look, colour and size. Drag anything up or down to place it, even on a bar or in another lane; drag a roadmap-only entry across to change its dates, a bar\'s ends for its dates and its bottom edge for its height, and the dot at an entry\'s right onto another for an arrow. With the keyboard: arrow keys move a focused entry (Shift: by a day or a pixel; Alt: a bar\'s end or its size). Linked entries\' dates follow the plan; moving a bar linked to objectives or features changes their Start and Due, after you confirm.' : 'Click an entry to see it.'}</p>
       </div>}
     <EntryDialog edit={edit} />
+    {edit ? <BarDatesDialog /> : null}
     {edit ? <LanesDialog /> : null}
   </ToolPage>;
+}
+
+/** Start and Due in words, from YYYY-MM-DD or ''. */
+const sayDates = (sb: string, due: string) => sb || due ? [sb ? 'Start ' + fd(dn(sb)!) : '', due ? 'Due ' + fd(dn(due)!) : ''].filter(Boolean).join(', ') : 'no dates';
+
+/** Moving a bar linked to objectives and features (#557) asks first, saying what it does to their dates. Change makes
+ * it one Undo step (confirmBarDates); Cancel leaves the bar where it was. */
+function BarDatesDialog() {
+  const ask = rmDates.use(), { S, C } = usePlan(), no = useRef<HTMLButtonElement>(null);
+  const r = ask ? barDates(S, C, ask.id, ask.ch) : null, ns = (r?.edits ?? []).flatMap(x => { const n = C.map[x.id]; return n ? [{ x, n }] : [] });
+  const kinds = new Set(ns.map(({ n }) => n.type)), word = kinds.size > 1 ? 'item' : kinds.has('obj') ? 'objective' : 'feature';
+  const what = ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
+  return <DialogShell open={!!r} onClose={() => rmDates.set(null)} ovId="rm-gd-dlg" labelledBy="rm-gd-h" dismiss="backdrop"
+    onOpenAutoFocus={e => { e.preventDefault(); no.current?.focus() }}>
+    <h2 id="rm-gd-h">{`Change ${what}?`}</h2>
+    <p>{`This changes ${what} in the plan, not just the roadmap. Undo puts them back.`}</p>
+    <ul className="rm-gd-list">{ns.map(({ x, n }) => <li key={x.id} data-rm-gd={x.id}>
+      <b>{`${C.lbl[x.id] ?? ''} ${n.name || 'Untitled'}`.trim()}</b>{`: ${sayDates(x.startBy, x.due)}`}<span className="muted">{` (was ${sayDates(n.startBy, n.due)})`}</span>
+    </li>)}</ul>
+    <div className="btns">
+      <button className="btn pri" id="rm-gd-ok" onClick={confirmBarDates}><Ico n="calendar" />Change dates</button>
+      <button className="btn" id="rm-gd-no" ref={no} onClick={() => rmDates.set(null)}>Cancel</button>
+    </div>
+  </DialogShell>;
 }
 
 /** The overall status in the header: the worst of the entries shown, or one set by hand. */

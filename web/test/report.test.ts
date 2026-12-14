@@ -62,6 +62,13 @@ describe('buildReport (#332)', () => {
     expect(r.externals.map(x => [x.id, x.note])).toEqual([['x', 'At risk (their call); due Mar 20']]);
   });
 
+  test('late objectives and features by their own Due, with their dates; undated ones are not listed (#557)', () => {
+    const B = plan(), N = clone(B);
+    expect(buildReport(B, N, OFF).groups).toEqual([]);
+    it(N, 'f').due = '2030-03-05'; it(N, 'f').startBy = '2030-03-01';
+    expect(buildReport(B, N, OFF).groups!.map(x => [x.id, x.note])).toEqual([['f', 'Overdue 5 days; Start Mar 1, Due Mar 5, tasks run to Mar 2']]);
+  });
+
   test('RAID and decisions only while their modules are on', () => {
     const B = plan(), N = clone(B);
     B.raid = [{ id: 'r0', type: 'risk', title: 'Old', owner: '', due: '', impact: '', likelihood: '', status: 'open', notes: '', items: [] }];

@@ -57,7 +57,8 @@ export function boardTasks(C: Computed, sprint: string): Item[] {
   return byRank(C, C.order.filter(t => t.type === 'task' && (!C.fs || C.fs.has(t.id)) && (sprint === ALL || (sprint === NO_SPRINT ? !t.sprint : t.sprint === sprint))));
 }
 
-export interface BLane { id: string; name: string; cells: Record<BCol, Item[]>; n: number }
+/** A swimlane; item: the objective or feature it is (lanes by feature or objective), for its own dates (#557). */
+export interface BLane { id: string; name: string; cells: Record<BCol, Item[]>; n: number; item?: string }
 const NONE_NAME: Record<BLanes, string> = { none: '', owner: 'No owner', feat: 'No feature', obj: 'No objective', label: 'No label' };
 /** The nearest ancestor of a type, or null. */
 function up(C: Computed, n: Item, type: 'feat' | 'obj'): Item | null {
@@ -81,6 +82,7 @@ export function boardLanes(C: Computed, ts: readonly Item[], by: BLanes, L: read
     else {
       const id = (by === 'owner' ? 'o:' : by === 'label' ? 'l:' : 'g:') + (by === 'label' ? key.toLowerCase() : key);
       lane = lanes.get(id) ?? mkLane(id, by === 'owner' || by === 'label' ? key : `${C.lbl[g!.id] ?? ''} ${g!.name || 'Untitled'}`.trim());
+      if (g) lane.item = g.id;
       lanes.set(id, lane);
     }
     lane.cells[colOf(L, t)]!.push(t); lane.n++;

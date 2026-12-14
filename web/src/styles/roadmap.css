@@ -127,6 +127,8 @@
 #rm-when span:last-child{color:var(--mute);font-weight:var(--w-regular)}
 .rm-ll{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0;padding:0;list-style:none}
 .rm-lr{display:flex;align-items:center;gap:var(--s2);background:var(--bg)}
+/* Moving a bar linked to objectives and features (#557): what each item's dates become, then what they were. */
+.rm-gd-list{display:flex;flex-direction:column;gap:var(--s1);margin:var(--s3) 0;padding-left:var(--s5)}
 .rm-lname{flex:1;min-width:0}
 .rm-lfold{margin:0;font-weight:var(--w-regular)}
 .rm-swi{display:block;width:100%;height:100%;border-radius:inherit}

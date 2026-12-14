@@ -59,7 +59,9 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
   const nameOf = (x: RmEntry) => showEntry(S, C, x, rm.lanes.find(l => l.id === x.lane)?.color ?? lane.color, decOn).label || RM_KINDS[x.kind];
   return <>
     <h2 id="rm-dlg-h">{`${RM_KINDS[k]}${!linkable(k) ? '' : own ? ', roadmap only' : sh.gone ? ', its item deleted' : ', linked'}`}</h2>
-    <p id="rm-dlg-p">{own ? 'Stored on the roadmap only: it shows nowhere else in the plan. Changes save as you make them.' : 'Its dates, name and status follow the plan. Changes save as you make them.'}</p>
+    <p id="rm-dlg-p">{own ? 'Stored on the roadmap only: it shows nowhere else in the plan. Changes save as you make them.'
+      : k === 'bar' && !sh.gone ? 'Its name and status follow the plan, its dates the Start and Due of its objectives and features (else their work); dragging it changes those dates, after you confirm. Changes save as you make them.'
+        : 'Its dates, name and status follow the plan. Changes save as you make them.'}</p>
     <fieldset className="edfs rm-form" disabled={!edit}>
       {sh.gone ? <p className="rm-gone" id="rm-gone" role="note"><Ico n="alert" />{'The plan item it followed was deleted. Unlink it to keep it as a roadmap-only entry, or delete it.'}</p> : null}
       {k === 'bar' ? <LinkedItems C={C} ids={e.links ?? []} pre="rm" title="Linked objectives and features" only={t => t.type === 'obj' || t.type === 'feat'}

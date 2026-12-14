@@ -1,4 +1,4 @@
-// Multi-select and the bulk bar (decision 54). Shift+click on a task, milestone or external (map, Gantt) adds or removes
+// Multi-select and the bulk bar (decision 54). Shift+click on a task, milestone, external, objective or feature (#557) (map, Gantt) adds or removes
 // it; on the Grid's row numbers it extends a range from the last one picked, as in a spreadsheet. Ctrl/Cmd+A picks every
 // item shown in the view, Esc clears. The selection is view state (v.msel), never saved. Each bulk action is one
 // mutate(), so one Undo takes it back.
@@ -12,13 +12,15 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, setView, store, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { NumberField } from '../ui/fields';
+import { DateField } from '../ui/DateField';
+import { GRP_ORDER, grpOrderOk, isGrp, setGrpDate } from '../model/grpDates';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop, Sep } from '../ui/menus';
 import { Arm } from './edparts';
 import { statuses } from '../model/statuses';
 import { Tip } from '../ui/Tip';
 
-const PICK: Record<string, true> = { task: true, ms: true, ext: true };
+const PICK: Record<string, true> = { task: true, ms: true, ext: true, obj: true, feat: true };
 const pickable = (id: string) => !!PICK[store.get().plan.C.map[id]?.type ?? ''];
 /** Where a Grid range starts: the last row picked. */
 let rangeFrom: string | null = null;
@@ -28,19 +30,22 @@ export function mselToggle(id: string) {
   const m = store.get().v.msel; rangeFrom = id;
   setView({ msel: m.includes(id) ? m.filter(x => x !== id) : [...m, id] });
 }
-/** Shift+click on a Grid row: every pickable row from the last one picked to this one, in the order shown. */
+/** Shift+click on a Grid row: every pickable row from the last one picked to this one, in the order shown, of the
+ * clicked row's kind: objectives and features (#557), or tasks, milestones and externals. */
 export function mselRange(order: string[], id: string) {
   const a = rangeFrom ? order.indexOf(rangeFrom) : -1, b = order.indexOf(id);
   if (a < 0 || b < 0) { mselToggle(id); return }
-  const m = store.get().v.msel, add = order.slice(Math.min(a, b), Math.max(a, b) + 1).filter(x => pickable(x) && !m.includes(x));
+  const C = store.get().plan.C, g = isGrp(C.map[id]!), m = store.get().v.msel;
+  const add = order.slice(Math.min(a, b), Math.max(a, b) + 1).filter(x => pickable(x) && isGrp(C.map[x]!) === g && !m.includes(x));
   setView({ msel: [...m, ...(a > b ? add.reverse() : add)] });
 }
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
-/** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. */
+/** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. Objectives and features are
+ * picked only one by one (#557), so select-all then Delete never takes whole branches. */
 export function mselAll() {
   const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv [data-open]', gantt: '#ganttv .tll[data-id]', backlog: '#bkv .bk-row[data-id]' } as Record<string, string>)[v.view];
   if (!sel) return false;
-  const ids = [...new Set([...document.querySelectorAll<HTMLElement>(sel)].map(e => e.dataset.id ?? e.dataset.open!))].filter(pickable);
+  const C = store.get().plan.C, ids = [...new Set([...document.querySelectorAll<HTMLElement>(sel)].map(e => e.dataset.id ?? e.dataset.open!))].filter(id => pickable(id) && !isGrp(C.map[id]!));
   setView({ msel: ids }); return true;
 }
 
@@ -51,15 +56,26 @@ const each = (ids: string[], f: (it: Item) => void) => mutate((_, C) => { for (c
 /** v: one of the plan's statuses (#389) or a category; milestones and externals take its category as their own. */
 export const bulkStatus = (ids: string[], v: string) => mutate((S, C) => {
   const L = statuses(S), cat = L.find(s => s.id === v)?.cat ?? v;
-  for (const id of ids) { const it = C.map[id]; if (it) stampStatus(it, it.type === 'task' ? v : asKind(it, cat), L) }
+  for (const id of ids) { const it = C.map[id]; if (it && !isGrp(it)) stampStatus(it, it.type === 'task' ? v : asKind(it, cat), L) }
 });
+/** Sets the Start (startBy) or Due of every objective and feature in ids to v ('' clears it), as one edit; refuses
+ * them all, changing none, when any would end with Due before Start. */
+export function setGrpAll(ids: string[], f: 'startBy' | 'due', v: string) {
+  const C = store.get().plan.C, gs = ids.map(id => C.map[id]).filter((it): it is Item => !!it && isGrp(it));
+  if (!gs.length) return;
+  if (gs.some(it => !grpOrderOk(f === 'startBy' ? v : it.startBy, f === 'due' ? v : it.due))) { toast(GRP_ORDER); return }
+  mutate((_, C2) => { for (const g of gs) { const it = C2.map[g.id]; if (it) setGrpDate(it, f, v) } });
+}
+/** Clears the Start and Due of every objective and feature in ids, as one edit. */
+export const clearGrpAll = (ids: string[]) => each(ids, it => { if (isGrp(it)) { it.startBy = ''; it.due = '' } });
 export const setRelAll = (ids: string[], r: string) => each(ids, it => { if (it.type === 'task') it.rel = r });
 function shiftAll(ids: string[], n: number) {
   each(ids, it => { if (it.xref) return; for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
 }
-/** Links each picked item to the one before it (finish to start), in the order picked; a link that would close a loop is skipped. */
-export function chainAll(ids: string[]) {
-  const C = store.get().plan.C, added: Record<string, string[]> = {}; let made = 0, loop = 0;
+/** Links each picked task, milestone or external to the one before it (finish to start), in the order picked; a link
+ * that would close a loop is skipped. Objectives and features can't be linked to, so they are left out. */
+export function chainAll(all: string[]) {
+  const C = store.get().plan.C, ids = all.filter(id => C.isN(id)), added: Record<string, string[]> = {}; let made = 0, loop = 0;
   // What waits on id, through the plan's links and the ones this pass has added (C is from before the edit).
   const waits = (id: string) => { const s = new Set<string>(), stk = [id]; while (stk.length) { const x = stk.pop()!; for (const d of [...downOf(C, [x]), ...(added[x] || [])]) if (!s.has(d)) { s.add(d); stk.push(d) } } return s };
   mutate((_, C2) => {
@@ -77,14 +93,15 @@ export function deleteAll(ids: string[]) {
 }
 
 export function BulkBar() {
-  const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7');
+  const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7'), [sb, setSb] = useState(''), [due, setDue] = useState('');
   const ids = msel.filter(id => C.map[id]), n = ids.length, edit = useCanEdit();
   if (!n || !edit) return null;
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
+  const grps = ids.filter(id => isGrp(C.map[id]!)), leaves = n - grps.length;
   const sh = (sign: number) => { const d = Math.floor(+days); if (d > 0) shiftAll(ids, sign * d) };
   return <div id="bulk" className="bulk" role="toolbar" aria-label="Bulk actions">
     <b className="bulk-n">{`${n} selected`}</b>
-    <Menu id="bulk-st" label="Set status" trigger={<button className="btn sm" id="bulk-st-btn">Status<Ico n="chev-down" /></button>}>
+    <Menu id="bulk-st" label="Set status" trigger={<Tip tip={leaves ? undefined : 'Objectives and features take their status from their tasks'} wrap={!leaves}><button className="btn sm" id="bulk-st-btn" disabled={!leaves}>Status<Ico n="chev-down" /></button></Tip>}>
       {statuses(S).map(s => <MItem key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}>{s.name}</MItem>)}
     </Menu>
     <Pop id="bulk-ow" label="Set owner" trigger={<button className="btn sm" id="bulk-ow-btn">Owner<Ico n="chev-down" /></button>}>
@@ -100,8 +117,17 @@ export function BulkBar() {
       <div className="bulk-f"><label className="field">Shift start-by and due dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
         <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div>
     </Pop>
+    {grps.length ? <Pop id="bulk-gd" label="Start and due of objectives and features" trigger={<button className="btn sm" id="bulk-gd-btn">Start / Due<Ico n="chev-down" /></button>}>
+      <div className="bulk-f">
+        <DateField id="bulk-gd-sb" label={`Set start for ${grps.length}`} value={sb} onChange={setSb} />
+        <button className="btn sm" id="bulk-gd-sb-go" disabled={!sb} onClick={() => setGrpAll(grps, 'startBy', sb)}>Set start</button>
+        <DateField id="bulk-gd-due" label={`Set due for ${grps.length}`} value={due} onChange={setDue} />
+        <button className="btn sm" id="bulk-gd-due-go" disabled={!due} onClick={() => setGrpAll(grps, 'due', due)}>Set due</button>
+        <button className="btn sm" id="bulk-gd-clear" onClick={() => clearGrpAll(grps)}><Ico n="x" />Clear dates</button>
+      </div>
+    </Pop> : null}
     <Tip tip="Each one waits on the one picked before it (finish to start)"><button className="btn sm" id="bulk-chain" disabled={n < 2} onClick={() => chainAll(ids)}><Ico n="link" />Link in order</button></Tip>
-    <Arm className="btn sm danger" id="bulk-del" icon="trash" label="Delete" armed={`Delete ${n}?`} onFire={() => deleteAll(ids)} />
+    <Arm className="btn sm danger" id="bulk-del" icon="trash" label="Delete" armed={grps.length ? `Delete ${n}, with what's under them?` : `Delete ${n}?`} onFire={() => deleteAll(ids)} />
     <IconButton icon="x" id="bulk-x" label="Clear selection" tip="Clear selection (Esc)" onClick={mselClear} />
   </div>;
 }

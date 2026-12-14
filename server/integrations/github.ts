@@ -96,6 +96,7 @@ export const GitHub: Provider = {
       await step(out, "GitHub", "assignee", () => call(cfg, "PATCH", path, { assignees: who ? [who] : [] }));
     }
     if (Object.hasOwn(ch, "due")) out.push(["due", false, "GitHub issues have no due date"]);
+    if (Object.hasOwn(ch, "start")) out.push(["start", false, "GitHub issues have no start date"]);
     for (const other of iter(or(ch.blocks, []))) out.push([`blocks ${str(other)}`, false, "Blocks links aren't sent to GitHub"]);
     return out;
   },

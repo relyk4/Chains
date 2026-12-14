@@ -269,6 +269,23 @@ describe("JiraTest", () => {
       await b.setupJira({ can_write: false });
     },
 
+    async test_epic_start_and_due_pull_and_send_back() {
+      await b.setupJira({ can_write: true });
+      const pid = await b.newPlan();
+      const [, st] = await b.call("POST", `/api/plans/${pid}/sync`);
+      const ep = st.records.find((r: Json) => r.key === "PLAT-10");
+      expect([ep.type, ep.start, ep.due]).toEqual(["Epic", "2027-01-04", "2027-02-26"]);
+      const [, p] = await b.call("GET", `/api/plans/${pid}`);
+      p.data.items.find((i: Json) => i.id === "f1").key = "PLAT-10";
+      expect((await b.call("PUT", `/api/plans/${pid}`, { data: p.data, base_rev: p.rev }))[0]).toBe(200);
+      const [code, j] = await b.call("POST", `/api/plans/${pid}/push`, { changes: [{ item_id: "f1", due: "2027-03-12", start: "2027-01-11" }] });
+      expect([code, j.results.map((r: Json) => [r.field, r.ok])]).toEqual([200, [["due", true], ["start", true]]]);
+      expect([b.fake.issues["PLAT-10"]!.start, b.fake.issues["PLAT-10"]!.due]).toEqual(["2027-01-11", "2027-03-12"]);
+      const [, log] = await b.call("GET", `/api/plans/${pid}/changes`);
+      expect(log.map((c: Json) => [c.item_id, c.field, c.old, c.new])).toContainEqual(["f1", "Sent to Jira: Start", "2027-01-04", "2027-01-11"]);
+      await b.setupJira({ can_write: false });
+    },
+
     async test_write_path_pushes_and_logs_who_did_it() {
       await b.setupJira({ can_write: true, can_create: true, project: "PLAT" });
       const pid = await b.newPlan();

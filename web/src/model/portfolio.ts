@@ -1,8 +1,14 @@
 // The Portfolio page (#379): several plans' objectives, features and releases on one timeline, each with its rollup
-// progress and late flags, computed per plan exactly as the plan's own views compute them.
+// progress and late flags, computed per plan exactly as the plan's own views compute them; objectives and features
+// with their own Start and Due (#557) too.
 import { dn } from './core';
 import { featsOf, planCalc, tasksUnder, tlDates } from './compute';
+import { grpFlagT, grpLate, grpRisk, grpSet } from './grpDates';
 import type { Computed, Item, Plan } from './types';
+
+/** An objective's or feature's own dates (#557), as its plan has them: Start and Due (day numbers, null unset), whether
+ * it is late or at risk by them, and its flag in words (grpFlagT, '' for none). */
+export interface PfOwn { sb: number | null; due: number | null; late: boolean; risk: boolean; flag: string }
 
 /** A row's date flags, as LateFlag shows them: the worst of the open tasks it rolls up. */
 export interface PfFlags { od?: number; ls?: number; rk?: number }
@@ -11,6 +17,8 @@ export interface PfRow extends PfFlags {
   /** The span on the timeline (day numbers); both null without dates, equal for a release's one day. */
   a: number | null; b: number | null;
   done: number; total: number;
+  /** Its own Start and Due, only when it has either, so a plan without them reads as before. */
+  own?: PfOwn;
 }
 export interface PfPlan extends PfFlags { id: string; name: string; done: number; total: number; pct: number; rows: PfRow[] }
 export interface Portfolio { plans: PfPlan[]; lo: number | null; hi: number | null }
@@ -29,8 +37,10 @@ function flags(C: Computed, ts: readonly Item[]): PfFlags {
 }
 
 function itemRow(C: Computed, n: Item, kind: 'obj' | 'feat'): PfRow {
-  const ts = tasksUnder(C, n), [a, b] = span(tlDates(C, n));
-  return { id: n.id, kind, name: n.name || 'Untitled', a, b, done: ts.filter(t => C.done(t.id)).length, total: ts.length, ...flags(C, ts) };
+  const ts = tasksUnder(C, n), [a, b] = span(tlDates(C, n)), g = C.gd[n.id];
+  const r: PfRow = { id: n.id, kind, name: n.name || 'Untitled', a, b, done: ts.filter(t => C.done(t.id)).length, total: ts.length, ...flags(C, ts) };
+  if (g && grpSet(g)) r.own = { sb: g.sb, due: g.due, late: grpLate(g), risk: grpRisk(g), flag: grpFlagT(C, g) };
+  return r;
 }
 
 /** One plan's rows: each objective, its features under it, then the releases. */
@@ -49,10 +59,11 @@ export function pfPlan(id: string, name: string, S: Plan): PfPlan {
   return { id, name: name || S.title, done, total: ts.length, pct: ts.length ? Math.round(done * 100 / ts.length) : 0, rows, ...flags(C, ts) };
 }
 
-/** The plans in the order given, and the span of every row's dates (null when none has any). */
+/** The plans in the order given, and the span of every row's dates, its own Start and Due included (null when none has
+ * any). */
 export function portfolio(list: readonly { id: string; name: string; S: Plan }[]): Portfolio {
   const plans = list.map(p => pfPlan(p.id, p.name, p.S));
-  const ds = plans.flatMap(p => p.rows.flatMap(r => (r.a === null || r.b === null ? [] : [r.a, r.b])));
+  const ds = plans.flatMap(p => p.rows.flatMap(r => [r.a, r.b, r.own?.sb ?? null, r.own?.due ?? null].filter((d): d is number => d !== null)));
   const [lo, hi] = span(ds);
   return { plans, lo, hi };
 }

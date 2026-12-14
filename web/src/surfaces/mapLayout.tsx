@@ -9,6 +9,7 @@ import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, ty
 import { PtGrid } from '../model/ptgrid';
 import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types';
 import { gateTxt } from '../model/items';
+import { grpFlagT, grpLate, grpRisk, grpSay, grpSet } from '../model/grpDates';
 import { viaPairs, type Via } from '../model/via';
 import { kl } from '../state/platform';
 import type { ViewState } from '../state/store';
@@ -141,7 +142,11 @@ function rowOcc({ C, zf, P, bx, bL, bR, step, rows, occ }: Base) {
     if (it.type === 'task') { const s = step(it.id); occ[i] = [bL(s), bR(s)] }
     else if (it.type === 'ext') occ[i] = [0, bx(step(it.id)) + 150 * zf];
     else if (it.type === 'ms') { const g = step(it.id); occ[i] = [bx(g) - 10 * zf, bx(g) + (it.due ? 110 : 10) * zf] }
-    else { const ss = tasksUnder(C, it).map(t => step(t.id)); if (ss.length) occ[i] = [bx(Math.min(...ss) - 1) + P / 2, bx(Math.max(...ss)) - P / 2] }
+    else {
+      // An objective's or feature's own Due tag (#557) sits after its span, or at the left with no tasks yet.
+      const ss = tasksUnder(C, it).map(t => step(t.id)), tag = it.due ? 100 * zf : 0;
+      if (ss.length) occ[i] = [bx(Math.min(...ss) - 1) + P / 2, bx(Math.max(...ss)) - P / 2 + tag]; else if (tag) occ[i] = [bx(0), bx(0) + P / 2 + tag];
+    }
   });
 }
 
@@ -158,7 +163,8 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
     ptM(m.id, i); const g = step(m.id), ef = C.eff[m.id]!, cls = [ef, lateHeld(C, m.id) ? 'lchain' : '', held(C, m.id) ? 'chain' : '', C.df[m.id]?.od ? 'late' : C.df[m.id]?.rk ? 'risk' : '', v.critOn && C.crit.has(m.id) ? 'crit' : '', sel === m.id ? 'on' : '', v.msel.includes(m.id) ? 'msel' : '', cdir(m.id), F && !F.has(m.id) ? 'dim' : ''].join(' ');
     return <div key={key} data-tip={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}. Drag to move`} aria-label={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}. Drag to move`} role="img" className={`mk ${cls}`} data-id={m.id} style={{ left: bx(g) - 7.5 * zf, top: cy(i) - 7.5 * zf }}></div>;
   };
-  const dueTag = (n: Item, i: number, x: number) => { const f = C.df[n.id] || {}, dl = n.type === 'ext' && n.status === 'delivered' ? (n.doneOn ? 'Delivered ' + fd(dn(n.doneOn)!) : '') : n.due ? (n.type === 'ext' ? 'Expected ' : 'Due ') + fd(dn(n.due)!) : ''; return dl ? <span key={'xd' + n.id} className={`xd${f.od ? ' late' : ''}${F && !F.has(n.id) ? ' dim' : ''}`} style={{ left: x, top: cy(i) - 9 * zf }}>{dl}</span> : null };
+  /** A milestone's, external's, objective's or feature's date after its marker or span; late and dim default to its own date flag and the focus. */
+  const dueTag = (n: Item, i: number, x: number, late = !!C.df[n.id]?.od, dim = !!F && !F.has(n.id)) => { const dl = n.type === 'ext' && n.status === 'delivered' ? (n.doneOn ? 'Delivered ' + fd(dn(n.doneOn)!) : '') : n.due ? (n.type === 'ext' ? 'Expected ' : 'Due ') + fd(dn(n.due)!) : ''; return dl ? <span key={'xd' + n.id} className={`xd${late ? ' late' : ''}${dim ? ' dim' : ''}`} style={{ left: x, top: cy(i) - 9 * zf }}>{dl}</span> : null };
   const xMark = (x: Item, i: number, bar: boolean, key: string) => {
     ptM(x.id, i); const g = step(x.id), ef = C.eff[x.id]!, f = C.df[x.id] || {}, dm = F && !F.has(x.id) ? ' dim' : '', cls = [ef, lateHeld(C, x.id) ? 'lchain' : '', f.od ? 'late' : '', v.critOn && C.crit.has(x.id) ? 'crit' : '', sel === x.id ? 'on' : '', v.msel.includes(x.id) ? 'msel' : '', cdir(x.id)].join(' ');
     const tip = `${C.lbl[x.id]} ${x.name}${x.team ? ' (' + x.team + ')' : ''}: ${LBL[ef]}${x.due ? ', expected ' + fd(dn(x.due)!) : ''}${dirTip(x.id)}${preTip(x.id)}`;
@@ -225,12 +231,15 @@ function mapRows(K: Ctx, hid: HidLinks) {
       const g = step(it.id); G.push(<line key={it.id} className={`g ${ef}${chn}${dim}`} x1={bx(g)} y1={cy(i) + D} x2={bx(g)} y2={H} />);
     } else {
       if (it.collapsed) placedIn(C, it).filter(n => !FV || FV.has(n.id)).forEach(n => B.push(n.type === 'ms' ? msMark(n, i, 'p' + n.id) : xMark(n, i, false, 'p' + n.id)));
-      const ts = tasksUnder(C, it); if (!ts.length) return;
+      // Its own Start and Due (#557): a Due tag after the span, in its tip with where the tasks run, late or at risk.
+      const ts = tasksUnder(C, it), g = C.gd[it.id], gl = grpLate(g); if (!ts.length) { B.push(dueTag(it, i, bx(0) + P / 2, gl, !!dim)); return }
+      const gf = grpFlagT(C, g), gt = grpSet(g) ? `. ${grpSay(g!, '; ')}${gf ? '. ' + gf : ''}` : '', gc = gl ? ' late' : grpRisk(g) ? ' risk' : '';
       const ss = ts.map(t => step(t.id)), a = Math.min(...ss), z = Math.max(...ss), d = ts.filter(t => t.status === 'done').length, h = Math.round(RH - 20 * zf), l = bx(a - 1) + P / 2, w = Math.max(24 * zf, bx(z) - bx(a - 1) - P);
       if (it.type === 'obj') {
         const oc = objCount(C, it), ct = `${oc.d} of ${oc.n} ${oc.n === 1 ? 'feature' : 'features'} done`;
-        B.push(<div key={it.id} data-tip={`${cd} spans steps ${a} to ${z}. ${ct}`} role="img" aria-label={`${cd} spans steps ${a} to ${z}. ${ct}`} className={`sp obj${on}${dim}`} data-id={it.id} style={{ '--p': `${oc.n ? Math.round(oc.d / oc.n * 100) : 0}%`, left: l, top: y + 4 * zf, width: w, height: RH - 8 * zf } as CSSProperties}><span>{ct}</span></div>);
-      } else B.push(<div key={it.id} data-tip={`${cd} spans steps ${a} to ${z}`} role="img" aria-label={`${cd} spans steps ${a} to ${z}`} className={`sp feat${on}${dim}`} data-id={it.id} style={{ ...(fc ? { background: `color-mix(in srgb,${fc} 14%,var(--bg))`, boxShadow: `inset 4px 0 0 ${fc}` } : {}), left: l, top: y + 10 * zf, width: w, height: h, lineHeight: `${h}px` }}>{`${d} of ${ts.length} done`}</div>);
+        B.push(<div key={it.id} data-tip={`${cd} spans steps ${a} to ${z}. ${ct}${gt}`} role="img" aria-label={`${cd} spans steps ${a} to ${z}. ${ct}${gt}`} className={`sp obj${gc}${on}${dim}`} data-id={it.id} style={{ '--p': `${oc.n ? Math.round(oc.d / oc.n * 100) : 0}%`, left: l, top: y + 4 * zf, width: w, height: RH - 8 * zf } as CSSProperties}><span>{ct}</span></div>);
+      } else B.push(<div key={it.id} data-tip={`${cd} spans steps ${a} to ${z}${gt}`} role="img" aria-label={`${cd} spans steps ${a} to ${z}${gt}`} className={`sp feat${gc}${on}${dim}`} data-id={it.id} style={{ ...(fc ? { background: `color-mix(in srgb,${fc} 14%,var(--bg))`, boxShadow: `inset 4px 0 0 ${fc}` } : {}), left: l, top: y + 10 * zf, width: w, height: h, lineHeight: `${h}px` }}>{`${d} of ${ts.length} done`}</div>);
+      B.push(dueTag(it, i, l + w + 6 * zf, gl, !!dim));
     }
   });
   return { L, B, BG, G, pt };

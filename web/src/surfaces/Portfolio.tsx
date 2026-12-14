@@ -1,10 +1,11 @@
 // The Portfolio page (#379): the objectives, features and releases of the plans you pick, on one timeline, each with
-// its rollup progress and late flags. Read only: a row opens its item (or release) in its plan. The pick is a
-// per-browser saved set; the server leaves out any plan you can't view (#375).
+// its rollup progress and late flags, and an objective's or feature's own Start and Due (#557) with its late flag. Read
+// only: a row opens its item (or release) in its plan, where its dates are edited. The pick is a per-browser saved set;
+// the server leaves out any plan you can't view (#375).
 import { useEffect, useMemo, useState } from 'react';
 import { MON, today } from '../../../shared/dates';
 import { dn, fd, norm, pl } from '../model/core';
-import { portfolio, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
+import { portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
 import { openRel } from '../state/actions';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -110,18 +111,26 @@ function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null
   </div>;
 }
 
+/** An objective's or feature's own dates in words (#557): "Start Mar 1, Due Mar 31". */
+const ownSay = (o: PfOwn) => [o.sb !== null ? 'Start ' + fd(o.sb) : '', o.due !== null ? 'Due ' + fd(o.due) : ''].filter(Boolean).join(', ');
+
 function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) => string; now: string }) {
-  const what = r.kind === 'rel' ? 'Release' : r.kind === 'obj' ? 'Objective' : 'Feature';
+  const what = r.kind === 'rel' ? 'Release' : r.kind === 'obj' ? 'Objective' : 'Feature', o = r.own;
   const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : `${fd(r.a)} – ${fd(r.b)}`;
+  const ownTip = o ? [ownSay(o), o.flag].filter(Boolean).join('. ') : '';
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">
       <button className="lnk pf-open" title={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
+      {/* Its own Due (else Start), late or at risk by them; edited in its plan, which the name opens. */}
+      {o ? <Tip tip={ownTip}><span className={'chip pf-due' + (o.late ? ' late' : o.risk ? ' late rk' : '')} tabIndex={0} data-pf-due={r.id}>
+        {o.due !== null ? `Due ${fd(o.due)}` : `Start ${fd(o.sb!)}`}</span></Tip> : null}
     </span>
     <span className="pf-num" role="cell"><span className="pf-prog">{`${r.done}/${r.total}`}</span></span>
     <span className="pf-flag" role="cell"><LateFlag od={r.od} ls={r.ls} rk={r.rk} /></span>
     <span className="pf-track" role="cell">
       <span className="pf-now" style={{ left: now }} />
-      {r.a !== null && r.b !== null ? <Tip tip={`${what} ${r.name}: ${when}, ${r.done} of ${pl(r.total, 'task')} done`}>
+      {o?.due != null ? <span className={'pf-dl' + (o.late ? ' bad' : '')} style={{ left: x(o.due) }} aria-hidden="true" /> : null}
+      {r.a !== null && r.b !== null ? <Tip tip={`${what} ${r.name}: ${o ? ownSay(o) + ', tasks ' : ''}${when}, ${r.done} of ${pl(r.total, 'task')} done`}>
         {r.kind === 'rel' ? <span className={'pf-mark' + (r.od || r.rk ? ' bad' : '')} style={{ left: x(r.a) }} />
           : <span className={'pf-bar' + (r.od || r.ls ? ' bad' : r.rk ? ' rk' : '')} style={{ left: x(r.a), width: `calc(${x(r.b + 1)} - ${x(r.a)})` }}>
             <i style={{ width: `${r.total ? (r.done / r.total) * 100 : 0}%` }} /></span>}

@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
-import { ARROW_Z, rmLayout, RMS, rollup, showEntry, showRoadmap, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { isoDay } from '../../shared/dates';
+import { ARROW_Z, barDrag, itemSpan, rmLayout, RMS, rollup, showEntry, showRoadmap, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -141,6 +142,63 @@ describe('linked entries', () => {
     const S = plan({ ...rm, entries: [...rm.entries, { id: 'e3', lane: 'l1', kind: 'bar', label: 'Train', start: '2030-01-01', end: '2030-01-31', rag: 'amber' }] }), C = planCalc(S);
     expect(showRoadmap(S, C, S.roadmap!, C.T, { dec: true }).rag).toBe('amber');
     expect(showRoadmap(S, C, { ...S.roadmap!, rag: 'green' }, C.T, { dec: true })).toMatchObject({ rag: 'green', auto: false });
+  });
+});
+
+describe('a bar linked to objectives and features follows their Start and Due (#557)', () => {
+  const rm = { lanes: [lane], entries: [{ id: 'e1', lane: 'l1', kind: 'bar', label: '', start: '2029-01-01', end: '2029-02-01', links: ['f1', 'f2'] }] };
+  const dated = (f1: Record<string, string>, f2: Record<string, string> = {}) => {
+    const S = plan(rm); Object.assign(S.items.find(i => i.id === 'f1')!, f1); Object.assign(S.items.find(i => i.id === 'f2')!, f2);
+    return { S, C: planCalc(S) };
+  };
+  const bar = (S: Plan) => showEntry(S, planCalc(S), S.roadmap!.entries[0]!, lane.color, true);
+
+  test('without dates of their own it spans their work, as before, and can be dragged', () => {
+    const { S, C } = dated({});
+    expect([bar(S).a, bar(S).b, bar(S).grp]).toEqual([...rollup(C, ['f1', 'f2'])!, true]);
+  });
+
+  test('their own dates set the span: the earliest Start to the latest Due; an end left unset comes from the work', () => {
+    const own = bar(dated({ startBy: '2029-12-01', due: '2030-04-30' }).S);
+    expect([own.a, own.b]).toEqual([dn('2029-12-01'), dn('2030-04-30')]);
+    // f1 has only a Due, Feb 10, before its work ends: it spans its work's start to its Due; f2's work still ends Mar 15.
+    const { S, C } = dated({ due: '2030-02-10' });
+    expect(itemSpan(C, C.map.f1!)).toEqual([dn('2030-01-06')!, dn('2030-02-10')!]);
+    expect([bar(S).a, bar(S).b]).toEqual([dn('2030-01-06'), dn('2030-03-15')]);
+    // Only a Start, after its work ends: the span never turns round.
+    const late = dated({ startBy: '2030-04-01' }).C;
+    expect(itemSpan(late, late.map.f1!)).toEqual([dn('2030-04-01')!, dn('2030-04-01')!]);
+  });
+
+  test('a bar linked to anything but objectives and features follows the plan as before and is not dragged', () => {
+    const S = plan({ lanes: [lane], entries: [{ id: 'e1', lane: 'l1', kind: 'bar', label: '', start: '', end: '', links: ['t1', 'f1'] }] });
+    const e = bar(S);
+    expect([e.a, e.b, 'grp' in e]).toEqual([dn('2030-01-06'), dn('2030-02-28'), false]);
+  });
+
+  test('moved, each item shifts by the same days; one without dates gets its span as dates', () => {
+    const { C } = dated({ startBy: '2030-01-01', due: '2030-03-31' }), f2 = itemSpan(C, C.map.f2!)!;
+    const r = barDrag(C, ['f1', 'f2'], 7, 7)!;
+    expect(r.edits).toEqual([{ id: 'f1', startBy: '2030-01-08', due: '2030-04-07' }, { id: 'f2', startBy: isoDay(f2[0] + 7), due: isoDay(f2[1] + 7) }]);
+    expect([r.a, r.b]).toEqual([dn('2030-01-08')!, dn('2030-04-07')!]);
+  });
+
+  test('resized, the outer end moves: only the items at that end, and any the bar would then cut', () => {
+    const { C } = dated({ startBy: '2030-01-01', due: '2030-03-31' }, { startBy: '2030-02-01', due: '2030-03-20' });
+    // Its start three days earlier: only f1 starts first.
+    expect(barDrag(C, ['f1', 'f2'], -3, 0)!.edits).toEqual([{ id: 'f1', startBy: '2029-12-29', due: '2030-03-31' }]);
+    // Its end ten days earlier, Mar 21: f1 ends last and moves; f2, due Mar 20, stays.
+    expect(barDrag(C, ['f1', 'f2'], 0, -10)!.edits).toEqual([{ id: 'f1', startBy: '2030-01-01', due: '2030-03-21' }]);
+    // Its start past Feb 1: f2's Start is cut to it too.
+    expect(barDrag(C, ['f1', 'f2'], 40, 0)!.edits).toEqual([{ id: 'f1', startBy: '2030-02-10', due: '2030-03-31' }, { id: 'f2', startBy: '2030-02-10', due: '2030-03-20' }]);
+  });
+
+  test('a drag that would put a Due before its Start, or turn the bar round, is refused', () => {
+    const { C } = dated({ startBy: '2030-01-01', due: '2030-03-31' }, { startBy: '2030-03-01', due: '2030-03-10' });
+    // The bar's end to Feb 27 would cut f2's Due before its Start, Mar 1.
+    expect(barDrag(C, ['f1', 'f2'], 0, -32)).toBeNull();
+    expect(barDrag(C, ['f1'], 100, 0)).toBeNull();
+    expect(barDrag(C, ['f1'], 0, 0)).toBeNull();
   });
 });
 

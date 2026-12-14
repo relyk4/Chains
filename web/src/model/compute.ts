@@ -7,9 +7,10 @@ import { ownerOf } from '../../../shared/ownerout';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
+import { grpCalc } from './grpDates';
 import type { Computed, DateFlags, Flt, HeadRow, Item, Link, Plan, RelStat, Row, ViewCtx, Who } from './types';
 
-type Base = Omit<Computed, 'rel' | 'fs' | 'hr' | 'T' | 'df' | 'endOf' | 'lateUp'>;
+type Base = Omit<Computed, 'rel' | 'fs' | 'hr' | 'T' | 'df' | 'endOf' | 'lateUp' | 'gd'>;
 
 export function compute(S: Plan): Computed {
  const map: Record<string, Item> = {}, kids: Record<string, Item[]> = {};
@@ -60,7 +61,7 @@ export function compute(S: Plan): Computed {
  for (const i of S.items) { if (i.type === 'obj') continue; const k = String(i.key ?? '').trim().toLowerCase(); if (k && !refK.has(k)) refK.set(k, i); const r = i.type === 'ext' && i.ref ? i.ref.toLowerCase() : ''; if (r && !refK.has(r)) refK.set(r, i) }
  const base: Base = { map, kids, code, lbl, order, feats, mss, exts, step: pos, succ, succL, eff, warn, chain, N, crit, critE, isT, isM, isX, isP, isN, done, started, sat, links, own, relOf, rank, minOf, whyMin, refC, refK };
  // relStats(), calc() and recalc() fill the rest.
- return Object.assign(base, { rel: [], fs: null, hr: null, T: 0, df: {}, endOf: () => null, lateUp: {} });
+ return Object.assign(base, { rel: [], fs: null, hr: null, T: 0, df: {}, endOf: () => null, lateUp: {}, gd: {} });
 }
 
 const ids = (C: Computed, n: Item) => C.links(n).map(l => l.id);
@@ -112,10 +113,11 @@ export const rkTxt = (C: Computed, f: DateFlags) => (f.rkBy || []).map(o => `${C
 /** An item's date flag in words, as the Grid download's Date flag column and the Status report (#332) write it; '' for none. */
 export const flagT = (C: Computed, f: DateFlags) => f.od ? `Overdue ${days(f.od)}` : f.ls ? `Late start ${days(f.ls)}` : f.their ? 'At risk (their call)' : f.rk ? `At risk: ${rkTxt(C, f)}` : '';
 
-/** Dates: late starts, overdue, at risk and held up by overdue work, as of the plan's status date (or today). Fills C. */
+/** Dates: late starts, overdue, at risk and held up by overdue work, as of the plan's status date (or today); and the
+ * objectives' and features' dates (#557). Fills C. An objective's or feature's end is its own Due. */
 function calc(S: Plan, C: Computed) {
  const T = dn(S.cal.asof) ?? dn(today())!, F: Record<string, DateFlags> = {}, map = C.map;
- const endOf = (id: string): number | null => { const n = map[id]; if (!n || n.type === 'feat' || n.type === 'obj') return null; if (n.type === 'task') return n.status === 'done' ? dn(n.doneOn) : dn(n.due); if (n.type === 'ext') return n.status === 'delivered' ? dn(n.doneOn) : dn(n.due); return dn(n.due) };
+ const endOf = (id: string): number | null => { const n = map[id]; if (!n) return null; if (n.type === 'task') return n.status === 'done' ? dn(n.doneOn) : dn(n.due); if (n.type === 'ext') return n.status === 'delivered' ? dn(n.doneOn) : dn(n.due); return dn(n.due) };
  const risk = (n: Item, sb: number | null, due: number | null) => { const out: NonNullable<DateFlags['rkBy']> = []; for (const l of C.links(n)) { if (C.sat(l)) continue; const pd = endOf(l.id); if (pd === null) continue; const start = l.type[1] === 'S' && sb !== null, lim = start ? sb : due; if (lim !== null && pd > lim) out.push({ id: l.id, pd, d: pd - lim, kind: start ? 'start' : 'due' }) } return out };
  for (const t of C.order) {
   const due = dn(t.due), sb = dn(t.startBy), f: DateFlags = { due, sb };
@@ -133,7 +135,7 @@ function calc(S: Plan, C: Computed) {
  C.rel.forEach(x => { x.due = dn(x.r.due); x.after = []; x.xlate = []; if (x.r.status !== 'released' && x.due !== null) { const xd = x.due; if (T > xd) x.od = T - xd; x.after = x.ts.filter(t => t.status !== 'done' && dn(t.due) !== null && dn(t.due)! > xd); x.xlate = x.xt.filter(d => dn(map[d]!.due) !== null && dn(map[d]!.due)! > xd); x.rk = x.after.length + x.xlate.length } });
  const lu: Record<string, string[]> = {}, up = (id: string, seen: Set<string>): string[] => { if (lu[id]) return lu[id]; if (seen.has(id)) return []; seen.add(id); const out = new Set<string>(); for (const l of C.links(map[id]!)) { if (C.sat(l)) continue; if (F[l.id]?.od) out.add(l.id); for (const x of up(l.id, seen)) out.add(x) } return lu[id] = [...out] };
  [...C.mss, ...C.exts, ...C.order].forEach(n => { if (!C.done(n.id)) up(n.id, new Set()) });
- Object.assign(C, { T, df: F, endOf, lateUp: lu });
+ Object.assign(C, { T, df: F, endOf, lateUp: lu, gd: grpCalc(S.items, T, it => tasksUnder(C, it)) });
 }
 
 /** The selection after a recalc: ids that no longer exist are dropped. */

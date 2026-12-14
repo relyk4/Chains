@@ -122,6 +122,34 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#gridv .gt.gwrap') && nt().textContent === three && !nt().dataset.tip && w.localStorage.getItem('planner.gnotes') === '1', 'Wrap in the Notes header shows full notes and is remembered in the browser');
     $('#gridv [data-gwrap]').click(); await settle();
     ok(!$('#gridv .gt.gwrap') && w.localStorage.getItem('planner.gnotes') === '0', 'Wrap again goes back to first lines')}
+  // Start and Due on a feature (#557): typed in the Grid (Due before Start refused), shown in its editor, stepped and
+  // dragged on the Gantt, one Undo each
+  {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); setVal(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle()};
+    const feat = async () => (await mplan()).data.items.find(i => i.name === 'Source connectors'), fid = (await feat()).id;
+    ok(!cell('1.2', 'startBy').textContent && !cell('1.2', 'due').textContent, 'a feature without dates of its own has blank Start by and Due cells, as before');
+    await typeIn(cell('1.2', 'startBy'), '2027-03-01'); await typeIn(cell('1.2', 'due'), '2027-03-31'); await saved();
+    let f = await feat();
+    ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s Start and Due typed in the Grid save on the feature');
+    await typeIn(cell('1.2', 'due'), '2027-02-01'); await saved();
+    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Due can\'t be before Start'), 'a Due before its Start is refused, with a message');
+    cell('1.2', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
+    ok($('#dr #f-startBy')?.value === '2027-03-01' && $('#dr #f-due')?.value === '2027-03-31' && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its Start and Due beside the span its tasks run');
+    $('#dr [data-act=close]').click(); await settle();
+    $('[data-view=gantt]').click(); await settle();
+    const gbar = () => $(`#ganttv .tsum[data-id="${fid}"][data-tdrag]`);
+    ok(gbar() && $(`#ganttv .tsband`), 'the Gantt draws the feature\'s own Start to Due as a bar over its tasks\' span');
+    gbar().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
+    f = await feat();
+    ok(f.startBy === '2027-03-02' && f.due === '2027-04-01', 'the right arrow on a feature\'s Gantt bar moves both its dates a day later');
+    $('#undo').click(); await settle(); await saved();
+    f = await feat(); ok(f.startBy === '2027-03-01' && f.due === '2027-03-31', 'one Undo puts them back');
+    at(gbar(), 'pointerdown', 300, 5); at(w, 'pointermove', 363, 5); await settle(); at(w, 'pointerup', 363, 5); await settle(); await saved();
+    f = await feat();
+    ok(f.startBy === '2027-03-08' && f.due === '2027-04-07', 'dragging a feature\'s Gantt bar a week later moves its Start and Due a week');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle(); $('#undo').click(); await settle(); await saved();
+    f = await feat(); ok(!f.startBy && !f.due && !gbar(), 'Undo takes the drag and both Grid edits back, one step each');
+    $('[data-view=grid]').click(); await settle()}
   {const codes = sel => $$(sel).map(r => r.querySelector('.cd, .gcd')?.textContent);
     const g = codes('#gridv tbody tr');
     ok(g.indexOf('X5') > g.indexOf('1.2.3') && g.indexOf('X5') < g.indexOf('1.3'), 'the grid shows an external under its feature');
@@ -1124,7 +1152,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
     lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
-    ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a linked bar where the plan puts it');
+    ok(!$('#rm-gd-dlg') && (await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a bar linked to items with no dates where the plan puts it');
     // Free placement and looks (#554): the down arrow places even a linked bar by hand; a symbol with its shape and size; an arrow to the bar; days zoom
     $(`.rm-bar[data-rm="${lk.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle(); await saved();
     ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).y > 0 && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') !== t0, 'the down arrow places a bar by hand lower in its lane, a linked one too');

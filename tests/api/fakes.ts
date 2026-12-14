@@ -40,7 +40,7 @@ interface Issue { summary: string; type: string; status: string; parent?: string
 function jiraIssues(): Record<string, Issue> {
   return {
     "INI-1": { summary: "Customer self-service", type: "Initiative", status: "To Do" },
-    "PLAT-10": { summary: "Account portal", type: "Epic", status: "In Progress", parent: "INI-1", fix: "R1" },
+    "PLAT-10": { summary: "Account portal", type: "Epic", status: "In Progress", parent: "INI-1", fix: "R1", start: "2027-01-04", due: "2027-02-26" },
     "PLAT-11": { summary: "Login page", type: "Story", status: "Done", parent: "PLAT-10", assignee: "Priya Shah",
       due: "2027-01-15", start: "2027-01-05", blocks: ["PLAT-12"], labels: ["web"], sp: 2.4, resolved: "2027-01-14T10:00:00.000+0000",
       desc: "h2. Goal\n* Sign in with [SSO|https://sso.example.mil]", ac: "Given a user\nwhen they sign in",
@@ -197,6 +197,7 @@ class FakeJira {
       }
       if (p.length === 2 && method === "PUT") {
         if ("duedate" in body.fields) i.due = body.fields.duedate;
+        if ("customfield_10015" in body.fields) i.start = body.fields.customfield_10015;
         if ("customfield_10042" in body.fields) i.ac = body.fields.customfield_10042;
         return [204, undefined];
       }
@@ -293,6 +294,8 @@ export class FakeGit {
   milestones: Json[] = [];
   subs = new Map<number, number[]>();
   badUsers = false; // GitLab's user search answers without ids
+  /** Group 55's epic 2 (REST), with its Start and Due (#557). */
+  glEpic: Json = {};
   epicsGone = 0; // 404 or 410: the REST epics API is gone, epics only as work items through GraphQL (#540)
   gh = new Map<number, GhIssue>();
   gl = new Map<number, Json>();
@@ -331,6 +334,7 @@ export class FakeGit {
     this.subs = new Map([[1, [2, 3]]]);
     this.badUsers = false;
     this.epicsGone = 0;
+    this.glEpic = { iid: 2, title: "Discovery", state: "opened", web_url: "https://gl.example/groups/acme/-/epics/2", start_date: "2027-03-02", due_date: "2027-04-20" };
     this.gh = new Map<number, GhIssue>([
       [1, { number: 1, title: "Checkout epic", state: "open", labels: [], milestone: ms, sub_issues_summary: { total: 2 } }],
       [2, { number: 2, title: "Cart page", state: "open", labels: [{ name: "in progress" }], assignee: { login: "kim" }, milestone: ms }],
@@ -421,7 +425,11 @@ export class FakeGit {
     if (path === "groups/acme/issues") {
       return [200, (q.page ?? "1") === "1" && q.state === "closed" ? this.glIterIssues.get(Number(q.iteration_id)) ?? [] : []];
     }
-    if (path === "groups/55/epics/2") return [200, { iid: 2, title: "Discovery", state: "opened", web_url: "https://gl.example/groups/acme/-/epics/2" }];
+    if (path === "groups/55/epics/2") return [200, this.glEpic];
+    if (path === "groups/acme/epics/2" && method === "PUT") {
+      for (const f of ["start_date", "due_date"]) if (`${f}_fixed` in body) this.glEpic[f] = body[`${f}_is_fixed`] ? body[`${f}_fixed`] : null;
+      return [200, this.glEpic];
+    }
     if (path === "users") {
       if (this.badUsers) return [200, [{ name: "Ana Ruiz", username: "ana" }]];
       return [200, (q.search ?? "").toLowerCase().includes("ana") ? [{ id: 31, name: "Ana Ruiz", username: "ana" }] : []];

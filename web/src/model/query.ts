@@ -2,6 +2,7 @@
 // filter (compute.ts fltSet, gridView.ts) match them with the shared rule (shared/search.ts).
 import { hasWords, matches, parseQuery, type Fields } from '../../../shared/search';
 import { KIND, LBL, tkKey } from './core';
+import { grpLate, grpRisk } from './grpDates';
 import { statuses, stOf } from './statuses';
 import { linksText } from './textLinks';
 import type { Computed, Item, Plan, SFilter } from './types';
@@ -27,12 +28,12 @@ export function fieldsOf(S: Plan, C: Computed, withNotes = true) {
   const relName = new Map(S.releases.map(r => [r.id, r.name || ''])), L = S.statuses ? statuses(S) : null, pn = (S.title || '').toLowerCase();
   return (n: Item): { f: Fields; notes: string } => {
     const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, eff = C.eff[n.id] || '';
-    const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {}, labels = n.labels ?? [];
+    const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {}, labels = n.labels ?? [], g = C.gd?.[n.id];
     const own = L && n.type === 'task' ? stOf(L, n).name.toLowerCase() : '';
     const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], own, rel, ...labels].join('\n').toLowerCase(), notes = withNotes ? linksText(n.notes || '', S, C) : '';
     return { notes, f: {
       type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase(), ...(own ? [own] : [])], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn,
-      hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od), risk: !!df.rk, labels: labels.map(l => l.toLowerCase()),
+      hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od) || grpLate(g), risk: !!df.rk || grpRisk(g), labels: labels.map(l => l.toLowerCase()),
       sprint: n.sprint || '', pi: n.pi || '', due: n.due, start: n.startBy, done: n.doneOn, ...(n.sp !== undefined ? { sp: n.sp } : {}),
     } };
   };

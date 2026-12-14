@@ -12,7 +12,7 @@ import { ADMIN_WINDOW, adminCheck } from "../security";
 import { capitalize, dumps, get, hkey, isDict, loads, now, or, str, strip, truthy, BadValue, type Dict, type JsonVal } from "../compat";
 import type { Person } from "../access";
 import { needLevel } from "../planaccess";
-import type { Provider } from "./common";
+import { refKey, type Provider } from "./common";
 import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
 import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
@@ -186,7 +186,8 @@ async function mrs(scope: string, key: string): Promise<Reply> {
   const low = strip(key).toLowerCase();
   const rec = (cached ?? []).find(x => str(get(x, "key", "")).toLowerCase() === low);
   const cfg = intCfg(row);
-  if (!rec || !GitLab.key_ok(cfg, rec.key as string)) return err(404, "Not an issue this plan's last sync returned");
+  // Issues only: an epic (group&iid) has no merge requests.
+  if (!rec || !refKey(rec.key) || !GitLab.key_ok(cfg, rec.key as string)) return err(404, "Not an issue this plan's last sync returned");
   cfg._deadline = now() + 30;
   try {
     return [{ mrs: await gitlabMrs(cfg, rec.key as string) }, 200];
@@ -196,7 +197,7 @@ async function mrs(scope: string, key: string): Promise<Reply> {
   }
 }
 
-const WAS: Record<string, string> = { status: "status", assignee: "assignee", due: "due" };
+const WAS: Record<string, string> = { status: "status", assignee: "assignee", due: "due", start: "start" };
 
 async function push(prov: Provider, kind: string, pid: string, scope: string, r: { data: string; rev: number }, b: Dict, user: string): Promise<Reply> {
   const row = tx(con => intRow(con, kind));
@@ -228,9 +229,9 @@ async function push(prov: Provider, kind: string, pid: string, scope: string, r:
     if (!prov.key_ok(cfg, old.key as string)) throw new BadValue(`${str(old.key)} is outside the projects an admin allows now`);
     const ch: Dict = {};
     // A following external's status and dates are another plan's (#380): never pushed from here.
-    for (const [k, v] of Object.entries(chIn)) if (["status", "status_name", "assignee", "due", "blocks"].includes(k) && !(xrefOf(it) && FOLLOWED_KEYS.includes(k === "status_name" ? "status" : k))) ch[k] = v;
+    for (const [k, v] of Object.entries(chIn)) if (["status", "status_name", "assignee", "due", "start", "blocks"].includes(k) && !(xrefOf(it) && FOLLOWED_KEYS.includes(k === "status_name" ? "status" : k))) ch[k] = v;
     ch.key = old.key;
-    for (const k of ["status", "status_name", "assignee", "due"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
+    for (const k of ["status", "status_name", "assignee", "due", "start"]) if (Object.hasOwn(ch, k)) text(ch[k], k);
     if (Object.hasOwn(chIn, "custom")) {
       // Mapped fields (#360), by plan field name: only those an admin lets plans write back.
       const cu = chIn.custom, writable = new Set(fieldMapOf(cfg).filter(m => m.write).map(m => m.name));

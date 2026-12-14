@@ -4,9 +4,10 @@
 import { isoDay } from '../../../shared/dates';
 import { dn, mk, nid } from '../model/core';
 import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
-import { showEntry, zOf } from '../model/roadmapView';
+import { GRP_ORDER, setGrpDate } from '../model/grpDates';
+import { barDrag, showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
-import type { Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
+import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download, fileSafe } from './api';
 import { cell } from './cell';
 import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
@@ -116,21 +117,55 @@ export const typeEntry = (id: string, f: RmText, v: string) => soft(S => { const
 export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(S => { const e = entry(S, id); if (e) f(e, S) }) }
 /** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */
 export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { const e = entry(S, id); if (e) f(e) });
-/** An entry dropped where it was dragged, in one Undo step: its dates moved (da the start, db a bar's or line's end; a
- * linked entry's follow the plan), its lane, its place in the lane (y, a line's end y2) and its size (h). A bar's end
- * never goes before its start; a line turned around swaps its ends. */
-export function dropEntry(id: string, ch: { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }) {
+/** Where an entry was dropped: days its start (da) and a bar's or line's end (db) moved, its lane, its place in the lane
+ * (y, a line's end y2) and its size (h). */
+export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }
+/** An entry dropped where it was dragged, in one Undo step: its dates moved (a linked entry's follow the plan: a linked
+ * bar over objectives and features changes theirs, after you confirm, through askBarDates), its lane, its place in the
+ * lane and its size. A bar's end never goes before its start; a line turned around swaps its ends. */
+export function dropEntry(id: string, ch: RmDrop) { setEntry(id, (e, S) => placeEntry(S, e, ch)) }
+function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   const fit = (v: number) => Math.max(-MAX_Y, Math.min(MAX_Y, Math.round(v)));
-  setEntry(id, (e, S) => {
-    if ((ch.da || ch.db) && !e.links) {
-      const span = e.kind === 'bar' || e.kind === 'line', s = plus(e.start, ch.da ?? 0), t = span ? plus(e.end || e.start, ch.db ?? 0) : '';
-      if (e.kind !== 'bar' || !t || t >= s) { e.start = s; e.end = t }
-    }
-    if (ch.lane && lane(S, ch.lane)) e.lane = ch.lane;
-    if (ch.y !== undefined) e.y = fit(ch.y);
-    if (ch.y2 !== undefined) e.y2 = fit(ch.y2);
-    if (ch.h !== undefined) { const [lo, hi] = sizeOf(e.kind); e.h = Math.max(lo, Math.min(hi, Math.round(ch.h))) }
-    if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
+  if ((ch.da || ch.db) && !e.links) {
+    const span = e.kind === 'bar' || e.kind === 'line', s = plus(e.start, ch.da ?? 0), t = span ? plus(e.end || e.start, ch.db ?? 0) : '';
+    if (e.kind !== 'bar' || !t || t >= s) { e.start = s; e.end = t }
+  }
+  if (ch.lane && lane(S, ch.lane)) e.lane = ch.lane;
+  if (ch.y !== undefined) e.y = fit(ch.y);
+  if (ch.y2 !== undefined) e.y2 = fit(ch.y2);
+  if (ch.h !== undefined) { const [lo, hi] = sizeOf(e.kind); e.h = Math.max(lo, Math.min(hi, Math.round(ch.h))) }
+  if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
+}
+
+/** A linked bar over objectives and features dragged across (#557): its drop waits for the confirm dialog, which
+ * shows what changes (barDrag). Not plan or view state. */
+export const rmDates = cell<{ id: string; ch: RmDrop } | null>(null);
+/** What dropping a linked bar so would change: its items' new dates; null when it would put a Due before its Start. */
+export function barDates(S: Plan, C: Computed, id: string, ch: RmDrop) {
+  const e = entry(S, id);
+  return e ? barDrag(C, (e.links ?? []).filter(x => !!C.map[x]), ch.da ?? 0, ch.db ?? 0) : null;
+}
+/** A linked bar dragged across: asks before changing its objectives' and features' dates; refused, says why. */
+export function askBarDates(id: string, ch: RmDrop) {
+  const { S, C } = store.get().plan;
+  if (!barDates(S, C, id, ch)) { toast(GRP_ORDER); return }
+  rmDates.set({ id, ch });
+}
+/** Sets Start and Due together, in whichever order keeps Due from coming before Start on the way. */
+const setBoth = (it: Item, sb: string, due: string) => setGrpDate(it, 'startBy', sb) ? setGrpDate(it, 'due', due) : setGrpDate(it, 'due', due) && setGrpDate(it, 'startBy', sb);
+/** The confirm dialog's Change: the items' new dates and the bar's drop, in one Undo step. */
+export function confirmBarDates() {
+  const ask = rmDates.get(); rmDates.set(null);
+  if (!ask) return;
+  // The plan may have changed while the dialog was open (Undo): what the drop does is worked out again.
+  const { S: S0, C: C0 } = store.get().plan;
+  if (!barDates(S0, C0, ask.id, ask.ch)) { toast(GRP_ORDER); return }
+  mutate((S, C) => {
+    const e = entry(S, ask.id)!, r = barDates(S, C, ask.id, ask.ch)!;
+    for (const x of r.edits) { const it = S.items.find(i => i.id === x.id); if (it) setBoth(it, x.startBy, x.due) }
+    // Its own dates keep up, for when its items go; the rest of the drop (lane, place) as any entry's.
+    e.start = isoDay(r.a); e.end = isoDay(r.b);
+    placeEntry(S, e, ask.ch);
   });
 }
 /** Back to stacking automatically with the lane's other entries. */

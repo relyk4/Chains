@@ -2,8 +2,10 @@
 // resolved against the plan (a linked one's dates, name and RAG follow it live), the visible range, the overall RAG,
 // and the layout in pixels: entries stacked clear of each other unless placed by hand (#554), lines, and the arrows
 // between entries. surfaces/RoadmapChart.tsx draws from these.
+import { isoDay } from '../../../shared/dates';
 import { dn, fd, fr, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
+import { grpOrderOk, grpSet, isGrp } from './grpDates';
 import { isMark, MIN_LANE, RM_SIZE } from './roadmap';
 import { tlUnits, type TlUnit } from './timeline';
 import type { Rag } from './report';
@@ -13,10 +15,11 @@ import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry
  * status; auto when it comes from the plan. gone: linked, but every item it pointed to is deleted. open: the linked
  * ids still there. state: the marker's look (reached, late, risk, released, active, open, decided).
  * How it looks (#554) is the entry's own (RmEntry), each optional so a Status report saved before draws as it did;
- * paint: a marker's, symbol's, note's or line's own colour (absent: its usual look). */
+ * paint: a marker's, symbol's, note's or line's own colour (absent: its usual look). grp: a linked bar over objectives
+ * and features only (#557), whose dates are theirs: dragging it changes their Start and Due (barDrag). */
 export interface RmShown {
   id: string; kind: RmKind; label: string; sub: string; a: number | null; b: number | null; color: string;
-  rag: Rag; auto: boolean; linked: boolean; gone: boolean; open: string[]; state: string;
+  rag: Rag; auto: boolean; linked: boolean; gone: boolean; open: string[]; state: string; grp?: true;
   y?: number; y2?: number; h?: number; paint?: string; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill;
   lp?: RmLabelAt; dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
 }
@@ -29,11 +32,60 @@ export interface RmShownAll { lanes: RmLaneShown[]; arrows?: RmArrow[]; rag: Rag
 const RANK: Record<Rag, number> = { green: 0, amber: 1, red: 2 };
 const worst = (rs: Iterable<Rag>) => { let w: Rag = 'green'; for (const r of rs) if (RANK[r] > RANK[w]) w = r; return w };
 
-/** A linked bar's dates: the first and last date of the work under its items (as the Gantt dates them), null when none. */
+/** The first and last date of the work under items (as the Gantt dates them), null when none. */
 export function rollup(C: Computed, ids: readonly string[]): [number, number] | null {
   let lo = Infinity, hi = -Infinity;
   for (const id of ids) { const n = C.map[id]; if (n) for (const d of tlDates(C, n)) { if (d < lo) lo = d; if (d > hi) hi = d } }
   return lo === Infinity ? null : [lo, hi];
+}
+
+/** One linked item's span on a bar (#557): an objective's or feature's own Start and Due, an end it hasn't set taken from
+ * the roll-up of its work (rollup), kept so the span never turns round; anything else, and an objective or feature
+ * with no dates of its own, its roll-up. null when it has no date at all. */
+export function itemSpan(C: Computed, n: Item): [number, number] | null {
+  const r = rollup(C, [n.id]), g = isGrp(n) ? C.gd[n.id] : undefined;
+  if (!g || !grpSet(g)) return r;
+  const a = g.sb ?? (r ? Math.min(r[0], g.due!) : g.due!), b = g.due ?? (r ? Math.max(r[1], g.sb!) : g.sb!);
+  return [Math.min(a, b), Math.max(a, b)];
+}
+
+/** A linked bar's dates (#557): the earliest to the latest of its items' spans (itemSpan), so a bar over objectives and
+ * features follows their own Start and Due, and their roll-up while they have none (as before); null when none has a
+ * date. */
+export function barSpan(C: Computed, ns: readonly Item[]): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (const n of ns) { const s = itemSpan(C, n); if (s) { lo = Math.min(lo, s[0]); hi = Math.max(hi, s[1]) } }
+  return lo === Infinity ? null : [lo, hi];
+}
+
+/** An objective's or feature's new Start and Due (YYYY-MM-DD) from dragging a linked bar. */
+export interface GrpEdit { id: string; startBy: string; due: string }
+/** What dragging a linked bar over objectives and features does to them (#557), da days at its start and db at its end:
+ * - moved (da = db): each item's span (itemSpan, so one without dates gets them) shifts by the same days;
+ * - its start dragged (db 0): the bar's new start N becomes the Start of the items that start where the bar does, and
+ *   of any other that would start before N (the bar shrinking past it); the others keep theirs;
+ * - its end dragged (da 0): the same with Due, at the bar's new end.
+ * Returns each item that changes, with both its dates (an end that didn't move as it is stored), and the bar's new
+ * span [a, b] for its own dates; null when the move would put an item's Due before its Start (GRP_ORDER), or the bar
+ * has nothing to move. ids: the bar's open links; items that aren't objectives or features, or have no date, are left
+ * alone. */
+export function barDrag(C: Computed, ids: readonly string[], da: number, db: number): { edits: GrpEdit[]; a: number; b: number } | null {
+  const ns = ids.map(id => C.map[id]).filter((n): n is Item => !!n && isGrp(n)), bar = barSpan(C, ns);
+  if (!bar || (!da && !db)) return null;
+  const move = da === db, N = bar[0] + da, M = bar[1] + db, edits: GrpEdit[] = [];
+  if (N > M) return null;
+  for (const n of ns) {
+    const s = itemSpan(C, n); if (!s) continue;
+    let [a, b] = s;
+    if (move) { a += da; b += db }
+    else if (da) a = a === bar[0] ? N : Math.max(a, N);
+    else b = b === bar[1] ? M : Math.min(b, M);
+    // Only an end that moved is written: one taken from the roll-up stays unset.
+    const startBy = a === s[0] ? n.startBy : isoDay(a), due = b === s[1] ? n.due : isoDay(b);
+    if (!grpOrderOk(startBy, due)) return null;
+    if (startBy !== n.startBy || due !== n.due) edits.push({ id: n.id, startBy, due });
+  }
+  return { edits, a: N, b: M };
 }
 
 /** An item's RAG from the plan: late or blocked work is red, work at risk or held up by late work amber, else green. */
@@ -71,7 +123,7 @@ function fromPlan(S: Plan, C: Computed, e: RmEntry, ids: string[]): Pick<RmShown
   if (!ns.length) return null;
   const rag = worst(ns.map(n => itemRag(C, n)));
   if (e.kind === 'bar') {
-    const r = rollup(C, ns.map(n => n.id));
+    const r = barSpan(C, ns);
     return { label: ns.length > 1 ? `${ns[0]!.name} + ${ns.length - 1} more` : ns[0]!.name, sub: '', a: r?.[0] ?? null, b: r?.[1] ?? null, rag, state: '' };
   }
   const n = ns[0]!, a = dn(n.due) ?? dn(n.doneOn), f = C.df[n.id] ?? {};
@@ -79,7 +131,8 @@ function fromPlan(S: Plan, C: Computed, e: RmEntry, ids: string[]): Pick<RmShown
   return { label: n.name, sub: n.type === 'ext' ? join(n.team, n.ref, XSL[n.status]) : C.done(n.id) ? 'Reached' : '', a, b: a, rag, state };
 }
 
-/** One entry as drawn. A linked one follows the plan, falling back to its own dates while the plan has none. dec:
+/** One entry as drawn. A linked one follows the plan, falling back to its own dates while the plan has none; a linked
+ * bar over objectives and features their own Start and Due, else the dates of their work (barSpan). dec:
  * whether you may see the Decision log; when you may not, a linked decision is a plain "Decision" at its own date,
  * with nothing from the log (its title, state or the name it had). */
 export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean): RmShown {
@@ -91,7 +144,12 @@ export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, d
   if (e.links) {
     const open = e.links.filter(x => e.kind === 'rel' ? S.releases.some(r => r.id === x) : e.kind === 'dec' ? S.decisions?.some(d => d.id === x) : !!C.map[x]);
     const p = open.length ? fromPlan(S, C, e, open) : null;
-    if (p) return { ...base, ...p, label: e.label || p.label, a: p.a ?? own.a, b: p.b ?? own.b, rag: e.rag ?? p.rag, auto: !e.rag, gone: false, open };
+    if (p) {
+      const out: RmShown = { ...base, ...p, label: e.label || p.label, a: p.a ?? own.a, b: p.b ?? own.b, rag: e.rag ?? p.rag, auto: !e.rag, gone: false, open };
+      // A bar over objectives and features only, dated from them, is dragged to change their dates.
+      if (e.kind === 'bar' && p.a !== null && open.every(x => isGrp(C.map[x]!))) out.grp = true;
+      return out;
+    }
     return { ...base, ...own, label: e.label || e.was || 'Deleted item', sub: 'Its plan item was deleted', rag: e.rag ?? 'green', auto: false, gone: true, open: [], state: 'gone' };
   }
   const open = e.kind === 'dec' ? e.dec !== 'decided' : false;
