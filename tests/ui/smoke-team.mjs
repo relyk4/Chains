@@ -169,12 +169,16 @@ try {
     await A.more('plan-wk');
     const tables = await Promise.all(ss.map(s => api(MO, 'GET', 'capacity?sprint=' + s.id))), mo = tables.map(t => t.rows.find(r => r.person_id === ids[MO]));
     const fi = mo.findIndex(r => r.flag === 'open'), cell = $(`#plan-cap tr[data-cap="${ids[MO]}"] td[data-flag=open] .plan-cb`);
-    ok(fi >= 0 && cell?.getAttribute('aria-label') === `Mo Member, ${ss[fi].name}: planned ${mo[fi].planned_sp}, available ${mo[fi].available_sp}, ${daysOffTxt(mo[fi].ooo_days - mo[fi].worked_days)}`,
+    ok(fi >= 0 && cell?.getAttribute('aria-label') === `Mo Member, ${ss[fi].name}: planned ${mo[fi].planned_sp}, available ${mo[fi].available_sp}, ${mo[fi].planned_sp - mo[fi].available_sp} over, ${daysOffTxt(mo[fi].ooo_days - mo[fi].worked_days)}`,
       'Mo\'s flagged sprint is an orange cell saying so: ' + cell?.getAttribute('aria-label'));
+    ok(cell.querySelector('[data-n=planned]')?.textContent === String(mo[fi].planned_sp) && cell.querySelector('[data-n=available]')?.textContent === String(mo[fi].available_sp)
+      && /Short/.test(cell.querySelector('.plan-fl')?.textContent) && !/→/.test($('#plan-cap').textContent), 'it shows Planned and Available in their own columns, with a Short flag and no arrows');
     ok(cell?.tagName === 'SPAN' && !$('#plan-cap button.plan-cb'), 'a member sees capacity read only');
     const sum = k => mo.reduce((n, r) => n + (r[k] ?? 0), 0), tot = k => tables.reduce((n, t) => n + t.totals[k], 0);
-    ok($(`#plan-cap tr[data-cap="${ids[MO]}"] .plan-tally b`)?.textContent === `${sum('planned_sp')} → ${sum('available_sp')}`, 'the PI tally totals Mo\'s sprints, as the Capacity tab counts them');
-    ok($('#plan-total b')?.textContent === `${tot('planned_sp')} → ${tot('available_sp')}` && $('#plan-planned').textContent === String(tot('planned_sp')), 'the team row and the summary total the PI');
+    const cols = el => ['planned', 'available', 'free'].map(k => el?.querySelector(`[data-n=${k}]`)?.textContent).join();
+    const free = (p, a) => (a < p ? `${p - a} over` : `${a - p} free`);
+    ok(cols($(`#plan-cap tr[data-cap="${ids[MO]}"] .plan-tally`)) === [sum('planned_sp'), sum('available_sp'), free(sum('planned_sp'), sum('available_sp'))].join(), 'the PI tally totals Mo\'s sprints, as the Capacity tab counts them');
+    ok(cols($('#plan-total')) === [tot('planned_sp'), tot('available_sp'), free(tot('planned_sp'), tot('available_sp'))].join() && $('#plan-planned').textContent === String(tot('planned_sp')), 'the team row and the summary total the PI');
     ok(!await A.inMore('plan-edit'), 'a member gets no Edit sprints');
     $('#plan-zoom [data-zoom=month]').click(); await settle()}
   ok($('#cal-tab-team').getAttribute('aria-selected') === 'true' && $('#cal-month').textContent === `${MONTHS[+today.slice(5, 7) - 1]} ${today.slice(0, 4)}`, 'Month zoom shows this month');
@@ -544,9 +548,9 @@ try {
     ok(/whole or half numbers/.test(B.$('#toast').textContent), 'a planned SP that isn\'t in halves is refused');
     await edit('12.5');
     await until(async () => (await api(PAT, 'GET', 'capacity?sprint=' + s.id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === 12.5, 'the new SP saved');
-    await until(() => B.$(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb b`)?.textContent.startsWith('12.5 →'), 'the PM\'s cell');
+    await until(() => B.$(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb [data-n=planned]`)?.textContent === '12.5', 'the PM\'s cell');
     $('#plan-zoom [data-zoom=pi]').click(); await A.refresh();
-    await until(() => $(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb b`)?.textContent.startsWith('12.5 →'), 'Mo\'s cell');
+    await until(() => $(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb [data-n=planned]`)?.textContent === '12.5', 'Mo\'s cell');
     ok(true, 'a planned SP edited in the plan reaches a teammate\'s plan without a reload');
     await edit(String(was)); $('#plan-zoom [data-zoom=month]').click(); await settle();
     await B.more('plan-edit');

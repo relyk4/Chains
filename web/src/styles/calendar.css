@@ -198,7 +198,7 @@
 @media(min-width:601px) and (max-width:900px){.cap-t{--cal-who:var(--cal-who-sm);--cap-min:0}.cap-t th,.cap-t td{padding:var(--s1) var(--s2)}.cap-t :is(th,td):not(.cap-who):not(:has(>.cap-plan)){width:var(--cap-num-sm)}}
 
 /* Capacity flags (#106, #221): a person short of their plan after OOO keeps the row's ground; a late accent on the left
-   of the name, a small Short chip and planned → available in the late colour mark it, with the actions. One the PM kept
+   of the name, a small Short chip and the available SP in the late colour mark it, with the actions. One the PM kept
    anyway is quiet. The sprint line's count of flagged people is late too. */
 .cap-sum{margin:var(--s1) 0 0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .cap-goal{display:flex;align-items:center;gap:var(--s1);margin:var(--s1) 0 0;font-size:var(--t-sm);font-weight:var(--w-regular)}
@@ -596,26 +596,42 @@
 .plan-cap .plan-caph .ooo-who{color:var(--ink);font-size:var(--t-sm);text-align:left}
 .plan-cap .plan-caph .ooo-off{background:var(--pane)}
 .plan-c{text-align:center;font-variant-numeric:tabular-nums}
-.plan-c.flag{background:var(--late-soft);color:var(--late)}
+.plan-c.flag{background:var(--late-soft)}
+.plan-c.flag .plan-pv:first-child,.plan-c.flag .plan-pv:first-child>b{color:var(--late)}
 .plan-c.kept{color:var(--mute)}
 .plan-cb{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--s1) var(--s2);width:100%;min-height:var(--ctl);margin:0;padding:var(--s1) var(--s2);border:0;background:none;color:inherit;font:inherit}
 button.plan-cb{cursor:pointer}
 button.plan-cb:hover{background:var(--hover)}
+/* Planned and Available side by side (#553): the same two columns in the sub-header, each person's cell and the Team
+   row, so the numbers line up down a sprint; a muted second line under a number says auto, days off or the flag. */
+.plan-pa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);width:100%;align-items:start;font-variant-numeric:tabular-nums}
+.plan-pv{display:flex;flex-direction:column;align-items:center;line-height:1.25}
+.plan-pn{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .plan-fl{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .plan-c.editing{padding:var(--s1) var(--s2)}
 .plan-c.editing .cap-n{width:var(--cap-num);min-width:0;margin:0 auto}
 .plan-c.editing .cap-n>input{text-align:center}
 .plan-c.editing .cap-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1);margin-top:var(--s1)}
-.plan-g td.plan-tally{padding:var(--s1) var(--s2);text-align:left}
-.plan-tn{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);font-variant-numeric:tabular-nums}
-.plan-d{color:var(--mute);font-size:var(--t-xs)}
-.plan-d.bad{color:var(--late)}
+/* The tally (#553): Planned, Available and Free in three columns, the header's words shortened under 900px, and a
+   load bar (planned ÷ available) that turns late past 100%. */
+.plan-g td.plan-tally{padding:var(--s1) var(--s2)}
+.plan-th{display:block}
+.plan-tg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,3fr);gap:var(--s1);text-align:center;font-variant-numeric:tabular-nums}
+.plan-tallh .plan-tg{margin-top:var(--s1);font-weight:var(--w-regular)}
+.plan-ks{display:none}
+@media(max-width:900px){
+ .plan-kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .plan-ks{display:inline}
+}
+.plan-fr{display:block;color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);white-space:nowrap}
+.plan-fr.bad{color:var(--late)}
 .plan-bar{display:block;height:var(--s1);margin-top:var(--s1);border-radius:var(--r-full);background:var(--hair);overflow:hidden}
 .plan-bar>i{display:block;height:100%;background:var(--accent)}
+.plan-bar>i.over{background:var(--late)}
 .plan-team>*{background:var(--pane)}
 .plan-g .plan-team .ooo-off{background:var(--pane)}
 .plan-tc{padding:var(--s1) var(--s2);text-align:center}
-.plan-tc .plan-tn{justify-content:center}
+.plan-tc .plan-fr{margin-top:var(--s1)}
 .plan-v{display:block;color:var(--mute);font-size:var(--t-xs)}
 .pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
 .pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
