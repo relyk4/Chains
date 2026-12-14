@@ -166,6 +166,9 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   for (const a of L.arrows) layers.push([ARROW_Z, <g key={'a' + a.a.id} className="rm-arw" data-rm-arrow={a.a.id} style={tone(a.a.color ?? 'var(--mark)')}><ArrowBody a={a} /></g>]);
   layers.sort((a, b) => a[0] - b[0]);
   const from = drag?.part === 'link' ? L.lanes.flatMap(l => l.placed).find(p => p.e.id === drag.id) : undefined;
+  // Weeks start on Mondays, so a month seldom starts on a column's edge: its line then stays in the header's top row
+  // rather than cutting a week in two.
+  const edges = new Set(L.units.filter(c => c.cls === 'lo').map(c => c.a));
 
   return <figure className="rm-scroll" ref={box} aria-label="Roadmap">
     <div className={'rm-in' + (L.lw < RMS.LW ? ' narrow' : '')} id="rm-in" style={{ width: L.lw + L.span }}>
@@ -186,8 +189,9 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
           </g> })}
         {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '') + (l.lane.fill ? ' tint' : '')} style={l.lane.fill ? tone(l.lane.fill) : undefined} x={0} y={l.y} width={L.span} height={l.h} />)}
         {/* Every column's border runs from the header to the foot of the last lane, over the lanes' backgrounds; where a
-            top-row unit (a month, a year) starts, the line is heavier. */}
-        <g className="rm-gridg" aria-hidden="true">{L.units.filter(c => c.a > v.lo).map(c => <line key={c.cls + c.n} className={'rm-grid ' + c.cls} x1={L.x(c.a)} x2={L.x(c.a)} y1={c.cls === 'up' || v.zoom === 'year' ? 0 : HEAD / 2} y2={L.H} />)}</g>
+            top-row unit (a month, a year) starts on a column's edge, the line is heavier. */}
+        <g className="rm-gridg" aria-hidden="true">{L.units.filter(c => c.a > v.lo).map(c => <line key={c.cls + c.n} className={'rm-grid ' + c.cls} x1={L.x(c.a)} x2={L.x(c.a)}
+          y1={c.cls === 'up' || v.zoom === 'year' ? 0 : HEAD / 2} y2={c.cls === 'lo' || edges.has(c.a) ? L.H : HEAD / 2} />)}</g>
         {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={L.tx} y={L.H + 16}>Time now</text></g>}
         {layers.map(([, n]) => n)}
         {from && drag ? <line className="rm-linking" x1={isMark(from.e.kind) ? from.x + from.h / 2 : from.x + from.w} y1={from.y + from.h / 2} x2={drag.px} y2={drag.py} /> : null}
