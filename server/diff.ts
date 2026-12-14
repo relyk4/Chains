@@ -316,7 +316,7 @@ const RM_LOOK: Record<string, Record<string, string>> = {
   shape: { arrow: "Arrow", rect: "Box", round: "Rounded", diamond: "Diamond", circle: "Circle", square: "Square", tri: "Triangle", "tri-down": "Triangle down", star: "Star", "arrow-up": "Arrow up", "arrow-down": "Arrow down" },
   fill: { hatch: "Hatched", outline: "Outline", fade: "Fade" }, lp: { in: "In", above: "Above", below: "Below", right: "Beside", none: "Hidden" },
   dash: { dashed: "Dashed", dotted: "Dotted" }, ends: { end: "At the end", both: "Both ends" }, route: { straight: "Straight", down: "Down and across" } };
-const RM_ARROW_FIELDS: [string, string][] = [["to", "To"], ["color", "Color"], ["dash", "Line style"], ["route", "Route"]];
+const RM_ARROW_FIELDS: [string, string][] = [["to", "To"], ["color", "Color"], ["dash", "Line style"], ["route", "Route"], ["leg", "Place"]];
 
 /** The High-level roadmap (#397): its lanes and entries as entries of their own (item_type `roadmap lane`, `roadmap`),
  * and its overall status as a plan line (its scale, range and folds are view state, rmView: no lines). A link shows the plan names it points to. */
@@ -338,7 +338,7 @@ function roadmapChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, rels:
   // The arrows between entries (#554), each named by the entries it joins.
   const ent = (v: unknown) => { const d = ne.get(scalarKey(v)) ?? oe.get(scalarKey(v)); return d ? ename(d) : "?" };
   entryChanges(byId(arr(get(od, "arrows")), true), byId(arr(get(nd, "arrows")), true), "roadmap arrow", RM_ARROW_FIELDS,
-    (f, v) => f === "to" ? ent(v) : f === "color" ? s(v) : look(f, v), out, d => `${ent(get(d, "from"))} to ${ent(get(d, "to"))}`);
+    (f, v) => f === "to" ? ent(v) : f === "color" ? s(v) : f === "leg" ? (blank(v) ? "Automatic" : "Moved by hand") : look(f, v), out, d => `${ent(get(d, "from"))} to ${ent(get(d, "to"))}`);
   const ttl = get(nw, "title", "");
   const say = (_f: string, v: unknown) => blank(v) ? "From the entries" : s(lookup(RM_WORDS, scalarKey(v), v));
   for (const [f, label] of [["rag", "Roadmap status"]] as const) {

@@ -99,6 +99,7 @@ function normArrows(v: unknown, sid: (x: unknown) => string, entries: readonly R
     ids.add(id); pairs.add(pair);
     const a: RmArrow = { id, from, to }, c = hex(x.color, ''), d = oneOf(RM_DASHES, x.dash), r = oneOf(RM_ROUTES, x.route);
     if (c) a.color = c; if (d) a.dash = d; if (r) a.route = r;
+    const leg = okd(x.leg); if (leg) a.leg = leg;
     out.push(a);
     if (out.length === MAX_ARROWS) break;
   }

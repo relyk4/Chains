@@ -160,8 +160,9 @@ export interface RmEntry {
   dates?: true; z?: number; dash?: RmDash; ends?: RmEnds;
 }
 /** An arrow from one roadmap entry to another (#554), following both when they move. route: a right angle (elbow,
- * the default), straight, or down from the start of `from` and across to `to` (a tree). */
-export interface RmArrow { id: string; from: string; to: string; color?: string; dash?: RmDash; route?: 'elbow' | 'straight' | 'down' }
+ * the default), straight, or down from the start of `from` and across to `to` (a tree). leg: the day its upright leg
+ * stands on, moved by hand (absent: where `from` ends, or starts for a tree). */
+export interface RmArrow { id: string; from: string; to: string; color?: string; dash?: RmDash; route?: 'elbow' | 'straight' | 'down'; leg?: string }
 /** The plan's roadmap: lanes in order, entries and the arrows between them; rag: the header's overall status set by
  * hand (absent: the worst of the entries shown). How it's viewed is RmView. */
 export interface Roadmap { lanes: RmLane[]; entries: RmEntry[]; arrows?: RmArrow[]; rag?: Rag }

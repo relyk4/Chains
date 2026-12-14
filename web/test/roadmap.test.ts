@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
-import { rmLayout, RMS, rollup, showEntry, showRoadmap, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, rmLayout, RMS, rollup, showEntry, showRoadmap, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -58,7 +58,7 @@ describe('norm() roadmap', () => {
 
   test('how entries look (#554) comes through as it is, and a lane\'s background', () => {
     const rm = { lanes: [{ ...lane, fill: '#3e9b4f', h: 240 }],
-      arrows: [{ id: 'a1', from: 'e1', to: 'e2', color: '#dc3b5d', dash: 'dashed', route: 'down' }],
+      arrows: [{ id: 'a1', from: 'e1', to: 'e2', color: '#dc3b5d', dash: 'dashed', route: 'down', leg: '2030-02-10' }],
       entries: [{ id: 'e1', lane: 'l1', kind: 'bar', label: 'Build', start: '2030-01-06', end: '2030-02-28', color: '#654dc4', y: 40, h: 52, shape: 'rect', fill: 'hatch', lp: 'above', ink: '#123456', dates: true, z: 3 },
         { id: 'e2', lane: 'l1', kind: 'sym', label: '', start: '2030-02-01', end: '', color: '#ab6400', shape: 'arrow-up', fill: 'outline', h: 30, y: 4 },
         { id: 'e3', lane: 'l1', kind: 'text', label: 'Dates are assumptions', start: '2030-01-01', end: '', h: 18, color: '#60646c' },
@@ -234,6 +234,18 @@ describe('rmLayout packs entries clear of each other', () => {
     expect(ab!.d).toBe(`M186,${bot} V${P.b!.y + RMS.BAR / 2} H392`);
     expect(ac!.d).toBe(`M186,${bot} V${P.c!.y - 8}`);
     expect(ac!.head.split(' ')[0]).toBe(`186,${P.c!.y - 2}`);
+  });
+  test('an arrow moved by hand stands its leg on its day, leaving and entering the entries by their sides', () => {
+    // a: 0 to 200px, b: 400 to 600px placed lower; the leg moved to day 30 stands at 305px, between them.
+    const L = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg: '1970-01-31' }] });
+    const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), acy = P.a!.y + RMS.BAR / 2, bcy = P.b!.y + RMS.BAR / 2;
+    expect(L.arrows[0]!.d).toBe(`M202,${acy} H305 V${bcy} H392`);
+    // Moved within a's width, it drops from a's bottom there.
+    const M = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg: '1970-01-06' }] });
+    expect(M.arrows[0]!.d).toBe(`M55,${P.a!.y + RMS.BAR} V${bcy} H392`);
+  });
+  test('arrows lie under every entry', () => {
+    expect(ARROW_Z).toBeLessThan(Math.min(...(['bar', 'line', 'ms', 'sym', 'text'] as const).map(kind => zOf({ kind }))));
   });
   test('a lane set taller by hand is that tall, and still grows past it to hold its entries', () => {
     const v = (h: number | undefined, entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', h, folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });

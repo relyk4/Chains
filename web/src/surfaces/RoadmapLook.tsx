@@ -2,6 +2,8 @@
 // colour), size, shape, fill, where its name goes and its dates, a line's style and arrowheads, its layer and place;
 // then the arrows from it to other entries. Changes save as they're made, through state/roadmap.ts.
 import type { ReactNode } from 'react';
+import { isoDay } from '../../../shared/dates';
+import { dn } from '../model/core';
 import { isMark, RM_BAR_SHAPES, RM_DASHES, RM_ENDS, RM_FILLS, RM_LABEL_AT, RM_ROUTES, RM_SYM_SHAPES, sizeOf, symDefault } from '../model/roadmap';
 import type { RmArrow, RmEntry, RmLabelAt, Roadmap } from '../model/types';
 import { PAL, palCss } from '../styles/palette';
@@ -96,11 +98,16 @@ export function EntryLook({ e }: { e: RmEntry }) {
   </>;
 }
 
-/** The arrows from the entry to others: each one's route, style and colour, and a way to add one. */
-export function EntryArrows({ e, rm, nameOf }: { e: RmEntry; rm: Roadmap; nameOf: (x: RmEntry) => string }) {
+/** The arrows from the entry to others: each one's route, style and colour, where its upright leg stands (the keyboard
+ * way to drag it sideways), and a way to add one. ends: the entry's first and last day as drawn. */
+export function EntryArrows({ e, rm, nameOf, ends }: { e: RmEntry; rm: Roadmap; nameOf: (x: RmEntry) => string; ends: [number | null, number | null] }) {
   const mine = (rm.arrows ?? []).filter(a => a.from === e.id), byId = new Map(rm.entries.map(x => [x.id, x]));
   const targets = rm.entries.filter(x => x.id !== e.id && x.kind !== 'line' && !mine.some(a => a.to === x.id));
-  const row = (a: RmArrow): ReactNode => { const to = byId.get(a.to), nm = to ? nameOf(to) : 'Deleted entry';
+  const row = (a: RmArrow): ReactNode => {
+    const to = byId.get(a.to), nm = to ? nameOf(to) : 'Deleted entry';
+    // By default the leg stands where the entry ends (starts, for a tree).
+    const at = a.leg ? dn(a.leg) : a.route === 'down' ? ends[0] : ends[1] ?? ends[0];
+    const bend = (n: number) => { if (at !== null) setArrow(a.id, x => { x.leg = isoDay(at + n) }) };
     return <li key={a.id} className="rm-ar" data-rm-arw={a.id}>
       <Ico n="chev-right" /><span className="rm-arn">{nm}</span>
       <Select aria-label={`Route of the arrow to ${nm}`} value={a.route ?? 'elbow'} options={Object.entries(RM_ROUTES).map(([v, l]) => ({ v, l }))}
@@ -108,12 +115,18 @@ export function EntryArrows({ e, rm, nameOf }: { e: RmEntry; rm: Roadmap; nameOf
       <Select aria-label={`Style of the arrow to ${nm}`} value={a.dash ?? 'solid'} options={Object.entries(RM_DASHES).map(([v, l]) => ({ v, l }))}
         onChange={v => setArrow(a.id, x => { if (v === 'solid') delete x.dash; else x.dash = v as NonNullable<RmArrow['dash']> })} />
       <SwatchMenu id={'rm-arc-' + a.id} label={`Colour of the arrow to ${nm}`} value={a.color} auto="Default" data-rm-arc={a.id} set={c => setArrow(a.id, x => { if (c) x.color = c; else delete x.color })} />
+      {a.route !== 'straight' ? <span className="rm-bend">
+        <IconButton icon="chev-left" className="sm" data-rm-arl={a.id} label={`Move the arrow to ${nm} a week earlier`} disabled={at === null} onClick={() => bend(-7)} />
+        <IconButton icon="chev-right" className="sm" data-rm-arr={a.id} label={`Move the arrow to ${nm} a week later`} disabled={at === null} onClick={() => bend(7)} />
+        {a.leg ? <IconButton icon="reset" className="sm" data-rm-ar0={a.id} label={`Put the arrow to ${nm} back where it was`} onClick={() => setArrow(a.id, x => { delete x.leg })} /> : null}
+      </span> : null}
       <IconButton icon="trash" className="sm danger" data-rm-arx={a.id} label={`Delete the arrow to ${nm}`} onClick={() => deleteArrow(a.id)} />
-    </li> };
+    </li>;
+  };
   return <div className="field" id="rm-arw-l">Arrows to other entries
     {mine.length ? <ul className="rm-ars">{mine.map(row)}</ul> : null}
     {targets.length ? <Select id="rm-arw-add" aria-labelledby="rm-arw-l" value="" options={[{ v: '', l: 'Add an arrow to…' }, ...targets.map(x => ({ v: x.id, l: nameOf(x) }))]}
       onChange={v => { if (v) addArrow(e.id, v) }} /> : null}
-    <span className="hint">Or drag the dot at its right onto another entry.</span>
+    <span className="hint">Or drag the dot at its right onto another entry. Drag an arrow sideways on the chart to move it.</span>
   </div>;
 }

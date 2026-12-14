@@ -91,6 +91,9 @@
 .rm-lhd{fill:var(--c)}
 .rm-hitl{stroke:transparent;stroke-width:12}
 .rm-arw{pointer-events:none}
+/* An arrow's wide, unseen stroke to drag it sideways by (#554). */
+.rm-ahit{fill:none;stroke:transparent;stroke-width:10;pointer-events:stroke;cursor:ew-resize}
+.rm-svg .rm-arw:is(:hover,.drag) .rm-ap{stroke-width:2.5}
 .rm-ap{fill:none;stroke:var(--c);stroke-width:1.5}
 .rm-ah{fill:var(--c)}
 /* Editing handles: a line's ends, and the dot at an entry's right to drag an arrow from; shown on hover and focus. */
@@ -138,6 +141,7 @@
 .rm-ars{display:flex;flex-direction:column;gap:var(--s2);width:100%;margin:0;padding:0;list-style:none}
 .rm-ar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .rm-arn{flex:1;min-width:0;font-weight:var(--w-regular);overflow-wrap:anywhere}
+.rm-bend{display:inline-flex;gap:var(--s1)}
 .rm-quick{display:grid;grid-template-columns:repeat(3,auto);gap:var(--s2)}
 
 @media(max-width:900px){

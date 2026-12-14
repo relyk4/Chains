@@ -144,10 +144,10 @@ export const LBL_OUT = 6;
 
 /** The dates an entry shows under its name (#554): a span's first to last day, else its day. */
 export const rmWhen = (e: RmShown) => e.a === null ? '' : (e.kind === 'bar' || e.kind === 'line') && e.b !== null ? fr(e.a, e.b) : fd(e.a);
-/** An entry's layer: higher draws on top. Unless moved, bars lie lowest, lines and arrows over them, then markers and
- * symbols, then notes. */
+/** An entry's layer: higher draws on top. Unless moved, bars lie lowest, then lines, markers and symbols, then notes;
+ * the arrows between entries lie under them all (ARROW_Z). */
 export const zOf = (e: { kind: RmKind; z?: number }) => e.z ?? (e.kind === 'line' ? 15 : e.kind === 'bar' ? 10 : e.kind === 'text' ? 30 : 20);
-export const ARROW_Z = 15;
+export const ARROW_Z = 0;
 /** A bar's label grows with the bar, up to 1.3 times. */
 export const labelScale = (h: number) => Math.max(1, Math.min(1.3, h / 30));
 /** How far a bar's arrow point reaches back from its end; a box has none. */
@@ -267,37 +267,37 @@ function side(p: RmPlaced, right: boolean): [number, number] {
 }
 
 /** An arrow from p to q by its route: right angles, a straight line, or down from p's start and across to q.
- * Right angles draw it as a Gantt draws a dependency, with no detours: down (or up) from where p ends, then across into
- * q's start; straight across when they share a row; straight down into q's top (or up into its bottom) when q starts
- * before p ends; and across into q's end when q lies wholly before. */
-function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']>): { d: string; head: string } {
-  const [lx, ly] = side(q, false), [rx] = side(q, true);
-  if (route === 'down') {
-    const sx = r1(isMark(p.e.kind) ? p.x : p.x + Math.min(10, p.w / 2)), fwd = lx >= sx + 6, x2 = fwd ? lx : rx;
-    return { d: `M${sx},${r1(p.y + p.h)} V${r1(ly)} H${r1(x2 - (fwd ? 6 : -6))}`, head: arrowHead(x2, ly, fwd ? 0 : Math.PI) };
-  }
-  const [x1, y1] = side(p, true);
+ * Right angles draw it as a Gantt draws a dependency, with no detours: one upright leg at legX (where p ends unless
+ * moved by hand; where it starts for a tree). Within p's width the leg leaves from p's bottom (or top, when q is
+ * above), else across from p's side; within q's width it goes straight into q's top (or bottom), else across into q's
+ * start (or end, when q lies before). Two entries in one row with no leg set are joined straight across. */
+function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']>, legX?: number): { d: string; head: string } {
+  const [pl, pcy] = side(p, false), [pr] = side(p, true), [ql, qcy] = side(q, false), [qr] = side(q, true);
   if (route === 'straight') {
-    const ang = Math.atan2(ly - y1, lx - x1);
-    return { d: `M${r1(x1)},${r1(y1)} L${r1(lx - 6 * Math.cos(ang))},${r1(ly - 6 * Math.sin(ang))}`, head: arrowHead(lx, ly, ang) };
+    const ang = Math.atan2(qcy - pcy, ql - pr);
+    return { d: `M${r1(pr)},${r1(pcy)} L${r1(ql - 6 * Math.cos(ang))},${r1(qcy - 6 * Math.sin(ang))}`, head: arrowHead(ql, qcy, ang) };
   }
-  if (Math.abs(ly - y1) < 2 && lx >= x1 + 8) return { d: `M${r1(x1)},${r1(y1)} H${r1(lx - 6)}`, head: arrowHead(lx, ly, 0) };
-  // Down from p's end: a bar's bottom edge just before its point, a marker's centre; from its bottom, or its top when q
-  // is above.
-  const below = ly >= y1, x0 = r1(isMark(p.e.kind) ? p.x : p.x + Math.max(2, p.w - barTip(p.e.shape, p.h, p.w) - 4)), y0 = r1(below ? p.y + p.h : p.y);
-  if (lx >= x0 + 8) return { d: `M${x0},${y0} V${r1(ly)} H${r1(lx - 6)}`, head: arrowHead(lx, ly, 0) };
-  if (rx <= x0 - 8) return { d: `M${x0},${y0} V${r1(ly)} H${r1(rx + 6)}`, head: arrowHead(rx, ly, Math.PI) };
-  const ty = below ? q.y - 2 : q.y + q.h + 2;
-  return { d: `M${x0},${y0} V${r1(ty + (below ? -6 : 6))}`, head: arrowHead(x0, ty, below ? Math.PI / 2 : -Math.PI / 2) };
+  if (legX === undefined && route === 'elbow' && Math.abs(qcy - pcy) < 2 && ql >= pr + 8) return { d: `M${r1(pr)},${r1(pcy)} H${r1(ql - 6)}`, head: arrowHead(ql, qcy, 0) };
+  // By default the leg drops from a bar's bottom edge just before its point (its start for a tree), a marker's centre.
+  const mark = isMark(p.e.kind), X = r1(legX ?? (mark ? p.x : route === 'down' ? p.x + Math.min(10, p.w / 2) : p.x + Math.max(2, p.w - barTip(p.e.shape, p.h, p.w) - 4)));
+  const below = qcy >= pcy;
+  let d = X >= pl && X <= pr ? `M${X},${r1(below ? p.y + p.h : p.y)}` : `M${r1(X > pr ? pr : pl)},${r1(pcy)} H${X}`;
+  if (X >= ql && X <= qr) {
+    const ty = below ? q.y - 2 : q.y + q.h + 2;
+    return { d: d + ` V${r1(ty + (below ? -6 : 6))}`, head: arrowHead(X, ty, below ? Math.PI / 2 : -Math.PI / 2) };
+  }
+  d += ` V${r1(qcy)}`;
+  return X < ql ? { d: d + ` H${r1(ql - 6)}`, head: arrowHead(ql, qcy, 0) } : { d: d + ` H${r1(qr + 6)}`, head: arrowHead(qr, qcy, Math.PI) };
 }
 
-/** The arrows whose ends are both drawn (not folded, out of range or lines). */
-function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[]): RmArrowLaid[] {
+/** The arrows whose ends are both drawn (not folded, out of range or lines); a leg moved by hand stands mid-day on its
+ * day. */
+function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[], c: Pick<Ctx, 'x' | 'ppd'>): RmArrowLaid[] {
   if (!arrows?.length) return [];
   const at = new Map(lanes.flatMap(l => l.placed.map(p => [p.e.id, p] as const))), out: RmArrowLaid[] = [];
   for (const a of arrows) {
-    const p = at.get(a.from), q = at.get(a.to);
-    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow') });
+    const p = at.get(a.from), q = at.get(a.to), leg = a.leg ? dn(a.leg) : null;
+    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow', leg === null ? undefined : c.x(leg) + c.ppd / 2) });
   }
   return out;
 }
@@ -313,5 +313,5 @@ export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number
   let y = RMS.HEAD;
   const lanes = v.lanes.map(lane => { const l = layLane(lane, y, c, FOLD); y += l.h; return l });
   const [u, , top] = UNIT[v.zoom], units = tlUnits({ z: { top, bot: u }, lo: v.lo, hi: v.hi, T: v.T }).filter(c => v.zoom !== 'year' || c.cls === 'lo');
-  return { lw, ppd, span, H: y, lanes, units, tx, x, arrows: layArrows(v.arrows, lanes) };
+  return { lw, ppd, span, H: y, lanes, units, tx, x, arrows: layArrows(v.arrows, lanes, c) };
 }

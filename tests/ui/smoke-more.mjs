@@ -1134,10 +1134,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-dlg [data-rm-c="#dc3b5d"]').click(); await settle();
     await pick($('#rm-arw-add'), lk.id); await settle();
     ok($('#rm-dlg [data-rm-arw]'), 'the symbol\'s editor lists the arrow added to the bar');
+    const d0 = $('[data-rm-arrow] .rm-ap')?.getAttribute('d');
+    $('#rm-dlg [data-rm-arr]').click(); await settle();
     $('#rm-done').click(); await settle(); await saved();
     const p3 = (await mplan()).data.roadmap, sym = p3.entries.find(e => e.kind === 'sym' && !ids0.has(e.id));
     ok(sym?.shape === 'arrow-up' && sym.h === 30 && sym.color === '#dc3b5d' && $(`.rm-mk.k-sym.own[data-rm="${sym.id}"]`), 'a symbol saves its shape, size and colour, and is drawn in it');
-    ok(p3.arrows?.some(a => a.from === sym.id && a.to === lk.id) && $('[data-rm-arrow]'), 'the arrow from the symbol to the bar saves and is drawn');
+    const arw = p3.arrows?.find(a => a.from === sym.id && a.to === lk.id);
+    ok(arw && $('[data-rm-arrow] .rm-ap'), 'the arrow from the symbol to the bar saves and is drawn');
+    ok(arw?.leg && $('[data-rm-arrow] .rm-ap').getAttribute('d') !== d0, 'a week later moves the arrow\'s upright leg, the keyboard way to drag it sideways');
     $('#rm-zoom [data-rm-z=day]').click(); await settle(); await saved();
     ok((await mplan()).data.rmView?.zoom === 'day' && $$('.rm-u.lo').length >= 21, 'Days zooms in to a column per day');
     $('#rm-zoom [data-rm-z=month]').click(); await settle();

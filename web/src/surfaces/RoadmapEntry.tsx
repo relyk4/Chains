@@ -88,7 +88,7 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
     <fieldset className="edfs rm-form rm-look" disabled={!edit} aria-labelledby="rm-look-h">
       <h3 className="rm-sec" id="rm-look-h">Look</h3>
       <EntryLook e={e} />
-      {k !== 'line' ? <EntryArrows e={e} rm={rm} nameOf={nameOf} /> : null}
+      {k !== 'line' ? <EntryArrows e={e} rm={rm} nameOf={nameOf} ends={[sh.a, sh.b]} /> : null}
     </fieldset>
     <div className="btns rm-foot">
       {sh.open.map(x => <button key={x} className="btn sm" data-rm-open={x} onClick={() => openIn(k, x)}><Ico n="external" />{k === 'bar' && sh.open.length > 1 ? `Open ${C.map[x]?.name ?? ''}` : 'Open in the plan'}</button>)}

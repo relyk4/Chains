@@ -6,11 +6,13 @@
 // the arrow keys move a focused entry a week (Shift: a day) or up and down, Alt with them a bar's end or its size;
 // Enter opens it.
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
 import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
-import { addArrow, dropEntry, sizeLane } from '../state/roadmap';
+import type { RmArrow } from '../model/types';
+import { addArrow, dropEntry, setArrow, sizeLane } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
 import { ArrowBody, BarBody, LineBody, MarkBody, TextBody, tone } from './RoadmapShapes';
 
@@ -53,13 +55,38 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;
   // A lane's bottom edge dragged (#554): its height so far, drawn live; set on release.
   const [laneDrag, setLaneDrag] = useState<LaneDrag | null>(null);
-  const vv = useMemo(() => laneDrag ? { ...v, lanes: v.lanes.map(l => l.id === laneDrag.id ? { ...l, h: laneDrag.h } : l) } : v, [v, laneDrag]);
+  // An arrow dragged sideways (#554): the day its upright leg is on so far, drawn live; set on release.
+  const [arrowDrag, setArrowDrag] = useState<{ id: string; x0: number; leg: string | null } | null>(null), arrowMoved = useRef(false);
+  const vv = useMemo(() => {
+    let out = laneDrag ? { ...v, lanes: v.lanes.map(l => l.id === laneDrag.id ? { ...l, h: laneDrag.h } : l) } : v;
+    const ad = arrowDrag, leg = ad?.leg;
+    if (ad && leg && out.arrows) out = { ...out, arrows: out.arrows.map(a => a.id === ad.id ? { ...a, leg } : a) };
+    return out;
+  }, [v, laneDrag, arrowDrag]);
   const L = useMemo(() => rmLayout(vv, width, tw ? s => tw.get(s) ?? s.length * RMS.CH : undefined), [vv, width, tw]);
   const [drag, setDrag] = useState<Drag | null>(null), moved = useRef(false);
   const laneOf = useMemo(() => new Map(L.lanes.flatMap(l => l.placed.map(p => [p.e.id, l] as const))), [L]);
   const { HEAD } = RMS, H = L.H + 26;
   const can = edit && !!pick, canDate = (p: RmPlaced) => can && !p.e.linked;
   const days = (dx: number) => Math.round(dx / L.ppd);
+  // An arrow's leg stands on the day under the pointer; a click without a drag opens the entry it comes from.
+  const legAt = (clientX: number) => isoDay(v.lo + Math.max(0, Math.floor((clientX - (svg.current?.getBoundingClientRect().left ?? 0)) / L.ppd)));
+  const arrowDown = (id: string) => (ev: PointerEvent<SVGElement>) => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation(); ev.currentTarget.setPointerCapture(ev.pointerId); arrowMoved.current = false;
+    setArrowDrag({ id, x0: ev.clientX, leg: null });
+  };
+  const arrowMove = (ev: PointerEvent<SVGElement>) => {
+    if (!arrowDrag) return;
+    if (Math.abs(ev.clientX - arrowDrag.x0) > 3) arrowMoved.current = true;
+    const leg = arrowMoved.current ? legAt(ev.clientX) : null;
+    if (leg && leg !== arrowDrag.leg) setArrowDrag({ ...arrowDrag, leg });
+  };
+  const arrowUp = (a: RmArrow) => () => {
+    const leg = arrowDrag?.leg;
+    setArrowDrag(null);
+    if (arrowMoved.current && leg) setArrow(a.id, x => { x.leg = leg }); else pick?.(a.from);
+  };
 
   const down = (p: RmPlaced, part: Part) => (ev: PointerEvent<SVGElement>) => {
     if (!can || ev.button !== 0) return;
@@ -166,7 +193,14 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   // Everything in its layer: lower first, the same layer in the order laid out.
   const layers: [number, ReactNode][] = [];
   for (const l of L.lanes) for (const p of l.placed) layers.push([zOf(p.e), p.e.kind === 'bar' ? bar(p) : p.e.kind === 'line' ? line(p) : p.e.kind === 'text' ? note(p) : mark(p)]);
-  for (const a of L.arrows) layers.push([ARROW_Z, <g key={'a' + a.a.id} className="rm-arw" data-rm-arrow={a.a.id} style={tone(a.a.color ?? 'var(--mark)')}><ArrowBody a={a} /></g>]);
+  for (const a of L.arrows) {
+    const id = a.a.id;
+    layers.push([ARROW_Z, <g key={'a' + id} className={'rm-arw' + (arrowDrag?.id === id ? ' drag' : '')} data-rm-arrow={id} style={tone(a.a.color ?? 'var(--mark)')}>
+      <ArrowBody a={a} />
+      {can ? <path className="rm-ahit" d={a.d} onPointerDown={arrowDown(id)} onPointerMove={arrowMove} onPointerUp={arrowUp(a.a)} onPointerCancel={() => setArrowDrag(null)}>
+        <title>Drag sideways to move this arrow; click to open the entry it comes from</title></path> : null}
+    </g>]);
+  }
   layers.sort((a, b) => a[0] - b[0]);
   const from = drag?.part === 'link' ? L.lanes.flatMap(l => l.placed).find(p => p.e.id === drag.id) : undefined;
   // Weeks start on Mondays, so a month seldom starts on a column's edge: its line then stays in the header's top row
