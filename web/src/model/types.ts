@@ -248,8 +248,9 @@ export interface Computed {
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */
 /** owner: only tasks whose owner is out (#200). owners: only tasks with these owners ('' is no owner); teams: only
  * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). sts (#389): only tasks in these of the plan's statuses. q (#387): a query (shared/search.ts) the tasks, milestones and externals shown match. mine, My work (#333): true, the signed-in person's items; text, the
- * owner picked without a sign-in. Either way their predecessors show too. */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[]; q?: string }
+ * owner picked without a sign-in. Either way their predecessors show too. sprints (#552): only tasks whose own sprint
+ * is one of these ('' is none). */
+export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[]; q?: string; sprints?: string[] }
 /** A person from People & teams, for the owner, team and My work filters (#333). */
 export interface WhoP { id: number; name: string; login: string; team_id: number | null }
 /** Everyone People & teams lists, and the signed-in person; null without a sign-in. */

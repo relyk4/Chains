@@ -9,6 +9,7 @@ import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, ty
 import { PtGrid } from '../model/ptgrid';
 import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types';
 import { gateTxt } from '../model/items';
+import { viaPairs, type Via } from '../model/via';
 import { kl } from '../state/platform';
 import type { ViewState } from '../state/store';
 
@@ -37,6 +38,16 @@ export interface Geo {
 }
 /** t: the index of its route in the stage's RT (lines between the same rows, steps and type share one). */
 interface MapLine { l: Link; n: Item; m: Item; r: number; vis: boolean; t: number; draw?: GeoLine['draw']; R?: Route; pa?: string; pts?: Pt[] }
+/** A link with one end hidden by the sprint filter (#552), drawn as a stub from the shown end (id) to a ghost of the
+ * other (o) on id's row; out: o waits on id. */
+interface GhostEnd { id: string; o: string; l: Link; out: boolean }
+/** The ghosts on one side of a row: a stub from sx to x, where the first ghost starts. */
+interface GhostRow { row: number; side: 'L' | 'R'; sx: number; x: number; ends: GhostEnd[] }
+/** A via line (#552): t its route in the stage's RT, as MapLine's. */
+interface ViaLine extends Via { t: number; pa?: string; pts?: Pt[] }
+/** At most this many ghosts on one side of a row, or hidden items named in a via's tip; a "+N" after them counts the
+ * rest. */
+const GHOSTS = 3;
 /** Links left undrawn because an end is inside a collapsed row (#240), by that row's index: link key → the other end's label. */
 type HidLinks = Record<number, { out: Map<string, string>; in: Map<string, string> }>;
 
@@ -45,7 +56,7 @@ function Sep({ cls, o, tip, a, ...extra }: { cls: string; o: 'v' | 'h'; tip: str
   const aria = a ? { role: 'separator', tabIndex: 0, 'aria-orientation': o === 'v' ? 'vertical' : 'horizontal', 'aria-label': a.label, 'aria-valuemin': a.min, 'aria-valuemax': a.max, 'aria-valuenow': a.now } as const : { 'aria-hidden': true } as const;
   return <div data-tip={tip} className={`${cls} sep sep-${o}`} {...aria} {...extra}></div>;
 }
-const MK = ['FS', 'SS', 'FF', 'SF', 'bk', 'ok', 'ovd'];
+const MK = ['FS', 'SS', 'FF', 'SF', 'bk', 'ok', 'ovd', 'via'];
 /** core.js DEFS: the arrowheads, a plain and a chain (c) one per link type and state. */
 const Defs = () => <defs>{MK.flatMap(c => [
   <marker key={c} id={'m' + c} viewBox="0 0 8 8" refX="8" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path className={'ah ' + c} d="M0,0L8,4L0,8z" /></marker>,
@@ -244,9 +255,15 @@ function mapLinks({ C, v, zf, map, rows, RH, P, D, bx, bL, bR, bc, gap, step, cy
   const rank = (l: Link, n: Item) => hasT(SC!.base, n.id) || SC!.base.has(l.id) ? 2 : hasT(SC!.up, n.id) || (SC!.down.has(l.id) && hasT(SC!.down, n.id)) ? 1 : 0;
   const lhid = (l: Link, n: Item, r: number) => SC ? !r : !!(rx && F) && !(inF(l.id) && inF(n.id));
   const off = (l: Link, n: Item, r: number) => !v.linesOn && (lhid(l, n, r) || !SC && !(rx && F));
+  // #552: with the sprint filter on, a link from a shown row to an item the filter hides ends in a ghost of it (gh).
+  const SPF = !!FV && !!v.flt.sprints?.length, gh: GhostEnd[] = [], ghk = new Set<string>();
   for (const n of [...C.mss, ...C.exts, ...C.order, ...C.feats]) for (const l of C.own(n)) {
     if (n.type === 'feat' && !tasksUnder(C, n).length) continue;
-    if (FV && (!FV.has(l.id) || !FV.has(n.id))) continue;
+    if (FV && (!FV.has(l.id) || !FV.has(n.id))) {
+      const out = FV.has(l.id), id = out ? l.id : n.id, k = `${l.id}>${n.id}`;
+      if (SPF && out !== FV.has(n.id) && id in ri && !ghk.has(k)) { ghk.add(k); gh.push({ id, o: out ? n.id : l.id, l, out }) }
+      continue;
+    }
     const ra = anc(l.id); if (ra < 0) continue;
     for (const m of PM && n.type === 'feat' ? tasksUnder(C, n).filter(t => t.id in ri) : [n]) {
       const rb = anc(m.id); if (rb < 0 || ra === rb) continue;
@@ -258,8 +275,41 @@ function mapLinks({ C, v, zf, map, rows, RH, P, D, bx, bL, bR, bc, gap, step, cy
       ls.push(seen[k] = { l, n, m, r, vis, t });
     }
   }
-  return { ls, lhid, inF, hid, RT };
+  // Shown rows that wait on each other only through hidden work get a via line between them, routed with the rest.
+  const vias = SPF && FV ? viaPairs(C.succ, [...C.mss, ...C.exts, ...C.order].map(n => n.id), id => FV.has(id)).filter(x => x.a in ri && x.b in ri)
+    .map((x): ViaLine => ({ ...x, t: RT.push({ a: port(x.a, 'F', ri[x.a]!, false), b: port(x.b, 'S', ri[x.b]!, true) }) - 1 })) : [];
+  /** How a ghost or via line between a and b shows: '', ' dim', or null for not at all. A selection or a selected
+   * release shows only what it highlights; with Dependency lines off nothing else shows. */
+  const xvis = (a: string, b: string) => { const both = !F || F.has(a) && F.has(b); return SC || rx && F ? both ? '' : null : !v.linesOn ? null : both ? '' : ' dim' };
+  return { ls, lhid, inF, hid, RT, gh, vias, xvis };
 }
+/** Where each row's ghosts sit (#552): beside the end of the shown item the link attaches to (an external's always
+ * after it), past anything drawn there; occ grows to hold them, so link tags keep clear. */
+function ghostRows({ C, zf, bL, bR, bx, step, map, occ, ri }: Base, gh: GhostEnd[]): GhostRow[] {
+  const by = new Map<string, GhostRow>();
+  /** Row's ghosts on a side, made on first use: the stub leaves item n's end (a marker's edge). */
+  const at = (row: number, n: Item, side: GhostRow['side']) => {
+    let r = by.get(row + side); if (r) return r;
+    const o = occ[row] ?? [0, 0], s = step(n.id), L = side === 'L';
+    const sx = n.type === 'ms' || n.type === 'ext' ? bx(s) + (L ? -8 : 8) * zf : n.type === 'task' ? L ? bL(s) : bR(s) : L ? o[0] : o[1];
+    by.set(row + side, r = { row, side, sx, x: L ? Math.min(sx, o[0]) - 16 * zf : Math.max(sx, o[1]) + 16 * zf, ends: [] });
+    return r;
+  };
+  for (const g of gh) { const n = map[g.id]!; at(ri[g.id]!, n, n.type === 'ext' || (g.out ? g.l.type[0] : g.l.type[1]) === 'F' ? 'R' : 'L').ends.push(g) }
+  // Each ghost about as wide as its text ("1.2.3 · Sprint 6"), so tags keep off them.
+  const wide = (r: GhostRow) => r.ends.slice(0, GHOSTS + 1).reduce((s, g) => s + ghostW(C, g.o) * zf, 0);
+  // Ghosts with no room before the map's left edge go after the item, with any there.
+  for (const r of [...by.values()]) if (r.side === 'L' && r.x - wide(r) < 0) { by.delete(r.row + 'L'); at(r.row, map[r.ends[0]!.id]!, 'R').ends.push(...r.ends) }
+  for (const r of by.values()) {
+    const w = wide(r), o = occ[r.row] ?? [r.x, r.x];
+    occ[r.row] = r.side === 'L' ? [Math.min(o[0], r.x - w), o[1]] : [o[0], Math.max(o[1], r.x + w)];
+  }
+  return [...by.values()];
+}
+/** A ghost's text: the hidden item's id and its sprint. */
+const ghostTxt = (C: Computed, id: string) => `${C.lbl[id]} · ${C.map[id]!.sprint || 'no sprint'}`;
+/** About how wide a ghost is at 100%, with its gap. */
+const ghostW = (C: Computed, id: string) => ghostTxt(C, id).length * 7 + 18;
 type Links = ReturnType<typeof mapLinks>;
 
 /** Everything routing reads, as one string: the same key routes every line the same way. Selecting an item changes
@@ -271,19 +321,37 @@ export function mapRoutes({ K: { zf, D, RH, P, NC, gap }, lk: { RT: RT0 } }: Map
   laneOut(RT, t => { t.R = route(t.a, t.b, t.ln, RH, {}, RH) }, Math.max(3, 5 * zf), x => { let b: number[] = [], bd = Infinity; for (let j = 0; j <= NC; j++) { const [l, h] = gap(j), d = x < l ? l - x : x > h ? x - h : 0; if (d < bd) { bd = d; b = [l + 3, h - 3, h - l - 2 * P] } } return b }, y => { const g = Math.round(y / RH) * RH, m = 7 * zf - 2; return [g - m, g + m] });
   return RT;
 }
-/** Each line's path along its route, with its nudge. */
-function bindRoutes({ zf, RH }: Base, { ls }: Links, RT: RouteTask[]) {
+/** Each line's path along its route, with its nudge; the via lines' (#552), which take no nudge. */
+function bindRoutes({ zf, RH }: Base, { ls, vias }: Links, RT: RouteTask[]) {
   for (const o of ls) { const { a, b, ln } = RT[o.t]!; o.draw = nz => { const z: Record<string, number> = {}; for (const q in nz || {}) z[q] = (nz as Record<string, number>)[q]! * zf; const R = route(a, b, ln, RH, z, RH); return [R, ...poly(R.p)] }; [o.R, o.pa, o.pts] = o.draw(o.l.nudge) }
+  for (const x of vias) { const { a, b, ln } = RT[x.t]!; [x.pa, x.pts] = poly(route(a, b, ln, RH, {}, RH).p) }
 }
 
 /** The link paths, their tags and the nudge handles; uc lists the lines on the critical path, for layoutMap(). Tags
  * are placed in order, each away from those placed before it and from line ends; the grids TG and TP hold both, so
  * hit() looks only at what is near. */
-function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, inF }: Links) {
+function drawLinks(K: Base, lk: Links, gr: GhostRow[]) {
+  const { C, v, zf, SC, F, RH, X0, kinds, free } = K, { ls, lhid, inF } = lk;
   const E: ReactNode[] = [], T: ReactNode[] = [], uc: { li: number; dim: string; pa: string }[] = [];
   const NH: ReactNode[] = [], lines: GeoLine[] = [], tgs: number[][] = [], TH = 16 * zf + 5, tips = ls.filter(o => !lhid(o.l, o.m, o.r)).flatMap(o => [[...o.pts![0]!, 0], [...o.pts![o.pts!.length - 1]!, 1]]);
   const TG = new PtGrid(64 * zf, TH), TP = new PtGrid(64 * zf, TH); let tw = 0;
   for (const [x, y] of tips) TP.add(x!, y!);
+  const ovl = (dx: number, dy: number, hw: number, hh: number) => Math.max(0, hw - Math.abs(dx)) * Math.max(0, hh - Math.abs(dy)) / 100;
+  /** Where a tag w wide goes on the line through pts: away from the tags kept so far (other than line li's) and from
+   * line ends. */
+  const spot = (pts: Pt[], w: number, li: number): [number, number] => {
+    const hit = (x: number, y: number) => {
+      let s = 0;
+      // The reach is padded by 1 so rounding at a cell's edge can't drop a point; ovl() gives 0 past the real reach.
+      for (const k of TG.near(x, y, (tw + w) / 2 + 4, TH + 1)) { const t = tgs[k]!; if (t[3] !== li) s += ovl(t[0]! - x, t[1]! - y, (t[2]! + w) / 2 + 3, TH) }
+      for (const k of TP.near(x, y, w / 2 + 10, TH / 2 + 6)) { const [px, py, a] = tips[k]!; s += (a ? 6 : 1) * ovl(px! - x, py! - y, w / 2 + (a ? 9 : 3), TH / 2 + (a ? 5 : 0)) }
+      return s;
+    };
+    const [x0, y] = tagAt(pts, w, RH, kinds, free, hit); return [Math.max(w / 2 + 3 - X0, x0), y];
+  };
+  const keep = (p: [number, number], w: number, li: number) => { tgs.push([...p, w, li]); TG.add(p[0], p[1]); tw = Math.max(tw, w) };
+  // The ghosts (#552) take their room first, so tags keep off them.
+  for (const r of gr) { let x = r.x; for (const g of r.ends.slice(0, GHOSTS + 1)) { const w = ghostW(C, g.o) * zf, d = r.side === 'L' ? -w : w; keep([x + d / 2, K.cy(r.row)], w, -1e9); x += d } }
   for (const { l, n, m, r, vis, draw, R, pa, pts } of SC ? ls.sort((x, y) => x.r - y.r) : ls) {
     const bk = l.st === 'blocked' || (!C.sat(l) && C.eff[l.id] === 'blocked'), sat = !bk && C.sat(l), ov = !bk && !sat && !!C.df[l.id]?.od, hd = lhid(l, m, r);
     const dim = hd ? ' hid' : !SC && F && !(inF(l.id) && inF(m.id)) ? ' dim' : '', cls = `${l.type}${bk ? ' bk' : ''}${sat ? ' sat' : ''}${ov ? ' ovd' : ''}${dim}${r > 0 ? ' cl' : ''}${r > 1 ? ' cl1' : ''}`;
@@ -293,17 +361,9 @@ function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, i
     let tg: GeoLine['tg'] = null, th: GeoLine['th'] = null;
     if (vis) {
       const tx = l.st === 'blocked' ? tag(l) : l.type + lagTxt(l), w = (tx.length * 8 + 10) * zf;
-      const ovl = (dx: number, dy: number, hw: number, hh: number) => Math.max(0, hw - Math.abs(dx)) * Math.max(0, hh - Math.abs(dy)) / 100;
-      const hit = (x: number, y: number) => {
-        let s = 0;
-        // The reach is padded by 1 so rounding at a cell's edge can't drop a point; ovl() gives 0 past the real reach.
-        for (const k of TG.near(x, y, (tw + w) / 2 + 4, TH + 1)) { const t = tgs[k]!; if (t[3] !== li) s += ovl(t[0]! - x, t[1]! - y, (t[2]! + w) / 2 + 3, TH) }
-        for (const k of TP.near(x, y, w / 2 + 10, TH / 2 + 6)) { const [px, py, a] = tips[k]!; s += (a ? 6 : 1) * ovl(px! - x, py! - y, w / 2 + (a ? 9 : 3), TH / 2 + (a ? 5 : 0)) }
-        return s;
-      };
-      tg = p => { const [x0, y] = tagAt(p, w, RH, kinds, free, hit); return [Math.max(w / 2 + 3 - X0, x0), y] };
+      tg = p => spot(p, w, li);
       if (v.tagsOn && v.linesOn || r > 0) {
-        const p = tg(pts!); if (!dim.includes('hid')) { tgs.push([...p, w, li]); TG.add(p[0], p[1]); tw = Math.max(tw, w) }
+        const p = tg(pts!); if (!dim.includes('hid')) keep(p, w, li);
         T.push(<span key={li} data-tip={tip} className={`tp lk ${cls}`} data-li={li} data-lk={n.id} data-from={l.id} role="button" tabIndex={0} aria-label={`Edit link: ${tip}`} style={{ left: p[0], top: p[1] }}>{tx}</span>);
       } else th = () => { const p = tg!(pts!), s = document.createElement('span'); s.className = `tp lk ${cls} tgh`; s.dataset.li = String(li); s.dataset.lk = n.id; s.dataset.from = l.id; s.title = tip; s.style.left = p[0] + 'px'; s.style.top = p[1] + 'px'; s.textContent = tx; return s };
     }
@@ -314,7 +374,36 @@ function drawLinks({ C, v, zf, SC, F, RH, X0, kinds, free }: Base, { ls, lhid, i
       NH.push(<line key={li + k} className={`lnh ${vv ? 'v' : 'h'}`} data-li={li} data-k={k} x1={x1} y1={y1} x2={x2} y2={y2}><title>{`${tip}. Drag ${vv ? 'left or right' : 'up or down'} to nudge this line${adj ? '; double-click to put it back' : ''}`}</title></line>);
     });
   }
-  return { uc, NH, E, T, lines };
+  const GS = drawHidden(K, lk, gr, E, T, spot, keep);
+  return { uc, NH, E, T, lines, GS };
+}
+
+/** The sprint filter's hidden work (#552): each via line with its "via" tag (in E and T, tags placed by spot and kept
+ * with keep, as link tags are), and each row's ghosts, returned. */
+function drawHidden({ C, zf, cy }: Base, { vias, xvis }: Links, gr: GhostRow[], E: ReactNode[], T: ReactNode[], spot: (pts: Pt[], w: number, li: number) => [number, number], keep: (p: [number, number], w: number, li: number) => void) {
+  const nm = (id: string) => `${C.lbl[id]} ${C.map[id]!.name || 'Untitled'}`;
+  vias.forEach((x, i) => {
+    const c = xvis(x.a, x.b); if (c === null) return;
+    const tip = `${C.lbl[x.a]} → ${C.lbl[x.b]} through work the filter hides: ${x.via.slice(0, GHOSTS).map(id => `${nm(id)} (${C.map[id]!.sprint || 'no sprint'})`).join(', ')}${x.via.length > GHOSTS ? `, +${x.via.length - GHOSTS} more` : ''}`;
+    const tx = `via ${C.lbl[x.via[0]!]}${x.via.length > 1 ? ` +${x.via.length - 1}` : ''}`, w = (tx.length * 7 + 10) * zf, li = -1 - i, p = spot(x.pts!, w, li);
+    if (!c) keep(p, w, li);
+    E.push(<path key={`v${x.a}>${x.b}`} className={`e via${c}`} d={x.pa} markerEnd="url(#mvia)"><title>{tip}</title></path>);
+    T.push(<span key={`v${x.a}>${x.b}`} data-tip={tip} role="img" aria-label={tip} className={`tp vtg${c}`} data-via={x.b} style={{ left: p[0], top: p[1] }}>{tx}</span>);
+  });
+  const GS: ReactNode[] = [];
+  for (const r of gr) {
+    const ends = r.ends.map(g => ({ g, c: xvis(g.id, g.o) })).filter((e): e is { g: GhostEnd; c: string } => e.c !== null); if (!ends.length) continue;
+    const y = cy(r.row), t = ends[0]!.g.l.type, dim = ends.every(e => e.c) ? ' dim' : '', ins = ends.every(e => !e.g.out), one = ins || ends.every(e => e.g.out);
+    // The stub runs from the shown item to its ghosts, or from them into it; mixed, it has no arrowhead.
+    E.push(<path key={`g${r.row}${r.side}`} className={`e ${t} gs${dim}`} d={ins ? `M${r.x},${y}H${r.sx}` : `M${r.sx},${y}H${r.x}`} markerEnd={one ? `url(#m${t})` : undefined} />);
+    const tip = (g: GhostEnd) => `${nm(g.o)}: ${C.map[g.o]!.sprint ? 'in ' + C.map[g.o]!.sprint : 'no sprint'}, hidden by the filter. ${g.out ? `It waits on ${C.lbl[g.id]}` : `${C.lbl[g.id]} waits on it`} (${TYPES[g.l.type]}). Click to open it`;
+    const more = ends.slice(GHOSTS).map(e => e.g.o), mt = `${more.length} more hidden by the filter: ${more.map(id => ghostTxt(C, id)).join(', ')}`;
+    GS.push(<div key={`g${r.row}${r.side}`} className={`gcaps ${r.side}`} style={{ left: r.x, top: y }}>
+      {ends.slice(0, GHOSTS).map(({ g, c }) => <button key={g.o + (g.out ? '>' : '<')} type="button" className={`gcap${c}`} data-ghost={g.o} data-tip={tip(g)} aria-label={tip(g)}>{ghostTxt(C, g.o)}</button>)}
+      {more.length ? <span className={`gcap more${dim}`} data-tip={mt} role="img" aria-label={mt}>{`+${more.length}`}</span> : null}
+    </div>);
+  }
+  return GS;
 }
 
 /** Step headers and their resize edges, the gap lines and the Releases row; BG gets the gap and release lines. */
@@ -360,15 +449,15 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
 
 /** Sizes, the lines and what their routes read (key): the part a change to critOn or msel doesn't redo. The map reruns
  * mapRoutes() only when key changes. */
-interface MapPre { K: Base; lk: Links; key: string }
+interface MapPre { K: Base; lk: Links; gr: GhostRow[]; key: string }
 export function mapPre(S: Plan, C: Computed, v: LinkV, sz: Sizes, W: number, KW0: number, oo: ReadonlyMap<string, string>): MapPre {
   const K = mapBase(S, C, v, sz, W, KW0, oo), lk = mapLinks(K); rowOcc(K);
-  return { K, lk, key: routeKey(K, lk.RT) };
+  return { K, lk, gr: ghostRows(K, lk.gh), key: routeKey(K, lk.RT) };
 }
 /** The lines along routes made for the same key, and their tags. */
-export function mapDraw({ K, lk }: MapPre, RT: RouteTask[]) {
+export function mapDraw({ K, lk, gr }: MapPre, RT: RouteTask[]) {
   bindRoutes(K, lk, RT);
-  return { K, lk, dl: drawLinks(K, lk) };
+  return { K, lk, dl: drawLinks(K, lk, gr) };
 }
 export type MapStage = ReturnType<typeof mapDraw>;
 /** All three at once. */
@@ -393,7 +482,7 @@ export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV, cmp: Comparis
     <div className="labels" style={{ width: LW, minHeight: H }}>{L.length ? L : empty}{lbHtml(LW0, W, false)}</div>
     <div className="chart" style={{ left: LW + X0, width: ex[NC]! + 1, height: H }}>{CL('c')}{BG}
       <svg className="edges" width={ex[NC]} height={H} aria-hidden="true"><Defs />{G}{U}{E}</svg>
-      <svg className="edges lnhs" width={ex[NC]} height={H} aria-hidden="true">{NH}</svg>{cmp ? cmpLayer(K, cmp) : null}{B}{T}</div>
+      <svg className="edges lnhs" width={ex[NC]} height={H} aria-hidden="true">{NH}</svg>{cmp ? cmpLayer(K, cmp) : null}{B}{dl.GS}{T}</div>
   </>;
   const cls = 'grid' + (LW0 < LBNARROW ? ' lbn' : '') + (SC || (rx && F) ? ' sfo' : '');
   const geo: Geo = { W, LW, LW0, X0, CW, CW0, w0, ex: [...ex, ex[NC]! + CW], cu, cx, H, N, HH: SH + TLg.h + RRH, vs, RH, pt, lines, TB: TLg.tb, TBH: TLg.bh, tx: TLg.tx, gw };

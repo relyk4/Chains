@@ -254,6 +254,14 @@ can type in.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.
+- The toolbar's *Filter* has *Sprint* too, for the map, Gantt, Releases,
+  Board and Backlog: tick one or more sprints (*No sprint* finds the tasks
+  without one). With the plan's team on the Calendar, *Current sprint* and
+  *Current + next* pick for you. A task counts by its own Sprint, not its
+  feature's. On the map, a link to work the filter hides ends in a small
+  ghost naming it and its sprint (click it to open that item), and shown work
+  that waits on other shown work only through hidden tasks gets a dashed
+  *via* line; its tip lists what's in between.
 - Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
   included. Live sync with Jira fills Sprint when an admin sets *Sprint field*
   (usually `customfield_10020`) under the Jira card's *Fields and new issues*.

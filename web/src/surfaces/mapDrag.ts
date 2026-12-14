@@ -565,6 +565,8 @@ export function installMap(x: MapCtx): () => void {
     if (t.closest('.lnh') || t.closest('a[href]') || t.closest('.tl')) return;
     const fp = t.closest('[data-fp]'); if (fp) { clearFlt(); return }
     const lk = t.closest<HTMLElement>('.lk'); if (lk) { go(lk.dataset.lk!, lk.dataset.from); return }
+    // A ghost of an item the sprint filter hides (#552) opens it; the open item always shows.
+    const gh = t.closest<HTMLElement>('[data-ghost]'); if (gh) { openItem(gh.dataset.ghost!, { full: e.metaKey || e.ctrlKey }); return }
     const ad = t.closest<HTMLElement>('[data-addto]'); if (ad) { const p = st().C.map[ad.dataset.addto!]; if (p) addItem(p.type === 'obj' ? 'feat' : 'task', p.id); return }
     const v = vw(), rm = t.closest<HTMLElement>('[data-rmk]');
     if (rm) { const id = rm.dataset.rmk!, nx = v.selRel === id ? null : id; if (nx) relShow(nx); setView({ selRel: nx, sel: null }); return }
