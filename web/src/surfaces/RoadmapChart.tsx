@@ -171,7 +171,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     return <g key={e.id} className={cls(p, `rm-mk k-${e.kind} ${e.state}${own}`)} style={tone(e.paint ?? 'var(--mark)', e.ink)} transform={`translate(${p.x + s.x},${p.y + (s.part === 'move' ? s.y : 0)})`}
       onPointerDown={down(p, 'move')} {...common(p)}>
       <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} uid={uid + e.id} />
-      {linkDot(p, size / 2 + 8, size / 2)}
+      {linkDot(p, size / 2 + 18, size / 2)}
     </g>;
   }
   function note(p: RmPlaced) {

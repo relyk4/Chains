@@ -68,7 +68,7 @@ export function symPoints(shape: RmSymShape, s: number): ReactNode {
     case 'square': return <rect className="rm-sym" x={-s * 0.36} y={m - s * 0.36} width={s * 0.72} height={s * 0.72} rx={2} />;
     case 'tri': return <polygon className="rm-sym" points={`${-r},${m + r * 0.8} ${r},${m + r * 0.8} 0,${m - r}`} />;
     case 'tri-down': return <polygon className="rm-sym" points={`${-r},${m - r * 0.75} ${r},${m - r * 0.75} 0,${m + r * 0.85}`} />;
-    case 'star': return <polygon className="rm-sym" points={Array.from({ length: 10 }, (_, i) => { const q = i % 2 ? s * 0.2 : s * 0.475, t = Math.PI / 5 * i - Math.PI / 2; return `${(q * Math.cos(t)).toFixed(2)},${(m + q * Math.sin(t)).toFixed(2)}` }).join(' ')} />;
+    case 'star': return <polygon className="rm-sym rm-star" points={Array.from({ length: 10 }, (_, i) => { const q = i % 2 ? s * 0.22 : s * 0.5, t = Math.PI / 5 * i - Math.PI / 2; return `${(q * Math.cos(t)).toFixed(2)},${(m + q * Math.sin(t)).toFixed(2)}` }).join(' ')} />;
     case 'arrow-up': return <polygon className="rm-sym" points={`0,0 ${m},${m} ${s * 0.2},${m} ${s * 0.2},${s} ${-s * 0.2},${s} ${-s * 0.2},${m} ${-m},${m}`} />;
     case 'arrow-down': return <polygon className="rm-sym" points={`0,${s} ${m},${m} ${s * 0.2},${m} ${s * 0.2},0 ${-s * 0.2},0 ${-s * 0.2},${m} ${-m},${m}`} />;
     default: return <polygon className="rm-sym" points={`0,${m - r} ${r},${m} 0,${m + r} ${-r},${m}`} />;
@@ -84,7 +84,8 @@ export function MarkBody({ e, s, lp, lx, uid }: { e: RmShown; s: number; lp: RmL
     <Paint id={pid} fill={f} down />
     <rect className="rm-hit" x={-Math.max(12, s / 2)} y={0} width={Math.max(24, s)} height={s} />
     <g className={'rm-symg' + (f ? ' f-' + f : '')} style={paintOf(pid, f)}>{sym}</g>
-    {glyph ? <use className="rm-gly" href={'#i-' + glyph} x={s / 2 - 1} y={-2} width={11} height={11} /> : null}
+    {/* The state's glyph sits off the shape's top right corner, within the gap above its row. */}
+    {glyph ? <use className="rm-gly" href={'#i-' + glyph} x={s / 2 + 1} y={-4} width={11} height={11} /> : null}
     {lp === 'below' ? <Lines ls={ls} x={lx} cy={s + 4 + n * lh / 2} lh={lh} cls="rm-ml" /> : null}
     {lp === 'above' ? <Lines ls={ls} x={lx} cy={-4 - n * lh / 2} lh={lh} cls="rm-ml" /> : null}
     {lp === 'in' ? <Lines ls={ls} x={0} cy={s / 2} lh={lh} cls="rm-ml" /> : null}

@@ -71,12 +71,15 @@
 .rm-rz{fill:transparent;cursor:ew-resize}
 .rm-rzh{fill:transparent;cursor:ns-resize}
 .rm-hit{fill:transparent}
-.rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2}
+.rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2;stroke-linejoin:round}
+/* A star's points are thin: a lighter outline keeps them from closing up. */
+.rm-mk .rm-sym.rm-star{stroke-width:1.25}
 .rm-mk:is(.reached,.decided) .rm-sym{fill:var(--ok);stroke:var(--ok)}
 .rm-mk.late .rm-sym{fill:var(--late);stroke:var(--late)}
 .rm-mk.risk .rm-sym{stroke:var(--late);stroke-dasharray:3 2}
 .rm-mk.released .rm-sym{fill:var(--mark)}
-.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark);stroke-dasharray:3 2}
+/* An open decision: yellow, with its clock glyph; a dashed outline broke up a shape this small. */
+.rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark)}
 .rm-mk.gone .rm-sym{fill:var(--pane);stroke:var(--mute);stroke-dasharray:3 2}
 /* A colour set by hand replaces the state's look; the state's glyph still says it. */
 .rm-mk.own .rm-sym{fill:var(--c);stroke:var(--c);stroke-dasharray:none}
