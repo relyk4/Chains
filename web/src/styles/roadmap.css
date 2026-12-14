@@ -144,6 +144,8 @@
 .rm-ars{display:flex;flex-direction:column;gap:var(--s2);width:100%;margin:0;padding:0;list-style:none}
 .rm-ar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .rm-arn{flex:1;min-width:0;font-weight:var(--w-regular);overflow-wrap:anywhere}
+/* An arrow's route and style pick from small fields on its own line. */
+.rm-ar .sel{width:auto;flex:none;--fh:var(--ctl-sm)}
 .rm-bend{display:inline-flex;gap:var(--s1)}
 .rm-quick{display:grid;grid-template-columns:repeat(3,auto);gap:var(--s2)}
 
