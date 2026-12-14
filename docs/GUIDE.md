@@ -127,21 +127,41 @@ Jira. The [README](../README.md) has the short tour.
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
 - **High-level roadmap**: under the Status report in the sidebar, a simple,
-  time-based picture of the plan for stakeholders. Name, colour, order and fold
-  *Lanes* (stakeholder categories, separate from objectives), then *Add* phase
-  bars and markers: a release, a milestone, an external dependency or a
-  decision (★) with who it's needed from. Each one either links to the plan,
-  and follows it (a bar can span several features; its status turns red when
-  the work is late or blocked, amber when at risk, unless you set it), or is
-  *roadmap only*: typed in, and shown nowhere else in the plan. *Add to plan*
-  turns a roadmap-only entry into a real item. Drag a roadmap-only entry to
-  move it, or a bar's end to resize it; with the keyboard, the arrow keys move
-  a focused entry (Shift: by a day, Alt: a bar's end), and the entry's editor
-  has its dates. Pick months, quarters or years, set the range, and *Export* a
-  PNG or SVG, or print, on white. To share it read only, tick *High-level
-  roadmap* in a Status report. An entry whose linked item is deleted stays,
-  saying so, until you unlink or delete it. Behind a sign-in an admin can turn
-  it off in *Settings*; the roadmap stays in the plan.
+  time-based picture of the plan for stakeholders. Name, colour, background,
+  order and fold *Lanes* (stakeholder categories, separate from objectives),
+  then *Add* phase bars and markers: a release, a milestone, an external
+  dependency or a decision (★) with who it's needed from. Each one either links
+  to the plan, and follows it (a bar can span several features; its status
+  turns red when the work is late or blocked, amber when at risk, unless you
+  set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
+  *Add to plan* turns a roadmap-only entry into a real item. *Add* also draws
+  on the roadmap only: a *Symbol* (diamond, circle, square, triangle, star,
+  arrow up or down), *Text* for a note, and a *Line*.
+  - **Place anything anywhere.** Left to right is time; up and down is yours.
+    Drag an entry up or down to put it where you like, on top of a bar or into
+    another lane, and it stays there (*Back in line* in its editor stacks it
+    with the others again). Dragging a roadmap-only entry across changes its
+    dates; drag a bar's ends for its dates and its bottom edge to make it
+    taller. Drag the dot at an entry's right onto another entry for an arrow
+    between them, which follows both; a line's ends drag too.
+  - **Make it look the way you want.** Click an entry for its *Look*: its
+    colour (the palette or any colour), its name's colour, its size (S to XL,
+    or any number of pixels), shape (a bar's arrow, box or rounded end; any
+    symbol for a marker), fill (solid, hatched, outline or fade), where its
+    name goes (in the bar when it fits, else above it; or in, above, below,
+    beside or hidden), its dates under its name, *Bring to front* and *Send to
+    back*, and the arrows from it (their route, style and colour). A line has a
+    style (solid, dashed or dotted) and arrowheads.
+  - **Keyboard:** the arrow keys move a focused entry (left and right a week,
+    Shift a day; up and down a few pixels, Shift one), Alt with them a bar's
+    end or its size; the entry's editor has its dates.
+  - **Time:** pick days, weeks, months, quarters or years; set the *Time
+    frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
+    months) or two dates. *Export* a PNG or SVG, or print, on white. To share
+    it read only, tick *High-level roadmap* in a Status report. An entry whose
+    linked item is deleted stays, saying so, until you unlink or delete it.
+    Behind a sign-in an admin can turn it off in *Settings*; the roadmap stays
+    in the plan.
 - **Both logs** look and work the same: a list with search and filters on the
   left, the picked entry's form beside it (two columns on a wide screen), and a
   centered *New decision* or *New risk or issue* button while the log is

@@ -1125,6 +1125,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
     lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
     ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a linked bar where the plan puts it');
+    // Free placement and looks (#554): the down arrow places even a linked bar by hand; a symbol with its shape and size; an arrow to the bar; days zoom
+    $(`.rm-bar[data-rm="${lk.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle(); await saved();
+    ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).y > 0 && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') !== t0, 'the down arrow places a bar by hand lower in its lane, a linked one too');
+    const ids0 = new Set((await mplan()).data.roadmap.entries.map(e => e.id));
+    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=sym]`).click(); await settle();
+    await pick($('#rm-shape'), 'arrow-up'); $('#rm-size [data-rm-size=L]').click(); await settle();
+    $('#rm-dlg [data-rm-c="#dc3b5d"]').click(); await settle();
+    await pick($('#rm-arw-add'), lk.id); await settle();
+    ok($('#rm-dlg [data-rm-arw]'), 'the symbol\'s editor lists the arrow added to the bar');
+    $('#rm-done').click(); await settle(); await saved();
+    const p3 = (await mplan()).data.roadmap, sym = p3.entries.find(e => e.kind === 'sym' && !ids0.has(e.id));
+    ok(sym?.shape === 'arrow-up' && sym.h === 30 && sym.color === '#dc3b5d' && $(`.rm-mk.k-sym.own[data-rm="${sym.id}"]`), 'a symbol saves its shape, size and colour, and is drawn in it');
+    ok(p3.arrows?.some(a => a.from === sym.id && a.to === lk.id) && $('[data-rm-arrow]'), 'the arrow from the symbol to the bar saves and is drawn');
+    $('#rm-zoom [data-rm-z=day]').click(); await settle(); await saved();
+    ok((await mplan()).data.rmView?.zoom === 'day' && $$('.rm-u.lo').length >= 21, 'Days zooms in to a column per day');
+    $('#rm-zoom [data-rm-z=month]').click(); await settle();
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}

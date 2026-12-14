@@ -1,22 +1,29 @@
 // What the High-level roadmap (#397) draws, pure so it can be tested and frozen into a saved Status report: each entry
 // resolved against the plan (a linked one's dates, name and RAG follow it live), the visible range, the overall RAG,
-// and the layout in pixels. surfaces/RoadmapChart.tsx draws from these.
-import { dn, RST, uNext, uStart, XSL } from './core';
+// and the layout in pixels: entries stacked clear of each other unless placed by hand (#554), lines, and the arrows
+// between entries. surfaces/RoadmapChart.tsx draws from these.
+import { dn, fd, fr, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
+import { isMark, RM_SIZE } from './roadmap';
 import { tlUnits, type TlUnit } from './timeline';
 import type { Rag } from './report';
-import type { Computed, Item, Plan, RmEntry, RmKind, RmView, RmZoom, Roadmap } from './types';
+import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry, RmFill, RmKind, RmLabelAt, RmSymShape, RmView, RmZoom, Roadmap } from './types';
 
 /** An entry as drawn: a and b its first and last day (a marker's are the same; null when it has no date). rag: its
  * status; auto when it comes from the plan. gone: linked, but every item it pointed to is deleted. open: the linked
- * ids still there. state: the marker's look (reached, late, risk, released, active, open, decided). */
+ * ids still there. state: the marker's look (reached, late, risk, released, active, open, decided).
+ * How it looks (#554) is the entry's own (RmEntry), each optional so a Status report saved before draws as it did;
+ * paint: a marker's, symbol's, note's or line's own colour (absent: its usual look). */
 export interface RmShown {
   id: string; kind: RmKind; label: string; sub: string; a: number | null; b: number | null; color: string;
   rag: Rag; auto: boolean; linked: boolean; gone: boolean; open: string[]; state: string;
+  y?: number; y2?: number; h?: number; paint?: string; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill;
+  lp?: RmLabelAt; dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
 }
-export interface RmLaneShown { id: string; name: string; color: string; folded: boolean; entries: RmShown[] }
-/** The whole roadmap as drawn: lanes, the range lo to hi (day numbers, hi exclusive), the status day T. */
-export interface RmShownAll { lanes: RmLaneShown[]; rag: Rag; auto: boolean; lo: number; hi: number; T: number; zoom: RmZoom }
+export interface RmLaneShown { id: string; name: string; color: string; fill?: string; folded: boolean; entries: RmShown[] }
+/** The whole roadmap as drawn: lanes, the arrows between entries, the range lo to hi (day numbers, hi exclusive), the
+ * status day T. */
+export interface RmShownAll { lanes: RmLaneShown[]; arrows?: RmArrow[]; rag: Rag; auto: boolean; lo: number; hi: number; T: number; zoom: RmZoom }
 
 const RANK: Record<Rag, number> = { green: 0, amber: 1, red: 2 };
 const worst = (rs: Iterable<Rag>) => { let w: Rag = 'green'; for (const r of rs) if (RANK[r] > RANK[w]) w = r; return w };
@@ -75,8 +82,10 @@ function fromPlan(S: Plan, C: Computed, e: RmEntry, ids: string[]): Pick<RmShown
  * whether you may see the Decision log; when you may not, a linked decision is a plain "Decision" at its own date,
  * with nothing from the log (its title, state or the name it had). */
 export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean): RmShown {
-  const own = { a: dn(e.start), b: e.kind === 'bar' ? dn(e.end) ?? dn(e.start) : dn(e.start) };
-  const base = { id: e.id, kind: e.kind, color: e.color ?? laneColor, linked: !!e.links };
+  const own = { a: dn(e.start), b: e.kind === 'bar' || e.kind === 'line' ? dn(e.end) ?? dn(e.start) : dn(e.start) };
+  // Undefined fields leave the saved Status report's copy (JSON) as small as it was.
+  const base = { id: e.id, kind: e.kind, color: e.color ?? laneColor, linked: !!e.links, y: e.y, y2: e.y2, h: e.h, paint: e.kind === 'bar' ? undefined : e.color,
+    ink: e.ink, shape: e.shape, fill: e.fill, lp: e.lp, dates: e.dates, z: e.z, dash: e.dash, ends: e.ends };
   if (e.links && e.kind === 'dec' && !dec) return { ...base, ...own, label: 'Decision', sub: '', rag: 'green', auto: false, gone: false, open: [], state: '' };
   if (e.links) {
     const open = e.links.filter(x => e.kind === 'rel' ? S.releases.some(r => r.id === x) : e.kind === 'dec' ? S.decisions?.some(d => d.id === x) : !!C.map[x]);
@@ -87,11 +96,14 @@ export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, d
   const open = e.kind === 'dec' ? e.dec !== 'decided' : false;
   const sub = e.kind === 'ext' ? join(e.team, e.ref, XSL[e.xs ?? 'pending']) : e.kind === 'dec' ? decSub(open, e.from) : '';
   const state = e.kind === 'dec' ? (open ? 'open' : 'decided') : e.kind === 'ext' && e.xs === 'delivered' ? 'reached' : '';
-  return { ...base, ...own, label: e.label || 'Untitled', sub, rag: e.rag ?? (open ? 'amber' : 'green'), auto: false, gone: false, open: [], state };
+  // A symbol may go without a name; a note or line says what it is.
+  const untitled = e.kind === 'text' ? 'Text' : e.kind === 'line' ? 'Line' : e.kind === 'sym' ? '' : 'Untitled';
+  return { ...base, ...own, label: e.label || untitled, sub, rag: e.rag ?? (open ? 'amber' : 'green'), auto: false, gone: false, open: [], state };
 }
 
-/** The unit a zoom's columns are, and how many of them it shows at least. */
-const UNIT: Record<RmZoom, [string, number]> = { month: ['month', 6], quarter: ['quarter', 4], year: ['year', 2] };
+/** The unit a zoom's columns are, how many of them it shows at least, and the unit of the header's top row. */
+const UNIT: Record<RmZoom, [string, number, string]> = {
+  day: ['day', 21, 'month'], week: ['week', 8, 'month'], month: ['month', 6, 'year'], quarter: ['quarter', 4, 'year'], year: ['year', 2, 'year'] };
 
 /** The roadmap as drawn on day T, viewed as `view` says: its range is the one set, else the entries and today with a
  * unit to spare each side, within ten years of T. The overall RAG is the one set, else the worst of the entries in
@@ -99,7 +111,7 @@ const UNIT: Record<RmZoom, [string, number]> = { month: ['month', 6], quarter: [
  * may not (a saved report's copy). */
 export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { view?: RmView; dec: boolean; drop?: boolean }): RmShownAll {
   const view = o.view ?? { zoom: 'month', range: null }, folded = new Set(view.folded);
-  const lanes = rm.lanes.map(l => ({ id: l.id, name: l.name, color: l.color, folded: folded.has(l.id), entries: [] as RmShown[] }));
+  const lanes = rm.lanes.map(l => ({ id: l.id, name: l.name, color: l.color, fill: l.fill, folded: folded.has(l.id), entries: [] as RmShown[] }));
   const at = new Map(lanes.map(l => [l.id, l]));
   for (const e of rm.entries) {
     const l = at.get(e.lane);
@@ -114,23 +126,54 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
     while (k++ < min) hi = uNext(hi, u);
   }
   const shown = all.filter(x => x.a !== null && x.a < hi && (x.b ?? x.a) >= lo);
-  return { lanes, rag: rm.rag ?? worst(shown.map(x => x.rag)), auto: !rm.rag, lo, hi, T, zoom: view.zoom };
+  const out: RmShownAll = { lanes, rag: rm.rag ?? worst(shown.map(x => x.rag)), auto: !rm.rag, lo, hi, T, zoom: view.zoom };
+  if (rm.arrows?.length) out.arrows = rm.arrows;
+  return out;
 }
 
 // ------------------------------------------------------------------ layout, in CSS pixels
-/** Sizes: label column (narrower on a phone), header, bar height and gap, a marker row, lane padding, a folded lane, the width a character of
- * small text takes on average (to keep labels from overlapping without measuring them). */
-export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, MK: 56, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: 44 };
+/** Sizes: label column (narrower on a phone), header, a bar's height and the gap between rows, lane padding, a folded
+ * lane, the width a character of small text takes on average (to keep labels from overlapping without measuring
+ * them), a lane's least height, a label line's height and the text size labels are measured in. */
+export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: 44, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
-export const RM_PPD: Record<RmZoom, number> = { month: 3.4, quarter: 1.3, year: 0.45 };
+export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
+/** A label's room after a bar it sits beside. */
+export const LBL_OUT = 6;
 
-/** x and w: a bar's left and width, a marker's centre (w 0); lx: how far a marker's label is moved to stay inside;
- * inside: a bar's label fits in the bar (else it sits just after it, and counts as part of the bar). */
-export interface RmPlaced { e: RmShown; x: number; w: number; y: number; lx: number; cut: boolean; inside: boolean }
-/** A bar's label inside it needs room for the RAG dot before it and the arrow head after it. */
-export const LBL_IN = 30, LBL_OUT = 6;
+/** The dates an entry shows under its name (#554): a span's first to last day, else its day. */
+export const rmWhen = (e: RmShown) => e.a === null ? '' : (e.kind === 'bar' || e.kind === 'line') && e.b !== null ? fr(e.a, e.b) : fd(e.a);
+/** An entry's layer: higher draws on top. Unless moved, bars lie lowest, lines and arrows over them, then markers and
+ * symbols, then notes. */
+export const zOf = (e: { kind: RmKind; z?: number }) => e.z ?? (e.kind === 'line' ? 15 : e.kind === 'bar' ? 10 : e.kind === 'text' ? 30 : 20);
+export const ARROW_Z = 15;
+/** A bar's label grows with the bar, up to 1.3 times. */
+export const labelScale = (h: number) => Math.max(1, Math.min(1.3, h / 30));
+/** How far a bar's arrow point reaches back from its end; a box has none. */
+export const barTip = (shape: RmShown['shape'], h: number, w: number) => shape === 'rect' || shape === 'round' ? 0 : Math.min(h / 2.4, w / 2);
+/** Does a name nameW wide fit in a bar w wide and h tall, after the RAG dot and before the arrow point? */
+export const barFits = (nameW: number, h: number, w: number, shape: RmShown['shape']) => nameW * labelScale(h) + 24 + Math.max(6, barTip(shape, h, w) - 4) <= w;
+/** An arrowhead's points with its tip at (x, y), pointing at angle ang (radians), s long. */
+export function arrowHead(x: number, y: number, ang: number, s = 8) {
+  const c = Math.cos(ang), n = Math.sin(ang), w = s * 0.55;
+  return ([[0, 0], [-s, -w], [-s, w]] as const).map(([u, v]) => `${r1(x + u * c - v * n)},${r1(y + u * n + v * c)}`).join(' ');
+}
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** x and w: a bar's or note's left and width, a marker's centre (w 0) or a line's start; y and h: the top and height
+ * of its shape (a line's start and width); lx: how far a marker's label is moved to stay inside; inside: a bar's label
+ * is in it; lp: where its label goes; x2, y2: a line's end. */
+export interface RmPlaced { e: RmShown; x: number; w: number; y: number; h: number; lx: number; cut: boolean; inside: boolean; lp: RmLabelAt; x2?: number; y2?: number }
 export interface RmLaneLaid { lane: RmLaneShown; y: number; h: number; placed: RmPlaced[]; off: number }
-export interface RmLayout { lw: number; ppd: number; span: number; H: number; lanes: RmLaneLaid[]; units: TlUnit[]; tx: number | null; x: (d: number) => number }
+/** An arrow between entries: its path and its head's points. */
+export interface RmArrowLaid { a: RmArrow; d: string; head: string }
+export interface RmLayout { lw: number; ppd: number; span: number; H: number; lanes: RmLaneLaid[]; units: TlUnit[]; tx: number | null; x: (d: number) => number; arrows: RmArrowLaid[] }
+
+/** What a lane is laid out against: the time scale, its width in pixels, the Time now line, a label's width. */
+interface Ctx { x: (d: number) => number; ppd: number; span: number; tx: number | null; tw: (s: string) => number; lo: number; hi: number }
+/** An entry's room: from left to right, its label's height above its shape, the shape's, its label's below; at: the
+ * entry placed with its shape's top at that y. */
+interface Box { left: number; right: number; above: number; h: number; below: number; at: (top: number) => RmPlaced }
 
 /** Puts each extent [a, b) on the first row it fits in, returning its row. */
 function packer() {
@@ -138,43 +181,127 @@ function packer() {
   return (a: number, b: number) => { let r = ends.findIndex(e => e + 8 <= a); if (r < 0) { r = ends.length; ends.push(b) } else ends[r] = b; return r };
 }
 
-/** Where everything goes for a chart area `width` wide (the label column included); tw: a label's width in pixels. Bars stack in rows within their
- * lane, markers in rows under them, each kept clear of its neighbours' labels; entries out of range count as `off`. */
+function barBox(e: RmShown, c: Ctx): Box {
+  const h = e.h ?? RMS.BAR, k = labelScale(h), x0 = Math.max(0, c.x(e.a!)), w = Math.max(8, Math.min(c.span, c.x(e.b! + 1)) - x0);
+  const name = c.tw(e.label), when = e.dates ? c.tw(rmWhen(e)) : 0, LH = RMS.LH * k, n = e.dates ? 2 : 1;
+  const lp: RmLabelAt = e.lp ?? (barFits(name, h, w, e.shape) ? 'in' : 'above');
+  // Two lines inside need the height; else the dates go under the bar.
+  const out = lp === 'in' && !!e.dates && h < 2 * LH + 4, t = Math.max(name * k, when);
+  const reach = lp === 'right' ? w + LBL_OUT + t : lp === 'above' || lp === 'below' ? Math.max(w, t + 4) : out ? Math.max(w, when + 4) : w;
+  const cut = c.x(e.a!) < 0 || c.x(e.b! + 1) > c.span;
+  return { left: x0, right: x0 + reach, above: lp === 'above' ? n * LH + 2 : 0, h, below: lp === 'below' ? n * LH + 2 : out ? RMS.LH + 2 : 0,
+    at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut, inside: lp === 'in', lp }) };
+}
+
+/** A marker's or symbol's room: its label (with a marker's second line and the dates) under it unless set elsewhere,
+ * moved to stay inside the chart and off the Time now line. */
+function markBox(e: RmShown, c: Ctx): Box {
+  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, lp = e.lp ?? 'below', n = 1 + (e.sub ? 1 : 0) + (e.dates ? 1 : 0);
+  const t = Math.max(c.tw(e.label), e.sub ? c.tw(e.sub) : 0, e.dates ? c.tw(rmWhen(e)) : 0), block = n * RMS.LH + 4;
+  let lx = 0, left = cx - s / 2, right = cx + s / 2;
+  if (lp === 'above' || lp === 'below') {
+    const half = Math.max(s / 2, t / 2 + 4);
+    lx = Math.max(half - cx, Math.min(0, c.span - cx - half));
+    // A label across the Time now line is hard to read: slide it to the marker's side of the line, if it still fits.
+    if (c.tx !== null && Math.abs(cx - c.tx) > 8 && cx + lx - half < c.tx && cx + lx + half > c.tx) {
+      const m = cx > c.tx ? c.tx - cx + half + 4 : c.tx - cx - half - 4;
+      if (cx + m - half >= 0 && cx + m + half <= c.span) lx = m;
+    }
+    left = cx + lx - half; right = cx + lx + half;
+  } else if (lp === 'right') right = cx + s / 2 + 6 + t;
+  else if (lp === 'in') { left = Math.min(left, cx - t / 2); right = Math.max(right, cx + t / 2) }
+  return { left, right, above: lp === 'above' ? block : 0, h: s, below: lp === 'below' ? block : 0, at: top => ({ e, x: cx, w: 0, y: top, h: s, lx, cut: false, inside: false, lp }) };
+}
+
+/** A note's room: its text from its day on, as tall as its type. */
+function textBox(e: RmShown, c: Ctx): Box {
+  const fs = e.h ?? RM_SIZE.text[2], x0 = c.x(e.a!), w = c.tw(e.label) * fs / RMS.FS, h = Math.round(fs * 1.4);
+  return { left: x0, right: x0 + w, above: 0, h, below: 0, at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut: false, inside: false, lp: 'in' }) };
+}
+
+/** Puts the boxes in rows from top0 down from the lane's top y, each on the first row its extent fits, each row as
+ * tall as its tallest box with the shapes lined up; returns where rows after them may start. */
+function stackRows(boxes: Box[], y: number, top0: number, out: RmPlaced[]): number {
+  const pk = packer(), row: number[] = [], up: number[] = [], rest: number[] = [];
+  for (const b of boxes) { const r = pk(b.left, b.right); row.push(r); up[r] = Math.max(up[r] ?? 0, b.above); rest[r] = Math.max(rest[r] ?? 0, b.h + b.below) }
+  const top: number[] = [];
+  let t = top0;
+  for (let r = 0; r < up.length; r++) { top[r] = t; t += up[r]! + rest[r]! + RMS.GAP }
+  boxes.forEach((b, i) => { const r = row[i]!; out.push(b.at(y + top[r]! + up[r]!)) });
+  return t;
+}
+
+/** One lane at y: bars stack in rows, markers, symbols and notes in rows under them, each kept clear of its
+ * neighbours' labels; an entry placed by hand (y) and a line go where they were put, and the lane grows to hold them.
+ * Entries out of range count as `off`. */
+function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid {
+  const inR = lane.entries.filter(e => e.a !== null && e.a < c.hi && (e.b ?? e.a) >= c.lo), off = lane.entries.length - inR.length;
+  if (lane.folded) return { lane, y, h: FOLD, placed: [], off: lane.entries.length };
+  const { PAD, GAP, MIN_H } = RMS, placed: RmPlaced[] = [], bars: Box[] = [], marks: Box[] = [];
+  let bottom = 0;
+  for (const e of [...inR].sort((a, b) => a.a! - b.a!)) {
+    if (e.kind === 'line') {
+      const y1 = e.y ?? 12, y2 = e.y2 ?? y1, w = e.h ?? RM_SIZE.line[2];
+      placed.push({ e, x: c.x(e.a!) + c.ppd / 2, w: 0, y: y + y1, h: w, lx: 0, cut: false, inside: false, lp: 'none', x2: c.x(e.b ?? e.a!) + c.ppd / 2, y2: y + y2 });
+      bottom = Math.max(bottom, y1 + w, y2 + w);
+      continue;
+    }
+    const b = e.kind === 'bar' ? barBox(e, c) : e.kind === 'text' ? textBox(e, c) : markBox(e, c);
+    if (e.y === undefined) { (e.kind === 'bar' ? bars : marks).push(b); continue }
+    placed.push(b.at(y + e.y));
+    bottom = Math.max(bottom, e.y + b.h + b.below);
+  }
+  const end = stackRows(marks, y, stackRows(bars, y, PAD, placed), placed);
+  const h = Math.max(MIN_H, bars.length || marks.length ? end - GAP + PAD : 0, bottom + PAD);
+  return { lane, y, h, placed, off };
+}
+
+/** Where an arrow leaves an entry (its right) or reaches one (its left), at its middle. */
+function side(p: RmPlaced, right: boolean): [number, number] {
+  const cy = p.y + p.h / 2;
+  if (isMark(p.e.kind)) return [p.x + (right ? 1 : -1) * (p.h / 2 + 2), cy];
+  return [right ? p.x + p.w + 2 : p.x - 2, cy];
+}
+
+/** An arrow from p to q by its route: right angles (around, when q starts before p ends), a straight line, or down from
+ * p's start and across to q. */
+function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']>): { d: string; head: string } {
+  if (route === 'down') {
+    const sx = r1(isMark(p.e.kind) ? p.x : p.x + Math.min(10, p.w / 2)), [lx, ly] = side(q, false), [rx] = side(q, true), fwd = lx >= sx + 6, x2 = fwd ? lx : rx;
+    return { d: `M${sx},${r1(p.y + p.h)} V${r1(ly)} H${r1(x2 - (fwd ? 6 : -6))}`, head: arrowHead(x2, ly, fwd ? 0 : Math.PI) };
+  }
+  const [x1, y1] = side(p, true), [x2, y2] = side(q, false);
+  if (route === 'straight') {
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    return { d: `M${r1(x1)},${r1(y1)} L${r1(x2 - 6 * Math.cos(ang))},${r1(y2 - 6 * Math.sin(ang))}`, head: arrowHead(x2, y2, ang) };
+  }
+  if (x2 - x1 >= 16) { const xm = x1 + Math.min(16, (x2 - x1) / 2); return { d: `M${r1(x1)},${r1(y1)} H${r1(xm)} V${r1(y2)} H${r1(x2 - 6)}`, head: arrowHead(x2, y2, 0) } }
+  // q starts before p ends: out to the right, across the gap between them, and in from the left.
+  const ym = q.y > p.y + p.h ? (p.y + p.h + q.y) / 2 : q.y + q.h < p.y ? (q.y + q.h + p.y) / 2 : Math.max(p.y + p.h, q.y + q.h) + 8;
+  return { d: `M${r1(x1)},${r1(y1)} h10 V${r1(ym)} H${r1(x2 - 14)} V${r1(y2)} H${r1(x2 - 6)}`, head: arrowHead(x2, y2, 0) };
+}
+
+/** The arrows whose ends are both drawn (not folded, out of range or lines). */
+function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[]): RmArrowLaid[] {
+  if (!arrows?.length) return [];
+  const at = new Map(lanes.flatMap(l => l.placed.map(p => [p.e.id, p] as const))), out: RmArrowLaid[] = [];
+  for (const a of arrows) {
+    const p = at.get(a.from), q = at.get(a.to);
+    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow') });
+  }
+  return out;
+}
+
+/** Where everything goes for a chart area `width` wide (the label column included); tw: a label's width in pixels at
+ * the chart's text size. */
 export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number = s => s.length * RMS.CH): RmLayout {
   // On a phone the lane column narrows and a lane's name goes under its buttons, so a folded lane is taller.
-  const { HEAD, BAR, GAP, MK, PAD, MIN_H } = RMS, narrow = width < 640, lw = narrow ? RMS.LW_NARROW : RMS.LW, FOLD = narrow ? RMS.FOLD_NARROW : RMS.FOLD;
+  const narrow = width < 640, lw = narrow ? RMS.LW_NARROW : RMS.LW, FOLD = narrow ? RMS.FOLD_NARROW : RMS.FOLD;
   const ppd = Math.max(RM_PPD[v.zoom], (width - lw) / (v.hi - v.lo)), span = Math.round((v.hi - v.lo) * ppd);
   const x = (d: number) => (d - v.lo) * ppd;
-  const tx = v.T >= v.lo && v.T < v.hi ? x(v.T) + ppd / 2 : null;
-  let y = HEAD;
-  const lanes = v.lanes.map(lane => {
-    const inR = lane.entries.filter(e => e.a !== null && e.a < v.hi && (e.b ?? e.a) >= v.lo), off = lane.entries.length - inR.length;
-    if (lane.folded) { const l = { lane, y, h: FOLD, placed: [], off: lane.entries.length }; y += FOLD; return l }
-    const bars = inR.filter(e => e.kind === 'bar').sort((a, b) => a.a! - b.a!), mks = inR.filter(e => e.kind !== 'bar').sort((a, b) => a.a! - b.a!);
-    const placed: RmPlaced[] = [], pb = packer(), pm = packer();
-    let rows = 0, mrows = 0;
-    for (const e of bars) {
-      const x0 = Math.max(0, x(e.a!)), x1 = Math.min(span, x(e.b! + 1)), w = Math.max(8, x1 - x0), t = tw(e.label), inside = t + LBL_IN <= w;
-      const r = pb(x0, x0 + (inside ? w : w + LBL_OUT + t)); rows = Math.max(rows, r + 1);
-      placed.push({ e, x: x0, w, y: y + PAD + r * (BAR + GAP), lx: 0, cut: x(e.a!) < 0 || x(e.b! + 1) > span, inside });
-    }
-    const my = y + PAD + rows * (BAR + GAP);
-    for (const e of mks) {
-      const cx = x(e.a!) + ppd / 2, half = Math.max(10, Math.max(tw(e.label), tw(e.sub)) / 2 + 4);
-      let lx = Math.max(half - cx, Math.min(0, span - cx - half));
-      // A label across the Time now line is hard to read: slide it to the marker's side of the line, if it still fits.
-      if (tx !== null && Math.abs(cx - tx) > 8 && cx + lx - half < tx && cx + lx + half > tx) {
-        const m = cx > tx ? tx - cx + half + 4 : tx - cx - half - 4;
-        if (cx + m - half >= 0 && cx + m + half <= span) lx = m;
-      }
-      const r = pm(cx + lx - half, cx + lx + half); mrows = Math.max(mrows, r + 1);
-      placed.push({ e, x: cx, w: 0, y: my + r * MK, lx, cut: false, inside: false });
-    }
-    const h = Math.max(MIN_H, PAD * 2 + rows * (BAR + GAP) + mrows * MK - (mrows ? 0 : rows ? GAP : 0));
-    const l = { lane, y, h, placed, off };
-    y += h;
-    return l;
-  });
-  const [u] = UNIT[v.zoom], units = tlUnits({ z: { top: 'year', bot: u }, lo: v.lo, hi: v.hi, T: v.T }).filter(c => v.zoom !== 'year' || c.cls === 'lo');
-  return { lw, ppd, span, H: y, lanes, units, tx, x };
+  const tx = v.T >= v.lo && v.T < v.hi ? x(v.T) + ppd / 2 : null, c: Ctx = { x, ppd, span, tx, tw, lo: v.lo, hi: v.hi };
+  let y = RMS.HEAD;
+  const lanes = v.lanes.map(lane => { const l = layLane(lane, y, c, FOLD); y += l.h; return l });
+  const [u, , top] = UNIT[v.zoom], units = tlUnits({ z: { top, bot: u }, lo: v.lo, hi: v.hi, T: v.T }).filter(c => v.zoom !== 'year' || c.cls === 'lo');
+  return { lw, ppd, span, H: y, lanes, units, tx, x, arrows: layArrows(v.arrows, lanes) };
 }

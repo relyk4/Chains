@@ -1,9 +1,11 @@
 // The High-level roadmap (#397): the open plan's stakeholder roadmap in the main area instead of the plan (view state
-// `roadmap`), while its module is on: a ToolPage whose header has the overall RAG, zoom, range, Add, Lanes and Export; then the chart
-// (RoadmapChart.tsx). Entries open in a dialog (RoadmapEntry.tsx), lanes in the Lanes dialog (RoadmapLanes.tsx).
-// Every change goes through state/roadmap.ts. Print shows only the chart, on white (roadmap.css).
+// `roadmap`), while its module is on: a ToolPage whose header has the overall RAG, zoom (days to years), the time frame,
+// Add, Lanes and Export; then the chart (RoadmapChart.tsx). Entries open in a dialog (RoadmapEntry.tsx), lanes in the
+// Lanes dialog (RoadmapLanes.tsx). Every change goes through state/roadmap.ts. Print shows only the chart, on white
+// (roadmap.css).
 import { useMemo, useState } from 'react';
-import { dObj, fd } from '../model/core';
+import { isoDay } from '../../../shared/dates';
+import { dn, dObj, fd, fr, uNext, uStart } from '../model/core';
 import { ragChip, RAGS, type Rag } from '../model/report';
 import { okRange, RM_KINDS, RM_ZOOMS } from '../model/roadmap';
 import { showRoadmap, type RmLaneShown } from '../model/roadmapView';
@@ -22,12 +24,20 @@ import { RoadmapChart } from './RoadmapChart';
 import { EntryDialog } from './RoadmapEntry';
 import { LanesDialog } from './RoadmapLanes';
 
-const ADDS: [RmKind, string][] = [['bar', 'gantt'], ['rel', 'flag'], ['ms', 'status'], ['ext', 'external'], ['dec', 'star']];
+const ADDS: [RmKind, string][] = [['bar', 'gantt'], ['rel', 'flag'], ['ms', 'status'], ['ext', 'external'], ['dec', 'star'], ['sym', 'bookmark'], ['text', 'note'], ['line', 'minus']];
 const ZOOMS = (Object.keys(RM_ZOOMS) as RmZoom[]).map(v => ({ v, label: RM_ZOOMS[v] }));
 
-/** The Add menu's entries; lane: where they go (the lane's own menu), else the first lane. */
+/** The Add menu's entries; lane: where they go (the lane's own menu), else the first lane. Symbols, notes and lines
+ * (#554) are drawn on the roadmap only. */
 function AddItems({ lane }: { lane?: string }) {
   return <>{ADDS.map(([k, i]) => <Item key={k} data-rm-add={k} onSelect={() => addEntry(k, lane)}><Ico n={i} />{k === 'dec' ? 'Decision (★)' : RM_KINDS[k]}</Item>)}</>;
+}
+
+/** Time frames a click away, from the status day T: [key, name, first day, last day]. */
+function quick(T: number): [string, string, number, number][] {
+  const m = uStart(T, 'month'), q = uStart(T, 'quarter'), y = uStart(T, 'year');
+  return [['month', 'This month', m, uNext(m, 'month') - 1], ['quarter', 'This quarter', q, uNext(q, 'quarter') - 1], ['year', 'This year', y, uNext(y, 'year') - 1],
+    ['n3', 'Next 3 months', T, T + 91], ['n6', 'Next 6 months', T, T + 182], ['n12', 'Next 12 months', T, T + 365]];
 }
 
 /** A lane's own controls: fold (view state, for anyone), and its menu when you may change the roadmap. */
@@ -45,19 +55,23 @@ function LaneTools({ l, i, n, edit }: { l: RmLaneShown; i: number; n: number; ed
   </span>;
 }
 
-/** The visible range: two dates, or Fit to the entries. */
-function RangePop({ range }: { range: { from: string; to: string } | null }) {
+/** The time frame: a quick pick, two dates, or Fit to the entries. */
+function RangePop({ range, T }: { range: { from: string; to: string } | null; T: number }) {
   const [from, setFrom] = useState(range?.from ?? ''), [to, setTo] = useState(range?.to ?? '');
   const ok = okRange(from, to), say = !from || !to || ok ? '' : from > to ? 'The end comes before the start.' : 'Show at most ten years at a time.';
+  const show = (a: string, b: string) => { setFrom(a); setTo(b); setRange({ from: a, to: b }) };
   // Under 900px the toolbar's buttons show only their icons, so each carries its name and a tooltip.
-  const face = range ? 'Range set' : 'Fit to entries';
-  return <Pop id="rm-range" label="Visible range" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={face} data-tip={`Visible range: ${face}`}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
+  const face = range ? fr(dn(range.from)!, dn(range.to)!) : 'Fit to entries';
+  return <Pop id="rm-range" label="Time frame" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={`Time frame: ${face}`} data-tip={`Time frame: ${face}`}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
     <div className="rm-rangef">
+      <div className="rm-quick" role="group" aria-label="Quick picks">{quick(T).map(([k, l, a, b]) => {
+        const on = range?.from === isoDay(a) && range.to === isoDay(b);
+        return <button key={k} type="button" className="btn sm" data-rm-tf={k} aria-pressed={on} onClick={() => show(isoDay(a), isoDay(b))}>{l}</button> })}</div>
       <DateField label="From" id="rm-from" value={from} onChange={setFrom} />
       <DateField label="To" id="rm-to" value={to} onChange={setTo} />
       {say ? <p className="hint" role="alert" id="rm-range-say">{say}</p> : null}
       <div className="btns"><button className="btn sm" id="rm-fit" disabled={!range} onClick={() => { setRange(null); setFrom(''); setTo('') }}>Fit to entries</button>
-        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok} onClick={() => setRange({ from, to })}>Show this range</button></div>
+        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok} onClick={() => setRange({ from, to })}>Show these dates</button></div>
     </div>
   </Pop>;
 }
@@ -71,7 +85,7 @@ export function Roadmap() {
     end={v && lanes ? <Toolbar label="Roadmap" className="rm-tbar">
       {/* Scale and range are view state: anyone may change them, and they make no revision. */}
       <Segmented id="rm-zoom" aria-label="Time scale" attr="data-rm-z" value={view?.zoom ?? 'month'} onPick={setZoom} choices={ZOOMS} />
-      <RangePop key={range ? range.from + range.to : 'fit'} range={range} />
+      <RangePop key={range ? range.from + range.to : 'fit'} range={range} T={C.T} />
       {edit ? <Menu id="rm-add" label="Add to the roadmap" trigger={<button className="btn sm pri" id="rm-add-btn" aria-label="Add" data-tip="Add to the roadmap"><Ico n="plus" /><span className="bl">Add</span><Ico n="chev-down" /></button>}>
         <Item data-rm-add="lane" onSelect={addLane}><Ico n="plus" />Lane</Item><Sep /><AddItems /></Menu> : null}
       {edit ? <button className="btn sm" id="rm-lanes-btn" aria-label="Lanes" data-tip="Name, colour and order the lanes" onClick={() => laneEdit.set('')}><Ico n="list-checks" /><span className="bl">Lanes</span></button> : null}
@@ -87,7 +101,7 @@ export function Roadmap() {
       : <div id="rm-doc">
         <p className="rm-ph"><span>{S.title}</span><span className="muted">{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span></p>
         <RoadmapChart v={v} edit={edit} pick={id => rmEdit.set(id)} laneTools={(l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />} />
-        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit it. Drag a roadmap-only bar or marker to move it, or a bar\'s end to resize it; with the keyboard, arrow keys move a focused entry by a week (Shift: a day, Alt: a bar\'s end). Linked entries follow the plan.' : 'Click an entry to see it.'}</p>
+        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit its look, colour and size. Drag anything up or down to place it, even on a bar or in another lane; drag a roadmap-only entry across to change its dates, a bar\'s ends for its dates and its bottom edge for its height, and the dot at an entry\'s right onto another for an arrow. With the keyboard: arrow keys move a focused entry (Shift: by a day or a pixel; Alt: a bar\'s end or its size). Linked entries\' dates follow the plan.' : 'Click an entry to see it.'}</p>
       </div>}
     <EntryDialog edit={edit} />
     {edit ? <LanesDialog /> : null}

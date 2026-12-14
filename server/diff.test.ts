@@ -152,4 +152,20 @@ describe("roadmap (#397)", () => {
     expect(diff(plan({ roadmap: { lanes: 5, entries: [{ id: { x: 1 } }, "x"] } }), plan({ roadmap: rm() })).map(c => c[3])).toEqual(["Created", "Created"]);
     expect(diff(plan(), plan())).toEqual([]);
   });
+  test("how an entry looks (#554) is logged in words, a move only when it's placed by hand or put back, and arrows by the entries they join", () => {
+    const look = rm({ lanes: [{ id: "l1", name: "Customers", color: "#0588f0", fill: "#3e9b4f" }],
+      entries: [{ id: "e1", lane: "l1", kind: "bar", label: "Build", start: "2030-01-01", end: "2030-02-01", y: 40, h: 52, shape: "rect", fill: "hatch", lp: "above", dates: true },
+        { id: "e2", lane: "l1", kind: "sym", label: "", start: "2030-01-15", end: "" }],
+      arrows: [{ id: "a1", from: "e1", to: "e2", route: "down" }] });
+    const moved = rm({ ...look, entries: [{ ...(look.entries as Dict[])[0], y: 90 }, (look.entries as Dict[])[1]] });
+    const two = (c: unknown[]) => [c[0], c[1], c[2], c[3], c[4], c[5]];
+    expect(diff(plan({ roadmap: rm({ entries: [{ id: "e1", lane: "l1", kind: "bar", label: "Build", start: "2030-01-01", end: "2030-02-01" }] }) }), plan({ roadmap: look })).map(two)).toEqual([
+      ["l1", "roadmap lane", "Customers", "Background", "", "#3e9b4f"],
+      ["e1", "roadmap", "Build", "Place", "Automatic", "Placed by hand"], ["e1", "roadmap", "Build", "Size", "", "52"], ["e1", "roadmap", "Build", "Shape", "", "Box"],
+      ["e1", "roadmap", "Build", "Fill", "", "Hatched"], ["e1", "roadmap", "Build", "Name position", "", "Above"], ["e1", "roadmap", "Build", "Dates shown", "", "Yes"],
+      ["e2", "roadmap", "Symbol", "Created", "", "Symbol"],
+      ["a1", "roadmap arrow", "Build to Symbol", "Created", "", "Build to Symbol"],
+    ]);
+    expect(diff(plan({ roadmap: look }), plan({ roadmap: moved }))).toEqual([]);
+  });
 });

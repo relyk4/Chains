@@ -1,36 +1,45 @@
-// The High-level roadmap's drawing (#397): lane names down the left, then one SVG of the time axis, lanes, phase bars
-// as arrows, markers with their labels under the bars, and the dashed Time now line. Read only in the Status report
-// (no onPick). Roadmap-only entries drag to move (bars also resize at either end); each drag has a keyboard twin: the
-// arrow keys move a focused entry a week (Shift: a day), Alt+arrows move a bar's end, Enter opens it.
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+// The High-level roadmap's drawing (#397): lane names down the left, then one SVG of the time axis, lanes, entries
+// (RoadmapShapes.tsx), the arrows between them and the dashed Time now line, each entry in its layer. Read only in the
+// Status report (no pick). While editing (#554), drag an entry anywhere: across for its dates (a roadmap-only one),
+// up or down to place it by hand, into another lane too; drag a bar's ends for its dates and its bottom edge for its
+// height, a line's ends, or the dot at an entry's right onto another entry for an arrow. Each drag has a keyboard twin:
+// the arrow keys move a focused entry a week (Shift: a day) or up and down, Alt with them a bar's end or its size;
+// Enter opens it.
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
-import { RM_KINDS } from '../model/roadmap';
-import { LBL_IN, LBL_OUT, rmLayout, RMS, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
-import { shiftEntry } from '../state/roadmap';
-import { palCss } from '../styles/palette';
+import { isMark, RM_KINDS } from '../model/roadmap';
+import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { addArrow, dropEntry } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
+import { ArrowBody, BarBody, LineBody, MarkBody, TextBody, tone } from './RoadmapShapes';
 
-/** A drag in progress: which entry, which part (the whole entry, or a bar's start or end) and how many days so far. */
-interface Drag { id: string; part: 'move' | 'a' | 'b'; x0: number; dd: number }
-const tone = (c: string) => ({ '--c': palCss(c) }) as CSSProperties;
-// A five-pointed star around (0, 10), radius 9 out and 4 in.
-const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 4 : 9.5, t = Math.PI / 5 * i - Math.PI / 2; return `${(r * Math.cos(t)).toFixed(2)},${(10 + r * Math.sin(t)).toFixed(2)}` }).join(' ');
+/** A drag in progress: which entry, which part (the whole, a bar's start, end or bottom edge, a line's start or end,
+ * or its arrow dot), how far in pixels, and for an arrow the point it has reached and the entry under it. */
+type Part = 'move' | 'a' | 'b' | 'h' | 'p1' | 'p2' | 'link';
+interface Drag { id: string; part: Part; x0: number; y0: number; dx: number; dy: number; px: number; py: number; to: string | null }
 
-/** A marker's state as a glyph beside it (colour is never the only cue) and in words for the screen reader. */
-const GLYPH: Record<string, string> = { reached: 'check', decided: 'check', released: 'check', late: 'alert', risk: 'alert', open: 'clock', gone: 'unlink' };
+/** A marker's state in words for the screen reader. */
 const STATE: Record<string, string> = { reached: 'reached', decided: 'decided', released: 'released', late: 'late', risk: 'at risk', open: 'open', active: 'in progress', gone: 'deleted' };
 
 function says(p: RmPlaced, moves: boolean) {
-  const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' ? fr(e.a, e.b ?? e.a) : fd(e.a);
+  const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' || e.kind === 'line' ? fr(e.a, e.b ?? e.a) : fd(e.a);
   // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line.
-  return `${e.label}${e.sub ? ', ' + e.sub : ''}. ${RM_KINDS[e.kind]}, ${when}${e.kind !== 'bar' && STATE[e.state] ? ', ' + STATE[e.state] : ''}, ${RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+  const name = e.label || RM_KINDS[e.kind], plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
+  return `${name}${e.sub ? ', ' + e.sub : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+}
+
+/** The lane at y (pixels from the chart's top): the open one it falls in, else the nearest open one. */
+function laneAt(lanes: readonly RmLaneLaid[], y: number) {
+  const open = lanes.filter(l => !l.lane.folded);
+  return open.find(l => y >= l.y && y < l.y + l.h) ?? (y < (open[0]?.y ?? 0) ? open[0] : open.at(-1));
 }
 
 export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   v: RmShownAll; pick?: (id: string) => void; laneTools?: (l: RmLaneShown, i: number) => ReactNode; edit?: boolean;
 }) {
   const [box, width] = useChartWidth(960, 360), svg = useRef<SVGSVGElement>(null), [tw, setTw] = useState<ReadonlyMap<string, number> | null>(null);
+  const uid = useId().replace(/\W/g, '');
   // Labels are measured in the chart's own font, so bars and markers keep clear of each other's text; where nothing can
   // measure text (jsdom), an average character width stands in.
   useLayoutEffect(() => {
@@ -38,70 +47,126 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     if (!el || !g) return;
     const cs = getComputedStyle(el), w = new Map<string, number>();
     g.font = `600 ${cs.fontSize} ${cs.fontFamily}`;
-    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.sub]) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
+    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.sub, e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
     setTw(w);
   }, [v]);
+  const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;
   const L = useMemo(() => rmLayout(v, width, tw ? s => tw.get(s) ?? s.length * RMS.CH : undefined), [v, width, tw]);
   const [drag, setDrag] = useState<Drag | null>(null), moved = useRef(false);
-  const { HEAD, BAR } = RMS, H = L.H + 26;
-  const can = (p: RmPlaced) => edit && !!pick && !p.e.linked;
-  const down = (p: RmPlaced, part: Drag['part']) => (ev: PointerEvent<SVGElement>) => {
-    if (!can(p) || ev.button !== 0) return;
+  const laneOf = useMemo(() => new Map(L.lanes.flatMap(l => l.placed.map(p => [p.e.id, l] as const))), [L]);
+  const { HEAD } = RMS, H = L.H + 26;
+  const can = edit && !!pick, canDate = (p: RmPlaced) => can && !p.e.linked;
+  const days = (dx: number) => Math.round(dx / L.ppd);
+
+  const down = (p: RmPlaced, part: Part) => (ev: PointerEvent<SVGElement>) => {
+    if (!can || ev.button !== 0) return;
+    if ((part === 'a' || part === 'b') && !canDate(p)) return;
     ev.stopPropagation(); ev.currentTarget.setPointerCapture(ev.pointerId); moved.current = false;
-    setDrag({ id: p.e.id, part, x0: ev.clientX, dd: 0 });
+    const r = svg.current?.getBoundingClientRect();
+    setDrag({ id: p.e.id, part, x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0, px: ev.clientX - (r?.left ?? 0), py: ev.clientY - (r?.top ?? 0), to: null });
   };
   const move = (ev: PointerEvent<SVGElement>) => {
     if (!drag) return;
-    const dd = Math.round((ev.clientX - drag.x0) / L.ppd);
-    if (dd || Math.abs(ev.clientX - drag.x0) > 3) moved.current = true;
-    if (dd !== drag.dd) setDrag({ ...drag, dd });
+    const dx = ev.clientX - drag.x0, dy = ev.clientY - drag.y0, r = svg.current?.getBoundingClientRect();
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved.current = true;
+    let to: string | null = null;
+    if (drag.part === 'link') {
+      const at = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-rm]')?.getAttribute('data-rm') ?? null;
+      to = at && at !== drag.id ? at : null;
+    }
+    setDrag({ ...drag, dx, dy, px: ev.clientX - (r?.left ?? 0), py: ev.clientY - (r?.top ?? 0), to });
   };
-  const up = () => {
+  const up = (p: RmPlaced) => () => {
     if (!drag) return;
-    const { id, part, dd } = drag; setDrag(null);
-    if (dd) shiftEntry(id, part === 'b' ? 0 : dd, part === 'a' ? 0 : dd);
+    const { id, part, dx, dy, to } = drag, l = laneOf.get(id);
+    setDrag(null);
+    if (!moved.current || !l) return;
+    const dd = canDate(p) ? days(dx) : 0, ly = p.y - l.y;
+    if (part === 'link') { if (to) addArrow(id, to); return }
+    if (part === 'a') dropEntry(id, { da: dd });
+    else if (part === 'b') dropEntry(id, { db: dd });
+    else if (part === 'h') dropEntry(id, { h: p.h + dy });
+    else if (part === 'p1') dropEntry(id, { da: dd, y: ly + dy });
+    else if (part === 'p2') dropEntry(id, { db: dd, y2: (p.y2 ?? p.y) - l.y + dy });
+    else if (p.e.kind === 'line') dropEntry(id, { da: dd, db: dd, y: ly + dy, y2: (p.y2 ?? p.y) - l.y + dy });
+    else if (Math.abs(dy) >= 4) {
+      // Up or down places it by hand, in the lane its middle is dropped in.
+      const top = p.y + dy, to2 = laneAt(L.lanes, top + p.h / 2) ?? l;
+      dropEntry(id, { da: dd, db: dd, lane: to2.lane.id, y: top - to2.y });
+    } else if (dd) dropEntry(id, { da: dd, db: dd });
   };
   const key = (p: RmPlaced) => (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick?.(p.e.id); return }
-    if (!can(p) || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+    const l = laneOf.get(p.e.id);
+    if (!can || !l || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return;
     ev.preventDefault();
-    const n = (ev.key === 'ArrowLeft' ? -1 : 1) * (ev.shiftKey ? 1 : 7);
-    if (ev.altKey && p.e.kind === 'bar') shiftEntry(p.e.id, 0, n); else shiftEntry(p.e.id, n, n);
+    const n = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 1;
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      const by = n * (ev.shiftKey ? 1 : 8), ly = p.y - l.y;
+      if (ev.altKey) dropEntry(p.e.id, { h: p.h - by });
+      else if (p.e.kind === 'line') dropEntry(p.e.id, { y: ly + by, y2: (p.y2 ?? p.y) - l.y + by });
+      else dropEntry(p.e.id, { y: ly + by });
+      return;
+    }
+    if (!canDate(p)) return;
+    const d = n * (ev.shiftKey ? 1 : 7);
+    if (ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line')) dropEntry(p.e.id, { db: d }); else dropEntry(p.e.id, { da: d, db: d });
   };
   const common = (p: RmPlaced) => pick ? {
-    tabIndex: 0, role: 'button', 'aria-label': says(p, can(p)), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up, onPointerCancel: () => setDrag(null),
+    tabIndex: 0, role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),
     onClick: () => { if (!moved.current) pick(p.e.id); moved.current = false },
   } : { 'aria-label': says(p, false), role: 'img', 'data-rm': p.e.id };
-  const off = (p: RmPlaced) => drag?.id === p.e.id ? drag.dd * L.ppd : 0;
+  /** How far the drag has taken an entry so far: across by whole days (only one whose dates are its own), down freely. */
+  const shift = (p: RmPlaced) => drag?.id === p.e.id ? { x: canDate(p) ? days(drag.dx) * L.ppd : 0, y: drag.dy, part: drag.part } : { x: 0, y: 0, part: 'move' as Part };
+  const cls = (p: RmPlaced, base: string) => `${base}${p.e.ink ? ' inked' : ''}${can ? ' mov' : ''}${drag?.id === p.e.id ? ' drag' : ''}${drag?.to === p.e.id ? ' target' : ''}`;
+  /** The dot at an entry's right: drag it onto another entry for an arrow. */
+  const linkDot = (p: RmPlaced, x: number, y: number) => can && p.e.kind !== 'line' ? <circle className="rm-lk rm-act" cx={x} cy={y} r={5} onPointerDown={down(p, 'link')} /> : null;
 
   function bar(p: RmPlaced) {
-    const d = off(p), part = drag?.id === p.e.id ? drag.part : 'move';
-    const x = part === 'b' ? p.x : p.x + d, w = Math.max(8, part === 'a' ? p.w - d : part === 'b' ? p.w + d : p.w), ah = Math.min(10, w / 2);
+    const s = shift(p), e = p.e;
+    const x = s.part === 'move' || s.part === 'a' ? p.x + s.x : p.x, y = s.part === 'move' ? p.y + s.y : p.y;
+    const w = Math.max(8, s.part === 'a' ? p.w - s.x : s.part === 'b' ? p.w + s.x : p.w), h = s.part === 'h' ? Math.max(12, p.h + s.y) : p.h;
     // While a bar's end is dragged, its label moves in or out as the bar's width allows.
-    const inside = part === 'move' ? p.inside : (tw?.get(p.e.label) ?? p.e.label.length * RMS.CH) + LBL_IN <= w, e = p.e, mov = can(p);
-    return <g key={e.id} className={'rm-bar' + (e.gone ? ' gone' : '') + (mov ? ' mov' : '') + (drag?.id === e.id ? ' drag' : '')} style={tone(e.color)}
-      transform={`translate(${x},${p.y})`} onPointerDown={down(p, 'move')} {...common(p)}>
-      <polygon className="rm-shape" points={`0,0 ${w - ah},0 ${w},${BAR / 2} ${w - ah},${BAR} 0,${BAR}`} />
-      <circle className={'rm-rag ' + e.rag} cx={12} cy={BAR / 2} r={7} /><text className="rm-ragl" x={12} y={BAR / 2} aria-hidden="true">{e.rag[0]!.toUpperCase()}</text>
-      <text className={inside ? 'rm-bl in' : 'rm-bl'} x={inside ? 24 : w + LBL_OUT} y={BAR / 2}>{e.label}</text>
-      {mov ? <><rect className="rm-rz rm-act" x={-3} y={0} width={8} height={BAR} onPointerDown={down(p, 'a')} />
-        <rect className="rm-rz rm-act" x={w - 5} y={0} width={8} height={BAR} onPointerDown={down(p, 'b')} /></> : null}
+    const lp = e.lp ?? (s.part === 'move' ? p.lp : barFits(width0(e.label), h, w, e.shape) ? 'in' : 'above');
+    return <g key={e.id} className={cls(p, 'rm-bar' + (e.gone ? ' gone' : '') + (e.fill ? ' f-' + e.fill : ''))} style={tone(e.color, e.ink)} transform={`translate(${x},${y})`} onPointerDown={down(p, 'move')} {...common(p)}>
+      <BarBody e={e} w={w} h={h} lp={lp} uid={uid + e.id} />
+      {can ? <>{canDate(p) ? <><rect className="rm-rz rm-act" x={-3} y={0} width={8} height={h} onPointerDown={down(p, 'a')} />
+        <rect className="rm-rz rm-act" x={w - 5} y={0} width={8} height={h} onPointerDown={down(p, 'b')} /></> : null}
+        <rect className="rm-rzh rm-act" x={6} y={h - 4} width={Math.max(0, w - 12)} height={8} onPointerDown={down(p, 'h')} />
+        {linkDot(p, w + 8, h / 2)}</> : null}
     </g>;
   }
-  function marker(p: RmPlaced) {
-    const e = p.e, k = e.kind;
-    return <g key={e.id} className={`rm-mk k-${k} ${e.state}${can(p) ? ' mov' : ''}${drag?.id === e.id ? ' drag' : ''}`} transform={`translate(${p.x + off(p)},${p.y})`}
+  function mark(p: RmPlaced) {
+    const s = shift(p), e = p.e, size = s.part === 'h' ? Math.max(10, p.h + s.y) : p.h, own = e.paint ? ' own' : '';
+    return <g key={e.id} className={cls(p, `rm-mk k-${e.kind} ${e.state}${own}`)} style={tone(e.paint ?? 'var(--mark)', e.ink)} transform={`translate(${p.x + s.x},${p.y + (s.part === 'move' ? s.y : 0)})`}
       onPointerDown={down(p, 'move')} {...common(p)}>
-      <rect className="rm-hit" x={-12} y={0} width={24} height={20} />
-      {k === 'ms' ? <rect className="rm-sym" x={-6} y={4} width={12} height={12} transform="rotate(45 0 10)" />
-        : k === 'ext' ? <rect className="rm-sym" x={-7} y={3} width={14} height={14} rx={2} />
-          : k === 'rel' ? <polygon className="rm-sym" points="-9,3 9,3 0,17" />
-            : <polygon className="rm-sym" points={STAR} />}
-      {GLYPH[e.state] ? <use className="rm-gly" href={'#i-' + GLYPH[e.state]} x={9} y={-2} width={11} height={11} /> : null}
-      <text className="rm-ml" x={p.lx} y={31}>{e.label}</text>
-      {e.sub ? <text className="rm-ms" x={p.lx} y={44}>{e.sub}</text> : null}
+      <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} uid={uid + e.id} />
+      {linkDot(p, size / 2 + 8, size / 2)}
     </g>;
   }
+  function note(p: RmPlaced) {
+    const s = shift(p), e = p.e;
+    return <g key={e.id} className={cls(p, 'rm-note')} style={tone(e.paint ?? 'var(--ink)')} transform={`translate(${p.x + s.x},${p.y + s.y})`} onPointerDown={down(p, 'move')} {...common(p)}>
+      <TextBody e={e} w={p.w} h={p.h} />{linkDot(p, p.w + 8, p.h / 2)}
+    </g>;
+  }
+  function line(p: RmPlaced) {
+    const s = shift(p), e = p.e, m = s.part === 'move';
+    const x1 = p.x + (m || s.part === 'p1' ? s.x : 0), y1 = p.y + (m || s.part === 'p1' ? s.y : 0);
+    const x2 = (p.x2 ?? p.x) + (m || s.part === 'p2' ? s.x : 0), y2 = (p.y2 ?? p.y) + (m || s.part === 'p2' ? s.y : 0);
+    return <g key={e.id} className={cls(p, 'rm-line')} style={tone(e.paint ?? 'var(--mute)')} onPointerDown={down(p, 'move')} {...common(p)}>
+      <LineBody e={e} x1={x1} y1={y1} x2={x2} y2={y2} w={p.h} />
+      {can ? <><circle className="rm-pt rm-act" cx={x1} cy={y1} r={6} onPointerDown={down(p, 'p1')} /><circle className="rm-pt rm-act" cx={x2} cy={y2} r={6} onPointerDown={down(p, 'p2')} /></> : null}
+    </g>;
+  }
+
+  // Everything in its layer: lower first, the same layer in the order laid out.
+  const layers: [number, ReactNode][] = [];
+  for (const l of L.lanes) for (const p of l.placed) layers.push([zOf(p.e), p.e.kind === 'bar' ? bar(p) : p.e.kind === 'line' ? line(p) : p.e.kind === 'text' ? note(p) : mark(p)]);
+  for (const a of L.arrows) layers.push([ARROW_Z, <g key={'a' + a.a.id} className="rm-arw" data-rm-arrow={a.a.id} style={tone(a.a.color ?? 'var(--mark)')}><ArrowBody a={a} /></g>]);
+  layers.sort((a, b) => a[0] - b[0]);
+  const from = drag?.part === 'link' ? L.lanes.flatMap(l => l.placed).find(p => p.e.id === drag.id) : undefined;
+
   return <figure className="rm-scroll" ref={box} aria-label="Roadmap">
     <div className={'rm-in' + (L.lw < RMS.LW ? ' narrow' : '')} id="rm-in" style={{ width: L.lw + L.span }}>
       <div className="rm-lanes" style={{ width: L.lw }}>
@@ -114,14 +179,16 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
       </div>
       <svg ref={svg} className="rm-svg" width={L.span} height={H} aria-label="Roadmap time axis">
         {L.units.map(c => { const x = L.x(c.a), w = (c.b - c.a) * L.ppd, top = c.cls === 'up', y = top ? 0 : v.zoom === 'year' ? 0 : HEAD / 2;
+          const say = top && c.u === 'month' ? `${uLabel(c.n, 'month')} ${uLabel(c.n, 'year')}` : uLabel(c.n, c.u);
           return <g key={c.cls + c.n} className={'rm-u ' + c.cls + (c.now ? ' now' : '')}>
             <rect x={x} y={y} width={w} height={top || v.zoom !== 'year' ? HEAD / 2 : HEAD} />
-            <text x={x + 6} y={y + (top || v.zoom !== 'year' ? HEAD / 4 : HEAD / 2)}>{uLabel(c.n, c.u)}</text>
+            <text x={x + (c.u === 'day' ? 4 : 6)} y={y + (top || v.zoom !== 'year' ? HEAD / 4 : HEAD / 2)}>{say}</text>
             {top ? null : <line className="rm-grid" x1={x} x2={x} y1={HEAD} y2={L.H} />}
           </g> })}
-        {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '')} x={0} y={l.y} width={L.span} height={l.h} />)}
+        {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '') + (l.lane.fill ? ' tint' : '')} style={l.lane.fill ? tone(l.lane.fill) : undefined} x={0} y={l.y} width={L.span} height={l.h} />)}
         {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={L.tx} y={L.H + 16}>Time now</text></g>}
-        {L.lanes.flatMap(l => l.placed.map(p => p.e.kind === 'bar' ? bar(p) : marker(p)))}
+        {layers.map(([, n]) => n)}
+        {from && drag ? <line className="rm-linking" x1={isMark(from.e.kind) ? from.x + from.h / 2 : from.x + from.w} y1={from.y + from.h / 2} x2={drag.px} y2={drag.py} /> : null}
       </svg>
     </div>
   </figure>;

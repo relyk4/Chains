@@ -120,27 +120,50 @@ export interface Plan {
   rmView?: RmView;
 }
 
-/** What a roadmap entry is: a phase bar, or a release, milestone, external dependency or decision (★) marker. */
-export type RmKind = 'bar' | 'rel' | 'ms' | 'ext' | 'dec';
-export type RmZoom = 'month' | 'quarter' | 'year';
-/** A stakeholder category (#397): its own grouping, separate from objectives. color: a PAL hex. */
-export interface RmLane { id: string; name: string; color: string }
+/** What a roadmap entry is: a phase bar; a release, milestone, external dependency or decision (★) marker; or, drawn
+ * on the roadmap only (#554), a free symbol, a text note or a line. */
+export type RmKind = 'bar' | 'rel' | 'ms' | 'ext' | 'dec' | 'sym' | 'text' | 'line';
+export type RmZoom = 'day' | 'week' | 'month' | 'quarter' | 'year';
+/** A bar's outline (#554). */
+export type RmBarShape = 'arrow' | 'rect' | 'round';
+/** A marker's or symbol's shape (#554). */
+export type RmSymShape = 'diamond' | 'circle' | 'square' | 'tri' | 'tri-down' | 'star' | 'arrow-up' | 'arrow-down';
+/** How a bar or symbol is filled (#554): its colour, diagonal stripes, only its outline, or fading out to the right. */
+export type RmFill = 'solid' | 'hatch' | 'outline' | 'fade';
+/** Where an entry's name goes (#554); absent: in a bar when it fits, else above it; under a marker. */
+export type RmLabelAt = 'in' | 'above' | 'below' | 'right' | 'none';
+export type RmDash = 'solid' | 'dashed' | 'dotted';
+/** A line's arrowheads (#554): none, at its end, or at both ends. */
+export type RmEnds = 'none' | 'end' | 'both';
+/** A stakeholder category (#397): its own grouping, separate from objectives. color: a PAL hex; fill: its band's
+ * background (#554), a hex; absent: the plain stripes. */
+export interface RmLane { id: string; name: string; color: string; fill?: string }
 /**
- * One roadmap bar or marker. links: the plan ids it follows (a bar: objectives and features; a marker: one milestone,
- * external, release or decision); absent: roadmap-only, stored here and nowhere else. label: the name, or for a linked
- * entry an override ('' follows the plan). start/end: its own dates (a marker uses start); a linked entry keeps the
- * last ones it had, drawn if its item goes. rag: set by hand (a linked one's override). was: the linked name when it
- * was linked, shown once the item is deleted. team, ref, xs: a roadmap-only external's; dec, from: a decision's state
- * (roadmap-only) and who it's needed from.
+ * One roadmap entry. links: the plan ids it follows (a bar: objectives and features; a marker: one milestone,
+ * external, release or decision); absent: roadmap-only, stored here and nowhere else (symbols, text and lines always
+ * are). label: the name (a text note's text), or for a linked entry an override ('' follows the plan). start/end: its
+ * own dates (a bar's or line's span; a marker, symbol or note uses start); a linked entry keeps the last ones it had,
+ * drawn if its item goes. rag: set by hand (a linked one's override). was: the linked name when it was linked, shown
+ * once the item is deleted. team, ref, xs: a roadmap-only external's; dec, from: a decision's state (roadmap-only) and
+ * who it's needed from.
+ * How it looks (#554), every field optional: y, its top in CSS pixels from its lane's top, placed by hand (absent:
+ * stacked automatically; a line's start, y2 its end); h, its size in pixels (a bar's height, a symbol's, a note's
+ * text, a line's width); color (a bar's always set), ink (its name's colour), shape, fill, lp (where its name goes),
+ * dates (its dates under its name), z (its layer: higher draws on top), dash and ends (a line's).
  */
 export interface RmEntry {
   id: string; lane: string; kind: RmKind; label: string; start: string; end: string;
   links?: string[]; color?: string; rag?: Rag; was?: string;
   team?: string; ref?: string; xs?: string; dec?: 'open' | 'decided'; from?: string;
+  y?: number; y2?: number; h?: number; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill; lp?: RmLabelAt;
+  dates?: true; z?: number; dash?: RmDash; ends?: RmEnds;
 }
-/** The plan's roadmap: lanes in order and entries; rag: the header's overall status set by hand (absent: the worst of
- * the entries shown). How it's viewed is RmView. */
-export interface Roadmap { lanes: RmLane[]; entries: RmEntry[]; rag?: Rag }
+/** An arrow from one roadmap entry to another (#554), following both when they move. route: a right angle (elbow,
+ * the default), straight, or down from the start of `from` and across to `to` (a tree). */
+export interface RmArrow { id: string; from: string; to: string; color?: string; dash?: RmDash; route?: 'elbow' | 'straight' | 'down' }
+/** The plan's roadmap: lanes in order, entries and the arrows between them; rag: the header's overall status set by
+ * hand (absent: the worst of the entries shown). How it's viewed is RmView. */
+export interface Roadmap { lanes: RmLane[]; entries: RmEntry[]; arrows?: RmArrow[]; rag?: Rag }
 /** The roadmap's view (#397): the time scale, the visible range (null: fit the entries, at most ten years) and the
  * folded lanes' ids. Browsing it never makes a new revision. */
 export interface RmView { zoom: RmZoom; range: { from: string; to: string } | null; folded?: string[] }
