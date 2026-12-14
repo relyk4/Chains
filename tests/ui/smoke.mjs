@@ -138,6 +138,29 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#fltsum [data-fp=all]').click(); await settle();
     ok($$('#grid .b').length === bars, 'Clear shows every task again');
     $('#tal').click(); await settle()}
+  // the Sprint filter (#552): two sprints' tasks, ghosts of linked work it hides, via lines through it, then cleared
+  {const items = (await mplan()).data.items.filter(i => i.type === 'task'), inSp = items.filter(i => ['Sprint 9', 'Sprint 10'].includes(i.sprint)).length;
+    const ghost = (t, of) => $$('#grid [data-ghost]').find(g => g.textContent === t && g.getAttribute('aria-label').includes(of)), cnt = () => $$('#grid [data-ghost]').length + $$('#grid .vtg').length;
+    pclick($('#tal')); await settle(); $('#flt-btn').click(); await settle();
+    const sps = $$('#flt [data-fsp]').map(e => e.dataset.fsp);
+    ok(sps.includes('Sprint 9') && sps.includes('Sprint 10') && sps.at(-1) === '' && $('#flt [data-fsp=""]').closest('label').textContent === `No sprint${items.filter(i => !i.sprint).length}`, 'the filter lists the plan\'s sprints, then No sprint, each with its task count');
+    $('#flt [data-fsp="Sprint 9"]').click(); await settle(); $('#flt [data-fsp="Sprint 10"]').click(); await settle();
+    ok($('#fltsum').textContent.startsWith(`Showing ${inSp} of 22 tasks: in Sprint 9, Sprint 10`) && $('#flt-btn .cnt')?.textContent === '1' && $$('#grid .b').length === inSp, 'picking two sprints shows only their tasks and counts as one filter');
+    ok(JSON.parse(w.localStorage.getItem('planner.flt.' + w.localStorage.getItem('planner.last'))).sprints.join() === 'Sprint 9,Sprint 10', 'the sprints picked are remembered with the filter');
+    pclick($('#tal')); await settle();
+    const g = ghost('1.2.3 · no sprint', 'It waits on 1.2.2 ');
+    ok(g && /^1\.2\.3 .+: no sprint, hidden by the filter\. It waits on 1\.2\.2 /.test(g.getAttribute('aria-label')), 'a link to a task the filter hides ends in a ghost naming it and its sprint');
+    ok($$('#grid .vtg').some(t => /^2\.1\.3 → M\d+ through work the filter hides: 2\.1\.4 /.test(t.getAttribute('aria-label'))) && $$('#grid path.e.via').length === $$('#grid .vtg').length, 'shown items linked through hidden tasks get a via line, its tag listing what is between');
+    g.click(); await settle();
+    ok(barOf('1.2.3') && $('#grid .b.on') === barOf('1.2.3'), 'clicking a ghost opens its task, which shows while open');
+    key('Escape'); await settle(); key('Escape'); await settle();
+    ok(!barOf('1.2.3') && ghost('1.2.3 · no sprint', 'It waits on 1.2.2 '), 'closed again, it is a ghost again');
+    $('#flt-btn').click(); await settle(); $('#flt [data-fsq=clear]').click(); await settle();
+    ok($$('#grid .b').length === bars && !cnt() && $('#fltsum').hidden, 'Clear in the Sprint section shows every task again, with no ghosts or via lines');
+    $('#flt [data-fsp=""]').click(); await settle();
+    ok($$('#grid .b').length === items.filter(i => !i.sprint).length && $('#fltsum').textContent.includes('in no sprint'), 'No sprint shows the tasks without one');
+    $('#fltsum [data-fp=all]').click(); await settle(); $('#tal').click(); await settle();
+    ok($$('#grid .b').length === bars && !cnt(), 'Clear restores the map')}
   {const chip = k => $(`#tal .chip.alert[data-focus=${k}]`);
     chip('blocked').click(); await settle();
     ok($$('#grid .b.dim').length > 0 && $$('#grid .b:not(.dim)').length > 0, 'clicking a summary chip highlights its tasks on the map');

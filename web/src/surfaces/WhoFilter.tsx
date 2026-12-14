@@ -1,11 +1,13 @@
 // The filter's people part (#333): My work, owners and teams. In the toolbar's Filter menu and in the Grid's Default
-// view, which share the status filter (decision 101).
+// view, which share the status filter (decision 101). And its Sprint part (#552), in the toolbar's menu only.
+import { sprintNames } from '../model/board';
 import { ownKey, planOwners } from '../model/compute';
 import { labKey, planLabels } from '../model/labels';
 import { stOf } from '../model/statuses';
 import { QueryFilter } from './QueryFilter';
 import type { Computed, Flt, Plan } from '../model/types';
 import { useStore } from '../state/hooks';
+import { calNames } from '../state/planCal';
 import { setFlt } from '../state/store';
 import { people } from '../state/team';
 import { CheckRow } from '../ui/controls';
@@ -13,7 +15,7 @@ import { Select } from '../ui/fields';
 
 const tog = (a: readonly number[] | undefined, x: number, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
 /** The filter without the parts that are off, so a saved filter stays small. */
-const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {}, ...f.q?.trim() ? { q: f.q } : {} });
+const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {}, ...f.q?.trim() ? { q: f.q } : {}, ...f.sprints?.length ? { sprints: f.sprints } : {} });
 /** The plan's status ids still in it (#389): a status removed since drops out of the filter. */
 const liveSts = (S: Plan, ids: readonly string[] | undefined) => (ids ?? []).filter(id => S.statuses?.some(s => s.id === id));
 
@@ -54,5 +56,29 @@ export function WhoFilter({ C, flt }: { C: Computed; flt: Flt }) {
     {labs.length ? <><p className="fh">Label</p>
       {[...labs, { l: '', n: noLab }].map(x => <CheckRow key={x.l || '-'} cls="fo" data-flb={x.l} checked={lp.has(labKey(x.l))} onChange={on => put({ ...flt, labels: on ? [...unLab(x.l), x.l] : unLab(x.l) })}
         inner={<><span className="fl1">{x.l || 'No label'}</span><span className="fc">{x.n}</span></>} />)}</> : null}
+  </>;
+}
+
+/** The Sprint part (#552), only while the plan has sprints: the plan team's Calendar sprints in date order, then names
+ * only tasks carry, then No sprint; saved ones gone from the plan stay, at 0, as labels do. The Grid has its own
+ * Sprint filter, so it isn't in the Grid's Default view. */
+export function SprintFilter({ C, flt }: { C: Computed; flt: Flt }) {
+  const cal = calNames.use(), on = flt.sprints ?? [], names = sprintNames(C, cal?.sprints ?? null);
+  for (const s of on) if (s && !names.includes(s)) names.push(s);
+  if (!names.length) return null;
+  const n = new Map<string, number>(); C.order.forEach(t => { const s = t.sprint || ''; n.set(s, (n.get(s) || 0) + 1) });
+  const set = (sprints: string[]) => put({ ...flt, sprints });
+  // Quick picks from the Calendar: the sprint running today, and the one after it.
+  const now = cal?.now, next = now ? cal.upcoming[cal.upcoming.indexOf(now) + 1] : undefined;
+  return <>
+    <p className="fh">Sprint</p>
+    {[...names, ''].map(s => <CheckRow key={s || '-'} cls="fo" data-fsp={s} checked={on.includes(s)} onChange={v => set(v ? [...on.filter(x => x !== s), s] : on.filter(x => x !== s))}
+      inner={<><span className="fl1">{s ? cal?.titles[s] ?? s : 'No sprint'}</span><span className="fc">{n.get(s) || 0}</span></>} />)}
+    <div className="fq" role="group" aria-label="Sprint quick picks">
+      {now ? <><button className="btn sm" data-fsq="now" onClick={() => set([now])}>Current sprint</button>
+        <button className="btn sm" data-fsq="next" onClick={() => set(next ? [now, next] : [now])}>Current + next</button></> : null}
+      <button className="btn sm" data-fsq="clear" disabled={!on.length} onClick={() => set([])}>Clear</button>
+    </div>
+    <p className="fn">A task counts in a sprint by its own Sprint, not its feature&apos;s. On the map, links to hidden work end in a ghost of it, and work linked through hidden tasks gets a dashed via line.</p>
   </>;
 }

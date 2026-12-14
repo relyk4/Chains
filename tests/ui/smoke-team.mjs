@@ -987,6 +987,18 @@ try {
     ok(names.length > 1 && opts.join() === ['', ...names].join(), 'a team plan\'s Sprint field lists the team\'s Calendar sprints in order, after None');
     await G.pick(G.$('#f-sprint'), names[1]); await saved();
     ok((await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sprint === names[1], 'picking a sprint saves its name on the task');
+    // The Filter's Sprint part (#552): the team's sprints in date order, then No sprint; the quick picks use the Calendar.
+    {const sp = (await api(MO, 'GET', 'sprints?team=' + team)).sprints, d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const i = names.indexOf(sp.find(s => s.start <= day && day <= s.end)?.name), picked = () => JSON.parse(G.w.localStorage.getItem('planner.flt.' + pl.id) || '{}').sprints?.join();
+      G.$('#flt-btn').click(); await settle();
+      ok(G.$$('#flt [data-fsp]').map(e => e.dataset.fsp).join() === [...names, ''].join(), 'the Filter lists the team\'s Calendar sprints in date order, then No sprint');
+      ok(i >= 0 && G.$('#flt [data-fsq=now]'), 'a sprint runs today, so the Sprint quick picks show');
+      G.$('#flt [data-fsq=now]').click(); await settle();
+      ok(picked() === names[i], 'Current sprint picks the sprint running today');
+      G.$('#flt [data-fsq=next]').click(); await settle();
+      ok(picked() === names.slice(i, i + 2).join(), 'Current + next adds the one after it');
+      G.$('#flt [data-fsq=clear]').click(); await settle();
+      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again')}
     G.close()}
 
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows

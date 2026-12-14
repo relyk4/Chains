@@ -129,6 +129,9 @@ const STATES: State[] = [
   { name: 'map-zoom-50', run: async p => { for (let i = 0; i < 5; i++) await press('#zm-out')(p) } },
   { name: 'map-zoom-150', run: async p => { for (let i = 0; i < 3; i++) await press('#zm-in')(p) } },
   menu2('map-lines-off', '#lines'), menu2('map-tags', '#tags'),
+  // #552: the Sprint filter on Sprints 9 and 10: ghosts of the linked work it hides and via lines through it (the map
+  // as it is on a page without one).
+  { name: 'map-sprints', run: async p => { await press('#flt-btn')(p); await p.waitForSelector('#flt'); for (const s of ['Sprint 9', 'Sprint 10']) await p.evaluate(x => document.querySelector<HTMLElement>(`#flt [data-fsp="${x}"]`)?.click(), s); await p.waitForTimeout(150); await p.keyboard.press('Escape'); await p.waitForTimeout(150) } },
   { name: 'grid', run: view('grid') },
   { name: 'grid-edit', run: async p => { await view('grid')(p); await p.dblclick('#gridv tbody tr.task td[data-k=name]'); await p.waitForSelector('#gridv td.editing input'); await p.waitForTimeout(100) } },
   // #506: a task's step field, pinned, in its panel; and the Grid's Step column with two pinned steps marked.

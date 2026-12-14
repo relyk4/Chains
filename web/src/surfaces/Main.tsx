@@ -20,7 +20,7 @@ import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
 import { FST, fltN, held, initials, lateHeld } from '../model/compute';
-import { WhoFilter } from './WhoFilter';
+import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
 import { people, type Team } from '../state/team';
@@ -216,7 +216,7 @@ function Filter({ C }: { C: Computed }) {
   // The Grid has its own Filter menu (decision 101), so this one is left out there rather than shown off beside it
   // (decision 173's one exception, #535); on Releases and Metrics it stays, off, saying why.
   const own = view === 'grid', rv = view === 'rel' || view === 'metrics';
-  const tip = rv ? `Filter doesn't apply to ${VNAME[view]}` : 'Show or hide tasks by status or owner';
+  const tip = rv ? `Filter doesn't apply to ${VNAME[view]}` : 'Show or hide tasks by status, owner or sprint';
   return <Pop id="flt" className="menu fl" label="Filter"
     trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={own} disabled={rv || own}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
@@ -225,6 +225,7 @@ function Filter({ C }: { C: Computed }) {
     <WhoFilter C={C} flt={flt} />
     <div className="fq" role="group" aria-label="Quick picks"><button className="btn sm" data-fp="done" onClick={() => pick('done')}>Hide done</button><button className="btn sm" data-fp="stuck" onClick={() => pick('stuck')}>Blocked and waiting</button><button className="btn sm" data-fp="all" disabled={!on} onClick={() => pick('all')}>Show all</button></div>
     <p className="fn">Hiding done work also hides reached milestones and delivered external items. The item you have open always shows.</p>
+    <SprintFilter C={C} flt={flt} />
     <p className="fh">On the map</p>
     <CheckRow cls="fo" data-fc="" checked={flt.compact} onChange={on => setFlt({ ...flt, compact: on })} inner={<span className="fl1">Close up empty steps</span>} />
   </Pop>;
@@ -326,6 +327,7 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   if (tn.length) p.push('in ' + tn.join(', '));
   if (flt.q?.trim()) p.push(`matching ${flt.q.trim()}`);
   if (flt.labels?.length) p.push('labelled ' + flt.labels.map(l => l || 'nothing').join(', '));
+  if (flt.sprints?.length) p.push('in ' + flt.sprints.map(s => s || 'no sprint').join(', '));
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
