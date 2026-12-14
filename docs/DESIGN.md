@@ -583,7 +583,7 @@ Settings rows and sections (`SetRow`'s `help`), a table's column key. A short
 hint on a control is a `Tip`; text everyone must see stays on the page.
 
 ```tsx
-<Info id="plan-key" label="What the capacity numbers mean"><p className="infot">Planned SP → available…</p></Info>
+<Info id="plan-key" label="What the capacity numbers mean"><p className="infot">Planned: SP the PM plans…</p></Info>
 ```
 
 ### Tooltip `.tip`

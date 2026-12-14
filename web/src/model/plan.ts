@@ -73,5 +73,13 @@ export function piTotal(tables: readonly Table[]): { planned: number; available:
   return tables.reduce((a, t) => ({ planned: a.planned + t.totals.planned_sp, available: a.available + t.totals.available_sp, flagged: a.flagged + t.totals.flagged }), { planned: 0, available: 0, flagged: 0 });
 }
 
+/** A tally's SP left (#553): "7 free", or "2 over" when more is planned than available; pct: planned as a share of
+ * available for the load bar, null when something is planned with nothing available; fill: the bar, 0 to 100. */
+export function load(planned: number, available: number): { over: boolean; text: string; pct: number | null; fill: number; tip: string } {
+  const free = available - planned, over = free < 0;
+  const pct = available > 0 ? Math.round(planned / available * 100) : planned > 0 ? null : 0;
+  return { over, text: over ? `${-free} over` : `${free} free`, pct, fill: over ? 100 : pct ?? 0, tip: `${planned} of ${available} SP planned${pct === null ? '' : ` (${pct}%)`}` };
+}
+
 /** A difference as shown: "−5", "+3", "±0". */
 export const diff = (n: number) => (n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '±0');

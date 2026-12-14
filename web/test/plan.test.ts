@@ -1,7 +1,7 @@
 // PI planning on the Team tab (#227): which PI or sprint is planned, the day columns under the sprint bands, and the
 // tallies, from the server's capacity tables.
 import { describe, expect, test } from 'bun:test';
-import { bands, defaultPi, diff, piTotal, planDays, planOf, tally } from '../src/model/plan';
+import { bands, defaultPi, diff, load, piTotal, planDays, planOf, tally } from '../src/model/plan';
 
 const sprint = (id: number, start: string, end: string, pi_id: number | null) => ({ id, name: `Sprint ${id}`, start, end, pi_id });
 const S = [sprint(1, '2027-01-04', '2027-01-15', 1), sprint(2, '2027-01-18', '2027-01-29', 1), sprint(3, '2027-02-01', '2027-02-12', null)];
@@ -50,5 +50,13 @@ describe('tallies', () => {
     expect(tally(T, 9)).toEqual({ planned: 0, available: 0 });
     expect(piTotal(T)).toEqual({ planned: 26, available: 23, flagged: 1 });
     expect([diff(-3), diff(2), diff(0)]).toEqual(['−3', '+2', '±0']);
+  });
+  test('a tally\'s free SP and load: under, at and over capacity, nothing planned, nothing available', () => {
+    expect(load(5, 6)).toEqual({ over: false, text: '1 free', pct: 83, fill: 83, tip: '5 of 6 SP planned (83%)' });
+    expect(load(6, 6)).toMatchObject({ text: '0 free', over: false, pct: 100, fill: 100 });
+    expect(load(8, 5)).toMatchObject({ over: true, text: '3 over', pct: 160, fill: 100, tip: '8 of 5 SP planned (160%)' });
+    expect(load(0, 7)).toMatchObject({ text: '7 free', pct: 0, fill: 0, tip: '0 of 7 SP planned (0%)' });
+    expect(load(2.5, 0)).toMatchObject({ over: true, text: '2.5 over', pct: null, fill: 100, tip: '2.5 of 0 SP planned' });
+    expect(load(0, 0)).toMatchObject({ over: false, text: '0 free', pct: 0, fill: 0 });
   });
 });

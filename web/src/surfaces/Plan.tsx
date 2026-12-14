@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DOW, pl } from '../model/core';
-import { bands, diff, piTotal, planDays, tally, type Plan } from '../model/plan';
+import { bands, diff, load, piTotal, planDays, tally, type Plan } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { showView, type CalData } from '../state/ooo';
@@ -123,9 +123,10 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
         <tbody className="plan-cap" id="plan-cap">
           <tr className="plan-caph">
             <th scope="col" className="ooo-who plan-capk">Capacity (SP)<Info className="cal-ib" id="plan-key" label="What the capacity numbers mean">
-              <p className="cal-info-t">{`Planned SP → available after PTO and Holiday days (1 day = 1 SP; part-day OOO doesn't count). Orange: flagged.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></Info></th>
-            {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? 'planned → available' : ''}</td>)}
-            <th scope="col" className="ooo-off">{`${plan.zoom === 'pi' ? 'PI' : 'Sprint'} tally`}</th>
+              <p className="cal-info-t">{`Planned: SP the PM plans for the person (auto = their available days). Available: working days in the sprint minus PTO and Holiday days (1 day = 1 SP). Free: available − planned; orange when planned is more than available.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></Info></th>
+            {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? <span className="plan-pa"><span>Planned</span><span>Available</span></span> : null}</td>)}
+            <th scope="col" className="ooo-off plan-tallh"><span className="plan-th">{`${plan.zoom === 'pi' ? 'PI' : 'Sprint'} tally`}</span>
+              <span className="plan-tg"><Key n="Planned" short="Plan" tip="Planned SP" /><Key n="Available" short="Avail" tip="Available SP after time off" /><Key n="Free" tip="Available − planned" /></span></th>
           </tr>
           {cap ? who.map(p => {
             const t = tally(tables, p.id);
@@ -141,13 +142,14 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             {bs.map(b => {
               const t = b.sprint && tableOf(b.sprint);
               if (!b.sprint || !t) return <td key={b.first} colSpan={b.cols}></td>;
-              const p = t.totals.planned_sp, a = t.totals.available_sp, gap = a - p;
+              const p = t.totals.planned_sp, a = t.totals.available_sp, l = load(p, a);
               if (isIp(plan, b.sprint) && p === 0) return <td key={b.sprint.id} colSpan={b.cols} className="plan-tc"><span className="muted">IP</span></td>;
               const vel = avg === null ? '' : `recent velocity ~${avg} SP` + (round1(a - avg) ? ` · ${Math.abs(round1(a - avg))} ${a > avg ? 'above' : 'below'} it` : '');
-              return <td key={b.sprint.id} colSpan={b.cols} className="plan-tc" data-sprint={b.sprint.id}>
-                <span className="plan-tn"><b>{`${p} → ${a}`}</b>{gap ? <span className={'plan-d' + (gap < 0 ? ' bad' : '')}>{diff(gap)}</span> : null}</span>
+              return <Tip key={b.sprint.id} tip={l.tip}><td colSpan={b.cols} className="plan-tc" data-sprint={b.sprint.id} aria-label={`Team, ${b.sprint.name}: planned ${p}, available ${a}, ${l.text}${vel ? ', ' + vel : ''}`}>
+                <span className="plan-pa"><b data-n="planned">{p}</b><b data-n="available">{a}</b></span>
+                <span className={'plan-fr' + (l.over ? ' bad' : '')} data-n="free">{l.text}</span>
                 {vel ? <span className="plan-v">{vel}</span> : null}
-              </td>;
+              </td></Tip>;
             })}
             <Tally planned={tot.planned} available={tot.available} label={`Team, ${plan.pi?.name ?? plan.sprints[0]!.name} total`} id="plan-total" />
           </tr> : null}
@@ -158,28 +160,40 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   </>;
 }
 
-/** A tally: planned → available, the difference and a small bar. */
-function Tally({ planned, available, label, id }: { planned: number; available: number; label: string; id?: string }) {
-  const pct = planned > 0 ? Math.round(Math.min(1, available / planned) * 100) : 0, gap = available - planned;
-  return <td className="ooo-off plan-tally" id={id} aria-label={`${label}: planned ${planned}, available ${available}`}>
-    <span className="plan-tn"><b>{`${planned} → ${available}`}</b><span className={'plan-d' + (gap < 0 ? ' bad' : '')}>{diff(gap)}</span></span>
-    <span className="plan-bar" aria-hidden="true"><i style={{ width: `${pct}%` }}></i></span>
-  </td>;
+/** A tally column's label (#553): shortened under 900px, the full word kept for screen readers and the tooltip. */
+function Key({ n, short, tip }: { n: string; short?: string; tip: string }) {
+  return <Tip tip={tip}><span className="plan-k">{short ? <><span className="plan-kl">{n}</span><span className="plan-ks" aria-hidden="true">{short}</span></> : n}</span></Tip>;
 }
 
-/** One person's SP in one sprint: planned → available, orange with a flag when time off lowers it (#106). PMs and
- * admins click it to edit planned SP, with the Capacity tab's checks, and Accept or Keep a flag. */
+/** A tally (#553): planned, available and free SP in their own columns, and a load bar: planned ÷ available, late
+ * past 100%. */
+function Tally({ planned, available, label, id }: { planned: number; available: number; label: string; id?: string }) {
+  const l = load(planned, available);
+  return <Tip tip={l.tip}><td className="ooo-off plan-tally" id={id} aria-label={`${label}: planned ${planned}, available ${available}, ${l.text}`}>
+    <span className="plan-tg"><b data-n="planned">{planned}</b><b data-n="available">{available}</b><span className={'plan-fr' + (l.over ? ' bad' : '')} data-n="free">{l.text}</span></span>
+    <span className="plan-bar" aria-hidden="true"><i className={l.over ? 'over' : undefined} style={{ width: `${l.fill}%` }}></i></span>
+  </td></Tip>;
+}
+
+/** One person's SP in one sprint (#553): Planned and Available side by side, Planned late with a Short flag when time
+ * off lowers Available under it (#106). PMs and admins click it to edit planned SP, with the Capacity tab's checks,
+ * and Accept or Keep a flag. */
 function CapCell({ s, r, who, ip, edit, cols }: { s: Sprint; r: CapRow | undefined; who: string; ip: boolean; edit: boolean; cols: number }) {
   const [open, setOpen] = useState(false), btn = useRef<HTMLButtonElement>(null), back = useRef(false);
   // After Enter or Escape, focus goes back to the cell, not the top of the page.
   useEffect(() => { if (!open && back.current) { back.current = false; btn.current?.focus() } }, [open]);
   if (!r) return <td colSpan={cols} className="plan-c"><span className="muted">–</span></td>;
-  const off = r.ooo_days - r.worked_days, offTxt = `${pl(off, 'day')} off`;
-  const label = r.planned_sp === null ? `${who}, ${s.name}: ${ip ? 'IP, ' : ''}not planned`
-    : `${who}, ${s.name}: planned ${r.planned_sp}${r.planned_auto ? ' (auto)' : ''}, available ${r.available_sp}${off ? ', ' + offTxt : ''}${r.flag === 'ack' ? ', kept' : ''}`;
+  const off = r.ooo_days - r.worked_days, offTxt = `${pl(off, 'day')} off`, idle = ip && r.planned_sp === null;
+  const l = r.planned_sp !== null && r.available_sp !== null ? load(r.planned_sp, r.available_sp) : null;
+  const label = `${who}, ${s.name}: ` + (idle ? 'IP, not planned' : [r.planned_sp === null ? 'not planned' : `planned ${r.planned_sp}${r.planned_auto ? ' (auto)' : ''}`,
+    r.available_sp !== null && `available ${r.available_sp}`, l?.text, off && offTxt, r.flag === 'ack' && 'kept'].filter(Boolean).join(', '));
   const cls = 'plan-c' + (r.flag === 'open' ? ' flag' : r.flag === 'ack' ? ' kept' : '');
-  const body = r.planned_sp === null ? <span className="muted">{ip ? 'IP · not planned' : 'Not planned'}</span>
-    : <><b>{`${r.planned_sp} → ${r.available_sp}`}</b>{r.flag ? <span className="plan-fl"><Ico n="flag" />{r.flag === 'ack' ? 'kept' : offTxt}</span> : null}</>;
+  const body = idle ? <span className="muted">IP</span> : <span className="plan-pa">
+    <span className="plan-pv">{r.planned_sp === null ? <span className="muted" data-n="planned">–</span> : <b data-n="planned">{r.planned_sp}</b>}
+      {r.flag ? <span className="plan-fl"><Ico n="flag" />{r.flag === 'ack' ? 'Kept' : 'Short'}</span> : r.planned_auto && r.planned_sp !== null ? <span className="plan-pn">auto</span> : null}</span>
+    <span className="plan-pv">{r.available_sp === null ? <span className="muted" data-n="available">–</span> : <b data-n="available">{r.available_sp}</b>}
+      {off ? <span className="plan-pn">{offTxt}</span> : null}</span>
+  </span>;
   if (open) {
     // Enter in the field saves and closes; Escape puts the stored value back and closes. Enter on Accept or Keep
     // anyway is the button's own.
