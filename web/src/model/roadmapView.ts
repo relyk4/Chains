@@ -266,22 +266,29 @@ function side(p: RmPlaced, right: boolean): [number, number] {
   return [right ? p.x + p.w + 2 : p.x - 2, cy];
 }
 
-/** An arrow from p to q by its route: right angles (around, when q starts before p ends), a straight line, or down from
- * p's start and across to q. */
+/** An arrow from p to q by its route: right angles, a straight line, or down from p's start and across to q.
+ * Right angles draw it as a Gantt draws a dependency, with no detours: down (or up) from where p ends, then across into
+ * q's start; straight across when they share a row; straight down into q's top (or up into its bottom) when q starts
+ * before p ends; and across into q's end when q lies wholly before. */
 function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']>): { d: string; head: string } {
+  const [lx, ly] = side(q, false), [rx] = side(q, true);
   if (route === 'down') {
-    const sx = r1(isMark(p.e.kind) ? p.x : p.x + Math.min(10, p.w / 2)), [lx, ly] = side(q, false), [rx] = side(q, true), fwd = lx >= sx + 6, x2 = fwd ? lx : rx;
+    const sx = r1(isMark(p.e.kind) ? p.x : p.x + Math.min(10, p.w / 2)), fwd = lx >= sx + 6, x2 = fwd ? lx : rx;
     return { d: `M${sx},${r1(p.y + p.h)} V${r1(ly)} H${r1(x2 - (fwd ? 6 : -6))}`, head: arrowHead(x2, ly, fwd ? 0 : Math.PI) };
   }
-  const [x1, y1] = side(p, true), [x2, y2] = side(q, false);
+  const [x1, y1] = side(p, true);
   if (route === 'straight') {
-    const ang = Math.atan2(y2 - y1, x2 - x1);
-    return { d: `M${r1(x1)},${r1(y1)} L${r1(x2 - 6 * Math.cos(ang))},${r1(y2 - 6 * Math.sin(ang))}`, head: arrowHead(x2, y2, ang) };
+    const ang = Math.atan2(ly - y1, lx - x1);
+    return { d: `M${r1(x1)},${r1(y1)} L${r1(lx - 6 * Math.cos(ang))},${r1(ly - 6 * Math.sin(ang))}`, head: arrowHead(lx, ly, ang) };
   }
-  if (x2 - x1 >= 16) { const xm = x1 + Math.min(16, (x2 - x1) / 2); return { d: `M${r1(x1)},${r1(y1)} H${r1(xm)} V${r1(y2)} H${r1(x2 - 6)}`, head: arrowHead(x2, y2, 0) } }
-  // q starts before p ends: out to the right, across the gap between them, and in from the left.
-  const ym = q.y > p.y + p.h ? (p.y + p.h + q.y) / 2 : q.y + q.h < p.y ? (q.y + q.h + p.y) / 2 : Math.max(p.y + p.h, q.y + q.h) + 8;
-  return { d: `M${r1(x1)},${r1(y1)} h10 V${r1(ym)} H${r1(x2 - 14)} V${r1(y2)} H${r1(x2 - 6)}`, head: arrowHead(x2, y2, 0) };
+  if (Math.abs(ly - y1) < 2 && lx >= x1 + 8) return { d: `M${r1(x1)},${r1(y1)} H${r1(lx - 6)}`, head: arrowHead(lx, ly, 0) };
+  // Down from p's end: a bar's bottom edge just before its point, a marker's centre; from its bottom, or its top when q
+  // is above.
+  const below = ly >= y1, x0 = r1(isMark(p.e.kind) ? p.x : p.x + Math.max(2, p.w - barTip(p.e.shape, p.h, p.w) - 4)), y0 = r1(below ? p.y + p.h : p.y);
+  if (lx >= x0 + 8) return { d: `M${x0},${y0} V${r1(ly)} H${r1(lx - 6)}`, head: arrowHead(lx, ly, 0) };
+  if (rx <= x0 - 8) return { d: `M${x0},${y0} V${r1(ly)} H${r1(rx + 6)}`, head: arrowHead(rx, ly, Math.PI) };
+  const ty = below ? q.y - 2 : q.y + q.h + 2;
+  return { d: `M${x0},${y0} V${r1(ty + (below ? -6 : 6))}`, head: arrowHead(x0, ty, below ? Math.PI / 2 : -Math.PI / 2) };
 }
 
 /** The arrows whose ends are both drawn (not folded, out of range or lines). */

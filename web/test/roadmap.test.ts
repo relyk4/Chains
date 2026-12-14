@@ -219,12 +219,21 @@ describe('rmLayout packs entries clear of each other', () => {
     expect([P.ln!.x, P.ln!.y, P.ln!.x2, P.ln!.y2, P.ln!.h]).toEqual([105, top + 5, 305, top + 60, 3]);
     expect([P.t!.x, P.t!.w]).toEqual([400, 80]);
   });
-  test('an arrow goes from the end of one entry to the start of the next, its head at the target', () => {
+  test('an arrow goes straight across to the next entry in its row, its head at the target', () => {
     const L = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60)], { arrows: [{ id: 'r', from: 'a', to: 'b' }, { id: 'x', from: 'a', to: 'gone' }] });
     expect(L.arrows.map(a => a.a.id)).toEqual(['r']);
     const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), cy = P.a!.y + RMS.BAR / 2;
-    expect(L.arrows[0]!.d).toBe(`M202,${cy} H218 V${cy} H392`);
+    expect(L.arrows[0]!.d).toBe(`M202,${cy} H392`);
     expect(L.arrows[0]!.head.split(' ')[0]).toBe(`398,${cy}`);
+  });
+  test('to a lower row, an arrow drops from where the bar ends and goes across into the next, or down into one already started', () => {
+    // a ends at 200px; its arrow point reaches back 10px, so the drop is at 186.
+    const L = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 }), ent('c', 'bar', 'abc', 10, 40, { y: 200 })],
+      { arrows: [{ id: 'ab', from: 'a', to: 'b' }, { id: 'ac', from: 'a', to: 'c' }] });
+    const P = Object.fromEntries(L.lanes[0]!.placed.map(p => [p.e.id, p])), bot = P.a!.y + RMS.BAR, [ab, ac] = L.arrows;
+    expect(ab!.d).toBe(`M186,${bot} V${P.b!.y + RMS.BAR / 2} H392`);
+    expect(ac!.d).toBe(`M186,${bot} V${P.c!.y - 8}`);
+    expect(ac!.head.split(' ')[0]).toBe(`186,${P.c!.y - 2}`);
   });
   test('a lane set taller by hand is that tall, and still grows past it to hold its entries', () => {
     const v = (h: number | undefined, entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', h, folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
