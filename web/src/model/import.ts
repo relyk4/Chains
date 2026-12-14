@@ -8,6 +8,7 @@ import type { CField, Item, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
 import { normLabels } from './labels';
 import { stByName, tidySt } from './statuses';
+import { grpOrderOk, isGrp } from './grpDates';
 
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
@@ -244,10 +245,12 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
   const objOf = (r: string[]) => { const v = val(r, 'objective'); if (v) return obj(v).id; loose.obj = true; return 'id' in place.obj ? place.obj.id : obj(place.obj.name).id };
   // Row ri's picked parent, when it is of type t.
   const picked = (ri: number, t: 'obj' | 'feat') => { const u = under?.get(ri); if (!u) return ''; if ('row' in u) { const x = rowItem[u.row]; return x?.type === t ? x.id : '' } return u.type === t ? u.id : '' };
-  rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); rowItem[ri] = o });
+  // An objective's or feature's own Start and Due (#557); with a Due before the Start the Start is dropped, as sync does.
+  const gd = (r: string[]) => { const startBy = pdate(val(r, 'startBy')), due = pdate(val(r, 'due')); return { startBy: grpOrderOk(startBy, due) ? startBy : '', due } };
+  rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); Object.assign(o, gd(r)); rowItem[ri] = o });
   rows.forEach((r, ri) => {
     if (lvl[ri] !== 'feat') return; const nm = val(r, 'name'), po = rowItem[pr[ri]!];
-    const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
+    const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri), ...gd(r), ...ps(r) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
   });
   const featFor = (r: string[], ri: number): string => {
     const u = picked(ri, 'feat'); if (u) return u;
@@ -323,7 +326,10 @@ export function impApply(P: Plan, b: Built): Matched {
     fix(it); inh(it, e.parent); e.name = it.name;
     // A new owner text no longer means the person picked before (#200).
     if (it.owner && it.owner !== e.owner) delete e.ownerId;
-    for (const f of ['owner', 'notes', 'due', 'startBy', 'startedOn', 'doneOn', 'key', 'rel'] as const) if (it[f]) e[f] = it[f];
+    for (const f of ['owner', 'notes', 'startedOn', 'doneOn', 'key', 'rel'] as const) if (it[f]) e[f] = it[f];
+    for (const f of ['due', 'startBy'] as const) if (it[f]) e[f] = it[f];
+    // An objective's or feature's Due stays on or after its Start: when they cross, Due wins and Start is dropped, as sync does.
+    if (isGrp(e) && !grpOrderOk(e.startBy, e.due)) e.startBy = '';
     for (const [k, v] of Object.entries(it.custom ?? {})) setCustom(e, k, v);
     if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
     if (it.labels) e.labels = it.labels;

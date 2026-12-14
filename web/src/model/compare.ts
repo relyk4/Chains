@@ -5,12 +5,13 @@
 // - items: one ItemDiff per item that was added, removed or changed, in the plan's order now, then the removed ones in
 //   the baseline's order. Items that didn't change aren't listed.
 // - byId: the same diffs by item id.
-// - spans: the baseline's dated span [first, last] (day numbers, as tlDates()) of each item in both plans whose span
+// - spans: the baseline's dated span [first, last] (day numbers, as tlItemDates()) of each item in both plans whose span
 //   changed, for the Gantt's baseline bars.
 // - totals: counts over items (see Totals).
 // Steps are computed, never stored (AGENTS.md), so each plan is run through planCalc(), the plan half of recalc().
 import { dn } from './core';
-import { planCalc, tlDates } from './compute';
+import { planCalc } from './compute';
+import { tlItemDates } from './timeline';
 import type { Computed, Item, ItemType, LinkType, Plan } from './types';
 
 /** The date fields compared, in the order the Grid shows them. */
@@ -64,7 +65,7 @@ const links = (C: Computed, n: Item): LinkRef[] => C.own(n).map(l => ({ id: l.id
 const fc = (a: string | undefined, b: string | undefined): FieldChange | undefined => (a || '') === (b || '') ? undefined : { from: a || '', to: b || '' };
 
 /** The span of an item's dates (a group: its tasks'), or null with none. */
-function span(C: Computed, n: Item): [number, number] | null { const ds = tlDates(C, n); return ds.length ? [Math.min(...ds), Math.max(...ds)] : null }
+function span(C: Computed, n: Item): [number, number] | null { const ds = tlItemDates(C, n); return ds.length ? [Math.min(...ds), Math.max(...ds)] : null }
 
 /** Compares the baseline B with the plan now N. base may be given already computed (bc) to skip its planCalc(). */
 export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Comparison {

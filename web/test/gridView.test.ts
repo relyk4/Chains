@@ -111,3 +111,41 @@ describe('Grid view tree', () => {
     expect(viewRows(S, C, view({ sort: [{ k: 'prio', dir: 'desc' }] }), null, new Set()).mode).toBe('flat');
   });
 });
+
+describe('Grid view: objectives\' and features\' own Start and Due (#557)', () => {
+  // Today is 2026-12-10. f1 is overdue with its task running past it; f2's task ends within a week of its Due (at risk);
+  // f3 and the objective have no dates of their own; f4 has a Start only.
+  const P = norm({
+    title: 'P', cal: { asof: '2026-12-10' },
+    items: [
+      { id: 'o', type: 'obj', name: 'Objective' },
+      { id: 'f1', type: 'feat', name: 'Late', parent: 'o', startBy: '2026-11-01', due: '2026-12-05' },
+      { id: 'f2', type: 'feat', name: 'Risky', parent: 'o', startBy: '2026-12-01', due: '2026-12-12' },
+      { id: 'f3', type: 'feat', name: 'Undated', parent: 'o' },
+      { id: 'f4', type: 'feat', name: 'Start only', parent: 'o', startBy: '2026-12-03' },
+      { id: 't1', type: 'task', name: 'T1', parent: 'f1', due: '2026-12-20' },
+      { id: 't2', type: 'task', name: 'T2', parent: 'f2', due: '2026-12-11' },
+      { id: 't3', type: 'task', name: 'T3', parent: 'f3', due: '2026-12-11' },
+    ],
+  })!;
+  const PC = recalc(P, VC).C, rows = (filt: GVFilt, v: Partial<GridView> = {}) => ids(viewRows(P, PC, view({ group: 'none', filt, ...v }), null, new Set()).rows);
+  test('Start and Due sort on the feature\'s own dates; undated ones go last', () => {
+    expect(rows({ type: ['feat'] }, { sort: [{ k: 'due', dir: 'asc' }] })).toEqual(['f1', 'f2', 'f3', 'f4']);
+    expect(rows({ type: ['feat'] }, { sort: [{ k: 'startBy', dir: 'asc' }] })).toEqual(['f1', 'f2', 'f4', 'f3']);
+    expect(rows({ type: ['feat'] }, { sort: [{ k: 'due', dir: 'desc' }] })).toEqual(['f2', 'f1', 'f3', 'f4']);
+  });
+  test('the Due filter uses a feature\'s own Due and leaves out features with no dates', () => {
+    expect(rows({ due: 'overdue' })).toEqual(['f1']);
+    expect(rows({ due: 'week' })).toEqual(['f2', 't2', 't3']);
+    expect(rows({ due: 'none' })).toEqual(['f4']);
+    expect(rows({ due: 'range', from: '2026-12-01', to: '2026-12-06' })).toEqual(['f1']);
+  });
+  test('late and at-risk flags count features by their own Due', () => {
+    expect(rows({ type: ['feat', 'obj'], flags: ['late'] })).toEqual(['f1']);
+    expect(rows({ type: ['feat', 'obj'], flags: ['risk'] })).toEqual(['f2']);
+    expect(rows({ type: ['feat'] }, { sort: [{ k: 'flags', dir: 'asc' }] })).toEqual(['f1', 'f2', 'f3', 'f4']);
+  });
+  test('objectives and features without dates of their own carry no flags, as before', () => {
+    expect(flat({ flags: ['late', 'risk'] }).filter(x => ['o', 'f', 'g'].includes(x))).toEqual([]);
+  });
+});

@@ -48,23 +48,24 @@ export function readDate(s: string, typing: boolean, min?: string, max?: string)
  * onChange runs while typing whenever the text is a whole date (for soft() edits) and on a pick or clear; onCommit when
  * the field commits (blur or Enter, the native change event), a day is picked or the date cleared. A text that isn't a
  * date when the field commits goes back to the last value. onFocus also runs as the calendar opens, so a picked date
- * has its undo snapshot. `label` names the input alone (give it an id); without one, use aria-label.
+ * has its undo snapshot. `label` names the input alone (give it an id); without one, use aria-label. onRefuse runs when
+ * the committed text is a date outside min and max, so the caller can say why it went back.
  */
-export function DateField({ value, onChange, onCommit, onFocus, min, max, clearable = true, label, ref, id, disabled, ...rest }: {
-  label?: ReactNode; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void; onFocus?: () => void; min?: string; max?: string;
+export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, clearable = true, label, ref, id, disabled, ...rest }: {
+  label?: ReactNode; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void; onFocus?: () => void; onRefuse?: () => void; min?: string; max?: string;
   clearable?: boolean; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
   'aria-describedby'?: string; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; onBlur?: FocusEventHandler<HTMLInputElement>;
 } & Data) {
-  const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, min, max });
+  const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max });
   const [open, setOpen] = useState(false), cls = usePopClass('menu dcal');
-  useLayoutEffect(() => { cb.current = { value, onChange, onCommit, min, max } });
+  useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max } });
   // Show the value when it changed elsewhere (Undo, Use today), but not over a typed text that already means it.
   useEffect(() => { const el = inp.current!; if (readDate(el.value, false) !== value) el.value = value }, [value]);
   useEffect(() => {
     const el = inp.current!;
     el.onchange = () => {
       const c = cb.current, v = readDate(el.value, false, c.min, c.max);
-      if (v === null) { el.value = c.value; return }
+      if (v === null) { if (readDate(el.value, false)) c.onRefuse?.(); el.value = c.value; return }
       el.value = v; if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
     };
     return () => { el.onchange = null };

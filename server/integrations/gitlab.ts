@@ -35,24 +35,46 @@ async function user(cfg: IntCfg, who: string): Promise<unknown> {
 }
 
 const EPIC_Q = `query($path: ID!, $iid: String!) { group(fullPath: $path) { workItems(iid: $iid, types: [EPIC]) { nodes {
-  title state webUrl widgets { ... on WorkItemWidgetStartAndDueDate { dueDate } } } } } }`;
+  title state webUrl widgets { ... on WorkItemWidgetStartAndDueDate { startDate dueDate } } } } } }`;
+
+/** An epic key, group&iid: [group path, iid]. */
+const EPIC_RE = /^([\w.-]+(?:\/[\w.-]+)*)&(\d{1,9})$/;
+function epicKey(key: unknown): [string, string] | null {
+  const m = EPIC_RE.exec(typeof key === "string" ? key : "");
+  return m && !m[1]!.split("/").some(s => s === "." || s === "..") ? [m[1]!, m[2]!] : null;
+}
 
 /** An epic as a work item (GitLab 17.2+, GA in 18.1), in the REST epic's shape: {title, state, web_url, due_date}.
- * Empty when GraphQL has no such epic or answers with errors; the same token, cap and deadline as every read. */
+ * Empty when GraphQL has no such epic or answers with errors; the same token, cap and deadline as every read.
+ * start_date too (#557). */
 async function workItemEpic(cfg: IntCfg, path: string, iid: string): Promise<JsonVal> {
   const r = await http(cfg, "POST", String(cfg.base_url).replace(/\/+$/, "") + "/api/graphql",
     { "PRIVATE-TOKEN": str(or(cfg.token, "")) }, { query: EPIC_Q, variables: { path, iid } });
   const n = iter(or(og(og(og(og(r, "data"), "group"), "workItems"), "nodes"), []))[0];
   if (!isDict(n)) return {};
-  const due = iter(or(get(n, "widgets"), [])).map(w => og(w, "dueDate")).find(d => typeof d === "string");
+  const ws = iter(or(get(n, "widgets"), []));
+  const due = ws.map(w => og(w, "dueDate")).find(d => typeof d === "string");
+  const start = ws.map(w => og(w, "startDate")).find(d => typeof d === "string");
   return { title: or(get(n, "title"), ""), state: str(or(get(n, "state"), "")).toUpperCase() === "CLOSED" ? "closed" : "opened",
-    web_url: or(get(n, "webUrl"), ""), due_date: due ?? null };
+    web_url: or(get(n, "webUrl"), ""), due_date: due ?? null, start_date: start ?? null };
 }
 
 /** The epic's group path from the issue's epic.url (/groups/acme/sub/-/epics/2), else the project's group. */
 function epicGroup(ep: JsonVal, proj: string): string {
   const m = /\/groups\/(.+?)\/-\/epics\//.exec(str(or(get(ep, "url"), "")));
   return m ? m[1]! : proj.replace(/\/[^/]+$/, "");
+}
+
+/** Send changes to an epic (#557): its fixed Start and Due (a blank one goes back to following its issues); nothing else. */
+async function pushEpic(cfg: IntCfg, ch: Dict, [group, iid]: [string, string]): Promise<StepResult[]> {
+  const path = `groups/${quote(group, "")}/epics/${iid}`, out: StepResult[] = [];
+  for (const [k, f] of [["start", "start_date"], ["due", "due_date"]] as const) {
+    if (!Object.hasOwn(ch, k)) continue;
+    const v = day(ch[k]) || null;
+    await step(out, "GitLab", k, () => call(cfg, "PUT", path, { [`${f}_is_fixed`]: !!v, [`${f}_fixed`]: v }));
+  }
+  for (const k of ["status", "assignee", "blocks"]) if (Object.hasOwn(ch, k)) out.push([k, false, `Only an epic's dates are sent to GitLab`]);
+  return out;
 }
 
 export const GitLab: Provider = {
@@ -73,7 +95,17 @@ export const GitLab: Provider = {
     allow_say: "group/project entries, or a group to allow all its projects, separated by commas.",
   },
 
-  key_ok: (cfg, key) => gitKeyOk(cfg, key),
+  // An epic (group&iid, #557) while the admin allows its group.
+  key_ok: (cfg, key) => {
+    const ep = epicKey(key);
+    if (!ep) return gitKeyOk(cfg, key);
+    try {
+      return !!gitAllowed(cfg, ep[0], "GitLab");
+    } catch (e) {
+      if (e instanceof IntError) return false;
+      throw e;
+    }
+  },
   // Labels (#382, #396) and weight as story points (#538) follow GitLab on pull; neither is written back. The sprint
   // follows the issue's iteration only once a team takes its sprints from GitLab (#539), so Free never blanks them.
   owns: () => ["name", "status", "owner", "due", "labels", "sp", ...(iterLinked() ? ["sprint"] : [])],
@@ -136,12 +168,15 @@ export const GitLab: Provider = {
       recs.push(rec({
         key: ek, url: or(get(full, "web_url"), or(get(ep, "url"), "")), title: or(get(full, "title"), or(get(ep, "title"), ek)),
         type: "Epic", status: get(full, "state", ""), status_category: gitCat(get(full, "state"), []), due: day(get(full, "due_date")),
+        start: day(get(full, "start_date")),
       }));
     }
     return { records: recs };
   },
 
   async push(cfg, ch) {
+    const ep = epicKey(ch.key);
+    if (ep) return pushEpic(cfg, ch, ep);
     const ref = refKey(ch.key);
     if (!ref) return [["key", false, `${str(ch.key)} is not a GitLab issue reference`]];
     const path = `projects/${quote(ref[0], "")}/issues/${ref[1]}`;
@@ -157,6 +192,7 @@ export const GitLab: Provider = {
       await step(out, "GitLab", "assignee", async () => call(cfg, "PUT", path, { assignee_ids: who ? [await user(cfg, who)] : [] }));
     }
     if (Object.hasOwn(ch, "due")) await step(out, "GitLab", "due", () => call(cfg, "PUT", path, { due_date: or(ch.due, null) }));
+    if (Object.hasOwn(ch, "start")) out.push(["start", false, "GitLab issues have no start date"]);
     for (const other of iter(or(ch.blocks, []))) {
       const o = refKey(other);
       if (!o) {

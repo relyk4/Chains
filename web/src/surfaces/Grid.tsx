@@ -42,11 +42,12 @@ import { ChangeCell } from './Baseline';
 import { CommentBadge } from './ItemComments';
 import { LabelChips } from './Labels';
 import { parseLabels } from '../model/labels';
+import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, isGrp, setGrpDate } from '../model/grpDates';
 
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
 
-const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'labels', 'notes'], feat: ['name', 'key', 'owner', 'rel', 'pi', 'sprint', 'deps', 'labels', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'step', 'sp', 'est', 'logged', 'left', 'labels', 'notes'], ms: ['name', 'owner', 'status', 'step', 'due', 'pi', 'sprint', 'deps', 'labels', 'notes'], ext: ['name', 'key', 'owner', 'status', 'step', 'due', 'doneOn', 'deps', 'labels', 'notes'] };
+const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'startBy', 'due', 'labels', 'notes'], feat: ['name', 'key', 'owner', 'startBy', 'due', 'rel', 'pi', 'sprint', 'deps', 'labels', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'step', 'sp', 'est', 'logged', 'left', 'labels', 'notes'], ms: ['name', 'owner', 'status', 'step', 'due', 'pi', 'sprint', 'deps', 'labels', 'notes'], ext: ['name', 'key', 'owner', 'status', 'step', 'due', 'doneOn', 'deps', 'labels', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
 let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
@@ -117,6 +118,11 @@ export function StatusCell({ C, it }: { C: Computed; it: Item }) {
 /** The date and link flags of a task, milestone or external item, as chips; any item's RAID flag (#328) first. */
 export function Flags({ C, it }: { C: Computed; it: Item }) {
   const oot = useStore(s => s.plan.oo.get(it.id)), rf = useRaidFlag(it.id);
+  if (isGrp(it)) {
+    // An objective's or feature's own Due (#557) makes it late or at risk.
+    const g = C.gd[it.id], tip = grpFlagT(C, g), fl = grpLate(g) ? <i className="chip late" data-tip={tip}>Late</i> : grpRisk(g) ? <i className="chip late rk" data-tip={tip}>At risk</i> : null;
+    return <>{rf ? <RaidFlag f={rf} /> : null}{rf && fl ? ' ' : null}{fl}</>;
+  }
   if (!['task', 'ms', 'ext'].includes(it.type)) return rf ? <RaidFlag f={rf} /> : null;
   const f = C.df[it.id] || {}, o: [string, string][] = [];
   if (it.type === 'task' && C.eff[it.id] === 'blocked') o.push(['chip late bad', 'Blocked']);
@@ -139,8 +145,8 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'kind': return <>{kindTxt(it)}</>;
     case 'owner': return <>{it.owner}</>;
     case 'status': return <StatusCell C={C} it={it} />;
-    case 'startBy': case 'startedOn': return it.type === 'task' ? dv(fld(it)[k]) : null;
-    case 'due': return ['task', 'ms', 'ext'].includes(it.type) ? dv(it.due) : null;
+    case 'startBy': case 'due': return isGrp(it) ? <GrpDate C={C} it={it} k={k} /> : it.type === 'task' || k === 'due' && (it.type === 'ms' || it.type === 'ext') ? dv(it[k]) : null;
+    case 'startedOn': return it.type === 'task' ? dv(it.startedOn) : null;
     case 'doneOn': return it.type === 'task' || it.type === 'ext' ? dv(it.doneOn) : null;
     case 'rel': {
       if (it.type === 'feat') return <>{rn(it.rel) || ''}</>;
@@ -177,6 +183,15 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   return null;
 }
 
+/** An objective's or feature's Start or Due (#557): its own, late-flagged when it's late; unset, the date its tasks roll up
+ * to, muted. The tip says both. */
+function GrpDate({ C, it, k }: { C: Computed; it: Item; k: 'startBy' | 'due' }) {
+  const g = C.gd[it.id]; if (!g) return null;
+  // Blank until it has its own date, so a plan without them reads as before; the tasks' span is in the tip.
+  const own = k === 'startBy' ? g.sb : g.due, tip = grpSay(g);
+  if (own === null) return null;
+  return k === 'due' && grpLate(g) ? <i className="chip late" data-tip={[tip, grpFlagT(C, g)].join('. ')}>{fd(own)}</i> : <span data-tip={tip}>{fd(own)}</span>;
+}
 type GRow = Row | GHead | { add: ItemType; parent?: string; lvl: number };
 function gridRows(C: Computed, vr: ViewRows): GRow[] {
   // Sorted or grouped there are no objective or feature rows to add under.
@@ -230,6 +245,12 @@ function setCell(id: string, k: string, v: string) {
     const { out, errs } = parseDeps(C, it, v);
     if (errs.length) { toast(`Could not use: ${errs.join(', ')}. Use codes like 1.2.2, ticket keys or X3, with an optional type such as SS+1.`); return false }
     mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
+  }
+  // An objective's or feature's Start and Due (#557) stay in order; an edit that would swap them changes nothing.
+  if (isGrp(it) && (k === 'startBy' || k === 'due')) {
+    const d = okd(v);
+    if (!grpOrderOk(k === 'startBy' ? d : it.startBy, k === 'due' ? d : it.due)) { toast(GRP_ORDER); return false }
+    mutate(() => { setGrpDate(it, k, d) }); return true;
   }
   if (k === 'sp') return setSp(id, v);
   if (k === 'step') return setStep(id, v);
@@ -302,7 +323,9 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   }
   // Opening the calendar moves focus out of the input but not out of the cell; a picked day commits at once. Enter and
   // Tab take the text as the drawer would (12/5/26, Dec 9); text that isn't a date leaves the cell as it was.
-  if (col.d) return <DateField {...p} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
+  // An objective's or feature's Start and Due (#557) keep each other's side: the calendar greys out the wrong days.
+  const grp = isGrp(it) ? (k === 'startBy' ? { max: it.due || undefined } : k === 'due' ? { min: it.startBy || undefined } : null) : null;
+  if (col.d) return <DateField {...p} {...grp} onRefuse={grp ? () => toast(GRP_ORDER) : undefined} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
     onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;

@@ -13,6 +13,7 @@ import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
 import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
 import { rollup, timeOf } from './time';
+import { grpLate, grpRisk, grpSet, isGrp } from './grpDates';
 
 /** Statuses with their names, in ST_KEYS order. */
 export const STATUSES: [string, string][] = ST_KEYS.map(k => [k, k === 'open' ? 'Open milestone' : XSL[k] && k !== 'blocked' ? XSL[k] : LBL[k]!]);
@@ -26,6 +27,8 @@ const stKey = (C: Computed, it: Item) => it.type === 'task' ? C.eff[it.id] || ''
 /** The release an item is in: its own, or for a task its feature's; '' for none. */
 const relKey = (C: Computed, it: Item) => it.type === 'feat' ? it.rel || '' : it.type === 'task' ? (it.rel === '-' ? '' : it.rel || C.relOf[it.id] || '') : '';
 function flagKeys(C: Computed, it: Item): string[] {
+  // An objective's or feature's flags come from its own Due (#557); without one it has none, as before.
+  if (isGrp(it)) { const g = C.gd[it.id], o: string[] = []; if (grpLate(g)) o.push('late'); if (grpRisk(g)) o.push('risk'); return o }
   if (!isDated(it)) return [];
   const f = C.df[it.id] || {}, o: string[] = [];
   if (f.od || f.ls || lateHeld(C, it.id)) o.push('late');
@@ -34,7 +37,7 @@ function flagKeys(C: Computed, it: Item): string[] {
   if (held(C, it.id)) o.push('held');
   return o;
 }
-const dueOf = (C: Computed, it: Item) => isDated(it) ? C.df[it.id]?.due ?? dn(it.due) : null;
+const dueOf = (C: Computed, it: Item) => isGrp(it) ? C.gd[it.id]?.due ?? null : isDated(it) ? C.df[it.id]?.due ?? dn(it.due) : null;
 
 function passes(S: Plan, C: Computed, f: GVFilt, it: Item): boolean {
   if (f.type && !f.type.includes(it.type)) return false;
@@ -48,11 +51,12 @@ function passes(S: Plan, C: Computed, f: GVFilt, it: Item): boolean {
   if (f.under) { let p: Item | undefined = it, hit = false; while (p && !hit) { hit = f.under.includes(p.id); p = p.parent ? C.map[p.parent] : undefined } if (!hit) return false }
   if (f.flags) { const k = flagKeys(C, it); if (!f.flags.some(x => k.includes(x))) return false }
   if (f.due) {
-    if (!isDated(it)) return false;
+    // Dated kinds, and objectives and features with a Start or Due of their own (#557); undated ones stay out, as before.
+    if (!(isDated(it) || isGrp(it) && grpSet(C.gd[it.id]))) return false;
     const d = dueOf(C, it), T = C.T;
     if (f.due === 'none') { if (d !== null && d !== undefined) return false }
     else if (d === null || d === undefined) return false;
-    else if (f.due === 'overdue' && !C.df[it.id]?.od) return false;
+    else if (f.due === 'overdue' && !(isGrp(it) ? C.gd[it.id]?.od : C.df[it.id]?.od)) return false;
     else if (f.due === 'week' && (d < T || d > uStart(T, 'week') + 6)) return false;
     else if (f.due === '2w' && (d < T || d > T + 14)) return false;
     else if (f.due === 'range' && (f.from && d < dn(f.from)! || f.to && d > dn(f.to)!)) return false;
@@ -74,9 +78,9 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'kind': return TYPES_F.findIndex(t => t[0] === it.type);
     case 'owner': return it.owner.trim().toLowerCase();
     case 'status': { const s = stKey(C, it); return s ? STATUSES.findIndex(x => x[0] === s) : null }
-    case 'startBy': return it.type === 'task' ? dn(it.startBy) : null;
+    case 'startBy': return it.type === 'task' || isGrp(it) ? dn(it.startBy) : null;
     case 'startedOn': return it.type === 'task' ? dn(it.startedOn) : null;
-    case 'due': return isDated(it) ? dn(it.due) : null;
+    case 'due': return isDated(it) || isGrp(it) ? dn(it.due) : null;
     case 'doneOn': return it.type === 'task' || it.type === 'ext' ? dn(it.doneOn) : null;
     case 'rel': { const r = relKey(C, it); const i = r ? S.releases.findIndex(x => x.id === r) : -1; return i < 0 ? null : i }
     case 'pi': return it.pi || null;

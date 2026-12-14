@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { days, GLYPH, KIND, LBL, tkKey, tkUrl } from '../model/core';
 import { held, lateHeld, tasksUnder } from '../model/compute';
+import { grpFlagT, grpLate, grpRisk } from '../model/grpDates';
 import type { Computed, Item, Plan } from '../model/types';
 import { palCss, palNow } from '../styles/palette';
 
@@ -19,13 +20,15 @@ export function Fcs({ C, n }: { C: Computed; n: Item }) {
   return c ? <i className={'fcs ' + n.type} style={{ background: c }}></i> : null;
 }
 export const featDone = (C: Computed, f: Item) => { const ts = tasksUnder(C, f); return ts.length > 0 && ts.every(t => t.status === 'done') };
-export const featLate = (C: Computed, f: Item) => tasksUnder(C, f).some(t => C.df[t.id]?.od || C.df[t.id]?.ls);
-export const featRisk = (C: Computed, f: Item) => !featLate(C, f) && tasksUnder(C, f).some(t => C.df[t.id]?.rk);
+/** Late: a task under it is late, or (#557) it is past its own Due or its tasks run past it. */
+export const featLate = (C: Computed, f: Item) => grpLate(C.gd[f.id]) || tasksUnder(C, f).some(t => C.df[t.id]?.od || C.df[t.id]?.ls);
+export const featRisk = (C: Computed, f: Item) => !featLate(C, f) && (grpRisk(C.gd[f.id]) || tasksUnder(C, f).some(t => C.df[t.id]?.rk));
 
 /** A row's accessible name: kind, ID, name and state, which the map and Gantt otherwise show only by colour and shape. */
 export function rowLbl(C: Computed, n: Item) {
   const ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, f = C.df[n.id] || {};
-  return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${ts.length} tasks done` : LBL[C.eff[n.id]!]}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${!ts && held(C, n.id) ? ', held up by blocked work' : ''}`;
+  const gf = grpFlagT(C, C.gd[n.id]);
+  return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${ts.length} tasks done` : LBL[C.eff[n.id]!]}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${gf ? ', ' + gf.split(':')[0]!.toLowerCase() : ''}${!ts && held(C, n.id) ? ', held up by blocked work' : ''}`;
 }
 
 /** The status glyph of a task (dot), milestone (diamond) or external (square); nothing for objectives and features.

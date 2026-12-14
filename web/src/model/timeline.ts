@@ -1,13 +1,21 @@
 // The timeline's geometry (the Gantt view and the map's pinned timeline), pure so it can be tested: which rows it
-// draws, its date range, its sizes and the header's unit cells. surfaces/Timeline.tsx draws from these.
+// draws, its date range (objectives' and features' own Start and Due included), its sizes and the header's unit cells.
+// surfaces/Timeline.tsx draws from these.
 import { dn, uNext, uStart, ZO } from './core';
 import { inTop, tlDates } from './compute';
 import type { Computed, HeadRow, Item, Plan, Row, TlLanes } from './types';
 
 export interface TlBody { h: number; max: boolean }
 export const isHead = (r: Row): r is HeadRow => r.type === 'msh' || r.type === 'exth' || r.type === 'nph' || r.type === 'lane';
+/** The dates an item draws on the timeline: tlDates(), plus an objective's or feature's own Start and Due (#557). */
+export function tlItemDates(C: Computed, n: Item): number[] {
+  const ds = tlDates(C, n), g = C.gd[n.id];
+  if (g?.sb != null) ds.push(g.sb);
+  if (g?.due != null) ds.push(g.due);
+  return ds;
+}
 /** A row's dates: a collapsed Gantt section's are its items'. */
-const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n => tlDates(C, n)) : tlDates(C, r);
+const rowDates = (C: Computed, r: Row) => isHead(r) ? (r.hid || []).flatMap(n => tlDates(C, n)) : tlItemDates(C, r);
 
 /** What the timeline will draw: rows, date range and sizes, without drawing it. headH: the header's height (TLA_H);
  * body: the map's chosen box height. */
@@ -16,7 +24,7 @@ export function tlGeometry(S: Plan, C: Computed, rows: Row[], W: number, LW: num
   // The Gantt keeps its Milestones and External dependencies headers, to collapse them (#244).
   // A section header goes with Dated items only when none of its items has a date.
   const dated = (r: HeadRow) => !t.only || (r.hid || rows.filter(n => !isHead(n) && n.type === (r.type === 'msh' ? 'ms' : 'ext') && inTop(n))).some(n => !isHead(n) && tlDates(C, n).length > 0);
-  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && (r.type === 'lane' || dated(r)) : !t.only || tlDates(C, r).length > 0);
+  let list = rows.filter(r => isHead(r) ? full && r.type !== 'nph' && (r.type === 'lane' || dated(r)) : !t.only || tlItemDates(C, r).length > 0);
   // A swimlane none of whose tasks is left shows no heading.
   list = list.filter((r, i) => r.type !== 'lane' || (list[i + 1] !== undefined && !isHead(list[i + 1]!)));
   if (!list.some(r => !isHead(r) || r.hid)) list = [];

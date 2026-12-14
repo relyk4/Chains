@@ -78,7 +78,9 @@ function both(plan: Plan, c: Case) {
   const S = clone(plan);
   const v: ViewCtx = { sel: c.sel, selRel: c.selRel, focus: c.focus, flt: clone(c.flt), view: c.view, relHide: c.relHide, relPage: null };
   const R = cm.recalc(S, v), C: Computed = R.C, cv = { ...v, sel: R.sel, selRel: R.selRel, relHide: R.relHide };
-  const { map, kids, ...rest } = C;
+  const { map, kids, ...rest }: Partial<Computed> = C;
+  // core.js has no objective or feature dates (#557): C.gd is the port's alone.
+  delete rest.gd;
   const newOut = {
     C: rest, map, kids, sel: R.sel, selRel: R.selRel, relHide: R.relHide,
     probe: probe(S, C), rows: cm.rowsVisible(S, C, { prio: c.prio }), steps: cm.stepsShown(C, cv.flt),

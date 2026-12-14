@@ -1,10 +1,11 @@
 // Release forecast (#412), on a release's page: its remaining work at the end of each of the last 12 weeks, from the
 // change log (model/forecast.ts), and a dashed projection to the day it finishes at the pace of its last 6 whole weeks,
-// against the release's due date. Plain SVG (no chart library, AGENTS.md rule 1).
+// against the release's due date, and the features due after it (#557). Plain SVG (no chart library, AGENTS.md rule 1).
 import { useId, useMemo, useState } from 'react';
 import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
 import { localStart } from '../model/burndown';
 import { fd } from '../model/core';
+import { grpFlagT, grpLate } from '../model/grpDates';
 import { UNIT_NAME, type BurnUnit } from '../model/burndown';
 import { FC_WEEKS, PACE_WEEKS, burnUnit, forecast, charted, type FcPoint, type Forecast } from '../model/forecast';
 import type { Computed, RelStat } from '../model/types';
@@ -17,6 +18,18 @@ import { Segmented } from '../ui/controls';
 import { Empty, SectionHead, Skeleton } from '../ui/parts';
 
 const { H, LEFT, RIGHT, TOP, BOTTOM } = FRAME, W = 720;
+
+/** Is a feature, not done, due after its release's date (#557)? */
+const dueAfter = (C: Computed, x: RelStat, d: string) => { const g = C.gd[d]; return x.due != null && !!g && !g.done && g.due !== null && g.due > x.due };
+
+/** A feature's own Due beside its release (#557): "Due Mar 31", late when it falls after the release's date ("Due Apr 14,
+ * after the release") or the feature is late by its own dates; nothing without a Due. */
+export function FeatDue({ C, x, d }: { C: Computed; x: RelStat; d: string }) {
+  const g = C.gd[d]; if (!g || g.due === null) return null;
+  const after = dueAfter(C, x, d), flag = grpFlagT(C, g);
+  const tip = [after ? `The release is due ${fd(x.due!)}` : '', flag].filter(Boolean).join('. ');
+  return <span className={'chip relp-fd' + (after || grpLate(g) ? ' late' : '')} data-tip={tip || undefined}>{`Due ${fd(g.due)}${after ? ', after the release' : ''}`}</span>;
+}
 
 export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
   const { S } = usePlan(), T = C.T, today = isoDay(T);
@@ -35,7 +48,17 @@ export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
       <FcChart f={f} shown={shown} fin={dayNum(f.finish)!} due={due} T={T} />
       <p className="hint vel-note">{`The pace is the ${u} this release finished over the last ${PACE_WEEKS} whole weeks; work added or removed since counts as it is now.`}</p>
     </>}
+    <LateFeats C={C} x={x} />
   </section>;
+}
+
+/** The release's features due after its date (#557), each with its Due: work planned to land too late for it. */
+function LateFeats({ C, x }: { C: Computed; x: RelStat }) {
+  const late = x.feats.filter(d => dueAfter(C, x, d));
+  if (!late.length) return null;
+  const when = fd(x.due!);
+  return <p className="dsay relfc-fd" id="relfc-fd"><b className="ltc">{late.length === 1 ? `A feature is due after the release date, ${when}:` : `${late.length} features are due after the release date, ${when}:`}</b>
+    {late.map(d => <span key={d} className="relfc-f">{`${C.lbl[d] ?? ''} ${C.map[d]?.name || 'Untitled'}`.trim()}<FeatDue C={C} x={x} d={d} /></span>)}</p>;
 }
 
 /** "12 SP left, about 3 SP a week: finishing around Apr 28, 9 days after the due date." */

@@ -268,6 +268,13 @@ export const Jira: Provider = {
     if (Object.hasOwn(ch, "due")) {
       await step(out, "Jira", "due", () => call(cfg, "PUT", `issue/${k}`, { fields: { duedate: or(ch.due, null) } }));
     }
+    if (Object.hasOwn(ch, "start")) {
+      // An epic's (or any issue's) Start (#557) goes to the admin's start date field; Jira has none of its own.
+      await step(out, "Jira", "start", async () => {
+        if (!truthy(cfg.start_field)) throw new IntError("Set the start date field in Settings > Modules & Integrations > Jira");
+        await call(cfg, "PUT", `issue/${k}`, { fields: { [str(cfg.start_field)]: or(ch.start, null) } });
+      });
+    }
     const custom = isDict(ch.custom) ? Object.entries(ch.custom) : [];
     if (custom.length) {
       const maps = fieldMapOf(cfg);

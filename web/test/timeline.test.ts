@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm, uStart, ZO } from '../src/model/core';
 import { recalc, rowsVisible } from '../src/model/compute';
-import { ganttLanes, tlGeometry, tlUnits } from '../src/model/timeline';
+import { ganttLanes, tlGeometry, tlItemDates, tlUnits } from '../src/model/timeline';
 import type { Plan, ViewCtx } from '../src/model/types';
 
 const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'gantt', relHide: null, relPage: null };
@@ -50,6 +50,30 @@ describe.each(Object.keys(ZO))('at the %s zoom', zoom => {
     expect(L.ids).toEqual(expect.arrayContaining(['o', 'f', 'a', 'b', 'm']));
     expect(L.list.length).toBe(6);
     expect(L.bh).toBe(HEAD + 6 * L.RH2 + 3);
+  });
+});
+
+describe('objectives\' and features\' own Start and Due (#557)', () => {
+  const mk = (only: boolean) => norm({ title: 'P', cal: { asof: '2026-12-10' }, tl: { zoom: 'week', only },
+    items: [
+      { id: 'o', type: 'obj', name: 'O', due: '2027-06-30' },
+      { id: 'f', type: 'feat', name: 'F', parent: 'o', startBy: '2026-08-03', due: '2027-01-29' },
+      { id: 'a', type: 'task', name: 'A', parent: 'f', startBy: '2026-11-03', due: '2026-11-20' },
+      // a feature with no dated task: only its own dates put it on the timeline
+      { id: 'g', type: 'feat', name: 'G', parent: 'o', startBy: '2027-02-01' }, { id: 'b', type: 'task', name: 'B', parent: 'g' },
+      { id: 'h', type: 'feat', name: 'H', parent: 'o' }, { id: 'c', type: 'task', name: 'C', parent: 'h' },
+    ] })!;
+  const geo = (only: boolean) => { const S = mk(only), C = recalc(S, V).C; return { C, L: tlGeometry(S, C, rowsVisible(S, C), W, LW, true, HEAD) } };
+  test('the date range reaches the earliest Start and the latest Due, past the tasks\' dates', () => {
+    const { L } = geo(false);
+    expect(L.lo0).toBe(dn('2026-08-03')!);
+    expect(L.hi0).toBe(dn('2027-06-30')!);
+  });
+  test('Dated items only keeps one with only its own dates and drops one with none', () => {
+    const { C, L } = geo(true);
+    expect(L.ids).toEqual(['o', 'f', 'a', 'g']);
+    expect(tlItemDates(C, C.map.g!)).toEqual([dn('2027-02-01')!]);
+    expect(tlItemDates(C, C.map.h!)).toEqual([]);
   });
 });
 

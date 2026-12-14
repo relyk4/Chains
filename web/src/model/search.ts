@@ -4,7 +4,8 @@ import { matches, snippet, type Fields, type Query } from '../../../shared/searc
 import { DST, live, LBL, RAIDS, RAIDT, ROAM, RST, raidLate } from './core';
 import { fieldsOf } from './query';
 import { linksText } from './textLinks';
-import { rowsVisible, tasksUnder, tlDates } from './compute';
+import { rowsVisible, tasksUnder } from './compute';
+import { tlItemDates } from './timeline';
 import { DEFAULT_ID } from './gridCols';
 import { viewKeeps, viewTree } from './gridView';
 import type { Computed, GridView, Item, Plan, Row } from './types';
@@ -61,5 +62,5 @@ export function drawable(S: Plan, C: Computed, view: string, prioRows: boolean, 
   }
   const only = view === 'gantt' && S.tl.only;
   return new Set(rowsVisible(S, C, { prio: view === 'map' && prioRows, col: new Set() })
-    .flatMap(r => isItem(r) && !(only && !tlDates(C, r).length) ? [r.id] : []));
+    .flatMap(r => isItem(r) && !(only && !tlItemDates(C, r).length) ? [r.id] : []));
 }

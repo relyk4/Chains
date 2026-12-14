@@ -136,6 +136,20 @@ describe("GitTest", () => {
       await setupGit("gitlab", { can_write: false });
     },
 
+    async test_gitlab_write_path_epic_start_and_due() {
+      await setupGit("gitlab", { can_write: true });
+      const pid = await planFor("gitlab", "acme/shop");
+      const ep = byKey((await b.call("POST", `/api/plans/${pid}/sync`))[1].records)["acme&2"];
+      expect([ep.start, ep.due]).toEqual(["2027-03-02", "2027-04-20"]);
+      const [, p] = await b.call("GET", `/api/plans/${pid}`);
+      p.data.items.find((i: Json) => i.id === "f1").key = "acme&2";
+      expect((await b.call("PUT", `/api/plans/${pid}`, { data: p.data, base_rev: p.rev }))[0]).toBe(200);
+      const [code, j] = await b.call("POST", `/api/plans/${pid}/push`, { changes: [{ item_id: "f1", start: "", due: "2027-05-01" }] });
+      expect([code, j.results.map((r: Json) => [r.field, r.ok])]).toEqual([200, [["start", true], ["due", true]]]);
+      expect([git.glEpic.start_date, git.glEpic.due_date]).toEqual([null, "2027-05-01"]);
+      await setupGit("gitlab", { can_write: false });
+    },
+
     async test_malformed_push_reply_fails_one_field_and_keeps_the_rest() {
       await setupGit("gitlab", { can_write: true, project: "acme/shop" });
       const pid = await planFor("gitlab", "acme/shop");

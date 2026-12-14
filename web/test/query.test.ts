@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { recalc } from '../src/model/compute';
 import { viewRows } from '../src/model/gridView';
+import { queryKeep } from '../src/model/query';
 import { DEFAULT_VIEW } from '../src/model/gridCols';
 import type { Flt, ViewCtx } from '../src/model/types';
 
@@ -33,6 +34,15 @@ describe('the query in the filter', () => {
     const P = S(), { C } = recalc(P, V());
     expect(viewRows(P, C, { ...DEFAULT_VIEW, id: 'x', group: 'none', filt: { q: 'owner:kim' } }, null, new Set()).rows.map(r => 'id' in r ? r.id : '')).toEqual(['b', 'c']);
   });
+});
+
+test('due:, start: and late match objectives and features by their own dates and flags (#557)', () => {
+  const P = S(); P.cal = { ...P.cal, asof: '2027-03-01' };
+  const f = P.items.find(i => i.id === 'f')!; f.startBy = '2027-01-01'; f.due = '2027-02-01';
+  const keep = (q: string) => { const { C } = recalc(P, V()); const k = queryKeep(P, C, q)!; return P.items.filter(k).map(i => i.id) };
+  expect(keep('type:feature AND due<2027-03-01')).toEqual(['f']);
+  expect(keep('start>=2027-01-01 AND NOT type:task')).toEqual(['f']);
+  expect(keep('late AND NOT type:task AND NOT type:milestone')).toEqual(['f']);
 });
 
 test('saved filters in the plan: named, with a query, one per id; old plans have none', () => {

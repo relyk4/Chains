@@ -111,6 +111,22 @@ describe('live sync matches sync.js', () => {
     expect(canon(mine, mine.P.items, mine.P.releases)).toEqual(canon(theirs, theirs.P.items, theirs.P.releases));
     expect(mine.out[1]).toBe(true);
   });
+  test('an epic\'s Start and Due fill its feature, follow the tracker, and a changed one is sent (#557)', () => {
+    const st = { ...pull(), owns: ['name', 'status', 'owner', 'due', 'startBy'] };
+    st.records[0] = { ...st.records[0]!, start: '2027-03-01', due: '2027-04-30' };
+    const P = smp(); sy.syncApply(P, st);
+    const f = () => P.items.find(i => i.key === 'SYN-1')!;
+    expect([f().type, f().startBy, f().due]).toEqual(['feat', '2027-03-01', '2027-04-30']);
+    expect(sy.syncPending(P, st, false).changes).toEqual([]);
+    f().due = '2027-05-15'; f().startBy = '2027-03-08';
+    expect(sy.syncPending(P, st, false).changes).toEqual([{ item_id: f().id, key: 'SYN-1', due: '2027-05-15', start: '2027-03-08' }]);
+    // Due before Start: Due is kept, Start dropped.
+    st.records[0] = { ...st.records[0]!, start: '2027-06-01', due: '2027-05-01' }; sy.syncApply(P, st);
+    expect([f().startBy, f().due]).toEqual(['', '2027-05-01']);
+    // A tracker that owns neither (GitHub) leaves a feature's own dates alone and sends none.
+    f().startBy = '2027-04-01'; const gh = { ...st, owns: ['name', 'status', 'owner'], int: 'github' }; sy.syncApply(P, gh);
+    expect([f().startBy, f().due, sy.syncPending(P, gh, false).changes]).toEqual(['2027-04-01', '2027-05-01', []]);
+  });
 });
 
 // A deliberate fix, not parity: classic import.js keys its lookups by names from the file in plain {} objects, so a
@@ -243,5 +259,28 @@ describe('placing rows', () => {
     const S = S0(); S.items.push(core.mk('dup', 'feat', id(S, 'Operational readiness'), 'Source connectors'));
     const b = im.buildImport(csv('Summary,Feature\nA,Source connectors\n', made)), r = im.impResults(S, b), g = b.items.find(i => i.type === 'feat')!;
     expect([r.get(g.id)!.amb, r.get(g.id)!.e]).toEqual([true, '']);
+  });
+});
+
+describe("objectives' and features' own Start and Due (#557)", () => {
+  const plan = () => core.norm({ title: 'G', cal: { asof: '2030-03-10' }, items: [
+    { id: 'o', type: 'obj', name: 'Obj', startBy: '2030-01-01', due: '2030-06-30' }, { id: 'f', type: 'feat', name: 'Feat', parent: 'o', due: '2030-03-05' },
+    { id: 't', type: 'task', name: 'Task', parent: 'f', due: '2030-03-02' }] })!;
+  test('the CSV download writes them with the flag, and importing it makes them again', () => {
+    const S = plan(), rows = im.parseCSV(ex.csv(S, cm.planCalc(S))), h = rows[0]!, at = (n: string) => rows.find(r => r[2] === n)!;
+    expect([h.indexOf('Start by'), h.indexOf('Due'), h.indexOf('Date flag')].map(i => at('Feat')[i])).toEqual(['', '2030-03-05', 'Overdue 5 days']);
+    expect(at('Obj')[h.indexOf('Start by')]).toBe('2030-01-01');
+    const b = im.buildImport(src(rows, 'X')), by = (n: string) => b.items.find(i => i.name === n)!;
+    expect([by('Obj').startBy, by('Obj').due, by('Feat').startBy, by('Feat').due]).toEqual(['2030-01-01', '2030-06-30', '', '2030-03-05']);
+  });
+  test('a row whose Due is before its Start keeps just the Due, as sync does; so does re-import', () => {
+    const rows = [['Level', 'Name', 'Start by', 'Due'], ['Objective', 'Obj', '2030-05-01', '2030-04-01'], ['Feature', 'Feat', '', '2029-01-01']];
+    const b = im.buildImport(src(rows, 'X')), o = b.items.find(i => i.name === 'Obj')!;
+    expect([o.startBy, o.due]).toEqual(['', '2030-04-01']);
+    const P = plan(); im.impApply(P, im.buildImport(src(rows, 'X')));
+    const f = P.items.find(i => i.id === 'f')!, ob = P.items.find(i => i.id === 'o')!;
+    expect([ob.startBy, ob.due, f.due]).toEqual(['2030-01-01', '2030-04-01', '2029-01-01']);
+    const Q = plan(); im.impApply(Q, im.buildImport(src([['Level', 'Name', 'Due'], ['Objective', 'Obj', '2029-12-01']], 'X')));
+    expect(Q.items.find(i => i.id === 'o')!.startBy).toBe('');
   });
 });

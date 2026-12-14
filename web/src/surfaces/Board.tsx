@@ -8,7 +8,8 @@ import { LabelChips } from './Labels';
 import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ALL, boardLanes, boardPlace, colOf, boardTasks, colCounts, NO_SPRINT, shownCols, sprintNames, stepCol, type BCol, type BLane, type BLanes } from '../model/board';
 import { held } from '../model/compute';
-import { checkTxt, days } from '../model/core';
+import { checkTxt, days, fd } from '../model/core';
+import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, setGrpDate } from '../model/grpDates';
 import type { Computed } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { statuses, type PStatus } from '../model/statuses';
@@ -16,7 +17,8 @@ import { calNames } from '../state/planCal';
 import { canEdit, mutate, setView, store, toast } from '../state/store';
 import { SortableGroup, SortableGroups, SortableList, useSortableItem } from '../ui/dnd';
 import { Count } from '../ui/controls';
-import { Item, Sep } from '../ui/menus';
+import { DateField } from '../ui/DateField';
+import { Item, Pop, Sep } from '../ui/menus';
 import { Empty, RowMenu, Toolbar } from '../ui/parts';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -90,7 +92,7 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
     return <Card id={id} col={colOf(L, t)} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} ck={checkTxt(t)} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
       wait={C.eff[id] === 'waiting'} hold={!!held(C, id)} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
   return <section className="kn-lane" aria-label={by === 'none' ? 'Tasks' : l.name}>
-    {by === 'none' ? null : <h3 className="kn-lh">{l.name}<Count n={l.n} label={`${l.n} ${l.n === 1 ? 'task' : 'tasks'}`} /></h3>}
+    {by === 'none' ? null : <h3 className="kn-lh">{l.name}<Count n={l.n} label={`${l.n} ${l.n === 1 ? 'task' : 'tasks'}`} />{l.item ? <LaneDates C={C} id={l.item} edit={edit} /> : null}</h3>}
     <SortableGroups groups={groups} onMove={onMove} name={id => `${C.lbl[id] ?? ''} ${C.map[id]?.name || 'Untitled'}`} groupName={c => (cols.find(s => s.id === c)?.name ?? 'a column') + lane}
       overlay={id => C.map[id] ? card(id) : null}>
       <div className="kn-row" data-lane={l.id} style={grid}>
@@ -102,6 +104,41 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
       </div>
     </SortableGroups>
   </section>;
+}
+
+/** Sets an objective's or feature's Start or Due from the Board (#557): one Undo step; refused, changing nothing, when
+ * Due would come before Start. */
+function setLaneDate(id: string, f: 'startBy' | 'due', v: string) {
+  const it = store.get().plan.C.map[id];
+  if (!it || it[f] === v) return;
+  if (!grpOrderOk(f === 'startBy' ? v : it.startBy, f === 'due' ? v : it.due)) { toast(GRP_ORDER); return }
+  mutate(S => { const x = S.items.find(i => i.id === id); if (x) setGrpDate(x, f, v) });
+}
+
+/** A feature's or objective's swimlane (#557): its own Due by its name ("Due Mar 31"; its Start while it has no Due),
+ * late or at risk by its dates; an editor clicks it (or Dates, while it has none) for its Start and Due, Clear dates,
+ * or the whole item in its editor. */
+function LaneDates({ C, id, edit }: { C: Computed; id: string; edit: boolean }) {
+  const g = C.gd[id], it = C.map[id];
+  if (!g || !it) return null;
+  const name = `${C.lbl[id] ?? ''} ${it.name || 'Untitled'}`.trim(), kind = it.type === 'obj' ? 'objective' : 'feature';
+  const face = g.due !== null ? `Due ${fd(g.due)}` : g.sb !== null ? `Start ${fd(g.sb)}` : '', flag = grpFlagT(C, g);
+  const cls = 'chip kn-due' + (grpLate(g) ? ' late' : grpRisk(g) ? ' late rk' : ''), tip = [grpSay(g, ', '), flag].filter(Boolean).join('. ');
+  if (!edit) return face ? <span className={cls} data-tip={tip}>{face}</span> : null;
+  return <Pop id={'kn-gd-' + id} label={`Dates of ${name}`} className="menu kn-gdp" trigger={<button type="button" className={face ? cls : 'btn sm quiet kn-due'} data-kn-gd={id}
+    aria-label={`${face || 'No dates'}. Set the dates of ${name}`} data-tip={tip || `Set the start and due dates of ${name}`}>{face || <><Ico n="calendar" />Dates</>}</button>}>
+    <div className="kn-gdf">
+      <DateField label="Start" id={'kn-gd-sb-' + id} value={it.startBy} max={it.due || undefined} onCommit={v => setLaneDate(id, 'startBy', v)} onRefuse={() => toast(GRP_ORDER)} />
+      <DateField label="Due" id={'kn-gd-due-' + id} value={it.due} min={it.startBy || undefined} onCommit={v => setLaneDate(id, 'due', v)} onRefuse={() => toast(GRP_ORDER)} />
+      {flag ? <p className="hint ltc">{flag}</p> : null}
+      <div className="btns">
+        <button type="button" className="btn sm" data-kn-gd-clear={id} disabled={!it.startBy && !it.due}
+          onClick={() => mutate(S => { const x = S.items.find(i => i.id === id); if (x) { setGrpDate(x, 'startBy', ''); setGrpDate(x, 'due', '') } })}><Ico n="x" />Clear dates</button>
+        <span className="grow" />
+        <button type="button" className="btn sm" data-kn-gd-open={id} onClick={() => openItem(id, { full: true })}><Ico n="pencil" />{`Open ${kind}`}</button>
+      </div>
+    </div>
+  </Pop>;
 }
 
 type Handle = ReturnType<typeof useSortableItem>['handle'];

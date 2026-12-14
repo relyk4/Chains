@@ -203,6 +203,12 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .sp.obj::after{content:'';position:absolute;left:0;right:0;top:calc(50% + 3px*var(--z,1));height:calc(9px*var(--z,1));border:solid var(--planb);border-width:0 calc(2px*var(--z,1))}
 .sp.obj span{position:absolute;left:calc(8px*var(--z,1));right:calc(8px*var(--z,1));bottom:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:calc(var(--t-xs)*var(--z,1));line-height:calc(14px*var(--z,1));color:var(--mute)}
 .sp.obj:hover{--planb:var(--mute)}
+/* An objective's or feature's own Due (#557): late in the late colour (a feature's right edge, an objective's bracket),
+   at risk a paler one. */
+.sp.feat:is(.late,.risk)::after{content:'';position:absolute;right:0;top:0;bottom:0;width:calc(4px*var(--z,1));background:var(--late)}
+.sp.feat.risk::after{background:color-mix(in srgb,var(--late) 45%,var(--bg))}
+.sp.obj.late{--planb:var(--late)}
+.sp.obj.risk{--planb:color-mix(in srgb,var(--late) 45%,var(--bg))}
 .lk{position:absolute;z-index:4;transform:translate(-50%,-50%);cursor:pointer;box-shadow:0 0 0 2px var(--bg);font-size:calc(var(--t-sm)*var(--z,1));line-height:calc(16px*var(--z,1));padding:0 calc(4px*var(--z,1))}
 .lk.sat{color:var(--ok);border-style:dashed}
 .lk:hover{transform:translate(-50%,-50%) scale(1.12)}
@@ -225,8 +231,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .th.l{left:-6px}
 .th.r{right:-6px}
 .th::after{content:'';position:absolute;top:6px;bottom:6px;left:5px;width:2px;border-radius:var(--r-1);background:var(--mark);opacity:0}
-.tk:hover .th::after,.tk.tdrag .th::after{opacity:1}
-.tk.tdrag,.tmk.tdrag{z-index:5;box-shadow:var(--e1);cursor:grabbing}
+.tk:hover .th::after,.tk.tdrag .th::after,.tsum:hover .th::after,.tsum.tdrag .th::after{opacity:1}
+.tk.tdrag,.tmk.tdrag,.tsum.tdrag{z-index:5;box-shadow:var(--e1);cursor:grabbing}
 .tk.draw{border-style:dashed;border-color:var(--mark)}
 .tsum{position:absolute;height:10px;border-radius:var(--r-1);background:var(--plan);border:1px solid var(--planb);cursor:pointer}
 .tsum i{position:absolute;left:0;top:0;bottom:0;background:var(--ok);border-radius:var(--r-1)}
@@ -237,6 +243,20 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tsum.obj::after{right:-2px}
 .tsum.late{border-color:var(--late)}
 .tsum.obj.late::before,.tsum.obj.late::after{border-top-color:var(--late)}
+/* An objective's or feature's own Start to Due (#557), dragged like a task bar, over a paler band where its tasks run;
+   at risk a dashed late border. A lone Start or Due is a flag on a pole at the day's middle (.tgm, --gc its colour). */
+.tsum[data-tdrag]{cursor:grab;touch-action:none}
+.tsum.risk{border-color:var(--late);border-style:dashed}
+.tsum.obj.risk::before,.tsum.obj.risk::after{border-top-color:var(--late)}
+.tsband{position:absolute;height:18px;border:1px dashed var(--planb);border-radius:var(--r-1);background:color-mix(in srgb,var(--plan) 50%,transparent);pointer-events:none}
+.tgm{--gc:var(--mark)}
+.tgm.late,.tgm.risk{--gc:var(--late)}
+.tgm :is(.gdue,.gsta){display:block;position:relative;width:14px;height:20px}
+.tgm :is(.gdue,.gsta)::before{content:'';position:absolute;left:6px;top:0;bottom:0;width:2px;border-radius:var(--r-1);background:var(--gc)}
+.tgm.risk :is(.gdue,.gsta)::before{background:repeating-linear-gradient(to bottom,var(--gc) 0 3px,transparent 3px 5px)}
+.tgm :is(.gdue,.gsta)::after{content:'';position:absolute;top:0;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.tgm .gdue::after{right:8px;border-right:6px solid var(--gc)}
+.tgm .gsta::after{left:8px;border-left:6px solid var(--gc)}
 .tsl{position:absolute;z-index:1;font-size:var(--t-sm);line-height:18px;white-space:nowrap;color:var(--mute);pointer-events:none;padding:0 var(--s2);background:var(--bg);border-radius:var(--r-1)}
 .tsl b{color:var(--ink);font-weight:var(--w-bold)}
 .tsl .ltc{color:var(--late)}

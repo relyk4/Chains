@@ -2,7 +2,8 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { days, fd, TYPES, tag } from '../model/core';
 import { lateHeld, rkTxt, tasksUnder, upOf } from '../model/compute';
-import type { Computed, Item, Link, Plan, RelStat } from '../model/types';
+import { GRP_WARN, spanTxt } from '../model/grpDates';
+import type { Computed, GrpDates, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
 import { useCanEdit } from '../state/hooks';
 import { go } from '../state/items';
@@ -45,9 +46,19 @@ export const lateTxt = (C: Computed, id: string): ReactNode[] => lateHeld(C, id)
 export const heldBy = (C: Computed, id: string) => [...upOf(C, [id])].filter(d => C.eff[d] === 'blocked');
 export const heldTxt = (C: Computed, list: string[]): ReactNode[] => list.length ? [<br />, 'Held up by: ', goBtns(C, list, 'lnk inl bad')] : [];
 
+/** An objective's or feature's tasks' span and flags under its own dates (#557). */
+function grpLines(C: Computed, g: GrpDates): ReactNode[][] {
+  const l: ReactNode[][] = [], s = spanTxt(g), n = g.rk?.length ?? 0;
+  if (s) l.push([`Its ${s}.`]);
+  if (g.od) l.push([<b className="ltc">{`Overdue by ${days(g.od)}`}</b>, `: due ${fd(g.due!)}.`]);
+  if (g.run) l.push([<b className="ltc">Late:</b>, ` its tasks run to ${fd(g.to!)}, ${days(g.run)} past its due date.`]);
+  if (n) l.push([<b className="ltc">At risk:</b>, ` ${g.rk!.map(id => C.lbl[id]).join(', ')} ${n === 1 ? 'is' : 'are'} due within ${days(GRP_WARN)} of its due date.`]);
+  if (g.fl) l.push([`Finished ${days(g.fl)} after its due date.`]);
+  return l;
+}
 /** Date flags under an item's dates (map.js dateSay). */
 export function DateSay({ C, it }: { C: Computed; it: Item }) {
-  const f = C.df[it.id] || {}, l: ReactNode[][] = [];
+  const f = C.df[it.id] || {}, g = C.gd[it.id], l: ReactNode[][] = g ? grpLines(C, g) : [];
   if (f.od) l.push([<b className="ltc">{`Overdue by ${days(f.od)}`}</b>, it.type === 'task' ? `: due ${fd(f.due!)}` : '', '.']);
   if (f.ls) l.push([<b className="ltc">Late start:</b>, ` should have started by ${fd(f.sb!)}, ${days(f.ls)} ago.`]);
   if (f.rk) l.push([<b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`]);
@@ -86,7 +97,7 @@ function pairFocus(b: HTMLButtonElement) {
 /** A step or gate button: after its action, focus moves to its pair if a re-render disabled it. */
 export const act = (a: string, fn: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { const b = e.currentTarget; fn(); if (PAIR[a]) pairFocus(b) };
 /** A plan date field: typing a whole date or picking one edits softly, after the undo snapshot taken on focus. */
-export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string } & Record<`data-${string}`, string>) {
+export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; onRefuse?: () => void } & Record<`data-${string}`, string>) {
   return <DateField value={value} onFocus={beginEdit} onChange={v => soft(S => set(S, v))} {...rest} />;
 }
 /** A button that asks for a second click before it fires (Delete). */

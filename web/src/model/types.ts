@@ -221,6 +221,12 @@ export interface DateFlags {
   rkBy?: { id: string; pd: number; d: number; kind: 'start' | 'due' }[];
 }
 
+/** An objective's or feature's dates (#557, model/grpDates.ts): its own Start and Due (sb, due), the span its tasks
+ * roll up to (from: the earliest start, startedOn else startBy; to: the latest end, doneOn when done else due) and
+ * whether every task is done. Flags: od, days past its Due while not done; run, days its tasks run past its Due; fl,
+ * days a done one finished after it; rk, the open tasks due within GRP_WARN days before it. */
+export interface GrpDates { sb: number | null; due: number | null; from: number | null; to: number | null; done: boolean; od?: number; run?: number; fl?: number; rk?: string[] }
+
 /** A release's progress (relStats()), with calc()'s dates added. */
 export interface RelStat {
   r: Release; ts: Item[]; ids: Set<string>; todo: string[]; up: string[]; ms: string[]; xt: string[]; need: Set<string>;
@@ -243,6 +249,8 @@ export interface Computed {
   refC: Map<string, Item>; refK: Map<string, Item>;
   rel: RelStat[]; fs: Set<string> | null; hr: Set<string> | null;
   T: number; df: Record<string, DateFlags>; endOf(id: string): number | null; lateUp: Record<string, string[]>;
+  /** Every objective's and feature's dates and flags (#557). */
+  gd: Record<string, GrpDates>;
 }
 
 /** The status filter: statuses hidden, and whether the map closes up empty steps. */

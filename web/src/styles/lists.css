@@ -35,6 +35,8 @@
 .relp-h h2{margin:0;font-size:var(--t-xl);line-height:1.2}
 .relp-k{margin-top:var(--s4)}
 .relp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--w-pop),1fr));gap:0 var(--s6)}
+/* A feature's own Due beside the release (#557), late when it falls after the release's date. */
+.relp-fd{flex:none;margin-left:auto;white-space:nowrap}
 .relp-tw{overflow-x:auto}
 .dlg.sched-dlg{width:min(720px,100%)}
 .sched-tw{max-height:50vh;overflow:auto;margin-bottom:var(--s3)}
@@ -237,6 +239,11 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .kn-lane{display:flex;flex-direction:column;gap:var(--s2)}
 .kn-lh{display:flex;align-items:center;gap:var(--s2);margin:var(--s3) 0 0;font-size:var(--t-sm);font-weight:var(--w-bold);color:var(--mute)}
 .kn-lh .cnt{margin-left:0}
+/* A feature's or objective's lane (#557): its own Due, a button for an editor, opening its dates. */
+.kn-lh .kn-due{font-weight:var(--w-medium)}
+.kn-lh button.chip.kn-due{cursor:pointer}
+.kn-gdf{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3)}
+.kn-gdf .hint{margin:0}
 .kn-cell{display:flex;flex-direction:column;gap:var(--s2);min-height:var(--ctl);margin:0;padding:var(--s2);list-style:none;border:1px solid var(--hair);border-radius:var(--r-3);background:var(--kn-cell)}
 .kn-cell>li{position:relative;content-visibility:auto;contain-intrinsic-size:auto var(--kn-card-h)}
 .kn-cell.over{border-color:var(--accent-line);background:var(--accent-soft)}
@@ -309,6 +316,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 @media(hover:none){.bk-row>:is(.drag-handle,.bk-pick,.bk-mv){opacity:1}}
 .btn.icon.bk-mv{width:var(--ctl-xs);height:var(--ctl-xs);min-height:0}
 .bk-row>.dot{margin:0 var(--s1)}
+/* The task's feature's own Due (#557); it opens the feature. */
+.bk-fd{cursor:pointer}
 .bk-name{display:flex;gap:var(--s3);flex:1;min-width:0;align-self:stretch;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;align-items:center}
 .bk-name:focus-visible{outline:var(--focus);outline-offset:-2px;border-radius:var(--r-1)}
 .bk-name:hover .bk-tt{text-decoration:underline;text-underline-offset:2px}

@@ -1,13 +1,15 @@
 // The timeline (map.js renderTimeline): the Gantt view, and the map's pinned timeline. It owns everything inside its
 // .tl root: the header buttons ([data-tl]), selecting a row or bar (click, Enter, Space) and dragging bar dates
-// (drag.js tdMove/tdEnd, including drawing a bar for an undated task).
+// (drag.js tdMove/tdEnd, including drawing a bar for an undated task, and an objective's or feature's own Start and Due,
+// which Arrow keys also step).
 import { FOLLOWED_HINT } from '../../../shared/xref';
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
 import { isoDay, MON } from '../../../shared/dates';
 import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
-import type { Computed, Item, Plan, Release, Row } from '../model/types';
+import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
+import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
@@ -43,7 +45,9 @@ const tipD = (l: string, v: string | undefined) => v ? `${l} ${fd(dn(v)!)}` : ''
 const px = (n: number) => n + 'px';
 
 // ---------------------------------------------------------------- date drag (drag.js td)
-interface Td { id: string; mode: string; el: HTMLElement; x0: number; s0: number; e0: number; dx: number; on: boolean; pid: number; l0: string; w0: string }
+/** Which of an objective's or feature's own dates a drag or key changes: both (its bar) or the one it has (a lone marker). */
+type GrpF = 'startBy' | 'due' | 'both';
+interface Td { id: string; mode: string; el: HTMLElement; x0: number; s0: number; e0: number; dx: number; on: boolean; pid: number; l0: string; w0: string; grp?: GrpF }
 let td: Td | null = null, noClick = false;
 export const tdActive = () => td !== null;
 function tdRange(t: Td): [number, number, number] {
@@ -58,7 +62,20 @@ function tdMove(e: PointerEvent) {
   e.preventDefault();
   const g = drawn.geo, [s, en] = tdRange(td), X = (d: number) => (d - g.lo) * g.ppd, C = store.get().plan.C, n = C.map[td.id]!, c = C.lbl[n.id];
   if (td.mode === 'd') td.el.style.left = px(X(s) + g.ppd / 2 - 7); else { td.el.style.left = px(X(s)); td.el.style.width = px(Math.max(6, (en - s + 1) * g.ppd)) }
-  toast(td.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}` : td.mode === 's' ? `${c} start by ${fd(s)} (due ${fd(en)})` : td.mode === 'e' ? `${c} due ${fd(en)} (start by ${fd(s)})` : `${c} start by ${fd(s)}, due ${fd(en)}`);
+  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}` : td.mode === 's' ? `${c} start by ${fd(s)} (due ${fd(en)})` : td.mode === 'e' ? `${c} due ${fd(en)} (start by ${fd(s)})` : `${c} start by ${fd(s)}, due ${fd(en)}`);
+}
+/** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
+const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} Start ${fd(s)}, Due ${fd(en)}` : `${c} ${f === 'due' ? 'Due' : 'Start'} ${fd(s)}`;
+/** Sets an objective's or feature's own dates in one mutate() (one Undo step): Start s and Due en (s <= en) for both,
+ * else the one it has to s. Both move in the order that keeps Due on or after Start at every step. */
+function grpCommit(id: string, f: GrpF, s: number, en: number) {
+  const C = store.get().plan.C, n = C.map[id]!, a = isoDay(s), b = isoDay(en);
+  mutate(() => {
+    if (f !== 'both') { setGrpDate(n, f, a); return }
+    const order: ['startBy' | 'due', string][] = n.due && a > n.due ? [['due', b], ['startBy', a]] : [['startBy', a], ['due', b]];
+    for (const [k, v] of order) setGrpDate(n, k, v);
+  });
+  toast(grpTxt(C.lbl[id]!, f, s, en) + '.');
 }
 function undrag(t: Td) { if (t.mode === 'n') t.el.remove(); else { t.el.classList.remove('tdrag'); t.el.style.left = t.l0; t.el.style.width = t.w0 } }
 /** Ends a date drag; cancel puts the bar back. */
@@ -69,6 +86,7 @@ function tdEnd(cancel: boolean) {
   const [s, en, D] = tdRange(t), C = store.get().plan.C, n = C.map[t.id]!, c = C.lbl[n.id];
   undrag(t);
   if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
+  if (t.grp) { grpCommit(t.id, t.grp, s, en); return }
   mutate(() => { if (t.mode === 'd') n.due = isoDay(s); else if (t.mode === 's') n.startBy = isoDay(s); else if (t.mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } });
   toast(t.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : t.mode === 's' ? `${c} start by ${fd(s)}.` : t.mode === 'e' ? `${c} due ${fd(en)}.` : `${c} start by ${fd(s)}, due ${fd(en)}.`);
 }
@@ -87,6 +105,12 @@ function tdStart(e: RPointerEvent) {
   const at = (el: HTMLElement, o: Omit<Td, 'el' | 'x0' | 'dx' | 'on' | 'pid' | 'l0' | 'w0'>) => { tdWire(); td = { ...o, el, x0: e.clientX, dx: 0, on: false, pid: e.pointerId, l0: el.style.left, w0: el.style.width } };
   if (h) {
     const n = C.map[h.dataset.tdrag!]; if (!n) return;
+    const g = C.gd[n.id];
+    if (g && isGrp(n)) {
+      if (g.sb !== null && g.due !== null) at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(g.sb, g.due), e0: Math.max(g.sb, g.due), grp: 'both' });
+      else { const d0 = g.due ?? g.sb; if (d0 !== null) at(h, { id: n.id, mode: 'd', s0: d0, e0: d0, grp: g.due !== null ? 'due' : 'startBy' }) }
+      return;
+    }
     if (n.type === 'task') { let s0 = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), e0 = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn); if (s0 === null || e0 === null) return; if (s0 > e0) [s0, e0] = [e0, s0]; at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0, e0 }) }
     else { const d0 = dn(n.due); if (d0 === null || n.xref) return; at(h, { id: n.id, mode: 'd', s0: d0, e0: d0 }) }
     return;
@@ -111,9 +135,20 @@ function onClick(e: MouseEvent) {
   const el = tg.closest<HTMLElement>('[data-id]');
   if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
 }
+/** Arrow Left and Right on an objective's or feature's own bar or marker: its dates a day earlier or later (Shift: a
+ * week), both together. */
+function grpKey(e: KeyboardEvent, el: HTMLElement): boolean {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || !el.matches('[data-tdrag]')) return false;
+  const s = store.get(), g = s.plan.C.gd[el.dataset.id!]; if (!g || !grpSet(g) || !canEdit(s)) return false;
+  const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1);
+  if (g.sb !== null && g.due !== null) grpCommit(el.dataset.id!, 'both', Math.min(g.sb, g.due) + d, Math.max(g.sb, g.due) + d);
+  else { const v = (g.due ?? g.sb)! + d; grpCommit(el.dataset.id!, g.due !== null ? 'due' : 'startBy', v, v) }
+  return true;
+}
 function onKey(e: KeyboardEvent) {
-  if (!(e.key === 'Enter' || e.key === ' ')) return;
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tll,.tk,.tmk,.tsum'); if (!el || e.target !== el) return;
+  if (grpKey(e, el)) { e.preventDefault(); e.stopPropagation(); return }
+  if (!(e.key === 'Enter' || e.key === ' ')) return;
   e.preventDefault(); e.stopPropagation();
   openItem(el.dataset.id!, { full: e.shiftKey, el, key: true });
 }
@@ -156,21 +191,42 @@ function Marks({ C, n, y, X, ppd }: { C: Computed; n: Item; y: number; X: (d: nu
 }
 
 function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number }) {
-  const ds = tlDates(C, n); if (!ds.length) return null;
+  const ds = tlDates(C, n), gd = C.gd[n.id], own = grpSet(gd); if (!ds.length && !own) return null;
   const a = Math.min(...ds), b = Math.max(...ds), ob = n.type === 'obj', ts = tasksUnder(C, n), x = X(a), wd = Math.max(6, (b - a + 1) * ppd);
   const relPast = (f: Item): Release | null => { const rr = S.releases.find(r => r.id === f.rel), rd = rr ? dn(rr.due) : null, e = Math.max(...tlDates(C, f), -1e9); return rd !== null && e > rd ? rr! : null };
   // past: for an objective, how many of its features end after their release is due; for a feature, that release.
   let past: number | Release | null, nd: number, tot: number, late: number, risk: number, unit: string;
   if (ob) { const fs = featsOf(C, n).filter(f => tasksUnder(C, f).length); unit = fs.length === 1 ? 'feature' : 'features'; tot = fs.length; nd = fs.filter(f => featDone(C, f)).length; late = fs.filter(f => featLate(C, f)).length; risk = fs.filter(f => featRisk(C, f)).length; past = fs.filter(relPast).length }
   else { unit = ts.length === 1 ? 'task' : 'tasks'; tot = ts.length; nd = ts.filter(t => t.status === 'done').length; late = ts.filter(t => C.df[t.id]?.od || C.df[t.id]?.ls).length; risk = ts.filter(t => C.df[t.id]?.rk && !C.df[t.id]?.od).length; past = relPast(n) }
-  const pct = tot ? Math.round(nd / tot * 100) : 0, cd = C.lbl[n.id], fc = fcol(C, n);
+  const pct = tot ? Math.round(nd / tot * 100) : 0, cd = C.lbl[n.id], fc = ob ? null : fcol(C, n), done = `${cd} ${n.name}: ${nd} of ${tot} ${unit} done (${pct}%)`;
+  // An objective or feature with no task drawn yet has only its own dates (own).
+  const label = <><b>{tot ? `${nd} of ${tot} ${unit} done` : `No ${unit}`}</b>{ds.length ? ` · ${fr(a, b)}` : ''}
+    {late ? <>{' · '}<span className="ltc">{`${late}${ob ? (late === 1 ? ' feature' : ' features') + ' with late work' : ' late'}`}</span></> : null}
+    {risk ? <>{' · '}<span className="ltc">{`${risk}${ob ? (risk === 1 ? ' feature' : ' features') : ''} at risk`}</span></> : null}
+    {past ? <>{' · '}<span className="ltc">{typeof past === 'number' ? `${past} ${past === 1 ? 'feature ends' : 'features end'} after release due` : `ends after ${past.name} due ${fd(dn(past.due)!)}`}</span></> : null}</>;
+  const bar = (left: number, width: number, cls: string, tip: string, drag: boolean) => <div data-tip={tip} className={`tsum ${n.type}${cls}`} data-id={n.id} data-tdrag={drag ? n.id : undefined} role="button" aria-label={tip} tabIndex={0} style={{ left: px(left), width: px(width), top: px(y + (ob ? 8 : 10)) }}>
+    <i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
+  if (own) return <OwnSummary C={C} n={n} g={gd!} y={y} X={X} ppd={ppd} lateIn={!!(late || past)} label={label} tip={done} bar={bar} />;
   return <>
-    <div data-tip={`${cd} ${n.name}: ${nd} of ${tot} ${unit} done (${pct}%), ${fd(a)} to ${fd(b)}`} className={`tsum ${n.type}${late || past ? ' late' : ''}`} data-id={n.id} role="button" aria-label={`${cd} ${n.name}: ${nd} of ${tot} ${unit} done (${pct}%), ${fd(a)} to ${fd(b)}`} tabIndex={0} style={{ left: px(x), width: px(wd), top: px(y + (ob ? 8 : 10)) }}><i style={{ width: pct + '%' }}></i>{!ob && fc ? <b className="cap" style={{ background: fc }}></b> : null}</div>
-    <span className="tsl" style={{ left: px(x + wd + 10), top: px(y + 6) }}><b>{`${nd} of ${tot} ${unit} done`}</b>{` · ${fr(a, b)}`}
-      {late ? <>{' · '}<span className="ltc">{`${late}${ob ? (late === 1 ? ' feature' : ' features') + ' with late work' : ' late'}`}</span></> : null}
-      {risk ? <>{' · '}<span className="ltc">{`${risk}${ob ? (risk === 1 ? ' feature' : ' features') : ''} at risk`}</span></> : null}
-      {past ? <>{' · '}<span className="ltc">{typeof past === 'number' ? `${past} ${past === 1 ? 'feature ends' : 'features end'} after release due` : `ends after ${past.name} due ${fd(dn(past.due)!)}`}</span></> : null}
-    </span>
+    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fd(a)} to ${fd(b)}`, false)}
+    <span className="tsl" style={{ left: px(x + wd + 10), top: px(y + 6) }}>{label}</span>
+  </>;
+}
+
+/** An objective or feature with a Start or Due of its own (#557): that Start to Due as its bar (resized by its ends,
+ * moved by its middle), or a lone marker for the one date it has, over a lighter band where its tasks run (from-to).
+ * lateIn: late or past its release by its tasks, as the undated bar shows. */
+function OwnSummary({ C, n, g, y, X, ppd, lateIn, label, tip, bar }: { C: Computed; n: Item; g: GrpDates; y: number; X: (d: number) => number; ppd: number; lateIn: boolean; label: ReactNode; tip: string;
+  bar: (left: number, width: number, cls: string, tip: string, drag: boolean) => ReactNode }) {
+  const flag = grpFlagT(C, g), st = lateIn || grpLate(g) ? ' late' : grpRisk(g) ? ' risk' : '', say = `${tip}. ${grpSay(g)}${flag ? '. ' + flag : ''}`;
+  const one = g.due ?? g.sb!, [s0, e0] = g.sb !== null && g.due !== null ? [Math.min(g.sb, g.due), Math.max(g.sb, g.due)] : [one, one];
+  const f0 = g.from ?? g.to, f1 = g.to ?? g.from, band = f0 !== null && f1 !== null ? [Math.min(f0, f1), Math.max(f0, f1)] as const : null;
+  const both = g.sb !== null && g.due !== null, w = Math.max(6, (e0 - s0 + 1) * ppd), right = Math.max(both ? X(s0) + w : X(s0) + ppd / 2 + 7, band ? X(band[1] + 1) : 0);
+  return <>
+    {band ? <i className="tsband" style={{ left: px(X(band[0])), width: px(Math.max(4, (band[1] - band[0] + 1) * ppd)), top: px(y + 6) }}></i> : null}
+    {both ? bar(X(s0), w, st, say, true)
+      : <span data-tip={say} className={`tmk tgm${st}`} data-id={n.id} data-tdrag={n.id} role="button" aria-label={say} tabIndex={0} style={{ left: px(X(s0) + ppd / 2 - 7), top: px(y + 5) }}><span className={g.due !== null ? 'gdue' : 'gsta'}></span></span>}
+    <span className="tsl" style={{ left: px(right + 10), top: px(y + 6) }}>{label}{flag ? <>{' · '}<span className="ltc">{flag.split(':')[0]}</span></> : null}</span>
   </>;
 }
 

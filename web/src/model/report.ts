@@ -5,6 +5,7 @@
 import { isoDay } from '../../../shared/dates';
 import { dn, live, fd, KIND, RAIDT, raidLate, DST, XSL } from './core';
 import { linksText } from './textLinks';
+import { grpFlagT, grpSay } from './grpDates';
 import { flagT, lateHeld, planCalc } from './compute';
 import { comparePlans, stepTxt, type ItemDiff } from './compare';
 import type { Computed, Item, ItemType, Plan } from './types';
@@ -32,6 +33,8 @@ export interface ReportData {
   progress: Progress;
   finished: ReportRow[]; slipped: ReportRow[]; added: ReportRow[]; removed: ReportRow[];
   milestones: ReportRow[]; externals: ReportRow[];
+  /** Late and at-risk objectives and features by their own Due (#557), with their dates; absent on reports saved before. */
+  groups?: ReportRow[];
   /** Present while Risks & issues is on: open entries (new and overdue ones noted), and the counts. */
   raid?: { open: number; added: number; overdue: number; rows: ReportRow[] };
   /** Present while the Decision log is on: decisions decided since. */
@@ -82,7 +85,8 @@ export function buildReport(B: Plan, N: Plan, on: { raid: boolean; dec: boolean 
   const removed = cmp.items.filter(d => d.kind === 'removed').map(d => row(CB, CB.map[d.id]!, KIND[d.type]));
   const flagged = (xs: Item[]) => xs.filter(n => !CN.done(n.id)).flatMap(n => { const f = flag(CN, n.id); return f ? [row(CN, n, n.due ? `${f}; due ${day(n.due)}` : f)] : [] });
   const asof = isoDay(CN.T);
-  const r: ReportData = { title: N.title, asof, progress, finished, slipped, added, removed, milestones: flagged(CN.mss), externals: flagged(CN.exts) };
+  const groups = N.items.flatMap(n => { const g = CN.gd[n.id], f = grpFlagT(CN, g); return g && f ? [row(CN, n, `${f}; ${grpSay(g, ', ')}`)] : [] });
+  const r: ReportData = { title: N.title, asof, progress, finished, slipped, added, removed, milestones: flagged(CN.mss), externals: flagged(CN.exts), groups };
   if (on.raid) {
     const was = new Set((B.raid ?? []).map(x => x.id)), open = live(N.raid).filter(x => x.status === 'open');
     const isNew = (id: string) => !was.has(id), late = (x: typeof open[number]) => raidLate(x, asof);

@@ -1,6 +1,6 @@
 // The Portfolio (#379): portfolio() over two small plans: rows, rollups, late flags and the shared span.
 import { describe, expect, test } from 'bun:test';
-import { mk, norm } from '../src/model/core';
+import { dn, mk, norm } from '../src/model/core';
 import { portfolio } from '../src/model/portfolio';
 
 const A = norm({ title: 'A', cal: { asof: '2030-03-10' }, releases: [{ id: 'r', name: 'R1', due: '2030-03-05', status: 'planned' }], items: [
@@ -22,5 +22,18 @@ describe('portfolio (#379)', () => {
     expect(r!.a).toBe(r!.b);
     expect([P.lo, P.hi]).toEqual([o!.a, r!.b === null ? null : Math.max(r!.b, o!.b!)]);
     expect(P.plans[1]!.rows).toEqual([{ id: 'o2', kind: 'obj', name: 'Lone', a: null, b: null, done: 0, total: 0 }]);
+    // Without dates of their own, rows carry nothing more (#557).
+    expect(P.plans[0]!.rows.some(r => 'own' in r)).toBe(false);
+  });
+
+  test('objectives and features carry their own Start and Due with the late flag, and widen the span (#557)', () => {
+    const S = norm(JSON.parse(JSON.stringify(A)))!;
+    Object.assign(S.items.find(i => i.id === 'f')!, { startBy: '2030-01-15', due: '2030-02-20' });
+    Object.assign(S.items.find(i => i.id === 'o')!, { due: '2030-06-30' });
+    const P = portfolio([{ id: 'pa', name: 'Plan A', S }]), [o, f] = P.plans[0]!.rows;
+    // f: past its Due on Mar 10 with B still open, and B runs to Mar 1, past Feb 20.
+    expect(f!.own).toEqual({ sb: dn('2030-01-15'), due: dn('2030-02-20'), late: true, risk: false, flag: 'Overdue 18 days' });
+    expect(o!.own).toMatchObject({ sb: null, due: dn('2030-06-30'), late: false });
+    expect([P.lo, P.hi]).toEqual([dn('2030-01-15'), dn('2030-06-30')]);
   });
 });

@@ -63,6 +63,15 @@ function syncFields(P: Plan, st: SyncState & { records: SyncRec[] }, say: string
 }
 /** A value's hash for it.synced; undefined for blank, which is stored as nothing. */
 const hv = (v: CValue | undefined) => v === undefined || v === '' ? undefined : shortHash(String(v));
+/** Whether an objective's or feature's Start follows the tracker (#557): Jira with a start field, or GitLab, whose epics
+ * carry a start date even though its issues don't (so GitLab never owns a task's startBy). */
+const grpStart = (st: { owns?: string[]; int?: string }) => (st.owns || []).includes('startBy') || st.int === 'gitlab';
+/** An epic's (or initiative's) Start and Due for its objective or feature (#557). Due before Start can't be kept (the plan
+ * refuses it), so then Due is kept and Start dropped. */
+function grpDays(r: SyncRec) {
+  const due = r.due || '', sb = r.start || '';
+  return { due, sb: due && sb && sb > due ? '' : sb };
+}
 /** Labels and story points from the record itself, not the import's comma-joined column, so a GitLab label holding a comma
  * stays one label (#538). A record with no SP (GitLab Free, an unestimated issue) leaves the task's own. */
 function owned(it: Item, r: SyncRec, own: Set<string>) {
@@ -96,6 +105,15 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
     follow(e, r) }
   for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
+  // Objectives and features (#557): the import leaves their dates blank, so they come from the record. Like a task's,
+  // they follow the tracker when it owns them; a new one takes what the tracker has.
+  const added = new Set(x.add), gs = grpStart(st);
+  for (const it of [...x.upd.map(u => u[0]), ...x.add]) {
+    const r = it.type === 'obj' || it.type === 'feat' ? rec(it) : undefined; if (!r) continue; const g = grpDays(r), nw = added.has(it);
+    if (nw || own.has('due')) it.due = g.due;
+    if (nw || gs) it.startBy = g.sb;
+    if (it.due && it.startBy && it.startBy > it.due) it.startBy = '';
+  }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r) owned(it, r, own); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
   const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
   if (desc.length) say.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
@@ -110,13 +128,21 @@ export function syncGone(P: Plan, st: { records: SyncRec[] }) {
 
 const SYST: Record<string, string> = { todo: 'Not started', doing: 'In progress', done: 'Done' };
 /** status_name (#389): the plan's own status name, which Jira moves to when it has a status of that name. */
-export interface Change { item_id: string; key: string; status?: string; status_name?: string; assignee?: string; due?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
+export interface Change { item_id: string; key: string; status?: string; status_name?: string; assignee?: string; due?: string; start?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
 /** What Send changes would write: status (not Blocked), owner, due, Blocks links and writable mapped fields per keyed
- * task; keyless tasks to create. */
-export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[] }, canCreate: boolean) {
+ * task; keyless tasks to create; and a keyed objective's or feature's Due (and Start where the tracker has one, #557). */
+export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[]; owns?: string[]; int?: string }, canCreate: boolean) {
   const wf = (st.fields ?? []).filter(m => m.write).flatMap(m => { const f = planField(S, m); return f && f.type === m.type ? [[m, f] as const] : [] });
   const by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), ch: Change[] = [], make: { item_id: string }[] = [], say: string[] = [];
+  const ownDue = (st.owns || []).includes('due'), gs = grpStart(st);
   for (const it of S.items) {
+    if ((it.type === 'obj' || it.type === 'feat') && String(it.key || '').trim()) {
+      const r = by.get(String(it.key).trim().toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [], g = grpDays(r);
+      if (ownDue && (it.due || '') !== g.due) { c.due = it.due || ''; w.push('due ' + (it.due || 'none')) }
+      if (gs && (it.startBy || '') !== g.sb) { c.start = it.startBy || ''; w.push('start ' + (it.startBy || 'none')) }
+      if (w.length) { ch.push(c); say.push(`${r.key}: ${w.join('; ')}`) }
+      continue;
+    }
     if (it.type !== 'task') continue; const k = String(it.key || '').trim();
     if (!k) { if (canCreate) { make.push({ item_id: it.id }); say.push(`New issue: ${it.name || 'Untitled'}`) } continue }
     const r = by.get(k.toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [];

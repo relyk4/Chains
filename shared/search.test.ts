@@ -57,3 +57,10 @@ describe("snippet", () => {
     expect(snippet("x".repeat(100) + " vendor " + "y".repeat(100), "", ["vendor"], 40)).toMatch(/^…x{19} vendor y{13}…$/);
   });
 });
+
+test("an objective's or feature's own Start, Due and late flag match like a task's (#557)", () => {
+  const f = item({ type: "feat", start: "2027-01-01", due: "2027-02-01", late: true });
+  expect(matches(f, parseQuery("type:feature due<2027-03-01 start>=2027-01-01 late"))).toBe(true);
+  expect(matches(item({ type: "obj", due: "" }), parseQuery("due:none"))).toBe(true);
+  expect(matches(item({ type: "obj", due: "2027-02-01" }), parseQuery("due>2027-02-01"))).toBe(false);
+});

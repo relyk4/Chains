@@ -60,6 +60,15 @@ Jira. The [README](../README.md) has the short tour.
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Dates on objectives and features**: an objective or feature has its own
+  *Start* and *Due*, set in its editor, the Grid, the Gantt (drag its bar, or
+  its ends), the roadmap (dragging a linked bar asks first) or for several at
+  once from the selection bar or right-click. They sit beside the dates its
+  tasks give it ("Due Mar 31 · tasks run to Apr 14"), which still show when it
+  has none. Due can't be before Start. It is flagged *late* when it's past its
+  Due with work left or its tasks run past it, and *at risk* when an open task
+  is due within a week before it. Plans without these dates look as before.
+  PI objectives (Calendar > *Objectives*) are a different thing and have none.
 - **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
   every 2 weeks, every month or every sprint. When the task is marked done
   (anywhere: editor, Grid, Board, right-click or several at once), a copy is

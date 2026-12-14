@@ -9,6 +9,8 @@ import { monDay } from '../../../shared/dates';
 import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
 import { newItem } from '../model/addAt';
 import { planOwners } from '../model/compute';
+import { fd } from '../model/core';
+import { grpFlagT, grpLate, grpSay } from '../model/grpDates';
 import type { Computed, Item } from '../model/types';
 import { addHome } from '../state/actions';
 import { cell } from '../state/cell';
@@ -158,6 +160,7 @@ function Row({ t, C, cal, secs, edit, owners }: RowP) {
     <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'} onClick={e => openItem(t.id, { el: e.currentTarget })} onKeyDown={key}>
       <span className="bk-key">{C.lbl[t.id]}</span><span className="bk-tt">{t.name || 'Untitled'}</span>
     </button>
+    <FeatDue C={C} t={t} />
     <span className="bk-side">
       <StatusPick t={t} label={l} edit={edit} />
       <PointsPick t={t} label={l} edit={edit} />
@@ -165,6 +168,20 @@ function Row({ t, C, cal, secs, edit, owners }: RowP) {
     </span>
     {edit ? <MoveMenu t={t} l={l} secs={secs} cal={cal} /> : null}
   </li>;
+}
+
+/** The Due of a task's feature (#557), by the task: "1.2 due Mar 31", late when the feature is late by its dates; it
+ * opens the feature in the editor, where its Start and Due are set. Nothing while the feature has no Due. */
+function FeatDue({ C, t }: { C: Computed; t: Item }) {
+  let p = t.parent ? C.map[t.parent] : undefined;
+  while (p && p.type !== 'feat') p = p.parent ? C.map[p.parent] : undefined;
+  const f = p, g = f && C.gd[f.id];
+  if (!f || !g || g.due === null) return null;
+  const face = `${C.lbl[f.id] ?? 'Feature'} due ${fd(g.due)}`, flag = grpFlagT(C, g);
+  const say = `Feature ${`${C.lbl[f.id] ?? ''} ${f.name || 'Untitled'}`.trim()}: ${grpSay(g, ', ')}${flag ? '. ' + flag : ''}`;
+  // The name starts with the words on screen (WCAG 2.5.3).
+  return <button type="button" className={'chip bk-fd' + (grpLate(g) ? ' late' : '')} data-bk-fd={f.id} aria-label={`${face}. ${say}. Opens the feature`} data-tip={say}
+    onClick={e => openItem(f.id, { el: e.currentTarget })}>{face}</button>;
 }
 
 /** The row's moves for a single click or tap (WCAG 2.5.7): up, down, or to the end of another sprint. */
