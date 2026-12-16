@@ -8,6 +8,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointer
 import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
 import { isoDay, MON } from '../../../shared/dates';
 import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
+import { offBy, offTxt } from '../model/taskDates';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
 import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
@@ -42,6 +43,15 @@ const mY = (n: number) => { const d = dObj(n); return MON[d.getUTCMonth()] + ' '
 // A month cutting into the range's start can be too narrow for "Oct 2026": it says "Oct '26", or nothing when narrower.
 const mYfit = (n: number, w: number) => w >= 76 ? mY(n) : w >= 46 ? `${MON[dObj(n).getUTCMonth()]} '${String(dObj(n).getUTCFullYear()).slice(2)}` : '';
 const tipD = (l: string, v: string | undefined) => v ? `${l} ${fd(dn(v)!)}` : '';
+/** A task's dates for its bar's tooltip (#562), '' when it has none: "Target: Mar 2 → Mar 13 · Actual: started Mar 4
+ * (+2 days), not done yet"; each actual date with how far it is off its target. */
+function datesTip(sb: number | null, du: number | null, st: number | null, dd: number | null, done: boolean): string {
+  if (sb === null && du === null && st === null && dd === null) return '';
+  const at = (a: number, t: number | null) => { const o = offTxt(offBy(a, t)); return fd(a) + (o ? ` (${o})` : '') };
+  const tg = sb !== null && du !== null ? `${fd(sb)} → ${fd(du)}` : sb !== null ? `start ${fd(sb)}` : du !== null ? `end ${fd(du)}` : '';
+  const ac = st !== null && dd !== null ? `${at(st, sb)} → ${at(dd, du)}` : st !== null ? `started ${at(st, sb)}, ${done ? 'done' : 'not done yet'}` : dd !== null ? `done ${at(dd, du)}` : done ? 'done' : 'not started';
+  return (tg ? `Target: ${tg} · ` : '') + `Actual: ${ac}`;
+}
 const px = (n: number) => n + 'px';
 
 // ---------------------------------------------------------------- date drag (drag.js td)
@@ -62,10 +72,10 @@ function tdMove(e: PointerEvent) {
   e.preventDefault();
   const g = drawn.geo, [s, en] = tdRange(td), X = (d: number) => (d - g.lo) * g.ppd, C = store.get().plan.C, n = C.map[td.id]!, c = C.lbl[n.id];
   if (td.mode === 'd') td.el.style.left = px(X(s) + g.ppd / 2 - 7); else { td.el.style.left = px(X(s)); td.el.style.width = px(Math.max(6, (en - s + 1) * g.ppd)) }
-  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}` : td.mode === 's' ? `${c} start by ${fd(s)} (due ${fd(en)})` : td.mode === 'e' ? `${c} due ${fd(en)} (start by ${fd(s)})` : `${c} start by ${fd(s)}, due ${fd(en)}`);
+  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
 }
 /** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
-const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} Start ${fd(s)}, Due ${fd(en)}` : `${c} ${f === 'due' ? 'Due' : 'Start'} ${fd(s)}`;
+const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} Target start ${fd(s)}, Target end ${fd(en)}` : `${c} ${f === 'due' ? 'Target end' : 'Target start'} ${fd(s)}`;
 /** Sets an objective's or feature's own dates in one mutate() (one Undo step): Start s and Due en (s <= en) for both,
  * else the one it has to s. Both move in the order that keeps Due on or after Start at every step. */
 function grpCommit(id: string, f: GrpF, s: number, en: number) {
@@ -88,7 +98,7 @@ function tdEnd(cancel: boolean) {
   if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
   if (t.grp) { grpCommit(t.id, t.grp, s, en); return }
   mutate(() => { if (t.mode === 'd') n.due = isoDay(s); else if (t.mode === 's') n.startBy = isoDay(s); else if (t.mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } });
-  toast(t.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : t.mode === 's' ? `${c} start by ${fd(s)}.` : t.mode === 'e' ? `${c} due ${fd(en)}.` : `${c} start by ${fd(s)}, due ${fd(en)}.`);
+  toast(t.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : t.mode === 's' ? `${c} target start ${fd(s)}.` : t.mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
 }
 let tdOn = false;
 function tdWire() {
@@ -171,8 +181,8 @@ function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: num
   const a0 = st ?? (done ? dd : n.status === 'doing' ? (s0 ?? T) : null), a1 = done ? (dd ?? a0) : (started ? T : null), segs: [number, number, string][] = [];
   if (a0 !== null && a1 !== null && a1 >= a0) { const c = done ? 'done' : 'prog'; if (du !== null && a1 > du) { if (du >= a0) segs.push([a0, du, c]); segs.push([Math.max(a0, du + 1), a1, 'over']) } else segs.push([a0, a1, c]) }
   if (!started && s0 !== null && T > s0) segs.push([s0, T, 'ls']);
-  const what = stOf(L, n).name;
-  const tip = `${C.lbl[n.id]} ${n.name}. ${what}. ` + [tipD('Start by', n.startBy), tipD('due', n.due), tipD('started', n.startedOn), tipD('done', n.doneOn)].filter(Boolean).join(', ') + (f.od ? `. ${days(f.od)} past due` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
+  const what = stOf(L, n).name, dt = datesTip(sb, du, st, dd, done);
+  const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
   const seg = (base: number) => segs.map(([a, b, c]) => <i key={a + c} className={'sg ' + c} style={{ left: px(X(a) - base), width: px(Math.max(4, (b - a + 1) * ppd)) }}></i>);
   if (s0 !== null) return <div data-tip={tip} className={'tk' + (n.status === 'blocked' || C.eff[n.id] === 'blocked' ? ' blk' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;
   if (segs.length) return <div data-tip={tip} className="tko" data-id={n.id} role="img" aria-label={tip} style={{ left: 0, top: px(y + 6) }}>{seg(0)}</div>;
@@ -266,7 +276,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
     {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{bars}</div></div></div>
-      : <p className="empty">Add start-by, due, started or done dates to tasks, or due dates to milestones and external items, to see them here.</p>}
+      : <p className="empty">Add target or actual start and end dates to tasks, or due dates to milestones and external items, to see them here.</p>}
     {full || !list.length ? null : rz}
   </div>;
 }

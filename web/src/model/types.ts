@@ -221,11 +221,12 @@ export interface DateFlags {
   rkBy?: { id: string; pd: number; d: number; kind: 'start' | 'due' }[];
 }
 
-/** An objective's or feature's dates (#557, model/grpDates.ts): its own Start and Due (sb, due), the span its tasks
- * roll up to (from: the earliest start, startedOn else startBy; to: the latest end, doneOn when done else due) and
- * whether every task is done. Flags: od, days past its Due while not done; run, days its tasks run past its Due; fl,
+/** An objective's or feature's dates (#557, model/grpDates.ts): its own Target start and end (sb, due), the span its
+ * tasks roll up to (from: the earliest start, startedOn else startBy; to: the latest end, doneOn when done else due),
+ * its Actual start and end (#562; afrom: the earliest startedOn; ato: the latest doneOn, only once every task is done)
+ * and whether every task is done. Flags: od, days past its Due while not done; run, days its tasks run past its Due; fl,
  * days a done one finished after it; rk, the open tasks due within GRP_WARN days before it. */
-export interface GrpDates { sb: number | null; due: number | null; from: number | null; to: number | null; done: boolean; od?: number; run?: number; fl?: number; rk?: string[] }
+export interface GrpDates { sb: number | null; due: number | null; from: number | null; to: number | null; afrom: number | null; ato: number | null; done: boolean; od?: number; run?: number; fl?: number; rk?: string[] }
 
 /** A release's progress (relStats()), with calc()'s dates added. */
 export interface RelStat {

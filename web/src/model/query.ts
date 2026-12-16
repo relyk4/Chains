@@ -34,7 +34,7 @@ export function fieldsOf(S: Plan, C: Computed, withNotes = true) {
     return { notes, f: {
       type: n.type, status: [n.status, eff, (LBL[eff] || '').toLowerCase(), ...(own ? [own] : [])], owner: (n.owner || '').toLowerCase(), release: rel.toLowerCase(), plan: pn,
       hay, notes: notes.toLowerCase(), late: !!(df.ls || df.od) || grpLate(g), risk: !!df.rk || grpRisk(g), labels: labels.map(l => l.toLowerCase()),
-      sprint: n.sprint || '', pi: n.pi || '', due: n.due, start: n.startBy, done: n.doneOn, ...(n.sp !== undefined ? { sp: n.sp } : {}),
+      sprint: n.sprint || '', pi: n.pi || '', due: n.due, start: n.startBy, started: n.startedOn, done: n.doneOn, ...(n.sp !== undefined ? { sp: n.sp } : {}),
     } };
   };
 }

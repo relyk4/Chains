@@ -119,7 +119,7 @@ export function StatusCell({ C, it }: { C: Computed; it: Item }) {
 export function Flags({ C, it }: { C: Computed; it: Item }) {
   const oot = useStore(s => s.plan.oo.get(it.id)), rf = useRaidFlag(it.id);
   if (isGrp(it)) {
-    // An objective's or feature's own Due (#557) makes it late or at risk.
+    // An objective's or feature's own target end (#557) makes it late or at risk.
     const g = C.gd[it.id], tip = grpFlagT(C, g), fl = grpLate(g) ? <i className="chip late" data-tip={tip}>Late</i> : grpRisk(g) ? <i className="chip late rk" data-tip={tip}>At risk</i> : null;
     return <>{rf ? <RaidFlag f={rf} /> : null}{rf && fl ? ' ' : null}{fl}</>;
   }
@@ -183,7 +183,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   return null;
 }
 
-/** An objective's or feature's Start or Due (#557): its own, late-flagged when it's late; unset, the date its tasks roll up
+/** An objective's or feature's target start or end (#557): its own, late-flagged when it's late; unset, the date its tasks roll up
  * to, muted. The tip says both. */
 function GrpDate({ C, it, k }: { C: Computed; it: Item; k: 'startBy' | 'due' }) {
   const g = C.gd[it.id]; if (!g) return null;
@@ -246,7 +246,7 @@ function setCell(id: string, k: string, v: string) {
     if (errs.length) { toast(`Could not use: ${errs.join(', ')}. Use codes like 1.2.2, ticket keys or X3, with an optional type such as SS+1.`); return false }
     mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
   }
-  // An objective's or feature's Start and Due (#557) stay in order; an edit that would swap them changes nothing.
+  // An objective's or feature's target start and end (#557) stay in order; an edit that would swap them changes nothing.
   if (isGrp(it) && (k === 'startBy' || k === 'due')) {
     const d = okd(v);
     if (!grpOrderOk(k === 'startBy' ? d : it.startBy, k === 'due' ? d : it.due)) { toast(GRP_ORDER); return false }
@@ -323,7 +323,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   }
   // Opening the calendar moves focus out of the input but not out of the cell; a picked day commits at once. Enter and
   // Tab take the text as the drawer would (12/5/26, Dec 9); text that isn't a date leaves the cell as it was.
-  // An objective's or feature's Start and Due (#557) keep each other's side: the calendar greys out the wrong days.
+  // An objective's or feature's target start and end (#557) keep each other's side: the calendar greys out the wrong days.
   const grp = isGrp(it) ? (k === 'startBy' ? { max: it.due || undefined } : k === 'due' ? { min: it.startBy || undefined } : null) : null;
   if (col.d) return <DateField {...p} {...grp} onRefuse={grp ? () => toast(GRP_ORDER) : undefined} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}

@@ -115,14 +115,15 @@ function Placer({ id, set }: { id: string; set: (p: { id: string; side: Side }) 
 function QuickFields({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const id = it.id, ext = it.type === 'ext';
   const status = (label: string, opts: [string, string][], val = it.status) => <label className="field">{label}<Select id="q-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>;
-  const date = (f: 'startBy' | 'due', label: string) => <DateIn label={label} id={'q-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} />;
+  const date = (f: 'startBy' | 'due' | 'startedOn' | 'doneOn', label: string) => <DateIn label={label} id={'q-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} />;
   const owner = <label className="field">{ext ? 'Contact' : 'Owner'}{ext ? <F it={it} f="owner" id="q-owner" placeholder="Who to ask on their side" /> : <OwnerF it={it} id="q-owner" placeholder="Unassigned" />}</label>;
   const frn = relName(S, C.map[it.parent!]?.rel || '');
   return <>
     <label className="field">Name<F it={it} f="name" id="q-name" /></label>
     {it.type === 'task' ? <>
       <div className="two">{status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id)}{owner}</div>
-      <div className="two">{date('startBy', 'Start by')}{date('due', 'Due')}</div>
+      <div className="two">{date('startBy', 'Target start')}{date('due', 'Target end')}</div>
+      <div className="two">{date('startedOn', 'Actual start')}{date('doneOn', 'Actual end')}</div>
       <div className="two"><label className="field">Release<Select id="q-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label><SpField it={it} id="q-sp" /></div>
       <p className="hint">{`Step ${C.step[id]} of ${C.N}`}</p>
     </> : it.type === 'ms' ? <>

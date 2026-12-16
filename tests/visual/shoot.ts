@@ -162,6 +162,8 @@ const STATES: State[] = [
   { name: 'shortcuts', run: async p => { await p.keyboard.press('?'); await p.waitForSelector('#qf-keys'); await p.waitForTimeout(150) } },
   { name: 'settings-int-unlocked', run: async p => { await settings('int').run!(p); await p.click('[data-int="jira"] [data-ion]'); await p.waitForSelector('[data-int="jira"] [data-pane]'); await p.waitForTimeout(150) } },
   ...['task', 'feat', 'obj', 'ms', 'ext'].flatMap(k => [ed('ed-' + k, add(k)), ed(`ed-${k}-open`, add(k), secs)]),
+  // #562: a started task's Dates box (Target and Actual, the offset chips, the summary), and a feature's worked-out Actual.
+  ...([['ed-dates-task', '1.2.2'], ['ed-dates-feat', '1.2']] as const).map(([n, c]) => ed(n, view('grid'), async p => { await p.evaluate(c => { localStorage.setItem('planner.clickopens', 'panel'); ([...document.querySelectorAll('#gridv tbody tr')].find(r => r.querySelector('.gcd')?.textContent === c)!.querySelector('td.rn[data-open]') as HTMLElement).click() }, c); await p.waitForSelector('#dr.open') })),
   ed('ed-pick', add('task'), press('#f-pick')),
   ed('ed-links', add('task'), linked, press('#dr [data-lko]')),
   ed('ed-go', add('task'), linked, press('#dr .dep .dtop [data-go]')),

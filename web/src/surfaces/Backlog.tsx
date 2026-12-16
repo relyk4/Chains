@@ -177,7 +177,7 @@ function FeatDue({ C, t }: { C: Computed; t: Item }) {
   while (p && p.type !== 'feat') p = p.parent ? C.map[p.parent] : undefined;
   const f = p, g = f && C.gd[f.id];
   if (!f || !g || g.due === null) return null;
-  const face = `${C.lbl[f.id] ?? 'Feature'} due ${fd(g.due)}`, flag = grpFlagT(C, g);
+  const face = `${C.lbl[f.id] ?? 'Feature'} target end ${fd(g.due)}`, flag = grpFlagT(C, g);
   const say = `Feature ${`${C.lbl[f.id] ?? ''} ${f.name || 'Untitled'}`.trim()}: ${grpSay(g, ', ')}${flag ? '. ' + flag : ''}`;
   // The name starts with the words on screen (WCAG 2.5.3).
   return <button type="button" className={'chip bk-fd' + (grpLate(g) ? ' late' : '')} data-bk-fd={f.id} aria-label={`${face}. ${say}. Opens the feature`} data-tip={say}

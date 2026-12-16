@@ -247,7 +247,8 @@ describe('downloads match actions.js', () => {
     put(old, 'S', clone(plan)); old.Core.recalc();
     const S = clone(plan), C = cm.recalc(S, { ...base, relPage: null }).C;
     // PI and Sprint (#336) and Labels (#382) are columns the classic CSV doesn't have, empty in these plans.
-    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels|,,,)$/gm, '')).toBe(old.__x.csv());
+    // The date columns' headers were renamed (#562); their cells are as before.
+    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels|,,,)$/gm, '').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
     expect(ex.jiraCsv(S, C)).toBe(old.__x.jiraCsv());
     expect(ex.exportText(S)).toBe(old.__x.exportText());
   });

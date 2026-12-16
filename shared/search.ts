@@ -2,13 +2,14 @@
 // its computed states and dates, and the views' filters) and the server (other plans, from their stored JSON), so all
 // find the same things. A query is words and filters (type:task, status:blocked, owner:jo, release:R2, label:backend,
 // sprint:"Sprint 4", pi:"PI 2", plan:"Data platform", late, at-risk) and comparisons on dates and story points
-// (due<2027-01-15, start>=2027-01-01, done<=2027-02-01, sp>=5; due:none for none), joined by AND (or nothing), OR and
-// NOT, with parentheses. Words and filter values match in any case; a filter's value may be quoted to hold spaces.
+// (due<2027-01-15 on the target end, start>=2027-01-01 the target start, started>2027-01-01 the actual start,
+// done<=2027-02-01 the actual end, sp>=5; due:none for none), joined by AND (or nothing), OR and NOT, with parentheses.
+// Words and filter values match in any case; a filter's value may be quoted to hold spaces.
 
 export const FILTER_KEYS = ["type", "status", "owner", "release", "plan", "label", "sprint", "pi"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
-/** Keys compared with <, <=, >, >= or = (':' is =): three dates (YYYY-MM-DD) and story points. */
-export const CMP_KEYS = ["due", "start", "done", "sp"] as const;
+/** Keys compared with <, <=, >, >= or = (':' is =): four dates (YYYY-MM-DD) and story points. */
+export const CMP_KEYS = ["due", "start", "started", "done", "sp"] as const;
 export type CmpKey = (typeof CMP_KEYS)[number];
 export type Op = "<" | "<=" | ">" | ">=" | "=";
 /** The longest search, in characters and in terms (words, filters and comparisons); the server refuses longer ones and the page says so. */
@@ -125,7 +126,7 @@ export const itemOnly = (q: Query) => q.adv || q.late || q.risk || Object.keys(q
  * are YYYY-MM-DD, '' or absent for none. status lists every name its status goes by. */
 export interface Fields {
   type: string; status: string[]; owner: string; release: string; plan: string; hay: string; notes: string; late?: boolean; risk?: boolean;
-  labels?: string[]; sprint?: string; pi?: string; due?: string; start?: string; done?: string; sp?: number;
+  labels?: string[]; sprint?: string; pi?: string; due?: string; start?: string; started?: string; done?: string; sp?: number;
 }
 
 function cmp(x: Fields, k: CmpKey, op: Op, v: string): boolean {

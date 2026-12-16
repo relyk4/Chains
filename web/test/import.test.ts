@@ -268,8 +268,8 @@ describe("objectives' and features' own Start and Due (#557)", () => {
     { id: 't', type: 'task', name: 'Task', parent: 'f', due: '2030-03-02' }] })!;
   test('the CSV download writes them with the flag, and importing it makes them again', () => {
     const S = plan(), rows = im.parseCSV(ex.csv(S, cm.planCalc(S))), h = rows[0]!, at = (n: string) => rows.find(r => r[2] === n)!;
-    expect([h.indexOf('Start by'), h.indexOf('Due'), h.indexOf('Date flag')].map(i => at('Feat')[i])).toEqual(['', '2030-03-05', 'Overdue 5 days']);
-    expect(at('Obj')[h.indexOf('Start by')]).toBe('2030-01-01');
+    expect([h.indexOf('Target start'), h.indexOf('Target end'), h.indexOf('Date flag')].map(i => at('Feat')[i])).toEqual(['', '2030-03-05', 'Overdue 5 days']);
+    expect(at('Obj')[h.indexOf('Target start')]).toBe('2030-01-01');
     const b = im.buildImport(src(rows, 'X')), by = (n: string) => b.items.find(i => i.name === n)!;
     expect([by('Obj').startBy, by('Obj').due, by('Feat').startBy, by('Feat').due]).toEqual(['2030-01-01', '2030-06-30', '', '2030-03-05']);
   });
@@ -282,5 +282,22 @@ describe("objectives' and features' own Start and Due (#557)", () => {
     expect([ob.startBy, ob.due, f.due]).toEqual(['2030-01-01', '2030-04-01', '2029-01-01']);
     const Q = plan(); im.impApply(Q, im.buildImport(src([['Level', 'Name', 'Due'], ['Objective', 'Obj', '2029-12-01']], 'X')));
     expect(Q.items.find(i => i.id === 'o')!.startBy).toBe('');
+  });
+});
+
+describe('date columns by their new and old names (#562)', () => {
+  const F = ['startBy', 'due', 'startedOn', 'doneOn'];
+  test('Target/Actual start and end, and the old Start by, Due, Started and Done, map to the same fields', () => {
+    for (const h of [['Name', 'Status', 'Target start', 'Target end', 'Actual start', 'Actual end'], ['Name', 'Status', 'Start by', 'Due', 'Started', 'Done']]) {
+      const m = im.guessMap(h);
+      expect(F.map(f => m[f])).toEqual([2, 3, 4, 5]);
+      expect(m.status).toBe(1);
+    }
+  });
+  test('a task\'s four dates come back from the CSV download', () => {
+    const S = core.norm({ title: 'D', items: [{ id: 'o', type: 'obj', name: 'Obj' }, { id: 'f', type: 'feat', name: 'Feat', parent: 'o' },
+      { id: 't', type: 'task', name: 'Task', parent: 'f', status: 'done', startBy: '2030-01-01', due: '2030-01-09', startedOn: '2030-01-02', doneOn: '2030-01-08' }] })!;
+    const rows = im.parseCSV(ex.csv(S, cm.planCalc(S))), t = im.buildImport(src(rows, 'X')).items.find(i => i.name === 'Task')!;
+    expect(F.map(f => t[f as keyof typeof t])).toEqual(['2030-01-01', '2030-01-09', '2030-01-02', '2030-01-08']);
   });
 });

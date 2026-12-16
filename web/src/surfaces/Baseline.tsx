@@ -10,8 +10,10 @@ import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
 import { Tip } from '../ui/Tip';
+import { DATE_LABELS } from '../../../shared/plan';
 
-const DATE_L: Record<DateKey, string> = { startBy: 'Start by', due: 'Due', startedOn: 'Started', doneOn: 'Done' };
+/** A date's name by the item's type: milestones' and externals' dates keep their own words (#562). */
+const dateL = (d: ItemDiff, k: DateKey): string => (d.type === 'ms' && k === 'due' ? 'Due' : d.type === 'ext' && k === 'due' ? 'Expected' : d.type === 'ext' && k === 'doneOn' ? 'Delivered' : DATE_LABELS[k]);
 const TASK_ST: Record<string, string> = { todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' };
 const stTxt = (d: ItemDiff, s: string) => (d.type === 'ext' ? XSL[s] : d.type === 'ms' ? (s === 'done' ? 'Reached' : 'Open') : TASK_ST[s]) ?? s;
 const dTxt = (v: string) => v ? fd(dn(v)!) : 'none';
@@ -24,7 +26,7 @@ export function changeParts(d: ItemDiff): { k: string; short: string; long: stri
   const o: { k: string; short: string; long: string; cls: string }[] = [];
   if (d.step) o.push({ k: 'step', short: `Step ${stepTxt(d.step.delta)}`, long: `Step ${d.step.from} to ${d.step.to}`, cls: d.step.delta > 0 ? 'late' : 'ok' });
   const ds = DATE_KEYS.filter(k => d.dates?.[k]);
-  if (ds.length) o.push({ k: 'dates', short: ds.length === 1 ? DATE_L[ds[0]!] : 'Dates', long: ds.map(k => `${DATE_L[k]} ${dTxt(d.dates![k]!.from)} to ${dTxt(d.dates![k]!.to)}`).join('; '), cls: '' });
+  if (ds.length) o.push({ k: 'dates', short: ds.length === 1 ? dateL(d, ds[0]!) : 'Dates', long: ds.map(k => `${dateL(d, k)} ${dTxt(d.dates![k]!.from)} to ${dTxt(d.dates![k]!.to)}`).join('; '), cls: '' });
   if (d.owner) o.push({ k: 'owner', short: 'Owner', long: `Owner ${d.owner.from || 'none'} to ${d.owner.to || 'none'}`, cls: '' });
   if (d.status) o.push({ k: 'status', short: 'Status', long: `Status ${stTxt(d, d.status.from)} to ${stTxt(d, d.status.to)}`, cls: '' });
   if (d.parent) o.push({ k: 'parent', short: 'Moved', long: `Moved from ${d.parent.from || 'the top level'} to ${d.parent.to || 'the top level'}`, cls: '' });

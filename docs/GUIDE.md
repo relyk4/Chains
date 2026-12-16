@@ -60,19 +60,38 @@ Jira. The [README](../README.md) has the short tour.
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Task dates**: a task has two pairs of dates. *Target start* and *Target
+  end* are the plan; *Actual start* and *Actual end* are what happened. The
+  editor shows them in one *Dates* box, Target and Actual side by side by
+  Start and End. Under each actual date a chip says how far it is off its
+  target ("+2 days" late, "1 day early", "on time"), and a line under the box
+  sums it up ("Started 2 days late. 3 days left to the target end."); the
+  task's step has its own *Step* box. The actual dates fill in when the status
+  moves to In progress and Done, and you can correct them. Quick edit shows all
+  four, and the selection bar's *Dates* sets or clears the actual dates of
+  several tasks at once. The Grid's columns and the CSV download
+  use the same four names, and *Import* reads them as well as the older
+  *Start by*, *Due*, *Started* and *Done*. On the Gantt a task's outline
+  is its target dates and the fill its actual ones; a fill that runs past the
+  outline's end is an overrun (finished, or still going, after its target end).
+  Milestones keep *Due*, and externals *Expected* and *Delivered*.
 - **Dates on objectives and features**: an objective or feature has its own
-  *Start* and *Due*, set in its editor, the Grid, the Gantt (drag its bar, or
-  its ends), the roadmap (dragging a linked bar asks first) or for several at
-  once from the selection bar or right-click. They sit beside the dates its
-  tasks give it ("Due Mar 31 · tasks run to Apr 14"), which still show when it
-  has none. Due can't be before Start. It is flagged *late* when it's past its
-  Due with work left or its tasks run past it, and *at risk* when an open task
-  is due within a week before it. Plans without these dates look as before.
-  PI objectives (Calendar > *Objectives*) are a different thing and have none.
+  *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
+  its bar, or its ends), the roadmap (dragging a linked bar asks first) or for
+  several at once from the selection bar or right-click. Its *Actual* dates are
+  worked out from its tasks and can't be typed: it started when its first task
+  started, and ended when its last task finished (until then it reads *In
+  progress*). They sit beside the dates its tasks give it ("Target end Mar 31
+  · tasks run to Apr 14"), which still show when it has no target dates.
+  Target end can't be before target start. It is flagged *late* when it's past
+  its target end with work left or its tasks run past it, and *at risk* when
+  an open task is due within a week before it. Plans without these dates look
+  as before. PI objectives (Calendar > *Objectives*) are a different thing and
+  have none.
 - **Recurring tasks**: in a task's *Details*, *Repeats* can be every week,
   every 2 weeks, every month or every sprint. When the task is marked done
   (anywhere: editor, Grid, Board, right-click or several at once), a copy is
-  added right after it, not started, with its start-by and due dates moved on
+  added right after it, not started, with its target start and end moved on
   one period and, for *every sprint*, the next sprint on the team's Calendar
   (or the same name with its number one up). Dates move on from the task's own
   dates, not from the day it was done, so a task finished late can give a copy
@@ -204,7 +223,7 @@ Jira. The [README](../README.md) has the short tour.
   default the version saved with the last report (History lists it as
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
-  slipped (a later step, start-by or due date), what was added or removed,
+  slipped (a later step, target start or target end), what was added or removed,
   milestones and externals that are late or at risk (the map's Late and At
   risk flags), and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
@@ -315,9 +334,10 @@ The search box and every view's *Filter* share one query language.
   case. **Filters**: `type:task`, `status:blocked` (or a status's name),
   `owner:jo`, `label:backend`, `sprint:"Sprint 4"`, `pi:"PI 2"`,
   `release:R2`, `plan:"Data platform"` (search only), `late`, `at-risk`.
-- **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`,
-  `start>=2027-01-01` (*Start by*), `done<=2027-02-01`, `sp>=5`, and `due:none` for items
-  without one.
+- **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`
+  (target end), `start>=2027-01-01` (target start), `started>2027-01-01`
+  (actual start), `done<=2027-02-01` (actual end), `sp>=5`, and `due:none` for
+  items without one.
 - **AND, OR, NOT** (in capitals) and **parentheses**: `label:backend AND
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
   by AND.
@@ -566,7 +586,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
     and archived cards are done.
   - Asana: *Section/Column* is the status, a completed task is done, *Blocked By*
     links, and a subtask joins its parent's feature.
-  - Monday: *Status*, *Person*, *Tags*, and *Timeline* as start and due.
+  - Monday: *Status*, *Person*, *Tags*, and *Timeline* as target start and end.
   - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
   A status whose name matches one of the plan's own statuses keeps it.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
@@ -610,7 +630,7 @@ pick the file. The app recognises a Jira export and fills in the column choices:
 | Outward and Inward issue link (Blocks) | finish-to-start dependencies |
 | Assignee | owner |
 | Status Category (To Do, In Progress, Done) | status; a status named like "Blocked" stays Blocked |
-| Start date, Due date | Start by, Due |
+| Start date, Due date | Target start, Target end |
 | Fix Version/s | releases (the first one, if an issue has several) |
 | Sprint | sprint (the last one, if an issue was carried over) |
 | Issue key | ticket key |

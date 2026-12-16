@@ -103,7 +103,7 @@ export function Roadmap() {
       : <div id="rm-doc">
         <p className="rm-ph"><span>{S.title}</span><span className="muted">{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span></p>
         <RoadmapChart v={v} edit={edit} pick={id => rmEdit.set(id)} laneTools={(l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />} />
-        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit its look, colour and size. Drag anything up or down to place it, even on a bar or in another lane; drag a roadmap-only entry across to change its dates, a bar\'s ends for its dates and its bottom edge for its height, and the dot at an entry\'s right onto another for an arrow. With the keyboard: arrow keys move a focused entry (Shift: by a day or a pixel; Alt: a bar\'s end or its size). Linked entries\' dates follow the plan; moving a bar linked to objectives or features changes their Start and Due, after you confirm.' : 'Click an entry to see it.'}</p>
+        <p className="hint rm-hint rm-act">{edit ? 'Click an entry to edit its look, colour and size. Drag anything up or down to place it, even on a bar or in another lane; drag a roadmap-only entry across to change its dates, a bar\'s ends for its dates and its bottom edge for its height, and the dot at an entry\'s right onto another for an arrow. With the keyboard: arrow keys move a focused entry (Shift: by a day or a pixel; Alt: a bar\'s end or its size). Linked entries\' dates follow the plan; moving a bar linked to objectives or features changes their target start and end, after you confirm.' : 'Click an entry to see it.'}</p>
       </div>}
     <EntryDialog edit={edit} />
     {edit ? <BarDatesDialog /> : null}
@@ -112,7 +112,7 @@ export function Roadmap() {
 }
 
 /** Start and Due in words, from YYYY-MM-DD or ''. */
-const sayDates = (sb: string, due: string) => sb || due ? [sb ? 'Start ' + fd(dn(sb)!) : '', due ? 'Due ' + fd(dn(due)!) : ''].filter(Boolean).join(', ') : 'no dates';
+const sayDates = (sb: string, due: string) => sb || due ? [sb ? 'Target start ' + fd(dn(sb)!) : '', due ? 'Target end ' + fd(dn(due)!) : ''].filter(Boolean).join(', ') : 'no dates';
 
 /** Moving a bar linked to objectives and features (#557) asks first, saying what it does to their dates. Change makes
  * it one Undo step (confirmBarDates); Cancel leaves the bar where it was. */
