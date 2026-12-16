@@ -58,16 +58,20 @@ export const bulkStatus = (ids: string[], v: string) => mutate((S, C) => {
   const L = statuses(S), cat = L.find(s => s.id === v)?.cat ?? v;
   for (const id of ids) { const it = C.map[id]; if (it && !isGrp(it)) stampStatus(it, it.type === 'task' ? v : asKind(it, cat), L) }
 });
-/** Sets the Start (startBy) or Due of every objective and feature in ids to v ('' clears it), as one edit; refuses
- * them all, changing none, when any would end with Due before Start. */
+/** Sets the target start (startBy) or target end (due) of every objective and feature in ids to v ('' clears it), as
+ * one edit; refuses them all, changing none, when any would end with its target end before its target start. */
 export function setGrpAll(ids: string[], f: 'startBy' | 'due', v: string) {
   const C = store.get().plan.C, gs = ids.map(id => C.map[id]).filter((it): it is Item => !!it && isGrp(it));
   if (!gs.length) return;
   if (gs.some(it => !grpOrderOk(f === 'startBy' ? v : it.startBy, f === 'due' ? v : it.due))) { toast(GRP_ORDER); return }
   mutate((_, C2) => { for (const g of gs) { const it = C2.map[g.id]; if (it) setGrpDate(it, f, v) } });
 }
-/** Clears the Start and Due of every objective and feature in ids, as one edit. */
+/** Clears the target start and end of every objective and feature in ids, as one edit. */
 export const clearGrpAll = (ids: string[]) => each(ids, it => { if (isGrp(it)) { it.startBy = ''; it.due = '' } });
+/** Sets the actual start (startedOn) or actual end (doneOn) of every task in ids to v ('' clears it), as one edit (#562). */
+export const setActAll = (ids: string[], f: 'startedOn' | 'doneOn', v: string) => each(ids, it => { if (it.type === 'task') it[f] = v });
+/** Clears the actual start and end of every task in ids, as one edit. */
+export const clearActAll = (ids: string[]) => each(ids, it => { if (it.type === 'task') { it.startedOn = ''; it.doneOn = '' } });
 export const setRelAll = (ids: string[], r: string) => each(ids, it => { if (it.type === 'task') it.rel = r });
 function shiftAll(ids: string[], n: number) {
   each(ids, it => { if (it.xref) return; for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
@@ -94,6 +98,7 @@ export function deleteAll(ids: string[]) {
 
 export function BulkBar() {
   const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7'), [sb, setSb] = useState(''), [due, setDue] = useState('');
+  const [asb, setAsb] = useState(''), [aend, setAend] = useState('');
   const ids = msel.filter(id => C.map[id]), n = ids.length, edit = useCanEdit();
   if (!n || !edit) return null;
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
@@ -113,17 +118,24 @@ export function BulkBar() {
       <MItem data-rel="" onSelect={() => setRelAll(ids, '')}>Same as feature</MItem><MItem data-rel="-" onSelect={() => setRelAll(ids, '-')}>No release</MItem><Sep />
       {S.releases.map(r => <MItem key={r.id} data-rel={r.id} onSelect={() => setRelAll(ids, r.id)}>{r.name || 'Untitled release'}</MItem>)}
     </Menu>
-    <Pop id="bulk-dt" label="Shift dates" trigger={<Tip tip={dated ? undefined : 'None of them has a start-by or due date'} wrap={!dated}><button className="btn sm" id="bulk-dt-btn" disabled={!dated}>Dates<Ico n="chev-down" /></button></Tip>}>
-      <div className="bulk-f"><label className="field">Shift start-by and due dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
-        <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div>
+    <Pop id="bulk-dt" label="Dates" trigger={<Tip tip={dated || tasks ? undefined : 'None of them has a target start or end date'} wrap={!dated && !tasks}><button className="btn sm" id="bulk-dt-btn" disabled={!dated && !tasks}>Dates<Ico n="chev-down" /></button></Tip>}>
+      {dated ? <div className="bulk-f"><label className="field">Shift target start and end dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
+        <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div> : null}
+      {tasks ? <div className="bulk-f">
+        <DateField id="bulk-act-sb" label={`Set actual start for ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`} value={asb} onChange={setAsb} />
+        <button className="btn sm" id="bulk-act-sb-go" disabled={!asb} onClick={() => setActAll(ids, 'startedOn', asb)}>Set actual start</button>
+        <DateField id="bulk-act-end" label={`Set actual end for ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`} value={aend} onChange={setAend} />
+        <button className="btn sm" id="bulk-act-end-go" disabled={!aend} onClick={() => setActAll(ids, 'doneOn', aend)}>Set actual end</button>
+        <button className="btn sm" id="bulk-act-clear" onClick={() => clearActAll(ids)}><Ico n="x" />Clear actual dates</button>
+      </div> : null}
     </Pop>
-    {grps.length ? <Pop id="bulk-gd" label="Start and due of objectives and features" trigger={<button className="btn sm" id="bulk-gd-btn">Start / Due<Ico n="chev-down" /></button>}>
+    {grps.length ? <Pop id="bulk-gd" label="Target start and end of objectives and features" trigger={<button className="btn sm" id="bulk-gd-btn">Target dates<Ico n="chev-down" /></button>}>
       <div className="bulk-f">
-        <DateField id="bulk-gd-sb" label={`Set start for ${grps.length}`} value={sb} onChange={setSb} />
-        <button className="btn sm" id="bulk-gd-sb-go" disabled={!sb} onClick={() => setGrpAll(grps, 'startBy', sb)}>Set start</button>
-        <DateField id="bulk-gd-due" label={`Set due for ${grps.length}`} value={due} onChange={setDue} />
-        <button className="btn sm" id="bulk-gd-due-go" disabled={!due} onClick={() => setGrpAll(grps, 'due', due)}>Set due</button>
-        <button className="btn sm" id="bulk-gd-clear" onClick={() => clearGrpAll(grps)}><Ico n="x" />Clear dates</button>
+        <DateField id="bulk-gd-sb" label={`Set target start for ${grps.length}`} value={sb} onChange={setSb} />
+        <button className="btn sm" id="bulk-gd-sb-go" disabled={!sb} onClick={() => setGrpAll(grps, 'startBy', sb)}>Set target start</button>
+        <DateField id="bulk-gd-due" label={`Set target end for ${grps.length}`} value={due} onChange={setDue} />
+        <button className="btn sm" id="bulk-gd-due-go" disabled={!due} onClick={() => setGrpAll(grps, 'due', due)}>Set target end</button>
+        <button className="btn sm" id="bulk-gd-clear" onClick={() => clearGrpAll(grps)}><Ico n="x" />Clear target dates</button>
       </div>
     </Pop> : null}
     <Tip tip="Each one waits on the one picked before it (finish to start)"><button className="btn sm" id="bulk-chain" disabled={n < 2} onClick={() => chainAll(ids)}><Ico n="link" />Link in order</button></Tip>

@@ -1,4 +1,4 @@
-// Suggest dates (#408), from the Gantt's header: a preview of start-by and due dates for the open tasks
+// Suggest dates (#408), from the Gantt's header: a preview of target start and end dates for the open tasks
 // (model/schedule.ts). Nothing changes until Apply, which is one mutate(), so one Undo step.
 import { useMemo, useState } from 'react';
 import { fd, pl } from '../model/core';
@@ -55,9 +55,9 @@ function ScheduleDlg({ onClose }: { onClose: () => void }) {
       ? 'Days out are left out: this plan doesn\'t check whether owners are out (Plan settings).'
       : 'Days out aren\'t known here (they need a sign-in with the Calendar on), so only weekends and holidays are skipped.'}</p>}
     <p className="hint" id="sched-sum" role="status">{r.changes.length
-      ? `${pl(r.changes.length, 'task')} would get new dates. The last open task would finish ${r.finish === null ? '' : fd(r.finish)}${r.was === null ? '' : `; the latest due date now is ${fd(r.was)}`}.`
+      ? `${pl(r.changes.length, 'task')} would get new dates. The last open task would finish ${r.finish === null ? '' : fd(r.finish)}${r.was === null ? '' : `; the latest target end now is ${fd(r.was)}`}.`
       : 'Every open task already has these dates.'}{r.guessed ? ` ${pl(r.guessed, 'task')} without story points or dates ${r.guessed === 1 ? 'is' : 'are'} given one day.` : ''}</p>
-    {r.changes.length ? <div className="sched-tw"><table className="relp-t sched-t" id="sched-t"><thead><tr><th>Code</th><th>Task</th><th>Owner</th><th>Start by</th><th>Due</th></tr></thead><tbody>
+    {r.changes.length ? <div className="sched-tw"><table className="relp-t sched-t" id="sched-t"><thead><tr><th>Code</th><th>Task</th><th>Owner</th><th>Target start</th><th>Target end</th></tr></thead><tbody>
       {r.changes.map(c => { const t = C.map[c.id]!; return <tr key={c.id}><td className="gcd">{C.lbl[c.id]}</td><td>{t.name}</td><td>{t.owner}</td>{cell(c.startBy)}{cell(c.due)}</tr> })}
     </tbody></table></div> : null}
     <div className="btns"><span className="grow"></span>

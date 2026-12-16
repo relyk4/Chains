@@ -8,11 +8,11 @@
     <li data-v="map"><span class="lgw"><i class="b waiting chain"></i><i class="dot waiting chain"></i><i class="mk chain"></i><svg class="lgl" width="10" height="20" aria-hidden="true"><line class="g chain" x1="5" y1="0" x2="5" y2="20"/></svg></span><span><b>Held up by blocked work</b> Something it waits on is blocked</span></li>
    </ul></section>
    <section data-v="map list"><h3>Dates and risk</h3><ul>
-    <li><span class="lgw"><i class="b lstart" data-v="map"></i><i class="chip late">Late start 3d</i></span><span><b>Late start</b> Not started, past its start-by date</span></li>
-    <li><span class="lgw"><i class="b over" data-v="map"></i><i class="mk late" data-v="map"></i><i class="xk late" data-v="map"></i><i class="rmk late" data-v="map"></i><i class="chip late">Overdue 2d</i></span><span><b>Overdue</b> Not done, past its due date</span></li>
+    <li><span class="lgw"><i class="b lstart" data-v="map"></i><i class="chip late">Late start 3d</i></span><span><b>Late start</b> Not started, past its target start</span></li>
+    <li><span class="lgw"><i class="b over" data-v="map"></i><i class="mk late" data-v="map"></i><i class="xk late" data-v="map"></i><i class="rmk late" data-v="map"></i><i class="chip late">Overdue 2d</i></span><span><b>Overdue</b> Not done, past its target end or due date</span></li>
     <li><span class="lgw"><i class="b risk" data-v="map"></i><i class="mk risk" data-v="map"></i><i class="rmk risk" data-v="map"></i><i class="chip late rk">At risk</i></span><span><b>At risk</b> Waits on work due or expected after its own date</span></li>
     <li><span class="lgw"><i class="b waiting lchain" data-v="map"></i><i class="dot waiting lchain" data-v="map"></i><i class="mk lchain" data-v="map"></i><i class="xk lchain" data-v="map"></i><i class="chip late rk" data-v="list">Held by overdue</i></span><span><b>Held up by overdue work</b> Something it waits on is overdue</span></li>
-    <li data-v="map"><span class="lgw"><span class="du">Dec 5</span></span><span><b>Due date</b> On open tasks with no date flag</span></li>
+    <li data-v="map"><span class="lgw"><span class="du">Dec 5</span></span><span><b>Target end</b> On open tasks with no date flag</span></li>
     <li data-v="map"><span class="lgw"><span class="xd">Due Dec 5</span><span class="xd late">Due Dec 1</span></span><span><b>Milestone or external date</b> Orange when overdue</span></li>
     <li data-v="map"><span class="lgw"><span class="ltc">2 late</span></span><span><b>In a step header</b> Tasks in that step that are overdue or late to start</span></li>
    </ul></section>
@@ -61,11 +61,11 @@
     <li><span class="lgw"><i class="gapl"></i></span><span><b>Hidden steps</b> Steps the filter skips</span></li>
    </ul></section>
    <section data-v="map gantt"><h3>Timeline and Gantt</h3><ul>
-    <li><span class="lgw tlp"><i class="tk"></i></span><span><b>Plan</b> Start-by to due date</span></li>
-    <li><span class="lgw tlp"><i class="tk"><i class="sg prog"></i></i></span><span><b>In progress</b> Started, up to today</span></li>
-    <li><span class="lgw tlp"><i class="tk"><i class="sg done"></i></i></span><span><b>Done</b> Started to done</span></li>
-    <li><span class="lgw tlp"><i class="tk"><i class="sg over"></i></i></span><span><b>Past due</b> Time past its due date</span></li>
-    <li><span class="lgw tlp"><i class="tk"><i class="sg ls"></i></i></span><span><b>Should have started</b> Not started, past its start-by date</span></li>
+    <li><span class="lgw tlp"><i class="tk"></i></span><span><b>Plan</b> Target start → end (the plan)</span></li>
+    <li><span class="lgw tlp"><i class="tk"><i class="sg prog"></i></i></span><span><b>In progress</b> Actual start → today</span></li>
+    <li><span class="lgw tlp"><i class="tk"><i class="sg done"></i></i></span><span><b>Done</b> Actual start → end</span></li>
+    <li><span class="lgw tlp"><i class="tk"><i class="sg over"></i></i></span><span><b>Past target end</b> Actual past target end</span></li>
+    <li><span class="lgw tlp"><i class="tk"><i class="sg ls"></i></i></span><span><b>Should have started</b> Not started, past its target start</span></li>
     <li><span class="lgw tlp"><i class="tk blk"></i></span><span><b>Blocked</b></span></li>
     <li><span class="lgw tlp"><i class="tsum obj"><i></i></i><i class="tsum feat"><i></i></i></span><span><b>Objective or feature</b> Span of its dated work; green is the share done</span></li>
     <li><span class="lgw tlp"><i class="tsum feat late"><i></i></i></span><span><b>Late inside</b> Has late work, or ends after its release is due</span></li>
@@ -108,7 +108,7 @@
    <section><h3>Dates</h3><ul>
     <li>Steps are a sequence and carry no dates.</li>
     <li data-v="map">Drag a step edge to resize steps; double-click to reset.</li>
-    <li>Give tasks a start-by and due date, and milestones, external items and releases a due date, to flag late starts, overdue work and anything waiting on work due later.</li>
+    <li>Give tasks a target start and end, and milestones, external items and releases a due date, to flag late starts, overdue work and anything waiting on work due later.</li>
     <li>The status date in Plan settings sets what counts as today.</li>
    </ul></section>
   </div>

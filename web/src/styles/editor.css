@@ -90,3 +90,21 @@
 .mr-row{display:flex;align-items:center;gap:var(--s2);min-width:0}
 .mr-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mr-ref{color:var(--mute);font-variant-numeric:tabular-nums}
+/* The Dates box (#562, DatesBox.tsx): Target and Actual columns by Start and End rows, each actual date's offset chip
+   under it. The fields' own labels are for screen readers until under 900px, where it stacks (Target start, Target
+   end, Actual start, Actual end), each labelled in full. An objective's or feature's Actual is shown, not edited (.dts-ro). */
+.dts{display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,1fr);grid-template-areas:"c th ah" "rs ts as" "re te ae";align-items:start;gap:var(--s2) var(--s3);margin-top:var(--s4)}
+.dts-c{grid-area:c;font-size:var(--t-sm);font-weight:var(--w-medium)}
+.dts-h,.dts-r{color:var(--mute);font-size:var(--t-sm)}
+.dts-r{display:flex;align-items:center;min-height:var(--ctl)}
+.dts-th{grid-area:th}.dts-ah{grid-area:ah}.dts-rs{grid-area:rs}.dts-re{grid-area:re}.dts-ts{grid-area:ts}.dts-te{grid-area:te}.dts-as{grid-area:as}.dts-ae{grid-area:ae}
+.dts .field{margin-top:0}
+.dts .field>:is(.datef,.dts-ro){margin-top:0}
+.dts-ro{display:flex;align-items:center;min-height:var(--ctl);padding:0 var(--s3);border-radius:var(--r-2);background:var(--pane);font-weight:var(--w-regular)}
+.dts-off{margin-top:var(--s1)}
+@media(max-width:900px){
+  .dts{grid-template-columns:minmax(0,1fr);grid-template-areas:"c" "ts" "te" "as" "ae"}
+  .dts-h,.dts-r{display:none}
+  .dts .vh{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+  .dts .field>:is(.datef,.dts-ro){margin-top:var(--s1)}
+}

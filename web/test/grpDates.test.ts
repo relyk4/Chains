@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, mk, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
-import { GRP_WARN, grpFlagT, grpLate, grpOrderOk, grpSay, setGrpDate, spanTxt } from '../src/model/grpDates';
+import { GRP_WARN, grpActTxt, grpEnd, grpFlagT, grpLate, grpOrderOk, grpSay, setGrpDate, spanTxt } from '../src/model/grpDates';
 import type { Item, Plan } from '../src/model/types';
 
 const ASOF = '2030-03-10';
@@ -22,7 +22,7 @@ describe('norm() (#557)', () => {
 describe('roll-up (#557)', () => {
   test('no tasks: no span, not done, no flags', () => {
     const C = planCalc(plan([mk('o', 'obj', null, 'O'), mk('f', 'feat', 'o', 'F')]));
-    expect(C.gd.f).toEqual({ sb: null, due: null, from: null, to: null, done: false });
+    expect(C.gd.f).toEqual({ sb: null, due: null, from: null, to: null, afrom: null, ato: null, done: false });
     expect(spanTxt(C.gd.f!)).toBe('');
   });
   test('partly dated tasks: earliest start (startedOn over startBy), latest end (doneOn when done, else due)', () => {
@@ -40,20 +40,44 @@ describe('roll-up (#557)', () => {
   });
 });
 
+describe('actual dates (#562)', () => {
+  const S = () => plan([mk('o', 'obj', null, 'O'), mk('f', 'feat', 'o', 'F', { startBy: '2030-03-01', due: '2030-03-31' }), mk('g', 'feat', 'o', 'G'),
+    mk('a', 'task', 'f', 'A', { status: 'done', startBy: '2030-02-20', startedOn: '2030-03-03', doneOn: '2030-03-12' }),
+    mk('b', 'task', 'f', 'B', { status: 'doing', startBy: '2030-03-01', startedOn: '2030-03-05', due: '2030-04-30' }),
+    mk('c', 'task', 'g', 'C', { startBy: '2030-03-02', due: '2030-03-09' })]);
+  test('while a task is open: actual start is the earliest startedOn (not startBy), no actual end, "In progress"', () => {
+    const g = planCalc(S()).gd.f!;
+    expect([g.afrom, g.ato, g.from, g.to]).toEqual([d('2030-03-03'), null, d('2030-03-03'), d('2030-04-30')]);
+    expect([grpEnd(g), grpActTxt(g)]).toEqual(['In progress', 'Actual: started Mar 3, in progress']);
+    expect(grpSay(g)).toBe('Target start Mar 1 · Target end Mar 31 · Actual: started Mar 3, in progress · tasks run Mar 3 – Apr 30');
+  });
+  test('once every task is done: actual end is the latest doneOn', () => {
+    const P = S(); Object.assign(it(P, 'b'), { status: 'done', doneOn: '2030-03-28' });
+    const g = planCalc(P).gd.f!;
+    expect([g.afrom, g.ato]).toEqual([d('2030-03-03'), d('2030-03-28')]);
+    expect([grpEnd(g), grpActTxt(g)]).toEqual(['Mar 28', 'Actual: Mar 3 → Mar 28']);
+  });
+  test('none started: both empty; an objective takes its features\' tasks', () => {
+    const C = planCalc(S()), g = C.gd.g!;
+    expect([g.afrom, g.ato, grpEnd(g), grpActTxt(g)]).toEqual([null, null, '', '']);
+    expect([C.gd.o!.afrom, C.gd.o!.ato, grpEnd(C.gd.o!)]).toEqual([d('2030-03-03'), null, 'In progress']);
+  });
+});
+
 describe('flags (#557)', () => {
   const S = () => plan([mk('o', 'obj', null, 'O'), mk('f', 'feat', 'o', 'F', { startBy: '2030-03-01', due: '2030-03-31' }),
     mk('a', 'task', 'f', 'A', { due: '2030-03-20' }), mk('b', 'task', 'f', 'B', { due: '2030-03-26' })]);
   test('an open task due within the warning window before its Due: at risk, not late', () => {
     const C = planCalc(S()), g = C.gd.f!;
     expect(g.rk).toEqual(['b']); expect(grpLate(g)).toBe(false);
-    expect(grpFlagT(C, g)).toBe(`At risk: 1.1.2 is due within ${GRP_WARN} days of its due date`);
-    expect(grpSay(g)).toBe('Start Mar 1 · Due Mar 31 · tasks run to Mar 26');
+    expect(grpFlagT(C, g)).toBe(`At risk: 1.1.2 ends within ${GRP_WARN} days of its target end`);
+    expect(grpSay(g)).toBe('Target start Mar 1 · Target end Mar 31 · tasks run to Mar 26');
   });
   test('tasks running past its Due: late, by how many days', () => {
     const P = S(); it(P, 'b').due = '2030-04-14';
     const C = planCalc(P), g = C.gd.f!;
     expect([g.run, g.od, g.rk]).toEqual([14, undefined, undefined]); expect(grpLate(g)).toBe(true);
-    expect(grpFlagT(C, g)).toBe('Tasks run 14 days past its due date');
+    expect(grpFlagT(C, g)).toBe('Tasks run 14 days past its target end');
   });
   test('past its Due and not done: overdue; done late: finished after it, not flagged', () => {
     const P = S(); P.cal.asof = '2030-04-02';

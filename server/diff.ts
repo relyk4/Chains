@@ -1,16 +1,19 @@
 // The field-level change log: what one save changed, as rows people read in History.
 import { dumps, get, hkey, isDict, len, head, str, strip, truthy, type Dict, type JsonVal } from "./compat";
+import { DATE_LABELS } from "../shared/plan.ts";
 
 type Change = [item_id: unknown, item_type: string, item_name: unknown, field: string, old: unknown, new: unknown];
 
 const ITEM_FIELDS: [string, string][] = [
   ["name", "Name"], ["key", "Ticket key"], ["url", "Link override"], ["parent", "Parent"],
   ["owner", "Owner"], ["team", "Team"], ["status", "Status"], ["st", "Plan status"],
-  ["startBy", "Start by"], ["due", "Due"], ["startedOn", "Started"],
-  ["doneOn", "Done"], ["blocker", "External blocker"], ["rel", "Release"],
+  ["startBy", DATE_LABELS.startBy], ["due", DATE_LABELS.due], ["startedOn", DATE_LABELS.startedOn],
+  ["doneOn", DATE_LABELS.doneOn], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
   ["color", "Color"], ["sp", "Story points"], ["check", "Checklist"], ["est", "Estimate (hours)"], ["logged", "Logged (hours)"], ["left", "Remaining (hours)"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["labels", "Labels"], ["notes", "Notes"],
 ];
+/** Milestones' and externals' dates keep their own words (#562). */
+const TYPE_LABEL: Record<string, Record<string, string>> = { ms: { due: "Due" }, ext: { due: "Expected", doneOn: "Delivered" } };
 const REL_FIELDS: [string, string][] = [["name", "Name"], ["target", "Target"], ["status", "Status"],
   ["due", "Due"], ["gate", "Pinned gate"], ["notes", "Notes"]];
 export const STATUS: Record<string, string> = {
@@ -148,9 +151,10 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
       continue;
     }
     const was = oi.get(iid)!;
+    const own = lookup(TYPE_LABEL, get(it, "type"), {}) as Record<string, string>;
     for (const [f, label] of ITEM_FIELDS) {
       const a = get(was, f), b = get(it, f);
-      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), label, f === "st" ? stShow(was, a) : show(f, a), f === "st" ? stShow(it, b) : show(f, b)]);
+      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), own[f] ?? label, f === "st" ? stShow(was, a) : show(f, a), f === "st" ? stShow(it, b) : show(f, b)]);
     }
     const mp = markPos(was, names), np = markPos(it, names);
     if (mp !== np) out.push([iid, kind, get(it, "name", ""), "Position", mp, np]);

@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { days, fd, TYPES, tag } from '../model/core';
 import { lateHeld, rkTxt, tasksUnder, upOf } from '../model/compute';
 import { GRP_WARN, spanTxt } from '../model/grpDates';
+import { actualSay } from '../model/taskDates';
 import type { Computed, GrpDates, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
 import { useCanEdit } from '../state/hooks';
@@ -50,20 +51,19 @@ export const heldTxt = (C: Computed, list: string[]): ReactNode[] => list.length
 function grpLines(C: Computed, g: GrpDates): ReactNode[][] {
   const l: ReactNode[][] = [], s = spanTxt(g), n = g.rk?.length ?? 0;
   if (s) l.push([`Its ${s}.`]);
-  if (g.od) l.push([<b className="ltc">{`Overdue by ${days(g.od)}`}</b>, `: due ${fd(g.due!)}.`]);
-  if (g.run) l.push([<b className="ltc">Late:</b>, ` its tasks run to ${fd(g.to!)}, ${days(g.run)} past its due date.`]);
-  if (n) l.push([<b className="ltc">At risk:</b>, ` ${g.rk!.map(id => C.lbl[id]).join(', ')} ${n === 1 ? 'is' : 'are'} due within ${days(GRP_WARN)} of its due date.`]);
-  if (g.fl) l.push([`Finished ${days(g.fl)} after its due date.`]);
+  if (g.od) l.push([<b className="ltc">{`Overdue by ${days(g.od)}`}</b>, `: target end ${fd(g.due!)}.`]);
+  if (g.run) l.push([<b className="ltc">Late:</b>, ` its tasks run to ${fd(g.to!)}, ${days(g.run)} past its target end.`]);
+  if (n) l.push([<b className="ltc">At risk:</b>, ` ${g.rk!.map(id => C.lbl[id]).join(', ')} ${n === 1 ? 'ends' : 'end'} within ${days(GRP_WARN)} of its target end.`]);
+  if (g.fl) l.push([`Finished ${days(g.fl)} after its target end.`]);
   return l;
 }
-/** Date flags under an item's dates (map.js dateSay). */
+/** The summary under an item's dates (map.js dateSay): a task's actual dates against its target ones, then the flags. */
 export function DateSay({ C, it }: { C: Computed; it: Item }) {
-  const f = C.df[it.id] || {}, g = C.gd[it.id], l: ReactNode[][] = g ? grpLines(C, g) : [];
-  if (f.od) l.push([<b className="ltc">{`Overdue by ${days(f.od)}`}</b>, it.type === 'task' ? `: due ${fd(f.due!)}` : '', '.']);
-  if (f.ls) l.push([<b className="ltc">Late start:</b>, ` should have started by ${fd(f.sb!)}, ${days(f.ls)} ago.`]);
+  const f = C.df[it.id] || {}, g = C.gd[it.id], l: ReactNode[][] = g ? grpLines(C, g) : [], t = it.type === 'task', a = t ? actualSay(it, C.T) : '';
+  if (a) l.push([a]);
+  if (f.od) l.push([<b className="ltc">{`Overdue by ${days(f.od)}`}</b>, t ? `: target end ${fd(f.due!)}` : '', '.']);
+  if (f.ls) l.push([<b className="ltc">Late start:</b>, ` its target start was ${fd(f.sb!)}, ${days(f.ls)} ago.`]);
   if (f.rk) l.push([<b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`]);
-  if (f.sl) l.push([`Started ${days(f.sl)} after its start-by date.`]);
-  if (f.fl) l.push([`Finished ${days(f.fl)} after its due date.`]);
   return l.length ? <p className="dsay">{J(l.map((x, i) => [i ? <br /> : null, x]))}</p> : null;
 }
 /** A release's overdue and at-risk lines (views.js relSay). */
@@ -97,7 +97,7 @@ function pairFocus(b: HTMLButtonElement) {
 /** A step or gate button: after its action, focus moves to its pair if a re-render disabled it. */
 export const act = (a: string, fn: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { const b = e.currentTarget; fn(); if (PAIR[a]) pairFocus(b) };
 /** A plan date field: typing a whole date or picking one edits softly, after the undo snapshot taken on focus. */
-export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; onRefuse?: () => void } & Record<`data-${string}`, string>) {
+export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; placeholder?: string; onRefuse?: () => void } & Record<`data-${string}`, string>) {
   return <DateField value={value} onFocus={beginEdit} onChange={v => soft(S => set(S, v))} {...rest} />;
 }
 /** A button that asks for a second click before it fires (Delete). */

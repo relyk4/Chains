@@ -3,6 +3,7 @@
 // Every rule is an existing one: the comparison is comparePlans() (#335), late and at risk are the map's Late and At
 // risk focus (C.df's od, ls and rk, and lateHeld()), and an overdue RAID entry is raidLate().
 import { isoDay } from '../../../shared/dates';
+import { DATE_LABELS } from '../../../shared/plan';
 import { dn, live, fd, KIND, RAIDT, raidLate, DST, XSL } from './core';
 import { linksText } from './textLinks';
 import { grpFlagT, grpSay } from './grpDates';
@@ -55,11 +56,12 @@ function flag(C: Computed, id: string): string {
   return !f.od && !f.ls && lateHeld(C, id) ? 'Held up by late work' : flagT(C, f);
 }
 
-/** What slipped on a changed item: its step moved later, or its start-by or due date moved later. '' when neither. */
+/** What slipped on a changed item: its step moved later, or its target start or end moved later (a milestone's Due, an
+ * external's Expected date). '' when neither. */
 function slip(d: ItemDiff): string {
   const out: string[] = [];
   if (d.step && d.step.delta > 0) out.push(`Step ${d.step.from} to ${d.step.to} (${stepTxt(d.step.delta)})`);
-  for (const [k, l] of [['startBy', 'Start by'], ['due', 'Due']] as const) {
+  for (const [k, l] of [['startBy', DATE_LABELS.startBy], ['due', d.type === 'ms' ? 'Due' : d.type === 'ext' ? 'Expected' : DATE_LABELS.due]] as const) {
     const c = d.dates?.[k], a = c && dn(c.from), b = c && dn(c.to);
     if (c && a !== null && a !== undefined && b !== null && b !== undefined && b > a) out.push(`${l} ${day(c.from)} to ${day(c.to)}`);
   }

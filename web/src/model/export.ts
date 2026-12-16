@@ -7,6 +7,7 @@ import { grpFlagT } from './grpDates';
 import type { Computed, Item, Plan } from './types';
 import { cfText } from './fields';
 import { statuses, stOf } from './statuses';
+import { DATE_LABELS } from '../../../shared/plan';
 
 type Cell = string | number;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
@@ -30,7 +31,7 @@ export function csv(S: Plan, C: Computed) {
   const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f)] };
   // Custom fields (#360) go last, one column each, under their names.
   const fs = S.fields ?? [], cv = (n: Item) => fs.map(f => cfText(n, f)), blank = fs.map(() => ''), labs = (n: Item) => (n.labels ?? []).join(', ');
-  const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', 'Start by', 'Due', 'Started', 'Done', 'Date flag', 'PI', 'Sprint', 'Labels', ...fs.map(f => f.name)]];
+  const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', DATE_LABELS.startBy, DATE_LABELS.due, DATE_LABELS.startedOn, DATE_LABELS.doneOn, 'Date flag', 'PI', 'Sprint', 'Labels', ...fs.map(f => f.name)]];
   for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', linksText(m.notes, S, C), ...dcols(m), m.pi || '', m.sprint || '', labs(m), ...cv(m)]);
   for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S, C), ...dcols(x), '', '', labs(x), ...cv(x)]);
   for (const it of tree(C)) {

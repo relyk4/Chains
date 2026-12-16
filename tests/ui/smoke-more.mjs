@@ -127,14 +127,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); setVal(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle()};
     const feat = async () => (await mplan()).data.items.find(i => i.name === 'Source connectors'), fid = (await feat()).id;
-    ok(!cell('1.2', 'startBy').textContent && !cell('1.2', 'due').textContent, 'a feature without dates of its own has blank Start by and Due cells, as before');
+    ok($('#gridv [data-sort=startBy]').textContent === 'Target start' && $('#gridv [data-sort=due]').textContent === 'Target end' && $('#gridv [data-sort=startedOn]').textContent === 'Actual start' && $('#gridv [data-sort=doneOn]').textContent === 'Actual end', 'the Grid date columns read Target start, Target end, Actual start and Actual end (#562)');
+    ok(!cell('1.2', 'startBy').textContent && !cell('1.2', 'due').textContent, 'a feature without dates of its own has blank Target start and Target end cells, as before');
     await typeIn(cell('1.2', 'startBy'), '2027-03-01'); await typeIn(cell('1.2', 'due'), '2027-03-31'); await saved();
     let f = await feat();
-    ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s Start and Due typed in the Grid save on the feature');
+    ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s target start and end typed in the Grid save on the feature');
     await typeIn(cell('1.2', 'due'), '2027-02-01'); await saved();
-    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Due can\'t be before Start'), 'a Due before its Start is refused, with a message');
+    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start'), 'a target end before its target start is refused, with a message');
     cell('1.2', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
-    ok($('#dr #f-startBy')?.value === '2027-03-01' && $('#dr #f-due')?.value === '2027-03-31' && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its Start and Due beside the span its tasks run');
+    ok($('#dr #f-startBy')?.value === '2027-03-01' && $('#dr #f-due')?.value === '2027-03-31' && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its target start and end beside the span its tasks run');
+    ok($('#dr output#f-startedOn')?.textContent && $('#dr output#f-doneOn')?.textContent === 'In progress' && !$('#dr input#f-startedOn'), 'its Actual start and end are worked out from its tasks, shown, not edited (#562)');
     $('#dr [data-act=close]').click(); await settle();
     $('[data-view=gantt]').click(); await settle();
     const gbar = () => $(`#ganttv .tsum[data-id="${fid}"][data-tdrag]`);
@@ -150,6 +152,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle(); $('#undo').click(); await settle(); $('#undo').click(); await settle(); await saved();
     f = await feat(); ok(!f.startBy && !f.due && !gbar(), 'Undo takes the drag and both Grid edits back, one step each');
     $('[data-view=grid]').click(); await settle()}
+  // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
+  // picked tasks' actual dates, one Undo each
+  {const pc = (el, o = {}) => {fire(el, 'pointerdown'); fire(el, 'pointerup'); el.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, clientX: 5, clientY: 5, ...o}))};
+    const rn = () => $$('#gridv tr.task td.rn[data-open]')[0], tid = rn().dataset.open, act = k => $(`#gridv td[data-id="${tid}"][data-k=${k}]`).textContent;
+    const s0 = act('startedOn'), e0 = act('doneOn');
+    w.localStorage.setItem('planner.clickopens', 'quick'); pc(rn()); await settle();
+    ok(['q-startBy', 'q-due', 'q-startedOn', 'q-doneOn'].every(i => $('#qe #' + i)), 'quick edit on a task holds its Target start, Target end, Actual start and Actual end');
+    typeTo($('#q-doneOn'), '2027-01-05'); await settle();
+    const qOk = act('doneOn') === 'Jan 5'; $('#undo').click(); await settle();
+    ok(qOk && act('doneOn') === e0, 'an actual end typed in quick edit shows in the Grid, and one Undo takes it back');
+    press('Escape', $('#q-name')); await settle(); w.localStorage.setItem('planner.clickopens', 'panel');
+    pc(rn(), {shiftKey: true}); await settle();
+    $('#bulk-dt-btn').click(); await settle(); typeTo($('#bulk-act-sb'), '2027-01-04'); await settle(); $('#bulk-act-sb-go').click(); await settle();
+    const bOk = act('startedOn') === 'Jan 4'; $('#bulk-act-clear').click(); await settle();
+    const cOk = !act('startedOn') && !act('doneOn'); $('#undo').click(); await settle(); const uOk = act('startedOn') === 'Jan 4'; $('#undo').click(); await settle();
+    ok(bOk && cOk && uOk && act('startedOn') === s0 && act('doneOn') === e0, 'Dates > Set actual start and Clear actual dates apply to the picked task, one Undo each');
+    $('#bulk-x').click(); await settle()}
   {const codes = sel => $$(sel).map(r => r.querySelector('.cd, .gcd')?.textContent);
     const g = codes('#gridv tbody tr');
     ok(g.indexOf('X5') > g.indexOf('1.2.3') && g.indexOf('X5') < g.indexOf('1.3'), 'the grid shows an external under its feature');

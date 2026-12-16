@@ -198,9 +198,9 @@ function ItemMenu({ id }: { id: string }) {
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
     {grp ? <I data-cm="add" onSelect={() => addItem(n.type === 'obj' ? 'feat' : 'task', id)}><Ico n="plus" />{n.type === 'obj' ? 'Add a feature' : 'Add a task'}</I> : null}
     {fold}
-    {grp ? <Sub id="gd" label="Start and due" icon="calendar">
-      <I data-cm="gd-sb" onSelect={() => fieldAt(id, 'startBy')}><Ico n="calendar" />Set start…</I>
-      <I data-cm="gd-due" onSelect={() => fieldAt(id, 'due')}><Ico n="calendar" />Set due…</I>
+    {grp ? <Sub id="gd" label="Target dates" icon="calendar">
+      <I data-cm="gd-sb" onSelect={() => fieldAt(id, 'startBy')}><Ico n="calendar" />Set target start…</I>
+      <I data-cm="gd-due" onSelect={() => fieldAt(id, 'due')}><Ico n="calendar" />Set target end…</I>
       {n.startBy || n.due ? <I data-cm="gd-clear" onSelect={() => clearGrpAll([id])}><Ico n="x" />Clear dates</I> : null}
     </Sub> : null}
     {n.type === 'task' || n.type === 'feat' ? <RelSub ids={[id]} feat={n.type === 'feat'} /> : null}
@@ -252,7 +252,7 @@ function MultiMenu() {
     <I data-cm="dates" onSelect={() => bar('bulk-dt-btn')}><Ico n="calendar" />Shift dates…</I>
     {grps.length ? <>
       <I data-cm="gd-sb" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set start…</I>
-      <I data-cm="gd-due" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set due…</I>
+      <I data-cm="gd-due" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set target end…</I>
       <I data-cm="gd-clear" onSelect={() => clearGrpAll(grps)}><Ico n="x" />Clear dates</I>
     </> : null}
     <I data-cm="chain" onSelect={() => chainAll(ids)}><Ico n="link" />Link in order</I>

@@ -28,7 +28,7 @@ export function FeatDue({ C, x, d }: { C: Computed; x: RelStat; d: string }) {
   const g = C.gd[d]; if (!g || g.due === null) return null;
   const after = dueAfter(C, x, d), flag = grpFlagT(C, g);
   const tip = [after ? `The release is due ${fd(x.due!)}` : '', flag].filter(Boolean).join('. ');
-  return <span className={'chip relp-fd' + (after || grpLate(g) ? ' late' : '')} data-tip={tip || undefined}>{`Due ${fd(g.due)}${after ? ', after the release' : ''}`}</span>;
+  return <span className={'chip relp-fd' + (after || grpLate(g) ? ' late' : '')} data-tip={tip || undefined}>{`Target end ${fd(g.due)}${after ? ', after the release' : ''}`}</span>;
 }
 
 export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
@@ -57,7 +57,7 @@ function LateFeats({ C, x }: { C: Computed; x: RelStat }) {
   const late = x.feats.filter(d => dueAfter(C, x, d));
   if (!late.length) return null;
   const when = fd(x.due!);
-  return <p className="dsay relfc-fd" id="relfc-fd"><b className="ltc">{late.length === 1 ? `A feature is due after the release date, ${when}:` : `${late.length} features are due after the release date, ${when}:`}</b>
+  return <p className="dsay relfc-fd" id="relfc-fd"><b className="ltc">{late.length === 1 ? `A feature's target end is after the release date, ${when}:` : `${late.length} features have a target end after the release date, ${when}:`}</b>
     {late.map(d => <span key={d} className="relfc-f">{`${C.lbl[d] ?? ''} ${C.map[d]?.name || 'Untitled'}`.trim()}<FeatDue C={C} x={x} d={d} /></span>)}</p>;
 }
 

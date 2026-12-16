@@ -7,7 +7,7 @@ export interface GCol { k: string; l: string; w: number; d?: 1 }
 /** Every Grid column, in Default's order. A column added later shows in Default and unticked in saved views. */
 export const GCOLS: GCol[] = [
   { k: 'name', l: 'Name', w: 0 }, { k: 'key', l: 'Ticket', w: 110 }, { k: 'kind', l: 'Type', w: 120 }, { k: 'owner', l: 'Owner', w: 130 },
-  { k: 'status', l: 'Status', w: 150 }, { k: 'startBy', l: 'Start by', w: 112, d: 1 }, { k: 'due', l: 'Due', w: 112, d: 1 }, { k: 'startedOn', l: 'Started', w: 112, d: 1 }, { k: 'doneOn', l: 'Done', w: 112, d: 1 },
+  { k: 'status', l: 'Status', w: 150 }, { k: 'startBy', l: 'Target start', w: 112, d: 1 }, { k: 'due', l: 'Target end', w: 112, d: 1 }, { k: 'startedOn', l: 'Actual start', w: 112, d: 1 }, { k: 'doneOn', l: 'Actual end', w: 112, d: 1 },
   { k: 'rel', l: 'Release', w: 150 }, { k: 'pi', l: 'PI', w: 110 }, { k: 'sprint', l: 'Sprint', w: 130 }, { k: 'labels', l: 'Labels', w: 160 }, { k: 'deps', l: 'Depends on', w: 230 }, { k: 'step', l: 'Step', w: 64 }, { k: 'prio', l: 'Priority', w: 84 }, { k: 'score', l: 'Score', w: 84 }, { k: 'sp', l: 'Story points', w: 96 }, { k: 'est', l: 'Estimate', w: 90 }, { k: 'logged', l: 'Logged', w: 90 }, { k: 'left', l: 'Remaining', w: 100 }, { k: 'check', l: 'Checklist', w: 96 }, { k: 'flags', l: 'Flags', w: 190 }, { k: 'notes', l: 'Notes', w: 280 }];
 /** Null prototype: a stored key like 'toString' or '__proto__' finds nothing. */
 export const GCOL: Record<string, GCol> = Object.assign(Object.create(null) as Record<string, GCol>, Object.fromEntries(GCOLS.map(c => [c.k, c])));

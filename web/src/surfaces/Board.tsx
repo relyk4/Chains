@@ -122,14 +122,14 @@ function LaneDates({ C, id, edit }: { C: Computed; id: string; edit: boolean }) 
   const g = C.gd[id], it = C.map[id];
   if (!g || !it) return null;
   const name = `${C.lbl[id] ?? ''} ${it.name || 'Untitled'}`.trim(), kind = it.type === 'obj' ? 'objective' : 'feature';
-  const face = g.due !== null ? `Due ${fd(g.due)}` : g.sb !== null ? `Start ${fd(g.sb)}` : '', flag = grpFlagT(C, g);
+  const face = g.due !== null ? `Target end ${fd(g.due)}` : g.sb !== null ? `Target start ${fd(g.sb)}` : '', flag = grpFlagT(C, g);
   const cls = 'chip kn-due' + (grpLate(g) ? ' late' : grpRisk(g) ? ' late rk' : ''), tip = [grpSay(g, ', '), flag].filter(Boolean).join('. ');
   if (!edit) return face ? <span className={cls} data-tip={tip}>{face}</span> : null;
   return <Pop id={'kn-gd-' + id} label={`Dates of ${name}`} className="menu kn-gdp" trigger={<button type="button" className={face ? cls : 'btn sm quiet kn-due'} data-kn-gd={id}
-    aria-label={`${face || 'No dates'}. Set the dates of ${name}`} data-tip={tip || `Set the start and due dates of ${name}`}>{face || <><Ico n="calendar" />Dates</>}</button>}>
+    aria-label={`${face || 'No dates'}. Set the dates of ${name}`} data-tip={tip || `Set the target start and end of ${name}`}>{face || <><Ico n="calendar" />Dates</>}</button>}>
     <div className="kn-gdf">
-      <DateField label="Start" id={'kn-gd-sb-' + id} value={it.startBy} max={it.due || undefined} onCommit={v => setLaneDate(id, 'startBy', v)} onRefuse={() => toast(GRP_ORDER)} />
-      <DateField label="Due" id={'kn-gd-due-' + id} value={it.due} min={it.startBy || undefined} onCommit={v => setLaneDate(id, 'due', v)} onRefuse={() => toast(GRP_ORDER)} />
+      <DateField label="Target start" id={'kn-gd-sb-' + id} value={it.startBy} max={it.due || undefined} onCommit={v => setLaneDate(id, 'startBy', v)} onRefuse={() => toast(GRP_ORDER)} />
+      <DateField label="Target end" id={'kn-gd-due-' + id} value={it.due} min={it.startBy || undefined} onCommit={v => setLaneDate(id, 'due', v)} onRefuse={() => toast(GRP_ORDER)} />
       {flag ? <p className="hint ltc">{flag}</p> : null}
       <div className="btns">
         <button type="button" className="btn sm" data-kn-gd-clear={id} disabled={!it.startBy && !it.due}

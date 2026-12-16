@@ -46,7 +46,9 @@ A plan has seven views of the same data. Switch between them at the top.
 - **Dependency map**: the main view. Work is laid out in *steps* (what can
   happen first, second, third) with arrows for what waits on what.
 - **Grid**: every item as a row, like a spreadsheet, to edit many at once.
-- **Gantt**: items as bars on a calendar, for the dates. *By owner* or *By team*
+- **Gantt**: items as bars on a calendar, for the dates. A task's outline is
+  its target dates and the fill its actual ones, so work that runs past its
+  target end shows at a glance. *By owner* or *By team*
   puts the tasks in a swimlane per owner or team.
   *Suggest dates* proposes dates for open tasks from their estimates, owners
   and dependencies.

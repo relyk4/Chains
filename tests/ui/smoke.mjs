@@ -737,6 +737,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const f = $('#f-notes'); typeTo(f, 'Notes mid-sentence'); f.setSelectionRange(6, 6); await saved();
       ok($('#f-notes') === f && f.value === 'Notes mid-sentence' && d.activeElement === f && f.selectionStart === 6 && $('#save').textContent.startsWith('Saved'), 'typing the notes survives the render after its autosave, with focus and caret');
       f.blur(); $('#undo').click(); await settle()}
+    // The Dates box (#562): a task's four dates in one box, each actual date's offset from its target as a chip
+    {const f = k => $('#dr #f-' + k), chip = k => $(`#dr .chip[data-off=${k}]`)?.textContent || '', id = barOf('2.1.3').dataset.id;
+      ok(['startBy', 'due', 'startedOn', 'doneOn'].every(k => f(k)?.closest('.dts')) && $('#dr .dts [for=f-startedOn]').textContent === 'Actual start'
+        && $('#dr details[data-sec=step] .edl').textContent === 'Step' && !$('#dr details[data-sec=step] [data-f=startedOn]'), 'a task\'s four dates sit in one Dates box, labelled in full; the side box holds only the step');
+      commit(f('startBy'), '2027-03-02'); await settle(); commit(f('due'), '2027-03-13'); await settle(); commit(f('startedOn'), '2027-03-04'); await settle();
+      ok(chip('start') === '+2 days' && $('#dr .chip.late[data-off=start]') && !chip('end') && $('#dr .dsay').textContent.includes('Started 2 days late.'), 'an actual start after the target start shows +2 days in the late colour, and the summary says so');
+      commit(f('doneOn'), '2027-03-12'); await settle();
+      ok(chip('end') === '1 day early' && $('#dr .chip.ok[data-off=end]'), 'an actual end before the target end shows 1 day early in the done colour');
+      await saved(); const t = (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === id);
+      ok(t.startBy === '2027-03-02' && t.due === '2027-03-13' && t.startedOn === '2027-03-04' && t.doneOn === '2027-03-12', 'the four dates save in the task\'s startBy, due, startedOn and doneOn');
+      pclick2($('[data-view=gantt]')); await until(() => $(`#ganttv .tk[data-id="${id}"]`), 'the task\'s Gantt bar');
+      ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes('Target: Mar 2 → Mar 13 · Actual: Mar 4 (+2 days) → Mar 12 (1 day early)'), 'the Gantt tooltip names the Target and Actual dates with their offsets');
+      pclick2($('[data-view=map]')); await settle(); pclick2(barOf('2.1.3')); await settle();
+      for (let i = 0; i < 4; i++) {$('#undo').click(); await settle()}
+      ok(f('startBy').value !== '2027-03-02' && !f('doneOn').value, 'one Undo per date edit puts them back')}
     pclick2($('[data-view=grid]')); await settle();
     ok(!isOpen() && !$('#gridv').hidden, 'clicking a view tab closes the editor and switches the view');
     pclick2($('[data-view=map]')); await settle()}
@@ -747,7 +762,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     w.localStorage.setItem('planner.clickopens', 'quick');
     pc(barOf('2.1.3')); await settle();
     ok(qe() && !isOpen() && $('#qe-h').textContent === 'Task 2.1.3' && d.activeElement === $('#q-name') && $('#grid .b.on')?.dataset.id === id, 'clicking a task bar opens quick edit on it, Name focused, with its chain still highlighted');
-    ok(['q-name', 'q-status', 'q-owner', 'q-startBy', 'q-due', 'q-rel'].every(i => $('#qe #' + i)), 'quick edit holds name, status, owner, start by, due and release');
+    ok(['q-name', 'q-status', 'q-owner', 'q-startBy', 'q-due', 'q-startedOn', 'q-doneOn', 'q-rel'].every(i => $('#qe #' + i)), 'quick edit holds name, status, owner, the target and actual dates and release');
     const n0 = $('#q-name').value; typeTo($('#q-name'), 'Quick renamed'); await settle();
     ok(rowOf('2.1.3').querySelector('.nm').textContent === 'Quick renamed', 'typing a name in quick edit updates the map');
     await pick($('#q-status'), 'blocked'); await settle();

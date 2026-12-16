@@ -6,3 +6,7 @@ export const VIEW_KEYS = ["view", "relOpen", "msCollapsed", "extCollapsed", "rel
 
 /** The most story points a task or sprint capacity takes (#157); values go in halves from 0. */
 export const MAX_SP = 999;
+
+/** A task's dates as people read them (#562), by stored field; objectives' and features' own startBy and due read the
+ * same. Milestones' and externals' dates keep their own words. */
+export const DATE_LABELS = { startBy: "Target start", due: "Target end", startedOn: "Actual start", doneOn: "Actual end" } as const;

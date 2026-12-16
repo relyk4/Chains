@@ -28,6 +28,20 @@ describe("diff", () => {
     ]);
   });
 
+  test("dates read Target/Actual start and end; a milestone's Due and an external's Expected and Delivered keep their words (#562)", () => {
+    const xs = [{ id: "m1", type: "ms", name: "M", deps: [] }, { id: "x1", type: "ext", name: "X", deps: [] }];
+    const b = plan({}, xs.map(x => ({ ...x }))), it = (id: string) => (b.items as Dict[]).find(i => i.id === id)!;
+    Object.assign(it("t1"), { startBy: "2030-01-01", due: "2030-01-05", startedOn: "2030-01-02", doneOn: "2030-01-04" });
+    Object.assign(it("o1"), { due: "2030-02-01" });
+    Object.assign(it("m1"), { due: "2030-03-01" });
+    Object.assign(it("x1"), { due: "2030-04-01", doneOn: "2030-04-02" });
+    expect(rows(plan({}, xs), b).map(r => [r[0], r[1]])).toEqual([
+      ["o1", "Target end"],
+      ["t1", "Target start"], ["t1", "Target end"], ["t1", "Actual start"], ["t1", "Actual end"],
+      ["m1", "Due"], ["x1", "Expected"], ["x1", "Delivered"],
+    ]);
+  });
+
   test("a plan's own status (#389) and labels (#382) show by name", () => {
     const sts = [{ id: "rev", name: "In review", cat: "doing" }], b = plan({ statuses: sts });
     Object.assign((b.items as Dict[])[1]!, { status: "doing", st: "rev", labels: ["ui", "api"] });
