@@ -51,7 +51,9 @@ A plan has seven views of the same data. Switch between them at the top.
   target end shows at a glance. *By owner* or *By team*
   puts the tasks in a swimlane per owner or team.
   *Suggest dates* proposes dates for open tasks from their estimates, owners
-  and dependencies.
+  and dependencies. Lines join each milestone to the tasks that achieve it,
+  and each external dependency to the tasks it holds up, in orange when the
+  dates conflict; click a milestone or external to pick those tasks.
 - **Releases**: what ships in each release, and whether it is on track. A
   release's page forecasts when it finishes at its recent pace.
 - **Board**: tasks as cards in a column per status, for a sprint or the whole

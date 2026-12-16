@@ -32,6 +32,8 @@
 .lgd .tk .sg{left:3px;right:3px}
 .lgd .tsum i{width:45%}
 .lgd .tln{display:inline-block;width:20px}
+.lgd .tlks{display:inline-block;width:28px;border-top:2px solid var(--mute)}
+.lgd .tlks.late{border-color:var(--late)}
 .lgv{position:relative;display:inline-block;width:24px;height:20px}
 .lgv>*{left:11px}
 .lgv>.tlw{left:3px;width:18px}

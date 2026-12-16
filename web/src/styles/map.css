@@ -267,6 +267,36 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlp .xq.delivered{background:var(--ok);border-color:var(--ok)}
 .tmk.od .dia,.tmk.od .xq{background:var(--late);border-color:var(--late)}
 .tln{position:absolute;height:0;border-top:2px dotted var(--mute)}
+/* Milestone and external lines (#564): one SVG under the bars and markers, which are solid and cover them. Muted ink, one
+   weight, no dashes; a conflict in --late. Each line has a wide unseen stroke (.tlkh) for its tooltip. */
+.tlk{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.tlkl{--c:var(--mute)}
+.tlkl.late{--c:var(--late)}
+.tlkp{fill:none;stroke:var(--c);stroke-width:1.5}
+.tlka{fill:var(--c)}
+.tlkh{fill:none;stroke:transparent;stroke-width:9;pointer-events:stroke}
+.tlkl:hover .tlkp{stroke-width:2.5}
+.tlkp.tlcn{stroke:var(--accent);stroke-width:2}
+/* The names of a marker's tasks that aren't drawn, after its stub. */
+.tlstub{position:absolute;display:flex;gap:var(--s3);align-items:center;font-size:var(--t-xs);line-height:18px;white-space:nowrap;padding:0 var(--s1);background:var(--bg);border-radius:var(--r-1);color:var(--mute)}
+.tlstub .lnk{white-space:nowrap}
+/* The dot to drag a link from: at a bar's end (onto a milestone) and under an external (onto a bar); on hover and focus. */
+.tcn{position:absolute;top:50%;right:-17px;width:10px;height:10px;margin-top:-5px;border:2px solid var(--accent);border-radius:50%;background:var(--bg);cursor:crosshair;touch-action:none;opacity:0}
+.tmk>.tcn{top:auto;right:auto;bottom:-12px;left:50%;margin:0 0 0 -5px}
+:is(.tk,.tmk):is(:hover,:focus-visible)>.tcn{opacity:1}
+:is(.tk,.tmk).cnto{outline:2px solid var(--accent);outline-offset:2px}
+/* A milestone's or external's picker of connected tasks. */
+.tlpk{width:var(--w-pop-max)}
+.tlpk-b{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1)}
+.tlpk-b h3{margin:0;font-size:var(--t-md);font-weight:var(--w-bold)}
+.tlpk-s{display:flex;gap:var(--s3);margin:0;font-size:var(--t-sm)}
+.tlpk-s .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlpk-s .muted{flex:none;margin:0}
+.tlpk-l{max-height:min(50vh,320px);margin:0}
+.tlpk-g{margin:0;padding:var(--s2) var(--s3) var(--s1);background:var(--pane);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlpk-r{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.tlpk-r>.pk{flex:1;border-bottom:0}
+.tlpk-at{flex:none;margin-right:var(--s2);font-size:var(--t-sm)}
 .fcs{position:absolute;left:0;top:0;bottom:0;width:4px}
 .fcs.feat{width:8px}
 .tl{position:relative;z-index:5;background:var(--bg);border-bottom:1px solid var(--hair)}

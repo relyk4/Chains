@@ -75,6 +75,24 @@ Jira. The [README](../README.md) has the short tour.
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
   Milestones keep *Due*, and externals *Expected* and *Delivered*.
+- **Milestone and external lines on the Gantt and the timeline**: a
+  milestone always shows a line from the end of each task it requires, into
+  its diamond; an external dependency a line down from its square into the
+  start of each task that can't start until it's delivered, or into the end of
+  each task that can't finish until then. Lines are straight and run behind
+  the bars; links between tasks aren't drawn here. A line turns orange for a
+  conflict: a task planned to start (or finish) before the external is
+  expected, or a required task ending after the milestone is due. Hover a line
+  for what it means. A task with no dates, or hidden by a filter or a
+  collapsed row, is named beside the marker ("1.2.3 (hidden)"); click it to
+  open the task. Click a milestone for *Achieved when these tasks are done*,
+  or an external for *Tasks held up until it's delivered*, and tick the tasks
+  (for an external, *Start* or *Finish* says which end waits); each change is
+  one Undo step and is the same link as the editor's *Requires* and *Depends
+  on*. You can also drag the dot at a bar's end onto a milestone, or the dot
+  under an external onto a bar (its start half for *Start*, its end half for
+  *Finish*); Esc cancels. Shift+click still adds a marker to the selection and
+  Ctrl+click (Cmd+click) opens it in the editor.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends), the roadmap (dragging a linked bar asks first) or for

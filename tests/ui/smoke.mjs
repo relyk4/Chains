@@ -542,6 +542,25 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const k = $('#ganttv .tk[data-id]'), id = k.dataset.id; k.focus(); k.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
     ok(k.tabIndex === 0 && isOpen() && $('#dr .panel-hd h2').textContent.length && $$('#ganttv .tsum[tabindex="0"], #ganttv .tmk[tabindex="0"]').length > 1, `Enter on a focused Gantt bar opens it (${id})`);
     $('#dr [data-act=close]').click(); await settle()}
+  // milestone and external lines (#564): drawn with nothing selected; the marker's picker ticks tasks and switches an
+  // external's task between Start and Finish, each one Undo step
+  {const idOf = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c).dataset.id, lk = k => $(`#ganttv .tlk [data-tlk="${k}"]`);
+    const m3 = idOf('M3'), x5 = idOf('X5'), t132 = idOf('1.3.2'), t123 = idOf('1.2.3'), pid = $('#plans .rli.on').dataset.plan;
+    ok(lk(`${m3}>${idOf('1.3.3')}`) && lk(`${m3}:down`) && lk(`${x5}>${t123}`)?.dataset.at === 's', 'the Gantt draws a milestone\'s and an external\'s lines with nothing selected');
+    $(`#ganttv .tmk[data-pick="${m3}"]`).click(); await settle();
+    ok($(`#tlpk-${m3} h3`)?.textContent === 'Achieved when these tasks are done' && !isOpen(), 'a click on a milestone opens its picker, not the item');
+    $(`#tlpk-${m3} [data-tlpk="${t132}"]`).click(); await settle(); await saved();
+    ok(lk(`${m3}>${t132}`) && (await api('plans/' + pid)).data.items.find(i => i.id === m3).deps.some(l => l.id === t132 && l.type === 'FS'), 'ticking a task in the milestone\'s picker draws its line and adds the link');
+    press('Escape', d.activeElement || d); await settle();
+    $(`#ganttv .tmk[data-pick="${x5}"]`).click(); await settle();
+    $(`#tlpk-${x5} [data-tlpk-r="${t123}"] [data-tlat="f"]`).click(); await settle();
+    const bar = $(`#ganttv .tk[data-id="${t123}"]`), tip = () => +lk(`${x5}>${t123}`).querySelector('.tlka').getAttribute('d').match(/^M([\d.-]+)/)[1];
+    ok(lk(`${x5}>${t123}`).dataset.at === 'f' && Math.abs(tip() - (parseFloat(bar.style.left) + parseFloat(bar.style.width))) < 0.01, 'switching an external\'s task to Finish moves its line to the bar\'s end');
+    press('Escape', d.activeElement || d); await settle();
+    $('#undo').click(); await settle();
+    ok(lk(`${x5}>${t123}`).dataset.at === 's' && Math.abs(tip() - parseFloat(bar.style.left)) < 0.01, 'one Undo puts it back to Start');
+    $('#undo').click(); await settle();
+    ok(!lk(`${m3}>${t132}`), 'and another removes the ticked task\'s line')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
