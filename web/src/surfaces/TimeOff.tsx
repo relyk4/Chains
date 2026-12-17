@@ -2,12 +2,12 @@
 // Holiday bank (#208) for the year, a team total, the December payout banner, and a person's ledger with + Adjustment
 // and Set balance from HR…; PTO settings… for the team's PM or an admin, and Download CSV of the table and the ledgers.
 // Every number comes from /api/timeoff (shared/pto.ts); a member sees only their own row. Below zero is orange with
-// Short, a warning only.
+// Short, a warning only. Days off by month (#567) follows the table (TimeOffMonths.tsx).
 import { useState, type ReactNode } from 'react';
 import { lineDays } from '../../../shared/pto';
 import { calPick, showCal } from '../state/ooo';
 import { people, type Person, type Team } from '../state/team';
-import { addLedger, redoYear, savePerson, saveSettings, loadTimeOff, timeOff, toYear, type TimeOff as Data, type TimeOffRow } from '../state/timeoff';
+import { addLedger, monthsPick, redoYear, savePerson, saveSettings, loadTimeOff, timeOff, toYear, type TimeOff as Data, type TimeOffRow } from '../state/timeoff';
 import { download as saveFile } from '../state/api';
 import { toast } from '../state/store';
 import { Count, IconButton } from '../ui/controls';
@@ -23,6 +23,7 @@ import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Meter } from '../ui/parts';
 import { CalMore } from './Ooo';
+import { MonthsOff } from './TimeOffMonths';
 
 const h1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const d1 = (n: number, hpd: number) => `${(Math.round(n / hpd * 10) / 10).toFixed(1)} d`;
@@ -51,6 +52,7 @@ export function TimeOff() {
     </div> : null}
     <Summary data={data} />
     <Table data={data} meId={me.id} picked={row?.person_id} onPick={setSel} />
+    <MonthsOff data={data} meId={me.id} />
     <div className="to-panels">
       {row ? <Ledger row={row} data={data} onAdjust={k => setDlg({ k, row })} /> : <p className="cal-note" id="to-hint"><Ico n="user" /><span>Pick a name in the table to see their PTO ledger and year end.</span></p>}
       {row ? <YearEnd row={row} data={data} /> : null}
@@ -73,7 +75,7 @@ function Bar({ data, me, teams, onSettings }: { data: Data; me: Person; teams: T
     {/* A member has only the download, so it's a direct button rather than a menu of one. */}
     {data.can_edit ? <CalMore tip="More: PTO settings, download">
       <Item id="to-settings" data-m="settings" tip="Rates, starting balances, carryover" onSelect={onSettings}><Ico n="settings" />PTO settings…</Item>
-      <Item id="to-csv" data-m="csv" aria-label="Download CSV" tip="The table and every ledger" onSelect={() => download(data)}><Ico n="download" />Download CSV</Item>
+      <Item id="to-csv" data-m="csv" aria-label="Download CSV" tip="The table, days off by month and every ledger" onSelect={() => download(data)}><Ico n="download" />Download CSV</Item>
     </CalMore> : <IconButton icon="download" className="quiet" id="to-csv" label="Download CSV" tip="Download the table and ledger as CSV" onClick={() => download(data)} />}
   </div>;
 }
@@ -285,4 +287,4 @@ function Settings({ data, team, onClose }: { data: Data; team: number | null; on
   </DialogShell>;
 }
 
-function download(d: Data) { saveFile(`time-off-${d.year}.csv`, timeOffCsv(d), 'text/csv') }
+function download(d: Data) { saveFile(`time-off-${d.year}.csv`, timeOffCsv(d, monthsPick.get().fed), 'text/csv') }

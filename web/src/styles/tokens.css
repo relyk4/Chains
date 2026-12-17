@@ -79,6 +79,8 @@
  --cal-wk:light-dark(var(--slate-3),var(--slate-5));--cal-hol:light-dark(var(--amber-3),var(--amber-4));--cal-holink:var(--amber-11);
  --cal-hatch:light-dark(color-mix(in srgb,var(--amber-11) 22%,transparent),color-mix(in srgb,var(--amber-11) 40%,transparent));
  --cal-tdy:light-dark(var(--indigo-6),var(--indigo-9));
+ /* --cal-now: the ground of this month's column in Time off's Days off by month (#567). */
+ --cal-now:var(--indigo-2);
  /* Time off types (#207), the same in every calendar view: PTO blue and Holiday pink as solid blocks with white labels
     (Indigo 9 is 4.6:1 and the pink 5.3:1 against white, in both themes, so a block reads the same on either page);
     part-day OOO violet, a dashed pill (--tt-ooo the dashes, -soft its ground, -ink its text and clock). Each has a soft

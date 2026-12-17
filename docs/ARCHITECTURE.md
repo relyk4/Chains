@@ -321,8 +321,11 @@ those semantics.
   The server feeds both from `inputFor()` (settings in `team_settings`
   `pto.<team id>`, `pto_rates`, `pto_people`, `pto_ledger`, and the person's
   PTO days from `daysOf()`), and `closeYears()` records each finished year's
-  payout and carryover once (a unique index guards it). The page's CSV is
-  built from the same reply.
+  payout and carryover once (a unique index guards it). Days off by month
+  (#567, `surfaces/TimeOffMonths.tsx`): `monthsOff()` in `shared/timeoff.ts`
+  counts each month from the person's `daysOf()` and their unworked federal
+  holidays; the page multiplies by `day_hours`. The page's CSV is built from
+  the same reply.
 - **Holiday bank** (#149, #208, decisions 73 and 77; `server/bank.ts`,
   `surfaces/HolidayBank.tsx`): `bank(con, person, year)` is the federal
   holidays that year (`federal()` in `holidays.ts`: observed, less admin

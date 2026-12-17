@@ -3,6 +3,7 @@
 // carried and flagged), adjustments and balances set from HR, the booking check, and PTO in the export file. The
 // arithmetic over a sample year (pay days, rate changes, mid-year starts) is in shared/pto.test.ts.
 import { describe, expect, test } from "bun:test";
+import { dayNum, isoDay, observed, weekday } from "../../shared/dates";
 import { ADA, demoServer, inOrder, MO, NIA, PAT, SAM, today, type Json } from "./helpers";
 
 describe("TimeOffTest", () => {
@@ -26,7 +27,7 @@ describe("TimeOffTest", () => {
       // The Time off tab is the PM's and admins' (#429).
       expect(await refused(MO, "GET", "/api/timeoff", undefined, 403)).toBe("Only PMs and admins can see time off balances");
       // Only an admin may name another team.
-      const web = (await as(ADA, "POST", "/api/teams", { name: "Web" })).id;
+      const web = id.web = (await as(ADA, "POST", "/api/teams", { name: "Web" })).id;
       expect(await refused(PAT, "GET", `/api/timeoff?team=${web}`, undefined, 403)).toContain("your own team");
       expect((await as(ADA, "GET", `/api/timeoff?team=${web}`)).rows).toEqual([]);
     },
@@ -126,6 +127,50 @@ describe("TimeOffTest", () => {
       expect(td.pto_ledger.filter((l: Json) => l.login === NIA).map((l: Json) => l.kind)).toEqual(expect.arrayContaining(["start", "payout", "carry", "adjust"]));
       expect(td.pto_ledger.filter((l: Json) => l.login === MO).map((l: Json) => l.kind)).toEqual(expect.arrayContaining(["start", "adjust", "set"]));
       expect(td.pto_settings.find((s: Json) => s.team === "")).toMatchObject({ start: `${P - 1}-01-01`, carry: 80 });
+    },
+
+    async test_7_days_off_by_month() {
+      // Nia joins the Web team, so its months add up to hers; half days need an admin's yes (#202).
+      const n = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === NIA);
+      await as(ADA, "PATCH", `/api/people/${n.id}`, { team_id: id.web, rev: n.rev });
+      await as(ADA, "PATCH", "/api/modules/calendar", { options: { half_day_pto: true } });
+      // Last year, from March's first Monday: PTO Mon to Wed, a half day Thu, a Holiday day Fri, part-day OOO the Monday after.
+      let m = dayNum(`${P}-03-02`)!;
+      while (weekday(m) !== 0) m++;
+      const d = (k: number) => isoDay(m + k);
+      await as(NIA, "POST", "/api/ooo", { start: d(0), end: d(2), note: "Trip" });
+      await as(NIA, "POST", "/api/ooo", { start: d(3), end: d(3), days: [{ day: d(3), type: "pto", half: "pm" }] });
+      await as(NIA, "POST", "/api/ooo", { start: d(4), end: d(4), type: "holiday" });
+      await as(NIA, "POST", "/api/ooo", { start: d(7), end: d(7), days: [{ day: d(7), type: "ooo", from: "13:00", to: "15:00" }] });
+      // She worked last year's Independence Day; Memorial Day she didn't.
+      const fed = observed(P).filter(h => h.date.startsWith(`${P}-`)), july4 = fed.find(h => h.name.startsWith("Independence"))!.date;
+      await as(ADA, "POST", "/api/ooo/worked", { person_id: id[NIA], day: july4 });
+      // Two days of PTO next March, all still to come.
+      let f = dayNum(`${Y + 1}-03-02`)!;
+      while (weekday(f) !== 0) f++;
+      await as(NIA, "POST", "/api/ooo", { start: isoDay(f), end: isoDay(f + 1) });
+
+      const past = await as(ADA, "GET", `/api/timeoff?team=${id.web}&year=${P}`), nia = past.rows[0];
+      expect(past.rows.map((r: Json) => r.person_id)).toEqual([id[NIA]]);
+      expect(nia.months).toHaveLength(12);
+      // March: 3 + 0.5 PTO days, 1 Holiday day; part-day OOO is listed but not counted. A past year has nothing booked.
+      expect(nia.months[2]).toEqual({ pto: 3.5, holiday: 1, federal: 0, booked: 0, days: [
+        { day: d(0), type: "pto" }, { day: d(1), type: "pto" }, { day: d(2), type: "pto" }, { day: d(3), type: "pto", half: "pm" }, { day: d(4), type: "holiday" }, { day: d(7), type: "ooo" }] });
+      // Federal holidays: each month's not worked; July's was.
+      const perMonth = (ds: string[]) => Array.from({ length: 12 }, (_, i) => ds.filter(x => +x.slice(5, 7) === i + 1).length);
+      expect(nia.months.map((x: Json) => x.federal)).toEqual(perMonth(fed.map(h => h.date).filter(x => x !== july4)));
+      expect([nia.months[4].federal, nia.months[6].federal, nia.months[6].days]).toEqual([1, 0, []]);
+      expect(nia.months.every((x: Json) => x.booked === 0)).toBe(true);
+      expect(nia.months.reduce((a: number, x: Json) => a + x.pto + x.holiday + x.federal, 0)).toBe(4.5 + fed.length - 1);
+      // The team's months add up the rows.
+      expect(past.months).toEqual(nia.months.map((x: Json) => ({ pto: x.pto, holiday: x.holiday, federal: x.federal, booked: x.booked })));
+      // Next year: March's PTO is all booked; a federal holiday is never booked.
+      const next = (await as(ADA, "GET", `/api/timeoff?team=${id.web}&year=${Y + 1}`)).rows[0];
+      expect(next.months[2]).toMatchObject({ pto: 2, holiday: 0, booked: 2 });
+      expect(next.months.reduce((a: number, x: Json) => a + x.booked, 0)).toBe(2);
+      expect(next.months.reduce((a: number, x: Json) => a + x.federal, 0)).toBeGreaterThanOrEqual(10);
+      // Members can't see it, as with the rest of the tab (#429).
+      expect(await refused(MO, "GET", `/api/timeoff?year=${P}`, undefined, 403)).toBe("Only PMs and admins can see time off balances");
     },
   }, test);
 });
