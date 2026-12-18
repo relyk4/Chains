@@ -6,6 +6,8 @@ import { isKey, symDefault } from './roadmap';
 import type { RmShown, RmShownAll } from './roadmapView';
 
 type KeyKind = 'rel' | 'ms' | 'ext' | 'dec';
+/** The key dates the legend names by their shape; a decision has its own line. */
+type ShapeKind = Exclude<KeyKind, 'dec'>;
 /** One key date not yet met. day: its date in words, with the year when it isn't the status day's; note: who it's
  * needed from, or what the plan says of it; flag: late (past its day, or the plan says it will be) or at risk; away:
  * how far off it is, flag included ("in 3 weeks", "Late · in 2 weeks", "5 days overdue"). */
@@ -41,9 +43,9 @@ export function keyDates(v: RmShownAll): RmKeyDates {
 
 /** What the legend explains, each only when the chart shows it: the marker kinds drawn in their usual shape and
  * look, a decision still needed, a key date met or late, the bars' status dots and progress strips, the Time now line. */
-export interface RmLegend { kinds: KeyKind[]; open: boolean; met: boolean; late: boolean; rag: boolean; pct: boolean; now: boolean }
+export interface RmLegend { kinds: ShapeKind[]; open: boolean; met: boolean; late: boolean; rag: boolean; pct: boolean; now: boolean }
 export function legendOf(v: RmShownAll): RmLegend {
-  const kinds = new Set<KeyKind>(), out: RmLegend = { kinds: [], open: false, met: false, late: false, rag: false, pct: false, now: v.T >= v.lo && v.T < v.hi };
+  const kinds = new Set<ShapeKind>(), out: RmLegend = { kinds: [], open: false, met: false, late: false, rag: false, pct: false, now: v.T >= v.lo && v.T < v.hi };
   const usual = (e: RmShown) => !e.paint && (!e.shape || e.shape === symDefault(e.kind));
   for (const l of v.lanes) if (!l.folded) for (const e of l.entries) {
     if (e.a === null || e.a >= v.hi || (e.b ?? e.a) < v.lo) continue;

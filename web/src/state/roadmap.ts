@@ -5,6 +5,7 @@ import { isoDay } from '../../../shared/dates';
 import { dn, mk, nid } from '../model/core';
 import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
 import { GRP_ORDER, setGrpDate } from '../model/grpDates';
+import { rmFromPlan, type RmBars } from '../model/roadmapPlan';
 import { barDrag, showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
 import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
@@ -90,10 +91,10 @@ function putArrows(r: Roadmap, as: readonly RmArrow[]) {
 }
 
 // ------------------------------------------------------------------ entries
-/** A new roadmap-only entry of `kind` in the lane (else the first, made if there is none), dated from today; it opens
- * in the editor. */
-export function addEntry(kind: RmKind, laneId?: string) {
-  const id = nid(), d = day();
+/** A new roadmap-only entry of `kind` in the lane (else the first, made if there is none), dated from `on` (a day
+ * double-clicked on the chart, #571), else today; it opens in the editor. */
+export function addEntry(kind: RmKind, laneId?: string, on?: string) {
+  const id = nid(), d = on ?? day();
   const ok = mutate(S => {
     const r = rm(S);
     if (r.entries.length >= MAX_ENTRIES) return false;
@@ -126,7 +127,9 @@ export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y
 export function dropEntry(id: string, ch: RmDrop) { setEntry(id, (e, S) => placeEntry(S, e, ch)) }
 function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   const fit = (v: number) => Math.max(-MAX_Y, Math.min(MAX_Y, Math.round(v)));
-  if ((ch.da || ch.db) && !e.links) {
+  // A linked entry's dates follow the plan, but for an open decision's Needed by (#571), which is the entry's own.
+  const free = !e.links || (e.kind === 'dec' && S.decisions?.find(d => d.id === e.links![0])?.status === 'proposed');
+  if ((ch.da || ch.db) && free) {
     const span = e.kind === 'bar' || e.kind === 'line', s = plus(e.start, ch.da ?? 0), t = span ? plus(e.end || e.start, ch.db ?? 0) : '';
     if (e.kind !== 'bar' || !t || t >= s) { e.start = s; e.end = t }
   }
@@ -225,6 +228,32 @@ export function deleteEntry(id: string) {
     putArrows(r, as);
   })) });
 }
+/** A copy of an entry after it (#571), open in the editor: the same dates, look and links, a little lower when it was
+ * placed by hand so the two don't lie on each other. Its arrows are not copied. */
+export function duplicateEntry(id: string) {
+  const copy = nid();
+  const ok = mutate(S => {
+    const r = rm(S), at = r.entries.findIndex(e => e.id === id), e = r.entries[at];
+    if (!e || r.entries.length >= MAX_ENTRIES) return false;
+    const c: RmEntry = { ...e, id: copy, ...(e.links ? { links: [...e.links] } : {}) };
+    if (c.y !== undefined && c.kind !== 'line') c.y = Math.min(MAX_Y, c.y + 16);
+    r.entries.splice(at + 1, 0, c);
+    return true;
+  });
+  if (ok === false) { toast(`A roadmap holds at most ${MAX_ENTRIES} entries.`); return }
+  if (ok) rmEdit.set(copy);
+}
+/** Build from the plan (#571): the plan's key dates and, when asked, its work as linked bars (rmFromPlan), added in one
+ * Undo step. Only what the roadmap doesn't link to yet is added, so it also tops a roadmap up. Says what it added, what
+ * it left out for having no date, and which open decisions still need their day set. */
+export function buildFromPlan(o: { keys: boolean; bars: RmBars | null; dec: boolean }) {
+  const { S: S0, C: C0 } = store.get().plan, b = rmFromPlan(S0, C0, o), n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const late = b.undated ? ` ${n(b.undated, 'item')} with no date yet ${b.undated === 1 ? 'was' : 'were'} left out.` : '';
+  if (!b.entries.length) { toast(b.undated ? `Nothing to add:${late.replace(' left out', ' skipped')}` : 'The roadmap already has everything this adds from the plan.'); return }
+  if (!mutate(S => { const r = rm(S); r.lanes = b.lanes; r.entries.push(...b.entries); return true })) return;
+  const bars = b.entries.filter(e => e.kind === 'bar').length, keys = b.entries.length - bars;
+  toast(`Added ${[bars ? n(bars, 'bar') : '', keys ? n(keys, 'key date') : ''].filter(Boolean).join(' and ')} from the plan.${late}${b.guessed ? ` ${n(b.guessed, 'open decision')} had no date: set when each is needed.` : ''}`);
+}
 /** Add to plan: a roadmap-only entry becomes a real plan item (a bar an objective), release or decision, in one Undo
  * step, and the entry links to it. */
 export function addToPlan(id: string) {
@@ -268,7 +297,8 @@ export function printRoadmap() {
 export async function exportRoadmap(kind: 'png' | 'svg') {
   const el = document.getElementById('rm-in');
   if (!el) { toast('Open the roadmap to export it.'); return }
-  const w = Math.ceil(el.scrollWidth), h = Math.ceil(el.scrollHeight);
+  // The caption (plan, date, status) is in the picture though folded away on the page (.rm-cap), so its height is added.
+  const cap = el.querySelector<HTMLElement>('.rm-cap'), w = Math.ceil(el.scrollWidth), h = Math.ceil(el.scrollHeight + (cap && !cap.offsetHeight ? cap.scrollHeight : 0));
   const svg = snapSvg(el, w, h, { light: true, cls: 'rm-shot', bg: rs => rs.getPropertyValue('--paper'), prep: c => { for (const x of c.querySelectorAll('.rm-act')) x.remove() } });
   const name = 'relyk-chains-' + fileSafe(store.get().plan.S.title) + '-roadmap';
   if (kind === 'svg') { download(name + '.svg', new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml'); return }

@@ -12,7 +12,7 @@ import { openRel } from '../state/actions';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { usePlan } from '../state/hooks';
 import { go } from '../state/items';
-import { addToPlan, deleteEntry, linkEntry, rmEdit, setEntry, typeEntry, type RmText } from '../state/roadmap';
+import { addToPlan, deleteEntry, duplicateEntry, linkEntry, rmEdit, setEntry, typeEntry, type RmText } from '../state/roadmap';
 import { beginEdit } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Segmented } from '../ui/controls';
@@ -70,13 +70,20 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
         hint={own ? (k === 'line' ? 'Not drawn; read out by screen readers.' : undefined) : 'Leave blank to use the plan\'s name.'} />
       <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={rm.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
       {own ? <div className="rm-dates">
-        <DateIn label={span ? 'Start' : 'Date'} id="rm-start" data-rmf="start" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
+        <DateIn label={span ? 'Start' : k !== 'dec' ? 'Date' : e.dec === 'decided' ? 'Decided on' : 'Needed by'} id="rm-start" data-rmf="start" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
         {span ? <DateIn label="End" id="rm-end" data-rmf="end" value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} /> : null}
+      </div> : sh.own ? <div className="rm-dates">
+        {/* An open decision's day is the roadmap's own even when linked (#571): the log's date is when it was made. */}
+        <DateIn label="Needed by" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
+        <span className="hint" id="rm-start-hint">Set here: the Decision log's date is when a decision was made.</span>
       </div> : <p className="field" id="rm-when"><span>Dates</span><span>{sh.gone ? `${when}, as last seen` : sh.a === null ? 'The plan has no dates for it yet.' : `${when}, from the plan`}</span></p>}
       {linkable(k) ? <div className="field" id="rm-rag-l">Status
         <Segmented aria-labelledby="rm-rag-l" id="rm-rag-seg" attr="data-rm-rag" value={e.rag ?? (own || sh.gone ? sh.rag : 'auto')} choices={rags}
           onPick={r => setEntry(e.id, x => { if (r === 'auto') delete x.rag; else x.rag = r })} />
         {!own && !e.rag && !sh.gone ? <span className="hint">{`${RAGS[sh.rag]} from the plan: late or blocked work is red, work at risk amber.`}</span> : null}</div> : null}
+      {own && (k === 'rel' || k === 'ms') ? <div className="field" id="rm-met-l">{k === 'rel' ? 'Release' : 'Milestone'}
+        <Segmented aria-labelledby="rm-met-l" id="rm-met" attr="data-rm-met" value={e.done ? 'yes' : 'no'} choices={[{ v: 'no', label: 'To come' }, { v: 'yes', label: k === 'rel' ? 'Released' : 'Reached' }]}
+          onPick={d => setEntry(e.id, x => { if (d === 'yes') x.done = true; else delete x.done })} /></div> : null}
       {k === 'ext' && own ? <>
         <Text e={e} f="team" label="Team" placeholder="Who delivers it" /><Text e={e} f="ref" label="Their ref" placeholder="A ticket or reference" />
         <label className="field" id="rm-xs-l">Their status<Select id="rm-xs" aria-labelledby="rm-xs-l" value={e.xs ?? 'pending'} options={XS.map(([v, l]) => ({ v, l }))} onChange={v => setEntry(e.id, x => { x.xs = v })} /></label>
@@ -96,6 +103,7 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
       {sh.open.map(x => <button key={x} className="btn sm" data-rm-open={x} onClick={() => openIn(k, x)}><Ico n="external" />{k === 'bar' && sh.open.length > 1 ? `Open ${C.map[x]?.name ?? ''}` : 'Open in the plan'}</button>)}
       {edit && own && linkable(k) && (k !== 'dec' || decOn) ? <button className="btn sm" id="rm-to-plan" onClick={() => addToPlan(e.id)}><Ico n="plus" />{k === 'bar' ? 'Add to plan as an objective' : 'Add to plan'}</button> : null}
       {edit && sh.gone ? <button className="btn sm" id="rm-unlink" onClick={() => linkEntry(e.id, [], decOn)}><Ico n="unlink" />Unlink</button> : null}
+      {edit ? <button className="btn sm" id="rm-dup" onClick={() => duplicateEntry(e.id)}><Ico n="copy" />Duplicate</button> : null}
       <span className="grow" />
       {edit ? <Arm className="btn sm danger" id="rm-del" icon="trash" tip="Delete this entry" label="Delete" armed="Click again to delete" onFire={() => deleteEntry(e.id)} /> : null}
       <button className="btn pri" id="rm-done" onClick={() => rmEdit.set(null)}>Done</button>

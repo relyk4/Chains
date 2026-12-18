@@ -48,6 +48,13 @@ export function addRel() {
   setView({ view: 'rel', relPage: r.id, selRel: r.id, sel: null });
   requestAnimationFrame(nameFocus);
 }
+/** Full screen on or off: the browser's when it allows it, and the page's own either way (the sidebar and header
+ * hidden, #app.fullmap). The map's Full screen and the roadmap's Present (#571). */
+export function setFull(on: boolean) {
+  const de = document.documentElement;
+  try { if (on && !document.fullscreenElement && de.requestFullscreen) Promise.resolve(de.requestFullscreen()).catch(() => {}); else if (!on && document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}) } catch { /* not allowed here: the in-page full screen still applies */ }
+  setView({ full: on });
+}
 export function openRel(id: string | null) { setView({ view: 'rel', relPage: id || null, sel: null, selRel: null, calOpen: false, railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false }) }
 export function expandAll() { if (store.get().v.view === 'gantt') { setGCol([]); return } editView(S => { S.items.forEach(i => i.collapsed = false); S.msCollapsed = false; S.extCollapsed = false; S.relCollapsed = false }) }
 /** Collapses every feature and expands every objective, in the Gantt's own rows when it's open (#244). */

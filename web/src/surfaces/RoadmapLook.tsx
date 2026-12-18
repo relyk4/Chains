@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { isoDay } from '../../../shared/dates';
 import { dn } from '../model/core';
-import { isMark, RM_BAR_SHAPES, RM_DASHES, RM_ENDS, RM_FILLS, RM_LABEL_AT, RM_ROUTES, RM_SYM_SHAPES, sizeOf, symDefault } from '../model/roadmap';
+import { isKey, isMark, RM_BAR_SHAPES, RM_DASHES, RM_ENDS, RM_FILLS, RM_LABEL_AT, RM_ROUTES, RM_SYM_SHAPES, sizeOf, symDefault } from '../model/roadmap';
 import type { RmArrow, RmEntry, RmLabelAt, Roadmap } from '../model/types';
 import { PAL, palCss } from '../styles/palette';
 import { addArrow, deleteArrow, layer, resetPlace, setArrow, setEntry, softEntry } from '../state/roadmap';
@@ -82,7 +82,9 @@ export function EntryLook({ e }: { e: RmEntry }) {
       <div className="field" id="rm-lp-l">Name<Segmented aria-labelledby="rm-lp-l" id="rm-lp" attr="data-rm-lp" value={e.lp ?? (k === 'bar' ? 'auto' : 'below')} choices={lps}
         onPick={v => set(x => { if (v === 'auto' || (v === 'below' && mark)) delete x.lp; else x.lp = v })} />
         {k === 'bar' ? <span className="hint">Auto: in the bar when it fits, else above it.</span> : null}</div>
-      <CheckRow cls="ckf" id="rm-dates" checked={!!e.dates} onChange={v => set(x => { if (v) x.dates = true; else delete x.dates })} inner={<span>Show its dates under the name</span>} />
+      {/* A key date says its day unless told not to (#571); a bar or a symbol only when asked. */}
+      {isKey(k) ? <CheckRow cls="ckf" id="rm-dates" checked={e.dates !== false} onChange={v => set(x => { if (v) delete x.dates; else x.dates = false })} inner={<span>Show its date under the name</span>} />
+        : <CheckRow cls="ckf" id="rm-dates" checked={!!e.dates} onChange={v => set(x => { if (v) x.dates = true; else delete x.dates })} inner={<span>Show its dates under the name</span>} />}
     </> : null}
     {k === 'line' ? <>
       <div className="field" id="rm-dash-l">Style<Segmented aria-labelledby="rm-dash-l" id="rm-dash" attr="data-rm-dash" value={e.dash ?? 'solid'}

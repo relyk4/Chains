@@ -44,12 +44,16 @@ export function BarBody({ e, w, h, lp, uid }: { e: RmShown; w: number; h: number
   const two = lp === 'in' && ls.length > 1 && h >= 2 * lh + 4, inner = lp === 'in' ? (two ? ls : ls.slice(0, 1)) : [];
   const under = lp === 'in' && !two ? ls.slice(1) : [];
   const fs = k > 1 ? { fontSize: `${k}em` } : undefined, f = e.fill ?? 'solid';
-  const shape = e.shape === 'rect' || e.shape === 'round' ? <rect className="rm-shape" width={w} height={h} rx={e.shape === 'round' ? Math.min(h / 2, 10) : 2} style={paintOf(pid, f)} />
-    : <polygon className="rm-shape" points={`0,0 ${w - tip},0 ${w},${h / 2} ${w - tip},${h} 0,${h}`} style={paintOf(pid, f)} />;
+  const outline = (cls?: string, style?: CSSProperties) => e.shape === 'rect' || e.shape === 'round' ? <rect className={cls} width={w} height={h} rx={e.shape === 'round' ? Math.min(h / 2, 10) : 2} style={style} />
+    : <polygon className={cls} points={`0,0 ${w - tip},0 ${w},${h / 2} ${w - tip},${h} 0,${h}`} style={style} />;
   const r = Math.min(7, h / 2 - 2);
   return <>
     <Paint id={pid} fill={f} />
-    {shape}
+    {outline('rm-shape', paintOf(pid, f))}
+    {/* How much of a linked bar's work is done (#571): a strip along its foot, cut to its outline. */}
+    {e.pct !== undefined && h >= 16 ? <g className="rm-pg" clipPath={`url(#${uid}c)`}><title>{`${e.pct}% of its work is done`}</title>
+      <clipPath id={uid + 'c'}>{outline()}</clipPath>
+      <rect className="rm-pgt" y={h - 4} width={w} height={4} /><rect className="rm-pgd" y={h - 4} width={w * e.pct / 100} height={4} /></g> : null}
     {r >= 4 ? <><circle className={'rm-rag ' + e.rag} cx={5 + r} cy={h / 2} r={r} /><text className="rm-ragl" x={5 + r} y={h / 2} aria-hidden="true">{e.rag[0]!.toUpperCase()}</text></> : null}
     <g style={fs}>
       {inner.length ? <Lines ls={inner} x={2 * r + 10} cy={h / 2} lh={lh} cls="rm-bl in" /> : null}
