@@ -10,7 +10,7 @@ import { dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../
 import { offCount, type DayType } from '../../../shared/timeoff';
 import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { monthWeeks, weekMonday, weekOrder, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { calPick, monthWeeks, weekMonday, weekOrder, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { people } from '../state/team';
 import { K, LS } from '../state/prefs';
 import { CheckRow } from '../ui/controls';
@@ -65,6 +65,14 @@ export function PeoplePanel({ data, meId, panel: { hidden, show, hide, setShown 
 
 /** A day to focus once the Month view shows it: the Year view's click opens Month there (#223). */
 export const focusDay = { d: '' };
+
+/** Open the Month view on `day`'s month with `person` shown and `day` focused: a Time off month's click (#567). */
+export function openMonth(meId: number, person: number, day: string) {
+  const hidden = json<number[]>(K.oooHide(meId), []);
+  if (hidden.includes(person)) LS.set(K.oooHide(meId), JSON.stringify(hidden.filter(x => x !== person)));
+  focusDay.d = day;
+  calPick.set({ ...calPick.get(), month: day.slice(0, 7), week: '', view: 'month' });
+}
 
 type Drag = { person: number; a: string; b: string } | null;
 interface Seg { o: OooEntry; s: number; e: number; lane: number }

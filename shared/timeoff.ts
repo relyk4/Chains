@@ -106,6 +106,38 @@ export function tally(days: readonly DaySpec[]): { pto: number; holiday: number;
   return { pto, holiday, oooHours };
 }
 
+/** A month's days off (#567): PTO days (halves as 0.5), Holiday-type days and federal holidays not worked. `booked`:
+ * the PTO and Holiday among them after today; a federal holiday is fixed, so it is never booked. */
+export interface MonthOff { pto: number; holiday: number; federal: number; booked: number }
+/** A day in a month's breakdown: a day off, a federal holiday or a part-day OOO (listed, not counted). */
+export interface OffDay { day: string; type: DayType | "federal"; half?: Half }
+
+/** Each month of `year`: its days off and the days behind them, from the time off days `days` (those outside the year
+ * are left out) and the federal holidays `federal` the person didn't work. Weekends never count: neither list has them. */
+export function monthsOff(year: number, days: readonly DaySpec[], federal: readonly string[], today: string): (MonthOff & { days: OffDay[] })[] {
+  const out = Array.from({ length: 12 }, () => ({ pto: 0, holiday: 0, federal: 0, booked: 0, days: [] as OffDay[] }));
+  const at = (d: string) => (d.startsWith(`${year}-`) ? out[+d.slice(5, 7) - 1] : undefined);
+  for (const s of days) {
+    const m = at(s.day);
+    if (!m) continue;
+    m.days.push(s.half ? { day: s.day, type: s.type, half: s.half } : { day: s.day, type: s.type });
+    if (s.type === "ooo") continue;
+    m[s.type] += dayWeight(s);
+    if (s.day > today) m.booked += dayWeight(s);
+  }
+  for (const d of federal) { const m = at(d); if (m) { m.federal++; m.days.push({ day: d, type: "federal" }) } }
+  for (const m of out) m.days.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  return out;
+}
+
+/** The days off in `m`, federal holidays counted or not. */
+export const offIn = (m: MonthOff, fed: boolean) => m.pto + m.holiday + (fed ? m.federal : 0);
+
+/** Months added up, month by month: the team's row. */
+export const addMonths = (rows: readonly (readonly MonthOff[])[]): MonthOff[] =>
+  Array.from({ length: 12 }, (_, i) => rows.reduce((t, r) => ({ pto: t.pto + r[i]!.pto, holiday: t.holiday + r[i]!.holiday, federal: t.federal + r[i]!.federal, booked: t.booked + r[i]!.booked }),
+    { pto: 0, holiday: 0, federal: 0, booked: 0 }));
+
 /** Why `days` can't be saved for an entry from `start` to `end` with working days `work`, or '' when they can: each
  * is a working day in the range, listed once, of a known type; OOO has a from before its to, PTO and Holiday no times,
  * and only PTO may be a half ("am" or "pm"). */

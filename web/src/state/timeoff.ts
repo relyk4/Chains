@@ -2,8 +2,10 @@
 // computes every number (shared/pto.ts) so the tab, the booking check and the CSV agree. Loaded while the tab shows;
 // any calendar change (live updates included) loads it again.
 import type { PtoRow } from '../../../shared/pto';
+import type { MonthOff, OffDay } from '../../../shared/timeoff';
 import { api } from './api';
 import { cell } from './cell';
+import { K, LS } from './prefs';
 import { calendar, calPick } from './ooo';
 import { toast } from './store';
 import { moduleOn, people } from './team';
@@ -11,6 +13,8 @@ import { moduleOn, people } from './team';
 export interface TimeOffRow extends PtoRow {
   person_id: number; name: string; joined: string | null; can_edit: boolean; tracked: boolean; closed: boolean; changed: boolean; can_redo: boolean;
   holiday: { size: number; used: number; left: number; federal: { date: string; name: string; worked: { by: number; at: number } | null }[]; floating: number; federal_used: number; other_used: number };
+  /** Days off in each month, Jan to Dec (#567), with the days behind them. */
+  months: (MonthOff & { days: OffDay[] })[];
 }
 export interface TimeOff {
   year: number; today: string; team_id: number | null; can_edit: boolean;
@@ -18,12 +22,32 @@ export interface TimeOff {
   paydays: { done: number; total: number; next: string | null };
   rows: TimeOffRow[];
   totals: Record<'start' | 'accrued' | 'taken' | 'balance' | 'booked' | 'projected' | 'payout' | 'carries', number> | null;
+  /** The team's days off in each month; null with `totals`. */
+  months: MonthOff[] | null;
   banner: { days_left: number; people: number; payout: number } | null;
 }
 
 export const timeOff = cell<TimeOff | null>(null);
 /** The year shown; null: this year. */
 export const toYear = cell<number | null>(null);
+
+/** Days off by month (#567): whether federal holidays count and which unit shows large; remembered per person in this
+ * browser. */
+export interface MonthsPick { fed: boolean; unit: 'h' | 'd' }
+const MONTHS_PICK: MonthsPick = { fed: true, unit: 'h' };
+/** Who is signed in, as last seen. */
+let who: number | null = null;
+export const monthsPick = cell<MonthsPick>(MONTHS_PICK);
+function readPick(id: number | null): MonthsPick {
+  try {
+    const v = id === null ? null : JSON.parse(LS.get(K.toMonths(id)) ?? 'null') as Partial<MonthsPick> | null;
+    return { fed: v?.fed !== false, unit: v?.unit === 'd' ? 'd' : 'h' };
+  } catch { return MONTHS_PICK }
+}
+export function setMonthsPick(v: MonthsPick) {
+  monthsPick.set(v);
+  if (who !== null) LS.set(K.toMonths(who), JSON.stringify(v));
+}
 
 let asked = 0;
 export async function loadTimeOff(): Promise<void> {
@@ -39,9 +63,9 @@ const reload = () => { loadTimeOff().catch((e: Error) => toast('Couldn\'t load t
 calPick.subscribe(reload);
 calendar.subscribe(reload);
 toYear.subscribe(reload);
-// Someone else signed in (a demo switch): the year goes back to this one. Other reloads of people keep it.
-let who: number | null = null;
-people.subscribe(() => { const id = people.get()?.me.id ?? null; if (id !== who) { who = id; toYear.set(null) } });
+// Someone else signed in (a demo switch): the year goes back to this one and their own Days off by month choices load.
+// Other reloads of people keep them.
+people.subscribe(() => { const id = people.get()?.me.id ?? null; if (id !== who) { who = id; toYear.set(null); monthsPick.set(readPick(id)) } });
 
 /** + Adjustment (hours added, negative to take) or Set balance from HR (as of a day). */
 export async function addLedger(person: number, kind: 'adjust' | 'set', day: string, hours: number, note: string) {

@@ -15,6 +15,7 @@ import { logTeamChange } from "./changes";
 import { now, strip, head, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
+import { addMonths, monthsOff, type MonthOff } from "../shared/timeoff";
 import { daysOf, type OooRow } from "./ooo";
 import { BY_NAME, display, personById } from "./people";
 import { dateArg, err, type Reply } from "./routes";
@@ -104,7 +105,7 @@ const mayManage = (me: Person, p: Person) => can(me, "team", { team_id: p.team_i
  * (while the next year has no starting balance from HR). A year before tracking began is `tracked: false`. */
 function rowOf(con: Database, me: Person, p: Person, year: number, day: string, close = true): Dict {
   if (close && year >= +day.slice(0, 4)) closeYears(con, p, day);
-  const r = ptoYear(inputFor(con, p, year, day)), b = bank(con, p, year), next = `${year + 1}-01-01`;
+  const r = ptoYear(inputFor(con, p, year, day)), b = bank(con, p, year), next = `${year + 1}-01-01`, months = monthsOf(con, p, year, b.federal, day);
   const carry = con.query("SELECT hours FROM pto_ledger WHERE person_id=? AND day=? AND kind='carry'").get(p.id, next) as { hours: number } | null;
   let closed: Dict = { closed: false, changed: false, can_redo: false };
   if (carry) {
@@ -118,8 +119,15 @@ function rowOf(con: Database, me: Person, p: Person, year: number, day: string, 
   }
   return {
     person_id: p.id, name: display(p), joined: joinedOf(con, p.id), can_edit: mayManage(me, p), tracked: year >= firstYear(con, p), ...closed, ...r,
-    holiday: { size: b.size, used: b.used, left: b.left, federal: b.federal, floating: b.floating, federal_used: b.federal_used, other_used: b.other_used },
+    holiday: { size: b.size, used: b.used, left: b.left, federal: b.federal, floating: b.floating, federal_used: b.federal_used, other_used: b.other_used }, months,
   };
+}
+
+/** `p`'s days off in each month of `year` (#567), from their time off days (part-day OOO listed but not counted) and
+ * the federal holidays `fed` in their bank they didn't work. */
+function monthsOf(con: Database, p: Person, year: number, fed: readonly { date: string; worked: unknown }[], day: string) {
+  const rows = con.query('SELECT * FROM ooo WHERE person_id=? AND start<=? AND "end">=? ORDER BY start').all(p.id, `${year}-12-31`, `${year}-01-01`) as OooRow[];
+  return monthsOff(year, rows.flatMap(r => daysOf(con, r)), fed.filter(h => !h.worked).map(h => h.date), day);
 }
 
 const inputCarry = (con: Database, p: Person) => settingsOf(con, p.team_id).carry;
@@ -153,6 +161,7 @@ export function routeTimeoff(method: string, p: string[], q: Map<string, string>
       paydays: { done, total: pays.length, next: pays.find(x => x > day) ?? null },
       rows,
       totals: manage ? Object.fromEntries(["start", "accrued", "taken", "balance", "booked", "projected", "payout", "carries"].map(k => [k, sum(tracked, k)])) : null,
+      months: manage ? addMonths(rows.map(r => r.months as MonthOff[])) : null,
       banner: dec && manage && over.length ? { days_left: dayNum(`${y}-12-31`)! - dayNum(day)!, people: over.length, payout: sum(over, "payout") } : null,
     }, 200];
   }

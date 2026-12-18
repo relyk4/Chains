@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { badDays, entryDays, fullDay, hoursOf, shiftDays, shortSpan, tally, timeMin, workingDays, type DaySpec } from "./timeoff";
+import { addMonths, badDays, entryDays, fullDay, hoursOf, monthsOff, offIn, shiftDays, shortSpan, tally, timeMin, workingDays, type DaySpec } from "./timeoff";
 
 const H = new Set(["2027-01-18"]); // MLK Day
 const types = (ds: DaySpec[]) => ds.map(d => `${d.day.slice(8)}${d.type[0]}`).join(" ");
@@ -40,6 +40,19 @@ describe("time off types per day", () => {
   test("the tally counts whole days and OOO hours", () => {
     expect(tally([{ day: "a", type: "pto" }, { day: "b", type: "holiday" }, { day: "c", type: "ooo", from: "09:00", to: "11:30" }, { day: "d", type: "pto" }]))
       .toEqual({ pto: 2, holiday: 1, oooHours: 2.5 });
+  });
+
+  test("days off by month: halves as 0.5, part-day OOO listed but not counted, booked after today, federal never booked", () => {
+    const days: DaySpec[] = [{ day: "2027-01-14", type: "pto" }, { day: "2027-01-15", type: "pto", half: "am" }, { day: "2027-01-20", type: "holiday" },
+      { day: "2027-01-21", type: "ooo", from: "13:00", to: "15:00" }, { day: "2027-01-22", type: "pto" }, { day: "2026-12-31", type: "pto" }, { day: "2027-03-01", type: "holiday" }];
+    const ms = monthsOff(2027, days, ["2027-01-18", "2027-12-24", "2026-12-25"], "2027-01-19");
+    expect(ms[0]).toEqual({ pto: 2.5, holiday: 1, federal: 1, booked: 2, days: [{ day: "2027-01-14", type: "pto" }, { day: "2027-01-15", type: "pto", half: "am" },
+      { day: "2027-01-18", type: "federal" }, { day: "2027-01-20", type: "holiday" }, { day: "2027-01-21", type: "ooo" }, { day: "2027-01-22", type: "pto" }] });
+    expect([ms[2]!.holiday, ms[2]!.booked, ms[11]!.federal, ms[11]!.booked]).toEqual([1, 1, 1, 0]);
+    expect([offIn(ms[0]!, true), offIn(ms[0]!, false)]).toEqual([4.5, 3.5]);
+    expect(ms.filter(m => m.days.length).length).toBe(3);
+    const team = addMonths([ms, monthsOff(2027, [{ day: "2027-01-04", type: "pto" }], [], "2027-01-19")]);
+    expect([team.length, team[0]]).toEqual([12, { pto: 3.5, holiday: 1, federal: 1, booked: 2 }]);
   });
 
   test("bad days say why", () => {

@@ -646,6 +646,22 @@ try {
     ok(B.$('#to-year').textContent === String(+today.slice(0, 4) - 1) && B.$('#to-table tbody .to-nt')?.textContent.startsWith('Not tracked'), 'the year stays put when people reload, and a year before tracking says Not tracked');
     await api(PAT, 'PATCH', 'people/' + ids[SAM], {name: 'Sam Member'});
     B.$('#to-next').click(); await settle();
+    // Days off by month (#567): a row per person and the team's; a cell lists its days by type; federal holidays as the check says
+    {const tips = () => B.$$('#to-mo-table .to-mc').map(c => c.dataset.tip), yr = () => B.$('#to-mo-table tfoot .to-yr .to-h')?.textContent;
+      const jan = () => B.$(`#to-mo-table tr[data-person="${ids[MO]}"] .to-mc[data-month="1"]`);
+      ok(B.$$('#to-mo-table tbody tr').length === 4 && B.$$('#to-mo-table thead th').length === 14 && B.$('#to-mo-table tfoot')?.textContent.startsWith('Team4'), 'Days off by month has a row per person, Jan to Dec and the year, and the team');
+      ok(B.$(`#to-mo-table thead th.to-now`)?.textContent === ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+today.slice(5, 7) - 1], 'this month is tinted');
+      ok(/^Mo M · January \d{4}$/m.test(jan()?.dataset.tip) && /^Federal holiday \(Jan [^)]+\) \d+ h$/m.test(jan()?.dataset.tip) && tips().some(t => /\nPTO, (taken|booked) \(/.test(t)), 'a cell lists its days by type and date: ' + jan()?.dataset.tip);
+      const was = yr(), h = parseFloat(was);
+      B.$('#to-mo-fed').click(); await settle();
+      ok(parseFloat(yr()) < h && /Federal holiday \(Jan [^)]+\) not counted/.test(jan()?.dataset.tip), `turning off federal holidays lowers the team's year: ${was} → ${yr()}`);
+      B.$('#to-mo-unit [data-unit="d"]').click(); await settle();
+      ok(/^[\d.]+ d$/.test(yr()) && /^[\d.]+ h/.test(B.$('#to-mo-table tfoot .to-yr .to-d')?.textContent), 'Days shows days large and hours underneath: ' + yr());
+      B.$('#to-mo-unit [data-unit="h"]').click(); await settle(); B.$('#to-mo-fed').click(); await settle();
+      ok(yr() === was, 'and back');
+      jan().click(); await settle();
+      ok(B.$('#cal-tab-month')?.getAttribute('aria-selected') === 'true' && B.$('#cal-month')?.textContent.startsWith('January'), 'clicking a cell opens that month in the Month view');
+      B.$('#cal-tab-timeoff').click(); await settle()}
     B.$('#cal-tab-team').click(); await settle()}
   // Time off and Capacity are the PM's and admins' (#429): a member gets four tabs; booking PTO shows the balance on that day
   {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year,Workload' && B.$$('.cal-tabs [role=tab]').length === 7, 'a member gets every tab but Time off and Capacity; the PM all seven');
