@@ -11,7 +11,7 @@ import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, subLine, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, askBarDates, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
@@ -29,7 +29,7 @@ function says(p: RmPlaced, moves: boolean) {
   const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' || e.kind === 'line' ? fr(e.a, e.b ?? e.a) : fd(e.a);
   // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line.
   const name = e.label || RM_KINDS[e.kind], plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
-  return `${name}${e.sub ? ', ' + e.sub : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+  return `${name}${subLine(e) ? ', ' + subLine(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
 /** The lane at y (pixels from the chart's top): the open one it falls in, else the nearest open one. */
@@ -50,7 +50,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     if (!el || !g) return;
     const cs = getComputedStyle(el), w = new Map<string, number>();
     g.font = `600 ${cs.fontSize} ${cs.fontFamily}`;
-    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.sub, e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
+    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
     setTw(w);
   }, [v]);
   const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;

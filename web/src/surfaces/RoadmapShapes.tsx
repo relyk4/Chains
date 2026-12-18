@@ -4,7 +4,7 @@
 // places them and makes them move.
 import type { CSSProperties, ReactNode } from 'react';
 import { RM_SIZE, symDefault } from '../model/roadmap';
-import { arrowHead, barTip, labelScale, rmWhen, RMS, type RmArrowLaid, type RmShown } from '../model/roadmapView';
+import { arrowHead, barTip, labelScale, rmWhen, RMS, subLine, type RmArrowLaid, type RmShown } from '../model/roadmapView';
 import type { RmLabelAt, RmSymShape } from '../model/types';
 import { palCss } from '../styles/palette';
 
@@ -27,7 +27,8 @@ const paintOf = (id: string, fill: RmShown['fill']) => fill === 'hatch' || fill 
 function lines(e: RmShown, withSub: boolean) {
   const out: [string, string][] = [];
   if (e.label) out.push(['n', e.label]);
-  if (withSub && e.sub) out.push(['s', e.sub]);
+  const sub = withSub ? subLine(e) : '';
+  if (sub) out.push(['s', sub]);
   if (e.dates) out.push(['d', rmWhen(e)]);
   return out;
 }
