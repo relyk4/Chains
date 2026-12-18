@@ -18,14 +18,15 @@ import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry
  * paint: a marker's, symbol's, note's or line's own colour (absent: its usual look). grp: a linked bar over objectives
  * and features only (#557), whose dates are theirs: dragging it changes their Start and Due (barDrag).
  * #571, each optional as well: when, a key date's day in words, leading its second line ("Jan 12", "Needed by Jan 7");
- * pct, how much of the work under a linked bar is done, 0 to 100; own, linked, yet its date is the entry's own to move
- * (an open decision's Needed by). */
+ * quiet, that second line (when and sub) is kept off the chart, where a marker shows only its name unless asked for
+ * more: the key dates list and its tooltip say the rest; pct, how much of the work under a linked bar is done, 0 to
+ * 100; own, linked, yet its date is the entry's own to move (an open decision's Needed by). */
 export interface RmShown {
   id: string; kind: RmKind; label: string; sub: string; a: number | null; b: number | null; color: string;
   rag: Rag; auto: boolean; linked: boolean; gone: boolean; open: string[]; state: string; grp?: true;
   y?: number; y2?: number; h?: number; paint?: string; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill;
   lp?: RmLabelAt; dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
-  when?: string; pct?: number; own?: true;
+  when?: string; quiet?: true; pct?: number; own?: true;
 }
 /** A lane as drawn; h: its height set by hand, the least it is (RmLane). */
 export interface RmLaneShown { id: string; name: string; color: string; fill?: string; h?: number; folded: boolean; entries: RmShown[] }
@@ -108,12 +109,14 @@ export function itemRag(C: Computed, n: Item): Rag {
 export const planRag = (C: Computed): Rag => worst([...C.order, ...C.mss, ...C.exts].map(n => itemRag(C, n)));
 
 const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(' · ');
-/** A marker's second line (#571): its day in words, then what the plan or the entry says of it. */
-export const subLine = (e: Pick<RmShown, 'when' | 'sub'>) => join(e.when, e.sub);
+/** All a marker says beyond its name (#571): its day in words, then what the plan or the entry says of it. */
+export const subText = (e: Pick<RmShown, 'when' | 'sub'>) => join(e.when, e.sub);
+/** A marker's second line on the chart: all of that, unless it is kept off (quiet). */
+export const subLine = (e: Pick<RmShown, 'when' | 'sub' | 'quiet'>) => e.quiet ? '' : subText(e);
 /** A decision's own words: who it's needed from, after its state unless its day says that already (dated). */
 const decSub = (open: boolean, from: string | undefined, dated: boolean) => join(dated ? '' : open ? 'Decision open' : 'Decided', from ? 'from ' + from : '');
-/** Does the entry say its day (#571)? A key date does, unless told not to. */
-const dated = (e: RmEntry, a: number | null) => isKey(e.kind) && e.dates !== false && a !== null;
+/** Has the entry a day to say (#571)? A key date with a date. */
+const dated = (e: RmEntry, a: number | null) => isKey(e.kind) && a !== null;
 /** A key date's day in words: a decision's says whether it is still needed or made. */
 const whenOf = (e: RmEntry, a: number | null, state: string) => !dated(e, a) ? undefined : e.kind !== 'dec' ? fd(a!) : state === 'decided' ? 'Decided ' + fd(a!) : 'Needed by ' + fd(a!);
 /** An open decision's look on day T: late once its day has passed (#571). */
@@ -149,15 +152,17 @@ function fromPlan(S: Plan, C: Computed, e: RmEntry, ids: string[]): Pick<RmShown
 
 /** One entry as drawn on the plan's status day. A linked one follows the plan, falling back to its own dates while the
  * plan has none; a linked bar over objectives and features their own Start and Due, else the dates of their work
- * (barSpan), with how much of it is done; a key date says its day, and an open decision past its day is late (#571). dec:
+ * (barSpan), with how much of it is done; a key date knows its day in words, drawn under its name only when asked for
+ * (dates), and an open decision past its day is late (#571). dec:
  * whether you may see the Decision log; when you may not, a linked decision is a plain "Decision" at its own date,
  * with nothing from the log (its title, state or the name it had). */
 export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean): RmShown {
   const own = { a: dn(e.start), b: e.kind === 'bar' || e.kind === 'line' ? dn(e.end) ?? dn(e.start) : dn(e.start) };
   // Undefined fields leave the saved Status report's copy (JSON) as small as it was.
-  // A key date's day leads its second line (when), so it takes no line of its own.
-  const base = { id: e.id, kind: e.kind, color: e.color ?? laneColor, linked: !!e.links, y: e.y, y2: e.y2, h: e.h, paint: e.kind === 'bar' ? undefined : e.color,
-    ink: e.ink, shape: e.shape, fill: e.fill, lp: e.lp, dates: isKey(e.kind) ? undefined : e.dates, z: e.z, dash: e.dash, ends: e.ends };
+  // A key date's day leads its second line (when), so it takes no line of its own; that line stays off the chart
+  // (quiet) unless the entry asks for it, so a row of markers reads as names.
+  const key = isKey(e.kind), base = { id: e.id, kind: e.kind, color: e.color ?? laneColor, linked: !!e.links, y: e.y, y2: e.y2, h: e.h, paint: e.kind === 'bar' ? undefined : e.color,
+    ink: e.ink, shape: e.shape, fill: e.fill, lp: e.lp, dates: key ? undefined : e.dates, z: e.z, dash: e.dash, ends: e.ends, quiet: key && !e.dates ? true as const : undefined };
   if (e.links && e.kind === 'dec' && !dec) return { ...base, ...own, label: 'Decision', sub: '', rag: 'green', auto: false, gone: false, open: [], state: '' };
   if (e.links) {
     const open = e.links.filter(x => e.kind === 'rel' ? S.releases.some(r => r.id === x) : e.kind === 'dec' ? S.decisions?.some(d => d.id === x) : !!C.map[x]);
@@ -168,7 +173,8 @@ export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, d
       if (e.kind === 'bar' && p.a !== null && open.every(x => isGrp(C.map[x]!))) out.grp = true;
       return out;
     }
-    return { ...base, ...own, label: e.label || e.was || 'Deleted item', sub: 'Its plan item was deleted', rag: e.rag ?? 'green', auto: false, gone: true, open: [], state: 'gone' };
+    // That its item is gone is always said.
+    return { ...base, ...own, quiet: undefined, label: e.label || e.was || 'Deleted item', sub: 'Its plan item was deleted', rag: e.rag ?? 'green', auto: false, gone: true, open: [], state: 'gone' };
   }
   // A roadmap-only release or milestone is out or reached once marked so (done); nothing else can tell.
   const ds = e.kind === 'dec' ? decState(e.dec !== 'decided', own.a, C.T) : null, met = e.done ? (e.kind === 'rel' ? 'released' : 'reached') : '';
@@ -213,7 +219,7 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 /** Sizes: label column (narrower on a phone), header, a bar's height and the gap between rows, lane padding, a folded
  * lane, the width a character of small text takes on average (to keep labels from overlapping without measuring
  * them), a lane's least height, a label line's height and the text size labels are measured in. */
-export const RMS = { LW: 184, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
+export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
 /** A label's room after a bar it sits beside. */

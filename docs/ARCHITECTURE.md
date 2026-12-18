@@ -402,7 +402,14 @@ those semantics.
   (`state/mapExport.ts`) on the white `--paper`; the Status report can freeze
   the resolved roadmap into a saved report, whose look fields are all optional.
   Roadmap-only entries are never read outside these files, and deleting an
-  item leaves the links in place so the entry can say it's gone.
+  item leaves the links in place so the entry can say it's gone. What
+  stakeholders read is worked out from the resolved roadmap (#571, decision
+  186): `model/roadmapKeys.ts` gives the key dates not yet met and the legend,
+  drawn under the chart by `RoadmapFoot.tsx` inside the exported sheet
+  (`#rm-in`), so the page, a saved report, print and the picture agree.
+  `model/roadmapPlan.ts` `rmFromPlan()` builds lanes and linked entries from
+  the plan, adding nothing the roadmap already links to. Present is the map's
+  full screen (`setFull()`, view state `full`) with editing off.
 - **The logs' shared layout** (#355, decision 113; `surfaces/logparts.tsx`,
   `styles/logs.css`): both logs are a `LogPage` (header, filters, the list
   beside the panel, or `LogEmpty` while the log is empty), `LogList` rows and a
@@ -727,7 +734,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
           status: 'open'|'closed', roam, notes, items: [itemId], archived }],  // roam (risks only, optional): 'resolved'|'owned'|'accepted'|'mitigated'; archived (#355): optional true
   roadmap: { lanes: [{ id, name, color }], rag,  // optional (#397)
              entries: [{ id, lane, kind: 'bar'|'rel'|'ms'|'ext'|'dec', label, start, end, links: [id], color, rag, was,
-                         team, ref, xs, dec: 'open'|'decided', from }] },  // links absent: roadmap-only; team/ref/xs: roadmap-only externals
+                         team, ref, xs, dec: 'open'|'decided', from, done }] },  // links absent: roadmap-only; team/ref/xs: roadmap-only externals; done (#571): a roadmap-only release out or milestone reached
   rmView: { zoom: 'month'|'quarter'|'year', range: null | { from, to }, folded: [laneId] },  // optional, a view field (VIEW_KEYS)
   decisions: [{ id, title, date, by, decision, why, options,  // optional (#330): the Decision log; norm() drops it when empty
                 status: 'proposed'|'decided'|'superseded', items: [itemId], supersededBy, archived }],  // supersededBy: another decision's id, optional; archived (#355): optional true

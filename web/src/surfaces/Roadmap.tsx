@@ -1,6 +1,6 @@
 // The High-level roadmap (#397): the open plan's stakeholder roadmap in the main area instead of the plan (view state
 // `roadmap`), while its module is on: a ToolPage whose header has the overall RAG, zoom (days to years), the time frame,
-// Add, Lanes, Present, Export and Tips; then the chart (RoadmapChart.tsx) with its legend and key dates. Entries open in
+// Add, Lanes, Present and Export; then the chart (RoadmapChart.tsx) with its legend and key dates. Entries open in
 // a dialog (RoadmapEntry.tsx), lanes in the Lanes dialog (RoadmapLanes.tsx). Every change goes through
 // state/roadmap.ts. An empty roadmap offers Build from the plan (#571), which Add repeats for what the plan gained
 // since. Present (#571) hides the sidebar, the header and everything for editing. Print shows only the sheet, on white
@@ -47,7 +47,7 @@ function BuildItems({ dec, pre = '' }: { dec: boolean; pre?: string }) {
   return <>{BUILDS.map(([k, bars, i, l]) => <Item key={k} data-rm-build={k} onSelect={() => buildFromPlan({ keys: true, bars, dec })}><Ico n={i} />{pre + l}</Item>)}</>;
 }
 
-/** How to change the roadmap, a click away instead of a paragraph under the chart. */
+/** How to change the roadmap, a click away (More tips, under the chart) instead of a paragraph there. */
 const TIPS: [string, string][] = [
   ['Add', 'Double-click an empty spot in a lane for a bar from that day; the + on a lane for anything else; Add > From the plan for what the plan already has.'],
   ['Move', 'Drag across to change dates: a roadmap-only entry, an open decision\'s Needed by, or (after you confirm) a bar linked to objectives or features, whose target dates it changes. Other linked entries follow the plan. Drag up or down to place anything anywhere, in another lane too.'],
@@ -125,8 +125,6 @@ export function Roadmap() {
         <Item id="rm-svg" onSelect={() => void exportRoadmap('svg')}><Ico n="download" />Download SVG</Item>
         <Item id="rm-print" onSelect={printRoadmap}><Ico n="printer" />Print or save as PDF</Item>
       </Menu>
-      {edit ? <Pop id="rm-tips" label="Tips" className="menu rm-tips" trigger={<IconButton icon="help" className="sm" id="rm-tips-btn" label="Tips: how to change the roadmap" />}>
-        <dl className="rm-tipl">{TIPS.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl></Pop> : null}
     </Toolbar> : null}>
     {!v || !lanes ? <Empty id="rm-empty" icon="gantt" title="No roadmap yet" framed
       action={edit ? <div className="btns rm-start">
@@ -138,7 +136,9 @@ export function Roadmap() {
         <RoadmapChart v={v} edit={edit && !full} pick={id => rmEdit.set(id)} laneTools={full ? undefined : (l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />}
           cap={<><b>{S.title}</b><span>{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span><span className={ragChip(v.rag)}>{`Overall: ${RAGS[v.rag]}`}</span></>} />
         {full ? <button className="btn sm rm-exit rm-act" id="rm-exit" onClick={() => setFull(false)}><Ico n="minimize" />Exit</button>
-          : <p className="hint rm-hint rm-act">{edit ? 'Double-click a lane to add a bar. Click an entry to edit it; drag it to move it. More under Tips in the header.' : 'Click an entry to see it.'}</p>}
+          : <p className="hint rm-hint rm-act">{edit ? 'Double-click a lane to add a bar. Click an entry to edit it; drag it to move it.' : 'Click an entry to see it.'}
+            {edit ? <Pop id="rm-tips" label="Tips" className="menu rm-tips" trigger={<button className="btn sm quiet" id="rm-tips-btn"><Ico n="help" />More tips</button>}>
+              <dl className="rm-tipl">{TIPS.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl></Pop> : null}</p>}
       </div>}
     <EntryDialog edit={edit && !full} />
     {edit ? <BarDatesDialog /> : null}

@@ -13,7 +13,7 @@ import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, subLine, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askBarDates, deleteEntry, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
@@ -30,9 +30,10 @@ const STATE: Record<string, string> = { reached: 'reached', decided: 'decided', 
 
 function says(p: RmPlaced, moves: boolean) {
   const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' || e.kind === 'line' ? fr(e.a, e.b ?? e.a) : fd(e.a);
-  // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line.
+  // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line, said even when the
+  // chart leaves it off.
   const name = e.label || RM_KINDS[e.kind], plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
-  return `${name}${subLine(e) ? ', ' + subLine(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+  return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
 /** The lane at y (pixels from the chart's top): the open one it falls in, else the nearest open one. */

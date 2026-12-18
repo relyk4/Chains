@@ -151,15 +151,16 @@ export interface RmLane { id: string; name: string; color: string; fill?: string
  * How it looks (#554), every field optional: y, its top in CSS pixels from its lane's top, placed by hand (absent:
  * stacked automatically; a line's start, y2 its end); h, its size in pixels (a bar's height, a symbol's, a note's
  * text, a line's width); color (a bar's always set), ink (its name's colour), shape, fill, lp (where its name goes),
- * dates (true: a bar's or symbol's dates under its name; false: a release, milestone, external or decision keeps its
- * date to itself, #571, where absent it says it), z (its layer: higher draws on top), dash and ends (a line's).
+ * dates (its dates under its name; for a release, milestone, external or decision the whole second line, #571: its
+ * day and what the plan says of it, left off the chart unless asked for), z (its layer: higher draws on top), dash
+ * and ends (a line's).
  */
 export interface RmEntry {
   id: string; lane: string; kind: RmKind; label: string; start: string; end: string;
   links?: string[]; color?: string; rag?: Rag; was?: string;
   team?: string; ref?: string; xs?: string; dec?: 'open' | 'decided'; from?: string; done?: true;
   y?: number; y2?: number; h?: number; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill; lp?: RmLabelAt;
-  dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
+  dates?: true; z?: number; dash?: RmDash; ends?: RmEnds;
 }
 /** An arrow from one roadmap entry to another (#554), following both when they move. route: a right angle (elbow,
  * the default), straight, or down from the start of `from` and across to `to` (a tree). leg: the day its upright leg

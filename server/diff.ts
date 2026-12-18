@@ -311,7 +311,7 @@ const pos = (d: Dict) => (truthy(get(d, "nudge")) ? ", adjusted" : ", automatic"
 const arr = (v: unknown): JsonVal[] => (Array.isArray(v) ? v.filter(x => isDict(x) && typeof x.id === "string") : []);
 const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"], ["fill", "Background"], ["h", "Height"]];
 const RM_FIELDS: [string, string][] = [["label", "Label"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Color"],
-  ["rag", "Status"], ["team", "Team"], ["ref", "Their ticket"], ["xs", "Their status"], ["dec", "Decision"], ["from", "Needed from"],
+  ["rag", "Status"], ["team", "Team"], ["ref", "Their ticket"], ["xs", "Their status"], ["dec", "Decision"], ["from", "Needed from"], ["done", "Done"],
   ["y", "Place"], ["h", "Size"], ["shape", "Shape"], ["fill", "Fill"], ["lp", "Name position"], ["ink", "Name color"], ["dates", "Dates shown"], ["dash", "Line style"], ["ends", "Arrowheads"]];
 const RM_WORDS: Record<string, string> = { red: "Red", amber: "Amber", green: "Green", open: "Open", decided: "Decided", };
 const RM_KIND: Record<string, string> = { bar: "Bar", rel: "Release", ms: "Milestone", ext: "External dependency", dec: "Decision", sym: "Symbol", text: "Text", line: "Line" };
@@ -334,10 +334,10 @@ function roadmapChanges(old: Dict, nw: Dict, names: Map<unknown, unknown>, rels:
   const linked = (v: unknown) => Array.isArray(v) ? v.map(x => { const k = scalarKey(x); return s(names.get(k) ?? rels.get(k) ?? get(decs.get(k) ?? {}, "title", "?")) }).join(", ") : "";
   const ens = (d: Dict) => byId(arr(get(d, "entries")), true), oe = ens(od), ne = ens(nd);
   const ename = (d: Dict) => truthy(get(d, "label")) ? s(get(d, "label")) : s(lookup(RM_KIND, scalarKey(get(d, "kind")), "Entry"));
-  const look = (f: string, v: unknown) => f === "y" ? (blank(v) ? "Automatic" : "Placed by hand") : f === "dates" ? (v === true ? "Yes" : "") : s(lookup(RM_LOOK[f] ?? {}, scalarKey(v), v));
+  const look = (f: string, v: unknown) => f === "y" ? (blank(v) ? "Automatic" : "Placed by hand") : f === "dates" || f === "done" ? (v === true ? "Yes" : "") : s(lookup(RM_LOOK[f] ?? {}, scalarKey(v), v));
   entryChanges(oe, ne, "roadmap", RM_FIELDS,
     (f, v) => f === "lane" ? lname(v) : f === "links" ? linked(v) : ["rag", "dec"].includes(f) ? s(lookup(RM_WORDS, scalarKey(v), v)) : f === "xs" ? s(lookup(STATUS, scalarKey(v), v))
-      : Object.hasOwn(RM_LOOK, f) || f === "y" || f === "dates" ? look(f, v) : s(v),
+      : Object.hasOwn(RM_LOOK, f) || f === "y" || f === "dates" || f === "done" ? look(f, v) : s(v),
     out, ename);
   // The arrows between entries (#554), each named by the entries it joins.
   const ent = (v: unknown) => { const d = ne.get(scalarKey(v)) ?? oe.get(scalarKey(v)); return d ? ename(d) : "?" };

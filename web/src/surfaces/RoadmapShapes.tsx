@@ -4,7 +4,7 @@
 // places them and makes them move.
 import type { CSSProperties, ReactNode } from 'react';
 import { RM_SIZE, symDefault } from '../model/roadmap';
-import { arrowHead, barTip, labelScale, rmWhen, RMS, subLine, type RmArrowLaid, type RmShown } from '../model/roadmapView';
+import { arrowHead, barTip, labelScale, rmWhen, RMS, subLine, subText, type RmArrowLaid, type RmShown } from '../model/roadmapView';
 import type { RmLabelAt, RmSymShape } from '../model/types';
 import { palCss } from '../styles/palette';
 
@@ -86,6 +86,8 @@ export function MarkBody({ e, s, lp, lx, uid }: { e: RmShown; s: number; lp: RmL
   const sym = symPoints((e.shape as RmSymShape | undefined) ?? symDefault(e.kind), s);
   const glyph = GLYPH[e.state];
   return <>
+    {/* What its second line would say, on hover, while the chart shows only its name (#571). */}
+    {e.quiet && subText(e) ? <title>{subText(e)}</title> : null}
     <Paint id={pid} fill={f} down />
     <rect className="rm-hit" x={-Math.max(12, s / 2)} y={0} width={Math.max(24, s)} height={s} />
     <g className={'rm-symg' + (f ? ' f-' + f : '')} style={paintOf(pid, f)}>{sym}</g>

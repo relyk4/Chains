@@ -19,7 +19,7 @@ export const RM_SIZE = { bar: [12, 160, 24], mk: [10, 120, 20], text: [9, 72, 13
 export const sizeOf = (k: RmKind) => k === 'bar' ? RM_SIZE.bar : k === 'text' ? RM_SIZE.text : k === 'line' ? RM_SIZE.line : RM_SIZE.mk;
 /** The kinds drawn as a symbol: the markers and the free symbol. */
 export const isMark = (k: RmKind) => k === 'rel' || k === 'ms' || k === 'ext' || k === 'dec' || k === 'sym';
-/** The key dates (#571): the markers that stand for something due on a day, which say that day unless told not to. */
+/** The key dates (#571): the markers that stand for something due on a day, listed under the chart with that day. */
 export const isKey = (k: RmKind): k is 'rel' | 'ms' | 'ext' | 'dec' => k === 'rel' || k === 'ms' || k === 'ext' || k === 'dec';
 /** The lanes Build from the plan makes for the plan's key dates and its external dependencies (#571). */
 export const KEY_LANE = 'Key dates', EXT_LANE = 'External dependencies';
@@ -89,7 +89,7 @@ function normLook(e: RmEntry, o: Record<string, unknown>, y: number | undefined,
   if (shape) e.shape = shape;
   const fill = k === 'bar' || isMark(k) ? oneOf(RM_FILLS, o.fill) : undefined; if (fill) e.fill = fill;
   const lp = k === 'line' ? undefined : oneOf(RM_LABEL_AT, o.lp); if (lp) e.lp = lp;
-  if (o.dates === true && (k === 'bar' || isMark(k))) e.dates = true; else if (o.dates === false && isKey(k)) e.dates = false;
+  if (o.dates === true && (k === 'bar' || isMark(k))) e.dates = true;
   if (z !== undefined) e.z = z;
   if (k === 'line') { const d = oneOf(RM_DASHES, o.dash), n = oneOf(RM_ENDS, o.ends); if (d) e.dash = d; if (n) e.ends = n }
 }

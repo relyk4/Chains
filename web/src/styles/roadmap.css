@@ -9,7 +9,7 @@
    box and stay put (.rm-stick) while the chart scrolls sideways. */
 .rm{height:100vh;height:100dvh;overflow:hidden}
 .rm-body{flex:1;min-height:0;overflow:auto}
-.rm-hint{max-width:var(--log-pane);margin:var(--s3) 0 0}
+.rm-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);max-width:var(--log-pane);margin:var(--s3) 0 0}
 .rm-start{justify-content:center;flex-wrap:wrap}
 .rm-tips{max-width:var(--rm-tips);padding:var(--s3) var(--s4)}
 .rm-tipl{display:flex;flex-direction:column;gap:var(--s3);margin:0}
@@ -33,13 +33,15 @@
 .rm-capi{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);font-size:var(--t-lg)}
 .rm-capi b{font-weight:var(--w-bold)}
 .rm-capi>span:not(.chip){color:var(--mute);font-size:var(--t-sm)}
-.rm-foot{display:flex;flex-direction:column;gap:var(--s4);padding:var(--s3) var(--s4) var(--s4);border-top:1px solid var(--line)}
+/* A block, not a flex column: Safari sizes a grid's row inside one from its narrowest layout, leaving it too tall. */
+.rm-foot{padding:var(--s3) var(--s4) var(--s4);border-top:1px solid var(--line)}
 .rm-foot:empty{display:none}
+.rm-leg+.rm-keys{margin-top:var(--s4)}
 .rm-leg{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);margin:0;padding:0;list-style:none;color:var(--mute);font-size:var(--t-xs)}
 .rm-leg li{display:inline-flex;align-items:center;gap:var(--s1)}
 .rm-lgs{flex:none;overflow:visible}
 .rm-lgb{fill:var(--mute)}
-.rm-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--rm-kc),100%),1fr));gap:var(--s4) var(--s5)}
+.rm-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--rm-kc),1fr));align-items:start;gap:var(--s4) var(--s5)}
 .rm-kh{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .rm-kl{margin:0;padding:0;list-style:none}
 .rm-kd{display:grid;grid-template-columns:var(--rm-kday) minmax(0,1fr) auto;align-items:baseline;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--hair);font-size:var(--t-sm)}
@@ -80,10 +82,11 @@
 .rm-hl{stroke:var(--c);stroke-width:2.5}
 .rm-g0{stop-color:var(--c)}
 .rm-g1{stop-color:var(--c);stop-opacity:.12}
-/* How much of a linked bar's work is done (#571): a strip along its foot, light on the bar's colour, the done part
-   solid; in the bar's own colour where the bar is hatched, faded or only outlined. */
-.rm-pgt{fill:var(--onfill);opacity:.3}
-.rm-pgd{fill:var(--onfill);opacity:.9}
+/* How much of a linked bar's work is done (#571): a strip along its foot, the page colour showing through for what is
+   left and ink for what is done, so it reads on any bar colour in both themes; in the bar's own colour where the bar
+   is hatched, faded or only outlined. */
+.rm-pgt{fill:var(--bg);opacity:.5}
+.rm-pgd{fill:var(--mark);opacity:.85}
 .rm-bar:is(.f-outline,.f-hatch,.f-fade) :is(.rm-pgt,.rm-pgd){fill:var(--c)}
 .rm-bl{dominant-baseline:central;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-bl.in{fill:var(--onfill)}
