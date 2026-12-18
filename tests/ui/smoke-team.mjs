@@ -646,17 +646,21 @@ try {
     ok(B.$('#to-year').textContent === String(+today.slice(0, 4) - 1) && B.$('#to-table tbody .to-nt')?.textContent.startsWith('Not tracked'), 'the year stays put when people reload, and a year before tracking says Not tracked');
     await api(PAT, 'PATCH', 'people/' + ids[SAM], {name: 'Sam Member'});
     B.$('#to-next').click(); await settle();
-    // Days off by month (#567): a row per person and the team's; a cell lists its days by type; federal holidays as the check says
-    {const tips = () => B.$$('#to-mo-table .to-mc').map(c => c.dataset.tip), yr = () => B.$('#to-mo-table tfoot .to-yr .to-h')?.textContent;
+    // Days off by month (#567, #569): one unit at a time; cells split into PTO over Holiday as the federal check says;
+    // the bottom row averages the team total per person
+    {const tips = () => B.$$('#to-mo-table .to-mc').map(c => c.dataset.tip), yr = () => B.$('#to-mo-table tfoot .to-yr')?.textContent;
       const jan = () => B.$(`#to-mo-table tr[data-person="${ids[MO]}"] .to-mc[data-month="1"]`);
-      ok(B.$$('#to-mo-table tbody tr').length === 4 && B.$$('#to-mo-table thead th').length === 14 && B.$('#to-mo-table tfoot')?.textContent.startsWith('Team4'), 'Days off by month has a row per person, Jan to Dec and the year, and the team');
+      ok(B.$$('#to-mo-table tbody tr').length === 4 && B.$$('#to-mo-table thead th').length === 15 && B.$('#to-mo-table tfoot .to-who')?.textContent === 'Average per personteam total ÷ 4 people · PTO + Holiday', 'Days off by month has a row per person, Jan to Dec and the year, and the average per person');
       ok(B.$(`#to-mo-table thead th.to-now`)?.textContent === ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+today.slice(5, 7) - 1], 'this month is tinted');
       ok(/^Mo M · January \d{4}$/m.test(jan()?.dataset.tip) && /^Federal holiday \(Jan [^)]+\) \d+ h$/m.test(jan()?.dataset.tip) && tips().some(t => /\nPTO, (taken|booked) \(/.test(t)), 'a cell lists its days by type and date: ' + jan()?.dataset.tip);
+      ok(B.$(`#to-mo-table tr[data-person="${ids[MO]}"] .to-lbl`)?.textContent === 'PTO:Holiday:' && jan().querySelectorAll('.to-h').length === 2 && !B.$('#to-mo-table .to-bk') && !/booked/.test(B.$('#to-mo-table tbody').textContent), 'cells split into PTO over Holiday, labelled once per row, with no booked line');
+      ok(/ · average per person: \([\d.]+ h PTO \+ [\d.]+ h Holiday\) ÷ 4 people = \d+ h$/.test(B.$('#to-mo-table tfoot .to-yr')?.dataset.tip) && /^\d+ h$/.test(yr()), 'the average spells out its sum: ' + B.$('#to-mo-table tfoot .to-yr')?.dataset.tip);
       const was = yr(), h = parseFloat(was);
       B.$('#to-mo-fed').click(); await settle();
-      ok(parseFloat(yr()) < h && /Federal holiday \(Jan [^)]+\) not counted/.test(jan()?.dataset.tip), `turning off federal holidays lowers the team's year: ${was} → ${yr()}`);
+      ok(parseFloat(yr()) < h && /Federal holiday \(Jan [^)]+\) not counted/.test(jan()?.dataset.tip), `turning off federal holidays lowers the average: ${was} → ${yr()}`);
+      ok(B.$$('#to-mo-table thead th').length === 14 && !B.$('#to-mo-table .to-lbl') && jan().querySelectorAll('.to-h').length === 1 && / [\d.]+ h PTO ÷ 4 people = /.test(B.$('#to-mo-table tfoot .to-yr')?.dataset.tip), 'and leaves one PTO number per cell, with no label column');
       B.$('#to-mo-unit [data-unit="d"]').click(); await settle();
-      ok(/^[\d.]+ d$/.test(yr()) && /^[\d.]+ h/.test(B.$('#to-mo-table tfoot .to-yr .to-d')?.textContent), 'Days shows days large and hours underneath: ' + yr());
+      ok(/^[\d.]+ d$/.test(yr()) && !B.$('#to-mo-table .to-d') && B.$$('#to-mo-table .to-h').every(s => s.classList.contains('to-zero') || / d$/.test(s.textContent)), 'Days shows days alone, no second unit: ' + yr());
       B.$('#to-mo-unit [data-unit="h"]').click(); await settle(); B.$('#to-mo-fed').click(); await settle();
       ok(yr() === was, 'and back');
       jan().click(); await settle();

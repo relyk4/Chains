@@ -502,19 +502,20 @@
 .to-chip{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--raised);color:var(--ink);font-size:var(--t-xs);white-space:nowrap}
 .to-chip .ico{color:var(--ok)}
 .to-chip.neg{border-color:var(--late);color:var(--late)}
-/* Days off by month (#567): a cell is a button opening the person's month; bold when all taken, this month tinted. */
+/* Days off by month (#567, #569): a cell is a button opening the person's month, one unit at a time; PTO over Holiday
+   while federal holidays are on, labelled once per row in .to-lbl; this month tinted. */
 .to-mo{margin-top:var(--s5)}
 .to-mo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-bottom:var(--s2)}
 .to-mo-bar h4{margin:0;font-size:var(--t-sm)}
 .to-mo-bar .om-show{flex:none}
 .to-mo-t{min-width:calc(var(--s6) * 44);table-layout:fixed}
-.to-bk{display:block}
+.to-t .to-lbl{width:calc(var(--s6) * 2.5);color:var(--mute);text-align:left}
+.to-lbl span{display:block}
 .to-mo-t tbody td{padding:0}
+.to-mo-t tbody td.to-lbl{padding:var(--s2)}
 .to-mc{display:block;width:100%;padding:var(--s2);border:0;background:none;color:inherit;font:inherit;text-align:right;cursor:pointer}
 .to-mc:focus-visible{outline-offset:-2px}
 @media(hover:hover){.to-mc:hover{background:var(--hover)}}
-.to-mo-t .to-h{font-weight:var(--w-bold)}
-.to-mo-t .to-booked .to-h,.to-mo-t .to-h.to-zero{font-weight:var(--w-regular)}
 .to-zero{color:var(--mute)}
 .to-mo-t .to-now{background:var(--cal-now)}
 .to-mo-t .to-yr{border-left:1px solid var(--line)}
@@ -549,6 +550,8 @@
   .to-mo-t.cal-stack{--stack-cols:4}
   .to-mo-t.cal-stack tbody td{padding:var(--s2)}
   .to-mo-t.cal-stack .to-mc{padding:0;text-align:left}
+  .to-mo-t.cal-stack .to-lbl{display:none}
+  .to-mo-t.cal-stack .to-h[data-k]::before{content:attr(data-k) ": ";color:var(--mute)}
   .cal-stack td[data-l]::before{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .to-chip{white-space:normal}
 }
