@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CFG } from "./config";
-import { initDb, tx } from "./db";
+import { closeDb, initDb, tx } from "./db";
 import { createPlan, savePlan, viewMerge, viewStrip } from "./plans";
 import { dumps, eq, loads, type Dict } from "./compat";
 
@@ -13,7 +13,7 @@ beforeAll(() => {
   CFG.coalesce = 120;
   initDb();
 });
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => { closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 const plan = (name = "Obj"): Dict => ({ title: "T", items: [{ id: "o1", type: "obj", name, deps: [] }] });
 const versions = (pid: string) =>

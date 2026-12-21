@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CFG } from "../config";
-import { initDb, setSecretToken, tx } from "../db";
+import { closeDb, initDb, setSecretToken, tx } from "../db";
 import { intPull } from "./sync";
 
 // A tracker that answers an error status and then never stops sending the body, or sends a huge one.
@@ -32,6 +32,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   void tracker.stop(true);
+  closeDb();
   rmSync(data, { recursive: true, force: true });
 });
 

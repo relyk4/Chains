@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { audit, AUDIT_MAX } from "./audit";
 import { CFG } from "./config";
-import { initDb, tx } from "./db";
+import { closeDb, initDb, tx } from "./db";
 
 const dir = mkdtempSync(join(tmpdir(), "relyk-audit-"));
 const header = CFG.user_header;
 beforeAll(() => { CFG.data = dir; CFG.user_header = "X-Forwarded-User"; initDb() });
-afterAll(() => { CFG.user_header = header; rmSync(dir, { recursive: true, force: true }) });
+afterAll(() => { CFG.user_header = header; closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 test("the audit log keeps only the newest entries", () => {
   tx(con => { for (let i = 0; i < AUDIT_MAX + 7; i++) audit(con, "ops", "module", "M" + i, "", "") });

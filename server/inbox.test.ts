@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Person } from "./access";
 import { CFG } from "./config";
-import { initDb, tx } from "./db";
+import { closeDb, initDb, tx } from "./db";
 import { INBOX_MAX, notifyComment } from "./inbox";
 import { createPlan, planById } from "./plans";
 
 const dir = mkdtempSync(join(tmpdir(), "relyk-inbox-"));
 beforeAll(() => { CFG.data = dir; initDb() });
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => { closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 test("each person's inbox keeps only the newest entries", () => {
   tx(con => {
