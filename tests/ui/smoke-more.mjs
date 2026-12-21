@@ -1167,6 +1167,27 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await saved();
     const p2 = (await mplan()).data;
     ok(!p2.roadmap.entries.some(e => e.id === star.id) && p2.roadmap.entries.some(e => e.id === bar.id), 'Undo takes back the star step by step and keeps the bar');
+    // Undo and Redo at the chart's corner (#571)
+    ok($('.rm-corner #rm-undo') && $('.rm-corner #rm-redo') && !$('#rm-redo').disabled, 'the chart\'s corner has Undo and Redo, and Redo is on after an Undo');
+    $('#rm-redo').click(); await settle(); await saved();
+    ok((await mplan()).data.roadmap.entries.some(e => e.id === star.id), 'Redo puts back what Undo took away');
+    $('#rm-undo').click(); await settle(); await saved();
+    ok(!(await mplan()).data.roadmap.entries.some(e => e.id === star.id) && !$('#rm-redo').disabled, 'its Undo takes it away again, and Redo stays on until the next change');
+    // A linked milestone's day is the plan's (#571): the arrow keys ask, then change its due date there; Undo puts it back
+    {$(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=ms]`).click(); await settle();
+      typeTo($('#rm-label'), 'Pilot sign-off'); d.activeElement.blur(); await settle();
+      $('#rm-to-plan').click(); await settle(); await saved();
+      const pm = (await mplan()).data, mi = pm.items.find(i => i.type === 'ms' && i.name === 'Pilot sign-off'), me = pm.roadmap.entries.find(e => e.kind === 'ms' && e.links?.[0] === mi?.id);
+      ok(mi?.due && me && $('#rm-start-hint')?.textContent.includes('due date in the plan'), 'a milestone added to the plan is linked, and its editor\'s Date is the plan\'s due date, to change here');
+      $('#rm-done').click(); await settle();
+      ok($(`.rm-mk[data-rm="${me.id}"]`), 'the linked milestone is drawn');
+      $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+      ok($('#rm-gd-dlg') && $('#rm-gd-h').textContent === 'Change the milestone\'s due date?' && $(`[data-rm-gd="${mi.id}"]`), 'moving it asks before changing the plan, naming the milestone');
+      $('#rm-gd-ok').click(); await settle(); await saved();
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due > mi.due, 'Change date moves the milestone\'s due date in the plan itself');
+      ok($('#rm-redo').disabled, 'a new change ends what could be redone');
+      $('#rm-undo').click(); await settle(); await saved();
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');

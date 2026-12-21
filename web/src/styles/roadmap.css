@@ -49,7 +49,7 @@
 .rm-kn{min-width:0;overflow-wrap:anywhere}
 .rm-ks{display:block;color:var(--mute);font-size:var(--t-xs)}
 .rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
-.rm-corner{box-sizing:border-box;border-bottom:1px solid var(--line)}
+.rm-corner{display:flex;align-items:center;gap:var(--s1);box-sizing:border-box;padding:0 var(--s2);border-bottom:1px solid var(--line)}
 .rm-lh{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
 .rm-lh.folded{background:var(--pane)}
 /* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and focus. */

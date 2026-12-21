@@ -6,7 +6,7 @@ import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, clipName, itemSpan, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, barDrag, clipName, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -375,6 +375,27 @@ describe('key dates know their day, and an open decision goes overdue (#571)', (
     expect(new Set(ps.map(p => p.y)).size).toBe(1);
   });
 
+  test('moving a linked milestone, external or release sets its Due in the plan; anything else has no plan date to set', () => {
+    const P = norm({ items: [...items, { id: 'x1', type: 'ext', name: 'Vendor API', due: '2030-02-10' }], cal: { asof: '2030-01-01' },
+      releases: [{ id: 'r1', name: 'Beta', target: '', status: 'planned', notes: '', due: '2030-03-01' }, { id: 'r2', name: 'GA', target: '', status: 'planned', notes: '' }],
+      roadmap: { lanes: [lane], entries: [
+        { id: 'm', lane: 'l1', kind: 'ms', label: 'Go live', start: '', end: '', links: ['m1'] },
+        { id: 'x', lane: 'l1', kind: 'ext', label: '', start: '', end: '', links: ['x1'] },
+        { id: 'r', lane: 'l1', kind: 'rel', label: '', start: '', end: '', links: ['r1'] },
+        { id: 'r0', lane: 'l1', kind: 'rel', label: '', start: '', end: '', links: ['r2'] },
+        { id: 'own', lane: 'l1', kind: 'ms', label: 'Mine', start: '2030-02-01', end: '' },
+        { id: 'gone', lane: 'l1', kind: 'ms', label: '', start: '2030-02-01', end: '', links: ['nope'] },
+        { id: 'wrong', lane: 'l1', kind: 'ms', label: '', start: '2030-02-01', end: '', links: ['t1'] }] } })!;
+    const Cp = planCalc(P), en = (id: string) => P.roadmap!.entries.find(e => e.id === id)!, sh = (id: string) => showEntry(P, Cp, en(id), lane.color, true);
+    // The name is the plan's, whatever the entry calls it.
+    expect(markDrag(P, Cp, en('m'), 7)).toEqual({ id: 'm1', rel: false, name: 'Live', was: dn('2030-03-31')!, due: '2030-04-07' });
+    expect(markDrag(P, Cp, en('x'), -3)).toEqual({ id: 'x1', rel: false, name: 'Vendor API', was: dn('2030-02-10')!, due: '2030-02-07' });
+    expect(markDrag(P, Cp, en('r'), 1)).toEqual({ id: 'r1', rel: true, name: 'Beta', was: dn('2030-03-01')!, due: '2030-03-02' });
+    expect(['m', 'x', 'r'].map(id => sh(id).sets)).toEqual([true, true, true]);
+    // Not moved, a release with no day, roadmap-only, its item gone, or linked to something that isn't a milestone.
+    expect([markDrag(P, Cp, en('m'), 0), markDrag(P, Cp, en('r0'), 5), markDrag(P, Cp, en('own'), 5), markDrag(P, Cp, en('gone'), 5), markDrag(P, Cp, en('wrong'), 5)]).toEqual([null, null, null, null, null]);
+    expect(['r0', 'own', 'gone', 'wrong'].map(id => sh(id).sets)).toEqual([undefined, undefined, undefined, undefined]);
+  });
   test('an open decision past its day is late and red; a roadmap-only release marked done is released', () => {
     expect(show('d2')).toMatchObject({ state: 'late', rag: 'red', when: 'Needed by Dec 20' });
     expect(showEntry(S, C, { ...S.roadmap!.entries[2]!, rag: 'green' }, lane.color, true).rag).toBe('green');

@@ -7,7 +7,7 @@ import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings,
 import { del } from '../state/items';
 import { inSettings } from '../state/route';
 import { onItems, overlayOpen, singleKeys, typingIn } from '../state/shortcuts';
-import { setView, store, undo } from '../state/store';
+import { redo, setView, store, undo } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
@@ -51,12 +51,15 @@ function keydown(e: KeyboardEvent) {
   // AltGr (Ctrl+Alt on Windows) types [ and ] on many layouts: not a modifier here.
   const altGr = e.getModifierState('AltGraph'), mod = !altGr && (e.ctrlKey || e.metaKey), alt = !altGr && e.altKey, k = e.key.toLowerCase();
   const undoKey = mod && k === 'z' && !e.shiftKey && !typingIn(e.target);
-  // Under a dialog only Undo goes through, and only from one that saves as you go (Plan settings' rules and scoring);
-  // Ctrl+K must not open Find over any dialog.
+  // Redo (#571): Shift with Undo's key, or Ctrl+Y.
+  const redoKey = mod && !alt && (k === 'z' ? e.shiftKey : k === 'y' && !e.shiftKey) && !typingIn(e.target);
+  // Under a dialog only Undo and Redo go through, and only from one that saves as you go (Plan settings' rules and
+  // scoring, a roadmap entry); Ctrl+K must not open Find over any dialog.
   const ov = document.querySelector('.ov');
-  if (ov) { if (undoKey && ov.querySelector('.dlg[data-live]')) { e.preventDefault(); undo() } return }
+  if (ov) { if ((undoKey || redoKey) && ov.querySelector('.dlg[data-live]')) { e.preventDefault(); if (undoKey) undo(); else redo() } return }
   if (mod && !alt && k === 'k') { e.preventDefault(); openFind(); return }
   if (undoKey) { e.preventDefault(); undo(); return }
+  if (redoKey) { e.preventDefault(); redo(); return }
   if (e.key === 'Escape') { esc(); return }
   if (mod && !alt && !e.shiftKey && k === 'a' && !typingIn(e.target) && !overlayOpen() && mselAll()) { e.preventDefault(); return }
   if (mod || alt || typingIn(e.target) || overlayOpen()) return;

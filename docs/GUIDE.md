@@ -203,12 +203,23 @@ Jira. The [README](../README.md) has the short tour.
     another lane, and it stays there (*Back in line* in its editor stacks it
     with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
-    taller. Drag the dot at an entry's right onto another entry for an arrow
+    taller. A release, milestone or external dependency linked to the plan
+    moves too: dragging it across (or the arrow keys, or the *Date* in its
+    editor) changes its due date in the plan itself, so the map, Grid, Gantt
+    and Releases follow. A drag or the arrow keys ask first, saying the old
+    and new date; dragged more down than across, it is only placed, and its
+    date stays. Drag the dot at an entry's right onto another entry for an arrow
     between them, which follows both; a line's ends drag too. Arrows run
     behind everything, as a Gantt draws a dependency: down from where one
     entry ends and across into the next. Drag an arrow sideways to move its
     upright part (the arrows in an entry's editor move it a week at a time;
     the reset button puts it back); a click on an arrow opens its entry.
+  - **Undo and Redo.** Every roadmap change is a plan change, so *Undo* at
+    the chart's top left corner (Ctrl+Z, ⌘Z on a Mac) takes back the last
+    one, a date changed in the plan included, and *Redo* beside it
+    (Ctrl+Shift+Z or Ctrl+Y) puts it back until you change something else.
+    Both keys work in an entry's editor too, outside its text fields, and on
+    every other view of the plan.
   - **Lane heights.** A lane grows by itself to hold its entries. Drag the
     bottom edge of its name, as you would a spreadsheet row, to make it
     taller (or use the up and down arrow keys there); it still grows past that

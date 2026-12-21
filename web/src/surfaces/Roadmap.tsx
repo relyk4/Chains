@@ -16,8 +16,9 @@ import type { RmKind, RmZoom } from '../model/types';
 import { setFull } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { usePlanModCan } from '../state/planModules';
-import { addEntry, addLane, barDates, buildFromPlan, confirmBarDates, deleteLane, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmDates, rmEdit, setRag, setRange, setZoom, sizeLane } from '../state/roadmap';
-import { setView, store } from '../state/store';
+import { addEntry, addLane, barDates, buildFromPlan, confirmDates, deleteLane, dueDates, exportRoadmap, printRoadmap, foldLane, laneEdit, moveLane, rmDates, rmEdit, setRag, setRange, setZoom, sizeLane } from '../state/roadmap';
+import { withKey } from '../state/shortcuts';
+import { canRedo, canUndo, redo, setView, store, undo } from '../state/store';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { IconButton, Segmented } from '../ui/controls';
@@ -50,7 +51,8 @@ function BuildItems({ dec, pre = '' }: { dec: boolean; pre?: string }) {
 /** How to change the roadmap, a click away (More tips, under the chart) instead of a paragraph there. */
 const TIPS: [string, string][] = [
   ['Add', 'Double-click an empty spot in a lane for a bar from that day; the + on a lane for anything else; Add > From the plan for what the plan already has.'],
-  ['Move', 'Drag across to change dates: a roadmap-only entry, an open decision\'s Needed by, or (after you confirm) a bar linked to objectives or features, whose target dates it changes. Other linked entries follow the plan. Drag up or down to place anything anywhere, in another lane too.'],
+  ['Move', 'Drag across to change dates. A roadmap-only entry and an open decision\'s Needed by just move. A linked release, milestone or dependency, and a bar linked to objectives or features, change their dates in the plan itself, after you confirm, so every view follows. Drag up or down to place anything anywhere, in another lane too.'],
+  ['Undo', 'Undo and Redo are at the chart\'s top left corner; Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac) do the same, in an entry\'s editor too.'],
   ['Resize', 'Drag a bar\'s ends for its dates and its bottom edge for its height; a lane\'s bottom edge for the lane.'],
   ['Connect', 'Drag the dot at an entry\'s right onto another entry for an arrow.'],
   ['Keyboard', 'Arrow keys move a focused entry (Shift: by a day or a pixel; Alt: a bar\'s end or its size). Enter opens it, Delete removes it.']];
@@ -133,7 +135,11 @@ export function Roadmap() {
       A simple, time-based picture of the plan for stakeholders: what is under way, when each release is cut and by when decisions are needed. Build it from the plan, so it follows the plan from then on, or draw your own.</Empty>
       : <div id="rm-doc">
         {/* Presenting, nothing is for editing: no handles, no lane menus; an entry still opens, read only. */}
+        {/* Every roadmap change is a plan edit, so the plan's Undo takes it back and Redo puts it back (#571): in the
+            chart's empty corner, the header having no room for two more buttons at laptop width. */}
         <RoadmapChart v={v} edit={edit && !full} pick={id => rmEdit.set(id)} laneTools={full ? undefined : (l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />}
+          corner={edit && !full ? <span className="rm-tools rm-act"><IconButton icon="undo" className="sm quiet" id="rm-undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} />
+            <IconButton icon="redo" className="sm quiet" id="rm-redo" label="Redo" tip={withKey('Redo', 'redo')} disabled={!canRedo()} onClick={redo} /></span> : undefined}
           cap={<><b>{S.title}</b><span>{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span><span className={ragChip(v.rag)}>{`Overall: ${RAGS[v.rag]}`}</span></>} />
         {full ? <button className="btn sm rm-exit rm-act" id="rm-exit" onClick={() => setFull(false)}><Ico n="minimize" />Exit</button>
           : <p className="hint rm-hint rm-act">{edit ? 'Double-click a lane to add a bar. Click an entry to edit it; drag it to move it.' : 'Click an entry to see it.'}
@@ -141,7 +147,7 @@ export function Roadmap() {
               <dl className="rm-tipl">{TIPS.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl></Pop> : null}</p>}
       </div>}
     <EntryDialog edit={edit && !full} />
-    {edit ? <BarDatesDialog /> : null}
+    {edit ? <PlanDatesDialog /> : null}
     {edit ? <LanesDialog /> : null}
   </ToolPage>;
 }
@@ -149,22 +155,26 @@ export function Roadmap() {
 /** Start and Due in words, from YYYY-MM-DD or ''. */
 const sayDates = (sb: string, due: string) => sb || due ? [sb ? 'Target start ' + fd(dn(sb)!) : '', due ? 'Target end ' + fd(dn(due)!) : ''].filter(Boolean).join(', ') : 'no dates';
 
-/** Moving a bar linked to objectives and features (#557) asks first, saying what it does to their dates. Change makes
- * it one Undo step (confirmBarDates); Cancel leaves the bar where it was. */
-function BarDatesDialog() {
+/** Moving a bar linked to objectives and features (#557), or a linked release, milestone or external (#571), asks
+ * first, saying what it does to the plan's dates. Change makes it one Undo step (confirmDates); Cancel leaves the entry
+ * where it was. */
+function PlanDatesDialog() {
   const ask = rmDates.use(), { S, C } = usePlan(), no = useRef<HTMLButtonElement>(null);
-  const r = ask ? barDates(S, C, ask.id, ask.ch) : null, ns = (r?.edits ?? []).flatMap(x => { const n = C.map[x.id]; return n ? [{ x, n }] : [] });
+  const due = ask ? dueDates(S, C, ask.id, ask.ch) : null, r = ask && !due ? barDates(S, C, ask.id, ask.ch) : null;
+  const ns = (r?.edits ?? []).flatMap(x => { const n = C.map[x.id]; return n ? [{ x, n }] : [] });
   const kinds = new Set(ns.map(({ n }) => n.type)), word = kinds.size > 1 ? 'item' : kinds.has('obj') ? 'objective' : 'feature';
-  const what = ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
-  return <DialogShell open={!!r} onClose={() => rmDates.set(null)} ovId="rm-gd-dlg" labelledBy="rm-gd-h" dismiss="backdrop"
+  const what = due ? `the ${due.rel ? 'release' : C.map[due.id]?.type === 'ext' ? 'external dependency' : 'milestone'}'s due date` : ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
+  return <DialogShell open={!!due || !!r} onClose={() => rmDates.set(null)} ovId="rm-gd-dlg" labelledBy="rm-gd-h" dismiss="backdrop"
     onOpenAutoFocus={e => { e.preventDefault(); no.current?.focus() }}>
     <h2 id="rm-gd-h">{`Change ${what}?`}</h2>
-    <p>{`This changes ${what} in the plan, not just the roadmap. Undo puts them back.`}</p>
-    <ul className="rm-gd-list">{ns.map(({ x, n }) => <li key={x.id} data-rm-gd={x.id}>
-      <b>{`${C.lbl[x.id] ?? ''} ${n.name || 'Untitled'}`.trim()}</b>{`: ${sayDates(x.startBy, x.due)}`}<span className="muted">{` (was ${sayDates(n.startBy, n.due)})`}</span>
-    </li>)}</ul>
+    <p>{`This changes ${what} in the plan, not just the roadmap, so every view follows. Undo puts ${due ? 'it' : 'them'} back.`}</p>
+    <ul className="rm-gd-list">
+      {due ? <li data-rm-gd={due.id}><b>{due.name}</b>{`: due ${fd(dn(due.due)!)}`}<span className="muted">{` (was ${fd(due.was)})`}</span></li> : null}
+      {ns.map(({ x, n }) => <li key={x.id} data-rm-gd={x.id}>
+        <b>{`${C.lbl[x.id] ?? ''} ${n.name || 'Untitled'}`.trim()}</b>{`: ${sayDates(x.startBy, x.due)}`}<span className="muted">{` (was ${sayDates(n.startBy, n.due)})`}</span>
+      </li>)}</ul>
     <div className="btns">
-      <button className="btn pri" id="rm-gd-ok" onClick={confirmBarDates}><Ico n="calendar" />Change dates</button>
+      <button className="btn pri" id="rm-gd-ok" onClick={confirmDates}><Ico n="calendar" />{due ? 'Change date' : 'Change dates'}</button>
       <button className="btn" id="rm-gd-no" ref={no} onClick={() => rmDates.set(null)}>Cancel</button>
     </div>
   </DialogShell>;

@@ -3,6 +3,7 @@
 // roadmap-only external's team, ref and status, a decision's state and who it's needed from; how it looks and the
 // arrows from it (#554, RoadmapLook.tsx); then Add to plan, Unlink, Delete. The dates are the keyboard way to do what
 // dragging does on the chart.
+import { isoDay } from '../../../shared/dates';
 import { fr, fd, live, XS } from '../model/core';
 import { RAGS, type Rag } from '../model/report';
 import { isKey, linkable, RM_KINDS } from '../model/roadmap';
@@ -12,7 +13,7 @@ import { openRel } from '../state/actions';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { usePlan } from '../state/hooks';
 import { go } from '../state/items';
-import { addToPlan, deleteEntry, duplicateEntry, linkEntry, rmEdit, setEntry, typeEntry, type RmText } from '../state/roadmap';
+import { addToPlan, deleteEntry, duplicateEntry, linkEntry, rmEdit, setDue, setEntry, typeEntry, type RmText } from '../state/roadmap';
 import { beginEdit } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Segmented } from '../ui/controls';
@@ -61,7 +62,8 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
     <h2 id="rm-dlg-h">{`${RM_KINDS[k]}${!linkable(k) ? '' : own ? ', roadmap only' : sh.gone ? ', its item deleted' : ', linked'}`}</h2>
     <p id="rm-dlg-p">{own ? 'Stored on the roadmap only: it shows nowhere else in the plan. Changes save as you make them.'
       : k === 'bar' && !sh.gone ? 'Its name and status follow the plan, its dates the Start and Due of its objectives and features (else their work); dragging it changes those dates, after you confirm. Changes save as you make them.'
-        : 'Its dates, name and status follow the plan. Changes save as you make them.'}</p>
+        : sh.sets ? 'Its date, name and status are the plan\'s. Moving it, or changing its date here, changes its due date in the plan, everywhere it shows. Changes save as you make them.'
+          : 'Its dates, name and status follow the plan. Changes save as you make them.'}</p>
     <fieldset className="edfs rm-form" disabled={!edit}>
       {sh.gone ? <p className="rm-gone" id="rm-gone" role="note"><Ico n="alert" />{'The plan item it followed was deleted. Unlink it to keep it as a roadmap-only entry, or delete it.'}</p> : null}
       {k === 'bar' ? <LinkedItems C={C} ids={e.links ?? []} pre="rm" title="Linked objectives and features" only={t => t.type === 'obj' || t.type === 'feat'}
@@ -79,6 +81,10 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
         {/* An open decision's day is the roadmap's own even when linked (#571): the log's date is when it was made. */}
         <DateIn label="Needed by" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
         <span className="hint" id="rm-start-hint">Set here: the Decision log's date is when a decision was made.</span>
+      </div> : sh.sets && sh.a !== null ? <div className="rm-dates">
+        {/* A linked release's, milestone's or external's day is its Due in the plan (#571): set here, it is set there. */}
+        <DateIn label="Date" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" value={isoDay(sh.a)} set={(S2, v) => { if (v) setDue(S2, e.id, v) }} />
+        <span className="hint" id="rm-start-hint">{`The ${RM_KINDS[k].toLowerCase()}'s due date in the plan: changed here, it changes on the map, Grid, Gantt and Releases too.`}</span>
       </div> : <p className="field" id="rm-when"><span>Dates</span><span>{sh.gone ? `${when}, as last seen` : sh.a === null ? 'The plan has no dates for it yet.' : `${when}, from the plan`}</span></p>}
       {linkable(k) ? <div className="field" id="rm-rag-l">Status
         <Segmented aria-labelledby="rm-rag-l" id="rm-rag-seg" attr="data-rm-rag" value={e.rag ?? (own || sh.gone ? sh.rag : 'auto')} choices={rags}

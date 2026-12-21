@@ -143,6 +143,10 @@ keeps only what is its own. Ids stay on the module's elements (pass `id`/`data-*
 
 ## Changing state
 
+`undo()` pops the last snapshot and `redo()` (#571) puts back what it took, until the next edit: `mutate()`, the first
+`soft()` of a field visit and History's restore each end what can be redone. Both are plan-wide; `canUndo()` and
+`canRedo()` are read while rendering by components that already follow the plan (`usePlan()`).
+
 | Change | Call | Undo | Saved |
 |---|---|---|---|
 | A plan edit (AGENTS.md rule 5) | `mutate((S, C) => { … })` | one step | yes, debounced |

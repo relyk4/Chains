@@ -22,13 +22,14 @@ import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry
  * more: the key dates list and its tooltip say the rest; pct, how much of the work under a linked bar is done, 0 to
  * 100; own, linked, yet its date is the entry's own to move (an open decision's Needed by); short, a marker's or
  * symbol's name as the chart draws it when that isn't its whole name: the short one it was given, else the name cut at
- * a word (clipName). */
+ * a word (clipName); sets, a linked release, milestone or external, whose day is the plan's Due: moving it across
+ * changes that, after you confirm (markDrag). */
 export interface RmShown {
   id: string; kind: RmKind; label: string; sub: string; a: number | null; b: number | null; color: string;
   rag: Rag; auto: boolean; linked: boolean; gone: boolean; open: string[]; state: string; grp?: true;
   y?: number; y2?: number; h?: number; paint?: string; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill;
   lp?: RmLabelAt; dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
-  when?: string; quiet?: true; pct?: number; own?: true; short?: string;
+  when?: string; quiet?: true; pct?: number; own?: true; short?: string; sets?: true;
 }
 /** A marker's state as a glyph beside it (colour is never the only cue). */
 export const RM_GLYPH: Record<string, string> = { reached: 'check', decided: 'check', released: 'check', late: 'alert', risk: 'alert', open: 'clock', gone: 'unlink' };
@@ -106,6 +107,19 @@ export function barDrag(C: Computed, ids: readonly string[], da: number, db: num
     if (startBy !== n.startBy || due !== n.due) edits.push({ id: n.id, startBy, due });
   }
   return { edits, a: N, b: M };
+}
+
+/** A linked release's, milestone's or external's new Due from moving its marker: the release's or item's id and name,
+ * the day it shows now and the new one (YYYY-MM-DD). */
+export interface DueEdit { id: string; rel: boolean; name: string; was: number; due: string }
+/** What moving a linked release, milestone or external da days does (#571): its Due in the plan becomes the day it
+ * shows now (its own Due, else the one its work gives a release, else when it was done) plus da, so the map, Grid,
+ * Gantt and Releases follow. null when the entry isn't one of those, its item is gone, it has no day or doesn't move. */
+export function markDrag(S: Plan, C: Computed, e: RmEntry, da: number): DueEdit | null {
+  const id = e.links?.[0], sh = id && da ? showEntry(S, C, e, '', true) : null;
+  if (!id || !sh?.sets || sh.a === null) return null;
+  const rel = e.kind === 'rel', name = rel ? S.releases.find(r => r.id === id)?.name : C.map[id]?.name;
+  return { id, rel, name: name || 'Untitled', was: sh.a, due: isoDay(sh.a + da) };
 }
 
 /** An item's RAG from the plan: late or blocked work is red, work at risk or held up by late work amber, else green. */
@@ -194,6 +208,8 @@ function shown(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean
       const a = p.a ?? own.a, out: RmShown = { ...base, ...p, label: e.label || p.label, a, b: p.b ?? own.b, when: whenOf(e, a, p.state), rag: e.rag ?? p.rag, auto: !e.rag, gone: false, open };
       // A bar over objectives and features only, dated from them, is dragged to change their dates.
       if (e.kind === 'bar' && p.a !== null && open.every(x => isGrp(C.map[x]!))) out.grp = true;
+      // A release's, milestone's or external's day is a Due in the plan, which moving it sets.
+      if (a !== null && (e.kind === 'rel' || ((e.kind === 'ms' || e.kind === 'ext') && C.map[open[0]!]?.type === e.kind))) out.sets = true;
       return out;
     }
     // That its item is gone is always said.

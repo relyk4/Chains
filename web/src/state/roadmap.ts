@@ -6,7 +6,7 @@ import { dn, mk, nid } from '../model/core';
 import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
 import { GRP_ORDER, setGrpDate } from '../model/grpDates';
 import { rmFromPlan, type RmBars } from '../model/roadmapPlan';
-import { barDrag, showEntry, zOf } from '../model/roadmapView';
+import { barDrag, markDrag, showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
 import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download, fileSafe } from './api';
@@ -122,8 +122,9 @@ export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { co
  * (y, a line's end y2) and its size (h). */
 export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }
 /** An entry dropped where it was dragged, in one Undo step: its dates moved (a linked entry's follow the plan: a linked
- * bar over objectives and features changes theirs, after you confirm, through askBarDates), its lane, its place in the
- * lane and its size. A bar's end never goes before its start; a line turned around swaps its ends. */
+ * bar over objectives and features changes theirs, and a linked release, milestone or external its Due, after you
+ * confirm, through askDates), its lane, its place in the lane and its size. A bar's end never goes before its start; a
+ * line turned around swaps its ends. */
 export function dropEntry(id: string, ch: RmDrop) { setEntry(id, (e, S) => placeEntry(S, e, ch)) }
 function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   const fit = (v: number) => Math.max(-MAX_Y, Math.min(MAX_Y, Math.round(v)));
@@ -140,34 +141,55 @@ function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
 }
 
-/** A linked bar over objectives and features dragged across (#557): its drop waits for the confirm dialog, which
- * shows what changes (barDrag). Not plan or view state. */
+/** A linked bar over objectives and features dragged across (#557), or a linked release, milestone or external (#571):
+ * its drop waits for the confirm dialog, which shows what changes in the plan (barDrag, markDrag). Not plan or view
+ * state. */
 export const rmDates = cell<{ id: string; ch: RmDrop } | null>(null);
 /** What dropping a linked bar so would change: its items' new dates; null when it would put a Due before its Start. */
 export function barDates(S: Plan, C: Computed, id: string, ch: RmDrop) {
   const e = entry(S, id);
   return e ? barDrag(C, (e.links ?? []).filter(x => !!C.map[x]), ch.da ?? 0, ch.db ?? 0) : null;
 }
-/** A linked bar dragged across: asks before changing its objectives' and features' dates; refused, says why. */
-export function askBarDates(id: string, ch: RmDrop) {
-  const { S, C } = store.get().plan;
-  if (!barDates(S, C, id, ch)) { toast(GRP_ORDER); return }
+/** What dropping a linked release, milestone or external so would change: its new Due in the plan; null for any other
+ * entry, or one that doesn't move. */
+export function dueDates(S: Plan, C: Computed, id: string, ch: RmDrop) {
+  const e = entry(S, id);
+  return e ? markDrag(S, C, e, ch.da ?? 0) : null;
+}
+/** Sets the Due a linked release, milestone or external takes its day from (#571), so every view follows, and the
+ * entry's own date with it, for when its item goes. */
+export function setDue(S: Plan, id: string, day: string) {
+  const e = entry(S, id), lid = e?.links?.[0];
+  const t = !e || !lid || !day ? undefined : e.kind === 'rel' ? S.releases.find(r => r.id === lid) : e.kind === 'ms' || e.kind === 'ext' ? S.items.find(i => i.id === lid && i.type === e.kind) : undefined;
+  if (e && t) { t.due = day; e.start = day }
+}
+/** A linked entry dragged across: asks before changing the plan's dates (a bar's objectives' and features', a
+ * release's, milestone's or external's Due); a bar's move refused, says why. */
+export function askDates(id: string, ch: RmDrop) {
+  const { S, C } = store.get().plan, e = entry(S, id);
+  if (!e) return;
+  if (e.kind === 'bar' ? !barDates(S, C, id, ch) : !dueDates(S, C, id, ch)) { if (e.kind === 'bar') toast(GRP_ORDER); return }
   rmDates.set({ id, ch });
 }
 /** Sets Start and Due together, in whichever order keeps Due from coming before Start on the way. */
 const setBoth = (it: Item, sb: string, due: string) => setGrpDate(it, 'startBy', sb) ? setGrpDate(it, 'due', due) : setGrpDate(it, 'due', due) && setGrpDate(it, 'startBy', sb);
-/** The confirm dialog's Change: the items' new dates and the bar's drop, in one Undo step. */
-export function confirmBarDates() {
+/** The confirm dialog's Change: the plan's new dates and the entry's drop, in one Undo step. */
+export function confirmDates() {
   const ask = rmDates.get(); rmDates.set(null);
   if (!ask) return;
   // The plan may have changed while the dialog was open (Undo): what the drop does is worked out again.
-  const { S: S0, C: C0 } = store.get().plan;
-  if (!barDates(S0, C0, ask.id, ask.ch)) { toast(GRP_ORDER); return }
+  const { S: S0, C: C0 } = store.get().plan, bar = entry(S0, ask.id)?.kind === 'bar';
+  if (bar && !barDates(S0, C0, ask.id, ask.ch)) { toast(GRP_ORDER); return }
   mutate((S, C) => {
-    const e = entry(S, ask.id)!, r = barDates(S, C, ask.id, ask.ch)!;
-    for (const x of r.edits) { const it = S.items.find(i => i.id === x.id); if (it) setBoth(it, x.startBy, x.due) }
-    // Its own dates keep up, for when its items go; the rest of the drop (lane, place) as any entry's.
-    e.start = isoDay(r.a); e.end = isoDay(r.b);
+    const e = entry(S, ask.id);
+    if (!e) return;
+    if (bar) {
+      const r = barDates(S, C, ask.id, ask.ch)!;
+      for (const x of r.edits) { const it = S.items.find(i => i.id === x.id); if (it) setBoth(it, x.startBy, x.due) }
+      // Its own dates keep up, for when its items go.
+      e.start = isoDay(r.a); e.end = isoDay(r.b);
+    } else { const d = dueDates(S, C, ask.id, ask.ch); if (d) setDue(S, ask.id, d.due) }
+    // The rest of the drop (lane, place) as any entry's.
     placeEntry(S, e, ask.ch);
   });
 }
