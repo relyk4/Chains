@@ -13,7 +13,7 @@ import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, besideGap, chartName, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askBarDates, deleteEntry, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
@@ -32,7 +32,9 @@ function says(p: RmPlaced, moves: boolean) {
   const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' || e.kind === 'line' ? fr(e.a, e.b ?? e.a) : fd(e.a);
   // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line, said even when the
   // chart leaves it off.
-  const name = e.label || RM_KINDS[e.kind], plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
+  // A short name of its own is on screen instead, so it leads.
+  const full = e.label || RM_KINDS[e.kind], seen = e.short?.replace(/…$/, ''), name = seen && !full.startsWith(seen) ? `${e.short}, ${full}` : full;
+  const plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
   return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
@@ -54,7 +56,7 @@ export function RoadmapChart({ v, pick, laneTools, cap, edit = false }: {
     if (!el || !g) return;
     const cs = getComputedStyle(el), w = new Map<string, number>();
     g.font = `600 ${cs.fontSize} ${cs.fontFamily}`;
-    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
+    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.short, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
     setTw(w);
   }, [v]);
   const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;
@@ -179,8 +181,9 @@ export function RoadmapChart({ v, pick, laneTools, cap, edit = false }: {
     const s = shift(p), e = p.e, size = s.part === 'h' ? Math.max(10, p.h + s.y) : p.h, own = e.paint ? ' own' : '';
     return <g key={e.id} className={cls(p, `rm-mk k-${e.kind} ${e.state}${own}`)} style={tone(e.paint ?? 'var(--mark)', e.ink)} transform={`translate(${p.x + s.x},${p.y + (s.part === 'move' ? s.y : 0)})`}
       onPointerDown={down(p, 'move')} {...common(p)}>
-      <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} uid={uid + e.id} />
-      {linkDot(p, size / 2 + 18, size / 2)}
+      <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} flip={p.flip} uid={uid + e.id} />
+      {/* The dot for an arrow comes after a name on its right. */}
+      {linkDot(p, p.lp === 'right' && !p.flip ? size / 2 + besideGap(e) + width0(chartName(e)) + 10 : size / 2 + 18, size / 2)}
     </g>;
   }
   function note(p: RmPlaced) {

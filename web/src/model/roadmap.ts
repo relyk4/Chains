@@ -75,6 +75,7 @@ function normEntry(o: Record<string, unknown>, sid: (x: unknown) => string, lane
     const from = txt(o.from, 200); if (from) e.from = from;
   }
   if ((kind === 'rel' || kind === 'ms') && !links.length && o.done === true) e.done = true;
+  if (isKey(kind)) { const short = txt(o.short, 60).trim(); if (short) e.short = short }
   normLook(e, o, y, y2);
   return e;
 }
@@ -172,14 +173,14 @@ export function sampleRoadmap(S: Plan): Roadmap {
     e('re14', 'rl0', 'rel', link(rel('R0'))),
     e('re3', 'rl0', 'rel', link(rel('R1'))),
     e('re15', 'rl0', 'rel', link(rel('R2'))),
-    e('re16', 'rl0', 'dec', { label: 'Approve the data retention policy', start: d(-6), from: 'Security office', dec: 'open' }),
+    e('re16', 'rl0', 'dec', { label: 'Approve the data retention policy', short: 'Retention policy', start: d(-6), from: 'Security office', dec: 'open' }),
     e('re4', 'rl2', 'bar', { ...link(by('Query service'), by('Access control')), color: PAL[3]! }),
     e('re5', 'rl2', 'bar', { ...link(by('Validation layer')), color: PAL[2]! }),
     e('re6', 'rl2', 'ext', link(by('Identity service v2.3 release'))),
     e('re7', 'rl0', 'dec', { label: 'Choose the reporting tool', start: d(21), from: 'Steering board', dec: 'open' }),
     e('re8', 'rl3', 'bar', { ...link(by('Monitoring')), color: PAL[5]! }),
     e('re9', 'rl3', 'bar', { label: 'Train support staff', start: d(50), end: d(75), color: PAL[9]! }),
-    e('re10', 'rl0', 'ms', link(by('Accreditation package submitted'))),
+    e('re10', 'rl0', 'ms', { ...link(by('Accreditation package submitted')), short: 'Accreditation submitted' }),
     e('re11', 'rl3', 'ext', { label: 'Vendor support contract signed', start: d(40), team: 'Procurement', ref: 'PO-1182', xs: 'committed' }),
     e('re12', 'rl3', 'sym', { label: 'Go/no-go', start: d(62), shape: 'arrow-up', color: PAL[4]!, z: 30 }),
     e('re13', 'rl1', 'text', { label: 'Dates after the pilot are estimates', start: d(48) }),

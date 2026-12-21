@@ -126,6 +126,8 @@
 /* Marker labels sit over the Time now line and grid: a halo in the page colour keeps them legible. */
 .rm-ml{text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-ml.rm-t-s{fill:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.rm-ml.rm-ts{text-anchor:start}
+.rm-ml.rm-te{text-anchor:end}
 .rm-tx{fill:var(--c);dominant-baseline:central;font-weight:var(--w-medium);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 .rm-ln{fill:none;stroke:var(--c)}
 .rm-ln.dot{stroke-linecap:round}

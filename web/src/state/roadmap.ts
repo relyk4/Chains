@@ -113,7 +113,7 @@ export function addEntry(kind: RmKind, laneId?: string, on?: string) {
   if (ok) rmEdit.set(id);
 }
 /** A text field typed straight into the entry: one Undo step per visit. */
-export type RmText = 'label' | 'team' | 'ref' | 'from';
+export type RmText = 'label' | 'team' | 'ref' | 'from' | 'short';
 export const typeEntry = (id: string, f: RmText, v: string) => soft(S => { const e = entry(S, id); if (e) { if (v || f === 'label') e[f] = v; else delete e[f] } });
 export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(S => { const e = entry(S, id); if (e) f(e, S) }) }
 /** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */

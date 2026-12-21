@@ -175,9 +175,15 @@ Jira. The [README](../README.md) has the short tour.
     how many); an open decision with no date in the log is placed two weeks
     out, for you to set its *Needed by*.
   - **Key dates.** A release, milestone, external dependency or decision shows
-    only its name on the chart, so a row of them stays readable; hover for its
-    date and details, or tick *Show its date and details under the name* in
-    its *Look*. Under the chart, a legend names the symbols in use, and the
+    only its name on the chart, beside its symbol on one line (on its left
+    where the right has no room: at the chart's end, or across the *Time now*
+    line), so a row of them stays readable. A long name is cut at a word with
+    "…"; give it a *Short name* in its editor to choose what the chart says
+    instead ("Retention policy" for "Approve the data retention policy").
+    The whole name stays in the list under the chart and in the tooltip.
+    Hover for its date and details, or tick *Show its date and details under
+    the name* in its *Look*, where *Name* also puts it above, below or in the
+    symbol. Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
@@ -213,9 +219,10 @@ Jira. The [README](../README.md) has the short tour.
     colour (the palette or any colour), its name's colour, its size (S to XL,
     or any number of pixels), shape (a bar's arrow, box or rounded end; any
     symbol for a marker), fill (solid, hatched, outline or fade), where its
-    name goes (in the bar when it fits, else above it; or in, above, below,
-    beside or hidden), its dates under its name, *Bring to front* and *Send to
-    back*, and the arrows from it (their route, style and colour). A line has a
+    name goes (in the bar when it fits, else above it; beside a marker or
+    symbol; or in, above, below, beside or hidden), its dates under its name,
+    *Bring to front* and *Send to back*, and the arrows from it (their route,
+    style and colour). A line has a
     style (solid, dashed or dotted) and arrowheads.
   - **Keyboard:** the arrow keys move a focused entry (left and right a week,
     Shift a day; up and down a few pixels, Shift one), Alt with them a bar's

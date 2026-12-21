@@ -20,14 +20,29 @@ import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry
  * #571, each optional as well: when, a key date's day in words, leading its second line ("Jan 12", "Needed by Jan 7");
  * quiet, that second line (when and sub) is kept off the chart, where a marker shows only its name unless asked for
  * more: the key dates list and its tooltip say the rest; pct, how much of the work under a linked bar is done, 0 to
- * 100; own, linked, yet its date is the entry's own to move (an open decision's Needed by). */
+ * 100; own, linked, yet its date is the entry's own to move (an open decision's Needed by); short, a marker's or
+ * symbol's name as the chart draws it when that isn't its whole name: the short one it was given, else the name cut at
+ * a word (clipName). */
 export interface RmShown {
   id: string; kind: RmKind; label: string; sub: string; a: number | null; b: number | null; color: string;
   rag: Rag; auto: boolean; linked: boolean; gone: boolean; open: string[]; state: string; grp?: true;
   y?: number; y2?: number; h?: number; paint?: string; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill;
   lp?: RmLabelAt; dates?: boolean; z?: number; dash?: RmDash; ends?: RmEnds;
-  when?: string; quiet?: true; pct?: number; own?: true;
+  when?: string; quiet?: true; pct?: number; own?: true; short?: string;
 }
+/** A marker's state as a glyph beside it (colour is never the only cue). */
+export const RM_GLYPH: Record<string, string> = { reached: 'check', decided: 'check', released: 'check', late: 'alert', risk: 'alert', open: 'clock', gone: 'unlink' };
+/** A marker's name is cut to this many characters, once it is more than a few over (cutting a word to add "…" gains
+ * nothing). */
+const NAME_MAX = 26, NAME_OVER = 4;
+/** A name cut at a word to fit beside a marker (#571), with an ellipsis; a short one comes back as it is. */
+export function clipName(s: string, max = NAME_MAX) {
+  if (s.length <= max + NAME_OVER) return s;
+  const head = s.slice(0, max + 1), sp = head.lastIndexOf(' ');
+  return (sp >= max / 2 ? head.slice(0, sp) : head.slice(0, max)).replace(/[\s.,;:·-]+$/, '') + '…';
+}
+/** The name the chart draws for an entry. */
+export const chartName = (e: Pick<RmShown, 'label' | 'short'>) => e.short ?? e.label;
 /** A lane as drawn; h: its height set by hand, the least it is (RmLane). */
 export interface RmLaneShown { id: string; name: string; color: string; fill?: string; h?: number; folded: boolean; entries: RmShown[] }
 /** The whole roadmap as drawn: lanes, the arrows between entries, the range lo to hi (day numbers, hi exclusive), the
@@ -153,16 +168,24 @@ function fromPlan(S: Plan, C: Computed, e: RmEntry, ids: string[]): Pick<RmShown
 /** One entry as drawn on the plan's status day. A linked one follows the plan, falling back to its own dates while the
  * plan has none; a linked bar over objectives and features their own Start and Due, else the dates of their work
  * (barSpan), with how much of it is done; a key date knows its day in words, drawn under its name only when asked for
- * (dates), and an open decision past its day is late (#571). dec:
+ * (dates), and an open decision past its day is late (#571). A marker's or symbol's name goes beside it unless set
+ * elsewhere, drawn short (its own short name, else cut when long). dec:
  * whether you may see the Decision log; when you may not, a linked decision is a plain "Decision" at its own date,
- * with nothing from the log (its title, state or the name it had). */
+ * with nothing from the log (its title, state or the name it had) or of the entry's own words for it. */
 export function showEntry(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean): RmShown {
+  const out = shown(S, C, e, laneColor, dec);
+  if (!isMark(e.kind)) return out;
+  const hid = !!e.links && e.kind === 'dec' && !dec, s = (!hid && e.short) || clipName(out.label);
+  if (s !== out.label) out.short = s;
+  return out;
+}
+function shown(S: Plan, C: Computed, e: RmEntry, laneColor: string, dec: boolean): RmShown {
   const own = { a: dn(e.start), b: e.kind === 'bar' || e.kind === 'line' ? dn(e.end) ?? dn(e.start) : dn(e.start) };
   // Undefined fields leave the saved Status report's copy (JSON) as small as it was.
   // A key date's day leads its second line (when), so it takes no line of its own; that line stays off the chart
   // (quiet) unless the entry asks for it, so a row of markers reads as names.
   const key = isKey(e.kind), base = { id: e.id, kind: e.kind, color: e.color ?? laneColor, linked: !!e.links, y: e.y, y2: e.y2, h: e.h, paint: e.kind === 'bar' ? undefined : e.color,
-    ink: e.ink, shape: e.shape, fill: e.fill, lp: e.lp, dates: key ? undefined : e.dates, z: e.z, dash: e.dash, ends: e.ends, quiet: key && !e.dates ? true as const : undefined };
+    ink: e.ink, shape: e.shape, fill: e.fill, lp: e.lp ?? (isMark(e.kind) ? 'right' as const : undefined), dates: key ? undefined : e.dates, z: e.z, dash: e.dash, ends: e.ends, quiet: key && !e.dates ? true as const : undefined };
   if (e.links && e.kind === 'dec' && !dec) return { ...base, ...own, label: 'Decision', sub: '', rag: 'green', auto: false, gone: false, open: [], state: '' };
   if (e.links) {
     const open = e.links.filter(x => e.kind === 'rel' ? S.releases.some(r => r.id === x) : e.kind === 'dec' ? S.decisions?.some(d => d.id === x) : !!C.map[x]);
@@ -222,8 +245,10 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
-/** A label's room after a bar it sits beside. */
+/** A label's room after a bar or symbol it sits beside. */
 export const LBL_OUT = 6;
+/** Where a name starts on a marker's right, from its edge: past its state's glyph when it has one. */
+export const besideGap = (e: Pick<RmShown, 'state'>) => RM_GLYPH[e.state] ? LBL_OUT + 10 : LBL_OUT;
 
 /** The dates an entry shows under its name (#554): a span's first to last day, else its day. */
 export const rmWhen = (e: RmShown) => e.a === null ? '' : (e.kind === 'bar' || e.kind === 'line') && e.b !== null ? fr(e.a, e.b) : fd(e.a);
@@ -246,8 +271,8 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** x and w: a bar's or note's left and width, a marker's centre (w 0) or a line's start; y and h: the top and height
  * of its shape (a line's start and width); lx: how far a marker's label is moved to stay inside; inside: a bar's label
- * is in it; lp: where its label goes; x2, y2: a line's end. */
-export interface RmPlaced { e: RmShown; x: number; w: number; y: number; h: number; lx: number; cut: boolean; inside: boolean; lp: RmLabelAt; x2?: number; y2?: number }
+ * is in it; lp: where its label goes; flip: a marker's name beside it is on its left; x2, y2: a line's end. */
+export interface RmPlaced { e: RmShown; x: number; w: number; y: number; h: number; lx: number; cut: boolean; inside: boolean; lp: RmLabelAt; flip?: true; x2?: number; y2?: number }
 /** A lane laid out: its top y and height h, at least `auto`, the height its entries need. */
 export interface RmLaneLaid { lane: RmLaneShown; y: number; h: number; auto: number; placed: RmPlaced[]; off: number }
 /** An arrow between entries: its path and its head's points. */
@@ -278,12 +303,13 @@ function barBox(e: RmShown, c: Ctx): Box {
     at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut, inside: lp === 'in', lp }) };
 }
 
-/** A marker's or symbol's room: its label (with a marker's second line and the dates) under it unless set elsewhere,
- * moved to stay inside the chart and off the Time now line. */
+/** A marker's or symbol's room: its label (with a marker's second line and the dates) where it is set (under it in a
+ * Status report saved before #571, which says nothing), moved to stay inside the chart and off the Time now line: one
+ * above or below slides along, one beside goes to the left when the right has no room for it. */
 function markBox(e: RmShown, c: Ctx): Box {
   const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, lp = e.lp ?? 'below', sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
-  const t = Math.max(c.tw(e.label), sub ? c.tw(sub) : 0, e.dates ? c.tw(rmWhen(e)) : 0), block = n * RMS.LH + 4;
-  let lx = 0, left = cx - s / 2, right = cx + s / 2;
+  const t = Math.max(c.tw(chartName(e)), sub ? c.tw(sub) : 0, e.dates ? c.tw(rmWhen(e)) : 0), block = n * RMS.LH + 4;
+  let lx = 0, left = cx - s / 2, right = cx + s / 2, flip = false, tall = 0;
   if (lp === 'above' || lp === 'below') {
     const half = Math.max(s / 2, t / 2 + 4);
     lx = Math.max(half - cx, Math.min(0, c.span - cx - half));
@@ -293,9 +319,16 @@ function markBox(e: RmShown, c: Ctx): Box {
       if (cx + m - half >= 0 && cx + m + half <= c.span) lx = m;
     }
     left = cx + lx - half; right = cx + lx + half;
-  } else if (lp === 'right') right = cx + s / 2 + 6 + t;
-  else if (lp === 'in') { left = Math.min(left, cx - t / 2); right = Math.max(right, cx + t / 2) }
-  return { left, right, above: lp === 'above' ? block : 0, h: s, below: lp === 'below' ? block : 0, at: top => ({ e, x: cx, w: 0, y: top, h: s, lx, cut: false, inside: false, lp }) };
+  } else if (lp === 'right') {
+    const from = cx + s / 2 + besideGap(e), back = cx - s / 2 - LBL_OUT, tx = c.tx;
+    const off = from + t > c.span || (tx !== null && from < tx && from + t > tx);
+    flip = off && back - t >= 0 && !(tx !== null && back - t < tx && back > tx);
+    if (flip) left = back - t; else right = from + t;
+    // Lines taller than the shape take their room from the rows above and below.
+    tall = Math.max(0, (n * RMS.LH - s) / 2);
+  } else if (lp === 'in') { left = Math.min(left, cx - t / 2); right = Math.max(right, cx + t / 2) }
+  return { left, right, above: lp === 'above' ? block : tall, h: s, below: lp === 'below' ? block : tall,
+    at: top => ({ e, x: cx, w: 0, y: top, h: s, lx, cut: false, inside: false, lp, ...(flip ? { flip: true as const } : {}) }) };
 }
 
 /** A note's room: its text from its day on, as tall as its type. */

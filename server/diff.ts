@@ -310,7 +310,7 @@ const pos = (d: Dict) => (truthy(get(d, "nudge")) ? ", adjusted" : ", automatic"
 // The roadmap isn't checked by checkPlan() (the page's norm() makes it whole): only entries with a text id count.
 const arr = (v: unknown): JsonVal[] => (Array.isArray(v) ? v.filter(x => isDict(x) && typeof x.id === "string") : []);
 const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"], ["fill", "Background"], ["h", "Height"]];
-const RM_FIELDS: [string, string][] = [["label", "Label"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Color"],
+const RM_FIELDS: [string, string][] = [["label", "Label"], ["short", "Short name"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Color"],
   ["rag", "Status"], ["team", "Team"], ["ref", "Their ticket"], ["xs", "Their status"], ["dec", "Decision"], ["from", "Needed from"], ["done", "Done"],
   ["y", "Place"], ["h", "Size"], ["shape", "Shape"], ["fill", "Fill"], ["lp", "Name position"], ["ink", "Name color"], ["dates", "Dates shown"], ["dash", "Line style"], ["ends", "Arrowheads"]];
 const RM_WORDS: Record<string, string> = { red: "Red", amber: "Amber", green: "Green", open: "Open", decided: "Decided", };

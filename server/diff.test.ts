@@ -166,6 +166,11 @@ describe("roadmap (#397)", () => {
     expect(diff(plan({ roadmap: { lanes: 5, entries: [{ id: { x: 1 } }, "x"] } }), plan({ roadmap: rm() })).map(c => c[3])).toEqual(["Created", "Created"]);
     expect(diff(plan(), plan())).toEqual([]);
   });
+  test("a key date's short name (#571) is logged under its own name", () => {
+    const e = { id: "e1", lane: "l1", kind: "ms", label: "Accreditation package submitted", start: "2030-01-01", end: "" };
+    expect(diff(plan({ roadmap: rm({ entries: [e] }) }), plan({ roadmap: rm({ entries: [{ ...e, short: "Accreditation" }] }) })).map(c => [c[0], c[1], c[2], c[3], c[4], c[5]]))
+      .toEqual([["e1", "roadmap", "Accreditation package submitted", "Short name", "", "Accreditation"]]);
+  });
   test("a roadmap-only release marked released (#571) is logged as Done", () => {
     const e = { id: "e1", lane: "l1", kind: "rel", label: "Beta", start: "2030-01-01", end: "" };
     expect(diff(plan({ roadmap: rm({ entries: [e] }) }), plan({ roadmap: rm({ entries: [{ ...e, done: true }] }) })).map(c => [c[0], c[1], c[2], c[3], c[4], c[5]])).toEqual([["e1", "roadmap", "Beta", "Done", "", "Yes"]]);

@@ -5,8 +5,8 @@
 // dragging does on the chart.
 import { fr, fd, live, XS } from '../model/core';
 import { RAGS, type Rag } from '../model/report';
-import { linkable, RM_KINDS } from '../model/roadmap';
-import { showEntry } from '../model/roadmapView';
+import { isKey, linkable, RM_KINDS } from '../model/roadmap';
+import { clipName, showEntry } from '../model/roadmapView';
 import type { Computed, Plan, RmEntry } from '../model/types';
 import { openRel } from '../state/actions';
 import { showDecisions, useDecOn } from '../state/decisions';
@@ -68,6 +68,9 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
         link={(x, on) => linkEntry(e.id, on ? [...(e.links ?? []), x] : (e.links ?? []).filter(y => y !== x), decOn)} /> : linkable(k) ? <MarkerLink e={e} S={S} C={C} decOn={decOn} /> : null}
       <Text e={e} f="label" label={k === 'text' ? 'Text' : own ? 'Name' : 'Label'} placeholder={k === 'line' || k === 'sym' ? 'Optional' : own ? 'What stakeholders call it' : sh.gone ? e.was : (showEntry(S, C, { ...e, label: '' }, lane.color, decOn).label)}
         hint={own ? (k === 'line' ? 'Not drawn; read out by screen readers.' : undefined) : 'Leave blank to use the plan\'s name.'} />
+      {/* What the chart draws beside its symbol (#571); blank, the name itself, cut when long. */}
+      {isKey(k) ? <Text e={e} f="short" label="Short name" placeholder={clipName(sh.label) === sh.label ? 'Optional' : clipName(sh.label)}
+        hint="Drawn on the chart in place of the name. The key dates list and the tooltip keep the whole name." /> : null}
       <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={rm.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
       {own ? <div className="rm-dates">
         <DateIn label={span ? 'Start' : k !== 'dec' ? 'Date' : e.dec === 'decided' ? 'Decided on' : 'Needed by'} id="rm-start" data-rmf="start" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />

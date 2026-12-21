@@ -6,8 +6,8 @@ import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, itemSpan, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
-import type { Plan } from '../src/model/types';
+import { ARROW_Z, barDrag, clipName, itemSpan, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
   { id: 't1', type: 'task', parent: 'f1', name: 'A', startBy: '2030-01-06', due: '2030-01-20' },
@@ -347,6 +347,32 @@ describe('key dates know their day, and an open decision goes overdue (#571)', (
     const loud = { ...v, lanes: v.lanes.map(l => ({ ...l, entries: l.entries.map(e => ({ ...e, quiet: undefined })) })) };
     expect(new Set(ys(v)).size).toBe(1);
     expect(new Set(ys(loud)).size).toBe(2);
+  });
+
+  test('a marker\'s name sits beside it: a long one is cut at a word, and its own short name replaces it on the chart only', () => {
+    const e = (o: Partial<RmEntry>) => showEntry(S, C, { id: 'x', lane: 'l1', kind: 'ms', label: 'Approve the data retention policy', start: '2030-02-01', end: '', ...o }, lane.color, true);
+    expect(e({})).toMatchObject({ lp: 'right', label: 'Approve the data retention policy', short: 'Approve the data retention…' });
+    expect(e({ short: 'Retention policy', lp: 'below' })).toMatchObject({ lp: 'below', label: 'Approve the data retention policy', short: 'Retention policy' });
+    expect(e({ label: 'Go live' }).short).toBeUndefined();
+    expect([clipName('Accreditation package submitted'), clipName('Supercalifragilisticexpialidocious word'), clipName('Short')]).toEqual(['Accreditation package…', 'Supercalifragilisticexpial…', 'Short']);
+    // A few characters over is left alone: the cut would save nothing.
+    expect(clipName('Vendor support contract signed')).toBe('Vendor support contract signed');
+    // Only a key date keeps one, trimmed; a bar's name is never cut.
+    const P = plan({ lanes: [lane], entries: [{ id: 'b', lane: 'l1', kind: 'bar', label: 'A bar with quite a long name to it', start: '2030-01-01', end: '2030-01-09', short: 'x' },
+      { id: 'k', lane: 'l1', kind: 'ms', label: 'M', start: '2030-01-01', end: '', short: '  Mm  ' }] });
+    expect(P.roadmap!.entries.map(x => x.short)).toEqual([undefined, 'Mm']);
+    const bar = showEntry(P, planCalc(P), P.roadmap!.entries[0]!, lane.color, true);
+    expect([bar.lp, bar.short]).toEqual([undefined, undefined]);
+  });
+
+  test('a name beside a marker goes to its left where the right has no room: across the Time now line and at the chart\'s end', () => {
+    const ms = (id: string, label: string, start: string) => ({ id, lane: 'l1', kind: 'ms', label, start, end: '' });
+    const v = showRoadmap(S, C, { lanes: [lane], entries: [ms('now', 'Decide the thing now', '2029-12-29'), ms('far', 'Far', '2030-01-15'), ms('end', 'The very last thing here', '2030-02-27')] as RmEntry[] },
+      C.T, { dec: true, view: { zoom: 'month', range: { from: '2029-11-01', to: '2030-02-28' } } });
+    const L = rmLayout(v, RMS.LW + 1000, s => s.length * 6), ps = L.lanes[0]!.placed;
+    expect(ps.map(p => [p.e.id, p.lp, p.flip ?? false])).toEqual([['now', 'right', true], ['far', 'right', false], ['end', 'right', true]]);
+    // One line each, so they share a row.
+    expect(new Set(ps.map(p => p.y)).size).toBe(1);
   });
 
   test('an open decision past its day is late and red; a roadmap-only release marked done is released', () => {
