@@ -1,7 +1,7 @@
 // The page smoke.mjs and smoke-more.mjs drive: a server with integrations on and the page loaded in jsdom, signed in
 // as no one. The two files run at once, each against its own server and data folder, so neither waits on the other.
 import {JSDOM} from 'jsdom';
-import {startServer, fields, instrument, saved} from './lib.mjs';
+import {startServer, fields, instrument, pageFetch, saved} from './lib.mjs';
 
 let fails = 0;
 export const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
@@ -24,7 +24,7 @@ export async function smoke(checks) {
       // Radix Select reads pointerType from its pointer events; jsdom has no PointerEvent.
       w.PointerEvent = class extends w.MouseEvent {constructor(t, o = {}) {super(t, o); this.pointerType = o.pointerType ?? 'mouse'; this.pointerId = o.pointerId ?? 1}};
       w.scrollTo = (x, y) => w.scrolls.push([x, y]); w.scrollBy = () => {};
-      w.fetch = (u, o) => fetch(new URL(u, base), o);
+      w.fetch = pageFetch(base);
       w.localStorage.setItem('planner.user', 'Smoke test');
       w.sessionStorage.setItem('planner.intadmin', 'smoke-admin-token');
       w.localStorage.setItem('planner.theme', 'dark');

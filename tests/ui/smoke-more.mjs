@@ -4,7 +4,7 @@
 import {JSDOM} from 'jsdom';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {ROOT, instrument, settle, saved, until} from './lib.mjs';
+import {ROOT, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -209,7 +209,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {let ld3; const keep = Object.fromEntries(['planner.user', 'planner.last', 'planner.gviews.' + pid, 'planner.gview.' + pid].map(k => [k, w.localStorage.getItem(k)]));
       const dom3 = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w3) {
         w3.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w3.Element.prototype.scrollIntoView = () => {}; w3.scrollTo = () => {};
-        w3.fetch = (u, o) => fetch(new URL(u, base), o); for (const [k, v] of Object.entries(keep)) w3.localStorage.setItem(k, v); instrument(w3); ld3 = new Promise(r => w3.addEventListener('load', r))}});
+        w3.fetch = pageFetch(base); for (const [k, v] of Object.entries(keep)) w3.localStorage.setItem(k, v); instrument(w3); ld3 = new Promise(r => w3.addEventListener('load', r))}});
       const w3 = dom3.window, $3 = s => w3.document.querySelector(s); await ld3; await until(() => $3('[data-view=grid]'), 'the second page');
       $3('[data-view=grid]').click(); await settle();
       ok($3('#gv-btn')?.textContent.includes('Due soon') && !$3('#gridv th[data-col=notes]') && $3('#gridv th[data-col=due]')?.getAttribute('aria-sort') === 'ascending', 'after a reload the Grid reopens the last view used, without Notes and sorted by Due');

@@ -6,7 +6,7 @@
 import {JSDOM} from 'jsdom';
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {startServer, fields, instrument, settle, until} from './lib.mjs';
+import {startServer, fields, instrument, pageFetch, settle, until} from './lib.mjs';
 
 let server, origin, fails = 0;
 const errors = [];
@@ -18,7 +18,7 @@ async function page(html) {
   const dom = new JSDOM(html, {url: origin, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {};
-    w.fetch = (u, o) => fetch(new URL(u, origin), o);
+    w.fetch = pageFetch(origin);
     w.addEventListener('error', e => errors.push(e.message));
     w.onunhandledrejection = e => errors.push(String(e.reason && e.reason.stack || e.reason));
     const ce = w.console.error; w.console.error = (...a) => {errors.push(a.map(String).join(' ')); ce(...a)};
