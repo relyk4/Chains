@@ -120,8 +120,8 @@ describe("FeedTest", () => {
       ["Mo Member · OOO (2.5 h)", `${compact(b)}T${String(13 + off).padStart(2, "0")}0000Z`, `${compact(b)}T${String(15 + off).padStart(2, "0")}3000Z`],
       ["Mo Member · Holiday · Ski\\, trip", compact(c), compact(isoDay(dayNum(c)! + 1))],
     ]);
-    // The team's holidays in the window, once each.
-    const next = holidays(+t.slice(0, 4) + 1)[0]!;
+    // The team's holidays in the window, once each: the next one, at most a few months on (the window is a year).
+    const next = [...holidays(+t.slice(0, 4)), ...holidays(+t.slice(0, 4) + 1)].find(h => h.date > t)!;
     expect(ev.filter(e => e[1] === compact(next.date) && e[0]!.startsWith("Holiday · "))).toEqual([[`Holiday · ${next.name}`, compact(next.date), compact(isoDay(dayNum(next.date)! + 1))]]);
   });
 

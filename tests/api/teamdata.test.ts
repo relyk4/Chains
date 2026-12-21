@@ -49,13 +49,14 @@ describe("TeamDataTest", () => {
   inOrder({
     async test_1_only_an_admins_export_has_team_data() {
       expect(Object.keys(await ok(onDemo(MO, "GET", "/api/export")))).toEqual(["exported", "version", "plans"]);
-      await ok(onDemo(ADA, "POST", "/api/holidays", { kind: "add", date: "2027-03-01", name: "Office closure" }));
+      // The days below are in 2031, years clear of the sample OOO, which the demo puts around today (#574).
+      await ok(onDemo(ADA, "POST", "/api/holidays", { kind: "add", date: "2031-03-03", name: "Office closure" }));
       // Floating holidays (#149): Mo's own allowance and a floating day travel too.
       const mo = (await ok(onDemo(ADA, "GET", "/api/people"))).find((p: Json) => p.login === MO).id;
       await ok(onDemo(PAT, "PUT", `/api/floating/people/${mo}`, { allowance: 3 }));
-      await ok(onDemo(MO, "POST", "/api/ooo", { start: "2027-03-02", end: "2027-03-03", type: "holiday" }));
+      await ok(onDemo(MO, "POST", "/api/ooo", { start: "2031-03-04", end: "2031-03-05", type: "holiday" }));
       // The Holiday bank (#208): a federal holiday Mo worked travels too.
-      await ok(onDemo(MO, "POST", "/api/ooo/worked", { day: "2027-07-05" }));
+      await ok(onDemo(MO, "POST", "/api/ooo/worked", { day: "2031-07-04" }));
       // Who counts toward capacity (#556): Mo left out by default, Sam in the first sprint only.
       const sam = (await ok(onDemo(ADA, "GET", "/api/people"))).find((p: Json) => p.login === "sam@demo.example").id;
       const first = (await ok(onDemo(PAT, "GET", "/api/sprints"))).sprints[0];
@@ -71,9 +72,9 @@ describe("TeamDataTest", () => {
       expect(td.capacity.filter((c: Json) => c.start === first.start).map((c: Json) => [c.login, c.counted]).sort())
         .toEqual([[ADA, null], [MO, first.end < today() ? true : null], ["pat@demo.example", null], ["sam@demo.example", false]]);
       expect(td.floating_default).toBe(2);
-      expect(td.ooo.filter((o: Json) => o.login === MO && o.days?.[0]?.type === "holiday").map((o: Json) => [o.start, o.days])).toEqual([["2027-03-02", [{ day: "2027-03-02", type: "holiday" }, { day: "2027-03-03", type: "holiday" }]]]);
+      expect(td.ooo.filter((o: Json) => o.login === MO && o.days?.[0]?.type === "holiday").map((o: Json) => [o.start, o.days])).toEqual([["2031-03-04", [{ day: "2031-03-04", type: "holiday" }, { day: "2031-03-05", type: "holiday" }]]]);
       expect([td.sprints.length, td.capacity.length, td.holidays.length]).toEqual([10, 33, 1]);
-      expect([td.holiday_worked, td.holiday_banking]).toEqual([[{ login: MO, day: "2027-07-05", by_login: MO, ts: expect.any(Number) }], "any"]);
+      expect([td.holiday_worked, td.holiday_banking]).toEqual([[{ login: MO, day: "2031-07-04", by_login: MO, ts: expect.any(Number) }], "any"]);
       expect(td.ooo.length).toBeGreaterThan(3);
     },
 
@@ -83,9 +84,9 @@ describe("TeamDataTest", () => {
       const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: file.team_data }));
       const ooo = file.team_data.ooo.length;
       expect(r.summary).toBe(`5 people, 1 team, ${ooo} OOO entries, 1 holiday change, 10 sprints, 1 PI, 33 capacity rows, 1 floating holiday allowance, 1 federal holiday worked, 5 PTO records`);
-      // 12 federal dates in 2027 (New Year 2028 is observed on Dec 31) + Mo's 3 floating; 11 booked (one worked) + 2 Holiday days.
-      const bk = (await ok(onFresh(MO, "GET", "/api/ooo?from=2027-03-01&to=2027-03-31"))).bank;
-      expect([bk.default, bk.people.map((b: Json) => [b.floating, b.used, b.left, b.own])]).toEqual([2, [[3, 13, 2, true]]]);
+      // 11 federal dates in 2031 + Mo's 3 floating; 10 booked (one worked) + 2 Holiday days.
+      const bk = (await ok(onFresh(MO, "GET", "/api/ooo?from=2031-03-01&to=2031-03-31"))).bank;
+      expect([bk.default, bk.people.map((b: Json) => [b.floating, b.used, b.left, b.own])]).toEqual([2, [[3, 12, 2, true]]]);
       expect([r.people, r.teams, r.skipped]).toEqual([{ added: 5, updated: 0 }, { added: 1, updated: 0 }, 0]);
       expect(await snapshot(onFresh, ROOT)).toEqual(await snapshot(onDemo, ADA));
       const h = await ok(onFresh(ROOT, "GET", "/api/team/history?limit=1"));
@@ -117,11 +118,11 @@ describe("TeamDataTest", () => {
       // are PTO (Out of office) or Holiday (Floating holiday) on each working day.
       const old = structuredClone(file.team_data);
       for (const o of old.ooo) { delete o.kind; delete o.days }
-      old.ooo.push({ login: MO, start: "2027-04-05", end: "2027-04-05", note: "" }, { login: MO, start: "2027-04-07", end: "2027-04-08", note: "", kind: "floating" });
+      old.ooo.push({ login: MO, start: "2031-04-07", end: "2031-04-07", note: "" }, { login: MO, start: "2031-04-09", end: "2031-04-10", note: "", kind: "floating" });
       const r = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { ooo: old.ooo } }));
       expect(r.ooo.added).toBe(2);
-      const types = (await ok(onFresh(MO, "GET", "/api/ooo?from=2027-03-01&to=2027-04-30"))).ooo.map((o: Json) => [o.start, o.days.map((d: Json) => d.type).join()]);
-      expect(types).toEqual([["2027-03-02", "holiday,holiday"], ["2027-04-05", "pto"], ["2027-04-07", "holiday,holiday"]]);
+      const types = (await ok(onFresh(MO, "GET", "/api/ooo?from=2031-03-01&to=2031-04-30"))).ooo.map((o: Json) => [o.start, o.days.map((d: Json) => d.type).join()]);
+      expect(types).toEqual([["2031-03-04", "holiday,holiday"], ["2031-04-07", "pto"], ["2031-04-09", "holiday,holiday"]]);
     },
 
     async test_3c_an_older_file_keeps_the_floating_default_and_worked_days_keep_who() {

@@ -1,7 +1,7 @@
 // HolidaysTest: team-wide holidays (#104) with demo sign-in's sample people: the built-in observed federal holidays,
 // an admin's changes (a holiday off for a year, extra days off), who may make them, the change log and working days.
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, inOrder, MO, PAT, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, MO, NIA, PAT, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
 
 describe("HolidaysTest", () => {
   let off = 0, add = 0;
@@ -39,13 +39,14 @@ describe("HolidaysTest", () => {
     },
 
     async test_3_holidays_are_not_working_days() {
+      // Nia, who has no sample OOO: the others' is seeded around today, so fixed dates would overlap it some weeks.
       // Mon Dec 21 to Fri Dec 25, 2026: Dec 24 is the added day off, Dec 25 Christmas
-      const o = await as(MO, "POST", "/api/ooo", { start: "2026-12-21", end: "2026-12-25" });
-      const r = await as(MO, "GET", "/api/ooo?from=2026-12-01&to=2026-12-31");
+      const o = await as(NIA, "POST", "/api/ooo", { start: "2026-12-21", end: "2026-12-25" });
+      const r = await as(NIA, "GET", "/api/ooo?from=2026-12-01&to=2026-12-31");
       expect(r.ooo.find((x: Json) => x.id === o.id).workdays).toBe(3);
       // Oct 12 is turned off, so it counts again
-      const c = await as(MO, "POST", "/api/ooo", { start: "2026-10-12", end: "2026-10-12" });
-      expect((await as(MO, "GET", "/api/ooo?from=2026-10-01&to=2026-10-31")).ooo.find((x: Json) => x.id === c.id).workdays).toBe(1);
+      const c = await as(NIA, "POST", "/api/ooo", { start: "2026-10-12", end: "2026-10-12" });
+      expect((await as(NIA, "GET", "/api/ooo?from=2026-10-01&to=2026-10-31")).ooo.find((x: Json) => x.id === c.id).workdays).toBe(1);
     },
 
     async test_4_only_an_admin_changes_holidays() {

@@ -2,7 +2,8 @@
 // fake records every request, so a test can check that nothing went out.
 import { afterAll, beforeAll, beforeEach, expect } from "bun:test";
 import { join } from "node:path";
-import { dumps, http, removeDir, startServer, stopServer, tempDir, TLS_DIR, type Json, type Server } from "./helpers";
+import { dayNum, isoDay } from "../../shared/dates";
+import { dumps, http, removeDir, startServer, stopServer, tempDir, today, TLS_DIR, type Json, type Server } from "./helpers";
 
 export const TOKEN = "s3cret-token-never-echoed";
 export const ADM = "adm-test-token-0123";
@@ -56,19 +57,29 @@ function jiraIssues(): Record<string, Issue> {
 interface SprintIssue { key: string; status: string; sp?: number; who?: { emailAddress?: string; displayName: string } }
 export interface Agile { boards: Record<string, string>; sprints: Json[]; issues: Record<string, SprintIssue[]> }
 
+/** Whole weeks from 2026-11-28 to today, rounded down. Board 7's sprints are written as of late November 2026 and
+ * moved by this many weeks, so today always falls where it did then (#574): PLAT 1 and 2 have ended, PLAT 3 is next or
+ * under way, and the weekdays stay the same. */
+const WEEKS = Math.floor((dayNum(today())! - dayNum("2026-11-28")!) / 7);
+
+/** A 2026 sprint date or timestamp of board 7, moved to today's weeks as its sprints are. */
+export function sday(iso: string): string {
+  return isoDay(dayNum(iso.slice(0, 10))! + 7 * WEEKS) + iso.slice(10);
+}
+
 /** Jira Software's boards (id -> project key), board 7's sprints and each sprint's issues (#201). */
 export function jiraAgile(): Agile {
   const priya = { emailAddress: "priya@example.mil", displayName: "Priya Shah" }, sam = { displayName: "Sam Lee" };
   return {
     boards: { 7: "PLAT", 9: "SECRET" },
     sprints: [
-      { id: 101, name: "PLAT 1", state: "closed", startDate: "2026-11-02T09:00:00.000Z", endDate: "2026-11-13T17:00:00.000Z" },
-      { id: 102, name: "PLAT 2", state: "active", startDate: "2026-11-16T09:00:00.000Z", endDate: "2026-11-27T17:00:00.000Z" },
-      { id: 103, name: "PLAT 3", state: "future", startDate: "2026-11-30T09:00:00.000Z", endDate: "2026-12-11T17:00:00.000Z" },
+      { id: 101, name: "PLAT 1", state: "closed", startDate: sday("2026-11-02T09:00:00.000Z"), endDate: sday("2026-11-13T17:00:00.000Z") },
+      { id: 102, name: "PLAT 2", state: "active", startDate: sday("2026-11-16T09:00:00.000Z"), endDate: sday("2026-11-27T17:00:00.000Z") },
+      { id: 103, name: "PLAT 3", state: "future", startDate: sday("2026-11-30T09:00:00.000Z"), endDate: sday("2026-12-11T17:00:00.000Z") },
       { id: 104, name: "PLAT 4", state: "future" }, // no dates yet: skipped
-      // Back to back, Wednesday to Wednesday, as Jira makes them: they share Dec 23.
-      { id: 105, name: "PLAT 5", state: "future", startDate: "2026-12-16T09:00:00.000Z", endDate: "2026-12-23T09:00:00.000Z" },
-      { id: 106, name: "PLAT 6", state: "future", startDate: "2026-12-23T09:00:00.000Z", endDate: "2026-12-30T09:00:00.000Z" },
+      // Back to back, Wednesday to Wednesday, as Jira makes them: they share a day (Dec 23 as written).
+      { id: 105, name: "PLAT 5", state: "future", startDate: sday("2026-12-16T09:00:00.000Z"), endDate: sday("2026-12-23T09:00:00.000Z") },
+      { id: 106, name: "PLAT 6", state: "future", startDate: sday("2026-12-23T09:00:00.000Z"), endDate: sday("2026-12-30T09:00:00.000Z") },
     ],
     issues: {
       101: [{ key: "PLAT-1", status: "Done", sp: 5, who: priya }, { key: "PLAT-2", status: "Done", sp: 3, who: priya },

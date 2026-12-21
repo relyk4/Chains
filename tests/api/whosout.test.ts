@@ -22,7 +22,8 @@ describe("WhosOutTest", () => {
         ["Sam Member", [{ start: w[9], end: w[9], days: 1 }]],
       ]);
       const y = new Set([t.slice(0, 4), w[9]!.slice(0, 4)]);
-      expect(r.holidays).toEqual([...y].flatMap(x => holidays(+x)).filter(h => h.date >= w[0]! && h.date <= w[9]!));
+      // From today on: on a holiday (New Year's Day) that is today's, before the window's first working day.
+      expect(r.holidays).toEqual([...y].flatMap(x => holidays(+x)).filter(h => h.date >= t && h.date <= w[9]!));
     },
 
     async test_2_your_own_team_only() {
