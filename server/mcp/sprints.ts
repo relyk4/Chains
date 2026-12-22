@@ -157,13 +157,13 @@ export const SPRINTS: Tool[] = [
   },
   {
     name: "calendar_keep_over_capacity", title: "Keep an over-capacity plan", module: "calendar", role: "pm", writes: true,
-    description: "Acknowledge a person's over-capacity flag in a sprint (keep the plan anyway at their current days off), or take that back with undo.",
+    description: "Acknowledge a person's over-capacity flag in a sprint (keep the plan anyway at their current days off and available SP), or take that back with undo.",
     input: { type: "object", properties: { sprint: SPRINT, person_id: PERSON, undo: { type: "boolean" }, ...TEAM }, required: ["person_id"], additionalProperties: false },
     covers: ["POST / DELETE /api/capacity/{sprint}/{person}/ack"],
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
       const r = await call(ctx, a.undo === true ? "DELETE" : "POST", `/api/capacity/${String(s.s.id)}/${String(a.person_id)}/ack`); if (isOut(r)) return r;
-      return { summary: a.undo === true ? "The flag is raised again." : "Kept anyway; the flag is down until their days off change." };
+      return { summary: a.undo === true ? "The flag is raised again." : "Kept anyway; the flag is down until their days off or available SP change." };
     },
   },
   {

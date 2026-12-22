@@ -204,7 +204,7 @@ describe("TeamDataTest", () => {
       await ok(onFresh(ROOT, "POST", `/api/capacity/${flagged.s.id}/${flagged.r.person_id}/ack`, {}));
       const td = (await ok(onFresh(ROOT, "GET", "/api/export"))).team_data;
       const row = td.capacity.find((c: Json) => c.start === flagged.s.start && c.ack_ooo_days !== null);
-      expect(row.ack_ooo_days).toBe(flagged.r.ooo_days);
+      expect([row.ack_ooo_days, row.ack_available_sp]).toEqual([flagged.r.ooo_days, flagged.r.available_sp]);
       row.ack_ooo_days = null;
       const off = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { capacity: [row] } }));
       expect([off.summary, off.acks]).toEqual(["1 kept flag", { added: 0, updated: 1 }]);

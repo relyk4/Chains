@@ -146,21 +146,26 @@ function sprintPeople(con: Database, s: SprintRow): Person[] {
  * - planned is auto (follows available) for a team member in a sprint that hasn't ended with no stored planned SP;
  *   a stored value is pinned and kept as typed. Ended sprints show what is stored, never auto;
  * - only a pinned row is flagged: "open" when planned > available, "ack" while a PM's *Keep anyway* still holds (it
- *   recorded this many OOO days; any change to them re-raises it), "" otherwise. Ended sprints are never flagged. */
-function capacityFlag(stored: number | null, base: number | null, days: number, canAuto: boolean, ooo: number, ack: number | null, ended: boolean):
+ *   recorded this many OOO days and this available SP; a change to either re-raises it, #587; one kept before the
+ *   available SP was recorded holds on the days alone), "" otherwise. Ended sprints are never flagged. */
+function capacityFlag(stored: number | null, base: number | null, days: number, canAuto: boolean, ooo: number, ack: Ack | null, ended: boolean):
   { planned_sp: number | null; planned_auto: boolean; available_sp: number | null; flag: "" | "open" | "ack" } {
   // An ended sprint keeps the rule it was planned under (full SP less net days off), so velocity history doesn't move.
   const available = Math.max(0, ended && stored !== null ? (base ?? stored) - ooo : days);
   if (stored === null) return canAuto ? { planned_sp: available, planned_auto: true, available_sp: available, flag: "" } : { planned_sp: null, planned_auto: false, available_sp: null, flag: "" };
-  return { planned_sp: stored, planned_auto: false, available_sp: available, flag: ended || available >= stored ? "" : ack === ooo ? "ack" : "open" };
+  const kept = ack !== null && ack.ack_ooo_days === ooo && (ack.ack_available_sp === null || ack.ack_available_sp === available);
+  return { planned_sp: stored, planned_auto: false, available_sp: available, flag: ended || available >= stored ? "" : kept ? "ack" : "open" };
 }
+
+/** A kept flag (#106) as stored: the OOO days and (#587; null when kept before it was recorded) available SP it holds at. */
+interface Ack { ack_ooo_days: number; ack_available_sp: number | null }
 
 /** One sprint's capacity table: a row per person with their SP, their OOO working days in it and the flag from
  * capacityFlag(), and the totals. */
 export function sprintTable(con: Database, s: SprintRow): Dict {
   const ps = sprintPeople(con, s), ended = s.end < today(CFG.timezone);
   const caps = new Map((con.query("SELECT * FROM capacity WHERE sprint_id=?").all(s.id) as CapRow[]).map(c => [c.person_id, c]));
-  const acks = new Map((con.query("SELECT person_id, ack_ooo_days FROM capacity_ack WHERE sprint_id=?").all(s.id) as { person_id: number; ack_ooo_days: number }[]).map(a => [a.person_id, a.ack_ooo_days]));
+  const acks = new Map((con.query("SELECT person_id, ack_ooo_days, ack_available_sp FROM capacity_ack WHERE sprint_id=?").all(s.id) as (Ack & { person_id: number })[]).map(a => [a.person_id, a]));
   // Only days off count (#207): PTO and Holiday days, a half-day PTO as half (#202); part-day OOO doesn't change
   // capacity. daysOf gives each person's own working days, so their holidays are already left out.
   const blocks = (con.query('SELECT * FROM ooo WHERE start<=? AND "end">=?').all(s.end, s.start) as OooRow[])
@@ -496,19 +501,26 @@ function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply
   return [sprintList(con, me, team), 200];
 }
 
-/** Keep anyway (#106): acknowledge a person's flag at today's OOO days (POST), or take that back (DELETE). */
+/** Keep anyway (#106): acknowledge a person's flag at today's OOO days and available SP (#587) (POST), or take that
+ * back (DELETE). */
 function keepAnyway(con: Database, me: Person, s: SprintRow, p: Person, on: boolean): Reply {
   const row = () => (sprintTable(con, s) as { rows: Dict[] }).rows.find(r => r.person_id === p.id)!;
-  const r = row(), was = con.query("SELECT ack_ooo_days FROM capacity_ack WHERE sprint_id=? AND person_id=?").get(s.id, p.id) as { ack_ooo_days: number } | null;
+  const r = row(), was = con.query("SELECT ack_ooo_days, ack_available_sp FROM capacity_ack WHERE sprint_id=? AND person_id=?").get(s.id, p.id) as Ack | null;
   if (on && r.flag === "") return err(400, "There is nothing to keep: the planned SP fits");
-  const rec = (days: number | null): Dict | null => (days === null ? null : { sprint_id: s.id, sprint: s.name, person_id: p.id, name: display(p), team_id: s.team_id, planned_sp: r.planned_sp, ack_ooo_days: days });
-  const next = on ? (r.ooo_days as number) - (r.worked_days as number) : null;
-  if ((was?.ack_ooo_days ?? null) !== next) {
-    if (on) con.query("INSERT INTO capacity_ack(sprint_id, person_id, ack_ooo_days) VALUES (?, ?, ?) ON CONFLICT(sprint_id, person_id) DO UPDATE SET ack_ooo_days=excluded.ack_ooo_days").run(s.id, p.id, next);
+  const rec = (a: Ack | null): Dict | null => (a === null ? null : { sprint_id: s.id, sprint: s.name, person_id: p.id, name: display(p), team_id: s.team_id, planned_sp: r.planned_sp, ...a });
+  const next: Ack | null = on ? { ack_ooo_days: (r.ooo_days as number) - (r.worked_days as number), ack_available_sp: r.available_sp as number } : null;
+  if (was?.ack_ooo_days !== next?.ack_ooo_days || was?.ack_available_sp !== next?.ack_available_sp) {
+    if (next) setAck(con, s.id, p.id, next);
     else con.query("DELETE FROM capacity_ack WHERE sprint_id=? AND person_id=?").run(s.id, p.id);
-    logTeamChange(con, me, "capacity_ack", `${s.id}:${p.id}`, s.team_id, rec(was?.ack_ooo_days ?? null), rec(next), now());
+    logTeamChange(con, me, "capacity_ack", `${s.id}:${p.id}`, s.team_id, rec(was), rec(next), now());
   }
   return [row(), 200];
+}
+
+/** Store a person's kept flag in a sprint (#106, #587). */
+export function setAck(con: Database, sprint: number, person: number, a: Ack): void {
+  con.query("INSERT INTO capacity_ack(sprint_id, person_id, ack_ooo_days, ack_available_sp) VALUES (?, ?, ?, ?) ON CONFLICT(sprint_id, person_id) DO UPDATE SET ack_ooo_days=excluded.ack_ooo_days, ack_available_sp=excluded.ack_available_sp")
+    .run(sprint, person, a.ack_ooo_days, a.ack_available_sp);
 }
 
 /** How many ended sprints a suggestion's rate looks back over (#204), as the velocity average does (#107). */

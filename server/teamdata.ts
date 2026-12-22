@@ -19,7 +19,7 @@ import { LEVELS, type Level } from "../shared/objectives";
 import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
-import { keepEndedCounted, sprintById } from "./sprints";
+import { keepEndedCounted, setAck, sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
 import { exportStandups, restoreStandups } from "./standup";
 import { audit } from "./audit";
@@ -60,7 +60,8 @@ export function exportTeamData(con: Database): Dict | null {
     pis: all(`SELECT t.name team, p.name, p.ext_id, s.start ip_start FROM pis p JOIN teams t ON t.id=p.team_id
       LEFT JOIN sprints s ON s.id=p.ip_sprint_id AND s.pi_id=p.id ORDER BY p.team_id, p.id`),
     // counted (#556): true or false, null following the person's default; an older reader ignores it.
-    capacity: all<Dict>(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days, c.counted
+    // ack_available_sp (#587): the available SP a kept flag holds at; null kept before it was recorded, or none.
+    capacity: all<Dict>(`SELECT t.name team, s.start, s."end", p.login, c.planned_sp, c.base_sp, c.completed_sp, c.ext_id, a.ack_ooo_days, a.ack_available_sp, c.counted
       FROM capacity c JOIN sprints s ON s.id=c.sprint_id JOIN teams t ON t.id=s.team_id JOIN people p ON p.id=c.person_id
       LEFT JOIN capacity_ack a ON a.sprint_id=c.sprint_id AND a.person_id=c.person_id ORDER BY s.team_id, s.start, p.id`)
       .map(c => ({ ...c, counted: c.counted === null ? null : c.counted === 1 })),
@@ -358,7 +359,9 @@ function restoreCapacity(ctx: Restore): void {
     if (sid === null || pid === null) { ctx.skip(); continue }
     // Half days (#202) make it a multiple of 0.5, from 0 to the sprint's length in days; anything else counts as none.
     const sr = sprintById(con, sid)!, a = c.ack_ooo_days;
-    const ack = typeof a === "number" && Number.isInteger(a * 2) && a >= 0 && a <= dayNum(sr.end)! - dayNum(sr.start)! + 1 ? a : null;
+    const len = dayNum(sr.end)! - dayNum(sr.start)! + 1, half = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v * 2) && v >= 0 && v <= len;
+    // The available SP it was kept at (#587), checked the same way; an older file has none, which holds on the days alone.
+    const ack = half(a) ? { ack_ooo_days: a, ack_available_sp: half(c.ack_available_sp) ? c.ack_available_sp : null } : null;
     const was = con.query("SELECT planned_sp, base_sp, completed_sp, ext_id, counted FROM capacity WHERE sprint_id=? AND person_id=?").get(sid, pid) as Dict | null;
     // Counted in this sprint (#556): an older file has none, so a row here keeps its own.
     const counted = typeof c.counted === "boolean" ? (c.counted ? 1 : 0) : c.counted === null ? null : (was?.counted as number | null | undefined) ?? null;
@@ -371,10 +374,10 @@ function restoreCapacity(ctx: Restore): void {
       bump("capacity", false);
     }
     // Keep anyway (#106) as the file has it: set, changed, or (none in the file) taken back.
-    const had = (con.query("SELECT ack_ooo_days FROM capacity_ack WHERE sprint_id=? AND person_id=?").get(sid, pid) as { ack_ooo_days: number } | null)?.ack_ooo_days ?? null;
-    if (ack !== had) {
+    const had = con.query("SELECT ack_ooo_days, ack_available_sp FROM capacity_ack WHERE sprint_id=? AND person_id=?").get(sid, pid) as { ack_ooo_days: number; ack_available_sp: number | null } | null;
+    if (ack?.ack_ooo_days !== had?.ack_ooo_days || ack?.ack_available_sp !== had?.ack_available_sp) {
       if (ack === null) con.query("DELETE FROM capacity_ack WHERE sprint_id=? AND person_id=?").run(sid, pid);
-      else con.query("INSERT INTO capacity_ack(sprint_id, person_id, ack_ooo_days) VALUES (?, ?, ?) ON CONFLICT(sprint_id, person_id) DO UPDATE SET ack_ooo_days=excluded.ack_ooo_days").run(sid, pid, ack);
+      else setAck(con, sid, pid, ack);
       bump("acks", had === null);
     }
   }

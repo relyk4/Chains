@@ -541,7 +541,8 @@ points (SP) per person: planned, days off, available and completed.
 - **Flags**: only a number set by hand can be flagged, when it is more than
   the person has available (*Short*). *Accept* puts the row back to auto,
   *Edit* lets you type another number, and *Keep anyway* quiets the flag
-  until their days off change.
+  until their days off or what they have available change (a company day
+  off added in the sprint counts too).
 - **Who counts toward capacity**: someone the team doesn't plan with (a PM,
   a manager, someone shared with another team) can be left out of the team's
   numbers. On their row's ⋯, *Count toward capacity* switches it for every
