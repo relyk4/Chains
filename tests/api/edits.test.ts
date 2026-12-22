@@ -84,6 +84,12 @@ describe("EditsTest", () => {
       const d = await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "set", id: "t1", set: { status: "done" } }] });
       expect(d.caused.map((x: Json) => x.text)).toEqual(expect.arrayContaining(["1.2.1 is no longer held up"]));
       expect(await item("t1")).toMatchObject({ status: "done", doneOn: today() });
+      const late = await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "set", id: "t2", set: { due: "2020-01-01" } }] });
+      expect(late.caused.map((x: Json) => x.text)).toEqual([expect.stringMatching(/^1\.2\.1 is now overdue by \d+ days$/)]);
+      // Due after its release's due date (2031-02-01): the release is at risk.
+      const rel = await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "set", id: "t2", set: { due: "2031-03-01" } }] });
+      expect(rel.caused.find((x: Json) => x.id === "r1")).toEqual({ id: "r1", label: "", name: "R1", text: "The release is now at risk: 1 of its tasks or externals end after its due date" });
+      await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "set", id: "t2", set: { due: "" } }] });
     },
 
     async test_6_view_state_stays_as_stored() {

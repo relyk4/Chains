@@ -1,10 +1,11 @@
 // The plan model on the server (#716, decision 190): the page's own code in web/src/model, imported as it is, so the
 // server reads a stored plan exactly as the page does. norm() makes a stored or imported plan whole (the defaults every
-// plan gets when it loads) and compute() works out what the page shows: each task's step, its state (done, ready,
-// waiting, blocked), the blocked and held-up chains, date flags and the critical path. Nothing here changes a plan.
+// plan gets when it loads) and planCalc() works out what the page shows: each task's step, its state (done, ready,
+// waiting, blocked), the blocked and held-up chains, the critical path, each release's figures and the date flags.
+// Nothing here changes a plan.
 import type { Computed, Plan } from "../web/src/model/types";
 import { norm } from "../web/src/model/core";
-import { compute } from "../web/src/model/compute";
+import { planCalc } from "../web/src/model/compute";
 import { today } from "../shared/dates";
 import { CFG } from "./config";
 
@@ -19,5 +20,5 @@ export function loadPlan(data: unknown): Plan | null {
 /** What the page computes for `S`, as of `day`: the plan's own as-of date when it has one, else today in the server's
  * time zone (the page uses its browser's). */
 export function computePlan(S: Plan, day = today(CFG.timezone)): Computed {
-  return compute(S.cal.asof ? S : { ...S, cal: { ...S.cal, asof: day } });
+  return planCalc(S.cal.asof ? S : { ...S, cal: { ...S.cal, asof: day } });
 }

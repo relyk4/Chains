@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { appSample } from "../web/src/model/appSample";
-import { compute } from "../web/src/model/compute";
-import { norm } from "../web/src/model/core";
+import { planCalc } from "../web/src/model/compute";
+import { dn, norm } from "../web/src/model/core";
 import type { Computed, Plan } from "../web/src/model/types";
 import { CFG } from "./config";
 import { computePlan, loadPlan } from "./planmodel";
@@ -27,18 +27,19 @@ test("the server reads a stored plan as the page does: the same defaults and the
   const stored = JSON.stringify(appSample());
   const page = norm(JSON.parse(stored))!, server = loadPlan(stored)!;
   expect(server).toEqual(page);
-  const a = readout(page, compute(page)), b = readout(server, computePlan(server));
+  const a = readout(page, planCalc(page)), b = readout(server, computePlan(server));
   expect(Object.keys(a.per).length).toBeGreaterThan(20);
   expect(b).toEqual(a);
   // Something to compare: the sample has blocked and held-up work, late flags and a critical path.
   expect(Object.values(a.per).some(x => x.eff === "blocked") && Object.values(a.per).some(x => x.crit)).toBe(true);
+  expect(Object.values(a.per).some(x => x.flags?.od) && a.rel.length > 0).toBe(true);
 });
 
 test("a plan's own as-of date wins over the server's today", () => {
   const S = loadPlan({ ...appSample(), cal: { ...appSample().cal, asof: "2030-06-03" } })!;
-  expect(computePlan(S, "2001-01-01").T).toBe(computePlan(S).T);
+  expect([computePlan(S, "2001-01-01").T, computePlan(S).T]).toEqual([dn("2030-06-03"), dn("2030-06-03")]);
   const open = loadPlan(appSample())!;
-  expect(computePlan(open, "2030-06-03").T).toBe(computePlan(S).T);
+  expect(computePlan(open, "2030-06-03").T).toBe(dn("2030-06-03"));
 });
 
 test("not a plan: null, as for the page", () => {
