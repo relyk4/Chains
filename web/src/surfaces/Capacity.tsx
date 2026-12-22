@@ -6,13 +6,14 @@
 // and copy the planned SP from the sprint before; members see the same table read only. The server decides who may
 // change what (`can_edit`) and checks it.
 import { useState } from 'react';
-import { dayNum, holidayDates, isoDay, weekday, workdays } from '../../../shared/dates';
+import { dayNum, holidayDates, isoDay, monDay, weekday, workdays } from '../../../shared/dates';
 import { api } from '../state/api';
+import { useStore } from '../state/hooks';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
 import { suggestSp, suggestWhy } from '../../../shared/capacity';
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor } from '../../../shared/cadence';
-import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Sprint, type SprintCadence } from '../state/sprints';
+import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Pi, type Sprint, type SprintCadence } from '../state/sprints';
 import { ago, toast } from '../state/store';
 import { setCapCounted } from '../state/team';
 import { IconButton } from '../ui/controls';
@@ -65,7 +66,7 @@ export function Capacity() {
       : table ? <><Table key={table.sprint.id} t={table} first={i === 0} /><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.start <= cal.today ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1)} today={cal.today} /> : null}<Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
-    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
+    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
   </section>;
 }
 
@@ -263,7 +264,7 @@ const addDays = (d: string, k: number) => isoDay(dayNum(d)! + k);
 /** The Monday on or after `d`. */
 const monday = (d: string) => { const n = dayNum(d)!; return isoDay(n + (7 - weekday(n)) % 7) };
 
-function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprint | null; team: number; all: readonly Sprint[]; last: Sprint | undefined; today: string; onClose: () => void }) {
+function SprintForm({ sprint, team, all, pis, last, today, onClose }: { sprint: Sprint | null; team: number; all: readonly Sprint[]; pis: readonly Pi[]; last: Sprint | undefined; today: string; onClose: () => void }) {
   // A new sprint follows the last one: the next number, from the Monday after it, two weeks long.
   const n = last && /(\d+)\s*$/.exec(last.name), start0 = last ? monday(addDays(last.end, 1)) : monday(today);
   const [name, setName] = useState(sprint?.name ?? (n ? last.name.replace(/\d+\s*$/, String(+n[1]! + 1)) : 'Sprint 1'));
@@ -279,13 +280,20 @@ function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprin
     try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   // asking: the sprint's capacity table as just read, while Delete's question is open (#582); it closes once the sprint
-  // is gone, and a failure shows in it. A sprint with no SP entered and no objectives goes without a question.
+  // is gone, and a failure shows in it. Only a sprint in no PI that hasn't started, with no SP entered, no objectives
+  // and no task of the open plan in it, goes without a question (#814).
   const [asking, setAsking] = useState<CapTable | null>(null);
-  const piName = (id: number) => sprints.get()?.pis.find(p => p.id === id)?.name ?? null;
+  // Plans keep a sprint as a name on each task, so the server can't count them: the page counts the plan it has open.
+  const plan = useStore(s => (s.cur ? s.plan.S : null));
+  const ties = (s: Sprint): SprintTies => {
+    const pi = pis.find(p => p.id === s.pi_id), rest = all.filter(x => x.pi_id === s.pi_id && x.id !== s.id);
+    const left = rest.length ? { start: rest.reduce((m, x) => (x.start < m ? x.start : m), rest[0]!.start), end: rest.reduce((m, x) => (x.end > m ? x.end : m), rest[0]!.end) } : null;
+    return { today, pi: pi ? { name: pi.name, left } : null, tasks: plan?.items.filter(i => i.type === 'task' && i.sprint === s.name).length ?? 0, plan: plan?.title ?? '' };
+  };
   const del = (s: Sprint) => run(async () => { await deleteSprint(s); setAsking(null) });
   const ask = async (s: Sprint) => {
     setBusy(true); setErr('');
-    try { const t = await api<CapTable>('GET', '/api/capacity?sprint=' + s.id); if (sprintGoes(t, piName)) setAsking(t); else await del(t.sprint) }
+    try { const t = await api<CapTable>('GET', '/api/capacity?sprint=' + s.id); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) }
     catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const save = () => {
@@ -322,7 +330,7 @@ function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprin
     </form>
     <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="sp-del-h" id="sp-del-dlg" className="sm">
       {asking ? <><h2 id="sp-del-h">{`Delete ${asking.sprint.name}?`}</h2>
-        <p>{sprintGoes(asking, piName)}</p>
+        <p>{sprintGoes(asking, ties(asking.sprint))}</p>
         {err ? <p className="ferr" id="sp-del-err" role="alert">{err}</p> : null}
         <div className="btns"><button className="btn danger" type="button" id="sp-del-ok" disabled={busy} onClick={() => void del(asking.sprint)}><Ico n="trash" />Delete sprint</button>
           <button className="btn" type="button" onClick={() => { setAsking(null); setErr('') }}>Cancel</button></div></> : null}
@@ -330,18 +338,38 @@ function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprin
   </DialogShell>;
 }
 
-/** What deleting a sprint deletes (#582): the planned SP someone entered (not the suggested ones), the completed SP, from
- * which an ended sprint's velocity is worked out, and its objectives; and the PI it leaves. '' when it holds none of
- * these, so it goes without a question. */
-function sprintGoes(t: CapTable, piName: (id: number) => string | null) {
-  const sum = (k: 'planned_sp' | 'completed_sp') => t.rows.reduce((a, r) => a + (k === 'planned_sp' && r.planned_auto ? 0 : r[k] ?? 0), 0);
-  const typed = t.rows.some(r => !r.planned_auto && r.planned_sp !== null), done = t.rows.some(r => r.completed_sp !== null), n = t.sprint.objectives;
-  if (!typed && !done && !n) return '';
+/** What the page knows around a sprint, for Delete's question (#814): today; its PI's name and the first and last day
+ * of the sprints that stay in it (left null: none stays; pi null: a PI the page hasn't loaded); and how many tasks of
+ * the open plan, by its title, are planned into the sprint (0 with no plan open). */
+interface SprintTies { today: string; pi: { name: string; left: { start: string; end: string } | null } | null; tasks: number; plan: string }
+
+/** "It leaves PI 1, which then ends Jan 1 instead of Jan 15.": a PI's days span its sprints, so losing its first or last
+ * one moves them. */
+function leavesPi(s: Sprint, pi: NonNullable<SprintTies['pi']>) {
+  const l = pi.left;
+  if (!l) return `It leaves ${pi.name}, which then has no sprints and no dates.`;
+  const moved = [s.start < l.start && `starts ${monDay(l.start)} instead of ${monDay(s.start)}`, s.end > l.end && `ends ${monDay(l.end)} instead of ${monDay(s.end)}`].filter(x => typeof x === 'string');
+  return `It leaves ${pi.name}, which ${moved.length ? `then ${moved.join(' and ')}` : `keeps its dates, ${dayRange(l.start, l.end)}`}.`;
+}
+
+/** What deleting a sprint does (#582, #814): it deletes the planned SP someone entered, the completed SP, from which an
+ * ended sprint's velocity is worked out, and its objectives; the suggested planned SP the page counts (they follow the
+ * working days and aren't stored) go too; it leaves its PI, whose dates may move; and the open plan's tasks planned into
+ * it keep its name. '' for a sprint that hasn't started, is in no PI and holds none of this bar suggested SP (every
+ * sprint of a team with people shows those), so it goes without a question. */
+function sprintGoes(t: CapTable, x: SprintTies) {
+  const s = t.sprint, sum = (k: 'planned_sp' | 'completed_sp') => t.rows.reduce((a, r) => a + (k === 'planned_sp' && r.planned_auto ? 0 : r[k] ?? 0), 0);
+  const typed = t.rows.some(r => !r.planned_auto && r.planned_sp !== null), done = t.rows.some(r => r.completed_sp !== null), n = s.objectives;
+  if (!typed && !done && !n && s.pi_id === null && s.start > x.today && !x.tasks) return '';
   const gone = [typed && `${sum('planned_sp')} planned SP`, done && `${sum('completed_sp')} completed SP`, n && pl(n, 'objective')].filter(x => typeof x === 'string');
-  const one = gone.length === 1 && !typed && !done && n === 1, pi = t.sprint.pi_id === null ? null : piName(t.sprint.pi_id);
-  return `Its ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} ${one ? 'is' : 'are'} deleted with it.`
-    + (t.ended && done ? ' The team\'s velocity is worked out from completed SP, so it changes.' : '')
-    + (pi ? ` It leaves ${pi}.` : '') + ' This can\'t be undone.';
+  const one = gone.length === 1 && !typed && !done && n === 1, many = x.tasks !== 1, auto = t.rows.reduce((a, r) => a + (r.planned_auto && r.counted ? r.planned_sp ?? 0 : 0), 0);
+  const say = [gone.length ? `Its ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} ${one ? 'is' : 'are'} deleted with it.` : '',
+    auto ? `${typed ? 'The other' : 'Its'} ${auto} planned SP, suggested from its working days, go with it.` : '',
+    t.ended && done ? 'The team\'s velocity is worked out from completed SP, so it changes.' : '',
+    s.pi_id === null ? '' : x.pi ? leavesPi(s, x.pi) : 'It leaves its PI.',
+    x.tasks ? `${pl(x.tasks, 'task')} in ${x.plan} ${many ? 'are' : 'is'} planned into it; ${many ? 'they keep' : 'it keeps'} the sprint's name.` : ''].filter(Boolean);
+  // Started with nothing to name (nobody on the team, say): the question still has to say why it asks.
+  return [...(say.length ? say : [t.ended ? 'This sprint has ended.' : 'This sprint has started.']), 'This can\'t be undone.'].join(' ');
 }
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
