@@ -1304,13 +1304,17 @@ try {
       await live(async () => (await api(MO, 'GET', 'poker/' + sid)).people.length === 2, 'Sam gone from the first room');
       ok(!(await api(MO, 'GET', 'poker/' + sid)).people.some(x => x.name === 'Sam Member'), 'pasting another session\'s invite leaves the current session before joining it (#266)');
       await api(SAM, 'POST', `poker/${s2}/leave`, {}); await api(PAT, 'POST', `poker/${s2}/end`, {}); await settle(); S.close() }
-    // Poker keys (#261): a number votes the card at that place in the deck, C the coffee card, never from a field.
+    // Poker keys (#261): a number votes the card at that place in the deck, ? the not sure card, never from a field.
+    // The need-a-break card and its C key are gone (#822).
     const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
-    press(P, 'c'); await live(() => P.$('[data-card="coffee"][aria-pressed=true]'), 'the coffee card by C');
+    ok(!P.$('[data-card="coffee"]') && P.$$('#pk-deck .pk-card').at(-1).dataset.card === '?' && !/break|coffee/i.test(P.$('#poker').textContent), 'the deck ends with the not sure card: there is no need-a-break card, and nothing on the page names one (#822)');
+    press(P, 'c'); await settle();
+    ok(P.$('[data-card="13"][aria-pressed=true]'), 'C votes nothing now');
+    press(P, '?'); await live(() => P.$('[data-card="?"][aria-pressed=true]'), 'the not sure card by ?');
     P.$('#pk-session').click(); await settle(); P.$('#pk-m-type').click(); await live(() => P.$('#pk-title-in'), 'Type a story');
     press(P, '8', P.$('#pk-title-in')); await settle();
-    ok(P.$('[data-card="coffee"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, C picks coffee, and typing in a field votes nothing');
+    ok(P.$('[data-card="?"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous

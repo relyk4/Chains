@@ -9,8 +9,8 @@ describe('poker results', () => {
     expect([r.lo, r.hi, r.most, r.mostN, r.wide]).toEqual(['3', '13', '5', 3, true]);
     expect(r.bars).toEqual([{ card: '3', n: 1 }, { card: '5', n: 3 }, { card: '8', n: 0 }, { card: '13', n: 1 }]);
   });
-  test('? and coffee are left out; two cards apart is not wide', () => {
-    const r = results(['?', 'coffee', '0.5', '2'], FIB)!;
+  test('? is left out; two cards apart is not wide', () => {
+    const r = results(['?', '?', '0.5', '2'], FIB)!;
     expect([r.voted, r.wide, r.most]).toEqual([2, false, '2']);
   });
   test('a tie takes the higher card, whether some cards tie or all do (#787: no average or median)', () => {
@@ -21,9 +21,9 @@ describe('poker results', () => {
     expect([m.most, m.mostN, m.tie, m.lo, m.hi, m.wide]).toEqual(['2', 3, false, '1', '8', true]);
     expect(results(['3', '3', '5'], FIB)!.tie).toBe(false);
   });
-  test('no numbers, no results', () => expect(results(['?', 'coffee'], FIB)).toBeNull());
+  test('no numbers, no results', () => expect(results(['?', '?'], FIB)).toBeNull());
   test('the revealed list goes by card, lowest first; no card, then watchers, come last (#795)', () => {
-    const deck = [...FIB, '?', 'coffee'], seat = (name: string, card?: string, watching = false) => ({ name, card, watching });
+    const deck = [...FIB, '?'], seat = (name: string, card?: string, watching = false) => ({ name, card, watching });
     const order = byCard([seat('Kyler'), seat('Scott', '21'), seat('Eve', undefined, true), seat('Ben', '5'), seat('Evan', '0'), seat('Dan', '?'), seat('Jeff', '3'), seat('Matheus', '5'), seat('Half', '0.5')], deck);
     expect(order.map(p => p.name)).toEqual(['Evan', 'Half', 'Jeff', 'Ben', 'Matheus', 'Scott', 'Dan', 'Kyler', 'Eve']);
   });
@@ -55,18 +55,18 @@ describe('how far a session is (#804)', () => {
 });
 
 describe('poker card keys (#261)', () => {
-  const BIG = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21', '34', '55', '89', '?', 'coffee'];
-  test('number cards take 1 to 9 then 0 by their place; ? and coffee their own keys; the rest none', () => {
-    expect(BIG.map(c => cardKey(c, BIG))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '', '', '?', 'C']);
+  const BIG = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21', '34', '55', '89', '?'];
+  test('number cards take 1 to 9 then 0 by their place; ? its own key; the rest none', () => {
+    expect(BIG.map(c => cardKey(c, BIG))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '', '', '?']);
   });
-  test('a key votes the card it shows, any case; an unused key votes nothing', () => {
-    expect(['1', '0', '?', 'c', 'C', 'x'].map(k => keyCard(k, BIG))).toEqual(['0', '34', '?', 'coffee', 'coffee', null]);
+  test('a key votes the card it shows; an unused key, C among them since the coffee card went (#822), votes nothing', () => {
+    expect(['1', '0', '?', 'c', 'C', 'x'].map(k => keyCard(k, BIG))).toEqual(['0', '34', '?', null, null, null]);
     expect(keyCard('9', FIB)).toBe('21');
     expect(keyCard('0', FIB)).toBeNull();
   });
   test('? in the middle of a deck does not shift the number keys', () => {
-    const d = ['1', '?', '2', 'coffee', '3'];
-    expect(d.map(c => cardKey(c, d))).toEqual(['1', '?', '2', 'C', '3']);
+    const d = ['1', '?', '2', '3'];
+    expect(d.map(c => cardKey(c, d))).toEqual(['1', '?', '2', '3']);
   });
 });
 

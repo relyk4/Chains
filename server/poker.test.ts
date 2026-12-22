@@ -112,7 +112,7 @@ test("anyone starts the 3, 2, 1 countdown, which turns the cards over at its end
 
 test("consensus: unanimous, within one card on the deck, and what falls back to picking by hand", () => {
   const fib = DECKS.fib;
-  expect(consensus(["5", "5", "coffee"], fib, "same")).toBe(5);
+  expect(consensus(["5", "5"], fib, "same")).toBe(5);
   expect(consensus(["5", "8"], fib, "same")).toBeNull();
   expect(consensus(["5", "8", "8"], fib, "near")).toBe(8);
   expect(consensus(["5", "5", "8"], fib, "near")).toBe(5);

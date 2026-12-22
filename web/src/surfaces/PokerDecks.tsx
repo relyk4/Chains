@@ -39,7 +39,7 @@ export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => v
     </> : <form onSubmit={save}>
       <label className="field">Name<input id="pk-deck-name" maxLength={60} autoFocus value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="field">Cards, in order<input id="pk-deck-vals" placeholder="1, 2, 3, 5, 8" value={vals} onChange={e => setVals(e.target.value)} /></label>
-      <p className="hint">Separate cards with commas. A number card is worth its points; give another card points with =, like Day=8. Not sure and the coffee card are added.</p>
+      <p className="hint">Separate cards with commas. A number card is worth its points; give another card points with =, like Day=8. The not sure card (?) is added.</p>
       <div className="btns"><button className="btn pri" id="pk-deck-save" type="submit" disabled={!name.trim() || !vals.trim()}><Ico n="check" />Save deck</button><button className="btn" type="button" onClick={() => setEditing(null)}>Back</button></div>
     </form>}
     <DialogShell open={!!deleting} onClose={() => setDeleting(null)} dismiss="backdrop" labelledBy="pk-deck-del-h" id="pk-deck-del-dlg" className="sm">

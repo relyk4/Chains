@@ -155,7 +155,6 @@
 .pk-card{display:grid;place-items:center;width:var(--pk-pick-w);height:var(--pk-pick-h);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--pk-pick-t);font-variant-numeric:tabular-nums;font-weight:var(--w-bold);cursor:pointer;transition:transform var(--dur) ease-out}
 .pk-card:hover{border-color:var(--accent);transform:translateY(calc(-1*var(--s2)))}
 .pk-card[aria-pressed=true]{border-color:var(--solid);background:var(--solid);color:var(--on-solid);box-shadow:var(--e1);transform:translateY(calc(-1*var(--s3)))}
-.pk-card .ico{font-size:var(--pk-pick-t)}
 .pk-watching{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s3);margin:0;color:var(--mute)}
 
 .pk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}

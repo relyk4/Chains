@@ -2,10 +2,10 @@
 
 /** The decks the server offers (decision 96), by id, as their names read in the options. */
 export const DECKS = [{ v: 'fib', label: 'Fibonacci' }, { v: 'modfib', label: 'Modified Fibonacci' }, { v: 'pow2', label: 'Powers of 2' }, { v: 'tshirt', label: 'T-shirt sizes' }] as const;
-/** The cards that carry a number; ? and coffee don't count in the results. */
-export const numCards = (deck: readonly string[]) => deck.filter(c => c !== '?' && c !== 'coffee');
+/** The cards that carry a number; ? doesn't count in the results. */
+export const numCards = (deck: readonly string[]) => deck.filter(c => c !== '?');
 export const cardText = (c: string) => c === '0.5' ? '½' : c;
-export const cardName = (c: string) => c === '?' ? 'Not sure' : c === 'coffee' ? 'Need a break' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : /^\d+(\.\d+)?$/.test(c) ? `${c} points` : `Size ${c}`;
+export const cardName = (c: string) => c === '?' ? 'Not sure' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : /^\d+(\.\d+)?$/.test(c) ? `${c} points` : `Size ${c}`;
 /** Story points as people read them: 0.5 as ½. */
 export const spText = (n: number) => n === 0.5 ? '½' : String(n);
 
@@ -16,9 +16,9 @@ export function progressText(stories: readonly { sp: number | null; skipped: boo
   return `${done} of ${stories.length} done` + (left ? ` · ${left} left` : '') + (skipped ? ` · ${skipped} skipped` : '');
 }
 
-/** The key that votes a card (#261): 1 to 9, then 0, for the number cards by their place in the deck; ? and C for the others; '' for none. */
+/** The key that votes a card (#261): 1 to 9, then 0, for the number cards by their place in the deck; ? for not sure; '' for none. */
 export function cardKey(c: string, deck: readonly string[]): string {
-  if (c === '?' || c === 'coffee') return c === '?' ? '?' : 'C';
+  if (c === '?') return '?';
   const i = numCards(deck).indexOf(c);
   return i >= 0 && i < 10 ? String((i + 1) % 10) : '';
 }
@@ -48,8 +48,8 @@ export function results(cards: readonly string[], nums: readonly string[]): Resu
   return { lo: nums[lo]!, hi: nums[hi]!, most: top.card, mostN: top.n, tie, voted: at.length, wide: hi - lo > 2, bars };
 }
 
-/** The people as the revealed list shows them (#795): by card from the lowest in deck order (? and coffee after the
- * numbers), then those who played none, then the watchers. People with the same card keep their order. */
+/** The people as the revealed list shows them (#795): by card from the lowest in deck order (? after the numbers), then
+ * those who played none, then the watchers. People with the same card keep their order. */
 export function byCard<T extends { card?: string; watching: boolean }>(people: readonly T[], deck: readonly string[]): T[] {
   const at = (p: T) => p.watching ? deck.length + 1 : p.card !== undefined && deck.includes(p.card) ? deck.indexOf(p.card) : deck.length;
   return [...people].sort((a, b) => at(a) - at(b));
