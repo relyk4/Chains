@@ -44,8 +44,9 @@ export function AddPerson({ data }: { data: P }) {
   </>;
 }
 
-/** From a person's ⋯ menu: a new temporary password ('set'), or password sign-in off ('off'). */
-export function PasswordDialog({ p, mode, onClose }: { p: Person; mode: 'set' | 'off'; onClose: () => void }) {
+/** From a person's ⋯ menu: a new temporary password ('set'), or password sign-in off ('off'). `self`: it is the
+ * viewer's own account, which they are signed out of at once (#691). */
+export function PasswordDialog({ p, mode, self, onClose }: { p: Person; mode: 'set' | 'off'; self: boolean; onClose: () => void }) {
   const { busy, errs, setErrs, send, clear } = useSend();
   const close = () => { setErrs({}); onClose() };
   const who = p.name || p.login;
@@ -65,7 +66,8 @@ export function PasswordDialog({ p, mode, onClose }: { p: Person; mode: 'set' | 
   }
   return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" dismiss="backdrop">
     <h2 id="pt-off-h">Turn off password sign-in</h2>
-    <p>{`${who} won't be able to sign in with a password, and their sign-ins end now.`}</p>
+    <p>{self ? 'This is your own account. You will be signed out now and can\'t sign in with a password again until another admin sets you a temporary one.'
+      : `${who} won't be able to sign in with a password, and their sign-ins end now.`}</p>
     <FormError err={errs.form} />
     <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Cancel</button>
       <button className="btn danger" data-pwd-off-yes={p.id} autoFocus disabled={busy} onClick={() => send(() => dropPassword(p), () => { close(); toast(`Password sign-in is off for ${who}.`) })}>Turn off</button></div>

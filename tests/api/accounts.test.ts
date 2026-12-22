@@ -126,6 +126,16 @@ describe("AccountsTest", () => {
     expect((await call(srv.port, "PUT", `/api/plans/${pl.id}/access`, { restricted: true, grants: [] }, admin))[0]).toBe(200);
     expect((await call(srv.port, "GET", `/api/plans/${pl.id}`, undefined, cy))[0]).toBe(404);
   });
+
+  test("the only admin who can sign in can't turn off their own password (#691)", async () => {
+    const [, me] = await call(srv.port, "GET", "/api/me", undefined, admin);
+    const off = () => call(srv.port, "DELETE", `/api/people/${me.person.id}/password`, {}, admin);
+    expect(await off()).toEqual([400, { error: "This is the only admin who can sign in. Give another admin a password first: without one, nobody can manage people, modules or access" }, ""]);
+    expect((await call(srv.port, "GET", "/api/plans", undefined, admin))[0]).toBe(200);
+    // with a second admin who has a password, it may
+    await call(srv.port, "POST", "/api/people", { login: "di@agency.mil", password: "temporary4", role: "admin" }, admin);
+    expect((await off())[1].has_password).toBe(false);
+  });
 });
 
 describe("AccountsProxyTest", () => {

@@ -268,8 +268,11 @@ Relyk Chains' own sign-in page with a username and a password.
    never for an admin, another PM, someone `--admins` lists or someone who signs
    in through the proxy; only an admin may. Likewise only an admin can add an
    account whose username `--admins` lists. Usernames are matched without case.
-   Turning off the last password on the server reopens setup: the server makes
-   a new setup code, so whoever reads its console or data folder can make an admin.
+   The password of the only admin who can still sign in can't be turned off:
+   give another admin a password first, so the server always has someone to
+   manage people, modules and access. Turning off the last password on the
+   server reopens setup: the server makes a new setup code, so whoever reads its
+   console or data folder can make an admin.
 
 Passwords are stored only as argon2id hashes in `planner.db`; sessions last 30
 days from their last use, and never more than 90 days from sign-in, and live in
