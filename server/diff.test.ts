@@ -124,6 +124,26 @@ describe("diff", () => {
     ]);
   });
 
+  test("custom values by field name, custom fields, automation rules and scoring are logged (#622)", () => {
+    const reach = { id: "f1", name: "Reach", type: "number" }, tier = { id: "f2", name: "Tier", type: "select", options: ["A", "B"] };
+    const rule = (id: string, off?: true) => ({ id, when: "status", wv: "done", then: "unsprint", tv: "", ...(off ? { off } : {}) });
+    const a = plan({ fields: [reach, tier], rules: [rule("r1"), rule("r2")], score: { model: "rice", f: { reach: "f1" } } },
+      [{ id: "t3", type: "task", parent: "o1", name: "Three", deps: [], custom: { f1: 100, f2: "A" } }]);
+    const b = plan({ fields: [{ ...reach, type: "text" }], rules: [rule("r1", true), { id: "r3", when: "label", wv: "ux", then: "status", tv: "blocked" }], score: { model: "rice", f: { reach: "sp" } } },
+      [{ id: "t3", type: "task", parent: "o1", name: "Three", deps: [], custom: { f1: 555 } }]);
+    expect(rows(a, b)).toEqual([
+      ["plan", "Custom field changed", "Reach (Number)", "Reach (Text)"],
+      ["plan", "Custom field removed", "Tier (Choice from a list: A, B), 1 value", ""],
+      ["plan", "Automation rule changed", "When its status becomes Done, take it out of its sprint", "When its status becomes Done, take it out of its sprint (off)"],
+      ["plan", "Automation rule added", "", "When it gets the label ux, set its status to Blocked"],
+      ["plan", "Automation rule removed", "When its status becomes Done, take it out of its sprint", ""],
+      ["plan", "Scoring", "RICE: Reach = Reach", "RICE: Reach = Story points"],
+      ["t3", "Reach", "100", "555"],
+    ]);
+    expect(rows(plan(), plan({ fields: [reach], score: { model: "custom", w: { f1: 2 } } })).map(r => r.slice(1))).toEqual([
+      ["Custom field added", "", "Reach (Number)"], ["Scoring", "None", "Weighted fields: Reach × 2"]]);
+  });
+
   test("dict and list values read as sorted JSON, and long text is clipped in code points", () => {
     const b = plan();
     (b.items as Dict[])[1]!.color = { b: [1, 2.5], a: "é" };
