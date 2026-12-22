@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ALL, boardLanes, boardPlace, boardTasks, colCounts, NO_SPRINT, normBoard, sprintNames, stepCol } from '../src/model/board';
 import { recalc } from '../src/model/compute';
-import { norm } from '../src/model/core';
+import { norm, sample } from '../src/model/core';
 import { DEF_ST } from '../src/model/statuses';
 import type { ViewCtx } from '../src/model/types';
 
@@ -53,6 +53,11 @@ describe('boardLanes', () => {
     expect(boardLanes(C, ts, 'feat').map(l => [l.id, l.name, l.n, l.item])).toEqual([['g:f1', `${C.lbl.f1} Load`, 2, 'f1'], ['g:f2', `${C.lbl.f2} Check`, 2, 'f2']]);
     expect(boardLanes(C, ts, 'obj').map(l => [l.id, l.n, l.item])).toEqual([['g:o1', 4, 'o1']]);
     expect(boardLanes(C, ts, 'owner').some(l => 'item' in l)).toBe(false);
+  });
+  test('the sample plan\'s lanes go in plan order, not by their tasks\' rank (#606)', () => {
+    const SC = recalc(sample(), V).C, sts = boardTasks(SC, ALL);
+    expect(boardLanes(SC, sts, 'feat').map(l => SC.code[l.item!])).toEqual(['1.1', '1.2', '1.3', '2.1', '2.2', '3.1', '3.2']);
+    expect(boardLanes(SC, sts, 'obj').map(l => SC.code[l.item!])).toEqual(['1', '2', '3']);
   });
   test('column counts add up every lane', () => {
     expect(colCounts(boardLanes(C, ts, 'owner'))).toEqual({ todo: 1, doing: 1, blocked: 1, done: 1 });

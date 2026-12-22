@@ -89,6 +89,11 @@ export function boardLanes(C: Computed, ts: readonly Item[], by: BLanes, L: read
   }
   const out = [...lanes.values()];
   if (by === 'owner' || by === 'label') out.sort((a, b) => a.name.localeCompare(b.name));
+  else if (by === 'feat' || by === 'obj') {
+    // Plan order (#606): features as C.feats lists them, objectives as the plan's root does; never the tasks' rank.
+    const pos = new Map((by === 'feat' ? C.feats : C.kids.root ?? []).map((g, i) => [g.id, i]));
+    out.sort((a, b) => (pos.get(a.item!) ?? 0) - (pos.get(b.item!) ?? 0));
+  }
   return none ? [...out, none] : out;
 }
 
