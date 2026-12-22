@@ -133,7 +133,7 @@ describe("TimeOffTest", () => {
       // The preview changes nothing.
       const pre = await as(PAT, "POST", "/api/timeoff/reconcile", { csv });
       expect([pre.day, pre.dated, pre.applied, pre.changes, pre.rows.map((r: Json) => [r.person_id, r.unanet, r.chains, r.diff])]).toEqual([day, true, false, 1, [[id[MO], 61.25, 50, 11.25], [id[SAM], sam, sam, 0]]]);
-      expect(pre.skipped).toEqual([{ name: "Nobody, Nick (NNOBODY)", hours: 10, why: "No one on this team has that name" }]);
+      expect(pre.skipped).toEqual([{ name: "Nobody, Nick (NNOBODY)", hours: 10, why: "No one on this team has that name", pick: true }]);
       expect(pre.missing.map((p: Json) => p.person_id).sort()).toEqual([id[ADA], id[PAT]].sort());
       expect((await row(PAT, MO, Y)).balance).toBe(50);
       // Applying sets the ones that differ, with where the number came from.
@@ -142,6 +142,30 @@ describe("TimeOffTest", () => {
       expect([mo.balance, mo.lines.find((l: Json) => l.kind === "set").note, (await row(PAT, SAM, Y)).lines.some((l: Json) => l.kind === "set")]).toEqual([61.25, `From Unanet, report of ${day}`, false]);
       expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv })).changes).toBe(0);
       expect((await as(ADA, "GET", "/api/team/history?limit=5")).some((c: Json) => /set Mo .*'s PTO balance to 61.25 h as of /.test(c.summary))).toBe(true);
+    },
+
+    async test_4c_unanet_s_names_needn_t_read_as_ours() {
+      const day = today(), sam = (await row(PAT, SAM, Y)).balance, pat = (await row(PAT, PAT, Y)).balance, names = Object.fromEntries((await as(ADA, "GET", "/api/people")).map((p: Json) => [p.login, p.name]));
+      const lastOf = (n: string) => n.split(" ").at(-1)!, head = "Person,Hire Date,Period Hours Available";
+      // Pat's last name is theirs alone on the team: a formal first name still finds them. Mo and Sam share one here, so "Samuel" finds nobody.
+      expect([lastOf(names[MO]), lastOf(names[SAM]) === lastOf(names[MO]), lastOf(names[PAT]) === lastOf(names[MO])]).toEqual([lastOf(names[SAM]), true, false]);
+      const csv = [head, `"${lastOf(names[PAT])}, Patricia Q. (PQ)",,${pat}`, `"${lastOf(names[SAM])}, Samuel (SS)",,${sam + 2}`].join("\n");
+      const pre = await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day });
+      expect(pre.rows.map((r: Json) => [r.person_id, r.how, r.as])).toEqual([[id[PAT], "last", `${lastOf(names[PAT])}, Patricia Q. (PQ)`]]);
+      const samRow = `${lastOf(names[SAM])}, Samuel (SS)`;
+      expect(pre.skipped).toEqual([{ name: samRow, hours: sam + 2, why: "No one on this team has that name", pick: true }]);
+      expect(pre.missing.map((p: Json) => p.person_id)).toContain(id[SAM]);
+      // The PM says who it is; applying remembers it for the next report.
+      const said = await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day, links: { [samRow]: id[SAM] } });
+      expect([said.skipped, said.rows.find((r: Json) => r.person_id === id[SAM])]).toEqual([[], expect.objectContaining({ how: "link", diff: 2 })]);
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day })).skipped.length).toBe(1);
+      await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day, links: { [samRow]: id[SAM] }, apply: true });
+      expect((await row(PAT, SAM, Y)).balance).toBe(Math.round((sam + 2) * 100) / 100);
+      const next = await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day });
+      expect([next.changes, next.skipped, next.rows.map((r: Json) => r.how)]).toEqual([0, [], ["link", "link"]]);
+      // null leaves a row alone; someone on another team can't be linked.
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day, links: { [samRow]: null } })).skipped[0].why).toBe("Left alone");
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv, day, links: { [samRow]: id[NIA] } })).skipped[0].why).toBe("That person isn't on this team");
     },
 
     async test_5_the_booking_check_warns_without_blocking() {

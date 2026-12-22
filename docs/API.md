@@ -145,7 +145,7 @@ is no identity, so access control is off and every plan is open.
 | GET | `/api/timeoff?team=&year=` | PMs and admins (403 *Only PMs and admins can see time off balances* for a member, #429): the Time off tab for a year; see [details](#the-time-off-tab-for-a-year) |
 | POST | `/api/timeoff/check` | `{person_id, days, half, id}`: what booking PTO on `days` does (`half`: those that are half days, 4 h each): `{check: {on, hours, before, after, short}, name}` (the balance on the first day, accrual by then included; `id`: the entry being changed). Anyone who may book for the person |
 | POST | `/api/timeoff/ledger` | The person's PM or an admin: `{person_id, kind, day, hours, note}`, `kind` `adjust` (hours added, negative to take; a note is required) or `set` (the balance as of `day`, from HR); returns their row |
-| POST | `/api/timeoff/reconcile` | The team's PM or an admin (#758): `{csv, team, day, apply}`, `csv` the text of Unanet's People Accrual Summary; see [details](#reconciling-pto-with-unanet) |
+| POST | `/api/timeoff/reconcile` | The team's PM or an admin (#758): `{csv, team, day, apply, links}`, `csv` the text of Unanet's People Accrual Summary; see [details](#reconciling-pto-with-unanet) |
 | POST | `/api/timeoff/redo` | The person's PM or an admin: `{person_id, year}`: record that year's end (payout and carryover) again; 400 when it isn't recorded yet or the next year's starting balance came from HR; returns their row |
 | PUT | `/api/timeoff/settings` | The team's PM or an admin: `{team, rate, carry, start}`: the default rate in hours per pay day (from the next pay day), the carryover limit, the day starting balances apply from |
 | PUT | `/api/timeoff/people/{id}` | The person's PM or an admin: `{rate, joined, start_balance, year}`: their own rate (`null`: the team's; from the next pay day), start date (`null`: none), starting balance for `year`; returns their row |
@@ -291,7 +291,7 @@ fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools hav
 | `calendar_check_pto` | `{start, end, person_id?, half?}`: what booking PTO on those working days does to the balance | `POST /api/timeoff/check` |
 | `calendar_set_holiday_allowance` | PMs and admins, `{allowance?, person_id?, reset?}`: one person's floating holidays, or (admins) everyone's default | `PUT /api/floating/default`, `PUT /api/floating/people/{id}` |
 | `calendar_set_holiday_banking` | Admins, `{mode}`: `off`, `any` or `after` | `PUT /api/floating/banking` |
-| `calendar_reconcile_pto` | PMs and admins: `{csv, day?, team_id?, apply?}`: Unanet's People Accrual Summary against the balances; previews unless `apply` | `POST /api/timeoff/reconcile` |
+| `calendar_reconcile_pto` | PMs and admins: `{csv, day?, team_id?, apply?, links?}`: Unanet's People Accrual Summary against the balances; previews unless `apply` | `POST /api/timeoff/reconcile` |
 | `calendar_set_pto_settings` / `calendar_set_person_pto` / `calendar_adjust_pto` | PMs and admins: `{rate?, carry?, start?, team_id?}` / `{person_id, rate?, reset_rate?, joined?, start_balance?, year?}` / `{person_id, kind, day, hours, note?}` | `PUT /api/timeoff/settings`, `PUT /api/timeoff/people/{id}`, `POST /api/timeoff/ledger` |
 | `calendar_sprints` | `{team_id?}`: sprints with dates, goal, working days and SP totals, the cadence and the PIs | `GET /api/sprints` |
 | `calendar_add_sprint` / `calendar_change_sprint` / `calendar_delete_sprint` | PMs and admins: `{name, start, end, label?, goal?}` / `{sprint, …}` / `{sprint}` (destructive) | `POST /api/sprints`, `PATCH` / `DELETE /api/sprints/{id}` |
@@ -403,7 +403,7 @@ test fails when one is neither, so a new endpoint comes with a tool or a reason.
 
 ### Reconciling PTO with Unanet
 
-POST `/api/timeoff/reconcile` `{csv, team, day, apply}`
+POST `/api/timeoff/reconcile` `{csv, team, day, apply, links}`
 
 Unanet is the source of truth for PTO hours (#758). `csv` is the text of its People Accrual Summary: a header row naming
 the columns, `Person` and `Period Hours Available` (or `AVAILABLE`) among them, and `Hire Date`, people as `Last, First (USERNAME)`; `Totals…` rows
@@ -411,11 +411,16 @@ are skipped. `team` defaults to yours (only an admin may name another). The bala
 report's last day: `day` when given, else the end of the `Date Range:` a line above the table gives, else today
 (Unanet's CSV export has no date in it; `dated: false` says the day was assumed), and never after today: a `day` after
 today or one before the team's tracking began is 400. Returns `{day, dated, team_id, applied, changes, rows, skipped, missing}`: a
-row per person matched by name (case, accents and the username aside) `{person_id, name, as, unanet, chains, diff, hire}`, `chains` the balance here that day
-and `hire` the hire date when the person has no start date yet; `skipped` the report's rows left alone `{name, hours,
-why}` (*No one on this team has that name*, *Two people on this team have that name*, *Listed more than once in the
-report*, *Only an admin can change an admin's PTO*); `missing` the team's people the report doesn't list; `changes` how
-many balances differ. Without `apply: true` nothing changes. With it, each balance that differs is set as of `day` with
+row per person matched `{person_id, name, as, how, unanet, chains, diff, hire}`, `chains` the balance here that day and
+`hire` the hire date when the person has no start date yet. Unanet's names rarely read as people's names here, so a row
+is matched, in order (`how`): by `links` or a link remembered from an earlier apply (`link`), by the same name, case,
+accents and the username aside (`name`), then by last name when one row and one person on the team have it (`last`).
+`links` is `{<the report's name>: person id}`, or `null` to leave that row alone; on apply, every match that isn't by
+name is remembered for the person, so the next report finds them. `skipped` is the report's rows left alone `{name,
+hours, why, pick}` (*No one on this team has that name*, *Two people on this team have that name*, *Listed more than
+once in the report*, *Two rows of the report are <name>*, *That person isn't on this team*, *Left alone*, *Only an
+admin can change an admin's PTO*), `pick` true where `links` can say who it is; `missing` the team's people the report
+has no row for `{person_id, name}`; `changes` how many balances differ. Without `apply: true` nothing changes. With it, each balance that differs is set as of `day` with
 the note *From Unanet, report of <day>*, as `/api/timeoff/ledger`'s `set` does, and each `hire` fills the start date,
 all or none, each in the team's history. 400 for text that isn't the report; 403 for a member or another team's PM.
 

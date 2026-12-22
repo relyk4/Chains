@@ -19,7 +19,7 @@ import { addMonths, monthsOff, type MonthOff } from "../shared/timeoff";
 import { daysOf, type OooRow } from "./ooo";
 import { BY_NAME, display, personById } from "./people";
 import { dateArg, err, type Reply } from "./routes";
-import { nameKey, readUnanet } from "./unanet";
+import { nameKey, readUnanet, type UnanetRow } from "./unanet";
 
 export const TIMEOFF_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pto_ledger(
@@ -30,6 +30,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_pto_once ON pto_ledger(person_id, day, kind
 CREATE TABLE IF NOT EXISTS pto_rates(person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE, from_day TEXT NOT NULL,
   rate REAL, by INTEGER, ts REAL NOT NULL, PRIMARY KEY(person_id, from_day));
 CREATE TABLE IF NOT EXISTS pto_people(person_id INTEGER PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE, joined TEXT);
+CREATE TABLE IF NOT EXISTS pto_unanet(person_id INTEGER PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE, name TEXT NOT NULL);
 `;
 
 interface PtoSettings { rates: RateFrom[]; carry: number; start: string }
@@ -216,11 +217,42 @@ function ledger(con: Database, me: Person, b: Dict): Reply {
 
 const SET_BALANCE = "INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) VALUES (?, ?, 'set', ?, ?, ?, ?) ON CONFLICT(person_id, day, kind) WHERE kind IN ('start', 'set', 'carry', 'payout') DO UPDATE SET hours=excluded.hours, note=excluded.note, by=excluded.by, ts=excluded.ts";
 
+const NOBODY = "No one on this team has that name";
+const lastName = (key: string) => key.slice(key.lastIndexOf(" ") + 1);
+type Match = { r: UnanetRow; p: Person; how: "name" | "last" | "link" } | { r: UnanetRow; p?: undefined; why: string };
+
+/** Who each row of the report is on the team (#758). Names in Unanet rarely read as people's names here (Matt for
+ * Matheus), so in order: the person the PM says it is (`given`, the report's name to a person id), the one said last
+ * time (pto_unanet), the same name, then the same last name when one row and one person have it. Otherwise the row is
+ * left alone, with why: the PM picks who it is, and that is remembered. `given` null leaves a row alone. */
+function matchUnanet(con: Database, people: Person[], rows: UnanetRow[], given: Dict): Match[] {
+  const keys = new Map(people.map(p => [p.id, nameKey(display(p))])), said = new Map<string, number>();
+  for (const l of con.query("SELECT person_id, name FROM pto_unanet").all() as { person_id: number; name: string }[]) if (keys.has(l.person_id)) said.set(l.name, l.person_id);
+  const out = rows.map((r): Match => {
+    if (given[r.name] === null) return { r, why: "Left alone" };
+    const linked = typeof given[r.name] === "number" ? given[r.name] as number : said.get(r.key);
+    if (linked !== undefined) { const p = people.find(x => x.id === linked); return p ? { r, p, how: "link" } : { r, why: "That person isn't on this team" } }
+    if (rows.filter(x => x.key === r.key).length > 1) return { r, why: "Listed more than once in the report" };
+    const same = people.filter(p => keys.get(p.id) === r.key);
+    if (same.length > 1) return { r, why: "Two people on this team have that name" };
+    if (same[0]) return { r, p: same[0], how: "name" };
+    const last = people.filter(p => lastName(keys.get(p.id)!) === lastName(r.key));
+    return last.length === 1 && rows.filter(x => lastName(x.key) === lastName(r.key)).length === 1 ? { r, p: last[0]!, how: "last" } : { r, why: NOBODY };
+  });
+  // A person the PM linked, or who has their own row by name, isn't also someone else's last name.
+  return out.map((m): Match => {
+    const also = m.p ? out.filter(x => x !== m && x.p?.id === m.p.id) : [];
+    if (!m.p || !also.length) return m;
+    if (m.how === "last") return { r: m.r, why: NOBODY };
+    return also.some(x => x.p && x.how !== "last") ? { r: m.r, why: `Two rows of the report are ${display(m.p)}` } : m;
+  });
+}
+
 /** POST /api/timeoff/reconcile {csv, team, day, apply} (#758): Unanet's People Accrual Summary against a team's
  * balances. Unanet is the source of truth for hours: each person matched by name gets their AVAILABLE hours next to the
  * balance here at the end of the report's last day (today unless the file or `day` says); with `apply`, those that differ are set to Unanet's, as Set balance
- * from HR does, all in one go. Nobody is guessed: a name that matches no one, or two people, is `skipped` with why. A
- * missing start date is filled from HIRE DATE. The team's PM or an admin; logged per person. */
+ * from HR does, all in one go. Who each row is: matchUnanet(); `links` ({the report's name: person id}) says who a row
+ * is, remembered on apply. A missing start date is filled from HIRE DATE. The team's PM or an admin; logged per person. */
 function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
   const team = b.team === undefined || b.team === null ? me.team_id : Number(b.team);
   if (team === null || !Number.isInteger(team)) return err(400, "team must be a team id");
@@ -238,19 +270,19 @@ function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
   const first = +settingsOf(con, team).start.slice(0, 4), year = +day.slice(0, 4);
   if (year < first) return err(400, `Time off is tracked from ${first}`);
   const people = con.query(`SELECT * FROM people WHERE team_id=? ORDER BY ${BY_NAME}`).all(team) as Person[];
-  const count = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
-  const here = count(people.map(p => nameKey(display(p)))), there = count(rep.rows.map(r => r.key));
+  const links = typeof b.links === "object" && b.links !== null && !Array.isArray(b.links) ? b.links as Dict : {};
   const rows: Dict[] = [], skipped: Dict[] = [], seen = new Set<number>(), ts = now(), note = `From Unanet, report of ${day}`;
-  for (const r of rep.rows) {
-    const p = people.find(x => nameKey(display(x)) === r.key);
-    const why = !p ? "No one on this team has that name" : here.get(r.key)! > 1 ? "Two people on this team have that name" : there.get(r.key)! > 1 ? "Listed more than once in the report"
-      : !mayManage(me, p) ? "Only an admin can change an admin's PTO" : !hoursOk(r.hours) ? "The hours are out of range" : "";
-    if (!p || why) { skipped.push({ name: r.name, hours: r.hours, why }); continue }
+  for (const m of matchUnanet(con, people, rep.rows, links)) {
+    const r = m.r, why = !m.p ? m.why : !mayManage(me, m.p) ? "Only an admin can change an admin's PTO" : !hoursOk(r.hours) ? "The hours are out of range" : "";
+    if (!m.p || why) { skipped.push({ name: r.name, hours: r.hours, why, pick: !m.p && (why === NOBODY || why === "Left alone") }); continue }
+    const p = m.p;
     seen.add(p.id);
     closeYears(con, p, today);
     const chains = balanceAt(inputFor(con, p, year, today), day), diff = Math.round((r.hours - chains) * 100) / 100, hire = r.hire && !joinedOf(con, p.id) ? r.hire : null;
-    rows.push({ person_id: p.id, name: display(p), as: r.name, unanet: r.hours, chains, diff, hire });
-    if (b.apply !== true || (!diff && !hire)) continue;
+    rows.push({ person_id: p.id, name: display(p), as: r.name, how: m.how, unanet: r.hours, chains, diff, hire });
+    if (b.apply !== true) continue;
+    if (m.how !== "name") con.query("INSERT INTO pto_unanet(person_id, name) VALUES (?, ?) ON CONFLICT(person_id) DO UPDATE SET name=excluded.name").run(p.id, r.key);
+    if (!diff && !hire) continue;
     if (diff) con.query(SET_BALANCE).run(p.id, day, r.hours, note, me.id, ts);
     if (hire) con.query("INSERT INTO pto_people(person_id, joined) VALUES (?, ?) ON CONFLICT(person_id) DO UPDATE SET joined=excluded.joined").run(p.id, hire);
     if (diff) logTeamChange(con, me, "pto", (con.query("SELECT id FROM pto_ledger WHERE person_id=? AND day=? AND kind='set'").get(p.id, day) as { id: number }).id, team, null, { person_id: p.id, name: display(p), kind: "set", day, hours: r.hours, note }, ts);
@@ -258,7 +290,7 @@ function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
   }
   return [{
     day, dated, team_id: team, applied: b.apply === true, rows, skipped, changes: rows.filter(r => r.diff !== 0).length,
-    missing: people.filter(p => !seen.has(p.id) && !skipped.some(s => nameKey(s.name as string) === nameKey(display(p)))).map(p => ({ person_id: p.id, name: display(p) })),
+    missing: people.filter(p => !seen.has(p.id)).map(p => ({ person_id: p.id, name: display(p) })),
   }, 200];
 }
 

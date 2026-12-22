@@ -170,13 +170,15 @@ export const HOLIDAYS: Tool[] = [
     name: "calendar_reconcile_pto", title: "Reconcile PTO with Unanet", module: "calendar", role: "pm", writes: true,
     description: "Compare a team's PTO balances with Unanet's People Accrual Summary (its CSV text) and, with apply, set those that differ to Unanet's. Call it without apply first and show the person what would change.",
     input: { type: "object", properties: { csv: { type: "string", description: "the report's CSV text, whole" }, day: { ...DAY, description: "the day the report was run, when not today" },
-      team_id: { type: "integer", description: "default your team" }, apply: { type: "boolean", description: "true to set the balances; left out only previews" } }, required: ["csv"], additionalProperties: false },
+      team_id: { type: "integer", description: "default your team" }, apply: { type: "boolean", description: "true to set the balances; left out only previews" },
+      links: { type: "object", description: "who a skipped row is: the name as the report gives it, to the person's id (from not_in_report); remembered once applied", additionalProperties: { type: ["integer", "null"] } } },
+    required: ["csv"], additionalProperties: false },
     covers: ["POST /api/timeoff/reconcile"],
     async run(ctx, a) {
-      const r = await call(ctx, "POST", "/api/timeoff/reconcile", { csv: a.csv, day: a.day, team: a.team_id, apply: a.apply === true }); if (isOut(r)) return r;
-      const n = r.changes as number, rows = (r.rows as Dict[]).map(x => ({ name: x.name, unanet_h: x.unanet, here_h: x.chains, change_h: x.diff }));
+      const r = await call(ctx, "POST", "/api/timeoff/reconcile", { csv: a.csv, day: a.day, team: a.team_id, apply: a.apply === true, links: a.links }); if (isOut(r)) return r;
+      const n = r.changes as number, rows = (r.rows as Dict[]).map(x => ({ name: x.name, ...(x.how === "name" ? {} : { in_report_as: x.as, matched_by: x.how }), unanet_h: x.unanet, here_h: x.chains, change_h: x.diff }));
       return { summary: r.applied ? `Set ${String(n)} PTO balances from Unanet as of ${String(r.day)}.` : `${String(n)} of ${String(rows.length)} balances differ from Unanet as of ${String(r.day)}; nothing changed yet.`,
-        data: { day: r.day, rows, skipped: r.skipped, not_in_report: (r.missing as Dict[]).map(x => x.name) } };
+        data: { day: r.day, rows, skipped: r.skipped, not_in_report: r.missing } };
     },
   },
   {
