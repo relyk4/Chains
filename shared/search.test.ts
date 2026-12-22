@@ -41,6 +41,10 @@ describe("AND, OR, NOT, parentheses and comparisons (#387)", () => {
     expect([m("due<2027-01-15"), m("due>2027-01-15"), m("due:2027-01-10"), m("start>=2027-01-02"), m("sp>=5"), m("sp>5")]).toEqual([true, false, true, true, true, false]);
     expect([m("due:none"), m("due:none", item()), m("sp<3", item())]).toEqual([false, true, false]);
     expect(parseQuery("due<soon").err).toContain("due<soon");
+    // #685: a day that doesn't exist is refused like any other bad date, not compared as text.
+    expect(parseQuery("due<2027-13-45")).toMatchObject({ expr: null, err: "Not understood: due<2027-13-45. Dates are YYYY-MM-DD; sp takes a number." });
+    expect([parseQuery("due<2027-02-31").err, parseQuery("start>=2027-02-30").err].map(Boolean)).toEqual([true, true]);
+    expect([m("due<2028-02-29"), parseQuery("due<2028-02-29").err]).toEqual([true, ""]);
     // #562: started: is the actual start, done: the actual end; due: and start: (target end and start) are as before.
     const y = item({ due: "2027-01-10", start: "2027-01-02", started: "2027-01-03", done: "2027-01-09" }), my = (q: string) => m(q, y);
     expect([my("started>2027-01-02"), my("started:2027-01-03"), my("started<2027-01-03"), my("started:none"), m("started:none")]).toEqual([true, true, false, false, true]);

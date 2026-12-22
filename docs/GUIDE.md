@@ -419,7 +419,10 @@ The search box and every view's *Filter* share one query language.
 - **Comparisons** on dates (YYYY-MM-DD) and story points: `due<2027-01-15`
   (target end), `start>=2027-01-01` (target start), `started>2027-01-01`
   (actual start), `done<=2027-02-01` (actual end), `sp>=5`, and `due:none` for
-  items without one.
+  items without one. A comparison that can't be read, such as `due<banana` or
+  a day that doesn't exist (`due<2027-13-45`), is named under the *Filter*'s
+  query and at the top of Search, and left out. Search also says so when a
+  search is longer than 200 characters or 10 words.
 - **AND, OR, NOT** (in capitals) and **parentheses**: `label:backend AND
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
   by AND.

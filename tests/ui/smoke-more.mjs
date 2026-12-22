@@ -990,6 +990,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#qf-g-sg') && $$('#qf-list [role=option]').some(o => /^owner:/.test(o.textContent)), 'typing owner: suggests owners');
     setv($('#qf-q'), 'zq '.repeat(11)); await settle();
     ok(/at most 200 characters and 10 words/.test($('[aria-labelledby=qf-g-op]')?.textContent || ''), 'a search past 10 words says so instead of asking the server');
+    // #685: a search past 200 characters, a bad date and a day that doesn't exist say why, not show the start screen
+    const qe = () => [$('[aria-labelledby=qf-g-qe] .qf-none')?.textContent || '', $$('#qf-list [role=group]').length, !!$('#qf-g-rc, #qf-g-rq, #qf-g-cmd')];
+    setv($('#qf-q'), 'connector framework '.repeat(11)); await settle();
+    ok(qe()[0] === 'A search can be at most 200 characters and 10 words' && qe()[1] === 1 && !qe()[2], 'a search past 200 characters says so, not the start screen');
+    setv($('#qf-q'), 'due<banana'); await settle();
+    ok(qe()[0] === 'Not understood: due<banana. Dates are YYYY-MM-DD; sp takes a number.' && qe()[1] === 1 && !qe()[2], 'a bad date in search says why, as the Filter does');
+    setv($('#qf-q'), 'due<2027-13-45'); await settle();
+    ok(qe()[0] === 'Not understood: due<2027-13-45. Dates are YYYY-MM-DD; sp takes a number.' && !$('#qf-g-tp'), 'a day that doesn\'t exist is refused, not matched');
     setv($('#qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
     ok(/Plans · \d/.test($('#qf-g-pl').textContent), 'search finds plans by name, from the server');
     setv($('#qf-q'), 'type:task'); await settle();
