@@ -271,7 +271,8 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [Reac
       <DatesBox C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>{key}
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, it.team && 'team ' + it.team, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>
+      <div className="two">{key}<label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Data platform" /></label></div>
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"

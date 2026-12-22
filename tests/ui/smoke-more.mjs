@@ -310,6 +310,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#gridv th[data-col^="cf:"]'), 'Undo takes the new field out again');
     $('[data-view=map]').click(); await settle()}
 
+  // A task's Team (#608): set in its Details, it gives Metrics its Team picker
+  {const row = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c);
+    $('[data-view=metrics]').click(); await settle();
+    const before = !!$('#met-team');
+    $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
+    const has = !!$('#f-team');
+    if (has) {typeTo($('#f-team'), 'Data platform'); await saved()}
+    const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
+    $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
+    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved and brings up the Metrics Team picker (#608)');
+    $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
+    if (has) {typeTo($('#f-team'), ''); await settle()}
+    $('#dr [data-act=close]').click(); await settle()}
+
   // Item IDs: ticket keys in place of outline numbers for features and tasks
   {const bar = c => barOf(c), row = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c);
     row('1.1.2').click(); await settle();
