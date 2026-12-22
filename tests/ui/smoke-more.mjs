@@ -1263,6 +1263,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(k('UDM-23').deps[0]?.id === k('UDM-22').id && $('#toast').textContent === 'Imported into this plan: 1 added, 0 updated.', 'and the toast counts what changed: ' + $('#toast').textContent);
     await paste(again('again-edge.csv')); await pick($('#im-dest'), 'cur');
     ok(/Repeated key: not imported/.test($('#imprev tr.none')?.textContent) && /New: key in use \(task\)/.test($('#imprev').textContent) && /1 row repeats a ticket key/.test($('#impnote').textContent), 'a key twice in the file and a key on another kind of item are flagged: ' + $('#impnote').textContent);
+    // Other tools' files (#660): a field is guessed from whole words, and a tool's file shows its own types and lists
+    // as not imported only the columns that aren't read.
+    await paste(again('jira-all-fields.csv'));
+    ok($('#im-pi').value === '-1' && $('#im-pi').textContent === 'Not in file' && $('#im-feature').textContent === 'Custom field (Epic Link)', 'PI is not guessed from the letters inside "Epic Link": ' + $('#im-pi').textContent);
+    await paste(again('azure-devops.csv'));
+    const tys = $$('#imprev tbody tr[data-imk] .imty').map(c => c.textContent);
+    ok(tys[0] === 'Objective · Epic' && tys[1] === 'Feature · Feature' && $('#ix-type').textContent === 'Epic' && $('#ix-sprint').textContent === 'Sprint 3' && /Not imported, no matching plan field: Area Path, Priority\.$/.test($('#impnote').textContent), 'an Azure DevOps file shows its own type words, no sprint named after the project, and only the unread columns as not imported: ' + $('#impnote').textContent);
     $('#impclose').click(); await settle();
     $(`#plans [data-plan="${back}"]`).click(); await settle()}
 

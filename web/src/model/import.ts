@@ -103,9 +103,29 @@ const DONE = /\b(done|closed|resolved|completed?|released|finished|accepted)\b/;
 // Not started, Unstarted (Shortcut), the not-done words (#657) and Stuck, Working on it (Monday, #391) before the words they contain.
 export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s) || NOT_DONE.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (DONE.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
 
-export function guessMap(head: string[]): FieldMap {
+/** Whether header h (lower case) holds alias a as whole words, also in the plural: "planned start" and "owners" do,
+ * "depends on" holds no "end" and "custom field (epic link)" no "pi" (#660). */
+function hasWord(h: string, a: string) {
+  const an = /[a-z0-9]/;
+  for (let i = h.indexOf(a); i >= 0; i = h.indexOf(a, i + 1)) {
+    const e = i + a.length, after = h[e] === 's' ? h[e + 1] : h[e];
+    if (!(i && an.test(h[i - 1]!)) && !(after && an.test(after))) return true;
+  }
+  return false;
+}
+/**
+ * Each field's column, guessed from the headers: one that is a field's alias, else one holding an alias as whole
+ * words. With the file's rows, a date field takes a column found that second way only when the column holds a date
+ * that can be read (or nothing), so a yes/no column headed "Done?" isn't an actual end (#660).
+ */
+export function guessMap(head: string[], rows?: Rows): FieldMap {
   const lh = head.map(h => String(h).trim().toLowerCase()), m: FieldMap = {};
-  for (const [f, , , alts] of IFIELDS) { let i = -1; for (const a of alts) { i = lh.indexOf(a); if (i >= 0) break } if (i < 0) for (const a of alts) { i = lh.findIndex(h => h.includes(a)); if (i >= 0) break } m[f] = i }
+  const dated = (i: number) => { let any = false; for (const r of rows ?? []) { const v = String(r[i] ?? '').trim(); if (v) { if (pdate(v)) return true; any = true } } return !any };
+  for (const [f, , , alts] of IFIELDS) {
+    let i = -1; for (const a of alts) { i = lh.indexOf(a); if (i >= 0) break }
+    if (i < 0) for (const a of alts) { i = lh.findIndex((h, c) => hasWord(h, a) && (!DATE_F.includes(f) || dated(c))); if (i >= 0) break }
+    m[f] = i;
+  }
   if (m.name! < 0) m.name = 0; return m;
 }
 /** A Jira export names Issue Type and Issue key or Issue id. */
@@ -119,10 +139,12 @@ export interface Place { feat: { id: string } | { name: string }; obj: { id: str
 export type Under = { id: string; type: 'obj' | 'feat' } | { row: number };
 /** pick: the file rows to import (indexes into rows); without it every row is. under: rows' picked parents. fields: the
  * plan's custom fields (#360); a column named like one fills it. has: rows not picked whose item the plan already has,
- * with that item's id (#663): a picked row's link to one is kept, on the plan's item. */
+ * with that item's id (#663): a picked row's link to one is kept, on the plan's item. from: for a column the reader
+ * added to a tool's export (importTools.ts), the file's own columns it was read from (#660): they count as read, and
+ * the first one behind Type is the type the row list shows. */
 export interface ImportSrc {
   head: string[]; rows: Rows; m: FieldMap; place: Place; pick?: ReadonlySet<number>; under?: ReadonlyMap<number, Under>; fields?: readonly CField[];
-  has?: ReadonlyMap<number, string>;
+  has?: ReadonlyMap<number, string>; from?: ReadonlyMap<number, readonly number[]>;
 }
 /** The columns that fill custom fields: a header that is a field's name, or Jira's "Custom field (name)", ignoring case;
  * never a column a built-in field already reads. */
@@ -227,7 +249,7 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
  * picked row sits under it (marked ctx, as are the groups the import makes up: it places them and is never updated),
  * and links to or from it are cut. An item's parent may be an item already in the plan, from place or under.
  */
-export function buildImport({ m, rows, head, place, pick, under, fields, has }: ImportSrc): Built {
+export function buildImport({ m, rows, head, place, pick, under, fields, has, from }: ImportSrc): Built {
   const on = (ri: number) => !pick || pick.has(ri);
   const { cols, vals, val } = reader(m, head);
   // Rows by ticket key or Jira issue id, so Parent and link columns may name either.
@@ -314,7 +336,9 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has }: 
   const kept = pick ? keepPicked(items, rowItem, on) : items;
   const rl = pick ? rels.filter(r => kept.some(i => i.rel === r.id)) : rels;
   const { nl, miss, cut, loop, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val, pick && has);
-  const used = new Set([...builtin, ...cfc.map(([, c]) => c)]), skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
+  // A column read into one a tool's reader added is read too.
+  const used = new Set([...builtin, ...cfc.map(([, c]) => c)]); for (const c of [...used]) for (const o of from?.get(c) ?? []) used.add(o);
+  const skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
   return { items: kept, rels: rl, nl, miss, cut, loop, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, loose, at, dup };

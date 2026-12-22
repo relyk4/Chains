@@ -25,7 +25,7 @@ const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().ends
 
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
-interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: { name: string; say: string } | null }
+interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: { name: string; say: string } | null; from?: ReadonlyMap<number, readonly number[]> }
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
 
@@ -44,7 +44,8 @@ function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (
       {/* Columns are positional: their headings may repeat or be blank, so a choice's value is its index. */}
       <Select id={'im-' + k} data-imf={k} value={String(m[k])} onChange={v => setM({ ...m, [k]: +v })}
         options={[{ v: '-1', l: 'Not in file' }, ...f.head.map((h, i) => ({ v: String(i), l: h || 'Column ' + (i + 1) }))]} />
-      <span className="muted imex" id={'ix-' + k}>{sample(f.rows, m[k]!)}</span>
+      {/* Type's sample is the file's own word, as the row list shows it (#660). */}
+      <span className="muted imex" id={'ix-' + k}>{sample(f.rows, k === 'type' ? f.from?.get(m.type!)?.[0] ?? m[k]! : m[k]!)}</span>
     </Fragment>)}</div>
     <div className="two" style={{ marginTop: 'var(--s4)' }}>
       <label className="field">Import into<Select id="im-dest" value={dest} onChange={setDest} options={[{ v: 'new', l: 'A new plan' }, ...(cur && edit ? [{ v: 'cur', l: `This plan (${title})` }] : [])]} /></label>
@@ -86,7 +87,7 @@ function useSrc(f: File_, m: FieldMap, sp: Spots, under: ReadonlyMap<number, str
       if (v[0] === 'r') und.set(ri, { row: +v.slice(2) }); else if (cur && C.map[v.slice(2)]?.type === t) und.set(ri, { id: v.slice(2), type: t });
     }
     return {
-      head: f.head, rows: f.rows, m, under: und, ...(cur && fields ? { fields } : {}),
+      head: f.head, rows: f.rows, m, under: und, ...(cur && fields ? { fields } : {}), ...(f.from ? { from: f.from } : {}),
       place: { feat: fOk ? { id: sp.fid.slice(2) } : { name: sp.fname.trim() || 'Ungrouped' }, obj: oOk ? { id: sp.oid.slice(2) } : { name: sp.oname.trim() || 'Imported work' } },
     };
   }, [f, m, under, cur, C, fOk, oOk, sp, fields]);

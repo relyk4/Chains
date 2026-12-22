@@ -1,0 +1,4 @@
+Summary,Issue key,Issue id,Issue Type,Status,Assignee,Due date,Custom field (Epic Link),Custom field (Story Points)
+Ingest pipeline,UDM-10,1010,Epic,In Progress,Ana Ruiz,2027-02-26,,
+Kafka connector,UDM-11,1011,Story,Done,Zed New,2027-01-15,UDM-10,3
+Schema registry,UDM-12,1012,Story,To Do,Cy Tan,2027-01-29,UDM-10,5
