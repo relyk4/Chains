@@ -10,6 +10,8 @@ import { statuses, stOf } from './statuses';
 import { DATE_LABELS } from '../../../shared/plan';
 
 type Cell = string | number;
+/** The "For Jira" download's columns after Relyk Chains id, before the custom fields (#661). */
+export const JIRA_MORE = ['Relyk Chains status', 'Sprint', 'PI', 'Actual start', 'Resolved'] as const;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
 export const JMARK = '-- Relyk Chains --';
 /** The plan file: the whole plan, as a version download holds it (#658). The classic fields come first in their classic
@@ -31,9 +33,10 @@ export function csv(S: Plan, C: Computed) {
   const dl = (n: Item) => C.links(n).map(l => `${C.lbl[l.id]} ${tag(l)}${l.note ? ` (${l.note})` : ''}`).join('; ');
   const ul = (n: Item) => (C.succL[n.id] || []).map(({ n: s, l }) => `${C.lbl[s.id]} ${tag(l)}`).join('; ');
   const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f)] };
-  // Custom fields (#360) go last, one column each, under their names.
-  const fs = S.fields ?? [], cv = (n: Item) => fs.map(f => cfText(n, f)), blank = fs.map(() => ''), labs = (n: Item) => (n.labels ?? []).join(', ');
-  const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', DATE_LABELS.startBy, DATE_LABELS.due, DATE_LABELS.startedOn, DATE_LABELS.doneOn, 'Date flag', 'PI', 'Sprint', 'Labels', ...fs.map(f => f.name)]];
+  // Custom fields (#360) go last, one column each, under their names. Ticket key (#661) is before them: the first column
+  // holds the key or the outline number, as Item IDs says, so on its own a key could be nowhere in the file.
+  const fs = S.fields ?? [], cv = (n: Item) => [n.key || '', ...fs.map(f => cfText(n, f))], blank = ['', ...fs.map(() => '')], labs = (n: Item) => (n.labels ?? []).join(', ');
+  const out: Cell[][] = [[S.itemIds === 'key' ? 'ID' : 'WBS', 'Level', 'Name', 'Owner', 'Release', 'Target', 'Status', 'State', 'Step', 'Depends on (type, lag, status)', 'Unlocks', 'External blocker', 'Notes', DATE_LABELS.startBy, DATE_LABELS.due, DATE_LABELS.startedOn, DATE_LABELS.doneOn, 'Date flag', 'PI', 'Sprint', 'Labels', 'Ticket key', ...fs.map(f => f.name)]];
   for (const m of C.mss) out.push([C.lbl[m.id]!, 'Milestone', m.name, m.owner, '', m.target, m.status === 'done' ? 'Marked reached' : 'Automatic', LBL[C.eff[m.id]!]!, 'after ' + C.step[m.id], dl(m), ul(m), '', linksText(m.notes, S, C), ...dcols(m), m.pi || '', m.sprint || '', labs(m), ...cv(m)]);
   for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S, C), ...dcols(x), '', '', labs(x), ...cv(x)]);
   for (const it of tree(C)) {
@@ -45,7 +48,9 @@ export function csv(S: Plan, C: Computed) {
 }
 
 /** Jira download: one row per item, parents first. Issue Id numbers the rows and Parent holds the parent's Issue Id. FS
- * links become Blocks links; what Jira can't hold goes in labels and in the description below JMARK. */
+ * links become Blocks links; what Jira can't hold goes in labels and in the description below JMARK. The columns from
+ * Relyk Chains status on (#661) are for importing the file back: a task's status as the plan names it (Status holds
+ * its category, in Jira's words), and the sprint, PI and actual dates, which the file didn't carry before. */
 export function jiraCsv(S: Plan, C: Computed) {
   const rn = (id: string) => S.releases.find(r => r.id === id)?.name || '';
   const rows = [...tree(C), ...C.mss, ...C.exts], num: Record<string, number> = {}, blocks: Record<string, number[]> = {}, extra: Record<string, string[]> = {}; rows.forEach((n, i) => num[n.id] = i + 1);
@@ -67,11 +72,15 @@ export function jiraCsv(S: Plan, C: Computed) {
   const nl = Math.max(1, ...rows.map(n => lab(n).length)), nb = Math.max(1, ...rows.map(n => (blocks[n.id] || []).length)), pad = (a: Cell[], k: number) => [...a, ...Array<Cell>(k - a.length).fill('')];
   // Custom fields (#360) last, under their names, for Jira's importer to map; import reads them back by name.
   const fs = S.fields ?? [];
-  const out: Cell[][] = [['Issue Id', 'Parent', 'Issue Type', 'Summary', 'Status', 'Assignee', 'Start date', 'Due date', 'Fix Version/s', ...Array<Cell>(nl).fill('Labels'), ...Array<Cell>(nb).fill('Outward issue link (Blocks)'), 'Description', 'Issue key', 'Relyk Chains id', ...fs.map(f => f.name)]];
+  const out: Cell[][] = [['Issue Id', 'Parent', 'Issue Type', 'Summary', 'Status', 'Assignee', 'Start date', 'Due date', 'Fix Version/s', ...Array<Cell>(nl).fill('Labels'), ...Array<Cell>(nb).fill('Outward issue link (Blocks)'), 'Description', 'Issue key', 'Relyk Chains id', ...JIRA_MORE, ...fs.map(f => f.name)]];
+  const L = statuses(S);
   for (const n of rows) {
-    const m = more(n);
+    // A description with no notes of its own would start with the marker's "-", which csvQ guards with a ' that Jira
+    // keeps as text (#661): a line break first leaves the cell as it is, and it is trimmed away on import.
+    const m = more(n), note = linksText(n.notes, S, C).trim();
     out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : n.type === 'feat' ? rn(n.rel) : '',
-      ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [linksText(n.notes, S, C).trim(), m.length ? JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id, ...fs.map(f => cfText(n, f))]);
+      ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [note, m.length ? (note ? '' : '\n') + JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id,
+      n.type === 'task' ? stOf(L, n).name : '', n.sprint || '', n.pi || '', n.type === 'task' ? n.startedOn || '' : '', n.type === 'task' ? n.doneOn || '' : '', ...fs.map(f => cfText(n, f))]);
   }
   return csvText(out, '\r\n');
 }

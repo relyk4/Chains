@@ -892,7 +892,11 @@ item that must finish first. Owners go in *Assignee*. Dates go in *Start date*
 and *Due date* as `yyyy-MM-dd`, so set that date format in the importer.
 Releases go in *Fix Version/s*. In the importer, map *Parent* to Parent and
 the Blocks columns to the *Blocks* link. Leave *Issue key* and *Relyk Chains id*
-unmapped; they let the app match the file if you import it back.
+unmapped; they let the app match the file if you import it back. *Status*
+holds Jira's kind of status (To Do, In Progress, Done, Blocked); *Relyk Chains
+status* beside it holds the status as the plan names it, and *Sprint*, *PI*,
+*Actual start* and *Resolved* (the actual end) follow. Map the ones Jira should
+take; the app reads them all when the file comes back.
 
 Jira can't hold some of the plan. Those parts are written as follows:
 
@@ -904,6 +908,34 @@ Jira can't hold some of the plan. Those parts are written as follows:
   description. Importing the file back turns them into milestones and
   externals again.
 - Feature and objective status: worked out from their tasks.
+
+**The file back into its own plan.** Importing the "For Jira" file into the
+plan it came from (*Import into* > *This plan*) changes nothing: every row says
+*No change*, a status of your own and a label with a space included (the file
+writes the label `two words` as `two-words`, and the plan keeps its spelling).
+
+**Into a new plan, the "For Jira" file is not a copy.** It brings the tree,
+names, owners, statuses, dates, sprint and PI, releases by name, labels and
+finish-to-start links. It does not hold, and the dialog's notes say so: an
+external's state (committed, at risk, blocked), team and ticket; a milestone's
+target; where milestones and externals sit under a feature; each release's
+target, status, date and notes; link types other than finish-to-start, lag,
+link notes and blocked links; the External blocker text; feature colours, pins
+and the priority order; and statuses of your own and custom field values when
+the plan you import into doesn't have them. To copy a whole plan, use *More* >
+*Download* > *Plan file (JSON)*.
+
+**The CSV download** (*More* > *Download* > *CSV*) is a report for a
+spreadsheet, and it can be imported back: the dialog recognises it and reads
+its rows as what they are. Milestones, externals and releases come back as
+themselves, features and tasks under the rows above them, and each link to the
+item it names with its type, lag, blocked state and note. *Ticket key* is a
+column of its own, whatever *Item IDs* shows in the first column. It does not
+hold the whole plan either: statuses of your own and custom fields the plan you
+import into doesn't have, where milestones and externals sit under a feature,
+feature colours, pins, the priority order, earliest steps, the Decision log,
+Risks & issues, the roadmap and the plan's settings are not in it, and the
+dialog's notes say so.
 
 ## Portfolio
 

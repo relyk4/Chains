@@ -1271,7 +1271,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const tys = $$('#imprev tbody tr[data-imk] .imty').map(c => c.textContent);
     ok(tys[0] === 'Objective · Epic' && tys[1] === 'Feature · Feature' && $('#ix-type').textContent === 'Epic' && $('#ix-sprint').textContent === 'Sprint 3' && /Not imported, no matching plan field: Area Path, Priority\.$/.test($('#impnote').textContent), 'an Azure DevOps file shows its own type words, no sprint named after the project, and only the unread columns as not imported: ' + $('#impnote').textContent);
     $('#impclose').click(); await settle();
-    $(`#plans [data-plan="${back}"]`).click(); await settle()}
+    $(`#plans [data-plan="${back}"]`).click(); await settle();
+    // The app's own downloads (#661): the CSV is recognised and comes back as the plan it was, and says what it doesn't
+    // hold; the "For Jira" file never starts a description with an apostrophe.
+    {const p0 = await plan(), n = (p, t) => p.items.filter(i => i.type === t).length, links = p => p.items.reduce((s, i) => s + i.deps.length, 0), cd = await grab('csv'), jd = await grab('jira');
+      ok(parseCSV(cd.text)[0].includes('Ticket key') && !jd.text.includes('\'-- Relyk Chains --'), 'the CSV download has a Ticket key column, and no description in the Jira download starts with an apostrophe');
+      await paste(cd.text);
+      const want = ['obj', 'feat', 'task', 'ms', 'ext'].map(t => n(p0, t));
+      ok(/export from Relyk Chains/.test($('#impmap .hint').textContent) && $('#impsum').textContent === `Found ${want[0]} objective${want[0] === 1 ? '' : 's'}, ${want[1]} feature${want[1] === 1 ? '' : 's'}, ${want[2]} task${want[2] === 1 ? '' : 's'}${want[3] ? `, ${want[3]} milestone${want[3] === 1 ? '' : 's'}` : ''}${want[4] ? `, ${want[4]} external${want[4] === 1 ? '' : 's'}` : ''}, ${links(p0)} link${links(p0) === 1 ? '' : 's'} and ${p0.releases.length} release${p0.releases.length === 1 ? '' : 's'}.` && /own CSV download, a report\. It does not hold the whole plan/.test($('#impnote').textContent), 'the CSV download imports back as the plan it was, and the notes say what it does not hold: ' + $('#impsum').textContent);
+      $('#impclose').click(); await settle()}}
 
   // Undo and the L key reach the page when no field has focus
   {const before = $('#ttl').value; const t = $('#ttl'); t.focus(); setv(t, before + ' x'); t.blur(); await settle();

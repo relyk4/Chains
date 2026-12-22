@@ -42,9 +42,12 @@ const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: u
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
 const jiraOf = (S: Plan) => ex.jiraCsv(S, cm.recalc(S, { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null }).C);
+/** The Jira download as it was before #661 added columns the classic import.js doesn't know (the status's own name,
+ * sprint, PI, the actual dates): the file both imports are compared on. test/roundtrip.test.ts covers the new ones. */
+const jiraBefore = (S: Plan) => { const rows = im.parseCSV(jiraOf(S)), drop = new Set(rows[0]!.flatMap((h, i) => (ex.JIRA_MORE as readonly string[]).includes(h) ? [i] : [])); return ex.csvText(rows.map(r => r.filter((_, i) => !drop.has(i))), '\r\n') };
 const CSVS: [string, string][] = [
   ['jira export', jira],
-  ['sample plan Jira download', jiraOf(smp())],
+  ['sample plan Jira download', jiraBefore(smp())],
   // A day-first column and a start after its end read differently on purpose (#653); "dates read for sure" covers them.
   ['plain sheet', 'Task name,Owner,Start,Finish,Predecessors,Status,Feature,Notes\nDesign,Ann,3/4/2027,3/14/2027,,Done,UI,"multi\nline"\nBuild,Bo,4/15/2027,2027-05-01,1FS;3,in progress,UI,\nTest,,04-May-27,46600,2 SS,blocked,QA,=1+1\nShip,,,,"1, 2, 9",,QA,\'=x\n'],
   ['semicolons and tabs', 'name;deps;type\nA;;epic\nB;A-1;story\n'],

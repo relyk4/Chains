@@ -1,6 +1,6 @@
 // .xlsx import's reader (import.js): the first sheet as rows. It needs the browser's DOMParser, so it lives apart from
 // import.ts, which the server imports through the model (decision 190); only the page's Import dialog reads sheets.
-import type { Rows } from './import';
+import { unguard, type Rows } from './import';
 
 const colIdx = (s: string) => { let n = 0; for (const ch of s.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1 };
 /** The first sheet of an .xlsx as rows: the zip read by hand, deflate by DecompressionStream, XML by DOMParser. */
@@ -28,7 +28,8 @@ export async function readXlsx(buf: ArrayBuffer): Promise<Rows> {
       const col = colIdx((c.getAttribute('r') || 'A').replace(/\d+/g, '')); const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent ?? '';
       row[col] = t === 's' ? (ss[+v] ?? '') : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v;
     }
-    rows.push(Array.from(row, v => v ?? ''));
+    // A download of ours saved again by a spreadsheet keeps the ' that guards a formula-like cell (#661).
+    rows.push(Array.from(row, v => unguard(v ?? '')));
   }
   return rows.filter(r => r.some(v => String(v).trim() !== ''));
 }
