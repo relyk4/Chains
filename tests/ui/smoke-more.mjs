@@ -458,6 +458,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await plan()).data.title === 'Renamed sample' && $('#plans .rli:is(.on,.cur) .rln').textContent === 'Renamed sample' && $('#save').textContent.startsWith('Saved'), 'typing the plan name saves it and renames it in the list');
     $('#undo').click(); await saved();
     ok((await plan()).data.title === 'Sample plan', 'one Undo takes back the whole visit to the field')}
+  // #641: the name is trimmed, and a name longer than the plan list keeps is refused, not cut
+  {const t = $('#ttl'), listed = async () => (await api('plans')).find(p => p.id === w.localStorage.getItem('planner.last')).name;
+    t.focus(); setv(t, '  padded name  '); t.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await saved();
+    ok(t.value === 'padded name' && (await plan()).data.title === 'padded name' && await listed() === 'padded name', 'Enter leaves the plan name trimmed, in the plan and in the list');
+    t.focus(); setv(t, 'W'.repeat(320)); await settle();
+    ok(t.value === 'padded name' && t.getAttribute('aria-invalid') === 'true' && $('#toast').textContent === 'A plan name is at most 200 characters.', 'a 320-character name is refused with the limit said, and the name stays');
+    t.blur(); await settle(); $('#undo').click(); await saved();
+    ok((await plan()).data.title === 'Sample plan' && !t.getAttribute('aria-invalid'), 'Undo puts the name back')}
   const nPlans = $$('#plans [data-plan]').length;
   {const q = $('#plan-q');
     setv(q, 'zzz'); await settle();
