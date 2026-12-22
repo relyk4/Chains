@@ -518,6 +518,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($$('#cmpbar').length === 1 && $('#sc-bar #cmpbar.nest') && !$('#cmpbar').hidden, 'a scenario compared with its live plan shows one comparison, inside the scenario bar');
   $('[data-view=rel]').click(); await settle();
   ok($$('#cmpbar').length === 1 && $('#cmpbar').hidden, 'the scenario\'s comparison hides on Releases, as the plan\'s does');
+  $('#more-btn').click(); await settle();
+  ok($('#more [data-m=dup]') && !$('#more [data-m=arch]'), 'a scenario\'s More menu has no Archive plan; Discard is its way out (#619)');
+  (d.activeElement ?? d).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await until(() => !$('#more [data-m=dup]'), 'the More menu closed');
   $('#sc-back').click(); await until(() => !$('#sc-bar'), 'back on the live plan');
   $('#more-btn').click(); await settle(); $('#more [data-m=dup]').click(); await saved();
   ok($$('#plans [data-plan]').length === nPlans + 1 && /^Copy of /.test($('#plans .rli:is(.on,.cur) .rln').textContent) && /Copied/.test($('#toast').textContent), 'More > Duplicate plan opens the copy');
