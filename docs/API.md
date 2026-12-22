@@ -58,6 +58,7 @@ is no identity, so access control is off and every plan is open.
 | GET | `/api/plans/{id}` | Plan with data and `rev`. An external item with `xref: {plan, item}` follows that item in another plan (#380): its `status`, `due` and `doneOn` are filled in from it, and `xrefs` (present only when some external follows) says per external item id `{state: "ok", plan_name, name}`, or `{state: "unavailable"}`, the same for a plan you can't view, a deleted plan or item, or another external (with status `pending` and no dates). Only tasks and milestones are followed. A save stores no followed values, and a tracker push skips them |
 | PUT | `/api/plans/{id}` | Save `{data, base_rev}`; 409 `{rev, updated, updated_by}` if someone saved first. If only view state changed (tab, collapsed rows, timeline, Board swimlanes and WIP limits), it is kept without a new rev or version and the reply is `{rev, updated, unchanged: true}`, where `rev` is your `base_rev`. 400 for a bad plan shape, such as `decisions` or `raid` that isn't a list of objects with an `id` |
 | PATCH | `/api/plans/{id}` | `{name}`, `{archived: true/false}` or, behind a sign-in, `{team: id or null}` |
+| POST | `/api/plans/{id}/edits` | Change the plan a few edits at a time instead of saving all of it (#717): `{edits, note, base_rev}`, applied together as one save by the page's own model; see [details](#edits-to-a-plan) |
 | DELETE | `/api/plans/{id}` | Delete an archived plan for good |
 | GET | `/api/plans/{id}/access` | Who can open the plan (#375): `{restricted, creator: {id, name} or null, grants, my_access, can_change, can_transfer}`, each grant `{person, name, level}` or `{team, name, level}`, `level` `view`, `edit` or `manage` |
 | PUT | `/api/plans/{id}/access` | Change it: `{restricted: false}` opens it to everyone; `{restricted: true, grants: [{person or team: id, level}]}` (at most 200) restricts it. On a restricted plan only its managers may; on an open one an admin, its creator or the PM of its team. Whoever restricts a plan and wouldn't manage it otherwise is added with `manage`. Logged in the change log as *Access*. 200 with the GET reply; 400 *Plan access needs a sign-in proxy (--trust-user-header)*, *restricted must be true or false*, *grants must be a list*, *Each grant needs a level: view, edit or manage*, *Each grant names one person or one team*, *A grant's person or team must be an id*, *Each person or team can be granted once* or *You can't take away your own manage access*; 403 *Only the plan's managers can change who has access*; 404 *Person not found* or *Team not found* |
@@ -200,6 +201,47 @@ Behind a sign-in: your team's calendar (an admin may name any `team`) from `from
 POST `/api/ooo`
 
 Add time off `{person_id, start, end, note, days, type}` (`person_id` defaults to you; `days` as above for any working days, quarter hours with `from` before `to` for OOO and no times for PTO and Holiday, and `half` `am` or `pm` for a half PTO day when an admin allows half days (#202; 4 h, 0.5 SP); working days it leaves out take `type`, `pto` or `holiday`, default `pto`); yourself, your team's PM or an admin; 400 when it overlaps that person's time off, when a day is bad, when it adds a half day while half days are off, or when Holiday days would use more than the person's Holiday bank has left that year (#208). This and the changes below return `capacity`: each sprint whose available SP it moved `{sprint_id, sprint, planned_sp, auto, from, to}` (`auto`: planned SP follows, so it is now `to`)
+
+### Edits to a plan
+
+POST `/api/plans/{id}/edits`
+
+`{edits: [edit, …], note, base_rev}`: 1 to 200 edits, applied in order to the plan as stored and saved as one change,
+as if made in the page (#717, decision 191): the page's own model stamps a status's dates, places and deletes items,
+checks links for loops and normalises each field, then the plan's automation rules run and a repeating task marked
+done gets its next copy. History and versions show the change per field under you (and your token, #708); `note`
+(text, at most 200 characters) makes it a named version. With `base_rev`, a plan saved since gets 409 `{error:
+"conflict", rev, updated, updated_by}` as a full save does; without it, the edits apply to the latest version. View
+state (`VIEW_KEYS` and each item's `collapsed`) stays as stored. Edit access is needed as for any change (403 *You can
+only view this plan; ask one of its managers for edit access*), and field locks bind as for a save.
+
+All or nothing: the first edit refused stops the request and nothing is saved. 400 `{error: "Edit {n}: {reason}",
+edit: n-1}`, or 403 with the same shape for a locked field (*Edit 2: Status is locked on this plan: only its managers
+can change it*). Reasons include *There's no item "x" in this plan*, *status must be one of: todo, doing, blocked,
+done*, *That link would create a loop*, *Link its tasks, not the feature*, *A task goes under a feature*, *The status of
+a feature comes from its tasks*, *due must be a date, YYYY-MM-DD, or empty* and *An item has no field x that edits can
+set*. 400 *edits must be a list of at least one edit*, *At most 200 edits at once*.
+
+Each edit is an object with `op` and, for what isn't an item, `kind` (`item` when left out, `release`, `decision`,
+`raid`):
+
+| Edit | Does |
+|---|---|
+| `{op: "add", type, parent, after, id, set}` | An item: `type` `obj`, `feat`, `task`, `ms` or `ext`; `parent` an objective for a feature, a feature for a task, an objective, a feature or none for a milestone or external, none for an objective; `after` a sibling's id to go right after it, or `null` for first (last when left out); `id` optional (1 to 64 letters, digits, `_` or `-`, unused), so later edits in the request can name it; `set` its fields |
+| `{op: "set", id, set}` | Item fields: `name`, `status` (a task: `todo`, `doing`, `blocked`, `done` or one of the plan's own statuses; a milestone `todo` or `done`; an external `pending`, `committed`, `atrisk`, `blocked` or `delivered`; the dates it implies are stamped, in the server's time zone), `owner`, `team`, `notes`, `blocker`, `key`, `url`, `ref` (externals), `startBy`, `due`, `startedOn`, `doneOn`, `target` (`YYYY-MM-DD` or `""`), `sp`, `est`, `logged`, `left` (tasks; `null` clears), `repeat` (tasks: `week`, `2weeks`, `month`, `sprint` or `null`), `rel` (a release id, `""`, or `"-"` for a task out of its feature's release), `pi`, `sprint`, `labels` (a list) and `custom` (`{field id: value}`, `null` clears one) |
+| `{op: "move", id, parent, after}` | Under another parent (or the same), placed as for `add` |
+| `{op: "delete", id}` | The item and everything under it, as in the page; milestones and externals shown under it go back to their section |
+| `{op: "link", id, on, type, lag, blocked, note}` | `id` waits on `on` (a task, milestone or external): `type` `FS` (default), `SS`, `FF` or `SF`, `lag` -9 to 9 steps, `blocked` true or false; adds the link or changes the one there |
+| `{op: "unlink", id, on}` | Removes that link |
+| `{op: "add" / "set" / "delete", kind: "release", id, set}` | A release: `name`, `target`, `due`, `status` (`planned`, `active`, `released`), `notes`; deleting one takes its tasks out of it |
+| `{op: "add" / "set" / "delete", kind: "decision", id, set}` | A Decision log entry: `title`, `date`, `by`, `decision`, `why`, `options`, `status` (`proposed`, `decided`, `superseded`), `items`, `supersededBy`, `archived` |
+| `{op: "add" / "set" / "delete", kind: "raid", id, set}` | A Risks & issues entry: `type` (`risk`, `assumption`, `issue`, `dependency`), `title`, `owner`, `due`, `impact` and `likelihood` (`low`, `medium`, `high` or `""`), `status` (`open`, `closed`), `roam`, `notes`, `items`, `archived` |
+
+200 `{rev, updated, changes, added, items, caused}`: `added` the ids made, in order; `items` the items added, changed
+or deleted (rules and repeats included); `caused` what the change set off, worked out by the page's own compute
+before and after, each `{id, label, name, text}` such as *1.2.1 is now held up by blocked work*, *1.1.2 now lands in
+step 5 (was 4)*, *1.3.1 is now overdue by 2 days* or *The release is now at risk: 2 of its tasks or externals end after
+its due date* (at most 50).
 
 ### The MCP endpoint and its tools
 

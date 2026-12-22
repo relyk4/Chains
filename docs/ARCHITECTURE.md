@@ -189,6 +189,12 @@ those semantics.
     updates that version instead of adding one.
   - `POST …/versions` (Save version) takes `{note, base_rev}` and answers 409
     when `base_rev` is stale.
+  - `POST …/edits` (#717, `server/planedits.ts`) applies a list of small edits
+    to the stored plan with the page's model (`stampStatus`, `placeItem`,
+    `delPlan`, the link loop check, then rules and repeats) and saves the
+    result through `savePlan()` like a PUT, keeping view state as stored;
+    `server/planeffects.ts` compares `compute()` before and after to say what
+    the change caused.
 - **Backups**: `backupNow()` copies the database with `VACUUM INTO` to
   `<data>/backups/planner-YYYY-MM-DD.db` at startup and then hourly if today's
   copy is missing, keeping the newest `--backups` (default 14; 0 = off).

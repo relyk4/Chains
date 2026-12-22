@@ -68,6 +68,9 @@ const ids = (C: Computed, n: Item) => C.links(n).map(l => l.id);
 export const upOf = (C: Computed, start: Iterable<string>) => { const s = new Set<string>(), stk = [...start]; while (stk.length) { const id = stk.pop()!; if (!C.map[id]) continue; for (const d of ids(C, C.map[id])) if (!s.has(d)) { s.add(d); stk.push(d) } } return s };
 export const downOf = (C: Computed, start: Iterable<string>) => { const s = new Set<string>(), stk = [...start]; while (stk.length) { const id = stk.pop()!; for (const d of C.succ[id] || []) if (!s.has(d)) { s.add(d); stk.push(d) } } return s };
 export const tasksUnder = (C: Computed, it: Item): Item[] => it.type === 'task' ? [it] : it.type === 'ms' || it.type === 'ext' ? [] : (C.kids[it.id] || []).flatMap(k => tasksUnder(C, k));
+/** Where `it`'s links start: itself, or a feature's tasks. A link from it to any of them, or to anything downstream of
+ * them (downOf), would make a loop: the editor's pick list, the Grid's Links column and plan edits (#717) check this. */
+export const linkBase = (C: Computed, it: Item): string[] => it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id];
 /** An objective's features. */
 export const featsOf = (C: Computed, o: Item) => (C.kids[o.id] || []).filter(f => f.type === 'feat');
 /** Outline depth of a row: objectives and the top sections 0, features 1, tasks 2; placed milestones/externals follow their parent. */

@@ -30,6 +30,7 @@ import { routePortfolio } from "./portfolio";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { liveOnly, routeScenarios } from "./scenarios";
+import { planEdits } from "./planedits";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { personById, planTeamArg, routePeople } from "./people";
@@ -254,6 +255,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       const no = need("edit");
       if (no) return no;
     }
+    // One small edit at a time (#717), the page's model applying them.
+    if (restIs("edits") && method === "POST") return planEdits(con, r, b, me, user);
     const sc = routeScenarios(method, rest, r, b, con, me, user);
     if (sc) return sc;
     const rep = routeReports(method, rest, pid, b, con, me, user);

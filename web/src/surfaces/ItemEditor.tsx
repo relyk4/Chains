@@ -4,7 +4,7 @@ import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'r
 import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, XS } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -163,7 +163,7 @@ function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () =>
   </div>;
 }
 function PickList({ C, it, q }: { C: Computed; it: Item; q: string }) {
-  const base = it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id], bs = new Set(base), down = downOf(C, base), ql = q.trim().toLowerCase();
+  const base = linkBase(C, it), bs = new Set(base), down = downOf(C, base), ql = q.trim().toLowerCase();
   const list = [...C.mss, ...C.exts, ...C.order].filter(t => t.id !== it.id && !bs.has(t.id) && (!ql || (C.lbl[t.id] + ' ' + C.code[t.id] + ' ' + t.name).toLowerCase().includes(ql)));
   if (!list.length) return <p className="empty">Nothing matches.</p>;
   return <>{list.map(t => {
