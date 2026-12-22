@@ -1,7 +1,7 @@
 // CapacityFlagsTest: capacity and its flags (#106, #493) with demo sign-in's sample people. Available SP is 1 per
 // working day less days off in the sprint (weekends and holidays never count), never below 0. Planned SP follows it
 // (auto) until the PM types one, which pins it; only a pinned plan above available is flagged, until the PM accepts
-// (back to auto), edits or keeps it, and a later OOO change re-raises a kept flag.
+// (back to auto), edits or keeps it, and a later change to their days off or available SP re-raises a kept flag.
 import { describe, expect, test } from "bun:test";
 import { ADA, demoServer, inOrder, MO, PAT, SAM, type Json } from "./helpers";
 
@@ -144,6 +144,21 @@ describe("CapacityFlagsTest", () => {
       expect(await row(PAT, apr)).toEqual([0, 0, false, 10, ""]);
       expect(await row(SAM, apr)).toEqual([0, 3, false, 10, ""]);
       expect(await row(MO, apr)).toEqual([4, 6, true, 6, ""]);
+    },
+
+    async test_9d_a_company_day_off_re_raises_a_kept_flag() {
+      // Mon Dec 15 to Fri Dec 26, 2036: 10 weekdays less Christmas (Thu) is 9; Ada's 10 is kept anyway (#587)
+      const dec = (await as(PAT, "POST", "/api/sprints", { name: "Sprint 42", start: "2036-12-15", end: "2036-12-26" })).id;
+      await plan(ADA, { planned_sp: 10 }, dec);
+      await as(PAT, "POST", `/api/capacity/${dec}/${id[ADA]}/ack`, {});
+      expect(await row(ADA, dec)).toEqual([0, 10, false, 9, "ack"]);
+      // a company day off on Dec 24 leaves her 8, with no change to her own days off: the flag is back
+      const h = await as(ADA, "POST", "/api/holidays", { kind: "add", date: "2036-12-24", name: "Company day" });
+      expect(await row(ADA, dec)).toEqual([0, 10, false, 8, "open"]);
+      expect((await table(dec)).totals.flagged).toBe(1);
+      // taking the day off back gives her the 9 that was kept, so it is quiet again
+      await as(ADA, "DELETE", `/api/holidays/${h.id}`, { rev: h.rev });
+      expect(await row(ADA, dec)).toEqual([0, 10, false, 9, "ack"]);
     },
   }, test);
 });

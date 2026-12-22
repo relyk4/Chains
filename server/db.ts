@@ -286,6 +286,9 @@ export function initDb(): boolean {
     addColumn(c, "capacity", "counted", "INTEGER");
     // The access token a shared record's change came in with (#708); null: made in the page, or before tokens.
     addColumn(c, "team_changes", "via_token", "TEXT");
+    // A kept flag's available SP when it was kept (#587), so a team holiday that lowers it re-raises the flag; null:
+    // kept before this, which holds on the OOO day count alone.
+    addColumn(c, "capacity_ack", "ack_available_sp", "REAL");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

@@ -544,8 +544,10 @@ those semantics.
   hasn't ended is auto (`planned_auto`, planned = available); a stored value
   is pinned, and PATCH with `planned_sp: null` resets it. Only a pinned row
   is flagged: `open` when planned is above available, `ack` while
-  `capacity_ack(sprint_id, person_id, ack_ooo_days)` matches today's OOO
-  days; never on an ended sprint, which is never auto either. `base_sp` is
+  `capacity_ack(sprint_id, person_id, ack_ooo_days, ack_available_sp)`
+  matches today's OOO days and available SP (#587; a null
+  `ack_available_sp`, kept before it was stored, checks the days alone);
+  never on an ended sprint, which is never auto either. `base_sp` is
   no longer read. `sprintTable()` puts it on every row and totals;
   `/api/sprints` adds each sprint's totals (the PM's Calendar-button badge
   sums `flagged`; Velocity, Workload and the Backlog's `planCal` read the
