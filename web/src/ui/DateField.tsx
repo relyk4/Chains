@@ -2,9 +2,11 @@
 // formats Import reads, a calendar popover on Radix Popover following the WAI-ARIA date picker dialog pattern, and a
 // clear button. Weeks start on Monday, as the Gantt's week columns do. Values are YYYY-MM-DD or '' (no date).
 import * as PO from '@radix-ui/react-popover';
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEventHandler, type KeyboardEvent, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEventHandler, type KeyboardEvent, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { dn, dObj, DOW, MONTHS } from '../model/core';
-import { isoDay, MON, today, weekday as wd, ymdNum } from '../../../shared/dates';
+import { dateWhy, readDate } from '../model/dateText';
+import { isoDay, today, weekday as wd, ymdNum } from '../../../shared/dates';
+import { FieldErr } from './fields';
 import { Ico } from './Icon';
 import { inFlow, POP_PAD, usePopClass } from './menus';
 import { Tip } from './Tip';
@@ -17,66 +19,60 @@ function addMonths(n: number, k: number) {
   return ymdNum(y, m, Math.min(d.getUTCDate(), last));
 }
 const longDate = (n: number) => { const d = dObj(n); return `${DOW[wd(n)]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` };
-const MON3 = MON.map(m => m.toLowerCase());
-/** Year, month (1-12) and day as a date, or '' when that day doesn't exist (Feb 31, month 13) or is out of range. */
-function ymd(y: number, m: number, d: number) {
-  const n = ymdNum(y, m, d), t = dObj(n);
-  return y >= 1900 && y <= 2200 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? isoDay(n) : '';
-}
-/**
- * Typed text as a date: ISO (2026-12-24), M/D/YYYY (D/M/YYYY when the first part can't be a month), or a month name
- * with the day (24 Dec 2026, Dec 24 2026). A day that doesn't exist is refused, never rolled over. Without a year
- * (Dec 24, 12/24) it's the next time that day comes, today included. While typing only text with a four-digit year
- * counts, so "1/2/20" or "Dec 2" isn't saved halfway through.
- */
-export function readDate(s: string, typing: boolean, min?: string, max?: string): string | null {
-  const t = s.trim().toLowerCase(); if (!t) return '';
-  let y: number | null = null, mo: number, d: number, r: RegExpMatchArray | null;
-  if ((r = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +r[1]!; mo = +r[2]!; d = +r[3]! }
-  else if ((r = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?$/))) { const a = +r[1]!, b = +r[2]!; [mo, d] = a > 12 ? [b, a] : [a, b]; if (r[3]) y = r[3].length === 2 ? 2000 + +r[3] : +r[3] }
-  else if ((r = t.match(/^(\d{1,2})[\s-]+([a-z]{3})[a-z]*\.?(?:[\s,-]+(\d{4}))?$/))) { d = +r[1]!; mo = MON3.indexOf(r[2]!) + 1; if (r[3]) y = +r[3] }
-  else if ((r = t.match(/^([a-z]{3})[a-z]*\.?[\s-]+(\d{1,2})(?:[\s,-]+(\d{4}))?$/))) { mo = MON3.indexOf(r[1]!) + 1; d = +r[2]!; if (r[3]) y = +r[3] }
-  else return null;
-  if (typing && (y === null || !/\d{4}/.test(t))) return null;
-  let v: string;
-  if (y !== null) v = ymd(y, mo, d);
-  else { const now = today(), ty = +now.slice(0, 4); v = ymd(ty, mo, d); if (v && v < now) v = ymd(ty + 1, mo, d); if (!v) v = ymd(ty + 1, mo, d) }
-  return v && (!min || v >= min) && (!max || v <= max) ? v : null;
-}
-
 /**
  * onChange runs while typing whenever the text is a whole date (for soft() edits) and on a pick or clear; onCommit when
- * the field commits (blur or Enter, the native change event), a day is picked or the date cleared. A text that isn't a
- * date when the field commits goes back to the last value. onFocus also runs as the calendar opens, so a picked date
- * has its undo snapshot. `label` names the input alone (give it an id); without one, use aria-label. onRefuse runs when
- * the committed text is a date outside min and max, so the caller can say why it went back.
+ * the field commits (blur or Enter, the native change event), a day is picked or the date cleared. A date that can't
+ * be (Feb 31, month 13) or is outside min and max is refused when the field commits (#578): the typed text stays,
+ * marked, with a message saying what the field takes (`outside` for a date outside min..max, else the range), and the
+ * date from before the typing is put back if typing had changed it. With onRefuse the caller says why instead (the
+ * Grid's toast) and no message shows. A text that isn't a date goes back to the last value. onFocus also runs as the
+ * calendar opens, so a picked date has its undo snapshot. `label` names the input alone (give it an id); without one,
+ * use aria-label.
  */
-export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, clearable = true, label, ref, id, disabled, ...rest }: {
-  label?: ReactNode; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void; onFocus?: () => void; onRefuse?: () => void; min?: string; max?: string;
-  clearable?: boolean; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
-  'aria-describedby'?: string; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; onBlur?: FocusEventHandler<HTMLInputElement>;
+export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, outside, clearable = true, label, ref, id, disabled, ...rest }: {
+  label?: ReactNode; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void; onFocus?: () => void; onRefuse?: (why: string) => void; min?: string; max?: string;
+  outside?: string; clearable?: boolean; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
+  'aria-describedby'?: string; 'aria-invalid'?: boolean; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; onBlur?: FocusEventHandler<HTMLInputElement>;
 } & Data) {
-  const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max });
-  const [open, setOpen] = useState(false), cls = usePopClass('menu dcal');
-  useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max } });
+  const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max, outside });
+  // from: the value before this edit's typing; keep: a value put back after a refusal, which leaves the typed text up;
+  // refused: the text refused, so the mark goes once it's changed.
+  const from = useRef<string | null>(null), keep = useRef<string | null>(null), refused = useRef('');
+  const [open, setOpen] = useState(false), [bad, setBad] = useState(''), cls = usePopClass('menu dcal'), uid = useId(), errId = (id ?? uid) + '-err';
+  useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max, outside } });
   // Show the value when it changed elsewhere (Undo, Use today), but not over a typed text that already means it.
-  useEffect(() => { const el = inp.current!; if (readDate(el.value, false) !== value) el.value = value }, [value]);
+  useEffect(() => {
+    const el = inp.current!;
+    if (keep.current === value) { keep.current = null; return }
+    if (readDate(el.value, false) !== value) { el.value = value; from.current = null }
+  }, [value]);
   useEffect(() => {
     const el = inp.current!;
     el.onchange = () => {
-      const c = cb.current, v = readDate(el.value, false, c.min, c.max);
-      if (v === null) { if (readDate(el.value, false)) c.onRefuse?.(); el.value = c.value; return }
-      el.value = v; if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
+      const c = cb.current, v = readDate(el.value, false, c.min, c.max), f = from.current ?? c.value;
+      from.current = null;
+      if (v === null) {
+        const why = dateWhy(el.value, c.min, c.max, c.outside);
+        if (!why) { el.value = c.value; return }
+        if (f !== c.value) { keep.current = f; c.onChange?.(f) }
+        refused.current = el.value; setBad(why); c.onRefuse?.(why); return;
+      }
+      setBad(''); el.value = v; if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
     };
     return () => { el.onchange = null };
   }, []);
-  const put = (v: string) => { const el = inp.current!; el.value = v; if (v !== value) onChange?.(v); onCommit?.(v) };
+  const put = (v: string) => { const el = inp.current!; from.current = null; setBad(''); el.value = v; if (v !== value) onChange?.(v); onCommit?.(v) };
   const setRef = (el: HTMLInputElement | null) => { inp.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el };
+  const say = bad && !onRefuse, desc = [rest['aria-describedby'], say ? errId : ''].filter(Boolean).join(' ') || undefined;
   const field = <PO.Root open={open} onOpenChange={o => { if (o) onFocus?.(); setOpen(o) }}>
     <PO.Anchor asChild><span className="datef">
       <input {...rest} ref={setRef} id={id} type="text" defaultValue={value} disabled={disabled} autoComplete="off" spellCheck={false}
-        placeholder={rest.placeholder ?? 'YYYY-MM-DD'} onFocus={onFocus}
-        onChange={e => { const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value) onChange?.(v) }} />
+        placeholder={rest.placeholder ?? 'YYYY-MM-DD'} onFocus={onFocus} aria-invalid={bad ? true : rest['aria-invalid']} aria-describedby={desc}
+        onChange={e => {
+          if (bad && e.currentTarget.value !== refused.current) setBad('');
+          from.current ??= value;
+          const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value) onChange?.(v);
+        }} />
       {clearable && value && !disabled ? <Tip tip="Clear date"><button type="button" className="datef-b" aria-label="Clear date" onClick={() => { onFocus?.(); put(''); inp.current!.focus() }}><Ico n="x" /></button></Tip> : null}
       <Tip tip="Pick from a calendar"><PO.Trigger asChild><button type="button" className="datef-b" aria-label={'Choose date' + (value ? ', ' + longDate(dn(value)!) : '')} disabled={disabled}><Ico n="calendar" /></button></PO.Trigger></Tip>
     </span></PO.Anchor>
@@ -87,8 +83,9 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
       </PO.Content>
     </PO.Portal>
   </PO.Root>;
+  const msg = say ? <FieldErr id={errId} msg={bad} /> : null;
   // A label of its own, pointed at the input: a wrapping one would also take in the buttons' names.
-  return label ? <div className="field"><label htmlFor={id}>{label}</label>{field}</div> : field;
+  return label ? <div className="field"><label htmlFor={id}>{label}</label>{field}{msg}</div> : <>{field}{msg}</>;
 }
 
 /** The month grid: one focusable day (roving tabindex), moved by arrows, PageUp/PageDown (Shift for a year), Home/End. */

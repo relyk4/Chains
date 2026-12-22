@@ -51,6 +51,14 @@ export function Checkbox({ checked, defaultChecked, onChange, className, ...rest
   return <RC.Root {...rest} className={'ck' + (className ? ' ' + className : '')} checked={checked} defaultChecked={defaultChecked} onCheckedChange={c => onChange?.(c === true)} />;
 }
 
+/**
+ * A field's refusal, under the field (docs/DESIGN.md, Field): what was refused and what the field takes, in .fmsg.ferr.
+ * The control carries aria-invalid and points aria-describedby at `id`; what was stored before stays.
+ */
+export function FieldErr({ id, msg }: { id: string; msg: string }) {
+  return msg ? <span className="fmsg ferr" id={id} role="alert">{msg}</span> : null;
+}
+
 /** A NumberField value kept within min and max. */
 function clampNum(n: number, min?: number, max?: number) { return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n)) }
 

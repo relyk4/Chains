@@ -96,8 +96,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const di = dd.querySelector('input'); setVal(di, '12/5/26'); di.dispatchEvent(new w.Event('input', {bubbles: true})); di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
       ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'a Grid date cell takes 12/5/26 on Enter');
       cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
-      const d2 = cell('1.1.3', 'due').querySelector('input'); setVal(d2, '2026-02-30'); d2.dispatchEvent(new w.Event('input', {bubbles: true})); d2.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'a Grid date cell refuses a day that does not exist')}
+      // Typed a key at a time, 2027-02-3 is Feb 3 on the way to 2027-02-31 (#578).
+      const d2 = cell('1.1.3', 'due').querySelector('input');
+      for (const s of ['2027-02-3', '2027-02-31']) {setVal(d2, s); d2.dispatchEvent(new w.Event('input', {bubbles: true})); await settle()}
+      d2.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+      const d3 = cell('1.1.3', 'due').querySelector('input');
+      ok(d3?.value === '2027-02-31' && d3.getAttribute('aria-invalid') === 'true' && $('#toast').textContent.includes('There\'s no February 31, 2027: February 2027 has 28 days.'), 'a Grid date cell refuses 2027-02-31 on Enter: the text stays, marked, and a toast says February 2027 has 28 days (#578)');
+      d3.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
     ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
@@ -133,7 +139,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     let f = await feat();
     ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s target start and end typed in the Grid save on the feature');
     await typeIn(cell('1.2', 'due'), '2027-02-01'); await saved();
-    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start'), 'a target end before its target start is refused, with a message');
+    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start') && cell('1.2', 'due').querySelector('input[aria-invalid=true]'), 'a target end before its target start is refused, with a message, the editor left open on it');
+    cell('1.2', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     cell('1.2', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
     ok($('#dr #f-startBy')?.value === '2027-03-01' && $('#dr #f-due')?.value === '2027-03-31' && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its target start and end beside the span its tasks run');
     ok($('#dr output#f-startedOn')?.textContent && $('#dr output#f-doneOn')?.textContent === 'In progress' && !$('#dr input#f-startedOn'), 'its Actual start and end are worked out from its tasks, shown, not edited (#562)');
@@ -718,8 +725,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         ok(due().value === ym + '-24', `a date typed as ${m}/24/${y} is taken and shown as ${ym}-24`);
         commit(due(), 'next tuesday-ish'); await settle();
         ok(due().value === ym + '-24', 'a typed text that is not a date goes back to the last date');
-        commit(due(), `${y}-02-31`); await settle(); commit(due(), `${y}-13-45`); await settle();
-        ok(due().value === ym + '-24', 'a day that does not exist (Feb 31, month 13) is refused, not rolled over');
+        // Typed a key at a time, 2027-02-3 reads as Feb 3 on the way to 2027-02-31 (#578).
+        typeTo(due(), '2027-02-3'); await settle(); typeTo(due(), '2027-02-31'); await settle(); commit(due(), due().value); await saved();
+        const mine = (await mplan()).data.items.filter(i => i.name === $('#f-name').value);
+        ok(due().value === '2027-02-31' && due().getAttribute('aria-invalid') === 'true' && due().getAttribute('aria-describedby') === 'f-due-err'
+          && $('#f-due-err')?.textContent === 'There\'s no February 31, 2027: February 2027 has 28 days.' && mine.some(i => i.due === ym + '-24') && !mine.some(i => i.due === '2027-02-03'),
+        'a day that does not exist (2027-02-31) is refused: the typed text stays, marked, a message under it says February 2027 has 28 days, and the date stays as it was (#578)');
+        commit(due(), `${y}-13-45`); await settle();
+        ok(due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'There\'s no month 13: months run from 1 to 12.', 'month 13 is refused the same way');
         commit(due(), 'jan 1'); await settle();
         ok(due().value === (m === 1 && now.getDate() === 1 ? `${y}-01-01` : `${y + 1}-01-01`), 'a date typed without a year is the next time that day comes');
         commit(due(), `${m}/24/${y}`); await settle();
