@@ -168,8 +168,10 @@ Lint enforces most; the rest are for review.
   `as unknown as`; `!` only after a guard or for an index in range by
   construction. No `| string` on a literal union; narrow in `norm()`.
 - **Boundaries (lint-enforced):** `src/model` imports nothing from react,
-  Radix, `state`, `surfaces` or `ui`; `server/` only `node:*`, `bun:*` and
-  relative paths (incl. `../shared/`); `shared/` only its own files.
+  Radix, `state`, `surfaces` or `ui`, and uses no browser globals (the server
+  runs it too); `server/` only `node:*`, `bun:*` and relative paths (incl.
+  `../shared/`, and from `web/` only `../web/src/model/`, decision 190);
+  `shared/` only its own files.
 - **Outbound reads** are capped in bytes and bounded by the deadline, error
   replies included.
 - TypeScript 5.9, pinned in both `package.json` files; lockfiles stay frozen

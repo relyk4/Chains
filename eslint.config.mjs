@@ -5,6 +5,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import react from '@eslint-react/eslint-plugin';
 import globals from 'globals';
 
+// Relative paths include ../shared/, the modules the page uses too.
+const SERVER_ONLY = { regex: '^(?!node:|bun(:|$)|\\.)', message: 'Server: Bun built-ins, node:* and shared/ only (AGENTS.md hard rule 1).' };
+
 const unsafeOff = {
   '@typescript-eslint/no-unsafe-assignment': 'off',
   '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -42,9 +45,15 @@ export default tseslint.config(
     files: ['server/**/*.ts', 'scripts/**/*.ts', 'tests/api/**/*.ts'],
     languageOptions: { globals: { ...globals.node, Bun: 'readonly' } },
     rules: {
+      'no-restricted-imports': ['error', { patterns: [SERVER_ONLY] }],
+    },
+  },
+  {
+    files: ['server/**/*.ts'],
+    rules: {
       'no-restricted-imports': ['error', {
-        // Relative paths include ../shared/, the modules the page uses too.
-        patterns: [{ regex: '^(?!node:|bun(:|$)|\\.)', message: 'Server: Bun built-ins, node:* and shared/ only (AGENTS.md hard rule 1).' }],
+        // The plan model (#716, decision 190) is the one part of the page the server reads.
+        patterns: [SERVER_ONLY, { regex: '^(\\.\\./)+web/(?!src/model/(?!.*\\.\\.))', message: 'Server: from web/, only the plan model in web/src/model.' }],
       }],
     },
   },
@@ -84,6 +93,9 @@ export default tseslint.config(
       'no-restricted-imports': ['error', {
         patterns: [{ regex: '^(react|react-dom|@radix-ui/.*|\\.\\./(state|surfaces|ui)/.*)$', message: 'src/model is pure TypeScript: no React, no store, no DOM.' }],
       }],
+      // The server runs the model too (#716): nothing of the browser's.
+      'no-restricted-globals': ['error', ...['window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location', 'fetch', 'XMLHttpRequest', 'requestAnimationFrame']
+        .map(name => ({ name, message: 'src/model runs on the server too (decision 190): no browser globals.' }))],
       // The model coerces untyped plan, CSV and sheet values with String(v) on purpose, as the classic model did.
       '@typescript-eslint/no-base-to-string': 'off',
     },

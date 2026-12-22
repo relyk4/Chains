@@ -20,7 +20,8 @@ shared/                Pure modules imported by server/ and web/ (each with a *.
   ownerout.ts          Tasks whose owner is out (#200)
   whosout.ts           Who's out in the next ten working days (#206)
 web/                   The page: React 19 + TypeScript, Radix primitives (web/ARCHITECTURE.md)
-  src/model/           Pure TypeScript: the plan model, compute, link routing, import, export, live sync
+  src/model/           Pure TypeScript: the plan model, compute, link routing, import, export, live sync; the server
+                       reads plans with it too (server/planmodel.ts, decision 190)
   src/state/           The store, hooks, actions, sizes, sideways scrolling, the HTTP API, preferences
   src/surfaces/        One component per surface (map, Grid, Gantt, editor, History…)
   src/ui/              Shared pieces: dialog shell, menus, icon, small controls
