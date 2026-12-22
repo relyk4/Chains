@@ -4,8 +4,9 @@
 // call useSortableItem(id) and spread `handle` on their grip; drops are reported once, on release, so the caller
 // makes one mutate() and Undo sees one step.
 import {
-  closestCenter, closestCorners, DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDroppable,
-  useSensor, useSensors, type Announcements, type DragEndEvent, type DragOverEvent, type Modifier, type UniqueIdentifier,
+  closestCenter, closestCorners, DndContext, DragOverlay, KeyboardSensor, pointerWithin, PointerSensor, TouchSensor,
+  useDroppable, useSensor, useSensors, type Announcements, type CollisionDetection, type DragEndEvent,
+  type DragOverEvent, type Modifier, type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
   arrayMove, horizontalListSortingStrategy, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable,
@@ -120,6 +121,20 @@ const GroupsCtx = createContext<Groups>({});
 const find = (g: Groups, id: Id) => g[id] ? id : id.startsWith(GROUP) ? id.slice(GROUP.length) : Object.keys(g).find(k => g[k]!.includes(id));
 
 /**
+ * What a drag between groups is over: the group under the pointer, and within it the item nearest the dragged one; the
+ * group's own zone while it shows no item (empty or collapsed). Nearest corners across all groups (#579) let a tall
+ * empty column or a narrow collapsed strip lose to the top cards of the column next to it. Without a pointer (a
+ * keyboard drag) or outside every group, the nearest corners as before.
+ */
+export const groupCollision: CollisionDetection = args => {
+  const zone = pointerWithin(args).find(c => sid(c.id).startsWith(GROUP));
+  if (!zone) return closestCorners(args);
+  const g = sid(zone.id).slice(GROUP.length);
+  const items = args.droppableContainers.filter(d => d.id !== zone.id && posOf(d.data)?.container === g);
+  return items.length ? closestCorners({ ...args, droppableContainers: items }) : [zone];
+};
+
+/**
  * Items in several containers (kanban columns). Render each container with <SortableGroup>; while dragging, the item
  * shows in the container it is over. `onMove(id, toContainer, toIndex)` fires once on drop, only when something moved;
  * toIndex is its index in that container after the move.
@@ -153,7 +168,7 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, child
     const to = list.indexOf(id);
     if (c !== find(groups, id) || to !== groups[c]!.indexOf(id)) onMove(id, c, to);
   };
-  return <DndContext sensors={sensors} collisionDetection={closestCorners}
+  return <DndContext sensors={sensors} collisionDetection={groupCollision}
     accessibility={{ announcements: announcements(name, groupName), screenReaderInstructions: INSTRUCTIONS }}
     onDragStart={({ active: a }) => { setMs(durMs()); setActive(sid(a.id)) }} onDragOver={over} onDragEnd={end}
     onDragCancel={() => { setActive(null); setLive(null) }}>
