@@ -350,7 +350,10 @@ can type in.
 - The plan keeps the name, not a link to the Calendar, so it reads the same
   in a download or on another server. Renaming a sprint on the Calendar
   doesn't rename it on items; the picker shows such a value as *not on the
-  Calendar* until you pick again.
+  Calendar* until you pick again. So on the Calendar two PIs, or two sprints, of
+  a team can't share a name (Add sprint, Edit sprints and Repeat sprints say so),
+  a sprint needs at least one working day, and ticking a sprint another PI has
+  says which PI it leaves before Save moves it.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.

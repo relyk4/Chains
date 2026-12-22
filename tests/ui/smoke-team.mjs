@@ -565,6 +565,15 @@ try {
     await edit(String(was)); $('#plan-zoom [data-zoom=month]').click(); await settle();
     await B.more('plan-edit');
     ok(B.$('#pi-dlg') && B.$('#pi-name').value === (await api(PAT, 'GET', 'pis')).pis[0].name, 'the PM\'s Edit sprints lists the PIs');
+    // #588: a second PI can't take a name the team already uses, and taking a sprint from another PI is said first
+    {const pis0 = (await api(PAT, 'GET', 'pis')).pis, p1 = pis0[0].name;
+      await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), ' ' + p1.toLowerCase() + ' '); B.$('#pi-save').click(); await settle();
+      ok(B.$('#pi-name').getAttribute('aria-invalid') === 'true' && B.$('#pi-name-err')?.textContent === `${p1.toLowerCase()} is already a PI's name. Give this one its own: plan items keep their PI by name.` && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
+        'a new PI named like one the team has is refused under its name, and none is added');
+      B.typeTo(B.$('#pi-name'), 'PI X'); const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
+      theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
+      ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
+        'ticking a sprint another PI has asks first: Save says which PI it leaves and becomes Move and save')}
     B.$('#pi-cancel').click(); await settle();
     // Objectives (#331, #357, #370): the Team tab shows a one-line summary that opens the Objectives page at that PI; the
     // PM adds one from its empty state and types its actual BV in the row; Mo opens the page from the sidebar, and Mo and
@@ -895,6 +904,14 @@ try {
   const last = (await api(PAT, 'GET', 'sprints')).sprints.at(-1);
   D.commit(D.$('#sp-start'), last.end); await settle(); D.$('#sp-save').click(); await settle();
   ok(/^That overlaps Sprint/.test(D.$('#sp-err')?.textContent ?? ''), 'an overlapping sprint is refused: ' + D.$('#sp-err')?.textContent);
+  // #588: a name the team's sprints already have, and a sprint with no working day, are refused under the field
+  {const sat = new Date(last.end + 'T00:00:00Z'); do sat.setUTCDate(sat.getUTCDate() + 1); while (sat.getUTCDay() !== 6);
+    const iso = d => d.toISOString().slice(0, 10), sun = new Date(sat), n0 = (await api(PAT, 'GET', 'sprints')).sprints.length; sun.setUTCDate(sat.getUTCDate() + 1);
+    D.commit(D.$('#sp-start'), iso(sat)); D.commit(D.$('#sp-end'), iso(sun)); D.typeTo(D.$('#sp-name'), last.name); await settle(); D.$('#sp-save').click(); await settle();
+    ok(D.$('#sp-name').getAttribute('aria-invalid') === 'true' && D.$('#sp-name-err')?.textContent === `${last.name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`, 'a sprint named like another is refused under its name');
+    D.typeTo(D.$('#sp-name'), 'Weekend sprint'); await settle(); D.$('#sp-save').click(); await settle();
+    ok(/^0 working days/.test(D.$('#sp-days').textContent) && D.$('#sp-days-err')?.textContent === 'A sprint needs at least one working day; these dates have none.' && D.$('#sp-end').getAttribute('aria-invalid') === 'true'
+      && (await api(PAT, 'GET', 'sprints')).sprints.length === n0, 'a sprint of a Saturday and Sunday, 0 working days, is refused and none is added')}
   D.$('#sp-cancel').click(); await settle();
   D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await settle();
   ok(!D.$('#sp-dlg') && D.$('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `) && D.$$('#cap-table .cap-auto').length === 4 && D.$('#cap-table input[data-k=planned_sp]').value && !D.$('#cap-table [data-flag]'), 'saving adds the sprint, its planned SP filled in from working days as Auto, with no flags (#493)');
@@ -927,6 +944,8 @@ try {
   D.commit(D.$('#cad-n'), '-1'); await settle(); D.$('#cad-save').click(); await settle();
   ok(D.$('#cad-dlg') && D.$('#cad-n').value === '-1' && D.$('#cad-n').getAttribute('aria-invalid') === 'true' && D.$('#cad-n-err')?.textContent === 'The first number is a whole number from 0 to 99999.',
     'Repeat sprints refuses a first number of -1 under the field and doesn\'t save, rather than making it 0 (#584)');
+  D.commit(D.$('#cad-n'), '1'); await settle(); D.$('#cad-save').click(); await settle();
+  ok(D.$('#cad-dlg') && /^Sprint 1, Sprint 2, .* already a sprint's name: start the numbers after them\.$/.test(D.$('#cad-n-err')?.textContent ?? ''), 'Repeat sprints numbered from 1 again is refused: those names are taken (#588): ' + D.$('#cad-n-err')?.textContent);
   D.commit(D.$('#cad-n'), String(nSprints + 1)); await settle();
   D.$('#cad-save').click(); await settle();
   const rep = await api(PAT, 'GET', 'sprints');

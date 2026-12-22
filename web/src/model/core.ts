@@ -48,6 +48,9 @@ export const days = (n: number) => pl(n, 'day');
 /** Typed text that is only spaces as empty (#614), so a name of spaces reads "Untitled" as an empty one does; anything
  * else as typed. */
 export const unspace = (v: string) => v.trim() ? v : '';
+/** Whether two typed names are one name to a person (#588): trimmed, in any case. PIs and sprints must differ by it,
+ * as plan items keep them by name. */
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const defCal = () => ({ asof: '' });
 interface Zoom { label: string; ppd: number; bot: string; top: string }
 export const ZO: Record<string, Zoom> = { days: { label: 'Days', ppd: 28, bot: 'day', top: 'month' }, weeks: { label: 'Weeks', ppd: 9, bot: 'week', top: 'month' }, months: { label: 'Months', ppd: 2.6, bot: 'month', top: 'year' }, quarters: { label: 'Quarters', ppd: 1, bot: 'quarter', top: 'year' } };
