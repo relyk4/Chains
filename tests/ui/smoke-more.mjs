@@ -1332,4 +1332,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($4('#conn')?.textContent === 'Saved on the local server' && !$4('#savealert'), 'once a save gets through, it says saved on the server again and the notice goes');
     f4.typeTo($4('#ttl'), name); await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? '') && $4('#ttl').value === name, 'the name put back', undefined, 2000);
     w4.close()}
+
+  // A slow server (#639): until the plan arrives the page shows that it is loading, with no plan to type into.
+  {let ld5, go; const held = new Promise(r => { go = r }); const dom5 = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w5) {
+      w5.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w5.Element.prototype.scrollIntoView = () => {}; w5.scrollTo = () => {};
+      const f = pageFetch(base); w5.fetch = (u, o) => /api\/plans/.test(String(u)) ? held.then(() => f(u, o)) : f(u, o);
+      w5.localStorage.setItem('planner.user', 'Smoke test'); instrument(w5); ld5 = new Promise(r => w5.addEventListener('load', r))}});
+    const w5 = dom5.window, $5 = s => w5.document.querySelector(s); await ld5;
+    await until(() => $5('#loading'), 'the page to start loading');
+    ok($5('#loading [role=status]') && !$5('#ttl') && !$5('#views') && !$5('#add-btn') && $5('#plans [role=status]') && !$5('#plans .pe'), 'while the plans load the page shows that it is loading: no Untitled plan to type into, no "No plans yet"');
+    go(); await until(() => $5('#ttl'), 'the plan to arrive');
+    ok(!$5('#loading') && $5('#ttl').value === $5('#plans .rli:is(.on,.cur) .rln')?.textContent && $5('#ttl').value !== 'Untitled plan', 'then the stored plan opens in its place');
+    w5.close()}
 });

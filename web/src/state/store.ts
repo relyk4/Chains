@@ -93,6 +93,8 @@ export interface AppState {
   /** The plans could not be loaded at start (#686): the server's reason, or '' when it can't be reached; said in place of
    * a plan while the page tries again. null once they loaded. */
   bootErr: string | null;
+  /** Start-up hasn't opened a plan yet (#639): the page shows that it is loading, with nothing to edit. */
+  loading: boolean;
   /** The sign-in proxy's name for this browser (store.js db.signin/who), or null without one. */
   signin: string | null;
   /** Built-in sign-in (--local-accounts, #395): how this browser is signed in, or null without it. */
@@ -145,7 +147,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -560,7 +562,7 @@ export function boot(): Promise<void> {
 }
 function bootFailed(e: unknown) {
   const down = unreachable(e);
-  set({ bootErr: down ? '' : (e as Error).message, ...(down ? { server: { ...state.server, up: false } } : {}) });
+  set({ bootErr: down ? '' : (e as Error).message, loading: false, ...(down ? { server: { ...state.server, up: false } } : {}) });
   bootT = setTimeout(() => void boot(), BOOT_RETRY_MS);
 }
 async function bootRun() {
@@ -575,7 +577,7 @@ async function bootRun() {
     const l = h.local, gate: AppState['gate'] = !l ? null : l.setup ? 'setup' : h.user == null ? 'signin' : l.must_change ? 'change' : null;
     setLocal(!!l);
     // Nothing else loads until the form is done: every other call would be refused.
-    if (gate) { set({ server: { up: !!h.ok, ver: h.version || '' }, gate, bootErr: null }); return }
+    if (gate) { set({ server: { up: !!h.ok, ver: h.version || '' }, gate, bootErr: null, loading: false }); return }
     setSignin(who); set({ server: { up: !!h.ok, ver: h.version || '' }, signin: who, signOut: h.sign_out || null, localVia: l?.via ?? null, demo, ...(who !== null ? { me: who } : {}) });
   } catch (e) { bootFailed(e); return }
   // Seed only a list that loaded and is empty: a failed load must not add another sample plan to the server.
@@ -588,7 +590,7 @@ async function bootRun() {
   set({ plans });
   const last = LS.get(K.last);
   if (plans.length) await openPlan((plans.find(p => p.id === last) || plans[0]!).id);
-  // Only now, so a page that waited for the server goes straight from its message to the plan.
-  set({ bootErr: null });
+  // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
+  set({ bootErr: null, loading: false });
   pollLater();
 }

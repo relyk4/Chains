@@ -34,7 +34,8 @@ import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
-import { ErrorRetry } from './ui/parts';
+import { ErrorRetry, Skeleton } from './ui/parts';
+import { AppBarStart } from './surfaces/Main';
 import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
@@ -55,6 +56,15 @@ function Unloaded({ err }: { err: string }) {
   return <ToolPage id="unloaded" icon="alert" title={err ? 'Plans not loaded' : 'Cannot reach the server'} narrow search={false}>
     <ErrorRetry retryId="unloaded-retry" onRetry={() => void boot()}>{`${err ? `The server could not load your plans: ${err.replace(/\.$/, '')}.` : 'The server cannot be reached, so your plans could not be loaded.'} Nothing is lost: they are kept on the server. This page tries again every few seconds and opens your plan once the server answers.`}</ErrorRetry>
   </ToolPage>;
+}
+
+/** Start-up hasn't opened a plan yet (#639): a placeholder in place of the plan, so nothing can be typed that the plan
+ * arriving would throw away. */
+function Loading() {
+  return <main className="main" id="loading" tabIndex={-1}>
+    <header className="appbar"><AppBarStart /></header>
+    <div className="content"><Skeleton label="Loading your plan" /></div>
+  </main>;
 }
 
 /** Saving failed (#618): said over everything but dialogs, so a panel covering the save dot can't hide it, until a save
@@ -96,7 +106,7 @@ function SkipLink() {
 }
 
 export function App() {
-  const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr);
+  const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
@@ -107,7 +117,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {bootErr !== null ? <Unloaded err={bootErr} /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
