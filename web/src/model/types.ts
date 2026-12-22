@@ -56,6 +56,9 @@ export interface Item {
   /** Monthly repeats (#413): the day of the month the series started on, kept so a 31st that fell on the 28th goes
    * back to the 31st; absent until a month was shorter. */
   repeatDay?: number;
+  /** Monthly repeats with both dates (#620): the day of the month the series' Target start fell on, kept the same way
+   * so the start goes back to its own day after a shorter month. Absent: the start's current day. */
+  repeatStartDay?: number;
   /** A checklist (#400): steps inside the item, never plan rows; they don't affect scheduling. Absent when empty. */
   check?: CheckItem[];
   /** Time tracking (#401), tasks only, in hours: original estimate, logged so far, and remaining when set by hand

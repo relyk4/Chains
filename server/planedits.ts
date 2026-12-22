@@ -84,7 +84,7 @@ function setItem(S: Plan, it: Item, f: Dict, td: string): void {
         break;
       case "repeat":
         if (it.type !== "task") throw new Error("Only a task repeats");
-        if (v === null) { delete it.repeat; delete it.repeatDay } else if (REPEAT_KEYS.includes(v as never)) it.repeat = v as Item["repeat"]; else throw new Error(`repeat must be one of: ${REPEAT_KEYS.join(", ")}, or null`);
+        if (v === null) { delete it.repeat; delete it.repeatDay; delete it.repeatStartDay } else if (REPEAT_KEYS.includes(v as never)) it.repeat = v as Item["repeat"]; else throw new Error(`repeat must be one of: ${REPEAT_KEYS.join(", ")}, or null`);
         break;
       case "rel": {
         const r = text(v, k, 64);

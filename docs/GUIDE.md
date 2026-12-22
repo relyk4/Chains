@@ -116,9 +116,11 @@ Jira. The [README](../README.md) has the short tour.
   one period and, for *every sprint*, the next sprint on the team's Calendar
   (or the same name with its number one up). Dates move on from the task's own
   dates, not from the day it was done, so a task finished late can give a copy
-  that is already due; a monthly one keeps its day (a 31st goes to the 28th in
-  February and back to the 31st in March). The copy depends on the same items
-  as the original; items that depended on the original still do. Only marking
+  that is already due; a monthly one keeps its days (a 31st goes to the 28th in
+  February and back to the 31st in March; a task from the 29th to the 31st is
+  on the 28th in February and back to the 29th to the 31st in March). The copy
+  depends on the same items as the original; items that depended on the
+  original still do. Only marking
   it done in this page makes a copy: one already done in a loaded, imported or
   restored plan, or done by another tab or a sync, doesn't. The copy carries
   the repeat on; Undo takes both back. Set it to *Doesn't repeat* to stop.
