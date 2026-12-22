@@ -29,7 +29,8 @@ import { fcol } from './rowbits';
 const q = (id: string | undefined) => id ? document.querySelector<HTMLElement>(`#kanv .kn-card[data-id="${id}"]`) : null;
 
 /** Drops a card into column `to` of its swimlane before the card `cell[at]` (cell: that column's cards as shown,
- * without it; at null: wherever its rank puts it), as one Undo step; says so and keeps focus on it. */
+ * without it; at null: wherever its rank puts it), as one Undo step; says so and keeps focus on it. A move a field
+ * lock refuses (#421) leaves the lock's message as the only word (#629). */
 function placeCard(id: string, to: BCol, cell: readonly string[], at: number | null) {
   if (!canEdit(store.get())) return; // a viewer's Board doesn't move cards (#375)
   const { S, C } = store.get().plan, n = C.map[id], L = statuses(S), s = L.find(x => x.id === to);
@@ -37,8 +38,8 @@ function placeCard(id: string, to: BCol, cell: readonly string[], at: number | n
   const moved = colOf(L, n) !== to;
   // The card's neighbours, for focus when the filter hides the column it moves to.
   const li = q(id)?.closest('li'), near = [li?.nextElementSibling, li?.previousElementSibling].map(x => x?.querySelector<HTMLElement>('.kn-card')?.dataset.id);
-  mutate((S, C) => boardPlace(S, C, statuses(S), cell, id, to, at));
-  if (moved) toast(`${C.lbl[id]} ${n.name || 'Untitled'} moved to ${s.name}`);
+  const done = mutate((S, C) => { boardPlace(S, C, statuses(S), cell, id, to, at); return true });
+  if (done && moved) toast(`${C.lbl[id]} ${n.name || 'Untitled'} moved to ${s.name}`);
   requestAnimationFrame(() => (q(id) ?? q(near[0]) ?? q(near[1]) ?? document.querySelector<HTMLElement>('#kanv .kn-scroll'))?.focus());
 }
 
