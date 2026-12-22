@@ -2,7 +2,7 @@
 // Undo, autosave, versions and the change log see it. Its module (server/modules.ts) has no paths of its own: while
 // it is off the page hides the roadmap and the plan keeps it as it is. Model: model/roadmap.ts, roadmapView.ts.
 import { isoDay } from '../../../shared/dates';
-import { dn, mk, nid } from '../model/core';
+import { dn, mk, nid, unspace } from '../model/core';
 import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
 import { GRP_ORDER, setGrpDate } from '../model/grpDates';
 import { rmFromPlan, type RmBars } from '../model/roadmapPlan';
@@ -42,7 +42,7 @@ export function addLane() {
   if (ok) laneEdit.set(id);
 }
 /** A lane's name as typed: one Undo step per visit (beginEdit on focus). */
-export const typeLane = (id: string, name: string) => soft(S => { const l = lane(S, id); if (l) l.name = name });
+export const typeLane = (id: string, name: string) => soft(S => { const l = lane(S, id); if (l) l.name = unspace(name) });
 export function setLane(id: string, f: (l: RmLane) => void) { mutate(S => { const l = lane(S, id); if (l) f(l) }) }
 /** A lane's height set by hand (#554): the least it is, as it still grows to hold its entries. At or under `auto`, the
  * height its entries need, or null, it goes back to following them. */
@@ -114,7 +114,7 @@ export function addEntry(kind: RmKind, laneId?: string, on?: string) {
 }
 /** A text field typed straight into the entry: one Undo step per visit. */
 export type RmText = 'label' | 'team' | 'ref' | 'from' | 'short';
-export const typeEntry = (id: string, f: RmText, v: string) => soft(S => { const e = entry(S, id); if (e) { if (v || f === 'label') e[f] = v; else delete e[f] } });
+export const typeEntry = (id: string, f: RmText, v: string) => soft(S => { const e = entry(S, id); const u = unspace(v); if (e) { if (u || f === 'label') e[f] = u; else delete e[f] } });
 export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(S => { const e = entry(S, id); if (e) f(e, S) }) }
 /** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */
 export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { const e = entry(S, id); if (e) f(e) });

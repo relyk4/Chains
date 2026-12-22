@@ -118,7 +118,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(await typeRef('1.2.3', 'startedOn', '2026-12-01') === 'A task that hasn\'t started has no actual start: set its status to In progress first.' && cell('1.2.3', 'startedOn').textContent === s123, 'an actual start on a task that has not started is refused, saying to set the status');
       ok((await typeRef('1.1.3', 'doneOn', '2199-01-01')).startsWith('An actual date can\'t be after today'), 'an actual end in the future is refused')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
-    ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
+    ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time');
+    // #614: a name or owner of only spaces is no name or owner at all, so the row reads Untitled
+    {const id = cell('1.2.3', 'name').dataset.id, it = async () => (await mplan()).data.items.find(i => i.id === id);
+      await typeIn(cell('1.2.3', 'name'), '   '); await typeIn(cell('1.2.3', 'owner'), '   '); await saved();
+      const t = await it();
+      ok(t.name === '' && t.owner === '' && cell('1.2.3', 'name').textContent.endsWith('Untitled'), 'a Grid name or owner of three spaces is saved as none, and the row reads Untitled');
+      $('#undo').click(); await settle(); $('#undo').click(); await settle();
+      cell('1.2.3', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
+      typeTo($('#dr #f-name'), '   '); await saved();
+      ok($('#dr #f-name').value === '' && (await it()).name === '', 'the editor\'s Name of three spaces is saved as none');
+      $('#undo').click(); await settle(); $('#dr [data-act=close]').click(); await settle()}}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const nt = () => cell('1.1.3', 'notes'), ta = () => d.querySelector('.gnote textarea'), kd = (k, o = {}) => ta().dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
     const put = v => {Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(ta(), v); ta().dispatchEvent(new w.Event('input', {bubbles: true}))};
@@ -835,6 +845,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // a release's editor
     $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
     ok(open() && h2() === 'Release' && d.activeElement === $('#f-name') && /No tasks yet/.test($('#dr .info').textContent), 'Add > Release opens its editor with the name ready to type');
+    setv($('#f-name'), '   '); await settle();
+    ok($('#f-name').value === '' && $('#rail-rel-l .rli.on .rln').textContent === 'Untitled release', 'a release name of three spaces is no name: the sidebar reads Untitled release (#614)');
     setv($('#f-name'), 'R9 Smoke'); await settle();
     ok($('#rail-rel-l .rli.on .rln').textContent === 'R9 Smoke', 'typing the release name renames it in the sidebar');
     {const b = $('#dr [data-act=del-rel]'); b.click(); await settle(); ok(b.textContent.startsWith('Click again'), 'Delete release asks for a second click'); b.click(); await settle();
@@ -1226,6 +1238,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await settle();
     const ln = $$('#rm-lanes [data-rm-ln]').at(-1);
     ok(ln, 'Add lane opens the Lanes dialog with the new lane');
+    typeTo(ln, '   '); await settle();
+    ok(ln.value === '' && ln.getAttribute('placeholder') === 'Untitled lane', 'a lane name of three spaces is no name, so it reads Untitled lane (#614)');
     typeTo(ln, 'Customer onboarding'); d.activeElement.blur(); await settle();
     $('#rm-lanes-done').click(); await settle(); await saved();
     let rm = (await mplan()).data.roadmap; const lane = rm.lanes.at(-1);
