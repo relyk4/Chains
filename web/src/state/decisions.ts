@@ -2,7 +2,7 @@
 // autosave, versions and the change log see them. Its module (server/modules.ts) has no paths of its own: while it is
 // off the page hides the log and the plan keeps its decisions as they are.
 import { today } from '../../../shared/dates';
-import { LOG_MAX, nid } from '../model/core';
+import { LOG_MAX, nid, replacedVia } from '../model/core';
 import { withTextLinks } from '../model/textLinks';
 import type { DecStatus, Plan } from '../model/types';
 import { mutate, onThisPlan, setView, soft, store, toast } from './store';
@@ -31,9 +31,9 @@ export const typeDecision = (id: string, f: DecText, v: string) => soft(S => { c
 export function setDecStatus(id: string, st: DecStatus) {
   mutate(S => { const d = find(S, id); if (!d) return; d.status = st; if (st !== 'superseded') delete d.supersededBy });
 }
-/** Superseded by another decision of the plan ('' : no replacement named). */
+/** Superseded by another decision of the plan ('' : no replacement named), never one it replaces itself (#633). */
 export function supersede(id: string, by: string) {
-  mutate(S => { const d = find(S, id); if (!d || by === id || (by && !find(S, by))) return; d.status = 'superseded'; if (by) d.supersededBy = by; else delete d.supersededBy });
+  mutate(S => { const d = find(S, id); if (!d || by === id || (by && (!find(S, by) || replacedVia(S.decisions, id).has(by)))) return; d.status = 'superseded'; if (by) d.supersededBy = by; else delete d.supersededBy });
 }
 /** Link the decision to a plan item, or unlink it. */
 export function linkDecision(id: string, item: string, on: boolean) {
