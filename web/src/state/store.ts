@@ -180,11 +180,13 @@ const afterEdits: AfterEdit[] = [];
 export const afterEdit = (f: AfterEdit) => { afterEdits.push(f) };
 /** Field locks (#421) that bind this page: an editor's, not a manager's. */
 const locksOn = (s: AppState) => s.cur?.my === 'edit' && s.cur.locks?.length ? s.cur.locks : null;
-/** After an edit: when it changed a locked field group, puts the plan back as it was (before) and says why. */
+/** After an edit: when it changed a locked field group, puts the plan back as it was (before) and says why. C is worked
+ * out again from the plan put back (#626): the views read and edit items through C, so a C left on the edited items
+ * would keep showing the refused value and take the next edit into a plan no longer on screen. */
 function refused(before: string, locks: readonly string[] | null): boolean {
   const n = locks && lockedChange(JSON.parse(before), state.plan.S, locks);
   if (!n) return false;
-  set({ plan: { ...state.plan, S: JSON.parse(before) as Plan } }); toast(lockedSay(n) + '.');
+  commit(JSON.parse(before) as Plan); toast(lockedSay(n) + '.');
   return true;
 }
 /** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only or the
