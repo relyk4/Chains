@@ -1,7 +1,7 @@
 // The Decision log (#330): the open plan's decisions in the main area instead of the plan (view state `decisions`),
 // while its module is on, in the logs' shared layout (logparts.tsx, #355). Every change goes through state/decisions.ts.
 import { useState } from 'react';
-import { DST, LOG_MAX } from '../model/core';
+import { DST, LOG_MAX, replacedVia } from '../model/core';
 import type { Computed, Decision, DecStatus, Plan } from '../model/types';
 import { addDecision, archiveDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision } from '../state/decisions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -35,7 +35,8 @@ export function Decisions() {
 }
 
 function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
-  const all = S.decisions ?? [], others = all.filter(x => x.id !== d.id && (!x.archived || x.id === d.supersededBy)), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
+  const all = S.decisions ?? [], loop = replacedVia(all, d.id);
+  const others = all.filter(x => x.id === d.supersededBy || (x.id !== d.id && !x.archived && !loop.has(x.id))), by = all.find(x => x.id === d.supersededBy), replaces = all.filter(x => x.supersededBy === d.id);
   const goDec = (id: string) => setView({ selDec: id });
   return <LogDetails pre="dec" name={decName(d)} noun="decision" tone={d.status} archived={!!d.archived} back={() => setView({ selDec: null })}
     archive={on => archiveDecision(d.id, on)} del={() => deleteDecision(d.id)}

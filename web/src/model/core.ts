@@ -228,6 +228,13 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
   for (const o of out) if (o.supersededBy && (o.status !== 'superseded' || o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
   return out;
 }
+/** The decisions `id` replaces, directly or through others (#633): naming any of them as its replacement would close a
+ * loop with no decision in force, so *Replaced by* doesn't offer them and supersede() refuses them. */
+export function replacedVia(ds: readonly Decision[] | undefined, id: string): Set<string> {
+  const out = new Set<string>(), todo = [id];
+  for (let at; (at = todo.pop()) !== undefined;) for (const d of ds ?? []) if (d.supersededBy === at && d.id !== id && !out.has(d.id)) { out.add(d.id); todo.push(d.id) }
+  return out;
+}
 
 // ------------------------------------------------------------------ Risks & issues (#328), run by norm() on `raid`
 export const RAIDT: Record<RaidType, string> = { risk: 'Risk', assumption: 'Assumption', issue: 'Issue', dependency: 'Dependency' };

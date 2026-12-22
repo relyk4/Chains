@@ -1,6 +1,6 @@
 // The Decision log (#330): norm() on the plan's optional `decisions`.
 import { describe, expect, test } from 'bun:test';
-import { norm } from '../src/model/core';
+import { norm, replacedVia } from '../src/model/core';
 import { planPool } from '../src/model/search';
 import { recalc } from '../src/model/compute';
 import type { ViewCtx } from '../src/model/types';
@@ -40,6 +40,29 @@ describe('norm() decisions', () => {
 
   test('text is capped', () => {
     expect(norm({ items, decisions: [dec({ title: 'x'.repeat(500) })] })!.decisions![0]!.title).toHaveLength(200);
+  });
+});
+
+describe('Replaced by never closes a loop (#633)', () => {
+  const sup = (id: string, by?: string) => dec({ id, status: by ? 'superseded' : 'decided', supersededBy: by });
+  const ds = (...xs: Record<string, unknown>[]) => norm({ items, decisions: xs })!.decisions!;
+
+  test('A replaced by B: B can\'t be replaced by A (A>B>A)', () => {
+    const all = ds(sup('a', 'b'), sup('b'));
+    expect([...replacedVia(all, 'b')]).toEqual(['a']);
+    expect(replacedVia(all, 'a').size).toBe(0);
+  });
+
+  test('A>B>C: C can\'t be replaced by A or B (A>B>C>A); an unrelated D can be replaced by any', () => {
+    const all = ds(sup('a', 'b'), sup('b', 'c'), sup('c'), sup('d'));
+    expect([...replacedVia(all, 'c')].sort()).toEqual(['a', 'b']);
+    expect([...replacedVia(all, 'b')]).toEqual(['a']);
+    expect(replacedVia(all, 'd').size).toBe(0);
+  });
+
+  test('a loop already stored ends the walk', () => {
+    const all = ds(sup('a', 'b'), sup('b', 'a'));
+    expect([...replacedVia(all, 'a')]).toEqual(['b']);
   });
 });
 
