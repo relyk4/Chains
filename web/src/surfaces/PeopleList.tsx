@@ -71,7 +71,7 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
       {pwd ? <Item data-pwd-set={String(p.id)} onSelect={() => setDlg('set')}><Ico n="lock" />Set temporary password…</Item> : null}
       {pwd && p.has_password ? <Item data-pwd-off={String(p.id)} onSelect={() => setDlg('off')}><Ico n="unlock" />Turn off password sign-in…</Item> : null}
     </RowMenu> : null}
-      {dlg === 'edit' ? <PersonEdit p={p} data={data} onClose={() => setDlg('')} /> : dlg ? <PasswordDialog p={p} mode={dlg} onClose={() => setDlg('')} /> : null}</td>
+      {dlg === 'edit' ? <PersonEdit p={p} data={data} onClose={() => setDlg('')} /> : dlg ? <PasswordDialog p={p} mode={dlg} self={p.id === me.id} onClose={() => setDlg('')} /> : null}</td>
   </tr>;
 }
 
