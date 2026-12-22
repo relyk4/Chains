@@ -2,7 +2,7 @@
 // autosave, versions and the change log see them. Its module (server/modules.ts) has no paths of its own: while it is
 // off the page hides the log and the plan keeps its decisions as they are.
 import { today } from '../../../shared/dates';
-import { nid } from '../model/core';
+import { LOG_MAX, nid } from '../model/core';
 import { withTextLinks } from '../model/textLinks';
 import type { DecStatus, Plan } from '../model/types';
 import { mutate, onThisPlan, setView, soft, store, toast } from './store';
@@ -26,7 +26,7 @@ export function addDecision(items: string[] = []) {
 }
 export type DecText = 'title' | 'date' | 'by' | 'decision' | 'why' | 'options';
 /** A text field typed straight into the decision: one Undo step per visit (beginEdit on focus, then soft). */
-export const typeDecision = (id: string, f: DecText, v: string) => soft(S => { const d = find(S, id); if (d) { d[f] = v; d.items = withTextLinks(d.items, v, S) } });
+export const typeDecision = (id: string, f: DecText, v: string) => soft(S => { const d = find(S, id); if (d) { d[f] = f === 'date' ? v : v.slice(0, LOG_MAX[f]); d.items = withTextLinks(d.items, d[f], S) } });
 /** A new status; leaving Superseded forgets the replacement. */
 export function setDecStatus(id: string, st: DecStatus) {
   mutate(S => { const d = find(S, id); if (!d) return; d.status = st; if (st !== 'superseded') delete d.supersededBy });
