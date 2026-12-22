@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
@@ -106,7 +106,7 @@ function TimeFields({ it }: { it: Item }) {
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
 export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'type' | 'id'>; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input id={id} data-f={f} value={it[f]} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { const o = itm(S, it.id); if (o) o[f] = v }) }} {...rest} />;
+  return <input id={id} data-f={f} value={it[f]} onFocus={beginEdit} onChange={e => { const v = unspace(e.target.value); soft(S => { const o = itm(S, it.id); if (o) o[f] = v }) }} {...rest} />;
 }
 /** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
 export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {

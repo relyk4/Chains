@@ -1,6 +1,6 @@
 // A release's editor in the drawer. Ported from editor.js (renderDrawer) and actions.js (relGateRow).
 import { useState } from 'react';
-import { RST } from '../model/core';
+import { RST, unspace } from '../model/core';
 import type { Computed, RelStat, RelStatus } from '../model/types';
 import { moveRelGate, gateTxt } from '../state/items';
 import { beginEdit, mutate, setView, soft } from '../state/store';
@@ -24,7 +24,7 @@ export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
   const map = useStore(s => s.v.view) === 'map', relHide = useStore(s => s.v.relHide);
   const r = rx.r, rid = r.id, pct = rx.ts.length ? Math.round(rx.done / rx.ts.length * 100) : 0, lp = relLeft(rx);
   const [lst, setLst] = useState<string | null>(null), lk = lst && lp.some(p => p.k === lst) ? lst : '';
-  const setR = (f: 'name' | 'target' | 'notes' | 'due', val: string) => soft(S => { const x = S.releases.find(x => x.id === rid); if (x) x[f] = val });
+  const setR = (f: 'name' | 'target' | 'notes' | 'due', val: string) => soft(S => { const x = S.releases.find(x => x.id === rid); if (x) x[f] = f === 'name' ? unspace(val) : val });
   const rf = (f: 'name' | 'target' | 'notes', idd: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input id={idd} data-rf={f} value={r[f]} onFocus={beginEdit} onChange={e => setR(f, e.target.value)} {...extra} />;
   const chips = (ids: string[], all = true) => ids.map(d => <ItemChip key={d} C={C} d={d} all={all} />);
   return <>
