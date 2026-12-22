@@ -377,8 +377,11 @@ async function planLost(id: string, say: boolean) {
     toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
     return;
   }
+  // A team page on screen (Calendar, poker, a retro, a tool, objectives, Portfolio) stays: only the plan behind it changes.
+  const { calendar, poker, retro, tool, pio, portfolio } = state.v;
   const rest = state.plans.filter(p => p.id !== id); set({ plans: rest, cur: null });
   if (rest.length) await openPlan(rest[0]!.id); else await newPlan(blank(), 'Untitled plan');
+  if (calendar || poker || retro || tool || pio || portfolio) setView({ calendar, poker, retro, tool, pio, portfolio });
   if (say) toast(`${name} was deleted, or you no longer have access to it.`);
 }
 /** The open plan's access changed (#375). Edits waiting to save when it turns view only can't be saved: say so, and
@@ -462,8 +465,13 @@ async function pollRun() {
   const id = cur.id, home = cur.scenario?.of ?? id, has = (l: PlanMeta[]) => l.find(p => p.id === home);
   const old = has(list) ? null : arch || await db.list(true), r = list.find(p => p.id === id) || old?.find(p => p.id === id);
   const still = () => state.cur?.id === id;
-  // In neither list: deleted, or this person's access was taken away (#692).
-  if (old && !has(old)) { if (still()) await planLost(id, true); return }
+  // In neither list: deleted, or this person's access was taken away (#692). The plan itself says so, since a plan
+  // opened after the list was read isn't in it.
+  if (old && !has(old)) {
+    const gone = await db.get(home).then(() => false, (e: unknown) => e instanceof ApiError && e.status === 404);
+    if (gone && still()) await planLost(id, true);
+    return;
+  }
   // Access changed since (#375): the page follows at once, without waiting for a new rev.
   if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) setAccess(r);
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;
