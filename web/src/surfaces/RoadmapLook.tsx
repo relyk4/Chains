@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { isoDay } from '../../../shared/dates';
 import { dn } from '../model/core';
-import { isMark, RM_BAR_SHAPES, RM_DASHES, RM_ENDS, RM_FILLS, RM_LABEL_AT, RM_ROUTES, RM_SYM_SHAPES, sizeOf, symDefault } from '../model/roadmap';
+import { isKey, isMark, RM_BAR_SHAPES, RM_DASHES, RM_ENDS, RM_FILLS, RM_LABEL_AT, RM_ROUTES, RM_SYM_SHAPES, sizeOf, symDefault } from '../model/roadmap';
 import type { RmArrow, RmEntry, RmLabelAt, Roadmap } from '../model/types';
 import { PAL, palCss } from '../styles/palette';
 import { addArrow, deleteArrow, layer, resetPlace, setArrow, setEntry, softEntry } from '../state/roadmap';
@@ -79,10 +79,12 @@ export function EntryLook({ e }: { e: RmEntry }) {
         options={Object.entries(shapes).map(([v, l]) => ({ v, l }))} onChange={v => set(x => { x.shape = v as NonNullable<RmEntry['shape']> })} /></label>
       <div className="field" id="rm-fill-l">Fill<Segmented aria-labelledby="rm-fill-l" id="rm-fill" attr="data-rm-fill" value={e.fill ?? 'solid'}
         choices={Object.entries(RM_FILLS).map(([v, label]) => ({ v: v as keyof typeof RM_FILLS, label }))} onPick={f => set(x => { if (f === 'solid') delete x.fill; else x.fill = f })} /></div>
-      <div className="field" id="rm-lp-l">Name<Segmented aria-labelledby="rm-lp-l" id="rm-lp" attr="data-rm-lp" value={e.lp ?? (k === 'bar' ? 'auto' : 'below')} choices={lps}
-        onPick={v => set(x => { if (v === 'auto' || (v === 'below' && mark)) delete x.lp; else x.lp = v })} />
+      <div className="field" id="rm-lp-l">Name<Segmented aria-labelledby="rm-lp-l" id="rm-lp" attr="data-rm-lp" value={e.lp ?? (k === 'bar' ? 'auto' : 'right')} choices={lps}
+        onPick={v => set(x => { if (v === 'auto' || (v === 'right' && mark)) delete x.lp; else x.lp = v })} />
         {k === 'bar' ? <span className="hint">Auto: in the bar when it fits, else above it.</span> : null}</div>
-      <CheckRow cls="ckf" id="rm-dates" checked={!!e.dates} onChange={v => set(x => { if (v) x.dates = true; else delete x.dates })} inner={<span>Show its dates under the name</span>} />
+      {/* A key date shows only its name on the chart (#571): its day and details are in the list under it, unless asked for here. */}
+      <CheckRow cls="ckf" id="rm-dates" checked={!!e.dates} onChange={v => set(x => { if (v) x.dates = true; else delete x.dates })}
+        inner={<span>{isKey(k) ? 'Show its date and details under the name' : 'Show its dates under the name'}</span>} />
     </> : null}
     {k === 'line' ? <>
       <div className="field" id="rm-dash-l">Style<Segmented aria-labelledby="rm-dash-l" id="rm-dash" attr="data-rm-dash" value={e.dash ?? 'solid'}

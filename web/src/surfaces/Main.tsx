@@ -24,7 +24,7 @@ import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
 import { people, type Team } from '../state/team';
-import { addHome, addItem, addRel, collapseFeatures, expandAll, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
+import { addHome, addItem, addRel, collapseFeatures, expandAll, setFull, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
 import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -309,12 +309,7 @@ function Toolbar({ C }: { C: Computed }) {
 
 function FullScreen({ on }: { on: boolean }) {
   const l = on ? 'Exit full screen' : 'Full screen';
-  const toggle = () => {
-    const de = document.documentElement;
-    try { if (!on && !document.fullscreenElement && de.requestFullscreen) Promise.resolve(de.requestFullscreen()).catch(() => {}); else if (on && document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}) } catch { /* not allowed here: the in-page full screen still applies */ }
-    setView({ full: !on });
-  };
-  return <Tip tip={l + (on ? '. Esc also exits.' : ': hide the sidebar and header. Esc exits.')}><button className="btn quiet icon" id="fs-btn" aria-pressed={on} aria-label={l} onClick={toggle}><Ico n="maximize" c="fs-on" /><Ico n="minimize" c="fs-off" /></button></Tip>;
+  return <Tip tip={l + (on ? '. Esc also exits.' : ': hide the sidebar and header. Esc exits.')}><button className="btn quiet icon" id="fs-btn" aria-pressed={on} aria-label={l} onClick={() => setFull(!on)}><Ico n="maximize" c="fs-on" /><Ico n="minimize" c="fs-off" /></button></Tip>;
 }
 
 // ------------------------------------------------------------------ main

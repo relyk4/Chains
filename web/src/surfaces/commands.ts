@@ -13,7 +13,7 @@ import { showObjectives } from '../state/objectives';
 import { addRaid, showRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
-import { canUndo, setLines, setTags, setView, store, toast, undo } from '../state/store';
+import { canRedo, canUndo, redo, setLines, setTags, setView, store, toast, undo } from '../state/store';
 import { mselAll } from './Bulk';
 import { openItem } from './QuickEdit';
 
@@ -124,6 +124,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-report', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },
+  { id: 'redo', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => hasPlan() && canRedo(), run: redo },
   { id: 'open', name: 'Open the selection', icon: 'pencil', key: 'Enter', on: () => !!selItem(), run: openSel },
   { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
   { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => !!selItem(), run: () => { linkSel() } },

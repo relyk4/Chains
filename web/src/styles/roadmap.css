@@ -3,11 +3,21 @@
    a RAG dot at the start), markers and symbols (.rm-mk), notes (.rm-note), lines (.rm-line) and the arrows between
    entries (.rm-arw) are one SVG. Colour means state on markers left in their usual look (RAG dots, reached and late
    markers, open and made decisions); an entry given a colour (#554) takes it (.own), its name colour --ink-own
-   (.inked). .rm-act is editing only, left out of exports and print. */
+   (.inked). .rm-act is editing only, left out of exports and print. The sheet (.rm-in) is what is exported and
+   printed (#571): a caption (.rm-cap: the plan, the day and the overall status, folded away on the page unless
+   presenting), the chart (.rm-row), then the legend and the key dates (.rm-foot); caption and foot are as wide as the
+   box and stay put (.rm-stick) while the chart scrolls sideways. */
 .rm{height:100vh;height:100dvh;overflow:hidden}
 .rm-body{flex:1;min-height:0;overflow:auto}
-.rm-ph{display:none}
-.rm-hint{max-width:var(--log-pane);margin:var(--s3) 0 0}
+.rm-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);max-width:var(--log-pane);margin:var(--s3) 0 0}
+.rm-start{justify-content:center;flex-wrap:wrap}
+.rm-tips{max-width:var(--rm-tips);padding:var(--s3) var(--s4)}
+.rm-tipl{display:flex;flex-direction:column;gap:var(--s3);margin:0}
+.rm-tipl dt{font-weight:var(--w-bold)}
+.rm-tipl dd{margin:0;color:var(--mute)}
+/* Presenting (#571): the sidebar and header are gone (.app.fullmap), so the way back floats over the page's corner. */
+.rm-exit{position:fixed;top:var(--s3);right:var(--s3);z-index:var(--z-toolbar)}
+.app.fullmap .rm .content{padding-top:var(--s4)}
 .rm .pg-ttl,.rm .appbar .seg{flex:none}
 /* The header keeps the other pages' height: small buttons, and a scale switch as tall as they are. */
 .rm-tbar>.seg{padding:0}
@@ -15,9 +25,31 @@
 .rm-rangef{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3)}
 
 .rm-scroll{margin:0;border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);overflow-x:auto}
-.rm-in{position:relative;display:flex}
+.rm-in{position:relative}
+.rm-row{display:flex}
+.rm-stick{position:sticky;left:0;box-sizing:border-box;max-width:100%}
+.rm-cap{height:0;overflow:hidden}
+.rm-shot .rm-cap,.app.fullmap .rm-cap{height:auto}
+.rm-capi{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);font-size:var(--t-lg)}
+.rm-capi b{font-weight:var(--w-bold)}
+.rm-capi>span:not(.chip){color:var(--mute);font-size:var(--t-sm)}
+/* A block, not a flex column: Safari sizes a grid's row inside one from its narrowest layout, leaving it too tall. */
+.rm-foot{padding:var(--s3) var(--s4) var(--s4);border-top:1px solid var(--line)}
+.rm-foot:empty{display:none}
+.rm-leg+.rm-keys{margin-top:var(--s4)}
+.rm-leg{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);margin:0;padding:0;list-style:none;color:var(--mute);font-size:var(--t-xs)}
+.rm-leg li{display:inline-flex;align-items:center;gap:var(--s1)}
+.rm-lgs{flex:none;overflow:visible}
+.rm-lgb{fill:var(--mute)}
+.rm-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--rm-kc),1fr));align-items:start;gap:var(--s4) var(--s5)}
+.rm-kh{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.rm-kl{margin:0;padding:0;list-style:none}
+.rm-kd{display:grid;grid-template-columns:var(--rm-kday) minmax(0,1fr) auto;align-items:baseline;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--hair);font-size:var(--t-sm)}
+.rm-kday{font-weight:var(--w-bold);white-space:nowrap}
+.rm-kn{min-width:0;overflow-wrap:anywhere}
+.rm-ks{display:block;color:var(--mute);font-size:var(--t-xs)}
 .rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
-.rm-corner{box-sizing:border-box;border-bottom:1px solid var(--line)}
+.rm-corner{display:flex;align-items:center;gap:var(--s1);box-sizing:border-box;padding:0 var(--s2);border-bottom:1px solid var(--line)}
 .rm-lh{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
 .rm-lh.folded{background:var(--pane)}
 /* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and focus. */
@@ -50,6 +82,12 @@
 .rm-hl{stroke:var(--c);stroke-width:2.5}
 .rm-g0{stop-color:var(--c)}
 .rm-g1{stop-color:var(--c);stop-opacity:.12}
+/* How much of a linked bar's work is done (#571): a strip along its foot, the page colour showing through for what is
+   left and ink for what is done, so it reads on any bar colour in both themes; in the bar's own colour where the bar
+   is hatched, faded or only outlined. */
+.rm-pgt{fill:var(--bg);opacity:.5}
+.rm-pgd{fill:var(--mark);opacity:.85}
+.rm-bar:is(.f-outline,.f-hatch,.f-fade) :is(.rm-pgt,.rm-pgd){fill:var(--c)}
 .rm-bl{dominant-baseline:central;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-bl.in{fill:var(--onfill)}
 /* A name off the bar, or on stripes, a fade or an outline, reads in ink with a halo in the page colour. */
@@ -88,6 +126,8 @@
 /* Marker labels sit over the Time now line and grid: a halo in the page colour keeps them legible. */
 .rm-ml{text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-ml.rm-t-s{fill:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.rm-ml.rm-ts{text-anchor:start}
+.rm-ml.rm-te{text-anchor:end}
 .rm-tx{fill:var(--c);dominant-baseline:central;font-weight:var(--w-medium);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 .rm-ln{fill:none;stroke:var(--c)}
 .rm-ln.dot{stroke-linecap:round}
@@ -166,8 +206,7 @@
   html:has(#rm-doc),html:has(#rm-doc) body{background:var(--paper)}
   body:has(#rm-doc)>:not(#root),#root:has(#rm-doc)>:not(#app),#app:has(#rm-doc)>:not(#rm),#rm>:not(.rm-body),#rm-doc~*,.rm-act{display:none !important}
   #app:has(#rm-doc),#rm,.rm-body{display:block;height:auto;padding:0;background:var(--paper);overflow:visible}
-  .rm-ph{display:flex;align-items:baseline;gap:var(--s3);margin:0 0 var(--s3);font-size:var(--t-lg);font-weight:var(--w-bold)}
-  .rm-ph .muted{font-size:var(--t-sm);font-weight:var(--w-regular)}
+  .rm-cap{height:auto}
   .rm-scroll{border:0;background:var(--paper);overflow:visible}
   .rm-in,.rm-svg{print-color-adjust:exact}
 }

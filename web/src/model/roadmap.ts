@@ -19,6 +19,10 @@ export const RM_SIZE = { bar: [12, 160, 24], mk: [10, 120, 20], text: [9, 72, 13
 export const sizeOf = (k: RmKind) => k === 'bar' ? RM_SIZE.bar : k === 'text' ? RM_SIZE.text : k === 'line' ? RM_SIZE.line : RM_SIZE.mk;
 /** The kinds drawn as a symbol: the markers and the free symbol. */
 export const isMark = (k: RmKind) => k === 'rel' || k === 'ms' || k === 'ext' || k === 'dec' || k === 'sym';
+/** The key dates (#571): the markers that stand for something due on a day, listed under the chart with that day. */
+export const isKey = (k: RmKind): k is 'rel' | 'ms' | 'ext' | 'dec' => k === 'rel' || k === 'ms' || k === 'ext' || k === 'dec';
+/** The lanes Build from the plan makes for the plan's key dates and its external dependencies (#571). */
+export const KEY_LANE = 'Key dates', EXT_LANE = 'External dependencies';
 /** The kinds that may link to the plan. */
 export const linkable = (k: RmKind): k is Exclude<RmKind, 'sym' | 'text' | 'line'> => k !== 'sym' && k !== 'text' && k !== 'line';
 export const RM_BAR_SHAPES: Record<RmBarShape, string> = { arrow: 'Arrow', rect: 'Box', round: 'Rounded' };
@@ -70,6 +74,8 @@ function normEntry(o: Record<string, unknown>, sid: (x: unknown) => string, lane
     if (!links.length) e.dec = o.dec === 'decided' ? 'decided' : 'open';
     const from = txt(o.from, 200); if (from) e.from = from;
   }
+  if ((kind === 'rel' || kind === 'ms') && !links.length && o.done === true) e.done = true;
+  if (isKey(kind)) { const short = txt(o.short, 60).trim(); if (short) e.short = short }
   normLook(e, o, y, y2);
   return e;
 }
@@ -152,25 +158,29 @@ export function normRmView(v: unknown, sid: (x: unknown) => string): RmView | un
 /** The sample plan with its roadmap: core.sample() stays as the classic one (golden-tested). */
 export function withRoadmap(S: Plan): Plan { S.roadmap = sampleRoadmap(S); return S }
 
-/** The sample plan's roadmap: three stakeholder lanes over its objectives, features, markers and a decision, plus a
- * few roadmap-only entries, a symbol, a note and an arrow (#554), so the page shows every kind. */
+/** The sample plan's roadmap: a Key dates lane (#571: its releases, a milestone, a decision to come and one overdue)
+ * over three stakeholder lanes of its objectives and features, plus a few roadmap-only entries, a symbol, a note and
+ * an arrow (#554), so the page shows every kind. */
 export function sampleRoadmap(S: Plan): Roadmap {
   const by = (name: string) => S.items.find(i => i.name === name)?.id ?? '', rel = (p: string) => S.releases.find(r => r.name.startsWith(p))?.id ?? '';
   const T = dn(S.cal.asof) ?? dn(today())!, d = (n: number) => isoDay(T + n);
   const link = (...ids: string[]) => { const l = ids.filter(Boolean); return l.length ? { links: l } : {} };
-  const lanes: RmLane[] = [{ id: 'rl1', name: 'Customer onboarding', color: PAL[0]! }, { id: 'rl2', name: 'Data platform', color: PAL[1]! }, { id: 'rl3', name: 'Go-live readiness', color: PAL[5]! }];
+  const lanes: RmLane[] = [{ id: 'rl0', name: KEY_LANE, color: PAL[9]! }, { id: 'rl1', name: 'Customer onboarding', color: PAL[0]! }, { id: 'rl2', name: 'Data platform', color: PAL[1]! }, { id: 'rl3', name: 'Go-live readiness', color: PAL[5]! }];
   const e = (id: string, lane: string, kind: RmKind, o: Partial<RmEntry>): RmEntry => ({ id, lane, kind, label: '', start: '', end: '', ...o });
   return { lanes, entries: [
     e('re1', 'rl1', 'bar', { ...link(by('Connector framework'), by('Source connectors')), label: 'Connect source systems', color: PAL[0]! }),
     e('re2', 'rl1', 'bar', { label: 'Pilot customer workshops', start: d(14), end: d(45), color: PAL[7]!, rag: 'amber' }),
-    e('re3', 'rl1', 'rel', link(rel('R1'))),
+    e('re14', 'rl0', 'rel', link(rel('R0'))),
+    e('re3', 'rl0', 'rel', link(rel('R1'))),
+    e('re15', 'rl0', 'rel', link(rel('R2'))),
+    e('re16', 'rl0', 'dec', { label: 'Approve the data retention policy', short: 'Retention policy', start: d(-6), from: 'Security office', dec: 'open' }),
     e('re4', 'rl2', 'bar', { ...link(by('Query service'), by('Access control')), color: PAL[3]! }),
     e('re5', 'rl2', 'bar', { ...link(by('Validation layer')), color: PAL[2]! }),
     e('re6', 'rl2', 'ext', link(by('Identity service v2.3 release'))),
-    e('re7', 'rl2', 'dec', { label: 'Choose the reporting tool', start: d(21), from: 'Steering board', dec: 'open' }),
+    e('re7', 'rl0', 'dec', { label: 'Choose the reporting tool', start: d(21), from: 'Steering board', dec: 'open' }),
     e('re8', 'rl3', 'bar', { ...link(by('Monitoring')), color: PAL[5]! }),
     e('re9', 'rl3', 'bar', { label: 'Train support staff', start: d(50), end: d(75), color: PAL[9]! }),
-    e('re10', 'rl3', 'ms', link(by('Accreditation package submitted'))),
+    e('re10', 'rl0', 'ms', { ...link(by('Accreditation package submitted')), short: 'Accreditation submitted' }),
     e('re11', 'rl3', 'ext', { label: 'Vendor support contract signed', start: d(40), team: 'Procurement', ref: 'PO-1182', xs: 'committed' }),
     e('re12', 'rl3', 'sym', { label: 'Go/no-go', start: d(62), shape: 'arrow-up', color: PAL[4]!, z: 30 }),
     e('re13', 'rl1', 'text', { label: 'Dates after the pilot are estimates', start: d(48) }),

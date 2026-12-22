@@ -159,8 +159,9 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePla
 }
 
 // ------------------------------------------------------------------ edits
-let hist: string[] = [];
-function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist.shift() }
+// Undo's steps, oldest first, and Redo's (#571): what Undo took back, until the next edit.
+let hist: string[] = [], fut: string[] = [];
+function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist.shift(); fut = [] }
 /** Whether this page may change the open plan: everything but a viewer (#375). Every edit control reads it through
  * useCanEdit(); mutate() and soft() refuse without it, so a control missed still can't change the plan. */
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
@@ -193,8 +194,11 @@ export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   commit(S);
   return r;
 }
-export function undo() { const h = hist.pop(); if (!h) return; commit(JSON.parse(h) as Plan) }
+export function undo() { const h = hist.pop(); if (!h) return; fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan) }
 export const canUndo = () => hist.length > 0;
+/** Puts back the edit Undo last took away; a new edit ends what can be redone. */
+export function redo() { const f = fut.pop(); if (!f) return; hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan) }
+export const canRedo = () => fut.length > 0;
 
 // Typing: beginEdit() on a field's focus remembers the plan; the first soft() edit pushes it to Undo, so one visit to a
 // field is one Undo step. soft() publishes S at once (the field shows what was typed, with the last C, which is safe
@@ -385,7 +389,7 @@ export const isConflicted = () => conflicted;
 export async function openPlan(id: string) {
   if (state.cur) await flush();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
-  conflicted = false; hist = []; behind = false; toastClear();
+  conflicted = false; hist = []; fut = []; behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
@@ -460,7 +464,7 @@ function pullIn(p: PlanDoc) {
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
-  lastSaved = theirs; hist = []; behind = false;
+  lastSaved = theirs; hist = []; fut = []; behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".

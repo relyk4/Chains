@@ -146,16 +146,22 @@ export interface RmLane { id: string; name: string; color: string; fill?: string
  * own dates (a bar's or line's span; a marker, symbol or note uses start); a linked entry keeps the last ones it had,
  * drawn if its item goes. rag: set by hand (a linked one's override). was: the linked name when it was linked, shown
  * once the item is deleted. team, ref, xs: a roadmap-only external's; dec, from: a decision's state (roadmap-only) and
- * who it's needed from.
+ * who it's needed from; a decision's `start` is when it's needed by, its own even when linked while it stays open
+ * (#571: the Decision log's date is when it was made). done: a roadmap-only release is out or a milestone reached (#571).
+ * short: a release's, milestone's, external's or decision's name as the chart draws it (#571), where room is tight;
+ * its whole name stays in the key dates list, its tooltip and for screen readers (absent: the name, cut when long).
  * How it looks (#554), every field optional: y, its top in CSS pixels from its lane's top, placed by hand (absent:
  * stacked automatically; a line's start, y2 its end); h, its size in pixels (a bar's height, a symbol's, a note's
- * text, a line's width); color (a bar's always set), ink (its name's colour), shape, fill, lp (where its name goes),
- * dates (its dates under its name), z (its layer: higher draws on top), dash and ends (a line's).
+ * text, a line's width); color (a bar's always set), ink (its name's colour), shape, fill, lp (where its name goes;
+ * absent: in a bar that has the room, else above it; beside a marker or symbol, #571),
+ * dates (its dates under its name; for a release, milestone, external or decision the whole second line, #571: its
+ * day and what the plan says of it, left off the chart unless asked for), z (its layer: higher draws on top), dash
+ * and ends (a line's).
  */
 export interface RmEntry {
   id: string; lane: string; kind: RmKind; label: string; start: string; end: string;
   links?: string[]; color?: string; rag?: Rag; was?: string;
-  team?: string; ref?: string; xs?: string; dec?: 'open' | 'decided'; from?: string;
+  team?: string; ref?: string; xs?: string; dec?: 'open' | 'decided'; from?: string; done?: true; short?: string;
   y?: number; y2?: number; h?: number; ink?: string; shape?: RmBarShape | RmSymShape; fill?: RmFill; lp?: RmLabelAt;
   dates?: true; z?: number; dash?: RmDash; ends?: RmEnds;
 }

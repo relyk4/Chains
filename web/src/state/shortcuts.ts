@@ -12,7 +12,7 @@ export function setSingleKeys(on: boolean) { LS.set(K.keys, on ? '1' : '0'); sin
 
 /** What each key reads as in a menu row or a tooltip. */
 export const KEY = {
-  find: kl('Mod K'), sheet: '?', undo: kl('Mod Z'), selAll: kl('Mod A'), onMap: kl('Mod Enter'),
+  find: kl('Mod K'), sheet: '?', undo: kl('Mod Z'), redo: kl('Mod Shift Z'), selAll: kl('Mod A'), onMap: kl('Mod Enter'),
   newTask: 'N', edit: 'E', del: 'Del', link: 'L', lines: 'L', tags: 'T',
   map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', metrics: 'G I', story: 'G Y', cal: 'G C', poker: 'G P', settings: 'G S',
   today: 'T', prev: '[', next: ']', week: 'W', month: 'M', year: 'Y',
@@ -31,6 +31,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Mod + Enter', 'In search: show every match in this plan on the map, Grid or Gantt (‹ › step through them, Esc clears)'],
     ['?', 'This list of keyboard shortcuts'],
     ['Mod + Z', 'Undo the last change (outside text fields)'],
+    ['Mod + Shift + Z', 'Redo what Undo took back, until you change something else (Mod + Y too)'],
     ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
     ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board, Backlog and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
