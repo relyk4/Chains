@@ -32,6 +32,16 @@ describe("OffTest", () => {
       expect(keep(back)).toEqual(keep(on));
       expect((await b.call("POST", "/api/integrations/jira/test"))[1].ok).toBe(true);
     },
+
+    async test_test_connection_needs_the_admin_token() {
+      // #668: a test calls Jira with the saved token, so without the admin token it is refused and nothing goes out.
+      for (const tok of ["", "wrong-token"]) {
+        expect(await b.call("POST", "/api/integrations/jira/test", {}, { "X-Admin-Token": tok }))
+          .toEqual([403, { error: "Changing integrations needs the admin token", admin: true }, expect.anything()]);
+      }
+      expect(b.fake.reqs).toEqual([]);
+      expect((await b.call("POST", "/api/integrations/jira/test"))[1].ok).toBe(true);
+    },
   }, test);
 });
 
