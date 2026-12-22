@@ -766,7 +766,7 @@ and the panel follows the round from story to story. On a wide screen `.pk-body`
 board does, so cards can still be picked; up to 1440px the story list (`.pk-stories`) steps aside for it; under 900px
 the panel covers the round. A click on the poker page doesn't close the panel (#809).
 
-The last three seconds before a timed reveal, a 3 · 2 · 1 countdown's (`#pk-count`, on the bar for everyone) or a vote
+The last three seconds before a timed reveal, a 3 · 2 · 1 countdown's (`#pk-count`, on the bar for everyone, or the T key, #843) or a vote
 timer's, are drawn large for everyone: `.pk-count`, a solid disc (`--pk-count`) with the figure (`--pk-count-t`) over
 the middle of the page, clicked through so a card can still be picked. The bar's clock (`.pk-elapsed`) shows only with
 the session's *Show how long the round has run* option on; the owner has no use for a clock (#819).

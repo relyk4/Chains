@@ -1229,9 +1229,9 @@ try {
     // #781: Mo started the session, so only Mo (or an admin) reveals; Nia sees who will.
     ok(!Q.$('#pk-reveal') && Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} reveals the cards` && P.$('#pk-reveal'), 'only the person who started the session gets Reveal cards; the others see who reveals');
     // #837: the round lists poker's own keys, and only those; R is there only for someone who may reveal.
-    ok(P.$$('#pk-keys dd').map(x => x.textContent).join('|') === 'Vote the card at that place in the deck|Not sure|Reveal the votes|Save the estimate, after the reveal|Vote again' && P.$('#pk-keys kbd'),
+    ok(P.$$('#pk-keys dd').map(x => x.textContent).join('|') === 'Vote the card at that place in the deck|Not sure|Count down 3, 2, 1, then the cards turn over|Reveal the votes|Save the estimate, after the reveal|Vote again' && P.$('#pk-keys kbd'),
       'the round shows a legend of poker\'s keyboard shortcuts (#837)');
-    ok(Q.$$('#pk-keys dd').length === 4 && !Q.$$('#pk-keys dd').some(x => x.textContent === 'Reveal the votes'), 'someone who can\'t reveal isn\'t shown the R key');
+    ok(Q.$$('#pk-keys dd').length === 5 && !Q.$$('#pk-keys dd').some(x => x.textContent === 'Reveal the votes'), 'someone who can\'t reveal isn\'t shown the R key');
     Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'r', bubbles: true, cancelable: true})); await settle();
     ok(!Q.$('#pk-stats') && !P.$('#pk-stats'), 'R reveals nothing for someone not in charge');
     // #819: everyone has 3 · 2 · 1 and a new session shows no clock. Nia, who can't reveal by hand, starts the count:
@@ -1273,8 +1273,8 @@ try {
     ok(P.$('[data-card="13"][aria-pressed=true]'), 'C votes nothing now');
     press(P, '?'); await live(() => P.$('[data-card="?"][aria-pressed=true]'), 'the not sure card by ?');
     P.$('#pk-session').click(); await settle(); P.$('#pk-m-type').click(); await live(() => P.$('#pk-title-in'), 'Type a story');
-    press(P, '8', P.$('#pk-title-in')); await settle();
-    ok(P.$('[data-card="?"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing');
+    press(P, '8', P.$('#pk-title-in')); press(P, 't', P.$('#pk-title-in')); await settle();
+    ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing and starts no countdown');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
@@ -1287,7 +1287,10 @@ try {
     await live(() => /^0:[23]\d$/.test(Q.$('#pk-timer')?.textContent ?? ''), 'the countdown on Nia\'s page');
     ok(true, 'anyone can set a vote timer, and everyone sees it count down');
     ok(Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} or the timer reveals the cards`, 'with a timer on, the others see that it reveals too');
-    Q.$('[data-card="13"]').click(); await settle(); P.$('#pk-reveal').click();
+    // #843: T starts the countdown, for Nia too, with most of the 30-second timer still to run.
+    Q.$('[data-card="13"]').click(); await settle(); Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 't', bubbles: true, cancelable: true}));
+    await live(() => Q.$('#pk-count-big') || Q.$('#pk-saved'), 'the countdown by T');
+    ok(Q.$('#pk-count-big') && Q.$('#pk-count').getAttribute('aria-keyshortcuts') === 'T', 'T starts the 3, 2, 1 countdown for someone not in charge (#843)');
     // Nia's page sees it too, so her next vote isn't on the round before.
     await live(() => P.$('#pk-saved')?.textContent.includes('Saved 13 SP') && Q.$('#pk-saved'), 'Saved 13 SP on Mo\'s and Nia\'s pages');
     const t2 = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't2').sp;

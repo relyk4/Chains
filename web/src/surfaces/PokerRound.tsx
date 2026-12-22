@@ -155,6 +155,8 @@ function VoteBar({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) 
   useEffect(() => { const t = setInterval(() => setNow(performance.now()), 250); return () => clearInterval(t) }, []);
   useKeys(k => {
     if (k === 'R' && s.can_reveal) { void reveal(); return true }
+    // Anyone's key, like the button (#843). Pressed while it counts, the server leaves the end where it is.
+    if (k === 'T') { void countdown(); return true }
     return false;
   });
   // The timer counts down from the server's seconds left as of the reply, so every page shows the same time.
@@ -170,7 +172,7 @@ function VoteBar({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) 
       : s.options.clock && !counting ? <span className="pk-elapsed" id="pk-elapsed"><Ico n="clock" />{`${mmss(s.started_ago + since)} elapsed`}</span> : null}
     <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
     <span className="pk-btns">
-      <Tip tip="Count down 3, 2, 1 on everyone's screen, then the cards turn over"><button className="btn" id="pk-count" disabled={counting} onClick={() => void countdown()}><Ico n="clock" />3 · 2 · 1</button></Tip>
+      <Tip tip="Count down 3, 2, 1 on everyone's screen, then the cards turn over (T)"><button className="btn" id="pk-count" aria-keyshortcuts="T" disabled={counting} onClick={() => void countdown()}><Ico n="clock" />3 · 2 · 1</button></Tip>
       {/* Reveal leads only once there's a card to show; only the person in charge or an admin reveals by hand (#781). */}
       {s.can_reveal ? <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
         : s.lead ? <span className="pk-who" id="pk-who-reveals"><Ico n="eye" />{`${s.lead}${left !== null || s.options.reveal_at !== null ? ' or the timer' : ''} reveals the cards`}</span> : null}
