@@ -916,9 +916,10 @@ are set, everyone on the team picks 1 (no confidence) to 5 (very high) and can
 change it while the vote is open; picking your vote again takes it back. The
 average and how many chose each value update live for everyone. If you vote 1
 or 2 you're asked what would raise your confidence; only the PM and admins see
-the answers. The PM closes the vote with *Close vote* (and can reopen it).
-Votes are anonymous, but in a small team the live counts can show who voted
-what as each vote arrives.
+the answers, each with the name and vote of who gave it, and the question says
+so. The PM closes the vote with *Close vote* (and can reopen it). The team
+never sees who voted what, but in a small team the live counts can show it as
+each vote arrives.
 
 ## Retrospectives
 
