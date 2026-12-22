@@ -337,7 +337,8 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
         {form.entry ? <button type="button" className="btn danger" id="ooo-del" disabled={busy} onClick={() => void run(() => deleteOoo(form.entry!))}><Ico n="trash" />Delete</button> : null}
         <span className="grow"></span>
         <button type="button" className="btn" id="ooo-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="ooo-save" disabled={busy}>{form.entry ? 'Save' : 'Add'}</button>
+        {/* A new entry needs a working day (#586): one without takes no time off, shows nowhere and blocks later bookings. */}
+        <button type="submit" className="btn pri" id="ooo-save" disabled={busy || (!form.entry && ok && !work.length)}>{form.entry ? 'Save' : 'Add'}</button>
       </div>
     </form>
   </DialogShell>;

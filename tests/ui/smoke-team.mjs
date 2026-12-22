@@ -232,6 +232,13 @@ try {
   ok(!$('.dcal') && $('#ooo-dlg') && !$('#ooo-dlg.nudge'), 'a click on the backdrop with the date picker open closes only the picker');
   await clickBackdrop();
   ok(!$('#ooo-dlg'), 'a click on the backdrop closes an unchanged Add OOO');
+  // a weekend only has no working day (#586): nothing to add, so Add is off
+  $('#ooo-add').click(); await settle();
+  A.commit($('#ooo-start'), '2026-06-13'); await settle(); A.commit($('#ooo-end'), '2026-06-14'); await settle();
+  ok(/No working days/.test($('#ooo-uses').textContent) && $('#ooo-save').disabled, 'Add time off over a weekend only says it has no working days, and Add is off (#586)');
+  A.commit($('#ooo-end'), '2026-06-15'); await settle();
+  ok(!$('#ooo-save').disabled, 'with a working day in it, Add is on again');
+  $('#ooo-cancel').click(); await settle();
   $('#ooo-add').click(); await settle();
   A.commit($('#ooo-start'), mon); A.commit($('#ooo-end'), wed); A.typeTo($('#ooo-note'), 'Vacation'); await settle();
   await clickBackdrop();
