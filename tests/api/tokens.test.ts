@@ -173,6 +173,34 @@ describe("TokensTest", () => {
   }, test);
 });
 
+// Built-in sign-in beside a sign-in proxy (#712): a token works whichever way its owner signs in, and on /ext/ the
+// proxy's header names nobody, even from a trusted proxy's address.
+describe("TokensBesideProxyTest", () => {
+  let tmp: string, srv: Server;
+  const H = { "X-Forwarded-Email": "pat@corp.example" };
+
+  beforeAll(async () => {
+    tmp = tempDir();
+    srv = await startServer(tmp, ["--local-accounts", "--trust-user-header", "X-Forwarded-Email", "--trusted-proxies", "127.0.0.1"]);
+  });
+
+  afterAll(async () => {
+    await stopServer(srv);
+    removeDir(tmp);
+  });
+
+  test("a token works for a password account and for a proxy sign-in", async () => {
+    const code = readFileSync(join(tmp, "setup-code.txt"), "utf8").trim();
+    const root = (await page(srv.port, "POST", "/api/auth/setup", { code, login: "root", name: "Root", password: "correct horse" }))[2];
+    await page(srv.port, "PATCH", "/api/modules/tokens", { on: true }, root);
+    const mine = (await page(srv.port, "POST", "/api/tokens", { name: "Local", expires: null }, root))[1].token;
+    const viaProxy = (await http(srv.port, "POST", "/api/tokens", { body: JSON.stringify({ name: "Proxy", expires: null }), headers: { "Content-Type": "application/json", ...H } })).body.token;
+    expect((await ext(srv.port, mine, "GET", "/ext/api/me"))[1].person.login).toBe("root");
+    expect((await ext(srv.port, viaProxy, "GET", "/ext/api/me", undefined, { "X-Forwarded-Email": "root" }))[1].person.login).toBe("pat@corp.example");
+    expect((await ext(srv.port, null, "GET", "/ext/api/me", undefined, H))[0]).toBe(401);
+  });
+});
+
 /** [status, body, session cookie "planner_session=…" or ""] with built-in sign-in. */
 async function page(port: number, method: string, path: string, body?: Json, cookie = ""): Promise<[number, Json, string]> {
   const r = await http(port, method, path, {
@@ -214,6 +242,11 @@ describe("TokensLocalTest", () => {
   test("a token can't add a person, since that sets a password", async () => {
     expect(await ext(srv.port, anaTok.token, "POST", "/ext/api/people", { login: "eve", password: "temporary9" })).toEqual([403, REFUSED, null]);
     expect(await ext(srv.port, anaTok.token, "POST", "/ext/api/auth/logout", {})).toEqual([403, REFUSED, null]);
+  });
+
+  test("the page itself still needs the password sign-in", async () => {
+    const r = await http(srv.port, "GET", "/api/plans", { headers: { Authorization: `Bearer ${anaTok.token}` } });
+    expect([r.status, r.body]).toEqual([401, { error: "Not signed in" }]);
   });
 
   test("a temporary password stops the token until a new one is picked; password sign-in off stops it", async () => {

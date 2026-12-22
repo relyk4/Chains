@@ -627,6 +627,36 @@ What a token changes shows in History as yours, with the token named:
 *Kyler Smith (via token "Claude")*. A token also stops working when you
 haven't opened Relyk Chains for 30 days; sign in again and it works again.
 
+## Connect an AI assistant
+
+An AI app that speaks MCP (Model Context Protocol), such as Open WebUI, can
+look things up and make changes in Relyk Chains for you. Whoever runs your
+server decides which app and model to use; [HOSTING](HOSTING.md#ai-access)
+has the setup.
+
+1. In *Settings > Access tokens*, make a token named after the app, with an
+   expiry unless you have a reason for *Never*.
+2. Copy the token and the **Address for an AI app (MCP)** shown under it
+   (`https://<your server>/ext/mcp`).
+3. In the app, add an MCP connection (in Open WebUI: *Admin settings >
+   Integrations*, **+** next to *Connectors*, **MCP**): that address as the URL,
+   **Bearer** auth with the token as the key.
+4. In a chat, try *"What time off do I have in January?"*, then *"Move it a
+   week later."*
+
+The app sees only tools for what you may do, and every change is checked as if
+you made it in the page. It may ask before changing something; say yes to let
+it go ahead. What it changes shows in History as yours, with the token named,
+and the Calendar shows it at once. Before you connect one, know that:
+
+- **It can do anything you can.** An admin's token is as powerful as the
+  admin. Make the token as the least powerful person who can do the job.
+- **Where the model runs is where your data goes.** A model on your own
+  computer or network keeps it there; a cloud model sends what the tools
+  return (plans, names, time off, notes) to its vendor.
+- **It can get things wrong.** Check History; restore a plan version if you
+  need to; *Revoke* the token to stop it at once.
+
 ## Prioritisation score
 
 *Plan settings* > *Prioritisation score* gives every task a score to rank by.

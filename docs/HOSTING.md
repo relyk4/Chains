@@ -298,6 +298,134 @@ an admin can still give them one. The server refuses to start
 with both and no `--trusted-proxies`, since anyone reaching it directly could
 otherwise send the header.
 
+### AI access
+
+An AI assistant, or any script, can work in Relyk Chains as one of its people:
+*"what time off do I have in January?"*, *"move it a week later"*. It signs in
+with an **access token** that person makes in *Settings > Access tokens*, and
+connects to the **MCP address**, where Relyk Chains offers it tools (the list
+is in [API.md](API.md#the-mcp-endpoint-and-its-tools)). Relyk Chains never
+calls the AI: the AI app calls Relyk Chains, so no outside call is added.
+
+It works behind any sign-in: built-in sign-in, a sign-in proxy such as
+Keycloak with oauth2-proxy, or both. Without a sign-in there are no people to
+act as, so there is no AI access.
+
+**What to know before turning it on**
+
+- **A token can do everything its owner can.** An admin's token is as powerful
+  as the admin. It can never make or revoke tokens, sign in, set a password or
+  turn this module on or off.
+- **Where the model runs decides where your data goes.** With a model on your
+  own machine or network, nothing the tools return leaves it. With a cloud
+  model, everything the tools return (plans, people's names, their time off,
+  notes) goes to that vendor. On an air-gapped network the model has to run
+  inside it.
+- **On one machine** (`localhost`) plain http is fine. Across a network, serve
+  it over TLS, as for built-in sign-in: the token crosses the network on every
+  request.
+- **One token per app**, with an expiry day unless there's a reason for
+  *Never*, made by the least powerful person who can do the job.
+- **The AI can get it wrong.** History shows what it did, named
+  *Kyler Smith (via token "Open WebUI")*; plan versions can be restored; and
+  *Revoke* stops the token at once.
+
+**Turn it on.** An admin turns on *Access tokens* in *Settings > Modules*
+(off on every server until then), and may keep it to PMs and admins. That is
+the only switch. Whoever runs the server can lock it off for good with
+`--modules-off tokens`.
+
+**How a token signs in.** The program sends `Authorization: Bearer <token>`
+to `/ext/mcp` (AI apps) or `/ext/api/…` (scripts, the same API as the page).
+Only the token says who it is there: the proxy's header, `X-User` and the
+session cookie are ignored, and a token never opens the page or `/api/`. A
+token works through its expiry day in the server's `--timezone`, and stops
+when it is revoked, when its owner hasn't signed in to the page for 30 days
+(using the token doesn't count), when the owner's password sign-in is turned
+off, and for everyone at once while the module is off (turning it on again
+brings the tokens back). Only its SHA-256 is stored, so a copy of `planner.db`
+or a backup opens nothing. Making and revoking tokens show in the audit log,
+and an admin can revoke anyone's. After 30 unknown tokens from one address in
+15 minutes, that address waits 15 minutes.
+
+#### Everything on one machine: built-in sign-in and a local model
+
+The worked example: Relyk Chains with built-in sign-in, and the AI app and its
+model on the same computer, so nothing leaves it. Tried with Relyk Chains
+1.0.0, [Ollama](https://ollama.com) 0.40.25, the model Qwen3 8B (`qwen3:8b`)
+and [Open WebUI](https://openwebui.com) 0.14.3, on a Mac with 24 GB of memory.
+
+1. **Relyk Chains.** Start it with built-in sign-in, and let Open WebUI's
+   container reach it by the name Docker gives this machine:
+
+   ```sh
+   ./relyk-chains --local-accounts --allowed-hosts host.docker.internal
+   ```
+
+   Make the first admin with the setup code it prints (see
+   [Built-in sign-in](#built-in-sign-in)), then turn on *Access tokens* in
+   *Settings > Modules*.
+2. **A token.** Sign in as the person the AI should act as, open
+   *Settings > Access tokens*, click *New token*, name it *Open WebUI*, pick an
+   expiry and click *Create*. Copy the token: it is shown only once.
+3. **The model.** Install Ollama and fetch the model (about 5 GB; a bigger one,
+   `qwen3:14b`, answers better where there is the memory):
+
+   ```sh
+   ollama pull qwen3:8b
+   ```
+
+4. **Open WebUI**, in Docker, talking to Ollama on this machine:
+
+   ```sh
+   docker run -d --name open-webui -p 127.0.0.1:3000:8080 \
+     -e OLLAMA_BASE_URL=http://host.docker.internal:11434 \
+     -v open-webui:/app/backend/data ghcr.io/open-webui/open-webui:main
+   ```
+
+   Open http://localhost:3000 and make its own admin account.
+5. **Connect it.** In Open WebUI: *Admin settings > Integrations*, next to
+   *Connectors* click **+** and choose **MCP**. URL
+   `http://host.docker.internal:8080/ext/mcp` (Relyk Chains' port), Auth
+   **Bearer** with the token as the key, Connection ID `chains`. *Verify
+   Connection* lists the tools; *Save*.
+6. **Use it with the model.** In *Workspace > Models*, edit `qwen3:8b`: tick
+   *Relyk Chains* under *Tools*, set *Function Calling* to **Native** (under
+   *Advanced Params*), and untick **Builtin Tools** under *Capabilities*:
+   Open WebUI's own calendar tool otherwise answers questions about time off
+   with its calendar instead of Relyk Chains'. Then, in a new chat with that
+   model, ask *"What time off do I have in January?"* and *"Move it one week
+   later."* The Calendar shows the move at once, and History names the token
+   (*Kyler Smith (via token "Open WebUI")*). A model this small now and then
+   answers with what it would call instead of calling it; ask again, or use a
+   bigger one.
+
+Without Docker, Open WebUI also installs with `pip install open-webui`; then
+the URL is `http://localhost:8080/ext/mcp` and `--allowed-hosts` isn't needed.
+
+#### Behind Keycloak and oauth2-proxy
+
+Everything above applies, plus one rule in the proxy: AI apps and scripts
+can't follow a Keycloak sign-in, so oauth2-proxy must let `/ext/` through to
+Relyk Chains, which checks the token itself:
+
+```sh
+  --skip-auth-route='^/ext/'
+```
+
+In a systemd unit the `$` of a rule is written `$$`; this one has none. Every
+other address still needs the Keycloak sign-in, and a request to `/ext/` without
+a token gets 401 from Relyk Chains, not a redirect to Keycloak. oauth2-proxy
+passes `Authorization` through on these routes. A forged `X-Forwarded-Email`
+on `/ext/` signs nobody in: Relyk Chains ignores the proxy's header there.
+[KEYCLOAK.md](KEYCLOAK.md#ai-access) shows the rule in each command, and the
+try-it kit (`deploy/keycloak-demo`) has it. With the kit, the MCP address is
+`http://host.docker.internal:4180/ext/mcp`, and Relyk Chains needs
+`--allowed-hosts host.docker.internal` as above.
+
+With built-in sign-in beside the proxy (`--local-accounts` with
+`--trusted-proxies`), a token works whichever way its owner signs in.
+
 ### People and teams
 
 Behind a sign-in proxy (or with *Demo sign-in*), everyone who signs in is added
@@ -362,44 +490,8 @@ Search: the plan itself (a download, an export or a backup) still includes them.
 Capacity likewise is only hidden from members. Each change shows in the
 team's change log. `--modules-off` still locks a module off for everyone.
 
-#### Access tokens: let a script or an AI assistant act as you
-
-Behind any sign-in (a proxy, built-in sign-in with `--local-accounts`, or demo
-sign-in), people can make access tokens once an admin turns on *Access
-tokens* in *Settings > Modules*; it starts off on every server, and
-`--modules-off tokens` keeps it off for good. Built-in sign-in alone is enough:
-nothing else needs installing or setting up.
-
-A token is a secret such as `rct_…` that a program sends as
-`Authorization: Bearer <token>` to the same API under `/ext/`, for example
-`GET https://chains.corp/ext/api/plans`. An AI app connects to the MCP address,
-`https://chains.corp/ext/mcp`, with the same token, and gets tools for what its
-owner may do (see [API.md](API.md#the-mcp-endpoint-and-its-tools)). It can do whatever its owner can do
-at that moment, with their role, team, plan access and module access, and
-nothing more; if their role changes, so does what their tokens can do. It can
-never make or revoke tokens, sign in, set a password or turn the Access tokens
-module on or off: for those, sign in to the page. The owner names it and picks
-an expiry day (it works through the end of that day in the server's
-`--timezone`) or none.
-
-- **Only its SHA-256 is stored**, and the secret is shown once, when it is
-  made, so a copy of `planner.db` or a backup opens nothing.
-- **It stops working** when it is revoked or expires, when its owner hasn't
-  signed in to the page for 30 days (using a token doesn't count), when the
-  owner's password sign-in is turned off (with built-in sign-in), and for
-  everyone at once while the module is off; turning it on again brings the
-  tokens back. A member's tokens also stop while the module is kept to PMs and
-  admins.
-- **Revoking.** Anyone revokes their own; an admin lists and revokes
-  everyone's. Making and revoking a token show in the admin audit log.
-- **Guessing** is limited: after 30 unknown tokens from one address in 15
-  minutes, that address waits 15 minutes.
-- On `/ext/` the proxy's header, `X-User`, `X-Demo-User` and the session
-  cookie are ignored, and a token is never accepted on `/api/`. Using a token
-  never shows its owner as having a plan open.
-- **Behind a sign-in proxy**, the proxy has to pass `/ext/` to the server
-  without its own sign-in, as it does for the calendar feed: with oauth2-proxy,
-  add `--skip-auth-route='^/ext/'`. The token is the sign-in there.
+*Access tokens* is a module too; see [AI access](#ai-access) for what it does
+and how to host it.
 
 ```json
 {"alex@agency.mil": "Alex Kim", "sam@agency.mil": "Sam Ortiz"}
