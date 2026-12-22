@@ -575,7 +575,13 @@ try {
     await until(() => B.$('#pio-empty #pio-add'), 'the PM\'s empty objectives page');
     ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open objectives opens its own page, marked in the sidebar');
     B.$('#pio-add').click(); await settle();
-    B.typeTo(B.$('#pio-title'), 'Ship search'); B.commit(B.$('#pio-planned'), '8'); await settle();
+    B.typeTo(B.$('#pio-title'), 'Ship search');
+    // A planned BV out of 1–10 is refused under the field, never made 1 or 10 (#644).
+    {const said = [];
+      for (const v of ['99', '0', '11', '-1']) {B.commit(B.$('#pio-planned'), v); await settle(); B.$('#pio-save').click(); await settle(); said.push(B.$('#pio-dlg') && B.$('#pio-planned').value === v && B.$('#pio-planned').getAttribute('aria-invalid') === 'true' && B.$('#pio-planned-err')?.textContent)}
+      ok(said.every(s => s === 'Planned BV is a whole number from 1 to 10.') && !(await api(PAT, 'GET', 'objectives?pi=' + (await api(PAT, 'GET', 'pis')).pis[0].id)).objectives.length,
+        'Add objective refuses a planned BV of 99, 0, 11 and -1 with the message under the field, and saves nothing')}
+    B.commit(B.$('#pio-planned'), '8'); await settle();
     B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
     B.$('#pio-save').click();
