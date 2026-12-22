@@ -8,10 +8,15 @@ Jira. The [README](../README.md) has the short tour.
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
   The name at the top of the page is trimmed of spaces when you leave it and
   takes up to 200 characters; typing past that is refused with a message.
-  Behind a sign-in, while you have no plan (you haven't made one and nobody has
-  shared one with you), the page says *You have no plans yet*, with *New plan*
-  and *Import*. It never makes a plan for you; one that someone shares with you
-  opens by itself within a few seconds.
+  The first time you open the app with no plans, you get a small *starter
+  plan*: each task is a short lesson (*Mark me done*, *Give me an end date*,
+  *Make me wait for a task*) with what to try in its Notes, which you reach
+  from a task's panel button. Behind a sign-in it is yours alone until you
+  share it under *More > Access…*, and you get it once. After that, while you
+  have no plan, the page says *You have no plans yet*, with *New plan* and
+  *Import*; a plan that someone shares with you opens by itself within a few
+  seconds. *Settings > Plans and storage* makes another starter plan, or the
+  bigger sample plan that uses every feature, whenever you want one.
 - **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says

@@ -46,9 +46,10 @@ import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, t
 let edSec: Record<string, boolean> | null = null;
 const edSecs = () => { if (!edSec) { try { edSec = JSON.parse(LS.get(K.edsec) || '{}') as Record<string, boolean> || {} } catch { edSec = {} } } return edSec };
 const edOpen = (k: string) => k === 'more' ? LS.get(K.edmore) === '1' : !!edSecs()[k];
-/** A collapsed section, open or closed per viewer; its summary names what is set inside. */
-function EdBox({ k, title, say, n, unit, children }: { k: string; title: string; say?: string | false | 0; n?: number; unit?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(() => edOpen(k));
+/** A collapsed section, open or closed per viewer; its summary names what is set inside. first: open until the viewer
+ * has opened or closed it (a starter plan's Notes, where its lessons are, #836). */
+function EdBox({ k, title, say, n, unit, first, children }: { k: string; title: string; say?: string | false | 0; n?: number; unit?: string; first?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(() => first && !Object.hasOwn(edSecs(), k) ? true : edOpen(k));
   const toggle = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
     const o = e.currentTarget.open; if (o === open) return; setOpen(o);
     if (k === 'more') LS.set(K.edmore, o ? '1' : '0'); else { edSecs()[k] = o; LS.set(K.edsec, JSON.stringify(edSec)) }
@@ -366,15 +367,18 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const nt = linksText(String(it.notes || ''), S, C).trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;
   const raid = useRaidOn() ? live(S.raid).filter(r => r.items.includes(id)) : null, raidOpen = raid?.filter(r => r.status === 'open').length ?? 0;
   const up = (a: 'up' | 'down') => act(a, () => (pm ? prioMove : move)(id, a === 'up' ? -1 : 1));
+  // A starter plan's lessons are its items' notes (#836): there Notes is the first section, and open, so a lesson shows
+  // without scrolling for it.
+  const notes = <EdBox k="notes" title="Notes" first={S.starter} say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>;
   return <>
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }} />
     <EditOnly>
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
     <LabelsField key={it.id} S={S} it={it} />
     {body}
-    <div className="edsecs">{side}
+    <div className="edsecs">{S.starter ? notes : null}{side}
       <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>
-      <EdBox k="notes" title="Notes" say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>
+      {S.starter ? null : notes}
       <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}

@@ -55,9 +55,11 @@ Dockerfile, docker-compose.yml
 1. The browser loads `index.html`, `app.js` and `app.css` from the server
    (`server/static.ts`). `web/src/main.tsx` mounts `<App />` and calls
    `boot()` (`state/store.ts`), which reads `/api/health` and the plan list
-   (creating the sample plan when there is none) and opens the last plan.
-   Behind a sign-in an empty list stays empty (decision 194): nothing is
-   created, `noPlans` is set and the page shows *You have no plans yet*.
+   (creating the starter plan, `model/starter.ts`, when there is none) and
+   opens the last plan. Behind a sign-in the starter plan is the person's
+   alone and made once (decision 195); after that an empty list stays empty
+   (decision 194): nothing is created, `noPlans` is set and the page shows
+   *You have no plans yet*.
 2. The plan is held in the store as `S` (the plan JSON, edited in place) and
    `C` (everything computed from it: `planCalc()` for what depends on the
    plan alone, then `viewCalc()` for what also depends on the view, both in

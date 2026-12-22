@@ -34,6 +34,8 @@ export const signed = (p: Person) => byline(display(p), p.via_token);
 export const BY_NAME = "COALESCE(NULLIF(name,''), NULLIF(proxy_name,''), login) COLLATE NOCASE";
 
 export const personById = (con: Database, id: number) => con.query("SELECT * FROM people WHERE id=?").get(id) as Person | null;
+/** Whether this person has had their starter plan (#836): one each, remembered whatever becomes of the plan. */
+export const hadStarter = (con: Database, id: number) => !!con.query("SELECT 1 FROM person_prefs WHERE person_id=? AND key='starter'").get(id);
 const teamById = (con: Database, id: number) => con.query("SELECT * FROM teams WHERE id=?").get(id) as TeamRow | null;
 
 // What the change log keeps of each record: enough to say what changed, with the name as it was shown then.
@@ -207,7 +209,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     // locked: modules --modules-off turns off, which apply to plan data without a sign-in too (the Decision log, #330).
     if (!me) return [{ signin: false, person: null, team: null, locked: [...CFG.modules_off] }, 200];
     const t = me.team_id === null ? null : teamById(con, me.team_id);
-    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin",
+    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin", had_starter: hadStarter(con, me.id),
       ...(CFG.local ? { can_add_person: canAddPerson(me) } : {}), modules: modulesJson(con, me) }, 200];
   }
   if (!me) return err(404, "People and teams need a sign-in proxy (--trust-user-header)");

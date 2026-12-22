@@ -297,6 +297,40 @@ describe("PlanAccessTest", () => {
   });
 });
 
+describe("StarterPlanTest", () => {
+  const { call, as } = demoServer();
+  const starter = (who: string, name: string) => call(who, "POST", "/api/plans", { name, data: { ...plan("Learn the basics"), starter: true }, starter: true });
+  const had = async (who: string) => (await as(who, "GET", "/api/me")).had_starter;
+
+  test("behind a sign-in a starter plan is its person's alone, and each person gets one (#836)", async () => {
+    expect([await had(NIA), await had(PAT)]).toEqual([false, false]);
+    const [code, p] = await starter(NIA, "Nia Newcomer's starter plan");
+    expect([code, p.name, p.access, p.my_access, p.manage_access, p.data.starter, p.updated_by]).toEqual([201, "Nia Newcomer's starter plan", "restricted", "manage", true, true, "Nia Newcomer"]);
+    expect(await as(NIA, "GET", `/api/plans/${p.id}/access`)).toMatchObject({ restricted: true, creator: { name: "Nia Newcomer" }, grants: [] });
+    // nobody else's list grows (#770): a PM and a member don't see it; an admin opens every plan
+    for (const who of [PAT, MO, SAM]) {
+      expect([who, (await call(who, "GET", `/api/plans/${p.id}`))[0], (await as(who, "GET", "/api/plans")).some((x: Json) => x.id === p.id)]).toEqual([who, 404, false]);
+    }
+    expect((await as(ADA, "GET", "/api/plans")).find((x: Json) => x.id === p.id).my_access).toBe("manage");
+    // once: the second is refused and nothing is made, also after the first is archived and deleted
+    expect([await had(NIA), await had(PAT)]).toEqual([true, false]);
+    const again: [number, Json] = [409, { error: "You have already had your starter plan" }];
+    expect(await starter(NIA, "Another")).toEqual(again);
+    await as(NIA, "PATCH", `/api/plans/${p.id}`, { archived: true });
+    await as(NIA, "DELETE", `/api/plans/${p.id}`);
+    expect([await starter(NIA, "Another"), await had(NIA), (await as(NIA, "GET", "/api/plans")).length]).toEqual([again, true, 0]);
+    // she shares hers like any plan she manages; someone else's first is still theirs
+    const [, q] = await starter(PAT, "Pat Manager's starter plan");
+    expect([q.access, (await call(NIA, "GET", `/api/plans/${q.id}`))[0]]).toEqual(["restricted", 404]);
+    const nia = (await as(ADA, "GET", "/api/people")).find((x: Json) => x.login === NIA).id;
+    await as(PAT, "PUT", `/api/plans/${q.id}/access`, { restricted: true, grants: [{ person: nia, level: "view" }] });
+    expect((await as(NIA, "GET", `/api/plans/${q.id}`)).my_access).toBe("view");
+    // an ordinary new plan is open to everyone, as before, and doesn't count as the starter
+    const [, o] = await call(SAM, "POST", "/api/plans", { name: "Ordinary", data: plan() });
+    expect([o.access, await had(SAM), (await call(NIA, "GET", `/api/plans/${o.id}`))[0]]).toEqual(["open", false, 200]);
+  });
+});
+
 describe("PlanAccessWithoutSignInTest", () => {
   let tmp = "", srv: Server;
   beforeAll(async () => { tmp = tempDir(); srv = await startServer(tmp) });
@@ -307,6 +341,14 @@ describe("PlanAccessWithoutSignInTest", () => {
     expect([p.access, p.my_access]).toEqual([undefined, undefined]);
     const [c, r] = await request(srv.port, "PUT", `/api/plans/${p.id}/access`, { restricted: true, grants: [] });
     expect([c, r.error]).toEqual([400, "Plan access needs a sign-in proxy (--trust-user-header)"]);
+  });
+
+  test("without a sign-in a starter plan is an ordinary plan, as often as asked (#836)", async () => {
+    for (const name of ["Starter plan", "Starter plan"]) {
+      const [c, p] = await request(srv.port, "POST", "/api/plans", { name, data: { ...plan(), starter: true }, starter: true });
+      expect([c, p.name, p.access, p.data.starter]).toEqual([201, name, undefined, true]);
+    }
+    expect((await api(srv.port, "GET", "/api/me")).had_starter).toBeUndefined();
   });
 });
 

@@ -18,6 +18,7 @@ web/
                         (server/planmodel.ts: norm() and compute() on stored plans, decision 190), so it stays runnable in Bun
       types.ts          Plan, Item, Link, Computed, ViewCtx…
       core.ts           constants, dates, mk, sample, blank, norm, tkUrl…
+      starter.ts        starter(): the starter plan a person with no plans gets, its tasks short lessons (#836)
       compute.ts        planCalc (compute, calc, relStats: the plan alone), viewCalc (fltSet, selection fixes: plan + view),
                         recalc (both), rowsVisible, selChain, focusSet, helpers
       links.ts          poly, route, fanOut, laneOut, xings, tagAt (shapes frozen: decision 9)

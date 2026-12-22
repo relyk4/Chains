@@ -36,13 +36,29 @@ type Ctx = { url: string; init: Record<string, string>; hash: string; undo: (() 
 /** Sets a state up on one server before its page loads (localStorage to add in `init`, the page's `hash`). Each thing
  * it makes registers its cleanup in `undo` as soon as it exists, so a prep that fails partway still cleans up. */
 type Prep = (c: Ctx) => Promise<void>;
-// The sample plan each server without a sign-in makes on its first page load, archived once so only the fresh copies
-// show in the sidebar.
+/** The full sample plan on a server, as `who` (a demo person) or as no one: its id. A build before #770 and #836 made
+ * it on the first page load. Later ones open a starter plan (#836) or none (#770), so there it is made on purpose, from
+ * Settings > Plans and storage, and the starter plan is archived and deleted: both pages then start from the same list. */
+async function fullSample(url: string, who?: string): Promise<string> {
+  const live = async () => (await api<{ id: string; name: string; archived?: boolean }[]>(url, 'plans', 'GET', undefined, who)).filter(p => !p.archived);
+  const has = async () => (await live()).some(p => p.name === 'Sample plan');
+  if (!await has()) {
+    const ctx = await b.newContext();
+    try {
+      if (who) await ctx.addInitScript(w => localStorage.setItem('planner.demo', w), who);
+      const p = await ctx.newPage();
+      await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
+      if (!await has()) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForFunction(() => document.querySelector<HTMLInputElement>('#ttl')?.value === 'Sample plan') }
+    } finally { await ctx.close() }
+  }
+  const all = await live();
+  for (const x of all) if (/starter plan$/i.test(x.name)) { await api(url, 'plans/' + x.id, 'PATCH', { archived: true }, who); await api(url, 'plans/' + x.id, 'DELETE', undefined, who) }
+  return all.find(p => p.name === 'Sample plan')!.id;
+}
+// The sample plan of each server without a sign-in, archived once so only the fresh copies show in the sidebar.
 const samples = new Map<string, Promise<{ name: string; data: unknown }>>();
 const sample = (url: string) => samples.get(url) ?? (samples.set(url, (async () => {
-  const open = async () => (await api<{ id: string; archived: boolean }[]>(url, 'plans')).find(p => !p.archived);
-  if (!await open()) { const p = await b.newPage(); await p.goto(url); await p.waitForSelector('#tal .ptx'); await p.close() }
-  const { id } = (await open())!, p = await api<{ name: string; data: unknown }>(url, 'plans/' + id);
+  const id = await fullSample(url), p = await api<{ name: string; data: unknown }>(url, 'plans/' + id);
   await api(url, 'plans/' + id, 'PATCH', { archived: true });
   return { name: p.name, data: p.data };
 })()), samples.get(url)!);
@@ -52,19 +68,9 @@ const freshPlan: Prep = async c => {
   c.init['planner.last'] = id;
 };
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example';
-// Behind a sign-in the page makes no plan by itself (#770), so each --demo-users server gets its sample plan once, as
-// Mo, from Settings > Plans and storage; a reference build from before #770 has made one on that first load already.
-const teamSamples = new Map<string, Promise<void>>();
-const teamSample = (b: Browser, url: string) => teamSamples.get(url) ?? (teamSamples.set(url, (async () => {
-  if ((await api<unknown[]>(url, 'plans', 'GET', undefined, MO)).length) return;
-  const ctx = await b.newContext();
-  try {
-    await ctx.addInitScript(who => localStorage.setItem('planner.demo', who), MO);
-    const p = await ctx.newPage();
-    await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
-    if (await p.$('#noplans')) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForSelector('#tal .ptx') }
-  } finally { await ctx.close() }
-})()), teamSamples.get(url)!);
+// Each --demo-users server gets its sample plan once, as Mo: the team states open on it.
+const teamSamples = new Map<string, Promise<string>>();
+const teamSample = (url: string) => teamSamples.get(url) ?? (teamSamples.set(url, fullSample(url, MO)), teamSamples.get(url)!);
 /** A Scrum poker session Pat started with three stories, Pat and Sam voted on the first; Mo (the page) joins it. */
 const poker = (revealed: boolean): Prep => async c => {
   const { id } = await api<{ id: string }>(c.url, 'poker', 'POST', { name: 'Sprint 12 estimates' }, PAT), u = 'poker/' + id;
@@ -242,7 +248,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
   const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}) }, hash: '', undo: [] };
   let failed = true;
   try {
-    if (st.team) await teamSample(b, url);
+    if (st.team) await teamSample(url);
     await (st.prep ?? (st.team ? null : freshPlan))?.(c);
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
     try {
