@@ -101,4 +101,19 @@ describe("IdeasTest", () => {
       expect((await as(MO, "PATCH", url, { score: null })).score).toBe(null);
     },
   }, test);
+
+  test("promoting into a plan obeys its field locks (#625)", async () => {
+    const pl = (await as(MO, "POST", "/api/plans", { name: "Structure locked", data: plan() })).id;
+    await as(MO, "PUT", `/api/plans/${pl}/access`, { restricted: true, grants: [{ person: (await as(SAM, "GET", "/api/me")).person.id, level: "edit" }] });
+    await as(MO, "PUT", `/api/plans/${pl}/locks`, { locks: ["structure"] });
+    const before = await as(SAM, "GET", `/api/plans/${pl}`), i = await as(SAM, "POST", "/api/ideas", { title: "Under the lock" });
+    expect(await call(SAM, "POST", `/api/ideas/${i.id}/promote`, { plan: pl, type: "task", parent: "f1" }))
+      .toEqual([403, { error: "Adding, removing and moving items is locked on this plan: only its managers can change it" }]);
+    const after = await as(SAM, "GET", `/api/plans/${pl}`);
+    expect([after.rev, after.data.items.length]).toEqual([before.rev, before.data.items.length]);
+    expect((await as(SAM, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === i.id)).toMatchObject({ status: "new", promoted: null });
+    // with another group locked instead, the new task carries nothing locked and goes in
+    await as(MO, "PUT", `/api/plans/${pl}/locks`, { locks: ["dates", "links"] });
+    expect((await as(SAM, "POST", `/api/ideas/${i.id}/promote`, { plan: pl, type: "task", parent: "f1" })).promoted.plan).toBe(pl);
+  });
 });

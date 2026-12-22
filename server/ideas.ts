@@ -7,7 +7,7 @@ import type { Database } from "bun:sqlite";
 import { can, canSee, type Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { display } from "./people";
-import { needPlan } from "./planaccess";
+import { needFields, needPlan } from "./planaccess";
 import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
 import { SCORE_KEYS, scoreFrom, type FactorModel } from "../shared/score";
@@ -169,6 +169,9 @@ function promote(con: Database, me: Person, user: string, r: Row, d: Data, b: Di
   const item = "idea-" + newId(), notes = `From the idea "${r.title}" (Ideas), asked by ${d.asked_by || d.by_name}.${d.description ? "\n\n" + d.description : ""}`;
   items.push({ id: item, type, parent: parent.id, name: head(r.title, 200), notes: head(notes, 10000), deps: [], ...(type === "task" ? { status: "todo" } : {}) });
   data.items = items;
+  // Field locks (#421, #625): a new item is a structure change, as in a plain save.
+  const lk = needFields(me, p, loads(p.data), data);
+  if (lk) return lk;
   savePlan(con, pid, data, head(`${user} via Ideas`, 200), `Ideas: ${r.title}`, false, me);
   d.promoted = { plan: pid, plan_name: p.name, item, type };
   if (r.status !== "planned") r.status = "planned";
