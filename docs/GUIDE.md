@@ -10,7 +10,10 @@ Jira. The [README](../README.md) has the short tour.
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
   dragged, and nothing they do is saved. Plans you can't open don't show in
-  your list or in search. Without a sign-in, every plan is open to everyone.
+  your list or in search. A copy (*More > Duplicate plan*) of a restricted plan
+  is restricted to the same people, with the same field locks; whoever copies
+  it owns the copy, and the original's owner can manage it too. Without a
+  sign-in, every plan is open to everyone.
 - **Owner** (behind a sign-in): whoever made a plan owns it and can always
   manage it. The same dialog shows the owner; the owner or an admin can
   *Transfer…* it to someone else. The old owner keeps only what their role or a

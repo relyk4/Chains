@@ -32,7 +32,7 @@ import { liveOnly, routeScenarios } from "./scenarios";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { personById, planTeamArg, routePeople } from "./people";
-import { accessArg, accessJson, canChangeAccess, needFields, needLevel, ownerArg, planLevel } from "./planaccess";
+import { accessArg, accessJson, canChangeAccess, copiedAccess, needFields, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
 import { LOCK_KEYS, normLocks } from "../shared/locks";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
@@ -94,14 +94,18 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
     let data = get(b, "data");
     if (data !== null) checkPlan(data);
     let name = text(get(b, "name"), "Plan name") as string | null;
+    let src: PlanRow | null = null;
     if (truthy(get(b, "copy_from"))) {
-      const src = planById(con, text(b.copy_from, "copy_from") as string);
+      src = planById(con, text(b.copy_from, "copy_from") as string);
       if (!src || planLevel(me, src) === "none") return err(404, "Plan to copy not found");
       data = loads(src.data);
       delete data.sample;
       if (!name) name = "Copy of " + src.name;
     }
     const pid = createPlan(con, name, data, user, me?.id ?? null);
+    // A restricted plan's copy keeps its grants and field locks (#624).
+    const access = src ? copiedAccess(src, me?.id ?? null) : null;
+    if (src && access !== null) con.query("UPDATE plans SET access=?, locks=? WHERE id=?").run(access, src.locks, pid);
     return [planRow(planById(con, pid)!, true, me), 201];
   }
   if (is("export")) {

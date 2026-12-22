@@ -109,6 +109,18 @@ const nameOf = (con: Database, table: "people" | "teams", id: number): string | 
   return r?.n ?? null;
 };
 
+/** POST /api/plans {copy_from} (#624): a copy of a restricted plan is restricted the same way, so its contents stay
+ * among the people listed. Whoever copies it owns the copy; the original's owner keeps managing it through a grant,
+ * as whoever restricts a plan they didn't create does. The copier's own grant goes: they manage what they own. An open
+ * plan's copy is open. */
+export function copiedAccess(src: AccessRow, copier: number | null): string | null {
+  const grants = grantsOf(src);
+  if (grants === null) return null;
+  const owner = src.creator_id, out: Grant[] = grants.filter(g => g.person === undefined || (g.person !== copier && g.person !== owner));
+  if (owner !== null && owner !== copier) out.push({ person: owner, level: "manage" });
+  return JSON.stringify(out);
+}
+
 /** GET /api/plans/<id>/access. */
 export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict {
   const grants = grantsOf(r) ?? [];

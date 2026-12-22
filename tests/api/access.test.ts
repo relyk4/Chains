@@ -215,6 +215,25 @@ describe("PlanAccessTest", () => {
     await as(NIA, "GET", `/api/plans?open=${q}`);
     expect((await row(MO)).viewers).toEqual([{ id: id[SAM], name: "Sam Member" }]);
   });
+
+  test("a copy of a restricted plan stays restricted (#624)", async () => {
+    const src = (await as(MO, "POST", "/api/plans", { name: "Kept close", data: { ...plan("Kept objective"), title: "Kept close" } })).id;
+    await as(MO, "PUT", `/api/plans/${src}/access`, { restricted: true, grants: [{ person: id[SAM], level: "view" }, { person: id[PAT], level: "edit" }] });
+    await as(MO, "PUT", `/api/plans/${src}/locks`, { locks: ["status"] });
+    // a viewer's copy: the copier owns it, the original's owner still manages it, the others keep their grants
+    const c = await as(SAM, "POST", "/api/plans", { copy_from: src });
+    expect([c.access, c.my_access, c.locks]).toEqual(["restricted", "manage", ["status"]]);
+    expect(await as(SAM, "GET", `/api/plans/${c.id}/access`)).toMatchObject({ restricted: true, creator: { id: id[SAM], name: "Sam Member" },
+      grants: [{ person: id[PAT], level: "edit" }, { person: id[MO], name: "Mo Member", level: "manage" }] });
+    expect((await call(NIA, "GET", `/api/plans/${c.id}`))[0]).toBe(404);
+    expect((await as(NIA, "GET", "/api/plans")).some((x: Json) => x.id === c.id)).toBe(false);
+    expect((await as(PAT, "GET", `/api/plans/${c.id}`)).my_access).toBe("edit");
+    // the owner's own copy has the same list; an open plan's copy is open
+    expect((await as(MO, "GET", `/api/plans/${(await as(MO, "POST", "/api/plans", { copy_from: src })).id}/access`)).grants.map((g: Json) => g.person))
+      .toEqual([id[SAM], id[PAT]]);
+    const open = (await as(MO, "POST", "/api/plans", { name: "Open" })).id;
+    expect((await as(SAM, "POST", "/api/plans", { copy_from: open })).access).toBe("open");
+  });
 });
 
 describe("PlanAccessWithoutSignInTest", () => {
