@@ -160,8 +160,17 @@ function teamJson(con: Database, me: Person, t: TeamRow): Dict {
   if (can(me, "team", { team_id: t.id })) c.push("rename");
   if (can(me, "admin", { team_id: t.id })) c.push("delete", "map");
   // follows: the team's members come from its group now (its mode is "group" and the server reads groups).
-  return { id: t.id, name: t.name, size, ext_id: t.ext_id, created: t.created, rev: t.rev, group: t.grp, pm_group: t.pm_grp, source: t.source,
+  const j: Dict = { id: t.id, name: t.name, size, ext_id: t.ext_id, created: t.created, rev: t.rev, group: t.grp, pm_group: t.pm_grp, source: t.source,
     follows: t.source === "group" && groupsOn(), can: c };
+  // holds: for whoever may delete the team, what deleting it deletes (sprints, PIs, objectives at every level) and the
+  // plans it leaves with no team (#581).
+  if (c.includes("delete")) {
+    const n = (sql: string) => (con.query(sql).get(t.id) as { n: number }).n;
+    j.holds = { sprints: n("SELECT COUNT(*) n FROM sprints WHERE team_id=?"), pis: n("SELECT COUNT(*) n FROM pis WHERE team_id=?"),
+      objectives: n("SELECT (SELECT COUNT(*) FROM pi_objectives WHERE team_id=?1) + (SELECT COUNT(*) FROM period_objectives WHERE team_id=?1) n"),
+      plans: n("SELECT COUNT(*) n FROM plans WHERE team_id=?") };
+  }
+  return j;
 }
 
 /** A team or person name from the body: text, trimmed, at most 80 characters. */

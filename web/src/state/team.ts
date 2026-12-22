@@ -17,8 +17,10 @@ export interface Person { id: number; login: string; name: string; team_id: numb
   cap_counted?: boolean;
   /** Their last sign-in, in seconds; null: never. */
   last_seen?: number | null }
-/** A team; group and pm_group: its sign-in groups (#212); follows: its people come from its group at each sign-in. */
-export interface Team { id: number; name: string; size: number; rev: number; group: string | null; pm_group: string | null; source: 'chains' | 'group'; follows: boolean; can: ('rename' | 'delete' | 'map')[] }
+/** A team; group and pm_group: its sign-in groups (#212); follows: its people come from its group at each sign-in;
+ * holds: for whoever may delete the team, what deleting it deletes and the plans it leaves with no team (#581). */
+export interface Team { id: number; name: string; size: number; rev: number; group: string | null; pm_group: string | null; source: 'chains' | 'group'; follows: boolean; can: ('rename' | 'delete' | 'map')[];
+  holds?: { sprints: number; pis: number; objectives: number; plans: number } }
 /** Who People & teams lists (#212); groups: the server reads sign-in groups, so teams can follow them. */
 export interface ListSettings { inactive_days: number; mapped_only: boolean; groups: boolean }
 /** A module (#181) and whether it is in use; locked: the server turned it off, so Settings can't turn it on; options:
