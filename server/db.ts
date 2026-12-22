@@ -90,6 +90,14 @@ export function db(): Database {
   return con;
 }
 
+/** Close the connection, so the next db() opens CFG.data's database afresh. For tests: each test file has its own data
+ * folder and deletes it afterwards, but they share this module, and macOS's SQLite refuses a database whose folder was
+ * deleted while it was open ("disk I/O error", #575). */
+export function closeDb(): void {
+  con?.close();
+  con = null;
+}
+
 /** Run fn in one transaction: committed when it returns, rolled back when it throws. BEGIN
  * IMMEDIATE takes the database's write lock before the first read, so a rev read inside is still current when the
  * update lands, even with another server process on the same data folder. */

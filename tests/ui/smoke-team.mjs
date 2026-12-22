@@ -4,7 +4,7 @@
 //   cd tests/ui && npm ci --ignore-scripts && node smoke-team.mjs
 // Server: as smoke.mjs (bun run server/main.ts after building web/dist, or PLANNER_SERVER_CMD).
 import {JSDOM} from 'jsdom';
-import {startServer, fields, instrument, settle, saved, until} from './lib.mjs';
+import {startServer, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 
 let server, origin;
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example', NIA = 'new@demo.example';
@@ -45,7 +45,8 @@ async function page(who, html) {
     };
     // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
     Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
-    w.fetch = (u, o) => {asked.push(String(u)); return fetch(new URL(u, origin), o)};
+    const send = pageFetch(origin);
+    w.fetch = (u, o) => {asked.push(String(u)); return send(u, o)};
     w.localStorage.setItem('planner.demo', who);
     w.localStorage.setItem('planner.theme', 'light');
     w.addEventListener('error', e => errors.push(e.message));

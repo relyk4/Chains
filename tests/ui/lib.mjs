@@ -49,6 +49,17 @@ export async function startServer(prefix, args = []) {
   }
 }
 
+/** A page's fetch, sent by Node to the server at base. Node's fetch refuses an AbortSignal made in the jsdom window
+ *  (Node 26: "Expected signal to be an instance of AbortSignal"), so the page's signal is passed on as Node's own (#576). */
+export const pageFetch = base => (u, o) => {
+  const s = o?.signal;
+  if (!s) return fetch(new URL(u, base), o);
+  const ac = new AbortController();
+  if (s.aborted) ac.abort(s.reason);
+  else s.addEventListener('abort', () => ac.abort(s.reason), {once: true});
+  return fetch(new URL(u, base), {...o, signal: ac.signal});
+};
+
 /** Field helpers for window w. React tracks field values, so a value goes through the prototype's setter, then the
  *  event the page listens for. A Select (ui/fields.tsx) is driven as a person would: its button, then the option. */
 export function fields(w) {
