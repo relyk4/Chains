@@ -1206,6 +1206,21 @@ try {
     ok(lost() && !V.$(`#plans [data-plan="${pl.id}"]`) && !V.$('#ro-badge') && V.$('#plans .rli:is(.on,.cur)'), 'losing access to the open plan leaves it for another and says why');
     V.close(); N.close()}
 
+  // field locks (#626): a refused change goes back on screen, and the next edit to a field that isn't locked saves
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', owner: 'Jo'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', owner: 'Jo'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Owner locked', data: {title: 'Owner locked', items}});
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
+    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['owner']});
+    const E = await page(SAM, html), cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const typeIn = async (td, v) => {td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(E.w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new E.w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid');
+    await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    ok(/Owner is locked on this plan/.test(E.$('#toast').textContent) && cell('1.1.1', 'owner').textContent === 'Jo', 'a change a lock refuses is said and put back on screen');
+    await typeIn(cell('1.1.2', 'name'), 'Guide v2'); await saved();
+    const P = (await api(MO, 'GET', 'plans/' + pl.id)).data, it = id => P.items.find(i => i.id === id);
+    ok(cell('1.1.2', 'name').textContent.includes('Guide v2') && it('t2').name === 'Guide v2' && it('t1').owner === 'Jo', 'the next edit, to a field that isn\'t locked, shows and saves');
+    E.close()}
+
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');
