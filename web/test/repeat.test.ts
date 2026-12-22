@@ -41,6 +41,17 @@ describe('recurring tasks', () => {
     open = doneBefore(S); a!.status = 'done';
     expect(spawnRepeats(S, null, open)[0]!.due).toBe('2027-03-31');
   });
+  test('a monthly task with both dates keeps both days and its length after a short month (#620)', () => {
+    const S = plan({ repeat: 'month' });
+    let open = doneBefore(S); S.items[1]!.status = 'done';
+    const [a] = spawnRepeats(S, null, open);
+    expect([a!.startBy, a!.due]).toEqual(['2027-02-28', '2027-02-28']);
+    open = doneBefore(S); a!.status = 'done';
+    const [b] = spawnRepeats(S, null, open);
+    expect([b!.startBy, b!.due]).toEqual(['2027-03-29', '2027-03-31']);
+    const n = norm(structuredClone({ items: S.items }))!.items.find(i => i.id === b!.id)!;
+    expect([n.repeatDay, n.repeatStartDay]).toEqual([31, 29]);
+  });
   test('every sprint moves to the next sprint on the Calendar, else the next number', () => {
     const S = plan({ repeat: 'sprint' }), open = doneBefore(S); S.items[1]!.status = 'done';
     expect(spawnRepeats(S, ['Sprint 3', 'Sprint 4', 'Sprint 4b'], open)[0]!.sprint).toBe('Sprint 4b');

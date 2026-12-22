@@ -5,7 +5,7 @@
 /** Each lockable group: its key, its name, and the item fields it covers. "structure" covers adding, removing and
  * moving items. */
 export const LOCKS = [
-  ["dates", "Planned dates", ["startBy", "due", "earliest", "gate", "target", "repeat", "repeatDay"]],
+  ["dates", "Planned dates", ["startBy", "due", "earliest", "gate", "target", "repeat", "repeatDay", "repeatStartDay"]],
   ["status", "Status", ["status"]],
   ["owner", "Owner", ["owner", "ownerId", "team"]],
   ["release", "Release", ["rel"]],

@@ -36,12 +36,15 @@ export function spawnRepeats(S: Plan, sprints: readonly string[] | null, open: R
     // A fresh occurrence: its checklist unticked, no time logged or left (the estimate stays).
     delete c.synced; delete c.logged; delete c.left;
     if (c.check) c.check = c.check.map(x => ({ id: x.id, t: x.t }));
-    // A monthly series keeps the day it started on (the due date's, else the start-by's) through shorter months.
+    // A monthly series keeps the day it started on (the due date's, else the start-by's) through shorter months; with
+    // both dates, the start keeps its own day too, so the task keeps its length after February (#620).
     const day = r === 'month' ? it.repeatDay ?? (+(it.due || it.startBy).slice(8, 10) || undefined) : undefined;
-    c.startBy = it.startBy && nextDate(it.startBy, r, it.due ? undefined : day); c.due = it.due && nextDate(it.due, r, day);
+    const startDay = r === 'month' && it.due && it.startBy ? it.repeatStartDay ?? (+it.startBy.slice(8, 10) || undefined) : undefined;
+    c.startBy = it.startBy && nextDate(it.startBy, r, it.due ? startDay : day); c.due = it.due && nextDate(it.due, r, day);
     if (day) c.repeatDay = day; else delete c.repeatDay;
+    if (startDay) c.repeatStartDay = startDay; else delete c.repeatStartDay;
     if (r === 'sprint' && it.sprint) { const n = nextSprint(it.sprint, sprints); if (n) c.sprint = n; else delete c.sprint }
-    delete it.repeat; delete it.repeatDay;
+    delete it.repeat; delete it.repeatDay; delete it.repeatStartDay;
     S.items.splice(i + 1, 0, c); out.push(c); i++;
   }
   return out;
