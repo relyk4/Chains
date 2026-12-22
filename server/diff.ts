@@ -1,6 +1,10 @@
 // The field-level change log: what one save changed, as rows people read in History.
 import { dumps, get, hkey, isDict, len, head, str, strip, truthy, type Dict, type JsonVal } from "./compat";
 import { DATE_LABELS } from "../shared/plan.ts";
+import { FACTORS } from "../shared/score.ts";
+import { CF_TYPES } from "../web/src/model/fields.ts";
+import { RULE_THEN, RULE_WHEN } from "../web/src/model/rules.ts";
+import { MODELS, SP_SRC } from "../web/src/model/score.ts";
 
 type Change = [item_id: unknown, item_type: string, item_name: unknown, field: string, old: unknown, new: unknown];
 
@@ -143,6 +147,47 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     else if (s(o) !== s(d)) out.push(["plan", "plan", ttl, "Shared Grid view changed", vname(d), vname(d)]);
   }
   for (const [vid, o] of ov) if (!nv.has(vid)) out.push(["plan", "plan", ttl, "Shared Grid view removed", vname(o), ""]);
+  // Custom fields (#360), automation rules (#414) and scoring (#622): one line per field or rule added, removed or changed.
+  const of = byId(get(old, "fields", []), true), nf = byId(get(nw, "fields", []), true);
+  const fname = (id: unknown) => s(get(nf.get(id) ?? of.get(id) ?? {}, "name"));
+  const ftxt = (d: Dict) => {
+    const opts = get(d, "options");
+    return `${s(get(d, "name"))} (${lookup(Object.fromEntries(CF_TYPES), get(d, "type"), s(get(d, "type")))}${Array.isArray(opts) && opts.length ? `: ${opts.map(str).join(", ")}` : ""})`;
+  };
+  for (const [fid, d] of nf) {
+    const o = of.get(fid);
+    if (!o) out.push(["plan", "plan", ttl, "Custom field added", "", ftxt(d)]);
+    else if (ftxt(o) !== ftxt(d)) out.push(["plan", "plan", ttl, "Custom field changed", ftxt(o), ftxt(d)]);
+  }
+  // A removed field takes every item's value with it: the line says how many.
+  for (const [fid, o] of of) {
+    if (nf.has(fid)) continue;
+    const n = [...oi.values()].filter(i => { const c = get(i, "custom"); return isDict(c) && !blank(get(c, fid as string)) }).length;
+    out.push(["plan", "plan", ttl, "Custom field removed", n ? `${ftxt(o)}, ${n} value${n === 1 ? "" : "s"}` : ftxt(o), ""]);
+  }
+  const ru = (d: Dict) => {
+    const w = lookup(Object.fromEntries(RULE_WHEN), get(d, "when"), s(get(d, "when")));
+    const t = lookup(Object.fromEntries(RULE_THEN), get(d, "then"), s(get(d, "then")));
+    const v = (f: string, x: unknown) => (f === "status" ? lookup(STATUS, x, s(x)) : s(x));
+    const tv = get(d, "then") === "unsprint" ? "" : ` ${v(get(d, "then") === "status" ? "status" : "", get(d, "tv"))}`;
+    return `When ${w} ${v(get(d, "when") === "status" ? "status" : "", get(d, "wv"))}, ${t}${tv}${get(d, "off") === true ? " (off)" : ""}`;
+  };
+  const orr = byId(get(old, "rules", []), true), nrr = byId(get(nw, "rules", []), true);
+  for (const [rid, d] of nrr) {
+    const o = orr.get(rid);
+    if (!o) out.push(["plan", "plan", ttl, "Automation rule added", "", ru(d)]);
+    else if (ru(o) !== ru(d)) out.push(["plan", "plan", ttl, "Automation rule changed", ru(o), ru(d)]);
+  }
+  for (const [rid, o] of orr) if (!nrr.has(rid)) out.push(["plan", "plan", ttl, "Automation rule removed", ru(o), ""]);
+  const sc = (v: unknown): string => {
+    if (!isDict(v)) return "None";
+    const m = get(v, "model"), f = get(v, "f"), w = get(v, "w");
+    const src = (x: unknown) => (x === SP_SRC ? "Story points" : fname(x) || "?");
+    const parts = isDict(f) ? ((lookup(FACTORS, m, []) as { k: string; l: string }[])).filter(x => Object.hasOwn(f, x.k)).map(x => `${x.l} = ${src(f[x.k])}`)
+      : isDict(w) ? Object.entries(w).map(([k, x]) => `${src(k)} × ${s(x)}`) : [];
+    return `${lookup(Object.fromEntries(MODELS), m, s(m))}${parts.length ? `: ${parts.join(", ")}` : ""}`;
+  };
+  if (sc(get(old, "score")) !== sc(get(nw, "score"))) out.push(["plan", "plan", ttl, "Scoring", sc(get(old, "score")), sc(get(nw, "score"))]);
 
   for (const [iid, it] of ni) {
     const kind = lookup(KIND, get(it, "type"), get(it, "type", ""));
@@ -155,6 +200,12 @@ export function diff(oldIn: Dict | null, nw: Dict): Change[] {
     for (const [f, label] of ITEM_FIELDS) {
       const a = get(was, f), b = get(it, f);
       if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), own[f] ?? label, f === "st" ? stShow(was, a) : show(f, a), f === "st" ? stShow(it, b) : show(f, b)]);
+    }
+    // Custom values by field name, in the plan's field order; a removed field's values are counted on its own line.
+    const ocv = get(was, "custom"), ncv = get(it, "custom");
+    for (const fid of nf.keys()) {
+      const a = isDict(ocv) ? get(ocv, fid as string) : undefined, b = isDict(ncv) ? get(ncv, fid as string) : undefined;
+      if (s(a) !== s(b) && !(blank(a) && blank(b))) out.push([iid, kind, get(it, "name", ""), fname(fid), s(a), s(b)]);
     }
     const mp = markPos(was, names), np = markPos(it, names);
     if (mp !== np) out.push([iid, kind, get(it, "name", ""), "Position", mp, np]);
