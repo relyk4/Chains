@@ -1389,8 +1389,18 @@ try {
         'Effort -3 and abc and Confidence 250 are refused beside the field and nothing is saved: ' + said.join('|'));
       P.$('#id-sc-ok').click();
       ok(await until(async () => (await idea()).score?.value === 80 && !P.$('#id-sc'), 'the saved score'), 'fixed, Save saves the score shown')}
-    P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page'); P.$('#hc-new').click(); await settle(); P.$('#hc-go').click();
+    P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page');
+    // #682: the page says what others see and that an admin's backup holds each person's answers; it no longer says anonymous.
+    {const hero = P.$('#hc-hero-h').parentElement.querySelector('p').textContent;
+      ok(!/anonymous/i.test(hero) && hero.endsWith('An admin\'s backup of the team data does hold each person\'s answers.'), 'the Health check says an admin\'s backup holds each person\'s answers')}
+    P.$('#hc-new').click(); await settle(); P.$('#hc-go').click();
     ok(await until(() => !P.$('#hc-start') && P.$('#hc-open'), 'the open round'), 'Start round opens a dialog; starting closes it and shows the open round');
+    ok(P.$('#hc-who')?.textContent.endsWith('an admin\'s backup holds your answer with your name.'), 'where you answer, it says an admin\'s backup holds your answer with your name');
+    {await api(MO, 'PUT', `pulse/${(await api(MO, 'GET', 'pulse')).open.id}/answer`, {scores: (await api(MO, 'GET', 'pulse')).open.questions.map(() => 3)});
+      // (by_name is who started the round, Mo here; no answer comes with a name.)
+      const seen = [await api(PAT, 'GET', 'pulse'), await api(SAM, 'GET', 'pulse')];
+      ok(seen.every(r => r.open.mine === null && !JSON.stringify(r).includes(MO) && !('person' in r.open)) && !(await api(PAT, 'GET', 'export')).team_data,
+        'the PM and a teammate receive no one\'s answer or sign-in, and only an admin\'s backup holds them')}
     // #680: Close round asks first, saying how many of the team answered and that under 3 no averages show; a closed
     // round says why it has none, and reopens from the trend's table (Mo started it); the PM deletes a closed round.
     {const l = await api(MO, 'GET', 'pulse'), rid = l.open.id, scores = l.open.questions.map(() => 4);
