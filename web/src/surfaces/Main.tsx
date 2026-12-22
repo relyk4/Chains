@@ -19,7 +19,7 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
-import { FST, fltN, held, initials, lateHeld } from '../model/compute';
+import { extProgress, FST, fltN, initials, lateHeld, msProgress, taskCounts } from '../model/compute';
 import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
@@ -121,14 +121,15 @@ const openPlanSettings = () => setView({ calOpen: true, sel: null, selRel: null,
 // ------------------------------------------------------------------ summary (map.js renderStats)
 function Summary({ S, C }: { S: Plan; C: Computed }) {
   const focus = useStore(s => s.v.focus);
-  const c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
+  // Blocked, held up, milestones and externals count as everywhere else (#595).
+  const c = taskCounts(C), msp = msProgress(C), xp = extProgress(C);
   const nodes = [...C.mss, ...C.exts, ...C.order];
-  const down = C.order.filter(t => held(C, t.id) && C.eff[t.id] !== 'blocked').length, mr = C.mss.filter(m => C.done(m.id)).length;
+  const down = c.held, mr = msp.done;
   const all = [...nodes, ...C.feats].flatMap(n => C.own(n)), bl = all.filter(l => l.st === 'blocked').length, nw = Object.keys(C.warn).length;
   const dfl = nodes.map(n => C.df[n.id] || {}), nl = dfl.filter(f => f.ls || f.od).length, no = dfl.filter(f => f.od).length, nr = dfl.filter(f => f.rk).length;
   const lh = nodes.filter(n => lateHeld(C, n.id) && !C.df[n.id]?.od && !C.df[n.id]?.ls).length;
-  const xd = C.exts.filter(x => C.done(x.id)).length, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
-  const n = C.order.length, nd = c.done || 0, pct = n ? Math.min(nd < n ? 99 : 100, Math.round(nd / n * 100)) : 0;
+  const xd = xp.done, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
+  const n = C.order.length, nd = c.done, pct = n ? Math.min(nd < n ? 99 : 100, Math.round(nd / n * 100)) : 0;
   const pr = (k: string) => ({ 'data-focus': k, 'aria-pressed': focus === k, onClick: () => toggleFocus(k) });
   const s = (x: number, one: string, many: string) => x === 1 ? one : many;
   const segs = ([['done', 'done'], ['doing', 'in progress'], ['ready', 'ready now'], ['waiting', 'waiting'], ['blocked', 'blocked']] as const).filter(([k]) => c[k]);
@@ -138,7 +139,7 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
   // [key, class, count, chip word (blocked, late, at risk only), full words, tooltip, shown]. Blocked shows when only
   // held-up work is left, late when only work held up by overdue items is.
   const probs: [string, string, number, string, string, string, number][] = [
-    ['blocked', 'a-red', c.blocked || 0, 'blocked', `blocked${down ? ` · ${down} held up` : ''}`, 'Blocked tasks and the tasks held up behind them', (c.blocked || 0) + down],
+    ['blocked', 'a-red', c.blocked, 'blocked', `blocked${down ? ` · ${down} held up` : ''}`, 'Blocked tasks and the tasks held up behind them', c.blocked + down],
     ['late', 'a-late', nl, 'late', `late${no ? ` · ${no} overdue` : ''}${lh ? ` · ${lh} held up` : ''}`, 'Late or overdue items and the ones held up by overdue work', nl + lh],
     ['risk', 'a-risk', nr, 'at risk', 'at risk', 'Items at risk of missing their date', nr],
     ['warn', 'a-red', nw, '', s(nw, 'link conflict', 'link conflicts'), 'Tasks whose status breaks a link: started or finished before what they wait on', nw],
@@ -146,7 +147,7 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
     ['ext', 'a-late', xbad ? xo.length : 0, '', `${s(xo.length, 'external item', 'external items')} not delivered`, 'External items not yet delivered, some overdue or at risk, and the work that waits on them', xbad ? xo.length : 0],
   ];
   const more = probs.filter(p => p[6]), top = more.filter(p => p[3]).map(p => chip(p[0], p[1], p[2], p[3] + (p[2] ? '' : p[4].slice(p[3].length)), p[5]));
-  const ms = C.mss.length ? `${mr} of ${C.mss.length} milestones` : '', xb = C.exts.length ? <Tip tip="Highlight the external items not yet delivered and the work that waits on them"><button className="pmx" {...pr('ext')}>{`${xd} of ${C.exts.length} external items delivered`}</button></Tip> : null;
+  const ms = msp.all ? `${mr} of ${msp.all} milestones` : '', xb = xp.all ? <Tip tip="Highlight the external items not yet delivered and the work that waits on them"><button className="pmx" {...pr('ext')}>{`${xd} of ${xp.all} external items delivered`}</button></Tip> : null;
   // The status date sits in the header; phones hide that, so the summary carries its own copy.
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   return <div id="tal" className="smry" role="region" aria-label="Plan summary">

@@ -4,7 +4,7 @@
 // given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
 import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
-import { featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder } from '../model/compute';
+import { extProgress, featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
 import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types';
@@ -183,8 +183,9 @@ function mapRows(K: Ctx, hid: HidLinks) {
   rows.forEach((row, i) => {
     const y = i * RH;
     if (row.type === 'exth') {
-      BG.push(<div key={'bg' + row.id} className="rbg exth" style={{ top: y, height: RH }}></div>); const xs = C.exts.filter(x => PM || inTop(x)), xd = xs.filter(x => C.done(x.id)).length;
-      L.push(<SecRow key={row.id} tog="__ext" cls="exth" open={!S.extCollapsed} name="External dependencies" meta={`${xd} of ${xs.length} delivered`} style={padSt(RH)} extra={linkHint(hid[i], '__ext')} />);
+      // The heading counts the plan's every external item, as the plan summary does (#595); the section lists its own.
+      BG.push(<div key={'bg' + row.id} className="rbg exth" style={{ top: y, height: RH }}></div>); const xs = C.exts.filter(x => PM || inTop(x)), xp = extProgress(C);
+      L.push(<SecRow key={row.id} tog="__ext" cls="exth" open={!S.extCollapsed} name="External dependencies" meta={`${xp.done} of ${xp.all} delivered`} style={padSt(RH)} extra={linkHint(hid[i], '__ext')} />);
       if (S.extCollapsed) xs.filter(x => !FV || FV.has(x.id)).forEach(x => B.push(xMark(x, i, false, 'x' + x.id))); return;
     }
     if (row.type === 'nph') {
@@ -193,8 +194,8 @@ function mapRows(K: Ctx, hid: HidLinks) {
     }
     BG.push(<div key={'bg' + row.id} className={`rbg ${row.type}`} style={{ top: y, height: RH }}></div>);
     if (row.type === 'msh') {
-      const ms = C.mss.filter(m => PM || inTop(m)), mr = ms.filter(m => C.done(m.id)).length;
-      L.push(<SecRow key={row.id} tog="__ms" cls="msh" open={!S.msCollapsed} name="Milestones" meta={`${mr} of ${ms.length} reached`} style={padSt(RH)} extra={linkHint(hid[i], '__ms')} />);
+      const ms = C.mss.filter(m => PM || inTop(m)), mp = msProgress(C);
+      L.push(<SecRow key={row.id} tog="__ms" cls="msh" open={!S.msCollapsed} name="Milestones" meta={`${mp.done} of ${mp.all} reached`} style={padSt(RH)} extra={linkHint(hid[i], '__ms')} />);
       if (S.msCollapsed) ms.filter(m => !FV || FV.has(m.id)).forEach(m => B.push(msMark(m, i, 'm' + m.id))); return;
     }
     const it = row as Item;

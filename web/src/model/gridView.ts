@@ -11,7 +11,7 @@ import { scoreOf } from './score';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
-import { groupRows, held, lateHeld, ROOT, rowsVisible } from './compute';
+import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible } from './compute';
 import { rollup, timeOf } from './time';
 import { grpLate, grpRisk, grpSet, isGrp } from './grpDates';
 
@@ -33,8 +33,9 @@ function flagKeys(C: Computed, it: Item): string[] {
   const f = C.df[it.id] || {}, o: string[] = [];
   if (f.od || f.ls || lateHeld(C, it.id)) o.push('late');
   if (f.rk) o.push('risk');
-  if (it.type === 'task' ? C.eff[it.id] === 'blocked' : it.type === 'ext' && it.status === 'blocked') o.push('blocked');
-  if (held(C, it.id)) o.push('held');
+  // Blocked and held up as the plan summary counts them (#595); an external item says Blocked itself.
+  if (isBlocked(it) || (it.type === 'ext' && it.status === 'blocked')) o.push('blocked');
+  if (heldUp(C, it)) o.push('held');
   return o;
 }
 const dueOf = (C: Computed, it: Item) => isGrp(it) ? C.gd[it.id]?.due ?? null : isDated(it) ? C.df[it.id]?.due ?? dn(it.due) : null;

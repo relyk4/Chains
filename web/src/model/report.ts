@@ -7,7 +7,7 @@ import { DATE_LABELS } from '../../../shared/plan';
 import { dn, live, fd, KIND, RAIDT, raidLate, DST, XSL } from './core';
 import { linksText } from './textLinks';
 import { grpFlagT, grpSay } from './grpDates';
-import { flagT, lateHeld, planCalc } from './compute';
+import { extProgress, flagT, lateHeld, msProgress, planCalc, taskCounts } from './compute';
 import { comparePlans, stepTxt, type ItemDiff } from './compare';
 import type { Computed, Item, ItemType, Plan } from './types';
 import type { Burn } from './burndown';
@@ -71,12 +71,12 @@ function slip(d: ItemDiff): string {
 /** The report for the plan now (N) since the baseline (B). raid / dec: whether those modules are on. */
 export function buildReport(B: Plan, N: Plan, on: { raid: boolean; dec: boolean }, bc?: Computed, nc?: Computed): ReportData {
   const CB = bc ?? planCalc(B), CN = nc ?? planCalc(N), cmp = comparePlans(B, N, CB, CN);
-  const tasks = N.items.filter(n => n.type === 'task'), mss = N.items.filter(n => n.type === 'ms'), exts = N.items.filter(n => n.type === 'ext');
-  const cnt = (st: string) => tasks.filter(t => t.status === st).length, done = tasks.filter(t => CN.done(t.id)).length;
+  // Counted as the plan summary and the Board count them (#595).
+  const c = taskCounts(CN), tasks = CN.order.length, msp = msProgress(CN), xp = extProgress(CN);
   const progress: Progress = {
-    tasks: tasks.length, done, doing: cnt('doing'), blocked: cnt('blocked'), todo: tasks.length - done - cnt('doing') - cnt('blocked'),
-    pct: tasks.length ? Math.round(done * 100 / tasks.length) : 0,
-    ms: mss.length, msDone: mss.filter(m => CN.done(m.id)).length, ext: exts.length, extDone: exts.filter(x => CN.done(x.id)).length,
+    tasks, done: c.done, doing: c.doing, blocked: c.blocked, todo: c.ready + c.waiting,
+    pct: tasks ? Math.round(c.done * 100 / tasks) : 0,
+    ms: msp.all, msDone: msp.done, ext: xp.all, extDone: xp.done,
   };
   const order = [...CN.order, ...CN.mss, ...CN.exts].filter(leaf);
   const finished = order.filter(n => CN.done(n.id) && !(CB.map[n.id] && CB.done(n.id)))
