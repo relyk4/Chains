@@ -655,7 +655,9 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   version from History does: its items, roadmap, Decision log, Risks & issues, statuses, saved filters and shared Grid
   views. Item comments are not in it.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,
-  `relyk-chains-backup-YYYY-MM-DD.json`. Plan exports (*Download plan (JSON)*,
+  `relyk-chains-backup-YYYY-MM-DD.json`. Importing that file lists its plans first, each with a box: plans already in
+  your list start unticked (restoring one makes a second copy), and plans that can't be read are greyed out. *Restore*
+  brings back the ticked ones as new plans and says how many came back and which couldn't be read. Plan exports (*Download plan (JSON)*,
   *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
 - *Settings* (Plan settings, shared by everyone) > *Item IDs* switches features and tasks from outline
   numbers (`1.2.3`) to their ticket keys (`UDM-123`) everywhere, CSV export
