@@ -330,8 +330,8 @@ to work you follow, with a count of what you haven't read:
   entry; a run of saves by one person is one entry until you read it.
 - **Comments** on what you watch, and any comment that **@mentions** you by
   name or sign-in id, wherever it is.
-- **Assignments**: a task whose owner is set to you (picked from the people
-  list).
+- **Assignments**: a task whose owner is set to you (your name picked from the
+  people list or typed, in the item's Owner box or the Grid's Owner cell).
 
 Click an entry to open its plan and item; it's marked read. *Mark all read*
 clears the count. Nothing is sent by email or anywhere else: the page checks
