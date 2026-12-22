@@ -1279,6 +1279,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
     ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
     typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
+    // Leaving the page and coming back keeps the report being written (#635).
+    $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
+    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report again');
+    ok($('#rpt-sum').value === 'Steady week.' && $('#rpt-rag [data-rag=amber]').getAttribute('aria-pressed') === 'true', 'leaving the Status report and coming back keeps the summary and status being written');
     $('#rpt-save').click(); await until(() => $('#rpt-saved-by'), 'the saved report');
     const sent = $('#rpt-doc').textContent;
     ok($$('#rpt-ul [data-rpt]').length === 1 && $('#rpt-summary')?.textContent === 'Steady week.' && $('#rpt-doc .rag.amber') && !$('#rpt-sum'), 'Save report lists it and opens it read-only with its summary and RAG');

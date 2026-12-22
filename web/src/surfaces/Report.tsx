@@ -15,6 +15,7 @@ import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
+import { K, SS } from '../state/prefs';
 import { CheckRow, Count, Segmented } from '../ui/controls';
 import { calendar } from '../state/ooo';
 import { currentSprint, sprints } from '../state/sprints';
@@ -35,6 +36,17 @@ interface Version { id: number; ts: number; note: string }
 const RAG_KEYS = Object.keys(RAGS) as Rag[];
 const longDate = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const vName = (v: { note: string; ts: number }) => `${baseName(v.note)}, ${dtFmt(v.ts)}`;
+/** A new report as it is being written (#635): kept for the session, per plan, so leaving the page (a link in the
+ * preview, another page) and coming back finds it as it was. rag null: the plan's suggestion; since null: the default. */
+interface DraftState { rag: Rag | null; summary: string; burn: boolean; rm: boolean; since: number | null }
+const NO_DRAFT: DraftState = { rag: null, summary: '', burn: false, rm: false, since: null };
+function readDraft(plan: string): DraftState {
+  try {
+    const o = JSON.parse(SS.get(K.rptDraft(plan)) || '{}') as Record<string, unknown>;
+    return { rag: RAG_KEYS.includes(o.rag as Rag) ? o.rag as Rag : null, summary: typeof o.summary === 'string' ? o.summary : '', burn: o.burn === true, rm: o.rm === true,
+      since: Number.isInteger(o.since) ? o.since as number : null };
+  } catch { return NO_DRAFT }
+}
 
 export function Report({ plan }: { plan: string }) {
   const title = useStore(s => s.plan.S.title);
@@ -89,13 +101,15 @@ function RagChip({ rag }: { rag: Rag }) { return <i className={ragChip(rag)}>{RA
 function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number | null; onSaved: (m: SavedMeta) => void; saves: ReactNode }) {
   const edit = useCanEdit();
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
-  const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [pick, setPick] = useState<number | null>(null), [bad, setBad] = useState<number[]>([]);
+  const [draft, setDraft] = useState(() => readDraft(plan)), pick = draft.since;
+  const keep = (p: Partial<DraftState>) => { const n = { ...draft, ...p }; setDraft(n); SS.set(K.rptDraft(plan), JSON.stringify(n)) };
+  const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [bad, setBad] = useState<number[]>([]);
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
   // The RAG starts from the plan (late or blocked work red, at risk amber) until the PM picks one.
-  const [picked, setRag] = useState<Rag | null>(null), suggested = useMemo(() => planRag(C), [C]), rag = picked ?? suggested;
-  const [summary, setSummary] = useState(''), [busy, setBusy] = useState(false), [withBurn, setWithBurn] = useState(false), [withRm, setWithRm] = useState(false);
+  const suggested = useMemo(() => planRag(C), [C]), rag = draft.rag ?? suggested, summary = draft.summary, withBurn = draft.burn, withRm = draft.rm;
+  const [busy, setBusy] = useState(false);
   // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
   const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) ?? null : null), [sl, day]);
   const burn = useBurn(withBurn ? sprint : null, day, 'sp');
@@ -134,6 +148,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       const sum = summary.trim();
       const m = await saveReport(plan, { rag, summary: sum, since_vid: since, data: { report: data, since: sinceMeta, links: freezeLinks(sum, S, C) } });
       toast('Report saved.');
+      SS.del(K.rptDraft(plan));
       onSaved(m);
     } catch (e) { toast('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
   };
@@ -142,18 +157,18 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       <section className="rpt-tools" aria-labelledby="rpt-new-h">
         <h3 className="rpt-fh" id="rpt-new-h">New report</h3>
         <label className="field" id="rpt-since-l">Compare with
-          {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => setPick(Number(x))} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
+          {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => keep({ since: Number(x) })} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
             : <span className="muted">{vs ? 'No saved versions yet: the report compares the plan with itself.' : 'Loading…'}</span>}
           <span className="hint">The report lists what changed since this version.</span></label>
         <FieldGroup label="Overall status" labelId="rpt-rag-l">
-          <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={setRag} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} />
+          <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={r => keep({ rag: r })} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} />
           <span className="hint" id="rpt-rag-hint">{rag === suggested ? 'Suggested from the plan: red for blocked or late work, amber for work at risk.' : `The plan suggests ${RAGS[suggested]}.`}</span></FieldGroup>
-        {sprint && sprint.start <= day ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={setWithBurn}
+        {sprint && sprint.start <= day ? <CheckRow cls="ckf" id="rpt-burn" checked={withBurn} onChange={on => keep({ burn: on })}
           inner={<span>{`Sprint burndown: ${sprint.name}`}<span className="hint">The plan's tasks in the sprint, day by day.</span></span>} /> : null}
-        {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={setWithRm}
+        {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={on => keep({ rm: on })}
           inner={<span>High-level roadmap<span className="hint">The plan's roadmap for stakeholders, read only.</span></span>} /> : null}
         <label className="field">Summary
-          <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={setSummary} /></label>
+          <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
         {mayChange ? <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
           <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
           : <p className="hint" id="rpt-ro">Only PMs and admins save reports. You can print this one.</p>}
