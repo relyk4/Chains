@@ -20,7 +20,8 @@ import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
-import { FIB, nextStory as nextOf } from "../shared/poker";
+import { GONE, LINK_RE } from "../shared/links";
+import { FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
 export const DECKS = {
@@ -289,6 +290,25 @@ const listJson = (t: number) => {
   };
 };
 
+/** A task's Notes as its story's description (#809): each `[[…]]` link as the words the page shows for it (an item's
+ * key and name, a decision's or RAID entry's type and title), since a round has no plan to look a link up in. */
+function notesText(notes: unknown, data: unknown, byId: Map<unknown, Dict>): string {
+  if (typeof notes !== "string") return "";
+  const entry = (list: unknown, id: string) => (Array.isArray(list) ? list : []).filter(isDict).find(x => x.id === id);
+  return notes.replace(LINK_RE, (_, kind: "item" | "dec" | "raid", id: string) => {
+    if (kind === "item") {
+      const it = byId.get(id);
+      if (!it) return `(${GONE.item})`;
+      const key = txt(it.type === "ext" ? it.ref : it.key, 40).trim(), name = txt(it.name, 200) || "Untitled";
+      return key ? `${key} ${name}` : name;
+    }
+    const e = entry(get(data, kind === "dec" ? "decisions" : "raid", []), id);
+    if (!e) return `(${GONE[kind]})`;
+    const type = kind === "dec" ? "Decision" : txt(e.type, 20).replace(/^./, c => c.toUpperCase());
+    return `${type}: ${txt(e.title, 200) || (kind === "dec" ? "Untitled decision" : "Untitled")}`;
+  });
+}
+
 /** A story from the body: typed (title, description), a Jira key, or a task from a plan the server looks up. */
 function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
   if (!isDict(b)) return err(400, "Each story must be an object");
@@ -299,7 +319,7 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
     // Its points are saved back to the plan, so adding one needs edit access (#375).
     const no = needLevel(me, r, "edit");
     if (no) return no;
-    const items = (get(loads(r.data), "items", []) as Dict[]).filter(isDict);
+    const data = loads(r.data), items = (get(data, "items", []) as Dict[]).filter(isDict);
     const it = items.find(x => x.id === b.item && x.type === "task");
     if (!it) return err(404, "Task not found in that plan");
     const byId = new Map(items.map(x => [x.id, x]));
@@ -307,7 +327,7 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
     const deps = (Array.isArray(it.deps) ? it.deps : []).filter(isDict).map(d => byId.get(d.id))
       .filter((x): x is Dict => !!x).map(x => txt(x.key, 40) || txt(x.name, 80));
     const out = {
-      ...base, title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(it.notes, 2000),
+      ...base, title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(notesText(it.notes, data, byId), STORY_DESC_MAX),
       // The plan's numbering and steps are computed by the page, which sends them along to show.
       plan: { id: r.id, name: r.name, item: String(it.id), code: txt(b.code, 20), feature: parent?.type === "feat" ? txt(parent.name, 200) : "",
         owner: txt(it.owner, 80), step: txt(b.step, 20), deps: deps.slice(0, 20) },
@@ -317,7 +337,7 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
   }
   const key = txt(b.key, 40), title = txt(b.title, 200) || key;
   if (!title) return err(400, "A story needs a title or a Jira key");
-  return { ...base, title, key, desc: txt(b.desc, 2000), plan: null };
+  return { ...base, title, key, desc: txt(b.desc, STORY_DESC_MAX), plan: null };
 }
 
 /** The plan task's Story points now (null when unset); undefined when the plan or the task is gone. */

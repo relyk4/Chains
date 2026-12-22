@@ -95,12 +95,24 @@
 .pk-acts2{display:flex;flex-wrap:wrap;gap:var(--s3)}
 .pk-cur{padding:var(--s4) var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
 .pk-cur h3{margin:var(--s2) 0 0;font-size:var(--t-xl);font-weight:var(--w-bold);text-wrap:balance}
+.pk-curh{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4)}
+.pk-curh h3{flex:1;min-width:0}
+.pk-curh .btn{flex:none;margin-top:var(--s2)}
 .pk-meta{margin:0;color:var(--mute);font-size:var(--t-sm)}
 .pk-meta b{color:var(--ink)}
 .pk-chips{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
 .pk-chips{align-items:center}
 .pk-chips .chip{padding-block:var(--s1);border-color:var(--line);color:var(--mute);font-weight:var(--w-regular)}
 .pk-desc{max-width:70ch;margin:var(--s3) 0 0;color:var(--mute);white-space:pre-wrap}
+.pk-more{margin:var(--s3) 0 0;font-size:var(--t-sm)}
+/* With a task's panel open on a wide screen the round ends at the panel's edge, so cards can still be picked (#809);
+   narrower, the panel covers the round as an overlay. */
+@media(min-width:900px){:root:has(#dr.open) .pk-body{margin-right:var(--pw)}}
+/* Up to a laptop's width that leaves the round too little room, so the story list steps aside while the panel is open. */
+@media(min-width:900px) and (max-width:1440px){
+ :root:has(#dr.open) .pk-body{grid-template-columns:minmax(0,1fr)}
+ :root:has(#dr.open) .pk-stories{display:none}
+}
 .pk-chips .pk-open{gap:var(--s1);font-size:var(--t-sm)}
 .pk-open .ico{font-size:var(--ico-sm)}
 

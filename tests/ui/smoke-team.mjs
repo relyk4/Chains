@@ -1234,7 +1234,7 @@ try {
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows
   // to Nia as voted, not its value; the reveal shows both; saving writes Story points to the plan task
   {const pl = await api(MO, 'POST', 'plans', {name: 'Poker plan', data: {title: 'Poker plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'},
-      {id: 't1', type: 'task', parent: 'f', name: 'Connector', key: 'UDM-1077'}, {id: 't2', type: 'task', parent: 'f', name: 'Validation'}]}});
+      {id: 't1', type: 'task', parent: 'f', name: 'Connector', key: 'UDM-1077'}, {id: 't2', type: 'task', parent: 'f', name: 'Validation', notes: 'Check **nightly** extracts\n- one per source\nAfter [[item:t1]]'}]}});
     const P = await page(MO, html), Q = await page(NIA, html), S = await page(SAM, html);
     S.w.location.hash = '#settings'; await settle();
     ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
@@ -1286,6 +1286,14 @@ try {
     await live(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
     ok(P.$('#pk-far').textContent === '1 of 2 done · 1 left' && !P.$('#pk-list .pk-pts.next'), 'saving moves to the story that was marked Next, one fewer is left, and with nothing after it no story is marked (#804)');
     S.w.location.hash = '#poker=' + sid; await live(() => S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam at the table');
+    // #809: the story shows its task's Notes formatted, and Task details opens the task's panel beside the round. On
+    // Sam's page, which is closed soon after, so Mo's keeps no plan open for the rest of the session.
+    ok(S.$('#pk-desc strong')?.textContent === 'nightly' && S.$('#pk-desc li')?.textContent === 'one per source' && S.$('#pk-desc').textContent.includes('After UDM-1077 Connector'),
+      'a story from a plan shows its task\'s Notes formatted, with a link to another item as that item\'s key and name (#809)');
+    S.$('#pk-task').click(); await live(() => S.$('#dr.open #f-name')?.value === 'Validation', 'the task\'s panel');
+    ok(S.$('#pk-table') && S.w.location.hash === '#poker=' + sid && S.$('#pk-task').getAttribute('aria-expanded') === 'true', 'Task details opens the task\'s side panel on the poker page, and the session stays up (#809)');
+    S.$('#pk-task').click(); await settle();
+    ok(!S.$('#dr.open') && S.$('#pk-table') && S.$('#pk-task').getAttribute('aria-expanded') === 'false', 'Task details again closes the panel');
     ok(!S.$('#ap-gen'), 'an invite link followed in a page already open, from Settings, joins the session (#266)');
     { const s2 = (await api(PAT, 'POST', 'poker', {name: 'Other room'})).id;
       S.w.location.hash = '#poker=' + s2; await live(() => S.w.location.hash === '#poker=' + s2 && S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam in the other room');
