@@ -1257,12 +1257,17 @@ try {
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
     Q.$('[data-join]').click(); await live(() => Q.$('#pk-table') && Q.$$('.pk-seat').length === 2, 'Nia at the table');
-    P.$('[data-card="5"]').click(); await settle();
+    // #795: the deck first, then the people as a list. Mo votes the higher card, so the reveal has to reorder the rows.
+    ok(Q.$('#pk-deck').compareDocumentPosition(Q.$('#pk-table')) & 4 && Q.$$('#pk-table tbody tr.pk-seat').length === 2 && Q.$('#pk-table thead').textContent === 'NameStory points', 'the deck comes first, then the people as a list: one row a person, under Name and Story points');
+    P.$('[data-card="8"]').click(); await settle();
     const moSeat = () => Q.$$('.pk-seat').find(x => !x.classList.contains('me'));
     await live(() => moSeat()?.querySelector('.pk-say').textContent === 'Voted', 'Mo voted, on Nia\'s page');
     const sid = Q.w.location.hash.slice(7), seen = await api(NIA, 'GET', 'poker/' + sid);
     ok(moSeat().querySelector('.pk-face').textContent === '' && seen.people.find(x => !x.me).card === undefined, 'Nia sees that Mo voted, but not his card, in the page or the API');
-    Q.$('[data-card="8"]').click(); await settle();
+    Q.$('[data-card="5"]').click(); await settle();
+    const rows = () => P.$$('#pk-table .pk-seat').map(x => x.dataset.seat), moName = P.$('.pk-seat.me').dataset.seat;
+    await live(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both votes on Mo\'s page');
+    ok(rows()[0] === moName && P.$('.pk-ppl #pk-reveal'), 'while voting the rows keep the order people joined in, and Reveal cards sits on top of the list');
     // #781: Mo started the session, so only Mo (or an admin) reveals; Nia sees who will.
     ok(!Q.$('#pk-reveal') && Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} reveals the cards` && P.$('#pk-reveal'), 'only the person who started the session gets Reveal cards; the others see who reveals');
     Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'r', bubbles: true, cancelable: true})); await settle();
@@ -1270,6 +1275,7 @@ try {
     P.$('#pk-reveal').click(); await settle();
     await live(() => P.$('#pk-stats'), 'the reveal on Mo\'s page');
     ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
+    ok(P.$$('.pk-face.up').map(x => x.textContent).join() === '5,8' && rows()[1] === moName && P.$('.pk-ppl #pk-revote'), 'after the reveal the rows go by card, lowest first, and Vote again sits on top of the list (#795)');
     ok(P.$('#pk-stats .pk-tile2 b')?.textContent === 'No clear pick' && !P.$('#pk-stats .pk-cb.top'), 'one vote each: Most picked says there is no clear pick, and no bar stands out');
     ok(P.$$('#pk-stats .pk-tile2').length === 2 && !/Average|Median/.test(P.$('#pk-stats').textContent), 'the results show most picked and the spread, no average or median (#787)');
     P.$('#pk-save').click(); await live(async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sp === 8, 'Story points on the task');

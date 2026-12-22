@@ -40,6 +40,13 @@ export function results(cards: readonly string[], nums: readonly string[]): Resu
   return { lo: nums[lo]!, hi: nums[hi]!, most: top.card, mostN: top.n, tie, voted: at.length, wide: hi - lo > 2, bars };
 }
 
+/** The people as the revealed list shows them (#795): by card from the lowest in deck order (? and coffee after the
+ * numbers), then those who played none, then the watchers. People with the same card keep their order. */
+export function byCard<T extends { card?: string; watching: boolean }>(people: readonly T[], deck: readonly string[]): T[] {
+  const at = (p: T) => p.watching ? deck.length + 1 : p.card !== undefined && deck.includes(p.card) ? deck.indexOf(p.card) : deck.length;
+  return [...people].sort((a, b) => at(a) - at(b));
+}
+
 /** A team deck's values as typed (#403): comma-separated cards in order, each optionally `card=points` ("1, 2, Day=8").
  * A number card stands for itself. A string says what's wrong. */
 export function parseDeck(text: string): { cards: string[]; sp: (number | null)[] } | string {

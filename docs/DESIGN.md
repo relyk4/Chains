@@ -78,7 +78,7 @@ them.
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
-| Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
+| Scrum poker | `--pk-card-w` / `--pk-card-h` a card of a phone's deck, `--pk-pick-w` / `--pk-pick-h` / `--pk-pick-t` a card of the deck to pick from on a wider page and its figure, `--pk-seat-w` / `--pk-seat-h` the card in a person's row (#795), `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
@@ -751,6 +751,14 @@ and says so on a line under it.
 A number and what it counts (`.bad` turns it red). On the release page
 (`.relp-k`) phones lay them out two to a row, the number above its label; the
 page's actions (`.relp-a`) get their own row there, Edit release first.
+
+### Scrum poker round `.pk-round` (`poker.css`, #157, #795)
+One column, top to bottom: the story (`.pk-cur`); your deck (`.pk-deck` of `.pk-card`, large and centred) or, after the
+reveal, the results (`.pk-tiles`: most picked and spread, the bar chart, the final estimate); then the people (`.pk-ppl`):
+the round's bar (`.pk-status`: how many voted, the clock, Reveal cards or who reveals, Skip, and Vote again once
+revealed) over a table (`.pk-table`) of one row a person, the name left and the card (`.pk-face`) at the row's end under
+*Story points*. A card is dashed while thinking, striped face down once voted, and face up after the reveal, when the
+rows go by card from the lowest. The owner chose this list over cards laid out round a table (#795); keep it.
 
 ### Calendar month `.om` (`calendar.css`, #191)
 
