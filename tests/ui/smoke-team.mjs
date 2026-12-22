@@ -644,6 +644,20 @@ try {
     ok(B.$('#to-err')?.textContent === 'Say what the adjustment is for.', 'an adjustment needs a note');
     B.typeTo(B.$('#to-note'), 'payroll fix'); B.$('#to-save').click(); await settle(); await settle();
     ok(!B.$('#to-dlg') && Math.abs(+bal() - was - 4) < 0.11 && B.$('#to-ledger [data-kind=adjust]')?.textContent.includes('payroll fix'), 'saving adds it to the balance and the ledger: ' + bal());
+    // Reconcile with Unanet (#758): the report's hours next to the balances, nothing changed until Apply
+    await B.more('to-reconcile');
+    {const want = (+bal() + 3).toFixed(1), [y, m, dd] = today.split('-').map(Number), f = B.$('#to-rec-file'), [first, ...rest] = (await api(PAT, 'GET', 'people')).find(p => p.id === ids[MO]).name.split(' ');
+      const csv = `Date Range: 1/1/${y} - ${m}/${dd}/${y}\nPERSON,AVAILABLE\n"${rest.join(' ')}, ${first} (MMEMBER)",${want}0\n"Ghost, Gus (GG)",5.00`;
+      Object.defineProperty(f, 'files', {configurable: true, value: [Object.assign(new B.w.File([csv], 'accrual.csv'), {text: async () => csv})]});
+      f.dispatchEvent(new B.w.Event('change', {bubbles: true}));
+      await until(() => B.$('#to-rec-table'), 'the reconcile preview');
+      ok(B.$(`#to-rec-table tr[data-p="${ids[MO]}"]`)?.cells[1].textContent === want + '0' && B.$('#to-rec-skipped')?.textContent.includes('Ghost, Gus (GG) (5.00 h): No one on this team has that name')
+        && B.$('#to-rec-missing')?.textContent.startsWith('Not in the report') && bal() !== want, 'Reconcile with Unanet previews the report against the balances, and names who it left alone');
+      B.$('#to-rec-apply').click();
+      await until(() => !B.$('#to-rec-dlg'), 'the reconcile dialog to close');
+      await until(() => bal() === want, 'the balance from Unanet');
+      ok(B.$('#to-ledger [data-kind=set]')?.textContent.includes('From Unanet'), 'applying sets the balance, noted in the ledger as from Unanet');}
+    await settle(); await settle();
     await B.more('to-settings');
     const rateIn = B.$(`#to-people tr[data-person="${ids[MO]}"] input[aria-label$="own rate, blank for the default"]`);
     B.typeTo(rateIn, '8'); B.$('#to-set-save').click(); await settle(); await settle();

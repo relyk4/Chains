@@ -8,7 +8,7 @@
 // manage their team, admins any team; a member sees only their own row.
 import type { Database } from "bun:sqlite";
 import { dayNum, isoDay, payDays, today } from "../shared/dates";
-import { DEFAULT_CARRY, DEFAULT_RATE, fmtH, ptoCheck, ptoYear, type LedgerEntry, type LedgerKind, type PtoInput, type RateFrom } from "../shared/pto";
+import { balanceAt, DEFAULT_CARRY, DEFAULT_RATE, fmtH, ptoCheck, ptoYear, type LedgerEntry, type LedgerKind, type PtoInput, type RateFrom } from "../shared/pto";
 import { can, canSee, type Person } from "./access";
 import { bank } from "./bank";
 import { logTeamChange } from "./changes";
@@ -19,6 +19,7 @@ import { addMonths, monthsOff, type MonthOff } from "../shared/timeoff";
 import { daysOf, type OooRow } from "./ooo";
 import { BY_NAME, display, personById } from "./people";
 import { dateArg, err, type Reply } from "./routes";
+import { nameKey, readUnanet } from "./unanet";
 
 export const TIMEOFF_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pto_ledger(
@@ -168,6 +169,7 @@ export function routeTimeoff(method: string, p: string[], q: Map<string, string>
   if (p.length === 2 && p[1] === "check" && method === "POST") return check(con, me, b);
   if (p.length === 2 && p[1] === "ledger" && method === "POST") return ledger(con, me, b);
   if (p.length === 2 && p[1] === "redo" && method === "POST") return redo(con, me, b, day);
+  if (p.length === 2 && p[1] === "reconcile" && method === "POST") return reconcile(con, me, b, day);
   if (p.length === 2 && p[1] === "settings" && method === "PUT") return settings(con, me, b, day);
   if (p.length === 3 && p[1] === "people" && method === "PUT") return personSettings(con, me, Number(p[2]), b, day);
   return err(404, "Unknown endpoint");
@@ -204,12 +206,60 @@ function ledger(con: Database, me: Person, b: Dict): Reply {
   const ts = now();
   let id: number;
   if (kind === "set") {
-    con.query("INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) VALUES (?, ?, 'set', ?, ?, ?, ?) ON CONFLICT(person_id, day, kind) WHERE kind IN ('start', 'set', 'carry', 'payout') DO UPDATE SET hours=excluded.hours, note=excluded.note, by=excluded.by, ts=excluded.ts").run(person.id, day, b.hours, note, me.id, ts);
+    con.query(SET_BALANCE).run(person.id, day, b.hours, note, me.id, ts);
     const row = con.query("SELECT id FROM pto_ledger WHERE person_id=? AND day=? AND kind='set'").get(person.id, day) as { id: number };
     id = row.id;
   } else id = Number(con.query("INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) VALUES (?, ?, 'adjust', ?, ?, ?, ?)").run(person.id, day, b.hours, note, me.id, ts).lastInsertRowid);
   logTeamChange(con, me, "pto", id, person.team_id, null, { person_id: person.id, name: display(person), kind, day, hours: b.hours, note }, ts);
   return [rowOf(con, me, person, +day.slice(0, 4), today(CFG.timezone), false), 200];
+}
+
+const SET_BALANCE = "INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) VALUES (?, ?, 'set', ?, ?, ?, ?) ON CONFLICT(person_id, day, kind) WHERE kind IN ('start', 'set', 'carry', 'payout') DO UPDATE SET hours=excluded.hours, note=excluded.note, by=excluded.by, ts=excluded.ts";
+
+/** POST /api/timeoff/reconcile {csv, team, day, apply} (#758): Unanet's People Accrual Summary against a team's
+ * balances. Unanet is the source of truth for hours: each person matched by name gets their AVAILABLE hours next to the
+ * balance here at the end of the report's last day; with `apply`, those that differ are set to Unanet's, as Set balance
+ * from HR does, all in one go. Nobody is guessed: a name that matches no one, or two people, is `skipped` with why. A
+ * missing start date is filled from HIRE DATE. The team's PM or an admin; logged per person. */
+function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
+  const team = b.team === undefined || b.team === null ? me.team_id : Number(b.team);
+  if (team === null || !Number.isInteger(team)) return err(400, "team must be a team id");
+  if (team !== me.team_id && !(canSee(me, { team_id: team }) && me.role === "admin")) return err(403, "You can only see your own team's time off");
+  if (!can(me, "team", { team_id: team })) return err(403, "Only the team's PM or an admin can change someone's PTO");
+  if (typeof b.csv !== "string" || !b.csv.trim()) return err(400, "csv must be the report's text");
+  if (b.csv.length > 1_000_000) return err(400, "That file is too big to be a People Accrual Summary");
+  const rep = readUnanet(b.csv);
+  if (typeof rep === "string") return err(400, rep);
+  // A range that runs past today (a report run "through tomorrow") still holds today's hours.
+  let day = rep.day && rep.day > today ? today : rep.day;
+  if (b.day !== undefined && b.day !== null && b.day !== "") { const d = dateArg(b.day, "day"); if (typeof d !== "string") return d; day = d }
+  if (!day) return err(400, "The file doesn't give its date range: say the report's end date");
+  if (day > today) return err(400, "The report's end date is after today");
+  const first = +settingsOf(con, team).start.slice(0, 4), year = +day.slice(0, 4);
+  if (year < first) return err(400, `Time off is tracked from ${first}`);
+  const people = con.query(`SELECT * FROM people WHERE team_id=? ORDER BY ${BY_NAME}`).all(team) as Person[];
+  const count = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
+  const here = count(people.map(p => nameKey(display(p)))), there = count(rep.rows.map(r => r.key));
+  const rows: Dict[] = [], skipped: Dict[] = [], seen = new Set<number>(), ts = now(), note = `From Unanet, report of ${day}`;
+  for (const r of rep.rows) {
+    const p = people.find(x => nameKey(display(x)) === r.key);
+    const why = !p ? "No one on this team has that name" : here.get(r.key)! > 1 ? "Two people on this team have that name" : there.get(r.key)! > 1 ? "Listed more than once in the report"
+      : !mayManage(me, p) ? "Only an admin can change an admin's PTO" : !hoursOk(r.hours) ? "The hours are out of range" : "";
+    if (!p || why) { skipped.push({ name: r.name, hours: r.hours, why }); continue }
+    seen.add(p.id);
+    closeYears(con, p, today);
+    const chains = balanceAt(inputFor(con, p, year, today), day), diff = Math.round((r.hours - chains) * 100) / 100, hire = r.hire && !joinedOf(con, p.id) ? r.hire : null;
+    rows.push({ person_id: p.id, name: display(p), as: r.name, unanet: r.hours, chains, diff, hire });
+    if (b.apply !== true || (!diff && !hire)) continue;
+    if (diff) con.query(SET_BALANCE).run(p.id, day, r.hours, note, me.id, ts);
+    if (hire) con.query("INSERT INTO pto_people(person_id, joined) VALUES (?, ?) ON CONFLICT(person_id) DO UPDATE SET joined=excluded.joined").run(p.id, hire);
+    if (diff) logTeamChange(con, me, "pto", (con.query("SELECT id FROM pto_ledger WHERE person_id=? AND day=? AND kind='set'").get(p.id, day) as { id: number }).id, team, null, { person_id: p.id, name: display(p), kind: "set", day, hours: r.hours, note }, ts);
+    if (hire) logTeamChange(con, me, "pto", `person:${p.id}`, team, null, { person_id: p.id, name: display(p), kind: "person", joined: hire }, ts);
+  }
+  return [{
+    day, team_id: team, applied: b.apply === true, rows, skipped, changes: rows.filter(r => r.diff !== 0).length,
+    missing: people.filter(p => !seen.has(p.id) && !skipped.some(s => nameKey(s.name as string) === nameKey(display(p)))).map(p => ({ person_id: p.id, name: display(p) })),
+  }, 200];
 }
 
 /** PUT /api/timeoff/settings {team, rate, carry, start}: a team's default rate (from the next pay day on; past accrual

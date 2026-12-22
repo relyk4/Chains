@@ -112,6 +112,35 @@ describe("TimeOffTest", () => {
       expect(hist.some((s: string) => /set Mo .*'s PTO balance to 50 h as of /.test(s))).toBe(true);
     },
 
+    async test_4b_reconcile_with_unanet_s_people_accrual_summary() {
+      const day = today(), y = Y, [, m, d] = day.split("-").map(Number), sam = (await row(PAT, SAM, Y)).balance, names = Object.fromEntries((await as(ADA, "GET", "/api/people")).map((p: Json) => [p.login, p.name]));
+      const last = (n: string) => `"${n.split(" ").slice(1).join(" ")}, ${n.split(" ")[0]} (X)"`;
+      const table = ["PERSON,BUS WEEK HOURS,HIRE DATE,BEGINNING BALANCE,ACCRUED,TOTAL BALANCE,USED,AVAILABLE",
+        `${last(names[MO])},40.00,7/13/2020,0.00,68.00,68.00,0.00,61.25`, `${last(names[SAM])},40.00,7/14/2021,0,0,0,0,${sam}`, '"Nobody, Nick (NNOBODY)",40.00,1/1/2020,0,0,0,0,10.00',
+        "Totals for 160 PTO Plan:,,,,,,,\"1,071.25\""].join("\r\n");
+      const csv = `People Accrual Summary,Date Range: 1/1/${y} - ${m}/${d}/${y}\r\n${table}`;
+      expect(await refused(MO, "POST", "/api/timeoff/reconcile", { csv }, 403)).toContain("PM");
+      expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv, team: id.web }, 403)).toContain("your own team");
+      expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv: "a,b\n1,2" }, 400)).toContain("People Accrual Summary");
+      expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv: table }, 400)).toBe("The file doesn't give its date range: say the report's end date");
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv: table, day })).day).toBe(day);
+      // A report run through a later day holds today's hours; a day given by hand can't be after today.
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv: `Date Range: 1/1/${y} - 12/31/${y + 1}\r\n${table}` })).day).toBe(day);
+      expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv: table, day: `${y + 1}-12-31` }, 400)).toBe("The report's end date is after today");
+      // The preview changes nothing.
+      const pre = await as(PAT, "POST", "/api/timeoff/reconcile", { csv });
+      expect([pre.day, pre.applied, pre.changes, pre.rows.map((r: Json) => [r.person_id, r.unanet, r.chains, r.diff])]).toEqual([day, false, 1, [[id[MO], 61.25, 50, 11.25], [id[SAM], sam, sam, 0]]]);
+      expect(pre.skipped).toEqual([{ name: "Nobody, Nick (NNOBODY)", hours: 10, why: "No one on this team has that name" }]);
+      expect(pre.missing.map((p: Json) => p.person_id).sort()).toEqual([id[ADA], id[PAT]].sort());
+      expect((await row(PAT, MO, Y)).balance).toBe(50);
+      // Applying sets the ones that differ, with where the number came from.
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv, apply: true })).applied).toBe(true);
+      const mo = await row(PAT, MO, Y);
+      expect([mo.balance, mo.lines.find((l: Json) => l.kind === "set").note, (await row(PAT, SAM, Y)).lines.some((l: Json) => l.kind === "set")]).toEqual([61.25, `From Unanet, report of ${day}`, false]);
+      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv })).changes).toBe(0);
+      expect((await as(ADA, "GET", "/api/team/history?limit=5")).some((c: Json) => /set Mo .*'s PTO balance to 61.25 h as of /.test(c.summary))).toBe(true);
+    },
+
     async test_5_the_booking_check_warns_without_blocking() {
       // Late December: what's left after the days asked about.
       const c = (await as(MO, "POST", "/api/timeoff/check", { person_id: id[MO], days: [`${Y}-12-28`, `${Y}-12-29`] })).check;
