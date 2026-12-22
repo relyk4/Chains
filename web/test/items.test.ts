@@ -1,7 +1,7 @@
 // Placing a milestone or external among rows (#175): the rows it can sit among, where it sits, and the insert text
 // ("between 1.1 and 1.2") the editor shows (model/items.ts).
 import { describe, expect, test } from 'bun:test';
-import { norm } from '../src/model/core';
+import { norm, sample } from '../src/model/core';
 import { recalc, ROOT } from '../src/model/compute';
 import { markAt, markRows, spotPh, stepPin, stepPins } from '../src/model/items';
 import type { Plan, ViewCtx } from '../src/model/types';
@@ -57,8 +57,14 @@ describe('stepPin and stepPins', () => {
   test('at the minimum is auto', () => expect(stepPin(D, 'b', 2)).toEqual({ at: 2, pin: null, snap: false }));
   test('after the minimum pins', () => expect(stepPin(D, 'b', 5)).toEqual({ at: 5, pin: 5, snap: false }));
   test('several items each snap to their own minimum; features and followed items are left out', () => {
-    const r = stepPins(D, ['a', 'b', 'm', 'f', 'x'], 1);
+    const r = stepPins(P, D, ['a', 'b', 'm', 'f', 'x'], 1);
     expect([...r.keys()]).toEqual(['a', 'b', 'm']);
     expect([r.get('a')!.pin, r.get('b')!.snap, r.get('m')!.at]).toEqual([null, true, 2]);
+  });
+  // #592: the sample's 1.1.1, 1.1.2, 1.1.3, 1.2.1 and 1.2.2 typed to step 6 together.
+  test('several items are measured against where the others land: one that waits on a moved one snaps after it', () => {
+    const Q = sample(), E = recalc(Q, V).C, of = (c: string) => Object.keys(E.code).find(id => E.code[id] === c)!;
+    const r = stepPins(Q, E, ['1.1.1', '1.1.2', '1.1.3', '1.2.1', '1.2.2'].map(of), 6);
+    expect([...r.values()].map(p => [p.at, p.pin, p.snap])).toEqual([[6, 6, false], [7, null, true], [7, null, true], [6, 6, false], [8, null, true]]);
   });
 });

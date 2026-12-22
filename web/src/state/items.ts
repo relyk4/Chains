@@ -31,7 +31,7 @@ export function moveGate(id: string, tgt: number, also?: Also) {
 /** Moves several items to one typed step in one edit (#506): tasks to step tgt, milestones and externals to the gate
  * after it, each snapping to the earliest its links allow; followed items, features and objectives are left alone. */
 export function moveSteps(ids: readonly string[], tgt: number) {
-  const { C } = st(), to = stepPins(C, ids, tgt); if (!to.size) return;
+  const { S, C } = st(), to = stepPins(S, C, ids, tgt); if (!to.size) return;
   if (to.size === 1) {
     const [id, p] = [...to][0]!;
     // Typed too early, it snaps to its earliest and says why; dragging (moveTo) refuses instead.
@@ -40,12 +40,14 @@ export function moveSteps(ids: readonly string[], tgt: number) {
     toast(`${C.lbl[id]} moved to ${C.isP(id) ? gateTxt(p.at) : 'step ' + p.at}, its earliest: ${C.whyMin(id)}.`); return;
   }
   const ch = setPins(C, [...to]); if (!ch.length) return;
-  const sn = ch.filter(([, p]) => p.snap).length, mv = ch.length - sn;
+  // Counted by where each lands (#592): one pushed past tgt by another moved item changes step without a new pin.
+  const got = new Set(ch.map(([id]) => id)), all = [...to].filter(([id, p]) => got.has(id) || C.step[id] !== p.at);
+  const sn = all.filter(([, p]) => p.snap).length, mv = all.length - sn;
   toast([mv && `${mv} moved to step ${tgt}`, sn && `${sn} snapped to ${sn === 1 ? 'its' : 'their'} earliest step`].filter(Boolean).join('; ') + '.');
 }
 /** Unpins several items in one edit: each back to the earliest its links allow. */
 export function unpinSteps(ids: readonly string[]) {
-  const { C } = st(), ch = setPins(C, [...stepPins(C, ids, 0)]);
+  const { S, C } = st(), ch = setPins(C, [...stepPins(S, C, ids, 0)]);
   if (ch.length) toast(`${ch.length} back to auto.`);
 }
 /** Stores each changed pin in one mutate(); returns the entries that changed. */

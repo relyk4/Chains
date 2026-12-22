@@ -1,7 +1,7 @@
 // Item structure edits from actions.js (placeItem, del, move, prioMove's target), pure: they edit S in place and are
 // called inside mutate(). Golden-tested against the classic actions.js.
 import { isoDay } from '../../../shared/dates';
-import { groupOf, groupRows, inTop, prioPut, ROOT, rowOrder, rowsVisible } from './compute';
+import { compute, groupOf, groupRows, inTop, prioPut, ROOT, rowOrder, rowsVisible } from './compute';
 import { dn } from './core';
 import type { Computed, Item, Plan } from './types';
 
@@ -86,10 +86,15 @@ export function stepPin(C: Computed, id: string, tgt: number) {
   const mn = C.minOf(id), at = Math.max(tgt, mn);
   return { at, pin: at > mn ? at : null, snap: tgt < mn };
 }
-/** stepPin for each task, milestone and external in ids that isn't followed from another plan; the rest are left out. */
-export function stepPins(C: Computed, ids: readonly string[], tgt: number) {
+/** stepPin for each task, milestone and external in ids that isn't followed from another plan; the rest are left out.
+ * Each is measured against the earliest its links allow once the others have moved too (#592): a task that waits on
+ * another one moved to tgt snaps after it. One pass is enough, since that lands every item where it ends up. */
+export function stepPins(S: Plan, C: Computed, ids: readonly string[], tgt: number) {
   const out = new Map<string, ReturnType<typeof stepPin>>();
   for (const id of ids) { const n = C.map[id]; if (n && !n.xref && (n.type === 'task' || C.isP(id))) out.set(id, stepPin(C, id, tgt)) }
+  if (out.size < 2) return out;
+  const A = compute({ ...S, items: S.items.map(n => { const p = out.get(n.id); return !p ? n : n.type === 'task' ? { ...n, earliest: p.pin } : { ...n, gate: p.pin } }) });
+  for (const id of out.keys()) out.set(id, stepPin(A, id, tgt));
   return out;
 }
 /** What a step pins: a task's `earliest`, a milestone's or external's `gate`. */

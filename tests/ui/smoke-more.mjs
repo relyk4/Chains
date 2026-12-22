@@ -71,6 +71,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(st().textContent === `${s0 + 2}, pinned` && st().querySelector('.gpin'), 'a step typed in the Grid moves the task there, marked as pinned (#506)');
       $('#undo').click(); await settle();
       ok(st().textContent === String(s0) && !st().querySelector('.gpin'), 'one Undo puts the Grid step back')}
+    // Five rows moved to step 6 (#592): the three that wait on the others land after them, and the toast says so.
+    {const five = ['1.1.1', '1.1.2', '1.1.3', '1.2.1', '1.2.2'], rnOf = c => cell(c, 'step').parentNode.querySelector('td.rn');
+      for (const c of ['1.1.1', '1.2.2']) rnOf(c).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
+      await settle(); await typeIn(cell('1.2.2', 'step'), '6'); await settle();
+      ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
+      $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
