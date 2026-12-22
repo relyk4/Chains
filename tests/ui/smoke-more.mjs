@@ -866,9 +866,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
     ok(open() && h2() === 'Release' && d.activeElement === $('#f-name') && /No tasks yet/.test($('#dr .info').textContent), 'Add > Release opens its editor with the name ready to type');
     setv($('#f-name'), '   '); await settle();
-    ok($('#f-name').value === '' && $('#rail-rel-l .rli.on .rln').textContent === 'Untitled release', 'a release name of three spaces is no name: the sidebar reads Untitled release (#614)');
+    // The view stays where it was (#615), so the new release is found by name in the sidebar rather than as the page shown.
+    const relNames = () => $$('#rail-rel-l .rli .rln').map(e => e.textContent);
+    ok($('#f-name').value === '' && relNames().includes('Untitled release'), 'a release name of three spaces is no name: the sidebar reads Untitled release (#614)');
     setv($('#f-name'), 'R9 Smoke'); await settle();
-    ok($('#rail-rel-l .rli.on .rln').textContent === 'R9 Smoke', 'typing the release name renames it in the sidebar');
+    ok(relNames().includes('R9 Smoke') && !relNames().includes('Untitled release'), 'typing the release name renames it in the sidebar');
     {const b = $('#dr [data-act=del-rel]'); b.click(); await settle(); ok(b.textContent.startsWith('Click again'), 'Delete release asks for a second click'); b.click(); await settle();
       ok(!open() && $('#rail-rel-n').textContent === '3', 'the second click deletes the release')}
     $('[data-view=map]').click(); await settle()}
