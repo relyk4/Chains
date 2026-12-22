@@ -17,9 +17,11 @@ export interface Seat { id: number; name: string; watching: boolean; voted: bool
 export interface Options { timer: number; auto_reveal: boolean; deck: string; auto_point: 'off' | 'same' | 'near'; size_points: boolean; reveal_at: number | null }
 /** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
  * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored; deck_sp: each
- * card's story points, null for one that carries none. */
+ * card's story points, null for one that carries none. lead: who started the session while they're in it (#781), the
+ * one who reveals by hand with the admins; can_reveal: whether you may (anyone may with them gone). */
 export interface Session {
   id: string; name: string; rev: number; here: number; revealed: boolean; current: string | null; started_ago: number; ends_in: number | null;
+  lead: string | null; can_reveal: boolean;
   options: Options; deck: string[]; deck_name: string; deck_sp: (number | null)[]; auto: { sp: number } | null; stories: Story[]; people: Seat[];
 }
 /** An ended session in the archive (decision 98): created and ended are Unix seconds; points sums the agreed ones. */
@@ -75,7 +77,7 @@ async function act(path: string, body?: unknown, method = 'POST'): Promise<boole
     return true;
   } catch (e) {
     if (e instanceof ApiError && e.status === 404 && e.body.error === 'Session not found') { gone(); toast('That Scrum poker session has ended.') }
-    else if (e instanceof ApiError && e.status === 409 && e.body.session) { pokerSession.set({ s: e.body.session as Session, at: performance.now() }); toast(e.message) }
+    else if (e instanceof ApiError && e.body.session) { pokerSession.set({ s: e.body.session as Session, at: performance.now() }); toast(e.message) }
     else toast('Couldn\'t update the session: ' + (e as Error).message);
     return false;
   }

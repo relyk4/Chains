@@ -121,8 +121,8 @@
 .pk-timer{display:inline-flex;align-items:center;gap:var(--s2);color:var(--ink);font-weight:var(--w-medium)}
 .pk-timer.low{color:var(--late)}
 .pk-timer .ico{font-size:var(--ico-sm)}
-.pk-elapsed{display:inline-flex;align-items:center;gap:var(--s2)}
-.pk-elapsed .ico{font-size:var(--ico-sm)}
+.pk-elapsed,.pk-who{display:inline-flex;align-items:center;gap:var(--s2)}
+.pk-elapsed .ico,.pk-who .ico{font-size:var(--ico-sm)}
 .pk-deckw{display:flex;flex-direction:column;align-items:center;gap:var(--s2)}
 .pk-yours{min-height:1.5em;margin:0 0 var(--s2);color:var(--mute);font-size:var(--t-sm)}
 .pk-deck{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3)}
