@@ -8,7 +8,7 @@ import type { Item } from '../model/types';
 import { dayNum } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
-import { holidayYears } from '../state/holidays';
+import { holidayYears, overridesOf } from '../state/holidays';
 import { mutate, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField } from '../ui/fields';
@@ -37,9 +37,9 @@ export function SuggestDates() {
 function ScheduleDlg({ onClose }: { onClose: () => void }) {
   const { S, C } = usePlan(), d = useStore(s => s.ownerOut), years = holidayYears.use(), [rate, setRate] = useState('1');
   const spPerDay = Math.max(0.1, Number(rate) || 1), outs = S.ownerOut !== false && d?.on ? d : null;
-  const holidays = useMemo(() => new Set([...years.values()].flatMap(y => y.holidays.map(h => h.date))), [years]);
+  const holidayChanges = useMemo(() => overridesOf(years), [years]);
   // Days out are read up to two years ahead, past any finish a plan is likely to have.
-  const r = useMemo(() => suggestSchedule(C, { today: C.T, spPerDay, holidays, outFor: outs ? outDays(outs, C.T, C.T + 730) : undefined }), [C, spPerDay, holidays, outs]);
+  const r = useMemo(() => suggestSchedule(C, { today: C.T, spPerDay, holidayChanges, outFor: outs ? outDays(outs, C.T, C.T + 730) : undefined }), [C, spPerDay, holidayChanges, outs]);
   const apply = () => {
     mutate(P => applySchedule(P, r.changes));
     toast(`New dates on ${pl(r.changes.length, 'task')}. Undo puts them back.`);
