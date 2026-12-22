@@ -27,7 +27,7 @@ import { BulkBar } from './surfaces/Bulk';
 import { ContextMenus } from './surfaces/ContextMenus';
 import { Main } from './surfaces/Main';
 import { PanelEdge } from './surfaces/PanelEdge';
-import { Rail } from './surfaces/Rail';
+import { Rail, startPlan } from './surfaces/Rail';
 import { Settings } from './surfaces/Settings';
 import { SignIn } from './surfaces/SignIn';
 import { Shortcuts } from './surfaces/Find';
@@ -37,7 +37,7 @@ import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
-import { ErrorRetry, Skeleton } from './ui/parts';
+import { Empty, ErrorRetry, Skeleton } from './ui/parts';
 import { AppBarStart } from './surfaces/Main';
 import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
@@ -90,6 +90,19 @@ function Loading() {
   </main>;
 }
 
+/** Behind a sign-in, a person with no plan to open (#770): said in place of a plan, with the two ways to get one. The
+ * page makes none for them: it would be saved in their name and show in everyone's list. Anyone signed in may make a
+ * plan, as the sidebar's New plan lets them. */
+function NoPlans() {
+  return <ToolPage id="noplans" icon="folder-open" title="Plans">
+    <Empty className="pio-empty" id="np-empty" icon="folder-open" level={2} title="You have no plans yet" action={<div className="btns">
+      <button className="btn pri" id="np-new" onClick={() => void startPlan()}><Ico n="plus" />New plan</button>
+      <button className="btn" id="np-imp" onClick={() => setView({ importOpen: true })}><Ico n="upload" />Import</button></div>}>
+      Start one with New plan, or bring one in with Import. A plan that someone shares with you shows here too. To look around first, make a sample plan in Settings, under Plans and storage.
+    </Empty>
+  </ToolPage>;
+}
+
 /** Saving failed (#618): said over everything but dialogs, so a panel covering the save dot can't hide it, until a save
  * gets through. */
 function SaveAlert() {
@@ -129,7 +142,7 @@ function SkipLink() {
 }
 
 export function App() {
-  const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading);
+  const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading), none = useStore(s => s.noPlans);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
@@ -140,7 +153,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
