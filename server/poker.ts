@@ -20,7 +20,7 @@ import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
-import { FIB } from "../shared/poker";
+import { FIB, nextStory as nextOf } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
 export const DECKS = {
@@ -212,12 +212,7 @@ function view(con: Database, s: Session, me: Person, t: number): Dict {
   };
 }
 
-/** The next story to estimate after the current one: not estimated, not skipped; then from the top; else none. */
-function nextStory(s: Session): string | null {
-  const open = (x: Story) => x.sp === null && !x.skipped && x.id !== s.current;
-  const i = s.stories.findIndex(x => x.id === s.current);
-  return (s.stories.slice(i + 1).find(open) ?? s.stories.find(open))?.id ?? null;
-}
+const nextStory = (s: Session) => nextOf(s.stories, s.current);
 
 /** A new round on the current story: no votes, cards hidden, the timer (if on) starting now. */
 function newRound(s: Session, t: number) {
