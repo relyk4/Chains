@@ -1230,7 +1230,11 @@ try {
     ok(!Q.$('#pk-reveal') && Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} reveals the cards` && P.$('#pk-reveal'), 'only the person who started the session gets Reveal cards; the others see who reveals');
     Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'r', bubbles: true, cancelable: true})); await settle();
     ok(!Q.$('#pk-stats') && !P.$('#pk-stats'), 'R reveals nothing for someone not in charge');
-    P.$('#pk-reveal').click(); await settle();
+    // #819: everyone has 3 · 2 · 1 and a new session shows no clock. Nia, who can't reveal by hand, starts the count:
+    // it is drawn large on her page, and three seconds on the cards turn over for everyone.
+    ok(Q.$('#pk-count') && P.$('#pk-count') && !P.$('#pk-elapsed') && !Q.$('#pk-elapsed'), 'everyone has 3 · 2 · 1 on the round\'s bar, and a new session shows no clock (#819)');
+    Q.$('#pk-count').click(); await live(() => Q.$('#pk-count-big'), 'the countdown on Nia\'s page');
+    ok(/^[123]$/.test(Q.$('#pk-count-big b').textContent) && Q.$('#pk-count').disabled && !Q.$('#pk-stats'), 'someone not in charge starts the countdown: a large 3, 2, 1 with the cards still down (#819)');
     await live(() => P.$('#pk-stats'), 'the reveal on Mo\'s page');
     ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
     ok(P.$$('.pk-face.up').map(x => x.textContent).join() === '5,8' && rows()[1] === moName && P.$('.pk-ppl #pk-revote'), 'after the reveal the rows go by card, lowest first, and Vote again sits on top of the list (#795)');
@@ -1269,6 +1273,8 @@ try {
     // reveal to the task with Undo
     P.$('#pk-opts').click(); await live(() => P.$('#pk-opts-pop'), 'the options popover');
     P.$('[data-autopoint=same]').click(); await live(() => P.$('[data-autopoint=same][aria-pressed=true]'), 'auto-point on');
+    P.$('#pk-clock').click(); await live(() => Q.$('#pk-elapsed') && P.$('#pk-elapsed'), 'the clock on both pages');
+    ok(/^\d+:\d\d elapsed$/.test(Q.$('#pk-elapsed').textContent), 'Show how long the round has run puts the clock on everyone\'s bar (#819)');
     await P.pick(P.$('#pk-timer-sel'), '30'); await live(() => P.$('#pk-opts-timer')?.textContent === '30 s', 'the timer on the options button');
     await live(() => /^0:[23]\d$/.test(Q.$('#pk-timer')?.textContent ?? ''), 'the countdown on Nia\'s page');
     ok(true, 'anyone can set a vote timer, and everyone sees it count down');

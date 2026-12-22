@@ -71,6 +71,45 @@ test("the vote timer reveals for everyone at the server's end time, counted down
   }
 });
 
+test("anyone starts the 3, 2, 1 countdown, which turns the cards over at its end and never moves the end back (#819)", () => {
+  const mo = person(31, "Mo"), nia = person(32, "Nia");
+  let t = 1_000_500;
+  const real = clock.now;
+  clock.now = () => t;
+  try {
+    const id = (call(mo, "POST", "", { name: "Count" })[0] as Dict).id as string;
+    let s = call(mo, "POST", `${id}/stories`, { stories: [{ title: "T" }] })[0] as Dict;
+    const cur = s.current;
+    // A new session shows no clock and runs no timer.
+    expect([(s.options as Dict).clock, s.ends_in]).toEqual([false, null]);
+    call(nia, "POST", `${id}/vote`, { card: "8", story: cur });
+    // Nia isn't in charge: Reveal cards is refused, the countdown is hers to start.
+    expect(call(nia, "POST", `${id}/reveal`, { story: cur })[1]).toBe(403);
+    s = call(nia, "POST", `${id}/countdown`, { story: cur })[0] as Dict;
+    expect([s.revealed, s.ends_in]).toEqual([false, 3]);
+    // A card picked while it counts still lands; starting it again doesn't start it over.
+    t += 2;
+    expect(call(mo, "POST", `${id}/vote`, { card: "5", story: cur })[1]).toBe(200);
+    s = call(mo, "POST", `${id}/countdown`, { story: cur })[0] as Dict;
+    expect([s.revealed, s.ends_in]).toEqual([false, 1]);
+    t += 1.5;
+    s = call(nia, "GET", id)[0] as Dict;
+    expect([s.revealed, s.ends_in, (s.people as Dict[]).map(p => p.card)]).toEqual([true, null, ["5", "8"]]);
+    // Once revealed there is nothing to count down to; a countdown for a story the round has left is refused.
+    expect((call(nia, "POST", `${id}/countdown`, { story: cur })[0] as Dict).ends_in).toBeNull();
+    expect(call(nia, "POST", `${id}/countdown`, { story: "gone" })[1]).toBe(409);
+    // With a vote timer running it brings the end forward to three seconds; with less than that left, it leaves it.
+    call(mo, "POST", `${id}/options`, { timer: 30 });
+    s = call(mo, "POST", `${id}/revote`, { story: cur })[0] as Dict;
+    expect(s.ends_in).toBe(30);
+    expect((call(nia, "POST", `${id}/countdown`, { story: cur })[0] as Dict).ends_in).toBe(3);
+    t += 2.5;
+    expect((call(nia, "POST", `${id}/countdown`, { story: cur })[0] as Dict).ends_in).toBe(0.5);
+  } finally {
+    clock.now = real;
+  }
+});
+
 test("consensus: unanimous, within one card on the deck, and what falls back to picking by hand", () => {
   const fib = DECKS.fib;
   expect(consensus(["5", "5", "coffee"], fib, "same")).toBe(5);
@@ -103,7 +142,7 @@ test("a round left open reveals at its time, not when everyone here has voted, a
   const db = new Database(":memory:");
   db.run(POKER_SCHEMA);
   const mo = person(21, "Mo"), nia = person(22, "Nia");
-  let t = 2_000_000;
+  let t = 1_000_500;
   const real = clock.now;
   clock.now = () => t;
   const go = (me: Person, method: string, path: string, b: Dict = {}) => routePoker(method, ["poker", ...path.split("/").filter(Boolean)], new Map(), b, db, me, me.name)!;
