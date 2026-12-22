@@ -646,7 +646,9 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
   A status whose name matches one of the plan's own statuses keeps it.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
-  ones saved before it was renamed from Planner.
+  ones saved before it was renamed from Planner. *More* > *Download* > *Plan file (JSON)* holds the whole plan, as a
+  version from History does: its items, roadmap, Decision log, Risks & issues, statuses, saved filters and shared Grid
+  views. Item comments are not in it.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,
   `relyk-chains-backup-YYYY-MM-DD.json`. Plan exports (*Download plan (JSON)*,
   *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
