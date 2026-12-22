@@ -5,15 +5,6 @@
 
 /** Rows a later ticket of the epic gives a tool: the ticket's number. */
 export const PLANNED: Record<string, number> = {
-  // #720 holidays, sprints and capacity.
-  "POST / DELETE /api/ooo/worked": 720, "GET /api/holidays": 720, "POST /api/holidays": 720, "DELETE /api/holidays/{id}": 720,
-  "PUT /api/floating/default": 720, "PUT /api/floating/banking": 720, "PUT /api/floating/people/{id}": 720, "GET /api/timeoff": 720,
-  "POST /api/timeoff/check": 720, "POST /api/timeoff/ledger": 720, "POST /api/timeoff/redo": 720, "PUT /api/timeoff/settings": 720,
-  "PUT /api/timeoff/people/{id}": 720, "GET /api/sprints": 720, "POST /api/sprints": 720, "PUT / DELETE /api/sprints/cadence": 720,
-  "GET / PATCH / DELETE /api/sprints/{id}": 720, "GET /api/capacity": 720, "PATCH /api/capacity/{sprint}/{person}": 720,
-  "POST / DELETE /api/capacity/{sprint}/{person}/ack": 720, "GET /api/velocity": 720, "GET /api/workload": 720,
-  "POST /api/capacity/{sprint}/copy": 720, "GET /api/pis": 720, "POST /api/pis": 720, "GET / PATCH / DELETE /api/pis/{id}": 720,
-  "GET /api/pis/{id}/capacity": 720,
   // #721 people, teams and administration.
   "GET / PATCH /api/modules": 721, "GET /api/audit": 721, "GET /api/people": 721, "PATCH /api/people/{id}": 721,
   "GET / POST /api/teams": 721, "GET / PATCH /api/teams/settings": 721, "PATCH / DELETE /api/teams/{id}": 721,
@@ -57,6 +48,7 @@ export const LEFT_OUT: Record<string, string> = {
   "GET /api/export": "Whole-server export (epic decision 12)", "POST /api/team/restore": "Whole-server restore (epic decision 12)",
   "GET /api/team/changes": "The page's live-update poll; a team's history has the changes in words",
   "GET /api/ooo/out": "The page's owner-out flags; calendar_whos_out says who is out",
+  "POST /api/timeoff/redo": "Recording a year's end again repairs HR data; left to a PM in the page",
   "GET / PUT /api/dashboard/layout": "Your own dashboard layout in the page",
   "GET / DELETE /api/plans/{id}/files/{fid}": "Downloading files, and uploading them, are left out (epic decision 12)",
   "POST /api/poker/{id}/join": "Live meeting actions are for the people in the room (epic decision 12)",

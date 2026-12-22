@@ -32,6 +32,8 @@ export interface Tool {
   writes?: boolean;
   /** It deletes or overwrites something: apps should ask first. */
   destructive?: boolean;
+  /** Offered only while this holds, for a tool an admin's option turns off (Holiday banking for marking a day worked). */
+  offered?: (con: Database) => boolean;
   /** The API rows it covers, as docs/API.md lists them (method cell, then the path without its query). */
   covers: string[];
   run: (ctx: Ctx, args: Dict) => Promise<Out>;

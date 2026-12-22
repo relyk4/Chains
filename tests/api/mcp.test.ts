@@ -4,6 +4,9 @@ import { describe, expect, test } from "bun:test";
 import { ADA, demoServer, http, inOrder, MO, PAT, SAM, type Json } from "./helpers";
 
 const V = "2026-07-28";
+/** The rest of the Calendar's tools a member is offered (#720); a PM's and an admin's aren't. */
+const MEMBER_CALENDAR = ["calendar_holidays", "calendar_mark_holiday_worked", "calendar_holiday_bank", "calendar_check_pto", "calendar_sprints", "calendar_capacity",
+  "calendar_velocity", "calendar_workload", "calendar_pis", "calendar_pi_capacity"];
 /** The plan tools (#718, #719), offered to everyone: plans aren't a module, and each plan's access is checked per call. */
 const PLAN_TOOLS = ["plan_list", "plan_search", "plan_history", "plan_versions", "plan_portfolio", "plan_outline", "plan_item", "plan_find", "plan_problems",
   "plan_critical_path", "plan_releases", "plan_progress", "plan_add_item", "plan_change_item", "plan_change_items", "plan_move_item", "plan_delete_items", "plan_link", "plan_unlink",
@@ -58,7 +61,7 @@ describe("McpTest", () => {
       const [, l] = await rpc(MO, "tools/list");
       expect([l.result.resultType, l.result.cacheScope, l.result.ttlMs > 0]).toEqual(["complete", "private", true]);
       expect(l.result.tools.map((t: Json) => t.name)).toEqual(["whoami", "calendar_list_time_off", "calendar_whos_out", "calendar_add_time_off", "calendar_change_time_off", "calendar_delete_time_off",
-        ...PLAN_TOOLS]);
+        ...MEMBER_CALENDAR, ...PLAN_TOOLS]);
       const hint = (name: string) => l.result.tools.find((t: Json) => t.name === name).annotations;
       expect([hint("calendar_list_time_off").readOnlyHint, hint("calendar_add_time_off").readOnlyHint, hint("calendar_delete_time_off").destructiveHint]).toEqual([true, false, true]);
     },
@@ -142,7 +145,7 @@ describe("McpTest", () => {
       expect((await old({ id: 1, method: "initialize", params: { protocolVersion: "2024-01-01", capabilities: {} } }))[1].result.protocolVersion).toBe("2025-11-25");
       expect(await old({ method: "notifications/initialized" }, { "MCP-Protocol-Version": "2025-06-18" })).toEqual([202, null]);
       const [, l] = await old({ id: 2, method: "tools/list" }, { "MCP-Protocol-Version": "2025-06-18" });
-      expect([l.result.resultType, l.result.tools.length]).toEqual([undefined, 6 + PLAN_TOOLS.length]);
+      expect([l.result.resultType, l.result.tools.length]).toEqual([undefined, 6 + MEMBER_CALENDAR.length + PLAN_TOOLS.length]);
       const [, w] = await old({ id: 3, method: "tools/call", params: { name: "whoami", arguments: {} } });
       expect([w.result.isError, w.result.structuredContent.person.login]).toEqual([false, MO]);
       expect((await old({ id: 4, method: "ping" }))[1].result).toEqual({});

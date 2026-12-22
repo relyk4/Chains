@@ -280,6 +280,24 @@ fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools hav
 | `calendar_add_time_off` | `{person_id?, start, end, type?, note?, from?, to?, half?}`: `type` `pto` (default), `holiday` or `ooo` with `from` and `to` on each working day; `half` `am` or `pm` for one PTO day | `POST /api/ooo` |
 | `calendar_change_time_off` | `{id, start?, end?, type?, note?, from?, to?, half?, rev?}`: moving keeps each day's type; with a stale `rev` the current entry comes back as `current` | `PATCH /api/ooo/{id}` |
 | `calendar_delete_time_off` | `{id, rev?}` | `DELETE /api/ooo/{id}` |
+| `calendar_holidays` | `{year?}`: the year's days off, the federal holidays an admin turned off and the days added | `GET /api/holidays` |
+| `calendar_add_holiday` / `calendar_turn_off_holiday` / `calendar_undo_holiday_change` | Admins: `{date, name}` / `{date}` / `{date}` (destructive) | `POST /api/holidays`, `DELETE /api/holidays/{id}` |
+| `calendar_mark_holiday_worked` | `{day, person_id?, undo?}`; not offered while Holiday banking is off | `POST / DELETE /api/ooo/worked` |
+| `calendar_holiday_bank` | `{year?, person_id?}`: Holiday banks `{size, federal, floating, used, left, worked}` of the people you may see | `GET /api/ooo` |
+| `calendar_time_off_balances` | PMs and admins, `{year?, team_id?}`: the Time off tab's rows in hours, with each Holiday bank | `GET /api/timeoff` |
+| `calendar_check_pto` | `{start, end, person_id?, half?}`: what booking PTO on those working days does to the balance | `POST /api/timeoff/check` |
+| `calendar_set_holiday_allowance` | PMs and admins, `{allowance?, person_id?, reset?}`: one person's floating holidays, or (admins) everyone's default | `PUT /api/floating/default`, `PUT /api/floating/people/{id}` |
+| `calendar_set_holiday_banking` | Admins, `{mode}`: `off`, `any` or `after` | `PUT /api/floating/banking` |
+| `calendar_set_pto_settings` / `calendar_set_person_pto` / `calendar_adjust_pto` | PMs and admins: `{rate?, carry?, start?, team_id?}` / `{person_id, rate?, reset_rate?, joined?, start_balance?, year?}` / `{person_id, kind, day, hours, note?}` | `PUT /api/timeoff/settings`, `PUT /api/timeoff/people/{id}`, `POST /api/timeoff/ledger` |
+| `calendar_sprints` | `{team_id?}`: sprints with dates, goal, working days and SP totals, the cadence and the PIs | `GET /api/sprints` |
+| `calendar_add_sprint` / `calendar_change_sprint` / `calendar_delete_sprint` | PMs and admins: `{name, start, end, label?, goal?}` / `{sprint, …}` / `{sprint}` (destructive) | `POST /api/sprints`, `PATCH` / `DELETE /api/sprints/{id}` |
+| `calendar_sprint_cadence` | PMs and admins, `{weeks?, first?, pattern?, first_n?, ahead?, stop?}` | `PUT / DELETE /api/sprints/cadence` |
+| `calendar_capacity` | `{sprint?}`: the capacity table, flags as *over capacity* or *kept anyway* | `GET /api/capacity` |
+| `calendar_set_capacity` / `calendar_keep_over_capacity` / `calendar_copy_capacity` | PMs and admins: `{sprint?, person_id, planned_sp?, completed_sp?, auto?, counted?}` / `{sprint?, person_id, undo?}` / `{sprint?}` | `PATCH /api/capacity/{sprint}/{person}`, `…/ack`, `…/copy` |
+| `calendar_velocity` | `{last?, team_id?}`: ended sprints' SP and the average to plan against (`model/velocity.ts`); per person for a PM or admin | `GET /api/sprints`, `GET /api/velocity` |
+| `calendar_workload` | `{team_id?}`: per person and sprint, capacity against the SP assigned in plans | `GET /api/workload` |
+| `calendar_pis` / `calendar_pi_capacity` | `{team_id?}` / `{pi}` | `GET /api/pis`, `GET /api/pis/{id}/capacity` |
+| `calendar_add_pi` / `calendar_change_pi` / `calendar_delete_pi` | PMs and admins: `{name, sprints?, ip_sprint?}` / `{pi, name?, sprints?, ip_sprint?}` / `{pi}` (destructive) | `POST /api/pis`, `PATCH` / `DELETE /api/pis/{id}` |
 | `plan_list` | `{archived?, offset?, limit?}`: the plans you can open (archived ones instead with `archived`), each `{id, name, team, updated, updated_by, access}` | `GET /api/plans` |
 | `plan_search` | `{query, limit?}`: plans by name and items, releases, decisions and risks in every plan you can open, in the search language | `GET /api/search` |
 | `plan_history` | `{plan, item?, since?, by?, offset?, limit?}`: changes newest first `{at, by, no, item, field, old, new}` | `GET /api/plans/{id}/changes` |
@@ -319,6 +337,10 @@ then sends its edits with that `base_rev`, so a plan saved in between is left al
 was read…*). Its answer is `{plan, changed, added, caused}`: the changed items as the read tools show them (deleted
 ones with `deleted: true`) and what the change caused, from the edits reply. An item or release named by words that
 fit several gets `{matches}` and nothing changes.
+
+A sprint is named as people say it (*Sprint 4*, *Sprint 4 · Payments*) or by id; left out, it is the one in progress,
+else the next. A PM's tool isn't offered to a member's token, nor an admin's to a PM's; none of the Calendar's is while
+the Calendar is off.
 
 `plan` is a plan's id or its name (any case, or a part of it that only one plan you can open has); `item` an item's
 number as the page shows it (*1.2.3*, *M1*, *X2*), its ticket key, its name or its id. Plan tools answer with the page's own
