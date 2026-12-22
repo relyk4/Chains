@@ -2,7 +2,8 @@
 // is recognised by its headers; each field the tool's export carries is read into one added column ("Status (Trello)")
 // that the field maps to, so the import's own rules (levels, links, statuses, labels) then apply as for any file. Pure:
 // the file importer only, nothing over the network.
-import { guessMap, IFIELDS, pdate, type FieldMap, type Rows } from './import';
+import { guessMap, IFIELDS, pdate, type ImportSrc, type Rows } from './import';
+import { fromOwnCsv, isOwnCsv, ownLost } from './importOwn';
 
 type Get = (header: string) => string;
 interface Tool { id: string; name: string; sig: string[]; say: string; fields: Record<string, (g: Get) => string> }
@@ -90,12 +91,19 @@ function asanaIds(v: string, byName: ReadonlyMap<string, string>) {
   return out.join(', ');
 }
 
+/** A file as the import reads it: its header, rows and field map; for a tool's export the tool and what its reader
+ * added (ImportSrc.from; for the app's own CSV download also links, more and rels); lost: for one of the app's own
+ * downloads, what it doesn't hold (#661). */
+export type FileRead = Pick<ImportSrc, 'head' | 'rows' | 'm' | 'from' | 'links' | 'more' | 'rels'> & { tool: { name: string; say: string } | null; lost?: string };
+
 /** A tool's export with its added columns, the map that reads them and, per added column, the file's columns it was
  * read from (ImportSrc.from); the file as it is for any other. */
-export function fromTool(head: string[], rows: Rows): { head: string[]; rows: Rows; m: FieldMap; tool: { name: string; say: string } | null; from?: ReadonlyMap<number, readonly number[]> } {
+export function fromTool(head: string[], rows: Rows): FileRead {
+  const lh = head.map(h => String(h).trim().toLowerCase()), lost = ownLost(head);
+  if (isOwnCsv(lh)) return { ...fromOwnCsv(head, rows), lost };
   const t = toolOf(head);
-  if (!t) return { head, rows, m: guessMap(head, rows), tool: null };
-  const lh = head.map(h => String(h).trim().toLowerCase()), fs = Object.keys(t.fields);
+  if (!t) return { head, rows, m: guessMap(head, rows), tool: null, ...(lost ? { lost } : {}) };
+  const fs = Object.keys(t.fields);
   let out = rows.map(r => { const g: Get = h => { const i = lh.indexOf(h); return i < 0 ? '' : String(r[i] ?? '').trim() }; return [...r, ...fs.map(f => t.fields[f]!(g))] });
   // Asana names a subtask's parent and the tasks it is blocked by (#660): their Task IDs instead, so Parent and Depends
   // on find them.

@@ -7,10 +7,13 @@ import { dayNum, isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
 import type { CField, Item, ItemType, Link, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
-import { normLabels } from './labels';
+import { labKey, normLabels } from './labels';
 import { stByName, tidySt } from './statuses';
 import { grpOrderOk, isGrp } from './grpDates';
 
+/** The column of the app's own downloads that holds a task's status as the plan names it (#661). The file's status
+ * category beside it then says which kind of status it is, never the name's words. */
+const OWN_STATUS = 'relyk chains status';
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
  * up, when rows are picked). */
@@ -26,7 +29,8 @@ export const IFIELDS: [string, string, boolean, string[]][] = [
   ['feature', 'Feature or epic it belongs to', false, ['epic link', 'epic name', 'parent summary', 'feature', 'epic', 'custom field (epic link)']],
   ['objective', 'Objective', false, ['objective', 'initiative', 'theme']],
   ['owner', 'Owner', false, ['assignee', 'assigned to', 'owner', 'resource']],
-  ['status', 'Status', false, ['status', 'state']],
+  // The "For Jira" download's own column comes first: the plan's status name, beside Status, which holds its category (#661).
+  ['status', 'Status', false, [OWN_STATUS, 'status', 'state']],
   ['cat', 'Status category', false, ['status category']],
   // #562 renamed the shown names; the old ones (Start by, Due, Started, Done: the CSV download's headers before) still match.
   ['startBy', 'Target start', false, ['start date', 'start', 'planned start', 'target start', 'begin', 'start by']],
@@ -47,11 +51,14 @@ const IMULTI = new Set(['deps', 'blocks', 'rel', 'labels', 'sprint']);
 export type FieldMap = Record<string, number>;
 export type Rows = string[][];
 
+/** A cell as it was typed: csv() prefixes one a spreadsheet would run as a formula with ', and the readers of CSV and
+ * of .xlsx (a download saved again by a spreadsheet keeps the ') drop it. */
+export const unguard = (v: string) => /^'[=+\-@]/.test(v) ? v.slice(1) : v;
+
 export function parseCSV(text: string): Rows {
   text = text.replace(/^\ufeff/, ''); const first = text.split(/\r?\n/)[0] || '';
   const d = (first.split('\t').length > first.split(',').length) ? '\t' : (first.split(';').length > first.split(',').length) ? ';' : ',';
-  // csv() prefixes formula-like cells with ' so spreadsheets show them as text; drop it again here.
-  const rows: Rows = []; let row: string[] = [], f = '', q = false; const cell = (v: string) => /^'[=+\-@]/.test(v) ? v.slice(1) : v;
+  const rows: Rows = []; let row: string[] = [], f = '', q = false; const cell = unguard;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++ } else q = false } else f += c }
@@ -126,6 +133,8 @@ export function guessMap(head: string[], rows?: Rows): FieldMap {
     if (i < 0) for (const a of alts) { i = lh.findIndex((h, c) => hasWord(h, a) && (!DATE_F.includes(f) || dated(c))); if (i >= 0) break }
     m[f] = i;
   }
+  // Beside the app's own status column, Status holds the category.
+  if (m.cat! < 0 && lh[m.status!] === OWN_STATUS) m.cat = lh.indexOf('status');
   if (m.name! < 0) m.name = 0; return m;
 }
 /** A Jira export names Issue Type and Issue key or Issue id. */
@@ -145,7 +154,13 @@ export type Under = { id: string; type: 'obj' | 'feat' } | { row: number };
 export interface ImportSrc {
   head: string[]; rows: Rows; m: FieldMap; place: Place; pick?: ReadonlySet<number>; under?: ReadonlyMap<number, Under>; fields?: readonly CField[];
   has?: ReadonlyMap<number, string>; from?: ReadonlyMap<number, readonly number[]>;
+  /** What the reader of the app's own CSV download knows beyond the mapped columns (#661, importOwn.ts): the links
+   * with their type, lag, state and note; per row, item fields no column maps to (a milestone's target, an external's
+   * team); and the releases' details. */
+  links?: readonly RowLink[]; more?: ReadonlyMap<number, Partial<Item>>; rels?: readonly Omit<Release, 'id'>[];
 }
+/** Row `to` waits on row `from` (-1: the file names an item it doesn't hold). */
+export interface RowLink { to: number; from: number; type: LinkType; lag: number; st: Link['st']; note: string }
 /** The columns that fill custom fields: a header that is a field's name, or Jira's "Custom field (name)", ignoring case;
  * never a column a built-in field already reads. */
 export function cfColumns(head: string[], fields: readonly CField[], taken: ReadonlySet<number>): [CField, number][] {
@@ -175,10 +190,11 @@ export interface Built {
 }
 /** One column's cell of row r for field f ('' when the field has no column). */
 export const cell = (r: string[], m: FieldMap, f: string) => m[f]! < 0 ? '' : String(r[m[f]!] ?? '').trim();
-/** A row's task status from its Status Category (c) and Status (s) cells; hasS: the file has a Status column. */
-function stOf(c: string, s: string, hasS: boolean) {
-  const lc = c.toLowerCase(), p = pstatus(s); if (!lc || p === 'blocked') return hasS ? p : 'todo';
-  return DONE.test(lc) && !NOT_DONE.test(lc) ? 'done' : /progress/.test(lc) ? 'doing' : 'todo';
+/** A row's task status from its Status Category (c) and Status (s) cells; hasS: the file has a Status column. own: the
+ * file is one of the app's, whose category is the plan's own (Blocked included) whatever the status is called. */
+function stOf(c: string, s: string, hasS: boolean, own = false) {
+  const lc = c.toLowerCase(), p = pstatus(s); if (!lc || (p === 'blocked' && !own)) return hasS ? p : 'todo';
+  return DONE.test(lc) && !NOT_DONE.test(lc) ? 'done' : /progress/.test(lc) ? 'doing' : own && /block/.test(lc) ? 'blocked' : 'todo';
 }
 /** Whether row r's status maps to done (Import's Hide done). */
 export const rowDone = (r: string[], m: FieldMap) => (m.status! >= 0 || m.cat! >= 0) && stOf(cell(r, m, 'cat'), cell(r, m, 'status'), m.status! >= 0) === 'done';
@@ -199,7 +215,7 @@ function keepPicked(items: ImpItem[], rowItem: (ImpItem | undefined)[], on: (ri:
   return items.filter(i => keep.has(i));
 }
 /** The file's links between the kept items: each row's Depends on and Blocks entries. */
-function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem[], rowBy: Map<string, number>, on: (ri: number) => boolean, val: Val, has?: ReadonlyMap<number, string>) {
+function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem[], rowBy: Map<string, number>, on: (ri: number) => boolean, val: Val, has?: ReadonlyMap<number, string>, given?: readonly RowLink[]) {
   let nl = 0, miss = 0, cut = 0, loop = 0;
   // A new link "it waits on src" loops when src already (transitively) waits on it, or on a task under it if it is a feature.
   // A task also waits on what its feature waits on, as compute() does.
@@ -222,17 +238,17 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
   // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
   // though Jira names a link on both its rows).
   const rowDeps: number[][] = rows.map(() => []);
-  const add = (tr: number, fr: number, type: LinkType, mine: boolean) => {
-    const to = rowItem[tr], from = rowItem[fr];
+  const add = (tr: number, fr: number, type: LinkType, mine: boolean, x?: RowLink) => {
+    const to = rowItem[tr], from = rowItem[fr], mk = (id: string) => link(id, type, x?.lag, x?.st, x?.note);
     if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return }
     const fresh = !rowDeps[tr]!.includes(fr); if (fresh) rowDeps[tr]!.push(fr);
     if (!on(tr) || !on(fr)) {
       // A picked row waiting on a row left out whose item the plan has: the link is kept, on the plan's item (#663).
       const pid = on(tr) ? has?.get(fr) : undefined;
-      if (pid) { if (!to.deps.some(d => d.id === pid)) { to.deps.push(link(pid, type)); nl++ } } else if (fresh && (on(tr) || on(fr))) cut++;
+      if (pid) { if (!to.deps.some(d => d.id === pid)) { to.deps.push(mk(pid)); nl++ } } else if (fresh && (on(tr) || on(fr))) cut++;
       return;
     }
-    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { loop++; return } to.deps.push(link(from.id, type)); nl++;
+    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { loop++; return } to.deps.push(mk(from.id)); nl++;
   };
   const toks = (r: string[], f: string) => val(r, f).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
   rows.forEach((r, ri) => {
@@ -241,6 +257,7 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
     // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
     for (const s of toks(r, 'blocks')) { const h = find(s); if (h) add(h.ri, ri, 'FS', mine); else if (mine) miss++ }
   });
+  for (const l of given ?? []) if (rowItem[l.to]) add(l.to, l.from, l.type, on(l.to), l);
   return { nl, miss, cut, loop, rowDeps };
 }
 
@@ -249,7 +266,7 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
  * picked row sits under it (marked ctx, as are the groups the import makes up: it places them and is never updated),
  * and links to or from it are cut. An item's parent may be an item already in the plan, from place or under.
  */
-export function buildImport({ m, rows, head, place, pick, under, fields, has, from }: ImportSrc): Built {
+export function buildImport({ m, rows, head, place, pick, under, fields, has, from, links, more, rels: relsIn }: ImportSrc): Built {
   const on = (ri: number) => !pick || pick.has(ri);
   const { cols, vals, val } = reader(m, head);
   // Rows by ticket key or Jira issue id, so Parent and link columns may name either.
@@ -265,8 +282,8 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   const isDup = new Set(dup.map(d => d[0]));
   // Plan level per row: the parent of an epic is an objective, as are initiatives; Jira has no milestones or externals, so the Jira download labels them.
   const lvl = rows.map((r, ri) => !val(r, 'name') || isDup.has(ri) ? '' : lab[ri]!.has('relyk-milestone') ? 'ms' : lab[ri]!.has('relyk-external') ? 'ext' : /^(initiative|objective|theme)/.test(ty[ri]!) || up.has(ri) ? 'obj' : epic(ri) ? 'feat' : 'task');
-  const hasSt = m.status! >= 0 || m.cat! >= 0;
-  const st = (r: string[]) => stOf(val(r, 'cat'), val(r, 'status'), m.status! >= 0);
+  const hasSt = m.status! >= 0 || m.cat! >= 0, ownSt = String(head[m.status!] ?? '').trim().toLowerCase() === OWN_STATUS;
+  const st = (r: string[]) => stOf(val(r, 'cat'), val(r, 'status'), m.status! >= 0, ownSt);
   // An issue carried over keeps every sprint it was in, oldest first: the last is the one it's in now.
   const ps = (r: string[]) => ({ pi: psName(val(r, 'pi')), sprint: psName(vals(r, 'sprint').at(-1)) });
   const notes = (r: string[]) => { const v = val(r, 'notes'), i = v.indexOf(JMARK); return (i < 0 ? v : v.slice(0, i)).trim() };
@@ -319,6 +336,9 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
     const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
+  // The app's own CSV (#661): the fields of a row no column maps to, and each release as the file has it.
+  more?.forEach((o, ri) => { const it = rowItem[ri]; if (it) Object.assign(it, o) });
+  for (const d of relsIn ?? []) { const k = d.name.toLowerCase(); let rl = relBy.get(k); if (!rl) { rl = { id: nid(), name: d.name, target: '', status: 'planned', notes: '' }; relBy.set(k, rl); rels.push(rl) } Object.assign(rl, d) }
   // Custom field columns: a date in any form Due takes; a value that doesn't fit its field is left out.
   const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
   const cdf = cfc.map(([, c]) => dayFirst(rows.map(r => String(r[c] ?? '').trim())));
@@ -335,7 +355,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   // the items above them and the releases they use are kept.
   const kept = pick ? keepPicked(items, rowItem, on) : items;
   const rl = pick ? rels.filter(r => kept.some(i => i.rel === r.id)) : rels;
-  const { nl, miss, cut, loop, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val, pick && has);
+  const { nl, miss, cut, loop, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val, pick && has, links);
   // A column read into one a tool's reader added is read too.
   const used = new Set([...builtin, ...cfc.map(([, c]) => c)]); for (const c of [...used]) for (const o of from?.get(c) ?? []) used.add(o);
   const skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
@@ -435,7 +455,8 @@ export function impApply(P: Plan, b: Built): Applied {
     if (isGrp(e) && !grpOrderOk(e.startBy, e.due)) e.startBy = '';
     for (const [k, v] of Object.entries(it.custom ?? {})) setCustom(e, k, v);
     if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
-    if (it.labels) e.labels = it.labels;
+    // A label the item has keeps its spelling: the Jira download writes "two words" as "two-words" (#661).
+    if (it.labels) e.labels = normLabels(it.labels.map(l => e.labels?.find(o => labKey(o) === labKey(l)) ?? l));
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
     if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) {
       // A task the file moves out of Done or back to Not started loses the actual dates that status can't have, as a

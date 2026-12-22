@@ -246,10 +246,13 @@ describe('downloads match actions.js', () => {
     const plan = mkPlan(), old = classicExport();
     put(old, 'S', clone(plan)); old.Core.recalc();
     const S = clone(plan), C = cm.recalc(S, { ...base, relPage: null }).C;
-    // PI and Sprint (#336) and Labels (#382) are columns the classic CSV doesn't have, empty in these plans.
-    // The date columns' headers were renamed (#562); their cells are as before.
-    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels|,,,)$/gm, '').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
-    expect(ex.jiraCsv(S, C)).toBe(old.__x.jiraCsv());
+    // PI and Sprint (#336), Labels (#382) and Ticket key (#661) are columns the classic CSV doesn't have; the first three
+    // are empty in these plans. The date columns' headers were renamed (#562); their cells are as before.
+    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
+    // The Jira download gained five columns at the end (#661: the status's own name, sprint, PI, the actual dates), and
+    // a description with no notes starts with a line break where the classic one got the formula guard's apostrophe.
+    const more = new RegExp(`(,${ex.JIRA_MORE.join(',')}|(,[^,"\\r\\n]*){${ex.JIRA_MORE.length}})(?=\\r\\n|$)`, 'g');
+    expect(ex.jiraCsv(S, C).replace(more, '').replaceAll(`"\n${ex.JMARK}`, `"'${ex.JMARK}`)).toBe(old.__x.jiraCsv());
     // The plan file holds the classic file's fields first, in its order and with its values, then the newer ones (#658).
     const mine = JSON.parse(ex.exportText(S)) as Record<string, unknown>, theirs = JSON.parse(old.__x.exportText()) as Record<string, unknown>;
     expect(Object.keys(mine).slice(0, Object.keys(theirs).length)).toEqual(Object.keys(theirs));

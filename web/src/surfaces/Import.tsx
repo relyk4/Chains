@@ -6,7 +6,7 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
-import { fromFile } from '../model/importTools';
+import { fromFile, type FileRead } from '../model/importTools';
 import { buildImport, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
@@ -25,7 +25,7 @@ const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().ends
 
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
-interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: { name: string; say: string } | null; from?: ReadonlyMap<number, readonly number[]> }
+type File_ = FileRead & { name: string };
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
 
@@ -88,6 +88,8 @@ function useSrc(f: File_, m: FieldMap, sp: Spots, under: ReadonlyMap<number, str
     }
     return {
       head: f.head, rows: f.rows, m, under: und, ...(cur && fields ? { fields } : {}), ...(f.from ? { from: f.from } : {}),
+      // The app's own CSV download: its links, the fields no column maps to, and its releases (#661).
+      ...(f.links ? { links: f.links } : {}), ...(f.more ? { more: f.more } : {}), ...(f.rels ? { rels: f.rels } : {}),
       place: { feat: fOk ? { id: sp.fid.slice(2) } : { name: sp.fname.trim() || 'Ungrouped' }, obj: oOk ? { id: sp.oid.slice(2) } : { name: sp.oname.trim() || 'Imported work' } },
     };
   }, [f, m, under, cur, C, fOk, oOk, sp, fields]);
@@ -153,8 +155,9 @@ function Loaded({ f }: { f: File_ }) {
   const prev = useMemo(() => {
     const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = buildImport(left ? { ...src, pick: dT.on, ...(has ? { has } : {}) } : src);
     const x = cur ? impDry(S, b) : null;
-    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: impNotes(b, x), none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
-  }, [src, nodes, dT, cur, S, C, has]);
+    // One of the app's own downloads into a new plan: what the file doesn't hold is said with the notes (#661).
+    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+  }, [src, nodes, dT, cur, S, C, has, f.lost]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
     const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on, ...(has ? { has } : {}) } : src);
