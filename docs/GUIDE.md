@@ -648,6 +648,11 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors").
+- Dates are read one way round per column: if any date in a column starts with
+  a number over 12 (`25/03/2027`), the whole column is day first; dates with
+  dots (`05.03.2027`) are always day first. A date the import can't be sure of
+  (a day that doesn't exist, a bare number, words) is left empty, and an end
+  before its start leaves the start empty; the preview's notes count both.
 - CSV exports from Azure DevOps, Trello, Asana, Monday and Shortcut are
   recognised by their columns and mapped for you (the preview says which):
   - Azure DevOps: Epics become objectives and Features features, placed by

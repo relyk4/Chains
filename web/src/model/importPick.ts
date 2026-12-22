@@ -1,6 +1,6 @@
 // The Import dialog's preview (#186): the items a file makes, laid out as the plan's tree, and the ticks that choose
 // which of the file's rows to import. Pure data; surfaces/ImportPick.tsx draws it, buildImport({ pick }) reads the ticks.
-import { cell, pdate, rowDone, type Built, type ImpItem, type ImportSrc } from './import';
+import { cell, dayFirst, pdate, rowDone, type Built, type ImpItem, type ImportSrc } from './import';
 import type { ItemType } from './types';
 
 /**
@@ -20,13 +20,13 @@ export function impTree(b: Built, { rows, m }: ImportSrc): PNode[] {
   const byId = new Map(b.items.map(i => [i.id, i])), rowsOf = new Map<string, number[]>(), kids = new Map<string, ImpItem[]>();
   b.rowItem.forEach((id, ri) => { if (id) { const l = rowsOf.get(id); if (l) l.push(ri); else rowsOf.set(id, [ri]) } });
   for (const it of b.items) { const p = it.parent && byId.has(it.parent) ? it.parent : '', l = kids.get(p); if (l) l.push(it); else kids.set(p, [it]) }
-  const out: PNode[] = [];
+  const out: PNode[] = [], df = dayFirst(rows.map(r => cell(r, m, 'due')));
   const walk = (it: ImpItem, par: number, depth: number, pk: string) => {
     const rs = rowsOf.get(it.id) ?? [], r = rs.length ? rows[rs[0]!]! : null, i = out.length, k = r ? 'r' + rs[0] : pk + '/' + it.name.toLowerCase();
     out.push({
       k, id: it.id, rows: rs, type: it.type, status: it.status, par, pid: it.parent || '', end: 0, depth, key: it.key || '', name: it.name,
       fstatus: r ? cell(r, m, 'status') || cell(r, m, 'cat') : '',
-      owner: it.owner || '', due: r ? pdate(cell(r, m, 'due')) : '', ftype: r ? cell(r, m, 'type') : '', done: !!r && rowDone(r, m),
+      owner: it.owner || '', due: r ? pdate(cell(r, m, 'due'), df) : '', ftype: r ? cell(r, m, 'type') : '', done: !!r && rowDone(r, m),
     });
     for (const c of kids.get(it.id) ?? []) walk(c, i, depth + 1, k);
     out[i]!.end = out.length;
@@ -34,7 +34,7 @@ export function impTree(b: Built, { rows, m }: ImportSrc): PNode[] {
   for (const it of kids.get('') ?? []) walk(it, -1, 0, '');
   rows.forEach((r, ri) => {
     if (b.rowItem[ri]) return;
-    out.push({ k: 'r' + ri, id: '', rows: [], type: null, status: '', par: -1, pid: '', end: out.length + 1, depth: 0, key: cell(r, m, 'key'), name: '', fstatus: cell(r, m, 'status'), owner: cell(r, m, 'owner'), due: pdate(cell(r, m, 'due')), ftype: cell(r, m, 'type'), done: false });
+    out.push({ k: 'r' + ri, id: '', rows: [], type: null, status: '', par: -1, pid: '', end: out.length + 1, depth: 0, key: cell(r, m, 'key'), name: '', fstatus: cell(r, m, 'status'), owner: cell(r, m, 'owner'), due: pdate(cell(r, m, 'due'), df), ftype: cell(r, m, 'type'), done: false });
   });
   return out;
 }
