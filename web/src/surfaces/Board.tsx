@@ -128,8 +128,8 @@ function LaneDates({ C, id, edit }: { C: Computed; id: string; edit: boolean }) 
   return <Pop id={'kn-gd-' + id} label={`Dates of ${name}`} className="menu kn-gdp" trigger={<button type="button" className={face ? cls : 'btn sm quiet kn-due'} data-kn-gd={id}
     aria-label={`${face || 'No dates'}. Set the dates of ${name}`} data-tip={tip || `Set the target start and end of ${name}`}>{face || <><Ico n="calendar" />Dates</>}</button>}>
     <div className="kn-gdf">
-      <DateField label="Target start" id={'kn-gd-sb-' + id} value={it.startBy} max={it.due || undefined} onCommit={v => setLaneDate(id, 'startBy', v)} onRefuse={() => toast(GRP_ORDER)} />
-      <DateField label="Target end" id={'kn-gd-due-' + id} value={it.due} min={it.startBy || undefined} onCommit={v => setLaneDate(id, 'due', v)} onRefuse={() => toast(GRP_ORDER)} />
+      <DateField label="Target start" id={'kn-gd-sb-' + id} value={it.startBy} max={it.due || undefined} outside={GRP_ORDER} onCommit={v => setLaneDate(id, 'startBy', v)} />
+      <DateField label="Target end" id={'kn-gd-due-' + id} value={it.due} min={it.startBy || undefined} outside={GRP_ORDER} onCommit={v => setLaneDate(id, 'due', v)} />
       {flag ? <p className="hint ltc">{flag}</p> : null}
       <div className="btns">
         <button type="button" className="btn sm" data-kn-gd-clear={id} disabled={!it.startBy && !it.due}
