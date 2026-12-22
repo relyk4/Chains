@@ -616,6 +616,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     ok(f().value === String(s0) && $('#f-stepst').textContent === `Auto (step ${s0})`, 'one Undo puts it back');
     $('#dr [data-act=close]').click(); await settle()}
+  // After every commit the step box shows the task's real step, even while it keeps focus (#596)
+  {barOf('1.2.2').click(); await settle(); const f = () => $('#f-step'), s0 = f().value;
+    commit(f(), '7'); await settle();
+    ok(f().value === '7' && $('#f-stepst').textContent.startsWith('Pinned') && !$('#f-steph').textContent.includes('allow'), 'a pinned task says so once, beside the step box');
+    commit(f(), ''); await settle();
+    ok(f().value === '7', 'emptying the step box of a task pinned at 7 shows 7 again');
+    $('#dr [data-act=unpin]').click(); await settle(); f().focus();
+    commit(f(), '0'); await settle();
+    ok(s0 === '3' && f().value === '3' && $('#f-stepst').textContent === 'Auto (step 3)', 'a step 0 typed for a task at step 3 shows 3 again');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle();
+    $('#dr [data-act=close]').click(); await settle()}
 
   // View menu: toggles are per-browser preferences
   $('#vw-btn').click(); await settle();

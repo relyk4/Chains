@@ -70,11 +70,12 @@ function clampNum(n: number, min?: number, max?: number) { return Math.min(max ?
  * With `check` (the field's rule: the message for a value it refuses, '' for one it takes) nothing is clamped (#584):
  * a refused value stays as typed, marked, with the message under the field (FieldErr), or said by onRefuse instead
  * (a table cell's toast), and onCommit doesn't run. `err` is a message the caller found (a dialog's Save), shown the
- * same way. onInput gets every keystroke (for soft() edits), onCommit the settled value (the native change event, as
- * CommitInput). onFocus also runs as a button is pressed, so an edit begun with + gets its undo snapshot.
+ * same way. onInput gets every keystroke (for soft() edits), onCommit the settled value and the input (the native change
+ * event, as CommitInput): a caller that knows what it stored at once can show it there while the field keeps focus.
+ * onFocus also runs as a button is pressed, so an edit begun with + gets its undo snapshot.
  */
 export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFocus, className, downOff, check, err, onRefuse, ...rest }: {
-  value: string; onInput?: (v: string) => void; onCommit?: (v: string) => void; min?: number; max?: number; step?: number;
+  value: string; onInput?: (v: string) => void; onCommit?: (v: string, el: HTMLInputElement) => void; min?: number; max?: number; step?: number;
   /** Turns − off above min: a lower value may still be typed, to be refused or snapped with a reason. */
   downOff?: boolean;
   check?: (v: string) => string; err?: string; onRefuse?: (why: string) => void;
@@ -96,7 +97,7 @@ export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFo
       const s = settle(el.value), c = cb.current; if (s !== el.value) { el.value = s; c.onInput?.(s) }
       const why = c.check?.(s) ?? '';
       if (why) { refused.current = s; setBad(why); c.onRefuse?.(why); return }
-      refused.current = null; setBad(''); c.onCommit?.(s); restore();
+      refused.current = null; setBad(''); c.onCommit?.(s, el); restore();
     };
     return () => { el.onchange = null; clearTimeout(back.current) };
   }, []);
@@ -106,7 +107,7 @@ export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFo
     const s = String(clampNum(Math.round((base + d * step) * 1e6) / 1e6, min, max));
     if (s === el.value) return;
     refused.current = null; setBad('');
-    el.value = s; onInput?.(s); onCommit?.(s);
+    el.value = s; onInput?.(s); onCommit?.(s, el);
   };
   const key: KeyboardEventHandler<HTMLInputElement> = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); bump(e.key === 'ArrowUp' ? 1 : -1) } };
   const n = Number(value), atMin = min !== undefined && value !== '' && n <= min, atMax = max !== undefined && value !== '' && n >= max;
