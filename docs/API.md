@@ -223,7 +223,7 @@ a feature comes from its tasks*, *due must be a date, YYYY-MM-DD, or empty* and 
 set*. 400 *edits must be a list of at least one edit*, *At most 200 edits at once*.
 
 Each edit is an object with `op` and, for what isn't an item, `kind` (`item` when left out, `release`, `decision`,
-`raid`):
+`raid`, `roadmap_lane`, `roadmap_entry`):
 
 | Edit | Does |
 |---|---|
@@ -235,6 +235,8 @@ Each edit is an object with `op` and, for what isn't an item, `kind` (`item` whe
 | `{op: "unlink", id, on}` | Removes that link |
 | `{op: "add" / "set" / "delete", kind: "release", id, set}` | A release: `name`, `target`, `due`, `status` (`planned`, `active`, `released`), `notes`; deleting one takes its tasks out of it |
 | `{op: "add" / "set" / "delete", kind: "decision", id, set}` | A Decision log entry: `title`, `date`, `by`, `decision`, `why`, `options`, `status` (`proposed`, `decided`, `superseded`), `items`, `supersededBy`, `archived` |
+| `{op: "add" / "set" / "delete", kind: "roadmap_lane", id, set}` | A High-level roadmap lane (#723): `name`, `color`; deleting one takes its entries with it |
+| `{op: "add" / "set" / "delete", kind: "roadmap_entry", id, set}` | A roadmap entry (#723): `lane` (a lane's id; add a lane first), `kind` (`bar`, `rel`, `ms`, `ext`, `dec`, `sym`, `text`, `line`), `label`, `start`, `end`, `links` (item or release ids it follows), `color`, `rag`, `dec`, `from`, `done`, `short`, `team`, `ref`, `xs`, checked as the page's roadmap checks them |
 | `{op: "add" / "set" / "delete", kind: "raid", id, set}` | A Risks & issues entry: `type` (`risk`, `assumption`, `issue`, `dependency`), `title`, `owner`, `due`, `impact` and `likelihood` (`low`, `medium`, `high` or `""`), `status` (`open`, `closed`), `roam`, `notes`, `items`, `archived` |
 
 200 `{rev, updated, changes, added, items, caused}`: `added` the ids made, in order; `items` the items added, changed
@@ -308,6 +310,14 @@ fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools hav
 | `team_list` / `team_add` / `team_rename` / `team_delete` | `{}` / admins `{name}` / `{team, name}` / admins `{team}` (destructive) | `GET / POST /api/teams`, `PATCH / DELETE /api/teams/{id}` |
 | `team_settings` / `team_change_settings` | `{}` / admins `{inactive_days?, mapped_only?}` | `GET / PATCH /api/teams/settings` |
 | `team_history` | PMs and admins, `{team?, since?, by?, limit?}`: a team's changes in words | `GET /api/team/history` |
+| `plan_comments` / `plan_add_comment` / `plan_change_comment` | `{plan, item?}` (without an item, the counts per item) / yours `{plan, item, body}` / `{plan, item, comment, body?}` (no body deletes; destructive) | `GET /api/plans/{id}/comments`, `…/items/{item}/comments`, `PATCH / DELETE /api/plans/{id}/comments/{cid}` |
+| `plan_watch` / `plan_inbox` / `plan_inbox_read` | `{plan, item?, on?}` / `{unread?, limit?}` / `{ids?, all?}` | `GET / PUT /api/plans/{id}/watch`, `GET /api/inbox`, `POST /api/inbox/read` |
+| `plan_decisions` / `plan_add_decision` / `plan_change_decision` | Decision log on: `{plan, archived?}` / `{plan, title, decision?, why?, options?, status?, by?, date?, items?}` / `{plan, decision_ref, …, archived?}` | `POST /api/plans/{id}/edits` |
+| `plan_risks` / `plan_add_risk` / `plan_change_risk` | Risks & issues on: `{plan, type?, status?, archived?}` / `{plan, type, title, owner?, due?, impact?, likelihood?, status?, roam?, notes?, items?}` / `{plan, entry, …}` | `POST /api/plans/{id}/edits` |
+| `plan_roadmap` / `plan_add_roadmap_entry` / `plan_change_roadmap_entry` / `plan_delete_roadmap_entry` | High-level roadmap on: `{plan}` / `{plan, label, kind, start, end?, lane?, links?, rag?}` (a missing lane is added) / `{plan, entry, …}` / `{plan, entry}` (destructive) | `POST /api/plans/{id}/edits` |
+| `plan_reports` / `plan_report` | Status report on: `{plan}` / `{plan, report?}` (default the newest) | `GET /api/plans/{id}/reports`, `…/reports/{rid}` |
+| `plan_make_report` / `plan_archive_report` / `plan_delete_report` | `{plan, summary, rag?, since_version?}`: built as the page builds it (`buildReport`, the default version to compare with, the plan's own RAG) / `{plan, report, restore?}` / `{plan, report}` (destructive) | `POST /api/plans/{id}/reports`, `PATCH` / `DELETE /api/plans/{id}/reports/{rid}` |
+| `plan_files` | `{plan, item?}`: names, sizes, who and when; no upload or download | `GET /api/plans/{id}/files`, `…/items/{item}/files` |
 | `team_standups` / `team_standup_history` | `{day?, team_id?}` / `{person_id?, days?, team_id?}`: check-ins, and who hasn't checked in | `GET /api/standups`, `GET /api/standups/history` |
 | `team_write_standup` / `team_delete_standup` | Your own: `{yesterday?, today?, mood?, blockers?, day?}` (fields left out keep that day's) / `{day?}` (destructive) | `PUT / DELETE /api/standups/{day}` |
 | `team_standup_blocker_to_issue` | `{plan, blocker, day?, person_id?}` | `POST /api/standups/{id}/blockers/{blocker}/raid` |
@@ -386,8 +396,8 @@ done_on, release, flag, …}`, empty fields left out, never the plan document or
 read: the tools see what `/api/` shows you.
 
 The calendar add, change and delete results name how many sprints' available capacity moved and list them as `capacity`.
-Every endpoint in the table above has a tool, is planned in a ticket of epic #706, or is left out on purpose
-(`server/mcp/coverage.ts`); a test fails when one is none of these.
+Every endpoint in the table above has a tool or is left out on purpose, with the reason (`server/mcp/coverage.ts`); a
+test fails when one is neither, so a new endpoint comes with a tool or a reason.
 
 ### Scrum poker session actions
 

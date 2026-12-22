@@ -77,7 +77,7 @@ function itemsOf(o: Opened, refs: unknown): Item[] | Out {
 }
 
 /** Sends `edits` against the rev the tool read, and answers with what changed and what it caused. */
-async function save(ctx: Ctx, o: Opened, edits: Dict[]): Promise<Out> {
+export async function saveEdits(ctx: Ctx, o: Opened, edits: Dict[]): Promise<Out> {
   const r = await ctx.api("POST", `/api/plans/${o.id}/edits`, { edits, base_rev: o.rev });
   if (r.status === 409) return { summary: "Someone saved this plan after it was read, so nothing was changed; try again.", error: true };
   if (r.status >= 400) return refusal(r);
@@ -107,10 +107,11 @@ function changes(o: Opened, its: Item[], a: Dict): Dict[] | Out {
   return edits.length ? edits : { summary: "Nothing to change: give a field to set, or shift_days for items with dates.", error: true };
 }
 
-const run = (f: (o: Opened, a: Dict) => Dict[] | Out) => async (ctx: Ctx, a: Dict): Promise<Out> => {
+/** A tool's run: open a.plan, build its edits (or answer instead), send them. */
+export const editRun = (f: (o: Opened, a: Dict) => Dict[] | Out) => async (ctx: Ctx, a: Dict): Promise<Out> => {
   const o = await openPlan(ctx, a); if (isOut(o)) return o;
   const edits = f(o, a);
-  return isOut(edits) ? edits : save(ctx, o, edits);
+  return isOut(edits) ? edits : saveEdits(ctx, o, edits);
 };
 /** The parent named by `under`, or null for the top level ("top" or left out). */
 const parentOf = (o: Opened, under: unknown): Item | null | Out => under === undefined || String(under).trim().toLowerCase() === "top" ? null : findItem(o, under);
@@ -129,7 +130,7 @@ export const PLAN_EDIT: Tool[] = [
       after: { ...ITEM, description: "the item beside it to put it after (default: last)" }, ...FIELDS,
     }, required: ["plan", "type", "name"], additionalProperties: false },
     covers: ["POST /api/plans/{id}/edits"],
-    run: run((o, a) => {
+    run: editRun((o, a) => {
       const type = TYPES[String(a.type)]!, p = parentOf(o, a.under); if (isOut(p)) return p;
       const after = a.after === undefined ? undefined : findItem(o, a.after); if (isOut(after)) return after;
       const set = fieldsFor(o, a, null, type); if (isOut(set)) return set;
@@ -141,7 +142,7 @@ export const PLAN_EDIT: Tool[] = [
     description: "Change one item of a plan: name, status (marks a milestone reached or an external delivered too), owner, dates, story points, release, notes, labels, blocker, team or a custom field; shift_days moves its target start and end (\"push it a week\": 7). For a different change to another item, call this again.",
     input: { type: "object", properties: { plan: PLAN, item: ITEM, ...FIELDS, shift_days: SHIFT }, required: ["plan", "item"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => { const it = findItem(o, a.item); return isOut(it) ? it : changes(o, [it], a) }),
+    run: editRun((o, a) => { const it = findItem(o, a.item); return isOut(it) ? it : changes(o, [it], a) }),
   },
   {
     name: "plan_change_items", title: "Change several plan items the same way", writes: true,
@@ -149,7 +150,7 @@ export const PLAN_EDIT: Tool[] = [
     input: { type: "object", properties: { plan: PLAN, items: ITEMS, status: FIELDS.status!, owner: FIELDS.owner!, release: FIELDS.release!, labels: FIELDS.labels!, shift_days: SHIFT },
       required: ["plan", "items"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => { const its = itemsOf(o, a.items); return isOut(its) ? its : changes(o, its, a) }),
+    run: editRun((o, a) => { const its = itemsOf(o, a.items); return isOut(its) ? its : changes(o, its, a) }),
   },
   {
     name: "plan_move_item", title: "Move a plan item", writes: true,
@@ -157,7 +158,7 @@ export const PLAN_EDIT: Tool[] = [
     input: { type: "object", properties: { plan: PLAN, item: ITEM, under: { ...ITEM, description: "its new parent, or \"top\" for the top level (default: where it is)" },
       after: { ...ITEM, description: "the item to put it right after" }, first: { type: "boolean", description: "put it first instead" } }, required: ["plan", "item"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => {
+    run: editRun((o, a) => {
       const it = findItem(o, a.item); if (isOut(it)) return it;
       const p = a.under === undefined ? (it.parent ? o.C.map[it.parent] ?? null : null) : parentOf(o, a.under); if (isOut(p)) return p;
       const after = a.after === undefined ? undefined : findItem(o, a.after); if (isOut(after)) return after;
@@ -169,7 +170,7 @@ export const PLAN_EDIT: Tool[] = [
     description: "Delete one or more items, with everything under them, as the page does. Restoring the version before brings them back.",
     input: { type: "object", properties: { plan: PLAN, items: ITEMS }, required: ["plan", "items"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => { const its = itemsOf(o, a.items); return isOut(its) ? its : its.map(it => ({ op: "delete", id: it.id })) }),
+    run: editRun((o, a) => { const its = itemsOf(o, a.items); return isOut(its) ? its : its.map(it => ({ op: "delete", id: it.id })) }),
   },
   {
     name: "plan_link", title: "Link plan items", writes: true,
@@ -179,7 +180,7 @@ export const PLAN_EDIT: Tool[] = [
       lag: { type: "integer", description: "steps between them, -9 to 9" }, blocked: { type: "boolean", description: "mark the handoff blocked" }, note: { type: "string", description: "the handoff note" },
     }, required: ["plan", "item", "waits_on"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => {
+    run: editRun((o, a) => {
       const it = findItem(o, a.item); if (isOut(it)) return it;
       const on = findItem(o, a.waits_on); if (isOut(on)) return on;
       return [{ op: "link", id: it.id, on: on.id, ...Object.fromEntries(["type", "lag", "blocked", "note"].filter(k => a[k] !== undefined).map(k => [k, a[k]])) }];
@@ -190,7 +191,7 @@ export const PLAN_EDIT: Tool[] = [
     description: "Remove the link that makes an item wait on another.",
     input: { type: "object", properties: { plan: PLAN, item: { ...ITEM, description: "the item that waits" }, waits_on: { ...ITEM, description: "what it waits on" } }, required: ["plan", "item", "waits_on"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => {
+    run: editRun((o, a) => {
       const it = findItem(o, a.item); if (isOut(it)) return it;
       const on = findItem(o, a.waits_on); if (isOut(on)) return on;
       return [{ op: "unlink", id: it.id, on: on.id }];
@@ -201,20 +202,20 @@ export const PLAN_EDIT: Tool[] = [
     description: "Add a release to a plan. Put tasks or features in it with plan_change_items' release.",
     input: { type: "object", properties: { plan: PLAN, ...RELEASE }, required: ["plan", "name"], additionalProperties: false },
     covers: [],
-    run: run((_, a) => [{ op: "add", kind: "release", set: relSet(a) }]),
+    run: editRun((_, a) => [{ op: "add", kind: "release", set: relSet(a) }]),
   },
   {
     name: "plan_change_release", title: "Change a release", writes: true,
     description: "Change a release's name, due date, target, status (planned, active, released) or notes.",
     input: { type: "object", properties: { plan: PLAN, release: { type: "string", description: "the release, by name" }, ...RELEASE }, required: ["plan", "release"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => { const id = findRelease(o, a.release); return isOut(id) ? id : [{ op: "set", kind: "release", id, set: relSet(a) }] }),
+    run: editRun((o, a) => { const id = findRelease(o, a.release); return isOut(id) ? id : [{ op: "set", kind: "release", id, set: relSet(a) }] }),
   },
   {
     name: "plan_delete_release", title: "Delete a release", writes: true, destructive: true,
     description: "Delete a release; its tasks and features stay, out of any release.",
     input: { type: "object", properties: { plan: PLAN, release: { type: "string", description: "the release, by name" } }, required: ["plan", "release"], additionalProperties: false },
     covers: [],
-    run: run((o, a) => { const id = findRelease(o, a.release); return isOut(id) ? id : [{ op: "delete", kind: "release", id }] }),
+    run: editRun((o, a) => { const id = findRelease(o, a.release); return isOut(id) ? id : [{ op: "delete", kind: "release", id }] }),
   },
 ];

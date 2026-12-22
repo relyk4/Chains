@@ -27,7 +27,7 @@ import { caused } from "./planeffects";
 
 /** The most edits one request applies. */
 const MAX_EDITS = 200;
-const KINDS = ["item", "release", "decision", "raid"] as const;
+const KINDS = ["item", "release", "decision", "raid", "roadmap_lane", "roadmap_entry"] as const;
 type Kind = (typeof KINDS)[number];
 const TYPE_NAME: Record<ItemType, string> = { obj: "an objective", feat: "a feature", task: "a task", ms: "a milestone", ext: "an external" };
 /** Where each type may sit: its parent's type, or null for the top level. */
@@ -214,10 +214,44 @@ function setEntry(S: Plan, kind: "decision" | "raid", entry: Dict, f: Dict): voi
   }
 }
 
+const LANE_FIELDS = ["name", "color"], ENTRY_FIELDS = ["lane", "kind", "label", "start", "end", "links", "color", "rag", "dec", "from", "done", "short", "team", "ref", "xs"];
+/** A High-level roadmap lane or entry (#723): added, changed or deleted as given, then checked by the model's own
+ * normRoadmap (kinds, dates, lanes, lengths); deleting a lane takes its entries with it, as the page does. */
+function roadmapEdit(S: Plan, kind: "roadmap_lane" | "roadmap_entry", e: Dict): string | null {
+  const rm = S.roadmap ??= { lanes: [], entries: [] }, lane = kind === "roadmap_lane", list = (lane ? rm.lanes : rm.entries) as unknown as Dict[];
+  const f = isDict(e.set) ? e.set : {}, allowed = lane ? LANE_FIELDS : ENTRY_FIELDS;
+  for (const k of Object.keys(f)) if (!allowed.includes(k)) throw new Error(`A roadmap ${lane ? "lane" : "entry"} has no field ${k} that edits can set`);
+  let x: Dict | undefined, id: string | null = null;
+  if (e.op === "add") {
+    id = e.id === undefined ? nid() : e.id as string;
+    if (typeof id !== "string" || !ID.test(id)) throw new Error("id must be 1 to 64 letters, digits, _ or -");
+    if (list.some(y => y.id === id)) throw new Error(`The roadmap already has ${JSON.stringify(id)}`);
+    if (!lane && !rm.lanes.length) throw new Error("Add a roadmap lane first");
+    x = lane ? { id, name: "", color: "" } : { id, lane: rm.lanes[0]!.id, kind: "bar", label: "", start: "", end: "" };
+    list.push(x);
+  } else {
+    x = list.find(y => y.id === e.id);
+    if (!x) throw new Error(`There's no roadmap ${lane ? "lane" : "entry"} ${JSON.stringify(e.id)}`);
+    if (e.op === "delete") {
+      list.splice(list.indexOf(x), 1);
+      if (lane) rm.entries = rm.entries.filter(y => y.lane !== x!.id);
+      return null;
+    }
+    if (e.op !== "set") throw new Error("op must be one of: add, set, delete for a roadmap lane or entry");
+  }
+  if (!lane && f.lane !== undefined && !rm.lanes.some(l => l.id === f.lane)) throw new Error(`There's no roadmap lane ${JSON.stringify(f.lane)}`);
+  Object.assign(x, f);
+  const back = loadPlan({ items: S.items, releases: S.releases, roadmap: rm })?.roadmap, now = ((lane ? back?.lanes : back?.entries) ?? []).find(y => y.id === x.id) as Dict | undefined;
+  for (const k of Object.keys(f)) if (k !== "color" && JSON.stringify(now?.[k] ?? null) !== JSON.stringify(f[k] ?? null)) throw new Error(`${k} can't be ${JSON.stringify(f[k])}`);
+  if (now) Object.assign(x, now);
+  return id;
+}
+
 /** One edit, applied to S in place. Returns the id it added, if any. */
 function applyOne(S: Plan, e: Dict, td: string): string | null {
   const op = e.op, kind = (e.kind ?? "item") as Kind;
   if (!KINDS.includes(kind)) throw new Error(`kind must be one of: ${KINDS.join(", ")}`);
+  if (kind === "roadmap_lane" || kind === "roadmap_entry") return roadmapEdit(S, kind, e);
   if (kind === "item") {
     if (op === "add") return addItem(S, e, td);
     if (op === "set") { if (!isDict(e.set)) throw new Error("set must be an object of fields"); setItem(S, itemOf(S, e.id), e.set, td); return null }

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LEFT_OUT, PLANNED } from "./coverage";
+import { LEFT_OUT } from "./coverage";
 import { TOOLS } from "./tools";
 
 /** Each row of docs/API.md's endpoint table: its method cell and its first path, without the query. */
@@ -13,12 +13,12 @@ function apiRows(): string[] {
   });
 }
 
-test("every endpoint in docs/API.md has a tool, is planned in a ticket, or is left out on purpose", () => {
+test("every endpoint in docs/API.md has a tool or is left out on purpose", () => {
   const rows = new Set(apiRows()), covered = new Set(TOOLS.flatMap(t => t.covers));
   expect(rows.size).toBeGreaterThan(100);
-  const unmarked = [...rows].filter(r => !covered.has(r) && !Object.hasOwn(PLANNED, r) && !Object.hasOwn(LEFT_OUT, r));
-  const twice = [...rows].filter(r => [covered.has(r), Object.hasOwn(PLANNED, r), Object.hasOwn(LEFT_OUT, r)].filter(Boolean).length > 1);
-  const stale = [...covered, ...Object.keys(PLANNED), ...Object.keys(LEFT_OUT)].filter(r => !rows.has(r));
+  const unmarked = [...rows].filter(r => !covered.has(r) && !Object.hasOwn(LEFT_OUT, r));
+  const twice = [...rows].filter(r => covered.has(r) && Object.hasOwn(LEFT_OUT, r));
+  const stale = [...covered, ...Object.keys(LEFT_OUT)].filter(r => !rows.has(r));
   expect({ unmarked, twice, stale }).toEqual({ unmarked: [], twice: [], stale: [] });
 });
 

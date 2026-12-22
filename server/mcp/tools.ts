@@ -20,6 +20,8 @@ import { SPRINTS } from "./sprints";
 import type { Tool } from "./kit";
 import { PLAN_ADMIN } from "./planadmin";
 import { PLAN_EDIT } from "./planedit";
+import { PLAN_LOGS } from "./planlogs";
+import { PLAN_NOTES } from "./plannotes";
 import { PLANS } from "./plans";
 import { PLAN_VIEWS } from "./planviews";
 import { TEAM_TOOLS } from "./team";
@@ -29,7 +31,7 @@ import { WHOAMI } from "./whoami";
 const RANK: Record<Role, number> = { member: 0, pm: 1, admin: 2 };
 
 /** Every tool, in the order tools/list gives them. */
-export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...HOLIDAYS, ...SPRINTS, ...PLANS, ...PLAN_VIEWS, ...PLAN_EDIT, ...PLAN_ADMIN, ...TRACKER_TOOLS, ...TEAM_TOOLS,
+export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...HOLIDAYS, ...SPRINTS, ...PLANS, ...PLAN_VIEWS, ...PLAN_EDIT, ...PLAN_ADMIN, ...PLAN_NOTES, ...PLAN_LOGS, ...TRACKER_TOOLS, ...TEAM_TOOLS,
   ...STANDUP, ...OBJECTIVES, ...HEALTH, ...IDEAS, ...RETROS, ...POKER, ...DASHBOARD, ...ADMIN_TOOLS];
 
 /** The tools `me` may use now: their role, and the modules that are on and open to them. */

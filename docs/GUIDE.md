@@ -658,7 +658,10 @@ has the setup.
    progress, History) and sees only the plans you can open. It can change them
    too: *"Mark 2.3.1 done and push 2.3.2 a week"*, *"Add a task under Ingest
    for the schema review, owner Sam"*. Each answer says what changed and what
-   it set off (*2.3.2 now lands in step 5*).
+   it set off (*2.3.2 now lands in step 5*). It also writes: *"Write this
+   week's status report for the Q1 plan"*, *"Log the decision to drop the
+   legacy importer"*, *"Post my standup"*, *"What's in my inbox?"* Comments,
+   reports and changes it makes show your name with the token's.
 
 The app sees only tools for what you may do, and every change is checked as if
 you made it in the page. It may ask before changing something; say yes to let

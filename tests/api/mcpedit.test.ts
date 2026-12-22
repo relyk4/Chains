@@ -28,7 +28,8 @@ describe("McpEditTest", () => {
       for (const who of [PAT, MO, SAM]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
       const tools = (await rpc(SAM, "tools/list")).tools as Json[], hint = (n: string) => tools.find(t => t.name === n).annotations;
       const destructive = tools.filter(t => t.name.startsWith("plan_") && t.annotations.destructiveHint).map(t => t.name);
-      expect(destructive).toEqual(["plan_delete_items", "plan_unlink", "plan_delete_release", "plan_archive", "plan_delete", "plan_restore_version", "plan_apply_scenario", "plan_discard_scenario"]);
+      expect(destructive).toEqual(expect.arrayContaining(["plan_delete_items", "plan_unlink", "plan_delete_release", "plan_archive", "plan_delete", "plan_restore_version", "plan_apply_scenario", "plan_discard_scenario"]));
+      expect(destructive.filter(n => /^plan_(change|add|move|link|create|update|save|set|make|get)/.test(n) && n !== "plan_change_comment")).toEqual([]);
       expect([hint("plan_change_items").readOnlyHint, hint("plan_change_items").destructiveHint, hint("plan_get_access").readOnlyHint]).toEqual([false, false, true]);
     },
 

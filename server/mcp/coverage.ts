@@ -1,16 +1,7 @@
-// Every endpoint docs/API.md lists either has an AI tool (a tool's `covers`), is planned in a ticket of epic #706, or
-// is left out on purpose, with why (epic decision 11). mcp.test.ts fails when a row of the API's table is none of
-// these, or when a mark names a row that is gone. A row is its method cell and its first path, without the query, as
-// the table shows them: "GET / PATCH /api/modules".
-
-/** Rows a later ticket of the epic gives a tool: the ticket's number. */
-export const PLANNED: Record<string, number> = {
-  // #723 comments, decisions, risks, reports and the roadmap (decisions, risks and the roadmap are plan data: #717's edits).
-  "GET /api/plans/{id}/comments": 723, "GET / POST /api/plans/{id}/items/{item}/comments": 723, "PATCH / DELETE /api/plans/{id}/comments/{cid}": 723,
-  "GET / PUT /api/plans/{id}/watch": 723, "GET /api/inbox": 723, "POST /api/inbox/read": 723, "GET / POST /api/plans/{id}/items/{item}/files": 723,
-  "GET /api/plans/{id}/files": 723, "GET /api/plans/{id}/reports": 723, "POST /api/plans/{id}/reports": 723,
-  "GET /api/plans/{id}/reports/{rid}": 723, "PATCH /api/plans/{id}/reports/{rid}": 723, "DELETE /api/plans/{id}/reports/{rid}": 723,
-};
+// Every endpoint docs/API.md lists either has an AI tool (a tool's `covers`) or is left out on purpose, with why (epic
+// decision 11; since #723 nothing is waiting for a later ticket). mcp.test.ts fails when a row of the API's table is
+// neither, or when a mark names a row that is gone. A row is its method cell and its first path, without the query,
+// as the table shows them: "GET / PATCH /api/modules". A new endpoint needs a tool or a reason here.
 
 const SIGN_IN = "Sign-in and passwords stay with the person (epic decision 5)";
 const SECRET = "Makes or shows a secret: a token can't make another way in (epic decision 5)";

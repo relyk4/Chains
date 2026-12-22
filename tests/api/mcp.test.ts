@@ -19,7 +19,11 @@ const PLAN_TOOLS = ["plan_list", "plan_search", "plan_history", "plan_versions",
   "plan_critical_path", "plan_releases", "plan_progress", "plan_add_item", "plan_change_item", "plan_change_items", "plan_move_item", "plan_delete_items", "plan_link", "plan_unlink",
   "plan_add_release", "plan_change_release", "plan_delete_release", "plan_create", "plan_update", "plan_archive", "plan_delete", "plan_save_version",
   "plan_restore_version", "plan_get_access", "plan_set_access", "plan_set_owner", "plan_set_locks", "plan_scenarios", "plan_make_scenario", "plan_apply_scenario",
-  "plan_discard_scenario"];
+  "plan_discard_scenario",
+  // #723: comments, watching, the inbox and files; the plan logs' tools while their modules are on (a member reads reports).
+  "plan_comments", "plan_add_comment", "plan_change_comment", "plan_watch", "plan_inbox", "plan_inbox_read", "plan_files", "plan_decisions", "plan_add_decision",
+  "plan_change_decision", "plan_risks", "plan_add_risk", "plan_change_risk", "plan_roadmap", "plan_add_roadmap_entry", "plan_change_roadmap_entry", "plan_delete_roadmap_entry",
+  "plan_reports", "plan_report"];
 const META = { "io.modelcontextprotocol/protocolVersion": V, "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
 
 describe("McpTest", () => {

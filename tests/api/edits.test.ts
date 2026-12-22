@@ -100,6 +100,20 @@ describe("EditsTest", () => {
       expect([d.view, d.items.find((i: Json) => i.id === "f2").collapsed]).toEqual(["grid", true]);
     },
 
+    async test_6b_the_roadmap_s_lanes_and_entries() {
+      const r = await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [
+        { op: "add", kind: "roadmap_lane", id: "ln1", set: { name: "Delivery" } },
+        { op: "add", kind: "roadmap_entry", id: "e1", set: { lane: "ln1", kind: "bar", label: "Build", start: "2031-01-05", end: "2031-02-20", links: ["f2"] } },
+      ] });
+      expect(r.added).toEqual(["ln1", "e1"]);
+      const rm = (await get()).data.roadmap;
+      expect([rm.lanes.map((l: Json) => l.name), rm.entries.map((e: Json) => [e.lane, e.label, e.links])]).toEqual([["Delivery"], [["ln1", "Build", ["f2"]]]]);
+      const bad = await call(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "set", kind: "roadmap_entry", id: "e1", set: { lane: "nope" } }] });
+      expect(bad).toEqual([400, { error: 'Edit 1: There\'s no roadmap lane "nope"', edit: 0 }]);
+      await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "delete", kind: "roadmap_lane", id: "ln1" }] });
+      expect((await get()).data.roadmap).toEqual({ lanes: [], entries: [] });
+    },
+
     async test_7_access_and_field_locks() {
       await as(PAT, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [{ person: id[MO], level: "edit" }, { person: id[SAM], level: "view" }] });
       await as(PAT, "PUT", `/api/plans/${pid}/locks`, { locks: ["status"] });
