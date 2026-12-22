@@ -43,6 +43,7 @@ web/
       rules.ts          automation rules (#414): stored shape, triggers on what an edit changed, their actions
       score.ts          prioritisation scores: the plan's model (RICE, WSJF, weighted), a task's score, Rank by score (#388)
       dateText.ts       a typed date: readDate, and dateWhy, the message for a date a field refuses (#578)
+      numText.ts        a typed number: numIn, the range-and-step check number fields refuse by (#584)
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView

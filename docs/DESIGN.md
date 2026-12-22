@@ -537,7 +537,11 @@ a click on it ticks. Use it through `CheckRow` unless it stands alone.
 `inputMode="numeric"` between − and + buttons as tall as the field
 (`--ctl-sm` in a panel, `--ctl` on touch screens). ArrowUp and ArrowDown step
 it; a value outside min..max is clamped when it commits (blur or Enter) or
-loses focus, and a button is off at its limit. `onInput` gets each keystroke
+loses focus, and a button is off at its limit. With `check` (the field's rule,
+from `numIn` in `model/numText.ts`) nothing is clamped: a value the rule
+refuses stays as typed and is refused as above, under the field or, with
+`onRefuse`, in a toast (a table cell). `err` shows a message the caller found
+on Save the same way. `onInput` gets each keystroke
 (for `soft()` edits), `onCommit` the settled value; `onFocus` also runs when a
 button takes focus, so a stepped edit has its Undo snapshot.
 
