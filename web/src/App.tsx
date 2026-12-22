@@ -2,7 +2,7 @@
 // select on (web/ARCHITECTURE.md).
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
-import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
+import { boot, conflictKeep, conflictLoad, setView, toastClear } from './state/store';
 import { openSettings, useSettingsRoute } from './state/route';
 import { usePage } from './state/page';
 import { Calendar } from './surfaces/Calendar';
@@ -34,6 +34,8 @@ import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
+import { ErrorRetry } from './ui/parts';
+import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
 
 /** "This plan changed somewhere else": a 409 on save. Load drops local edits; Keep saves over theirs. */
@@ -44,6 +46,14 @@ function Conflict() {
           <p>Load the saved copy to see their changes (your unsaved edits are dropped), or keep yours and save over it. Either way, both copies stay in the version history.</p>
           <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button></div>
   </DialogShell>;
+}
+
+/** The plans could not be loaded at start (#686): said in place of a plan, so nothing looks editable, while the page
+ * tries again by itself; the plans open once the server answers. */
+function Unloaded({ err }: { err: string }) {
+  return <ToolPage id="unloaded" icon="alert" title={err ? 'Plans not loaded' : 'Cannot reach the server'} narrow search={false}>
+    <ErrorRetry retryId="unloaded-retry" onRetry={() => void boot()}>{`${err ? `The server could not load your plans: ${err.replace(/\.$/, '')}.` : 'The server cannot be reached, so your plans could not be loaded.'} Nothing is lost: they are kept on the server. This page tries again every few seconds and opens your plan once the server answers.`}</ErrorRetry>
+  </ToolPage>;
 }
 
 function Toast() {
@@ -76,7 +86,7 @@ function SkipLink() {
 }
 
 export function App() {
-  const gated = useStore(s => s.gate !== null);
+  const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
@@ -87,7 +97,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />

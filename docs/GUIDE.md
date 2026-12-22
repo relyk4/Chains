@@ -6,6 +6,10 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+- **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
+  *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
+  your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
+  *Cannot reach the server*; the page keeps your edits and saves them once the server is back.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or

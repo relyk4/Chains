@@ -4,7 +4,7 @@
 import {JSDOM} from 'jsdom';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {ROOT, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {ROOT, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -1311,4 +1311,24 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#acct-btn').click(); await settle();
     ok(!$('#me').readOnly && $('#me').value === 'Smoke test' && !$('#me-h').textContent.includes('sign-in') && !$('#acct-out'), 'without a sign-in proxy Your name is typed as before');
     pclick($('#tal')); await settle()}
+
+  // The server out of reach (#686): at load the page says so in place of a plan and opens the plan once the server
+  // answers; while a save fails, the account menu says so too, and saved again once it is back.
+  {let ld4, down = true; const dom4 = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w4) {
+      w4.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w4.Element.prototype.scrollIntoView = () => {}; w4.scrollTo = () => {};
+      const f = pageFetch(base); w4.fetch = (u, o) => down && String(u).includes('api/') ? Promise.reject(new TypeError('Failed to fetch')) : f(u, o);
+      w4.localStorage.setItem('planner.user', 'Smoke test'); instrument(w4); ld4 = new Promise(r => w4.addEventListener('load', r))}});
+    const w4 = dom4.window, $4 = s => w4.document.querySelector(s), f4 = fields(w4); await ld4; await settle();
+    ok($4('#unloaded [role=alert]') && $4('#unloaded h2').textContent.includes('Cannot reach the server') && $4('#unloaded-retry') && !$4('#ttl') && !$4('#views') && $4('#plans .pe')?.textContent === 'Plans not loaded.', 'with the server out of reach at load, the page says so with Try again, in place of an editable plan');
+    down = false; await until(() => $4('#ttl'), 'the plans to load once the server answers', undefined, 6000);
+    const name = $4('#ttl').value;
+    ok(!$4('#unloaded') && $4('#plans [data-plan]') && $4('#plans .rli:is(.on,.cur) .rln')?.textContent === name, 'once the server answers, the plans load and one opens, without a reload');
+    down = true; f4.typeTo($4('#ttl'), name + ' offline'); await settle();
+    await until(() => /cannot reach the server/.test($4('#save')?.getAttribute('aria-label') ?? ''), 'the failed save');
+    $4('#acct-btn').click(); await settle();
+    ok($4('#conn')?.textContent === 'Cannot reach the server' && !/Failed to fetch/.test($4('#save').getAttribute('aria-label')), 'while saving fails, the account menu says the server cannot be reached, in plain words like the save line');
+    down = false; await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? ''), 'the save once the server is back', undefined, 6000);
+    ok($4('#conn')?.textContent === 'Saved on the local server', 'once a save gets through, it says saved on the server again');
+    f4.typeTo($4('#ttl'), name); await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? '') && $4('#ttl').value === name, 'the name put back', undefined, 2000);
+    w4.close()}
 });
