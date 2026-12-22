@@ -18,8 +18,9 @@ export function cardKey(c: string, deck: readonly string[]): string {
 export const keyCard = (key: string, deck: readonly string[]) => deck.find(c => cardKey(c, deck) === key.toUpperCase()) ?? null;
 
 export interface Results {
-  /** avg and median are of the cards' points; null when a card played carries none (a size without size points). */
-  lo: string; hi: string; most: string; mostN: number; voted: number; avg: number | null; median: number | null;
+  /** avg and median: the deck card nearest the average and the median of the cards' points, never a value the deck
+   * can't play (#787); null when a card played carries none (a size without size points). */
+  lo: string; hi: string; most: string; mostN: number; voted: number; avg: string | null; median: string | null;
   /** No card has more picks than the others played: most is then the deck card nearest the median. */
   tie: boolean;
   /** The highest is more than two cards above the lowest (3 → 13). */
@@ -39,13 +40,13 @@ export function results(cards: readonly string[], nums: readonly string[], sp: (
   const bars = nums.slice(lo, hi + 1).map(card => ({ card, n: at.filter(i => nums[i] === card).length }));
   const top = bars.reduce((a, b) => (b.n >= a.n ? b : a));
   const vals = at.map(i => sp(nums[i]!)), pts = vals.every(v => v !== null) ? vals : null;
-  const mid = at.length >> 1, median = pts && (at.length % 2 ? pts[mid]! : (pts[mid - 1]! + pts[mid]!) / 2);
-  const pickd = bars.filter(b => b.n), tie = pickd.length > 1 && pickd.every(b => b.n === top.n);
-  // The deck card nearest the median, the higher of two equally near.
-  const near = median === null ? nums[at[mid]!]! : nums.filter(c => sp(c) !== null).reduce((a, c) => (Math.abs(sp(c)! - median) <= Math.abs(sp(a)! - median) ? c : a));
+  const mid = at.length >> 1, pickd = bars.filter(b => b.n), tie = pickd.length > 1 && pickd.every(b => b.n === top.n);
+  // The deck card nearest a number of points, the higher of two equally near (the cautious estimate).
+  const worth = nums.filter(c => sp(c) !== null), near = (v: number) => worth.reduce((a, c) => (Math.abs(sp(c)! - v) <= Math.abs(sp(a)! - v) ? c : a));
+  const median = pts && near(at.length % 2 ? pts[mid]! : (pts[mid - 1]! + pts[mid]!) / 2);
   return {
-    lo: nums[lo]!, hi: nums[hi]!, most: tie ? near : top.card, mostN: top.n, tie, voted: at.length, median,
-    avg: pts && Math.round(pts.reduce((a, b) => a + b, 0) / pts.length * 10) / 10, wide: hi - lo > 2, bars,
+    lo: nums[lo]!, hi: nums[hi]!, most: tie ? median ?? nums[at[mid]!]! : top.card, mostN: top.n, tie, voted: at.length, median,
+    avg: pts && near(pts.reduce((a, b) => a + b, 0) / pts.length), wide: hi - lo > 2, bars,
   };
 }
 

@@ -145,8 +145,7 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
   // Cards worth points are picked by their face (a size saves its points); a deck whose cards carry none picks points.
   const pts = spOf(s), worth = numCards(s.deck).filter(c => pts(c) !== null), own = worth.length > 0;
   // Only a card worth points is preselected: the most picked, else the one nearest the median, else the middle one.
-  const near = r && r.median !== null ? worth.reduce((a, c) => (Math.abs(pts(c)! - r.median!) < Math.abs(pts(a)! - r.median!) ? c : a)) : null;
-  const most = own ? (r && pts(r.most) !== null ? r.most : near ?? worth[(worth.length - 1) >> 1]!) : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
+  const most = own ? (r && pts(r.most) !== null ? r.most : r?.median ?? worth[(worth.length - 1) >> 1]!) : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
   const [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
   // A late vote (someone back from another tab) can change the most picked: preselect it again.
   if (was !== most) { setWas(most); setPick(most) }
@@ -163,8 +162,9 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
     {r ? <>
       <div className="pk-tiles" id="pk-stats">
         <div className="pk-tile2"><b>{r.tie ? 'No clear pick' : cardText(r.most)}</b><span>{r.tie ? 'Most picked: a tie' : `Most picked (${r.mostN} of ${r.voted})`}</span></div>
-        {r.avg !== null ? <div className="pk-tile2"><b>{String(r.avg)}</b><span>Average</span></div> : null}
-        {r.median !== null ? <div className="pk-tile2"><b>{spText(r.median)}</b><span>Median</span></div> : null}
+        {/* The deck's card nearest each, never a number nobody can vote (#787). */}
+        {r.avg !== null ? <div className="pk-tile2" data-tile="avg"><b>{cardText(r.avg)}</b><span>Average, nearest card</span></div> : null}
+        {r.median !== null ? <div className="pk-tile2" data-tile="median"><b>{cardText(r.median)}</b><span>Median, nearest card</span></div> : null}
         {r.wide ? <div className="pk-tile2 warn" id="pk-wide"><b>{`${cardText(r.lo)} → ${cardText(r.hi)}`}</b><span>Wide spread: talk it through</span></div>
           : <div className="pk-tile2"><b>{r.lo === r.hi ? cardText(r.lo) : `${cardText(r.lo)} → ${cardText(r.hi)}`}</b><span>{r.lo === r.hi ? 'Everyone agrees' : 'Spread'}</span></div>}
       </div>
