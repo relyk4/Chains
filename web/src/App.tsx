@@ -2,7 +2,9 @@
 // select on (web/ARCHITECTURE.md).
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
-import { boot, conflictKeep, conflictLoad, setView, toastClear } from './state/store';
+import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
+import { download, fileSafe } from './state/api';
+import { exportText } from './model/export';
 import { openSettings, useSettingsRoute } from './state/route';
 import { usePage } from './state/page';
 import { Calendar } from './surfaces/Calendar';
@@ -40,13 +42,16 @@ import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
 
-/** "This plan changed somewhere else": a 409 on save. Load drops local edits; Keep saves over theirs. */
+/** "This plan changed somewhere else": a 409 on save. Load drops local edits, which Download my copy keeps as a plan
+ * file first; Keep saves over theirs, and the server keeps theirs as its own version (#617). */
 function Conflict() {
   const msg = useStore(s => s.conflict);
+  const mine = () => { const S = store.get().plan.S; download('relyk-chains-' + fileSafe(S.title) + '-my-copy.json', exportText(S)) };
   return <DialogShell open={msg !== null} ovId="cfd" labelledBy="cfh" dismiss="none">
           <h2 id="cfh">This plan changed somewhere else</h2><p id="cft">{msg}</p>
-          <p>Load the saved copy to see their changes (your unsaved edits are dropped), or keep yours and save over it. Either way, both copies stay in the version history.</p>
-          <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button></div>
+          <p id="cf-how">Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.</p>
+          <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button>
+            <button className="btn quiet" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button></div>
   </DialogShell>;
 }
 
