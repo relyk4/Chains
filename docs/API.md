@@ -292,9 +292,36 @@ fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools hav
 | `plan_critical_path` | `{plan, version?}`: the critical path from the first step to the last | `GET /api/plans/{id}` |
 | `plan_releases` | `{plan, version?}`: each release's status, dates, tasks done, what it still needs, the step it lands in, overdue and at risk | `GET /api/plans/{id}` |
 | `plan_progress` | `{plan, version?}`: tasks done of the total, by state and by the plan's own statuses, story points, milestones reached, externals delivered | `GET /api/plans/{id}` |
+| `plan_add_item` | `{plan, type, under?, after?, name, …fields}`: `type` `task`, `feature`, `objective`, `milestone` or `external` | `POST /api/plans/{id}/edits` |
+| `plan_change_item` | `{plan, item, …fields, shift_days?}`: `shift_days` moves its target start and end as the bulk bar's Shift | `POST /api/plans/{id}/edits` |
+| `plan_change_items` | `{plan, items, status?, owner?, release?, labels?, shift_days?}`: the same change to several items (comma-separated) | `POST /api/plans/{id}/edits` |
+| `plan_move_item` | `{plan, item, under?, after?, first?}`: `under` `top` for the top level | `POST /api/plans/{id}/edits` |
+| `plan_delete_items` | `{plan, items}` (destructive) | `POST /api/plans/{id}/edits` |
+| `plan_link` / `plan_unlink` | `{plan, item, waits_on, type?, lag?, blocked?, note?}` / `{plan, item, waits_on}` (destructive) | `POST /api/plans/{id}/edits` |
+| `plan_add_release` / `plan_change_release` / `plan_delete_release` | `{plan, release?, name?, due?, target?, status?, notes?}`; deleting is destructive | `POST /api/plans/{id}/edits` |
+| `plan_create` | `{name?, copy_of?}`: a new plan, or a copy | `POST /api/plans` |
+| `plan_update` | `{plan, name?, team?}`: `team` by name or `none` | `PATCH /api/plans/{id}` |
+| `plan_archive` | `{plan, restore?}` (destructive) | `PATCH /api/plans/{id}` |
+| `plan_delete` | `{plan}`: an archived plan, for good (destructive) | `DELETE /api/plans/{id}` |
+| `plan_save_version` / `plan_restore_version` | `{plan, note}` / `{plan, version}` (destructive) | `POST /api/plans/{id}/versions`, `POST /api/plans/{id}/restore` |
+| `plan_get_access` | `{plan}`: open or restricted, owner, grants, field locks, your access | `GET /api/plans/{id}/access`, `GET /api/plans/{id}/locks` |
+| `plan_set_access` | `{plan, open, grants?}`: `grants` *Sam Member: edit, Data platform: view* (people or teams by name or sign-in id) | `PUT /api/plans/{id}/access` |
+| `plan_set_owner` | `{plan, person}` | `PUT /api/plans/{id}/owner` |
+| `plan_set_locks` | `{plan, locks}`: comma-separated groups, or `none` | `PUT /api/plans/{id}/locks` |
+| `plan_scenarios` / `plan_make_scenario` | `{plan}` / `{plan, name}`; a scenario is changed with the plan tools by its id | `GET` / `POST /api/plans/{id}/scenarios` |
+| `plan_apply_scenario` / `plan_discard_scenario` | `{plan, scenario}` (destructive) | `POST /api/plans/{id}/apply`, `POST /api/plans/{id}/discard` |
+
+Item fields, in people's words: `name`, `status` (a task's status id or name, or *not started*, *in progress*, *done*;
+a milestone's *open* or *reached*; an external's *pending*, *committed*, *at risk*, *blocked*, *delivered*), `owner`,
+`start`, `due`, `started`, `done_on` (`YYYY-MM-DD`, `""` clears), `sp`, `release` (by name; `none`), `notes`,
+`blocker`, `labels` (comma-separated), `team`, and `custom_field` with `custom_value`. A change tool reads the plan,
+then sends its edits with that `base_rev`, so a plan saved in between is left alone (*Someone saved this plan after it
+was read…*). Its answer is `{plan, changed, added, caused}`: the changed items as the read tools show them (deleted
+ones with `deleted: true`) and what the change caused, from the edits reply. An item or release named by words that
+fit several gets `{matches}` and nothing changes.
 
 `plan` is a plan's id or its name (any case, or a part of it that only one plan you can open has); `item` an item's
-number as the page shows it (*1.2.3*, *M1*, *X2*), its ticket key or its id. Plan tools answer with the page's own
+number as the page shows it (*1.2.3*, *M1*, *X2*), its ticket key, its name or its id. Plan tools answer with the page's own
 model run on the server (decision 190): each item as `{id, no, type, name, status, owner, step, start, due, started,
 done_on, release, flag, …}`, empty fields left out, never the plan document or view state. Lists come 50 at a time
 (`limit` up to 200) with `next_offset` while there are more. A plan you can't open is neither listed, found nor

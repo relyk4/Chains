@@ -301,7 +301,8 @@ otherwise send the header.
 ### AI access
 
 An AI assistant, or any script, can work in Relyk Chains as one of its people:
-*"what time off do I have in January?"*, *"move it a week later"*. It signs in
+*"what time off do I have in January?"*, *"move it a week later"*, *"what's
+blocked in the Q1 plan?"*, *"mark 2.3.1 done and push 2.3.2 a week"*. It signs in
 with an **access token** that person makes in *Settings > Access tokens*, and
 connects to the **MCP address**, where Relyk Chains offers it tools (the list
 is in [API.md](API.md#the-mcp-endpoint-and-its-tools)). Relyk Chains never
@@ -390,15 +391,21 @@ and [Open WebUI](https://openwebui.com) 0.14.3, on a Mac with 24 GB of memory.
    **Bearer** with the token as the key, Connection ID `chains`. *Verify
    Connection* lists the tools; *Save*.
 6. **Use it with the model.** In *Workspace > Models*, edit `qwen3:8b`: tick
-   *Relyk Chains* under *Tools*, set *Function Calling* to **Native** (under
-   *Advanced Params*), and untick **Builtin Tools** under *Capabilities*:
+   *Relyk Chains* under *Tools*, set *Function Calling* to **Native** and
+   *Context Length* to **32768** (both under *Advanced Params*; Ollama loads a
+   model with 4096 by default, too few for the tools' descriptions, and the
+   model then misses tools), and untick **Builtin Tools** under *Capabilities*:
    Open WebUI's own calendar tool otherwise answers questions about time off
    with its calendar instead of Relyk Chains'. Then, in a new chat with that
    model, ask *"What time off do I have in January?"* and *"Move it one week
    later."* The Calendar shows the move at once, and History names the token
-   (*Kyler Smith (via token "Open WebUI")*). A model this small now and then
-   answers with what it would call instead of calling it; ask again, or use a
-   bigger one.
+   (*Kyler Smith (via token "Open WebUI")*). For a plan, make the sample plan
+   (*Settings > Plans and storage > New sample plan*) and ask *"What's blocked
+   in the Sample plan?"*, then *"In the Sample plan, mark 2.1.2 done and push
+   2.1.3 a week later."* The plan shows the change, with what it set off (what
+   is no longer held up), and History names the token. A model this small now
+   and then answers with what it would call instead of calling it; ask again,
+   or use a bigger one.
 
 Without Docker, Open WebUI also installs with `pip install open-webui`; then
 the URL is `http://localhost:8080/ext/mcp` and `--allowed-hosts` isn't needed.

@@ -21,7 +21,7 @@ import { isDict, loads, type Dict } from "./compat";
 import { CFG } from "./config";
 import { planLevel } from "./planaccess";
 import { checkPlan, savePlan, type PlanRow } from "./plans";
-import { computePlan, loadPlan } from "./planmodel";
+import { computePlan, loadPlan, storedPlan } from "./planmodel";
 import { err, type Reply } from "./routes";
 import { caused } from "./planeffects";
 
@@ -262,7 +262,7 @@ export function planEdits(con: Database, r: PlanRow, b: Dict, me: Person | null,
   }
   const note = b.note === undefined || b.note === null ? null : typeof b.note === "string" ? b.note.trim().slice(0, 200) || null : undefined;
   if (note === undefined) return err(400, "note must be text");
-  const stored = loads(r.data) as Dict, base = loadPlan(stored)!, S = structuredClone(base), td = today(CFG.timezone);
+  const stored = loads(r.data) as Dict, base = storedPlan(stored), S = structuredClone(base), td = today(CFG.timezone);
   // Field locks bind people with edit access (not managers) on a live plan (#421); a scenario's are checked when applied.
   const locks = !r.scenario_of && planLevel(me, r) !== "manage" ? normLocks(loads(r.locks ?? "[]")) : [];
   const added: string[] = [];

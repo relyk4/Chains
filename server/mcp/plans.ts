@@ -5,12 +5,10 @@ import { pfPlan } from "../../web/src/model/portfolio";
 import type { JsonVal } from "../compat";
 import { today } from "../../shared/dates";
 import { CFG } from "../config";
-import { loadPlan } from "../planmodel";
-import { refusal, DAY, type Out, type Tool } from "./kit";
-import { at, findItem, ITEM, more, openPlan, page, PAGE, PLAN, planHead } from "./planread";
+import { storedPlan } from "../planmodel";
+import { refusal, DAY, type Tool } from "./kit";
+import { at, findItem, isOut, ITEM, more, openPlan, page, PAGE, PLAN, planHead, plural } from "./planread";
 
-const isOut = (x: unknown): x is Out => !!x && typeof x === "object" && "summary" in x;
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const isoOf = (n: number | null | undefined) => n === null || n === undefined ? undefined : new Date(n * 864e5).toISOString().slice(0, 10);
 
 export const PLANS: Tool[] = [
@@ -96,7 +94,7 @@ export const PLANS: Tool[] = [
       const r = await ctx.api("GET", `/api/portfolio${a.plans ? `?plans=${encodeURIComponent(String(a.plans))}` : ""}`);
       if (r.status >= 400) return refusal(r);
       const plans = ((r.body).plans as JsonVal[]).flatMap(p => {
-        const S = loadPlan(p.data); if (!S) return [];
+        const S = storedPlan(p.data);
         // As of the server's today, as every other answer.
         const pf = pfPlan(p.id, p.name, S.cal.asof ? S : { ...S, cal: { ...S.cal, asof: today(CFG.timezone) } });
         return [{ id: pf.id, name: pf.name, tasks_done: `${pf.done} of ${pf.total}`, pct: pf.pct, ...flags(pf), rows: pf.rows.map(x => ({

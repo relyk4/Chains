@@ -36,9 +36,10 @@ describe("McpPlansTest", () => {
       await as(PAT, "PUT", `/api/plans/${other}/access`, { restricted: true, grants: [] });
       const r = await http(d.port, "POST", "/ext/mcp", { body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
         headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[SAM]}` } });
-      const plans = r.body.result.tools.filter((t: Json) => t.name.startsWith("plan_"));
-      expect(plans.map((t: Json) => t.name)).toEqual(["plan_list", "plan_search", "plan_history", "plan_versions", "plan_portfolio", "plan_outline", "plan_item", "plan_find",
-        "plan_problems", "plan_critical_path", "plan_releases", "plan_progress"]);
+      const read = ["plan_list", "plan_search", "plan_history", "plan_versions", "plan_portfolio", "plan_outline", "plan_item", "plan_find", "plan_problems",
+        "plan_critical_path", "plan_releases", "plan_progress"];
+      const plans = r.body.result.tools.filter((t: Json) => read.includes(t.name));
+      expect(plans.map((t: Json) => t.name)).toEqual(read);
       expect(plans.every((t: Json) => t.annotations.readOnlyHint === true && t.annotations.destructiveHint === undefined)).toBe(true);
     },
 

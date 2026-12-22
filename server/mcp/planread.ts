@@ -9,7 +9,7 @@ import { grpFlagT, isGrp } from "../../web/src/model/grpDates";
 import { statuses, stOf } from "../../web/src/model/statuses";
 import type { Computed, Item, Plan } from "../../web/src/model/types";
 import type { Dict, JsonVal } from "../compat";
-import { computePlan, loadPlan } from "../planmodel";
+import { computePlan, storedPlan } from "../planmodel";
 import { refusal, type Ctx, type Out } from "./kit";
 
 /** A plan as the tools read it. */
@@ -22,6 +22,10 @@ export const PAGE = {
   offset: { type: "integer", description: "where to continue from: the next_offset of the previous answer (default 0)" },
   limit: { type: "integer", description: "how many at most (default 50, at most 200)" },
 };
+
+/** Whether a helper answered with a tool result (a refusal) rather than what was asked for. */
+export const isOut = (x: unknown): x is Out => !!x && typeof x === "object" && "summary" in x;
+export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 /** One page of a list: items, and next_offset when there are more. */
 export function page<T>(list: readonly T[], a: Dict): { rows: T[]; total: number; next_offset?: number } {
@@ -60,8 +64,7 @@ export async function openPlan(ctx: Ctx, a: Dict): Promise<Opened | Out> {
     if (v.status >= 400) return refusal(v);
     data = (v.body).data; version = a.version as number;
   }
-  const S = loadPlan(data);
-  if (!S) return { summary: "That plan's data can't be read.", error: true };
+  const S = storedPlan(data);
   return { id: p.id, name: p.name, rev: p.rev, updated: p.updated, updated_by: p.updated_by, version, S, C: computePlan(S) };
 }
 
@@ -69,11 +72,34 @@ export async function openPlan(ctx: Ctx, a: Dict): Promise<Opened | Out> {
 export const planHead = (o: Opened) => ({ id: o.id, name: o.name, rev: o.rev, updated: at(o.updated), ...(o.version === null ? {} : { version: o.version }), as_of: isoOf(o.C.T) });
 const isoOf = (n: number) => new Date(n * 864e5).toISOString().slice(0, 10);
 
-/** The item `ref` names: its number or ticket key as shown, a ticket key, or its id. */
+/** The item `ref` names: its id, its number as shown (1.2.3, M1), its ticket key, or its name (exactly, any case,
+ * else the one name that contains it). Several matches are returned to choose from, never guessed between. */
 export function findItem(o: Opened, ref: unknown): Item | Out {
-  const s = String(ref).trim(), { S, C } = o;
-  const it = C.map[s] ?? S.items.find(i => C.lbl[i.id] === s || C.code[i.id] === s) ?? S.items.find(i => tkKey(i).toLowerCase() === s.toLowerCase() && tkKey(i) !== "");
-  return it ?? { summary: "There's no item with that number, key or id in this plan; plan_outline or plan_find lists them.", error: true };
+  const s = String(ref).trim(), low = s.toLowerCase(), { S, C } = o;
+  if (C.map[s]) return C.map[s];
+  const tiers = [
+    (i: Item) => C.lbl[i.id] === s || C.code[i.id] === s,
+    (i: Item) => tkKey(i) !== "" && tkKey(i).toLowerCase() === low,
+    (i: Item) => i.name.trim().toLowerCase() === low,
+    (i: Item) => low.length > 2 && i.name.toLowerCase().includes(low),
+  ];
+  for (const t of tiers) {
+    const hit = S.items.filter(t);
+    if (hit.length === 1) return hit[0]!;
+    if (hit.length > 1) {
+      return { summary: `${hit.length} items match that; name one by its number.`, data: { matches: hit.slice(0, 20).map(i => ({ no: C.lbl[i.id], type: KIND[i.type], name: i.name })) }, error: true };
+    }
+  }
+  return { summary: "There's no item with that number, key, name or id in this plan; plan_outline or plan_find lists them.", error: true };
+}
+
+/** The release `ref` names: its id or its name (exactly, any case, else the one that contains it). */
+export function findRelease(o: Opened, ref: unknown): string | Out {
+  const s = String(ref).trim(), low = s.toLowerCase(), rs = o.S.releases;
+  const hit = rs.filter(r => r.id === s || r.name.toLowerCase() === low), near = hit.length ? hit : rs.filter(r => r.name.toLowerCase().includes(low));
+  if (near.length === 1) return near[0]!.id;
+  return { summary: near.length ? `${near.length} releases match that; name one exactly.` : "There's no release by that name in this plan; plan_releases lists them.",
+    data: { matches: near.map(r => ({ id: r.id, name: r.name })) }, error: true };
 }
 
 /** An item in a line, as a reader sees it in the page: number, kind, name, state, owner, step, dates, release, flag.

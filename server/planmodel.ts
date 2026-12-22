@@ -17,6 +17,13 @@ export function loadPlan(data: unknown): Plan | null {
   return norm(typeof data === "string" ? JSON.parse(data) : structuredClone(data));
 }
 
+/** A stored plan as the tools read and edit it: a new plan's data (only its title, until the page first saves it) as
+ * a plan with no items yet. */
+export function storedPlan(data: unknown): Plan {
+  const d = typeof data === "string" ? JSON.parse(data) as unknown : data;
+  return loadPlan(d) ?? loadPlan({ ...(d && typeof d === "object" ? d : {}), items: [] })!;
+}
+
 /** What the page computes for `S`, as of `day`: the plan's own as-of date when it has one, else today in the server's
  * time zone (the page uses its browser's). */
 export function computePlan(S: Plan, day = today(CFG.timezone)): Computed {

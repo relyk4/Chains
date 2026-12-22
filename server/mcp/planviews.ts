@@ -10,12 +10,10 @@ import { statuses, stOf } from "../../web/src/model/statuses";
 import { parseQuery } from "../../shared/search";
 import type { Item, Link } from "../../web/src/model/types";
 import type { Dict, JsonVal } from "../compat";
-import type { Out, Tool } from "./kit";
-import { findItem, ITEM, more, openPlan, outline, page, PAGE, PLAN, planHead, row, VERSION, type Opened, at } from "./planread";
+import type { Tool } from "./kit";
+import { at, findItem, isOut, ITEM, more, openPlan, outline, page, PAGE, PLAN, planHead, plural, row, VERSION, type Opened } from "./planread";
 
 const ARGS = { plan: PLAN, version: VERSION };
-const isOut = (x: unknown): x is Out => !!x && typeof x === "object" && "summary" in x;
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 /** An item's links in words, as the editor shows them. */
 const linkOut = (o: Opened, l: Link) => ({ no: o.C.lbl[l.id], name: o.C.map[l.id]?.name ?? "", type: l.type, ...(l.lag ? { lag: l.lag } : {}), state: linkState(o.C, l), ...(l.note ? { note: l.note } : {}) });

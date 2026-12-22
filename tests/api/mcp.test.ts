@@ -4,9 +4,12 @@ import { describe, expect, test } from "bun:test";
 import { ADA, demoServer, http, inOrder, MO, PAT, SAM, type Json } from "./helpers";
 
 const V = "2026-07-28";
-/** The plan tools (#718), offered to everyone: plans aren't a module. */
+/** The plan tools (#718, #719), offered to everyone: plans aren't a module, and each plan's access is checked per call. */
 const PLAN_TOOLS = ["plan_list", "plan_search", "plan_history", "plan_versions", "plan_portfolio", "plan_outline", "plan_item", "plan_find", "plan_problems",
-  "plan_critical_path", "plan_releases", "plan_progress"];
+  "plan_critical_path", "plan_releases", "plan_progress", "plan_add_item", "plan_change_item", "plan_change_items", "plan_move_item", "plan_delete_items", "plan_link", "plan_unlink",
+  "plan_add_release", "plan_change_release", "plan_delete_release", "plan_create", "plan_update", "plan_archive", "plan_delete", "plan_save_version",
+  "plan_restore_version", "plan_get_access", "plan_set_access", "plan_set_owner", "plan_set_locks", "plan_scenarios", "plan_make_scenario", "plan_apply_scenario",
+  "plan_discard_scenario"];
 const META = { "io.modelcontextprotocol/protocolVersion": V, "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
 
 describe("McpTest", () => {

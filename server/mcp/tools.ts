@@ -8,6 +8,8 @@ import type { Dict } from "../compat";
 import { mayChange, mayView, moduleOn } from "../modules";
 import { CALENDAR } from "./calendar";
 import type { Tool } from "./kit";
+import { PLAN_ADMIN } from "./planadmin";
+import { PLAN_EDIT } from "./planedit";
 import { PLANS } from "./plans";
 import { PLAN_VIEWS } from "./planviews";
 import { WHOAMI } from "./whoami";
@@ -15,7 +17,7 @@ import { WHOAMI } from "./whoami";
 const RANK: Record<Role, number> = { member: 0, pm: 1, admin: 2 };
 
 /** Every tool, in the order tools/list gives them. */
-export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...PLANS, ...PLAN_VIEWS];
+export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...PLANS, ...PLAN_VIEWS, ...PLAN_EDIT, ...PLAN_ADMIN];
 
 /** The tools `me` may use now: their role, and the modules that are on and open to them. */
 export function toolsFor(con: Database, me: Person): Tool[] {
