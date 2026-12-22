@@ -146,7 +146,16 @@ try {
   ok($$('#db-add-dlg .dw-kind').length === 4 && $$('#db-add-dlg .dw-ka').every(d => d.textContent.length > 0), 'Add widget opens a gallery of the four widget types, each described');
   $('#db-add-dlg [data-kind=velocity]').click(); await settle(); $('#db-pin').click(); await settle();
   {const ls = A.w.localStorage, k = [...Array(ls.length).keys()].map(i => ls.key(i)).find(x => x.startsWith(`planner.dashboard.${ids[MO]}.`));
-    ok(!$('#db-add-dlg') && $('#db-pins .dw[data-kind=velocity] .drag-handle') && k && JSON.parse(ls.getItem(k)).widgets.some(w => w.kind === 'velocity'), 'the widget joins the grid with its grip, and the layout is kept for this person and team')}
+    ok(!$('#db-add-dlg') && $('#db-pins .dw[data-kind=velocity] .drag-handle') && k && JSON.parse(ls.getItem(k)).widgets.some(w => w.kind === 'velocity'), 'the widget joins the grid with its grip, and the layout is kept for this person and team');
+    // A change made just before a reload, so this browser's copy has it but the server never got it (#683): the page
+    // that opens next shows it and sends it.
+    await saved(); const copy = JSON.parse(ls.getItem(k)), team = k.split('.').pop();
+    copy.widgets = copy.widgets.map(w => w.kind === 'velocity' ? {...w, tall: true} : w); copy.synced = false;
+    const F = await page(MO, html); F.w.localStorage.setItem(k, JSON.stringify(copy));
+    F.$('#db-btn').click(); await until(() => F.$('#db-pins .dw[data-kind=velocity]'), 'the dashboard on the next page'); await saved();
+    const srv = await api(MO, 'GET', 'dashboard/layout?team=' + team);
+    ok(F.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && srv.widgets?.find(w => w.kind === 'velocity')?.tall === true && JSON.parse(F.w.localStorage.getItem(k)).synced === true, 'a layout change the server never got comes back after a reload, and is sent then');
+    F.close()}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;

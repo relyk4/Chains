@@ -947,7 +947,8 @@ draw, worked out fresh each time you open the page.
   tall), opens its **Settings** (title, plan, the flow's time window, the
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
-- Your layout is yours, kept in this browser for each team. It starts from
+- Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**.
 - Velocity and the burndown need the Calendar's sprints; the burndown shows
