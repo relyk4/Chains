@@ -729,6 +729,10 @@ try {
     C.$(`#pt-pm-${ids[SAM]} [data-pe=edit]`).click(); await settle();
     const pd = C.$('#pt-edit');
     ok(pd?.querySelector('[aria-label="Role for Sam Member"][role=combobox]') && pd.querySelector('[aria-label="Team for Sam Member"][role=combobox]') && pd.querySelector(`[data-cap="${ids[SAM]}"]`), 'an admin finds a person\'s role, team and capacity % in their Edit dialog');
+    {const cap = () => C.$(`#pt-edit [data-cap="${ids[SAM]}"]`), c0 = (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).capacity_pct;
+      for (const v of ['0', '101']) {C.commit(cap(), v); await settle(); C.$('#pt-edit-save').click(); await settle()}
+      ok(C.$('#pt-edit') && cap().value === '101' && cap().getAttribute('aria-invalid') === 'true' && C.$(`#pt-cap-${ids[SAM]}-err`)?.textContent === 'Capacity is a whole percent from 1 to 100.'
+        && (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).capacity_pct === c0 && c0 !== undefined, 'capacity % 0 and 101 are refused under the field, not made 1 or 100, and Save keeps the dialog open (#584)')}
     [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle();
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
@@ -783,6 +787,11 @@ try {
   ok(C.$('#hol-dlg.nudge') && C.$('#hol-name').value === 'Office closure', 'a half-filled Add day off keeps Holidays open on a backdrop click');
   C.$('#hol-add-btn').click(); await settle();
   ok(sw().getAttribute('aria-checked') === 'false' && /Office closure/.test(C.$('#hol-add')?.textContent ?? ''), 'the admin turns Christmas off for the year and adds a day off');
+  {const f0 = (await api(PAT, 'GET', 'ooo')).bank.default;
+    for (const v of ['-1', '51']) {C.commit(C.$('#fl-default'), v); await settle()}
+    ok(C.$('#fl-default').value === '51' && C.$('#fl-default').getAttribute('aria-invalid') === 'true' && C.$('#fl-default-err')?.textContent === 'Floating holidays are a whole number from 0 to 50.' && (await api(PAT, 'GET', 'ooo')).bank.default === f0,
+      'floating holidays per year for everyone refuses -1 and 51 under the field, rather than saving 0 or 50 for the whole company (#584)');
+    C.commit(C.$('#fl-default'), String(f0)); await settle()}
   await A.refresh();
   ok(!$(`#ooo-grid thead th[data-date="${xmas}"]`).classList.contains('hol') && $(`#ooo-grid thead th[data-date="${extra}"]`).getAttribute('aria-label').endsWith(', Office closure'), 'the changes show on a member\'s calendar without a reload');
   sw().click(); await settle(); await A.refresh();
@@ -867,6 +876,9 @@ try {
   const prev3 = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today && s.totals.completed_n > 0).slice(-3), avg2 = Math.round(prev3.reduce((n, s) => n + s.totals.completed_sp, 0) / 3 * 10) / 10;
   ok(D.$(`#vel-chart g[data-sprint="${lastEnded.name}"]`)?.dataset.entered === 'no' && D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg2} SP`), `an ended sprint without completed SP shows as not entered and is left out of the average (${avg2})`);
   D.$('#cap-prev').click(); await settle();
+  D.commit(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]'), '-2'); await settle();
+  ok(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]').getAttribute('aria-invalid') === 'true' && /whole or half numbers from 0 to 999/.test(D.$('#toast').textContent)
+    && (await api(PAT, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'))).rows.find(r => r.person_id === ids[SAM]).completed_sp !== 0, 'completed SP -2 is refused, not saved as 0 (#584)');
   D.commit(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]'), '4.5'); await settle();
   const prevT = await api(PAT, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'));
   ok(prevT.rows.find(r => r.person_id === ids[SAM]).completed_sp === 4.5 && D.$('#cap-done-total').textContent === String(prevT.totals.completed_sp), 'the PM enters completed SP and the team total follows: ' + prevT.totals.completed_sp);
@@ -883,6 +895,14 @@ try {
   D.$('#cap-copy').click(); await settle();
   const planned = P => P.$$('#cap-table input[data-k=planned_sp]').map(i => i.value).join();
   ok(planned(D) && !planned(D).split(',').includes(''), 'copy fills planned SP from the previous sprint: ' + planned(D));
+  // Out of range is refused, never changed to fit (#584): -3 isn't pinned at 0, 1000 isn't cut to 999.
+  {const lastSp = async () => (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[MO]).planned_sp;
+    const p0 = await lastSp(), moIn = () => capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]');
+    for (const v of ['-3', '1000']) {
+      D.commit(moIn(), v); await settle();
+      ok(moIn().value === v && moIn().getAttribute('aria-invalid') === 'true' && D.$('#toast').textContent === 'Story points are whole or half numbers from 0 to 999.' && await lastSp() === p0,
+        `planned SP ${v} is refused with the Team tab's message, the field marked and left as typed; ${p0} stays (#584)`);
+    }}
   D.commit(capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]'), '12.5'); await settle();
   const total = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).totals.planned_sp;
   ok(capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === '12.5' && D.$('#cap-total').textContent === String(total), 'the PM sets planned SP in halves and the team total follows: ' + total);
@@ -898,6 +918,10 @@ try {
   // repeating sprints (#203): the cadence carries on from the last sprint and makes the next three
   await D.more('cap-repeat');
   ok(D.$('#cad-dlg') && D.$('#cad-pattern').value === 'Sprint {n}' && D.$('#cad-n').value === String(nSprints + 1) && /^Next: Sprint \d+ \(/.test(D.$('#cad-next').textContent), 'Repeat sprints follows the last sprint: ' + D.$('#cad-next').textContent);
+  D.commit(D.$('#cad-n'), '-1'); await settle(); D.$('#cad-save').click(); await settle();
+  ok(D.$('#cad-dlg') && D.$('#cad-n').value === '-1' && D.$('#cad-n').getAttribute('aria-invalid') === 'true' && D.$('#cad-n-err')?.textContent === 'The first number is a whole number from 0 to 99999.',
+    'Repeat sprints refuses a first number of -1 under the field and doesn\'t save, rather than making it 0 (#584)');
+  D.commit(D.$('#cad-n'), String(nSprints + 1)); await settle();
   D.$('#cad-save').click(); await settle();
   const rep = await api(PAT, 'GET', 'sprints');
   ok(D.d.activeElement?.id === 'cal-more-btn', 'closing Cadence gives focus back to the More button: ' + D.d.activeElement?.id);

@@ -4,7 +4,7 @@
 // NumberField's input.
 import * as RC from '@radix-ui/react-checkbox';
 import * as RS from '@radix-ui/react-select';
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEventHandler, type InputHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEventHandler, type InputHTMLAttributes, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { Ico } from './Icon';
 import { PAL } from '../styles/palette';
 import { inFlow, POP_PAD, Pop, usePopClass } from './menus';
@@ -67,31 +67,45 @@ function clampNum(n: number, min?: number, max?: number) { return Math.min(max ?
  * input comes first in the DOM, so a wrapping label names and focuses it; the buttons are a pointer aid kept out of the
  * accessibility tree (ArrowUp/ArrowDown do the same) and placed with CSS order. A value out of min..max is clamped when
  * the field commits (blur or Enter) or loses focus; one that's refused shows `value` again once the field is left.
- * onInput gets every keystroke (for soft() edits), onCommit the settled value (the native change event, as
+ * With `check` (the field's rule: the message for a value it refuses, '' for one it takes) nothing is clamped (#584):
+ * a refused value stays as typed, marked, with the message under the field (FieldErr), or said by onRefuse instead
+ * (a table cell's toast), and onCommit doesn't run. `err` is a message the caller found (a dialog's Save), shown the
+ * same way. onInput gets every keystroke (for soft() edits), onCommit the settled value (the native change event, as
  * CommitInput). onFocus also runs as a button is pressed, so an edit begun with + gets its undo snapshot.
  */
-export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFocus, className, downOff, ...rest }: {
+export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFocus, className, downOff, check, err, onRefuse, ...rest }: {
   value: string; onInput?: (v: string) => void; onCommit?: (v: string) => void; min?: number; max?: number; step?: number;
   /** Turns − off above min: a lower value may still be typed, to be refused or snapped with a reason. */
   downOff?: boolean;
+  check?: (v: string) => string; err?: string; onRefuse?: (why: string) => void;
   onFocus?: () => void; className?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'min' | 'max' | 'step' | 'onInput' | 'onFocus' | 'type'> & Data) {
-  const ref = useRef<HTMLInputElement>(null), cb = useRef({ value, onInput, onCommit, min, max }), back = useRef<number | undefined>(undefined);
-  useLayoutEffect(() => { cb.current = { value, onInput, onCommit, min, max } });
+  const ref = useRef<HTMLInputElement>(null), cb = useRef({ value, onInput, onCommit, min, max, check, onRefuse }), back = useRef<number | undefined>(undefined);
+  // refused: the text refused, so the mark goes once it's changed.
+  const refused = useRef<string | null>(null), [bad, setBad] = useState(''), uid = useId(), errId = (rest.id ?? uid) + '-err';
+  useLayoutEffect(() => { cb.current = { value, onInput, onCommit, min, max, check, onRefuse } });
   useEffect(() => { const el = ref.current!; if (el.value !== value) el.value = value }, [value]);
-  /** Clamps what's typed; a blank or non-number is left for the caller to refuse. */
-  const settle = (s: string) => { const n = Number(s); const c = cb.current; return s.trim() === '' || !Number.isFinite(n) ? s : String(clampNum(n, c.min, c.max)) };
-  /** After the caller has taken or refused a value, a field no longer focused shows the stored one. */
-  const restore = () => { clearTimeout(back.current); back.current = window.setTimeout(() => { const el = ref.current; if (el && document.activeElement !== el && el.value !== cb.current.value) el.value = cb.current.value }) };
+  /** Clamps what's typed, unless the field refuses instead; a blank or non-number is left for the caller to refuse. */
+  const settle = (s: string) => { const n = Number(s); const c = cb.current; return c.check || s.trim() === '' || !Number.isFinite(n) ? s : String(clampNum(n, c.min, c.max)) };
+  /** After the caller has taken or refused a value, a field no longer focused shows the stored one; a value the field
+   * refused stays up, marked. */
+  const restore = () => { clearTimeout(back.current); back.current = window.setTimeout(() => { const el = ref.current; if (el && document.activeElement !== el && el.value !== cb.current.value && el.value !== refused.current) el.value = cb.current.value }) };
   useEffect(() => {
     const el = ref.current!;
-    el.onchange = () => { const s = settle(el.value); if (s !== el.value) { el.value = s; cb.current.onInput?.(s) } cb.current.onCommit?.(s); restore() };
+    el.onchange = () => {
+      const s = settle(el.value), c = cb.current; if (s !== el.value) { el.value = s; c.onInput?.(s) }
+      const why = c.check?.(s) ?? '';
+      if (why) { refused.current = s; setBad(why); c.onRefuse?.(why); return }
+      refused.current = null; setBad(''); c.onCommit?.(s); restore();
+    };
     return () => { el.onchange = null; clearTimeout(back.current) };
   }, []);
+  const msg = bad || err || '', say = msg && !(bad && onRefuse), desc = [rest['aria-describedby'], say ? errId : ''].filter(Boolean).join(' ') || undefined;
   const bump = (d: number) => {
     const el = ref.current!, n = Number(el.value), base = el.value.trim() === '' || !Number.isFinite(n) ? (d > 0 ? min ?? 0 : max ?? 0) - d * step : n;
     const s = String(clampNum(Math.round((base + d * step) * 1e6) / 1e6, min, max));
     if (s === el.value) return;
+    refused.current = null; setBad('');
     el.value = s; onInput?.(s); onCommit?.(s);
   };
   const key: KeyboardEventHandler<HTMLInputElement> = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); bump(e.key === 'ArrowUp' ? 1 : -1) } };
@@ -100,12 +114,13 @@ export function NumberField({ value, onInput, onCommit, min, max, step = 1, onFo
   const stepper = (d: number, icon: string, off: boolean): ReactNode =>
     <button type="button" className={'numf-b' + (d < 0 ? ' dn' : '')} tabIndex={-1} aria-hidden="true" disabled={off || rest.disabled}
       onPointerDown={e => { e.preventDefault(); onFocus?.() }} onClick={() => bump(d)}><Ico n={icon} /></button>;
-  return <span className={'numf' + (className ? ' ' + className : '')}>
+  return <><span className={'numf' + (className ? ' ' + className : '')}>
     <input {...rest} ref={ref} type="text" role="spinbutton" inputMode={Number.isInteger(step) ? 'numeric' : 'decimal'} defaultValue={value} aria-valuenow={value !== '' && Number.isFinite(n) ? n : undefined}
-      aria-valuemin={min} aria-valuemax={max} onFocus={onFocus} onKeyDown={key} onChange={e => onInput?.(e.currentTarget.value)}
+      aria-valuemin={min} aria-valuemax={max} onFocus={onFocus} onKeyDown={key} aria-invalid={msg ? true : rest['aria-invalid']} aria-describedby={desc}
+      onChange={e => { const t = e.currentTarget.value; if (bad && t !== refused.current) { refused.current = null; setBad('') } onInput?.(t) }}
       onBlur={e => { const el = e.currentTarget, s = settle(el.value); if (s !== el.value) { el.value = s; onInput?.(s) } restore() }} />
     {stepper(-1, 'minus', atMin || !!downOff)}{stepper(1, 'plus', atMax)}
-  </span>;
+  </span>{say ? <FieldErr id={errId} msg={msg} /> : null}</>;
 }
 
 /**

@@ -275,6 +275,8 @@
 .ooo-nm{display:block;overflow:hidden;text-overflow:ellipsis}
 .fl-set{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .fl-set .numf{width:7.5em}
+/* A refused count's message (#584) takes a line of its own under the row. */
+.fl-set>.fmsg{order:1;flex-basis:100%;margin-top:0}
 .fl-all{margin-bottom:var(--s3);font-weight:var(--w-medium)}
 #fl-people .pt-meta{white-space:normal}
 
