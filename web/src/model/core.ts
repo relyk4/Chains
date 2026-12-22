@@ -197,6 +197,9 @@ export const normViews = (vs: unknown, sid: (x: unknown) => string): GridView[] 
 
 // ------------------------------------------------------------------ the Decision log (#330), run by norm() on `decisions`
 export const DST: Record<DecStatus, string> = { proposed: 'Proposed', decided: 'Decided', superseded: 'Superseded' };
+/** The most characters each text field of a decision or a RAID entry holds (#634): norm() cuts to it, so the fields
+ * stop there too, and what is shown is what is kept. */
+export const LOG_MAX = { title: 200, by: 200, owner: 200, decision: 10000, why: 10000, options: 10000, notes: 10000 } as const;
 const MAX_DEC = 1000, txt = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
 /** The stored decisions made whole: ids kept to [\w-]{1,64} (as sid renames them), links only to items the plan holds,
  * and a replacement only when it names another decision. */
@@ -206,7 +209,7 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
     if (!d || typeof d !== 'object' || !(d as Decision).id) continue;
     const x = d as Record<string, unknown>, id = sid(x.id);
     if (seen.has(id)) continue; seen.add(id);
-    const st = String(x.status), o: Decision = { id, title: txt(x.title, 200), date: okd(x.date), by: txt(x.by, 200), decision: txt(x.decision, 10000), why: txt(x.why, 10000), options: txt(x.options, 10000),
+    const st = String(x.status), o: Decision = { id, title: txt(x.title, LOG_MAX.title), date: okd(x.date), by: txt(x.by, LOG_MAX.by), decision: txt(x.decision, LOG_MAX.decision), why: txt(x.why, LOG_MAX.why), options: txt(x.options, LOG_MAX.options),
       status: Object.hasOwn(DST, st) ? st as DecStatus : 'proposed', items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
     if (x.supersededBy) o.supersededBy = sid(x.supersededBy);
     if (x.archived === true) o.archived = true;
@@ -231,8 +234,8 @@ export function normRaid(rs: unknown, sid: (x: unknown) => string, has: (id: str
     if (!r || typeof r !== 'object' || !(r as Raid).id) continue;
     const x = r as Record<string, unknown>, id = sid(x.id);
     if (seen.has(id)) continue; seen.add(id);
-    const type = pick(RAIDT, x.type) ?? 'risk', o: Raid = { id, type, title: txt(x.title, 200), owner: txt(x.owner, 200), due: okd(x.due), impact: pick(LEVEL, x.impact) ?? '',
-      likelihood: pick(LEVEL, x.likelihood) ?? '', status: pick(RAIDS, x.status) ?? 'open', notes: txt(x.notes, 10000), items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
+    const type = pick(RAIDT, x.type) ?? 'risk', o: Raid = { id, type, title: txt(x.title, LOG_MAX.title), owner: txt(x.owner, LOG_MAX.owner), due: okd(x.due), impact: pick(LEVEL, x.impact) ?? '',
+      likelihood: pick(LEVEL, x.likelihood) ?? '', status: pick(RAIDS, x.status) ?? 'open', notes: txt(x.notes, LOG_MAX.notes), items: [...new Set(strs(x.items, 500).map(sid))].filter(has) };
     const roam = pick(ROAM, x.roam); if (roam && type === 'risk') o.roam = roam;
     if (x.archived === true) o.archived = true;
     out.push(o);

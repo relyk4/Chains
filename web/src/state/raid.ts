@@ -3,7 +3,7 @@
 // hides the log and the flags, and the plan keeps its entries as they are.
 import { useMemo } from 'react';
 import { today } from '../../../shared/dates';
-import { nid, raidFlags, type RaidFlagInfo } from '../model/core';
+import { LOG_MAX, nid, raidFlags, type RaidFlagInfo } from '../model/core';
 import { withTextLinks } from '../model/textLinks';
 import type { Plan, Raid, RaidType } from '../model/types';
 import { cell } from './cell';
@@ -29,7 +29,7 @@ export function addRaid(items: string[] = [], type: RaidType = 'risk') {
 }
 export type RaidText = 'title' | 'owner' | 'notes';
 /** A text field typed straight into the entry: one Undo step per visit (beginEdit on focus, then soft). */
-export const typeRaid = (id: string, f: RaidText, v: string) => soft(S => { const r = find(S, id); if (r) { r[f] = v; r.items = withTextLinks(r.items, v, S) } });
+export const typeRaid = (id: string, f: RaidText, v: string) => soft(S => { const r = find(S, id); if (r) { r[f] = v.slice(0, LOG_MAX[f]); r.items = withTextLinks(r.items, r[f], S) } });
 /** Change one picked field; ROAM stays on risks only. */
 export function setRaid(id: string, f: (r: Raid) => void) {
   mutate(S => { const r = find(S, id); if (!r) return; f(r); if (r.type !== 'risk') delete r.roam });

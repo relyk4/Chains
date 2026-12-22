@@ -1114,6 +1114,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     d.activeElement.blur(); press('z', d.body, {ctrlKey: true}); await settle();
     ok(!$('#dec-links .irow') && $('#dec-title').value === 'Use the vendor feed', 'Undo takes back the link and keeps the decision');
     $('#dec-links button[data-dlink]').click(); await settle(); await saved();
+    // Text over a field's limit (#634): the field stops at it and says so, so what shows is what is kept.
+    typeTo($('#dec-title'), 'T'.repeat(220) + ' <<THE END'); d.activeElement.blur(); await saved();
+    ok($('#dec-title').maxLength === 200 && $('#dec-title').value.length === 200 && $('#dec-title-max')?.textContent === 'This field holds up to 200 characters.' && (await mplan()).data.decisions[0].title.length === 200 && $('#dec-text').maxLength === 10000, 'a decision\'s title stops at its 200 characters and says so, and only that is saved');
+    typeTo($('#dec-title'), 'Use the vendor feed'); d.activeElement.blur(); await saved();
+    ok(!$('#dec-title-max'), 'the limit note goes once the text is shorter');
     typeTo($('#dec-q'), 'zz-nothing'); await settle();
     ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
     typeTo($('#dec-q'), ''); await settle();

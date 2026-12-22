@@ -86,28 +86,35 @@ export function LogSection({ title, children, id }: { title: string; children: R
 /** A short hint under a field, named by the field's aria-describedby. */
 export const LogHint = ({ id, children }: { id: string; children: ReactNode }) => <p className="hint" id={id}>{children}</p>;
 
+/** Said under a field that reached its most characters (max, LOG_MAX), which it stops at (#634). */
+const AtMax = ({ id, value, max }: { id: string; value: string; max: number }) =>
+  value.length >= max ? <p className="hint" id={id + '-max'} role="status">{`This field holds up to ${max.toLocaleString()} characters.`}</p> : null;
+
 /** One text field of an entry, typed straight in (one Undo step per visit: beginEdit on focus, then the log's soft()).
- * The single place the logs' text fields are drawn: a long one (area) links with `#` (LinkTextArea, #353). */
-export function LogText({ label, hint, area, value, onType, id, data, placeholder }: {
-  label: string; hint?: string; area?: boolean; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder?: string;
+ * The single place the logs' text fields are drawn: a long one (area) links with `#` (LinkTextArea, #353). max: the
+ * most characters it holds (LOG_MAX). */
+export function LogText({ label, hint, area, value, onType, id, data, placeholder, max }: {
+  label: string; hint?: string; area?: boolean; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder?: string; max: number;
 }) {
-  const p = { id, value, placeholder, onFocus: beginEdit, 'aria-describedby': hint ? id + '-hint' : undefined, ...data };
+  const p = { id, value, placeholder, maxLength: max, onFocus: beginEdit, 'aria-describedby': hint ? id + '-hint' : undefined, ...data };
   return <div className="log-fld">
     <label className="field">{label}{area
       ? <LinkTextArea {...p} onType={onType} />
       : <input {...p} autoComplete="off" onChange={e => onType(e.target.value)} />}</label>
     {hint ? <LogHint id={id + '-hint'}>{hint}</LogHint> : null}
+    <AtMax id={id} value={value} max={max} />
   </div>;
 }
 
 /** A person's name, as the item editor's owner field: free text, with People & teams' names to pick from when known. */
-export function LogOwner({ label, hint, value, onType, id, data, placeholder }: {
-  label: string; hint: string; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder: string;
+export function LogOwner({ label, hint, value, onType, id, data, placeholder, max }: {
+  label: string; hint: string; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder: string; max: number;
 }) {
   const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
   return <div className="log-fld">
-    <label className="field">{label}<input id={id} value={value} list={list} placeholder={placeholder} autoComplete="off" aria-describedby={id + '-hint'} onFocus={beginEdit} onChange={e => onType(e.target.value)} {...data} /></label>
+    <label className="field">{label}<input id={id} value={value} list={list} placeholder={placeholder} maxLength={max} autoComplete="off" aria-describedby={id + '-hint'} onFocus={beginEdit} onChange={e => onType(e.target.value)} {...data} /></label>
     {list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null}
     <LogHint id={id + '-hint'}>{hint}</LogHint>
+    <AtMax id={id} value={value} max={max} />
   </div>;
 }
