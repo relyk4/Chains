@@ -39,6 +39,17 @@ describe("PokerTest", () => {
       const extra = (await as(PAT, "POST", url("/stories"), { stories: [{ plan: p2, item: "t1" }] })).stories[3];
       expect(extra.desc.slice(0, 135)).toBe("See Feature and UDM-1077 Task, not (item gone). Decision: Use CSV; Risk: Vendor slips; (decision gone); (risk or issue gone). xxxxxxxxx");
       expect(extra.desc.length).toBe(2000);
+      // #812: a plan story follows its task. The plan saved with a new name and notes shows in the session on the next read;
+      // the numbering the page sent stays, and a task deleted from the plan keeps the story as it last was.
+      const linksPlan = await as(ADA, "GET", `/api/plans/${p2}`), rev0 = (await as(PAT, "GET", url())).rev;
+      const edit = (f: (i: Json) => Json) => ({ ...linksPlan.data, items: linksPlan.data.items.flatMap((i: Json) => { const x = f(i); return x ? [x] : [] }) });
+      const saved = await as(ADA, "PUT", `/api/plans/${p2}`, { data: edit(i => (i.id === "t1" ? { ...i, name: "Task, renamed", notes: "New *words*", owner: "Jo" } : i.id === "f1" ? { ...i, name: "Feature two" } : i)), base_rev: linksPlan.rev });
+      const now = await as(PAT, "GET", url()), st = now.stories[3];
+      expect([st.title, st.key, st.desc, st.plan]).toEqual(["Task, renamed", "UDM-1077", "New *words*", { ...extra.plan, feature: "Feature two", owner: "Jo" }]);
+      expect(now.rev).toBeGreaterThan(rev0);
+      expect(await as(PAT, "GET", url() + "?rev=" + now.rev)).toEqual({ rev: now.rev, unchanged: true });
+      await as(ADA, "PUT", `/api/plans/${p2}`, { data: edit(i => (i.id === "t1" ? null : i)), base_rev: saved.rev });
+      expect((await as(PAT, "GET", url())).stories[3].title).toBe("Task, renamed");
       expect((await as(PAT, "DELETE", url(`/stories/${extra.id}`))).stories.map((x: Json) => x.id)).toEqual(s.stories.map((x: Json) => x.id));
       const ids = s.stories.map((x: Json) => x.id);
       expect(await call(PAT, "PUT", url("/stories"), { order: [ids[0]] })).toEqual([400, { error: "order must list every story id once" }]);

@@ -309,6 +309,56 @@ function notesText(notes: unknown, data: unknown, byId: Map<unknown, Dict>): str
   });
 }
 
+/** A stored plan read once, for the stories copied from it. */
+interface PlanItems { name: string; data: unknown; byId: Map<unknown, Dict> }
+function planItems(r: { name: string; data: string }): PlanItems {
+  const data = loads(r.data), items = (get(data, "items", []) as Dict[]).filter(isDict);
+  return { name: r.name, data, byId: new Map<unknown, Dict>(items.map(x => [x.id, x])) };
+}
+
+/** What a story keeps of its task: its words, and the plan's name, the feature, owner and links the round shows.
+ * null when the plan holds no such task. */
+function taskCopy(p: PlanItems, item: unknown) {
+  const it = p.byId.get(item);
+  if (it?.type !== "task") return null;
+  const parent = p.byId.get(it.parent);
+  const deps = (Array.isArray(it.deps) ? it.deps : []).filter(isDict).map(d => p.byId.get(d.id))
+    .filter((x): x is Dict => !!x).map(x => txt(x.key, 40) || txt(x.name, 80));
+  return {
+    item: String(it.id), title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(notesText(it.notes, p.data, p.byId), STORY_DESC_MAX),
+    name: p.name, feature: parent?.type === "feat" ? txt(parent.name, 200) : "", owner: txt(it.owner, 80), deps: deps.slice(0, 20),
+  };
+}
+
+/** The plan rev each plan story was last copied at; kept off the story the API returns, like addedBy. */
+const copiedAt = new WeakMap<PlanRef, number>();
+
+/** Stories follow their tasks (#812): once a plan has been saved since a story was copied from it, the story's words
+ * are copied again, so the round shows the task as it is now. A poll costs one look at each plan's rev; a plan or a task
+ * that has gone keeps the last copy; the plan's numbering and step stay as the page sent them. */
+function refresh(con: Database, s: Session) {
+  const revs = new Map<string, number | null>(), plans = new Map<string, PlanItems | null>();
+  let changed = false;
+  for (const st of s.stories) {
+    const ref = st.plan;
+    if (!ref) continue;
+    if (!revs.has(ref.id)) revs.set(ref.id, (con.query("SELECT rev FROM plans WHERE id=?").get(ref.id) as { rev: number } | null)?.rev ?? null);
+    const rev = revs.get(ref.id) ?? null;
+    if (rev === null || copiedAt.get(ref) === rev) continue;
+    copiedAt.set(ref, rev);
+    if (!plans.has(ref.id)) { const r = planById(con, ref.id); plans.set(ref.id, r ? planItems(r) : null) }
+    const p = plans.get(ref.id), c = p ? taskCopy(p, ref.item) : null;
+    if (!c) continue;
+    const words = (a: { title: string; key: string; desc: string }, b: { name: string; feature: string; owner: string; deps: string[] }) => JSON.stringify([a.title, a.key, a.desc, b.name, b.feature, b.owner, b.deps]);
+    if (words(c, c) === words(st, ref)) continue;
+    st.title = c.title; st.key = c.key; st.desc = c.desc;
+    // In place: addedBy and copiedAt know the story by this object.
+    ref.name = c.name; ref.feature = c.feature; ref.owner = c.owner; ref.deps = c.deps;
+    changed = true;
+  }
+  if (changed) s.rev++;
+}
+
 /** A story from the body: typed (title, description), a Jira key, or a task from a plan the server looks up. */
 function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
   if (!isDict(b)) return err(400, "Each story must be an object");
@@ -319,20 +369,15 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
     // Its points are saved back to the plan, so adding one needs edit access (#375).
     const no = needLevel(me, r, "edit");
     if (no) return no;
-    const data = loads(r.data), items = (get(data, "items", []) as Dict[]).filter(isDict);
-    const it = items.find(x => x.id === b.item && x.type === "task");
-    if (!it) return err(404, "Task not found in that plan");
-    const byId = new Map(items.map(x => [x.id, x]));
-    const parent = byId.get(it.parent);
-    const deps = (Array.isArray(it.deps) ? it.deps : []).filter(isDict).map(d => byId.get(d.id))
-      .filter((x): x is Dict => !!x).map(x => txt(x.key, 40) || txt(x.name, 80));
+    const c = taskCopy(planItems(r), b.item);
+    if (!c) return err(404, "Task not found in that plan");
     const out = {
-      ...base, title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(notesText(it.notes, data, byId), STORY_DESC_MAX),
+      ...base, title: c.title, key: c.key, desc: c.desc,
       // The plan's numbering and steps are computed by the page, which sends them along to show.
-      plan: { id: r.id, name: r.name, item: String(it.id), code: txt(b.code, 20), feature: parent?.type === "feat" ? txt(parent.name, 200) : "",
-        owner: txt(it.owner, 80), step: txt(b.step, 20), deps: deps.slice(0, 20) },
+      plan: { id: r.id, name: c.name, item: c.item, code: txt(b.code, 20), feature: c.feature, owner: c.owner, step: txt(b.step, 20), deps: c.deps },
     };
     if (me) addedBy.set(out.plan, me.id);
+    copiedAt.set(out.plan, r.rev);
     return out;
   }
   const key = txt(b.key, 40), title = txt(b.title, 200) || key;
@@ -444,6 +489,7 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   if (act === "" && method === "GET") {
     touch(s, me, t);
     tick(con, user, s, t);
+    refresh(con, s);
     if (q.get("rev") === String(s.rev)) return [{ rev: s.rev, unchanged: true }, 200];
     return [view(con, s, me, t), 200];
   }
