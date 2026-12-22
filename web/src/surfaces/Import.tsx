@@ -215,8 +215,12 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     if (rows.length < 2) { setMsg('That file has no data rows.'); return }
     setF({ ...fromFile(rows), name }); setFn(n => n + 1);
   };
+  // A new file or text replaces what was loaded at once (#654): if it can't be read, nothing is left to import by mistake.
   const file = async (fl: File) => {
-    if (fl.size > MAX_FILE) { toast(`${fl.name} is larger than 20 MB, too large to import`); return }
+    const can = canImport(fl.name);
+    setF(null); setName(can ? fl.name : '');
+    if (!can) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return }
+    if (fl.size > MAX_FILE) { setMsg(`${fl.name} is larger than 20 MB, too large to import.`); return }
     setMsg('Reading ' + fl.name + '…');
     try {
       if (/\.json$/i.test(fl.name)) { await impJson(JSON.parse(await fl.text()), setMsg); return }
@@ -225,13 +229,14 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   };
   const paste = async () => {
     const t = px.current!.value.trim(); if (!t) { setMsg('Paste CSV text or a plan file first.'); return }
+    setF(null); setName('');
     if (t[0] === '{') { try { await impJson(JSON.parse(t), setMsg) } catch (e) { setMsg('Could not read that plan file: ' + (e as Error).message) } return }
     show(parseCSV(t), 'pasted text');
   };
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>
     <p>Works with Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday and Shortcut exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
-    <DropZone name={name} onFile={fl => { if (!canImport(fl.name)) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return } setName(fl.name); void file(fl) }} />
+    <DropZone name={name} onFile={fl => void file(fl)} />
     <p id="impmsg" className="muted imp-msg" role="status">{msg}</p>
     <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
     {f ? <Loaded key={fn} f={f} /> : <><div id="impmap"></div><Foot off /></>}

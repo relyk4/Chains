@@ -1008,6 +1008,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       Object.defineProperty(ev, 'dataTransfer', {value: {files: [f], types: ['Files']}}); $('.dropz').dispatchEvent(ev); await settle();
       ok(/Can't import photo\.png/.test($('#impmsg').textContent) && !$('#impfn'), 'a dropped file of another type is refused and says why');
       $('#impclose').click(); await settle()}
+    // A file that can't be read after one that could (#654): the first one's preview goes, so Import can't bring it in.
+    {const pickFile = f => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [f]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};
+      const txt = 'Summary,Issue Type\nPlain task,Task\n', mkf = (t, n) => Object.assign(new w.File([t], n), {text: async () => t});
+      $('#imp-file').click(); await settle(); pickFile(mkf(txt, 'plain.csv')); await settle();
+      ok($('#impsum') && !$('#impgo').disabled, 'a readable file shows its preview');
+      pickFile(mkf('Summary,Issue Type\n', 'empty.csv')); await settle();
+      ok($('#impfn')?.textContent === 'empty.csv' && $('#impmsg').textContent === 'That file has no data rows.' && !$('#impsum') && $('#impgo').disabled, 'a file with no rows after it leaves no preview of the first, and Import is off');
+      pickFile(mkf(txt, 'plain.csv')); await settle();
+      const big = mkf('x', 'over20mb.csv'); Object.defineProperty(big, 'size', {value: 21e6}); pickFile(big); await settle();
+      ok(/over20mb\.csv is larger than 20 MB/.test($('#impmsg').textContent) && !$('#impsum') && $('#impgo').disabled, 'a file over 20 MB is refused with a message in the dialog, and nothing is left to import');
+      $('#impclose').click(); await settle()}
     await drop(jtxt, 'jira-export.csv');
     ok(/Jira export/.test($('#impmap').textContent) && $('#im-blocks').value !== '-1' && $('#im-cat').value !== '-1' && $('#im-parent').value !== '-1', 'a Jira CSV is recognised and its Parent, Blocks and Status Category columns are mapped');
     ok(/2 objectives, 3 features, 5 tasks, 3 links and 2 releases/.test($('#impsum').textContent), 'the import summary counts what it found: ' + $('#impsum').textContent);
