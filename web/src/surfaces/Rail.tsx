@@ -103,7 +103,7 @@ function NoTeam() {
 }
 
 function Plans({ page }: { page: Page }) {
-  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur);
+  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null);
   const myTeam = people.use()?.me.team_id ?? null, view = useStore(s => s.v.view);
   const open = (p: PlanMeta) => !!cur && p.id === cur.id && page === 'plan';
   const [q, setQ] = useState('');
@@ -121,7 +121,7 @@ function Plans({ page }: { page: Page }) {
       <div id="plans" className="plans" role="group" aria-label="Plan list">
         {mine.length ? <><p className="rgh" id="plans-mine">My team's plans</p>{mine.map(row)}{rest.length ? <p className="rgh">Other plans</p> : null}</> : null}
         {list.length ? rest.map(row)
-          : <p className="pe">{showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
+          : <p className="pe">{unloaded ? 'Plans not loaded.' : showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
       </div>
     </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
   </>;
