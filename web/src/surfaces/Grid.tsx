@@ -45,7 +45,7 @@ import { ChangeCell } from './Baseline';
 import { CommentBadge } from './ItemComments';
 import { LabelChips } from './Labels';
 import { parseLabels } from '../model/labels';
-import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, isGrp, setGrpDate } from '../model/grpDates';
+import { GRP_ORDER, grpActTxt, grpEnd, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, isGrp, setGrpDate } from '../model/grpDates';
 
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
@@ -149,8 +149,15 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
     case 'owner': return <>{it.owner}</>;
     case 'status': return <StatusCell C={C} it={it} />;
     case 'startBy': case 'due': return isGrp(it) ? <GrpDate C={C} it={it} k={k} /> : it.type === 'task' || k === 'due' && (it.type === 'ms' || it.type === 'ext') ? dv(it[k]) : null;
-    case 'startedOn': return it.type === 'task' ? dv(it.startedOn) : null;
-    case 'doneOn': return it.type === 'task' || it.type === 'ext' ? dv(it.doneOn) : null;
+    case 'startedOn': case 'doneOn': {
+      // An objective's or feature's Actual dates are worked out from its tasks (#562), muted, labelled as the editor's Dates box.
+      if (isGrp(it)) {
+        const g = C.gd[it.id]; if (!g) return null;
+        const t = k === 'startedOn' ? g.afrom !== null ? fd(g.afrom) : '' : grpEnd(g);
+        return t ? <span className="muted" data-tip={grpActTxt(g)}>{t}</span> : null;
+      }
+      return it.type === 'task' || k === 'doneOn' && it.type === 'ext' ? dv(it[k]) : null;
+    }
     case 'rel': {
       if (it.type === 'feat') return <>{rn(it.rel) || ''}</>;
       if (it.type !== 'task') return null;
