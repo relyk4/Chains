@@ -871,6 +871,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#f-name').value === '' && relNames().includes('Untitled release'), 'a release name of three spaces is no name: the sidebar reads Untitled release (#614)');
     setv($('#f-name'), 'R9 Smoke'); await settle();
     ok(relNames().includes('R9 Smoke') && !relNames().includes('Untitled release'), 'typing the release name renames it in the sidebar');
+    typeTo($('#dr #f-notes'), '**Ship** it'); await settle(); $('#dr #f-name').focus(); await settle();
+    ok($('#dr [data-ltview=f-notes] strong')?.textContent === 'Ship', 'a release\'s notes show **bold** once you leave the field (#597)');
     {const b = $('#dr [data-act=del-rel]'); b.click(); await settle(); ok(b.textContent.startsWith('Click again'), 'Delete release asks for a second click'); b.click(); await settle();
       ok(!open() && $('#rail-rel-n').textContent === '3', 'the second click deletes the release')}
     $('[data-view=map]').click(); await settle()}
