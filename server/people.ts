@@ -34,6 +34,8 @@ export const signed = (p: Person) => byline(display(p), p.via_token);
 export const BY_NAME = "COALESCE(NULLIF(name,''), NULLIF(proxy_name,''), login) COLLATE NOCASE";
 
 export const personById = (con: Database, id: number) => con.query("SELECT * FROM people WHERE id=?").get(id) as Person | null;
+/** Whether this person has had their starter plan (#836): one each, remembered whatever becomes of the plan. */
+export const hadStarter = (con: Database, id: number) => !!con.query("SELECT 1 FROM person_prefs WHERE person_id=? AND key='starter'").get(id);
 const teamById = (con: Database, id: number) => con.query("SELECT * FROM teams WHERE id=?").get(id) as TeamRow | null;
 
 // What the change log keeps of each record: enough to say what changed, with the name as it was shown then.
@@ -207,7 +209,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     // locked: modules --modules-off turns off, which apply to plan data without a sign-in too (the Decision log, #330).
     if (!me) return [{ signin: false, person: null, team: null, locked: [...CFG.modules_off] }, 200];
     const t = me.team_id === null ? null : teamById(con, me.team_id);
-    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin",
+    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin", had_starter: hadStarter(con, me.id),
       ...(CFG.local ? { can_add_person: canAddPerson(me) } : {}), modules: modulesJson(con, me) }, 200];
   }
   if (!me) return err(404, "People and teams need a sign-in proxy (--trust-user-header)");
@@ -320,6 +322,8 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       if (role !== x.role && (!allowed.includes("role") || (role === "admin" && me.role !== "admin"))) {
         return err(403, role === "admin" ? "Only an admin can make someone an admin" : NOT_ALLOWED);
       }
+      // Taking the role from the only admin who can sign in would leave a server nobody can administer (#771).
+      if (x.role === "admin" && role !== "admin" && !otherAdmin(con, x.id)) return err(400, lastAdmin("Make another admin"));
       set.role = role;
     }
     if (Object.hasOwn(b, "capacity_pct")) {
@@ -404,15 +408,16 @@ export function passwordDenied(con: Database, me: Person, id: number): Reply | n
   return personCan(me, x, followingTeams(con)).includes("password") ? null : err(403, "Only an admin or the person's PM can set their password");
 }
 
-const LAST_ADMIN = "This is the only admin who can sign in. Give another admin a password first: without one, nobody can manage people, modules or access";
+/** Why the only admin who can sign in keeps their password (#691) and their role (#771); `first` is the way out. */
+const lastAdmin = (first: string) => `This is the only admin who can sign in. ${first} first: without one, nobody can manage people, modules or access`;
 
 /** Could an admin other than person `id` still sign in (#691)? With a password, or through a sign-in proxy: as an
- * admin it signed in before, or as anyone --admins lists. */
+ * admin it signed in before, or as anyone --admins lists. With --demo-users, as any sample person who is an admin. */
 function otherAdmin(con: Database, id: number): boolean {
   const proxy = !!CFG.user_header;
   if (proxy && CFG.admins.size) return true;
-  const rows = con.query("SELECT pw_hash, signin_via FROM people WHERE role='admin' AND id!=?").all(id) as Pick<Person, "pw_hash" | "signin_via">[];
-  return rows.some(r => r.pw_hash !== null || (proxy && r.signin_via === "proxy"));
+  const rows = con.query("SELECT login, pw_hash, signin_via FROM people WHERE role='admin' AND id!=?").all(id) as Pick<Person, "login" | "pw_hash" | "signin_via">[];
+  return rows.some(r => r.pw_hash !== null || (proxy && (r.signin_via === "proxy" || (CFG.demo && CFG.users.has(lower(r.login))))));
 }
 
 /** Set a temporary password (hash) or turn password sign-in off (null) for someone; their sessions end either way. */
@@ -421,7 +426,7 @@ export function setPassword(con: Database, me: Person, id: number, hash: string 
   if (denied) return denied;
   const x = personById(con, id)!;
   // Turning off the last admin's password would leave a server nobody can administer.
-  if (hash === null && x.role === "admin" && x.pw_hash !== null && !otherAdmin(con, id)) return err(400, LAST_ADMIN);
+  if (hash === null && x.role === "admin" && x.pw_hash !== null && !otherAdmin(con, id)) return err(400, lastAdmin("Give another admin a password"));
   con.query("UPDATE people SET pw_hash=?, pw_temp=? WHERE id=?").run(hash, hash === null ? 0 : 1, id);
   con.query("DELETE FROM sessions WHERE person_id=?").run(id);
   // The password itself is never logged, only that one was set or turned off.

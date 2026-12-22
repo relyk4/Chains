@@ -83,6 +83,41 @@ try {
   const A = await page(MO, html);
   const {$, $$} = A;
 
+  // #836 and #770: behind a sign-in a person with no plans gets a starter plan, once, that only they (and admins) see;
+  // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
+  // rest of this test uses is made on purpose, and the starter plans go, so every later check counts the plans it did.
+  {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans'), gone = async (who, id) => {await api(who, 'PATCH', 'plans/' + id, {archived: true}); await api(who, 'DELETE', 'plans/' + id)};
+    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#rail-rel') && !P.$('#rail-pages') && P.$('#plans .pe')?.textContent === 'No plans yet.';
+    const [st] = await plans(MO);
+    ok($('#ttl')?.value === 'Mo Member\'s starter plan' && $('#note p')?.textContent.startsWith('This is your starter plan') && st.access === 'restricted' && st.my_access === 'manage'
+      && (await plans(PAT)).length === 0 && (await plans(ADA)).map(p => p.id).join() === st.id, 'on a new server the first person gets a starter plan of their own: nobody else has it in their list, an admin can open it (#836)');
+    $('#app-set').click(); await settle(); $('#ap-sample').click(); await until(() => $('#ttl')?.value === 'Sample plan', 'the sample plan made in Settings'); await saved();
+    await gone(MO, st.id); await A.refresh();
+    const [sp] = await plans(MO);
+    // #770's steps: every plan restricted, then Nia opens the app. Her first time, so she gets her own starter plan.
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: []});
+    const N0 = await page(NIA, html), [hers] = await plans(NIA);
+    ok(N0.$('#ttl')?.value === 'Nia Newcomer\'s starter plan' && hers.access === 'restricted' && (await plans(MO)).map(p => p.id).join() === sp.id && (await plans(PAT)).length === 0,
+      'Nia, who can see no plan, gets her own starter plan; it is in nobody else\'s list (#770)');
+    // Once: with hers gone she has had it, so opening the app again makes nothing.
+    N0.close(); await gone(NIA, hers.id);
+    const N = await page(NIA, html);
+    ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'someone who has had their starter plan and has no plans gets the empty state; no plan is made for them');
+    // Given a plan, it opens at the page's next check. Taken away again (her last), the page says why and makes none.
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: [{person: ids[NIA], level: 'edit'}]});
+    await N.refresh(); await until(() => N.$(`#plans .rli.on[data-plan="${sp.id}"]`) && N.$('#ttl')?.value === 'Sample plan', 'the plan shared with Nia to open'); await saved();
+    ok(!N.$('#noplans') && N.$('#rail-rel'), 'a plan shared with someone who had none opens by itself');
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: []});
+    await N.refresh(); await until(() => none(N), 'the page to leave Nia\'s last plan');
+    ok(/^Sample plan was deleted, or you no longer have access to it/.test(N.$('#toast')?.textContent ?? '') && (await plans(ADA)).map(p => p.id).join() === sp.id, 'losing her last plan shows the empty state and says why; no Untitled plan is made');
+    // New plan is the way out, and only then is something written.
+    N.$('#np-new').click(); await until(() => N.$('#ttl')?.value === 'Untitled plan', 'Nia\'s new plan'); await saved();
+    const mine = await plans(NIA);
+    ok(mine.length === 1 && mine[0].updated_by === 'Nia Newcomer' && !N.$('#noplans'), 'New plan in the empty state makes her a plan and opens it');
+    N.close();
+    await api(NIA, 'PATCH', `plans/${mine[0].id}`, {archived: true}); await api(NIA, 'DELETE', `plans/${mine[0].id}`);
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: false})}
+
   // switching people and the People & teams page (#102)
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
   ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
@@ -793,6 +828,17 @@ try {
       ok(C.$('#pt-edit') && cap().value === '101' && cap().getAttribute('aria-invalid') === 'true' && C.$(`#pt-cap-${ids[SAM]}-err`)?.textContent === 'Capacity is a whole percent from 1 to 100.'
         && (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).capacity_pct === c0 && c0 !== undefined, 'capacity % 0 and 101 are refused under the field, not made 1 or 100, and Save keeps the dialog open (#584)')}
     [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle();
+    // #771: the only admin can't make themselves a Member; the refusal is said under Role and the dialog stays open.
+    {const ADA = 'ada@demo.example', me = (await api(ADA, 'GET', 'people')).find(p => p.login === ADA), role = () => C.$('#pt-edit [aria-label="Role for Ada Admin"]');
+      C.$(`#pt-people [data-person="${me.id}"] .pt-mo`).click(); await settle();
+      C.$(`#pt-pm-${me.id} [data-pe=edit]`).click(); await settle();
+      await C.pick(role(), 'member'); C.$('#pt-edit-save').click(); await until(() => C.$('#pt-role-err'), 'the refusal under Role');
+      ok(C.$('#pt-edit') && role().getAttribute('aria-invalid') === 'true' && role().getAttribute('aria-describedby') === 'pt-role-err' && C.$$('#pt-edit .ferr').length === 1
+        && C.$('#pt-role-err').textContent === 'This is the only admin who can sign in. Make another admin first: without one, nobody can manage people, modules or access'
+        && (await api(ADA, 'GET', 'people')).find(p => p.id === me.id).role === 'admin', 'the only admin making themselves a Member is refused under Role, the dialog stays open and they stay an admin (#771)');
+      await C.pick(role(), 'admin');
+      ok(!C.$('#pt-role-err') && !role().getAttribute('aria-invalid'), 'picking a role again takes the refusal away');
+      [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle()}
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
     C.$('#pt-tab-teams').click(); await settle();
@@ -1000,9 +1046,11 @@ try {
   const samSaved = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp;
   ok(samSaved === sam0 + 1.5 && !/wasn't saved/.test(D.$('#toast')?.textContent ?? ''), `three ArrowUps in a row all save: ${sam0} → ${samSaved}`);
   // #582: Delete asks first, naming the planned SP someone typed (copied or typed; not Mo's, which follows the days); Cancel keeps it all.
-  const typedSp = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.reduce((a, r) => a + (r.planned_auto ? 0 : r.planned_sp ?? 0), 0);
+  const lastRows = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows, typedSp = lastRows.reduce((a, r) => a + (r.planned_auto ? 0 : r.planned_sp ?? 0), 0);
+  // #814: the suggested SP beside them (Mo's) are named too, so the two add up to the Planned SP the page shows.
+  const autoSp = lastRows.reduce((a, r) => a + (r.planned_auto ? r.planned_sp ?? 0 : 0), 0);
   await D.more('cap-edit'); D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the Delete sprint question');
-  ok(typedSp >= samSaved && D.$('#sp-del-dlg p').textContent === `Its ${typedSp} planned SP are deleted with it. This can't be undone.` && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints + 1,
+  ok(typedSp >= samSaved && autoSp > 0 && D.$('#sp-del-dlg p').textContent === `Its ${typedSp} planned SP are deleted with it. The other ${autoSp} planned SP, suggested from its working days, go with it. This can't be undone.` && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints + 1,
     'Delete sprint asks first, naming the planned SP typed for it: ' + D.$('#sp-del-dlg p').textContent);
   [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
   ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === samSaved,
@@ -1051,6 +1099,37 @@ try {
     'switching Mo off drops the team total while his row stays, marked Not counted: ' + D.$('#cap-total').textContent + ' | ' + D.$('#cap-sum').textContent);
     await toggle(); await until(() => !capRow(D, ids[MO])?.dataset.counted, 'Mo counted again');
     ok(D.$('#cap-total').textContent === String(t0.totals.planned_sp), 'switching him back on restores the total')}
+  // #814: Delete also asks for the sample's Sprint 10: nobody typed its SP, but it is the last sprint of a PI and tasks of
+  // the open plan are planned into it. The two sprints after it have fixed dates, so the calendar never decides whether
+  // one has started: 2031's, in no PI with nothing in it, goes on one click; 2020's asks.
+  {const day = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+    const l0 = await api(PAT, 'GET', 'sprints'), s10 = l0.sprints.find(s => s.name === 'Sprint 10'), pi0 = l0.pis.find(p => p.id === s10.pi_id), prev = l0.sprints.find(s => s.id === pi0.sprint_ids.at(-2));
+    const planId = D.w.localStorage.getItem('planner.last'), plan = async () => { const p = await api(PAT, 'GET', 'plans/' + planId); return {title: p.data.title, rev: p.rev, in10: p.data.items.filter(i => i.type === 'task' && i.sprint === 'Sprint 10').length} };
+    const p0 = await plan(), t10 = await api(PAT, 'GET', 'capacity?sprint=' + s10.id), has = async id => (await api(PAT, 'GET', 'sprints')).sprints.some(s => s.id === id);
+    const open = async s => { await D.refresh(); await D.pick(D.$('#cap-sprint'), String(s.id)); await until(() => D.$('#cap-ttl')?.textContent.startsWith(s.name + ' · '), s.name + ' picked'); await D.more('cap-edit'); D.$('#sp-del').click() };
+    await open(s10); await until(() => D.$('#sp-del-dlg'), 'the question for Sprint 10');
+    const say = `Its ${t10.totals.planned_sp} planned SP, suggested from its working days, go with it. It leaves ${pi0.name}, which then ends ${day(prev.end)} instead of ${day(s10.end)}. `
+      + `${p0.in10} tasks in ${p0.title} are planned into it; they keep the sprint's name. This can't be undone.`;
+    ok(t10.rows.every(r => r.planned_auto) && t10.totals.planned_sp > 0 && pi0.sprint_ids.at(-1) === s10.id && p0.in10 > 1 && D.$('#sp-del-dlg p').textContent === say && await has(s10.id),
+      'Delete asks for a sprint with only suggested SP that is in a PI with plan tasks in it, and deletes nothing yet: ' + D.$('#sp-del-dlg p').textContent);
+    [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
+    {const l = await api(PAT, 'GET', 'sprints'), pi = l.pis.find(p => p.id === pi0.id), p = await plan();
+      ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && l.sprints.find(s => s.id === s10.id)?.pi_id === pi0.id && pi.start === pi0.start && pi.end === pi0.end && p.rev === p0.rev && p.in10 === p0.in10,
+        'Cancel keeps the sprint, its PI\'s dates and the plan as they were')}
+    D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'Sprint 10 deleted');
+    {const pi = (await api(PAT, 'GET', 'pis')).pis.find(p => p.id === pi0.id), p = await plan();
+      ok(!D.$('#sp-del-dlg') && !(await has(s10.id)) && pi.end === prev.end && p.rev === p0.rev && p.in10 === p0.in10, 'Delete sprint in the question removes it; its PI now ends with the sprint before, and the plan\'s tasks keep its name');
+      // Sprint 10 back in its PI, for the steps after this one.
+      const back = await api(PAT, 'POST', 'sprints', {team_id: s10.team_id, name: s10.name, start: s10.start, end: s10.end});
+      await api(PAT, 'PATCH', 'pis/' + pi.id, {sprint_ids: [...pi.sprint_ids, back.id], rev: pi.rev})}
+    const far = await api(PAT, 'POST', 'sprints', {team_id: s10.team_id, name: 'Added by mistake', start: '2031-06-02', end: '2031-06-13'});
+    await open(far); await until(() => !D.$('#sp-dlg'), 'the 2031 sprint deleted');
+    ok(!D.$('#sp-del-dlg') && !(await has(far.id)), 'a sprint just added, in no PI, not started and with nothing in it, is still deleted on one click');
+    const old = await api(PAT, 'POST', 'sprints', {team_id: s10.team_id, name: 'Long over', start: '2020-03-02', end: '2020-03-13'});
+    await open(old); await until(() => D.$('#sp-del-dlg'), 'the question for the 2020 sprint');
+    ok(/This can't be undone\.$/.test(D.$('#sp-del-dlg p').textContent) && await has(old.id), 'a sprint that has started asks, even in no PI and with nothing typed: ' + D.$('#sp-del-dlg p').textContent);
+    [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle(); D.$('#sp-cancel').click(); await settle();
+    await api(PAT, 'DELETE', 'sprints/' + old.id, {})}
   D.close();
   $('#cal-tab-team').click(); await settle();
 
@@ -1197,7 +1276,7 @@ try {
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows
   // to Nia as voted, not its value; the reveal shows both; saving writes Story points to the plan task
   {const pl = await api(MO, 'POST', 'plans', {name: 'Poker plan', data: {title: 'Poker plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'},
-      {id: 't1', type: 'task', parent: 'f', name: 'Connector', key: 'UDM-1077'}, {id: 't2', type: 'task', parent: 'f', name: 'Validation'}]}});
+      {id: 't1', type: 'task', parent: 'f', name: 'Connector', key: 'UDM-1077'}, {id: 't2', type: 'task', parent: 'f', name: 'Validation', notes: 'Check **nightly** extracts\n- one per source\nAfter [[item:t1]]'}]}});
     const P = await page(MO, html), Q = await page(NIA, html), S = await page(SAM, html);
     S.w.location.hash = '#settings'; await settle();
     ok(P.$('#cal-btn').compareDocumentPosition(P.$('#pk-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Scrum poker button sits under the Calendar\'s');
@@ -1216,49 +1295,90 @@ try {
     ok(P.$('#toast').textContent === '2 stories added.', 'adding says how many went in');
     ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan · Feature Feat'), 'tasks added from a plan show their key, number, plan and feature');
     ok(P.$('#pk-stbar')?.textContent === 'Story 1 of 2 · Connector' && P.$('#pk-stbar').getAttribute('aria-expanded') === 'false', 'the story list folds to one row for a phone, naming the story being estimated');
+    ok(P.$('#pk-far')?.textContent === '0 of 2 done · 2 left' && P.$$('#pk-list .pk-pts').map(x => x.textContent).join() === '…,Next' && P.$('#pk-list .pk-pts.next').closest('li').querySelector('.pk-pick span').textContent === 'Validation',
+      'the story list says how many are left and marks the story that comes next (#804)');
     await Q.refresh();
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
     Q.$('[data-join]').click(); await live(() => Q.$('#pk-table') && Q.$$('.pk-seat').length === 2, 'Nia at the table');
-    P.$('[data-card="5"]').click(); await settle();
+    // #795: the deck first, then the people as a list. Mo votes the higher card, so the reveal has to reorder the rows.
+    ok(Q.$('#pk-deck').compareDocumentPosition(Q.$('#pk-table')) & 4 && Q.$$('#pk-table tbody tr.pk-seat').length === 2 && Q.$('#pk-table thead').textContent === 'NameStory points', 'the deck comes first, then the people as a list: one row a person, under Name and Story points');
+    P.$('[data-card="8"]').click(); await settle();
     const moSeat = () => Q.$$('.pk-seat').find(x => !x.classList.contains('me'));
     await live(() => moSeat()?.querySelector('.pk-say').textContent === 'Voted', 'Mo voted, on Nia\'s page');
     const sid = Q.w.location.hash.slice(7), seen = await api(NIA, 'GET', 'poker/' + sid);
     ok(moSeat().querySelector('.pk-face').textContent === '' && seen.people.find(x => !x.me).card === undefined, 'Nia sees that Mo voted, but not his card, in the page or the API');
-    Q.$('[data-card="8"]').click(); await settle();
-    Q.$('#pk-reveal').click(); await settle();
+    Q.$('[data-card="5"]').click(); await settle();
+    const rows = () => P.$$('#pk-table .pk-seat').map(x => x.dataset.seat), moName = P.$('.pk-seat.me').dataset.seat;
+    await live(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both votes on Mo\'s page');
+    ok(rows()[0] === moName && P.$('.pk-ppl #pk-reveal'), 'while voting the rows keep the order people joined in, and Reveal cards sits on top of the list');
+    // #781: Mo started the session, so only Mo (or an admin) reveals; Nia sees who will.
+    ok(!Q.$('#pk-reveal') && Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} reveals the cards` && P.$('#pk-reveal'), 'only the person who started the session gets Reveal cards; the others see who reveals');
+    // #837: the round lists poker's own keys, and only those; R is there only for someone who may reveal.
+    ok(P.$$('#pk-keys dd').map(x => x.textContent).join('|') === 'Vote the card at that place in the deck|Not sure|Count down 3, 2, 1, then the cards turn over|Reveal the votes|Save the estimate, after the reveal|Vote again' && P.$('#pk-keys kbd'),
+      'the round shows a legend of poker\'s keyboard shortcuts (#837)');
+    ok(Q.$$('#pk-keys dd').length === 5 && !Q.$$('#pk-keys dd').some(x => x.textContent === 'Reveal the votes'), 'someone who can\'t reveal isn\'t shown the R key');
+    Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'r', bubbles: true, cancelable: true})); await settle();
+    ok(!Q.$('#pk-stats') && !P.$('#pk-stats'), 'R reveals nothing for someone not in charge');
+    // #819: everyone has 3 · 2 · 1 and a new session shows no clock. Nia, who can't reveal by hand, starts the count:
+    // it is drawn large on her page, and three seconds on the cards turn over for everyone.
+    ok(Q.$('#pk-count') && P.$('#pk-count') && !P.$('#pk-elapsed') && !Q.$('#pk-elapsed'), 'everyone has 3 · 2 · 1 on the round\'s bar, and a new session shows no clock (#819)');
+    Q.$('#pk-count').click(); await live(() => Q.$('#pk-count-big'), 'the countdown on Nia\'s page');
+    ok(/^[123]$/.test(Q.$('#pk-count-big b').textContent) && Q.$('#pk-count').disabled && !Q.$('#pk-stats'), 'someone not in charge starts the countdown: a large 3, 2, 1 with the cards still down (#819)');
     await live(() => P.$('#pk-stats'), 'the reveal on Mo\'s page');
     ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
+    ok(P.$$('.pk-face.up').map(x => x.textContent).join() === '5,8' && rows()[1] === moName && P.$('.pk-ppl #pk-revote'), 'after the reveal the rows go by card, lowest first, and Vote again sits on top of the list (#795)');
     ok(P.$('#pk-stats .pk-tile2 b')?.textContent === 'No clear pick' && !P.$('#pk-stats .pk-cb.top'), 'one vote each: Most picked says there is no clear pick, and no bar stands out');
+    ok(P.$$('#pk-stats .pk-tile2').length === 2 && !/Average|Median/.test(P.$('#pk-stats').textContent), 'the results show most picked and the spread, no average or median (#787)');
     P.$('#pk-save').click(); await live(async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sp === 8, 'Story points on the task');
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
     ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
     await live(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
+    ok(P.$('#pk-far').textContent === '1 of 2 done · 1 left' && !P.$('#pk-list .pk-pts.next'), 'saving moves to the story that was marked Next, one fewer is left, and with nothing after it no story is marked (#804)');
     S.w.location.hash = '#poker=' + sid; await live(() => S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam at the table');
+    // #809: the story shows its task's Notes formatted, and Task details opens the task's panel beside the round. On
+    // Sam's page, which is closed soon after, so Mo's keeps no plan open for the rest of the session.
+    ok(S.$('#pk-desc strong')?.textContent === 'nightly' && S.$('#pk-desc li')?.textContent === 'one per source' && S.$('#pk-desc').textContent.includes('After UDM-1077 Connector'),
+      'a story from a plan shows its task\'s Notes formatted, with a link to another item as that item\'s key and name (#809)');
+    S.$('#pk-task').click(); await live(() => S.$('#dr.open #f-name')?.value === 'Validation', 'the task\'s panel');
+    ok(S.$('#pk-table') && S.w.location.hash === '#poker=' + sid && S.$('#pk-task').getAttribute('aria-expanded') === 'true', 'Task details opens the task\'s side panel on the poker page, and the session stays up (#809)');
+    S.$('#pk-task').click(); await settle();
+    ok(!S.$('#dr.open') && S.$('#pk-table') && S.$('#pk-task').getAttribute('aria-expanded') === 'false', 'Task details again closes the panel');
     ok(!S.$('#ap-gen'), 'an invite link followed in a page already open, from Settings, joins the session (#266)');
     { const s2 = (await api(PAT, 'POST', 'poker', {name: 'Other room'})).id;
       S.w.location.hash = '#poker=' + s2; await live(() => S.w.location.hash === '#poker=' + s2 && S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam in the other room');
       await live(async () => (await api(MO, 'GET', 'poker/' + sid)).people.length === 2, 'Sam gone from the first room');
       ok(!(await api(MO, 'GET', 'poker/' + sid)).people.some(x => x.name === 'Sam Member'), 'pasting another session\'s invite leaves the current session before joining it (#266)');
       await api(SAM, 'POST', `poker/${s2}/leave`, {}); await api(PAT, 'POST', `poker/${s2}/end`, {}); await settle(); S.close() }
-    // Poker keys (#261): a number votes the card at that place in the deck, C the coffee card, never from a field.
+    // Poker keys (#261): a number votes the card at that place in the deck, ? the not sure card, never from a field.
+    // The need-a-break card and its C key are gone (#822).
     const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
-    press(P, 'c'); await live(() => P.$('[data-card="coffee"][aria-pressed=true]'), 'the coffee card by C');
+    ok(!P.$('[data-card="coffee"]') && P.$$('#pk-deck .pk-card').at(-1).dataset.card === '?' && !/break|coffee/i.test(P.$('#poker').textContent), 'the deck ends with the not sure card: there is no need-a-break card, and nothing on the page names one (#822)');
+    press(P, 'c'); await settle();
+    ok(P.$('[data-card="13"][aria-pressed=true]'), 'C votes nothing now');
+    press(P, '?'); await live(() => P.$('[data-card="?"][aria-pressed=true]'), 'the not sure card by ?');
     P.$('#pk-session').click(); await settle(); P.$('#pk-m-type').click(); await live(() => P.$('#pk-title-in'), 'Type a story');
-    press(P, '8', P.$('#pk-title-in')); await settle();
-    ok(P.$('[data-card="coffee"][aria-pressed=true]'), 'number keys vote by the card\'s place in the deck, C picks coffee, and typing in a field votes nothing');
+    press(P, '8', P.$('#pk-title-in')); press(P, 't', P.$('#pk-title-in')); await settle();
+    ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing and starts no countdown');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo
     P.$('#pk-opts').click(); await live(() => P.$('#pk-opts-pop'), 'the options popover');
     P.$('[data-autopoint=same]').click(); await live(() => P.$('[data-autopoint=same][aria-pressed=true]'), 'auto-point on');
+    P.$('#pk-clock').click(); await live(() => Q.$('#pk-elapsed') && P.$('#pk-elapsed'), 'the clock on both pages');
+    ok(/^\d+:\d\d elapsed$/.test(Q.$('#pk-elapsed').textContent), 'Show how long the round has run puts the clock on everyone\'s bar (#819)');
     await P.pick(P.$('#pk-timer-sel'), '30'); await live(() => P.$('#pk-opts-timer')?.textContent === '30 s', 'the timer on the options button');
     await live(() => /^0:[23]\d$/.test(Q.$('#pk-timer')?.textContent ?? ''), 'the countdown on Nia\'s page');
     ok(true, 'anyone can set a vote timer, and everyone sees it count down');
-    Q.$('[data-card="13"]').click(); await settle(); Q.$('#pk-reveal').click();
-    await live(() => P.$('#pk-saved')?.textContent.includes('Saved 13 SP'), 'Saved 13 SP on Mo\'s page');
+    ok(Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} or the timer reveals the cards`, 'with a timer on, the others see that it reveals too');
+    // #843: T starts the countdown, for Nia too, with most of the 30-second timer still to run.
+    Q.$('[data-card="13"]').click(); await settle(); Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 't', bubbles: true, cancelable: true}));
+    await live(() => Q.$('#pk-count-big') || Q.$('#pk-saved'), 'the countdown by T');
+    ok(Q.$('#pk-count-big') && Q.$('#pk-count').getAttribute('aria-keyshortcuts') === 'T', 'T starts the 3, 2, 1 countdown for someone not in charge (#843)');
+    // Nia's page sees it too, so her next vote isn't on the round before.
+    await live(() => P.$('#pk-saved')?.textContent.includes('Saved 13 SP') && Q.$('#pk-saved'), 'Saved 13 SP on Mo\'s and Nia\'s pages');
     const t2 = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't2').sp;
     ok(await t2() === 13 && P.$('#pk-undo'), 'a unanimous reveal saves 13 SP to the task by itself, with Undo');
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
@@ -1426,6 +1546,16 @@ try {
       ok(P.$(`#hc-table tr[data-round="${rid}"] td[data-l=Answers]`)?.textContent === '2, too few for averages', 'the table says the answers were too few');
       P.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle();
       ok(P.$(`[data-reopen="${rid}"]`) && !P.$(`[data-delround="${rid}"]`), 'who started a round may reopen it, and only a manager may delete it');
+      // #815: the ⋯ sits at the round's name, in the pinned Round column, not in a last column past every question;
+      // it opens Reopen for who started the round, Reopen and Delete for the PM, and isn't there for another member.
+      ok(P.$(`#hc-table tr[data-round="${rid}"] th.cap-who [aria-label="Actions for ${l.open.name}"]`) && !P.$('#hc-table td [aria-label^="Actions for"]') && P.$$('#hc-table thead th').length === 2 + l.open.questions.length
+        && P.$(`[data-reopen="${rid}"]`).textContent === 'Reopen round', 'a closed round\'s ⋯ is beside its name in the pinned Round column, and the table has no Actions column to scroll to');
+      {const S = await page(SAM, html), W = await page(PAT, html);
+        for (const X of [S, W]) { X.$('#hc-btn').click(); await until(() => X.$('#hc-new'), 'the Health check'); X.$('[data-hc-as=table]').click(); await settle() }
+        W.$(`#hc-table tr[data-round="${rid}"] th.cap-who [aria-label^="Actions for"]`).click(); await settle();
+        ok(S.$(`#hc-table tr[data-round="${rid}"] th.cap-who`) && !S.$('#hc-table [aria-label^="Actions for"]') && W.$(`[data-reopen="${rid}"]`)?.textContent === 'Reopen round' && W.$(`[data-delround="${rid}"]`)?.textContent === 'Delete round…',
+          'from there the PM gets Reopen round and Delete round…, and a member who didn\'t start the round gets no ⋯');
+        S.close(); W.close()}
       P.$(`[data-reopen="${rid}"]`).click(); await until(() => P.$('#hc-open'), 'the round open again');
       ok((await api(MO, 'GET', 'pulse')).open?.answers === 2, 'Reopen round opens it again with its answers');
       await api(MO, 'POST', `pulse/${rid}/close`, {});

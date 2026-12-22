@@ -58,6 +58,18 @@ describe("DemoUsersTest", () => {
       }
     },
 
+    // The sample admin is the only one (#771): the role stays until another sample person is an admin, who counts
+    // without having made a request yet, since demo sign-in lets anyone act as them.
+    async test_the_only_admin_keeps_the_role() {
+      const people = await as(ADMIN, "GET", "/api/people"), id = (login: string) => people.find((p: Json) => p.login === login).id;
+      const [code, r] = await request(port, "PATCH", `/api/people/${id(ADMIN)}`, { role: "member" }, { "X-Demo-User": ADMIN });
+      expect([code, r.error]).toEqual([400, "This is the only admin who can sign in. Make another admin first: without one, nobody can manage people, modules or access"]);
+      expect((await as(ADMIN, "PATCH", `/api/people/${id("sam@demo.example")}`, { role: "admin" })).role).toBe("admin");
+      expect((await as(ADMIN, "PATCH", `/api/people/${id(ADMIN)}`, { role: "member" })).role).toBe("member");
+      await as("sam@demo.example", "PATCH", `/api/people/${id(ADMIN)}`, { role: "admin" });
+      expect((await as(ADMIN, "PATCH", `/api/people/${id("sam@demo.example")}`, { role: "member" })).role).toBe("member");
+    },
+
     async test_restart_does_not_seed_again() {
       const before = (await as(ADMIN, "GET", "/api/health")).demo.seeded;
       await stopServer(srv);

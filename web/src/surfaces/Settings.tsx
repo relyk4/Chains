@@ -7,6 +7,7 @@ import { kl } from '../state/platform';
 import { KEY, setSingleKeys, singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { appSample } from '../model/appSample';
+import { starter } from '../model/starter';
 import { today } from '../../../shared/dates';
 import { db, download } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -81,6 +82,8 @@ function PlansPrefs() {
     <SetRow label="Storage" help={<span>{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}, in planner.db. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
     <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
       <button className="btn sm" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button></SetRow>
+    <SetRow label="Starter plan" help="A small plan whose tasks are short lessons, to learn the basics.">
+      <button className="btn sm" id="ap-starter" onClick={async () => { if (leaveSettings()) await newPlan(starter(null), 'Starter plan') }}><Ico n="plus" />New starter plan</button></SetRow>
     <SetRow label="Sample plan" help="A plan that shows every feature, to try things out.">
       <button className="btn sm" id="ap-sample" onClick={async () => { if (leaveSettings()) await newPlan(appSample(), 'Sample plan') }}><Ico n="plus" />New sample plan</button></SetRow>
   </>;

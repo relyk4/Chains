@@ -17,8 +17,8 @@ export interface Custom { name: string; cards: string[]; sp: (number | null)[] }
 interface Row { id: string; team_id: number | null; name: string; cards: string; sp: string }
 
 const MAX_DECKS = 50, MIN_CARDS = 2, MAX_CARDS = 20, LABEL = 8, NAME = 60;
-/** Cards every deck has already. */
-const RESERVED = ["?", "coffee"];
+/** The card every deck has already. */
+const RESERVED = "?";
 
 const sees = (me: Person, team: number | null) => team === null || canSee(me, { team_id: team });
 const fromRow = (r: Row): Custom => ({ name: r.name, cards: loads(r.cards) as string[], sp: loads(r.sp) as (number | null)[] });
@@ -39,7 +39,7 @@ function cardsArg(b: Dict): Pick<Custom, "cards" | "sp"> | Reply {
   if (!Array.isArray(raw) || raw.length < MIN_CARDS || raw.length > MAX_CARDS) return err(400, `cards must list ${MIN_CARDS} to ${MAX_CARDS} values`);
   const cards = raw.map(c => (typeof c === "string" ? strip(c) : ""));
   if (cards.some(c => !c || c.length > LABEL)) return err(400, `Each card is 1 to ${LABEL} characters`);
-  if (cards.some(c => RESERVED.includes(c))) return err(400, "? and coffee are on every deck already");
+  if (cards.includes(RESERVED)) return err(400, "? is on every deck already");
   if (new Set(cards).size !== cards.length) return err(400, "Each card appears once");
   if (b.sp !== undefined && (!Array.isArray(b.sp) || b.sp.length !== cards.length)) return err(400, "sp must list one value (or null) per card");
   const sp: (number | null)[] = [];

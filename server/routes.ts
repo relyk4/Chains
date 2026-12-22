@@ -33,7 +33,7 @@ import { liveOnly, routeScenarios } from "./scenarios";
 import { planEdits } from "./planedits";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
-import { personById, planTeamArg, routePeople } from "./people";
+import { hadStarter, personById, planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, canChangeAccess, copiedAccess, needFields, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
 import { LOCK_KEYS, normLocks } from "../shared/locks";
@@ -105,10 +105,17 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       delete data.sample;
       if (!name) name = "Copy of " + src.name;
     }
+    // A starter plan (#836): behind a sign-in each person gets one, theirs alone until they share it.
+    const starter = me && signinOn() && !src && truthy(get(b, "starter")) ? me.id : null;
+    if (starter !== null && hadStarter(con, starter)) return err(409, "You have already had your starter plan");
     const pid = createPlan(con, name, data, user, me?.id ?? null);
     // A restricted plan's copy keeps its grants and field locks (#624).
     const access = src ? copiedAccess(src, me?.id ?? null) : null;
     if (src && access !== null) con.query("UPDATE plans SET access=?, locks=? WHERE id=?").run(access, src.locks, pid);
+    if (starter !== null) {
+      con.query("UPDATE plans SET access='[]' WHERE id=?").run(pid);
+      con.query("INSERT INTO person_prefs(person_id, key, value, updated) VALUES(?,'starter',?,?)").run(starter, pid, now());
+    }
     return [planRow(planById(con, pid)!, true, me), 201];
   }
   if (is("export")) {

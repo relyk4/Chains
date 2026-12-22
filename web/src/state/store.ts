@@ -5,8 +5,8 @@
 // - setView(patch): view-only state (selection, filters, zoom…). Never saved with the plan, never in Undo.
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
-import { blank, norm, sample } from '../model/core';
-import { appSample } from '../model/appSample';
+import { blank, norm } from '../model/core';
+import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
@@ -96,6 +96,9 @@ export interface AppState {
   bootErr: string | null;
   /** Start-up hasn't opened a plan yet (#639): the page shows that it is loading, with nothing to edit. */
   loading: boolean;
+  /** Behind a sign-in, this person has no plan to open (#770): the page says so in place of a plan and makes none,
+   * since a plan made for them would be in everyone's list. Until a plan opens. */
+  noPlans: boolean;
   /** The sign-in proxy's name for this browser (store.js db.signin/who), or null without one. */
   signin: string | null;
   /** Built-in sign-in (--local-accounts, #395): how this browser is signed in, or null without it. */
@@ -151,7 +154,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, clashDelta: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, noPlans: false, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, clashDelta: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -388,8 +391,12 @@ export async function conflictKeep() {
   await flush(true);
 }
 addEventListener('beforeunload', e => { if (state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
-/** Import restoring a backup: the plan list again from the server. */
-export async function reloadPlans() { set({ plans: await db.list(false) }) }
+/** Import restoring a backup: the plan list again from the server. Someone who had no plans (#770) gets the first opened. */
+export async function reloadPlans() {
+  const plans = await db.list(false);
+  set({ plans });
+  if (state.noPlans && plans.length) await openPlan(plans[0]!.id);
+}
 /** Behind a sign-in: put the open plan in a team, or none (#102). Saved at once; not a plan edit, so not in Undo. */
 export async function setPlanTeam(team: number | null) {
   const id = state.cur?.id; if (!id) return;
@@ -425,12 +432,27 @@ async function planLost(id: string, say: boolean) {
     toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
     return;
   }
-  // A team page on screen (Calendar, poker, a retro, a tool, objectives, Portfolio) stays: only the plan behind it changes.
-  const { calendar, poker, retro, tool, pio, portfolio } = state.v;
   const rest = state.plans.filter(p => p.id !== id); set({ plans: rest, cur: null });
-  if (rest.length) await openPlan(rest[0]!.id); else await newPlan(blank(), 'Untitled plan');
-  if (calendar || poker || retro || tool || pio || portfolio) setView({ calendar, poker, retro, tool, pio, portfolio });
+  await openBehind(rest[0]?.id);
   if (say) toast(`${name} was deleted, or you no longer have access to it.`);
+}
+/** Opens a plan (or, with none left, what lastGone() leaves) behind the team page on screen (Calendar, poker, a retro,
+ * a tool, objectives, Portfolio): that page stays, only the plan behind it changes. */
+async function openBehind(id: string | undefined) {
+  const { calendar, poker, retro, tool, pio, portfolio } = state.v;
+  if (id) await openPlan(id); else await lastGone();
+  if (calendar || poker || retro || tool || pio || portfolio) setView({ calendar, poker, retro, tool, pio, portfolio });
+}
+/** The last plan in this person's list is gone (lost, deleted or archived). Without a sign-in a new empty one is made,
+ * as ever. Behind one nothing is (#770): it would be saved in their name and open to everyone, so nothing is open and
+ * the page says they have no plans, with New plan and Import. */
+async function lastGone() {
+  if (state.signin === null) { await newPlan(blank(), 'Untitled plan'); return }
+  conflicted = false; hist = []; fut = []; behind = false; lastSaved = '';
+  set({ cur: null, noPlans: true, conflict: null, save: { text: '', cls: '', tip: '' } });
+  // What showed the plan that is gone closes with it; a team page stays.
+  commit(blank(), { ...state.v, sel: null, selRel: null, relPage: null, calOpen: false, histOpen: false, focus: null, msel: [], qe: null, flt: { hide: [], compact: true }, gCol: [], bdSprint: null,
+    decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null });
 }
 /** The open plan's access changed (#375). Edits waiting to save when it turns view only can't be saved: say so, and
  * drop them from the save line so it doesn't stay at Unsaved. */
@@ -462,7 +484,7 @@ export async function openPlan(id: string) {
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1',
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1', noPlans: false,
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
@@ -509,8 +531,10 @@ async function pollRun() {
   if (!polling()) return;
   const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);
   reach(true);
-  const cur = state.cur, S = state.plan.S;
+  const cur = state.cur, S = state.plan.S, had = state.plans.length;
   set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
+  // Someone with no plans (#770) was given one: it opens, as losing the last one closed it.
+  if (state.noPlans && !had && list.length) await openBehind(list[0]!.id);
   if (!cur) return;
   // An open plan missing from the list was archived, here or by someone else; it can still be edited. A scenario is in
   // neither list: its live plan is.
@@ -573,7 +597,7 @@ export async function archivePlan() {
   await flush();
   try {
     await db.patch(state.cur!.id, { archived: true }); const rest = state.plans.filter(p => p.id !== state.cur!.id); set({ plans: rest, cur: null });
-    if (rest.length) await openPlan(rest[0]!.id); else await newPlan(blank(), 'Untitled plan');
+    if (rest.length) await openPlan(rest[0]!.id); else await lastGone();
     toast('Plan archived. Find it with the archive button next to Plans in the sidebar.');
   } catch (e) { toast((e as Error).message) }
 }
@@ -586,10 +610,23 @@ export async function toggleArchived() {
   set({ showArch, archList });
 }
 
+/** The starter plan for an empty plan list (#836), in place of the sample start-up made before: a small plan whose
+ * tasks are lessons. Without a sign-in whenever the list is empty, as the sample was. Behind one, once per person and
+ * theirs alone (the server sees to both), so nobody else's list grows (#770). false when they have had theirs. */
+async function firstPlan(): Promise<boolean> {
+  const who = state.signin;
+  if (who !== null && (await api<{ had_starter?: boolean }>('GET', '/api/me')).had_starter) return false;
+  const S = norm(starter(who)) ?? blank();
+  // Another tab of theirs made it in the meantime: the list has it.
+  try { await api('POST', '/api/plans', { name: S.title, data: S, starter: true }) } catch (e) { if (!(e instanceof ApiError && e.status === 409)) throw e }
+  return true;
+}
+
 /** How often start-up tries again while the plans can't be loaded (#686). */
 export const BOOT_RETRY_MS = 5000;
 let bootT: Timer, bootP: Promise<void> | null = null;
-/** Start-up: the server's health, the plan list (seeding a sample into an empty one), then the last plan opened. When
+/** Start-up: the server's health, the plan list (an empty one gets the starter plan, #836; behind a sign-in only once
+ * per person, after which an empty list stays empty and the page says so, #770), then the last plan opened. When
  * the plans can't be loaded the page says so in place of a plan (bootErr) and tries again every BOOT_RETRY_MS; Try
  * again runs it at once. A start-up already running is shared, not doubled. */
 export function boot(): Promise<void> {
@@ -621,9 +658,9 @@ async function bootRun() {
   try { plans = await db.list(false) } catch (e) { bootFailed(e); return }
   if (state.signin === null && !LS.get(K.user) && !LS.get(K.namehint)) setTimeout(() => { LS.set(K.namehint, '1'); toast('Add your name at the foot of the sidebar so history shows who changed what.') }, 600);
   if (!plans.length) {
-    try { await db.create('Sample plan', norm(appSample()) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
+    try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
-  set({ plans });
+  set({ plans, noPlans: !plans.length && state.signin !== null });
   const last = LS.get(K.last);
   if (plans.length) await openPlan((plans.find(p => p.id === last) || plans[0]!).id);
   // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.

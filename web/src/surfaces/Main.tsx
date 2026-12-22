@@ -324,7 +324,8 @@ export function Main() {
     <AppBar />
     <div className="content">
       <Summary S={S} C={C} />
-      <div className="note" id="note" hidden={!S.sample || noteX}><Ico n="info" c="nti" /><p>This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
+      <div className="note" id="note" hidden={!(S.sample || S.starter) || noteX}><Ico n="info" c="nti" /><p>{S.starter ? 'This is your starter plan: each task is a short lesson. Click a task, then the panel button at the top of the box that opens: its Notes say what to try.'
+        : 'This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.'}</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
       <ScenarioBar />

@@ -20,9 +20,10 @@ import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
-import { FIB } from "../shared/poker";
+import { GONE, LINK_RE } from "../shared/links";
+import { COUNTDOWN_S, FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
 
-/** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
+/** The decks: their value cards in order, smallest first; every deck adds not sure. */
 export const DECKS = {
   fib: FIB,
   modfib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100"],
@@ -35,12 +36,12 @@ type Builtin = keyof typeof DECKS;
 export const DECK_NAMES: Record<Builtin, string> = { fib: "Fibonacci", modfib: "Modified Fibonacci", pow2: "Powers of 2", tshirt: "T-shirt sizes" };
 /** The story points a T-shirt size stands for (#402), while the session's size_points option is on. */
 export const SIZE_SP: Record<string, number> = { XS: 1, S: 2, M: 3, L: 5, XL: 8, XXL: 13 };
-const EXTRA = ["?", "coffee"];
+const EXTRA = ["?"];
 /** The value cards of the session's deck: its team deck's copy, else the built-in one. */
 const values = (o: Pick<Options, "deck">, custom: Custom | null): readonly string[] => custom?.cards ?? DECKS[o.deck as Builtin];
 const deckCards = (o: Pick<Options, "deck">, custom: Custom | null): string[] => [...values(o, custom), ...EXTRA];
 /** Each card's story points, in deck order: a number card its number; a size its mapped points, or null with
- * size_points off; ? and coffee null. */
+ * size_points off; ? null. */
 export const deckSp = (o: Pick<Options, "deck" | "size_points">, custom: Custom | null = null): (number | null)[] =>
   custom ? [...custom.sp, ...EXTRA.map(() => null)] : deckCards(o, null).map(c => /^\d/.test(c) ? Number(c) : o.size_points && Object.hasOwn(SIZE_SP, c) ? SIZE_SP[c]! : null);
 /** off; same: every number card alike; near: every number card on one card or two side by side in the deck. */
@@ -63,8 +64,8 @@ interface Story { id: string; title: string; key: string; desc: string; sp: numb
 interface Seat { id: number; name: string; seen: number; watching: boolean }
 /** size_points (#402): T-shirt sizes count as story points (SIZE_SP). reveal_at (#404): the round stays open for votes
  * until then (Unix seconds), whoever is here, and reveals at that time unless someone reveals it first; null for a live
- * round. */
-interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint; size_points: boolean; reveal_at: number | null }
+ * round. clock (#819): the round's bar shows how long the round has run; off until someone turns it on. */
+interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint; size_points: boolean; reveal_at: number | null; clock: boolean }
 /** The estimate auto-point saved this round, and what the story (and its plan task) had before, for Undo. */
 interface Auto { story: string; sp: number; prev: number | null; taskPrev: number | null | undefined }
 interface Session {
@@ -76,6 +77,8 @@ interface Session {
   custom: Custom | null;
   /** Who left the round open (#404): a reveal at its time with nobody's request behind it saves under their name. */
   openBy?: string;
+  /** Who started the session (#781): in charge of revealing by hand. Missing on a round left open before #781. */
+  by?: number;
 }
 /** A session that ended: what it estimated, read-only. ended and created are Unix seconds. */
 interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
@@ -105,7 +108,9 @@ export function loadPokerArchive(con: Database) {
     // A row that isn't a session as keep() writes it is skipped, not fatal at start.
     const s = loads(r.data) as (Omit<Session, "votes" | "people"> & { votes: [number, string][]; people: Seat[] }) | null;
     if (!isDict(s) || typeof s.id !== "string" || !isDict(s.opts) || !Array.isArray(s.votes) || !Array.isArray(s.people) || !Array.isArray(s.stories)) continue;
-    sessions.set(s.id, { ...s, votes: new Map(s.votes), people: new Map(s.people.map(p => [p.id, p])) });
+    // A session kept before the clock option (#819) has none: off.
+    // The need-a-break card is gone (#822): someone who had played it in a round kept from before hasn't voted.
+    sessions.set(s.id, { ...s, opts: { ...s.opts, clock: s.opts.clock === true }, votes: new Map(s.votes.filter(v => v[1] !== "coffee")), people: new Map(s.people.map(p => [p.id, p])) });
   }
   const rows = con.query("SELECT id, name, created, ended, stories FROM poker_archive ORDER BY ended DESC LIMIT ?").all(ARCHIVE_MAX) as
     { id: string; name: string; created: number; ended: number; stories: string }[];
@@ -152,6 +157,15 @@ function sweep(con: Database, t: number) {
 
 const present = (s: Session, t: number) => [...s.people.values()].filter(p => t - p.seen <= HERE_S);
 
+/** The person in charge (#781), while they're in the session: whoever started it. */
+function lead(s: Session, t: number): Seat | null {
+  const seat = s.by === undefined ? undefined : s.people.get(s.by);
+  return seat && t - seat.seen <= HERE_S ? seat : null;
+}
+/** Only the person in charge or an admin reveals by hand; with the person in charge gone, anyone does, so a round is
+ * never stuck. The timer, auto-reveal and an open round's time reveal by themselves. */
+const canReveal = (s: Session, me: Person, t: number) => { const l = lead(s, t); return !l || l.id === me.id || me.role === "admin" };
+
 /** Someone came or went (by the 20-second rule): that is a change too, so pollers see the table update. */
 function checkHere(s: Session, t: number) {
   const k = present(s, t).map(p => p.id).sort((a, b) => a - b).join(",");
@@ -184,6 +198,7 @@ function view(con: Database, s: Session, me: Person, t: number): Dict {
   const seats = [...s.people.values()].filter(p => t - p.seen <= HERE_S || s.votes.has(p.id)).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return {
     id: s.id, name: s.name, rev: s.rev, here: present(s, t).length, revealed: s.revealed, current: s.current,
+    lead: lead(s, t)?.name ?? null, can_reveal: canReveal(s, me, t),
     started_ago: Math.max(0, Math.round(t - s.started)),
     // Seconds left on the vote timer by the server's clock, so every page counts down to the same reveal.
     ends_in: s.ends === null ? null : Math.max(0, Math.round((s.ends - t) * 10) / 10),
@@ -200,12 +215,7 @@ function view(con: Database, s: Session, me: Person, t: number): Dict {
   };
 }
 
-/** The next story to estimate after the current one: not estimated, not skipped; then from the top; else none. */
-function nextStory(s: Session): string | null {
-  const open = (x: Story) => x.sp === null && !x.skipped && x.id !== s.current;
-  const i = s.stories.findIndex(x => x.id === s.current);
-  return (s.stories.slice(i + 1).find(open) ?? s.stories.find(open))?.id ?? null;
-}
+const nextStory = (s: Session) => nextOf(s.stories, s.current);
 
 /** A new round on the current story: no votes, cards hidden, the timer (if on) starting now. */
 function newRound(s: Session, t: number) {
@@ -282,6 +292,75 @@ const listJson = (t: number) => {
   };
 };
 
+/** A task's Notes as its story's description (#809): each `[[…]]` link as the words the page shows for it (an item's
+ * key and name, a decision's or RAID entry's type and title), since a round has no plan to look a link up in. */
+function notesText(notes: unknown, data: unknown, byId: Map<unknown, Dict>): string {
+  if (typeof notes !== "string") return "";
+  const entry = (list: unknown, id: string) => (Array.isArray(list) ? list : []).filter(isDict).find(x => x.id === id);
+  return notes.replace(LINK_RE, (_, kind: "item" | "dec" | "raid", id: string) => {
+    if (kind === "item") {
+      const it = byId.get(id);
+      if (!it) return `(${GONE.item})`;
+      const key = txt(it.type === "ext" ? it.ref : it.key, 40).trim(), name = txt(it.name, 200) || "Untitled";
+      return key ? `${key} ${name}` : name;
+    }
+    const e = entry(get(data, kind === "dec" ? "decisions" : "raid", []), id);
+    if (!e) return `(${GONE[kind]})`;
+    const type = kind === "dec" ? "Decision" : txt(e.type, 20).replace(/^./, c => c.toUpperCase());
+    return `${type}: ${txt(e.title, 200) || (kind === "dec" ? "Untitled decision" : "Untitled")}`;
+  });
+}
+
+/** A stored plan read once, for the stories copied from it. */
+interface PlanItems { name: string; data: unknown; byId: Map<unknown, Dict> }
+function planItems(r: { name: string; data: string }): PlanItems {
+  const data = loads(r.data), items = (get(data, "items", []) as Dict[]).filter(isDict);
+  return { name: r.name, data, byId: new Map<unknown, Dict>(items.map(x => [x.id, x])) };
+}
+
+/** What a story keeps of its task: its words, and the plan's name, the feature, owner and links the round shows.
+ * null when the plan holds no such task. */
+function taskCopy(p: PlanItems, item: unknown) {
+  const it = p.byId.get(item);
+  if (it?.type !== "task") return null;
+  const parent = p.byId.get(it.parent);
+  const deps = (Array.isArray(it.deps) ? it.deps : []).filter(isDict).map(d => p.byId.get(d.id))
+    .filter((x): x is Dict => !!x).map(x => txt(x.key, 40) || txt(x.name, 80));
+  return {
+    item: String(it.id), title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(notesText(it.notes, p.data, p.byId), STORY_DESC_MAX),
+    name: p.name, feature: parent?.type === "feat" ? txt(parent.name, 200) : "", owner: txt(it.owner, 80), deps: deps.slice(0, 20),
+  };
+}
+
+/** The plan rev each plan story was last copied at; kept off the story the API returns, like addedBy. */
+const copiedAt = new WeakMap<PlanRef, number>();
+
+/** Stories follow their tasks (#812): once a plan has been saved since a story was copied from it, the story's words
+ * are copied again, so the round shows the task as it is now. A poll costs one look at each plan's rev; a plan or a task
+ * that has gone keeps the last copy; the plan's numbering and step stay as the page sent them. */
+function refresh(con: Database, s: Session) {
+  const revs = new Map<string, number | null>(), plans = new Map<string, PlanItems | null>();
+  let changed = false;
+  for (const st of s.stories) {
+    const ref = st.plan;
+    if (!ref) continue;
+    if (!revs.has(ref.id)) revs.set(ref.id, (con.query("SELECT rev FROM plans WHERE id=?").get(ref.id) as { rev: number } | null)?.rev ?? null);
+    const rev = revs.get(ref.id) ?? null;
+    if (rev === null || copiedAt.get(ref) === rev) continue;
+    copiedAt.set(ref, rev);
+    if (!plans.has(ref.id)) { const r = planById(con, ref.id); plans.set(ref.id, r ? planItems(r) : null) }
+    const p = plans.get(ref.id), c = p ? taskCopy(p, ref.item) : null;
+    if (!c) continue;
+    const words = (a: { title: string; key: string; desc: string }, b: { name: string; feature: string; owner: string; deps: string[] }) => JSON.stringify([a.title, a.key, a.desc, b.name, b.feature, b.owner, b.deps]);
+    if (words(c, c) === words(st, ref)) continue;
+    st.title = c.title; st.key = c.key; st.desc = c.desc;
+    // In place: addedBy and copiedAt know the story by this object.
+    ref.name = c.name; ref.feature = c.feature; ref.owner = c.owner; ref.deps = c.deps;
+    changed = true;
+  }
+  if (changed) s.rev++;
+}
+
 /** A story from the body: typed (title, description), a Jira key, or a task from a plan the server looks up. */
 function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
   if (!isDict(b)) return err(400, "Each story must be an object");
@@ -292,25 +371,20 @@ function storyArg(con: Database, b: unknown, me: Person): Story | Reply {
     // Its points are saved back to the plan, so adding one needs edit access (#375).
     const no = needLevel(me, r, "edit");
     if (no) return no;
-    const items = (get(loads(r.data), "items", []) as Dict[]).filter(isDict);
-    const it = items.find(x => x.id === b.item && x.type === "task");
-    if (!it) return err(404, "Task not found in that plan");
-    const byId = new Map(items.map(x => [x.id, x]));
-    const parent = byId.get(it.parent);
-    const deps = (Array.isArray(it.deps) ? it.deps : []).filter(isDict).map(d => byId.get(d.id))
-      .filter((x): x is Dict => !!x).map(x => txt(x.key, 40) || txt(x.name, 80));
+    const c = taskCopy(planItems(r), b.item);
+    if (!c) return err(404, "Task not found in that plan");
     const out = {
-      ...base, title: txt(it.name, 200) || "Untitled task", key: txt(it.key, 40), desc: txt(it.notes, 2000),
+      ...base, title: c.title, key: c.key, desc: c.desc,
       // The plan's numbering and steps are computed by the page, which sends them along to show.
-      plan: { id: r.id, name: r.name, item: String(it.id), code: txt(b.code, 20), feature: parent?.type === "feat" ? txt(parent.name, 200) : "",
-        owner: txt(it.owner, 80), step: txt(b.step, 20), deps: deps.slice(0, 20) },
+      plan: { id: r.id, name: c.name, item: c.item, code: txt(b.code, 20), feature: c.feature, owner: c.owner, step: txt(b.step, 20), deps: c.deps },
     };
     if (me) addedBy.set(out.plan, me.id);
+    copiedAt.set(out.plan, r.rev);
     return out;
   }
   const key = txt(b.key, 40), title = txt(b.title, 200) || key;
   if (!title) return err(400, "A story needs a title or a Jira key");
-  return { ...base, title, key, desc: txt(b.desc, 2000), plan: null };
+  return { ...base, title, key, desc: txt(b.desc, STORY_DESC_MAX), plan: null };
 }
 
 /** The plan task's Story points now (null when unset); undefined when the plan or the task is gone. */
@@ -373,6 +447,10 @@ function optionsArg(con: Database, me: Person, b: Dict, o: Options, custom: Cust
     if (typeof b.size_points !== "boolean") return err(400, "size_points must be true or false");
     n.size_points = b.size_points;
   }
+  if (b.clock !== undefined) {
+    if (typeof b.clock !== "boolean") return err(400, "clock must be true or false");
+    n.clock = b.clock;
+  }
   if (b.reveal_at !== undefined) {
     const v = b.reveal_at;
     if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v <= t || v > t + OPEN_MAX_S)) return err(400, "reveal_at must be null or a time within the next 14 days");
@@ -394,7 +472,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
     const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
-      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null }, ends: null, auto: null, custom: null };
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null, clock: false }, ends: null, auto: null, custom: null, by: me.id };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(con, s, me, t), 201];
@@ -417,6 +495,7 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   if (act === "" && method === "GET") {
     touch(s, me, t);
     tick(con, user, s, t);
+    refresh(con, s);
     if (q.get("rev") === String(s.rev)) return [{ rev: s.rev, unchanged: true }, 200];
     return [view(con, s, me, t), 200];
   }
@@ -509,7 +588,7 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   const cur = story(s.current)!;
   // Votes and moves name the story they're for, so two Skips at once skip one story, and a vote never lands on a story
   // its voter didn't see.
-  if (["vote", "reveal", "revote", "skip", "save", "next", "undo"].includes(act) && b.story !== s.current) {
+  if (["vote", "reveal", "countdown", "revote", "skip", "save", "next", "undo"].includes(act) && b.story !== s.current) {
     return err(409, "Someone moved on; here's the current story", { session: view(con, s, me, t) });
   }
   if (act === "vote") {
@@ -522,7 +601,19 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
     } else return err(400, `card must be one of ${deck.join(", ")}, or null`);
     return changed();
   }
-  if (act === "reveal") { if (!s.revealed) doReveal(con, user, s); return changed() }
+  if (act === "reveal") {
+    if (s.revealed) return changed();
+    if (!canReveal(s, me, t)) return err(403, `Only ${lead(s, t)!.name} or an admin can reveal the cards`, { session: view(con, s, me, t) });
+    doReveal(con, user, s);
+    return changed();
+  }
+  if (act === "countdown") {
+    // 3, 2, 1 on every page, then the cards turn over as at a vote timer's end (#819). Anyone starts it: the owner's
+    // call, knowing it lets anyone reveal three seconds on. Started again, or with a timer nearly out, the end never
+    // moves back.
+    if (!s.revealed) s.ends = Math.min(s.ends ?? Infinity, t + COUNTDOWN_S);
+    return changed();
+  }
   if (act === "revote") {
     if (s.auto?.story === cur.id) return err(409, "Undo the saved estimate first");
     newRound(s, t);

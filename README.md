@@ -33,9 +33,10 @@ internet, so it works on closed and classified networks.
 4. **Open** http://localhost:8080 in your browser. Leave the program running
    while you work.
 
-The first time, open *Settings* (the gear at the foot of the left sidebar),
-then *Plans and storage* > *New sample plan*. It shows every feature and is
-the quickest way to learn.
+The first time, the page opens a small *starter plan*: each of its tasks is a
+short lesson, with what to try in its notes. For a bigger example that shows
+every feature, open *Settings* (the gear at the foot of the left sidebar),
+then *Plans and storage* > *New sample plan*.
 
 IT can also run it in Docker: see [Run it in Docker](docs/HOSTING.md#run-it-in-docker).
 

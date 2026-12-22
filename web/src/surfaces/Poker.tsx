@@ -3,7 +3,8 @@
 // here, the deck, Copy invite link, the options popover and the Session menu), the story list on the left, and the
 // current story, the table and your deck (PokerRound.tsx).
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { DECKS, revealText, spText, timerText } from '../model/poker';
+import { nextStory } from '../../../shared/poker';
+import { DECKS, progressText, revealText, spText, timerText } from '../model/poker';
 import { copyInvite, endSession, leaveSession, loadDecks, moveStories, pickStory, pokerDecks, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
 import { toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
@@ -156,6 +157,7 @@ function OptionsPop({ o, deckName, onDecks }: { o: Options; deckName: string; on
       }} />
     </label>
     <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => opt({ auto_reveal: v }, v ? 'Cards reveal when everyone has voted.' : 'Auto-reveal off.')} />Reveal when everyone has voted</label>
+    <label className="pk-ck"><Checkbox id="pk-clock" checked={o.clock} onChange={v => opt({ clock: v }, v ? 'The round shows how long it has run.' : 'Clock hidden.')} />Show how long the round has run</label>
     <label className="field">Deck
       <Select id="pk-deck" value={o.deck} options={deckOpts} onChange={v => opt({ deck: v }, `Deck changed to ${deckOpts.find(d => d.v === v)?.l ?? v}. The round starts over.`)} />
     </label>
@@ -167,11 +169,13 @@ function OptionsPop({ o, deckName, onDecks }: { o: Options; deckName: string; on
   </Pop>;
 }
 
-/** The chip on a story row: its points, … while voting on it, ? once revealed, – before. */
-const chip = (x: Story, s: Session) => x.sp !== null ? spText(x.sp) : x.id === s.current ? (s.revealed ? '?' : '…') : x.skipped ? 'Skipped' : '–';
+/** The chip on a story row: its points, … while voting on it, ? once revealed, Next on the one the session moves to, – before. */
+const chip = (x: Story, s: Session, next: string | null) => x.sp !== null ? spText(x.sp) : x.id === s.current ? (s.revealed ? '?' : '…') : x.skipped ? 'Skipped' : x.id === next ? 'Next' : '–';
 
 function Stories({ s, onAdd, picking, setPicking, onRemove }: { s: Session; onAdd: (t: AddTab) => void; picking: boolean; setPicking: (on: boolean) => void; onRemove: (ids: string[], then?: () => void) => void }) {
-  const [open, setOpen] = useState(false), [drag, setDrag] = useState<string | null>(null), [sel, setSel] = useState<ReadonlySet<string>>(new Set()), done = s.stories.filter(x => x.sp !== null).length;
+  const [open, setOpen] = useState(false), [drag, setDrag] = useState<string | null>(null), [sel, setSel] = useState<ReadonlySet<string>>(new Set());
+  // The story the session moves to next, by the server's own rule, and how far along it is (#804).
+  const next = nextStory(s.stories, s.current), far = progressText(s.stories);
   const ids = s.stories.map(x => x.id), chosen = ids.filter(id => sel.has(id));
   const move = (id: string, to: number) => {
     const order = ids.filter(x => x !== id);
@@ -191,15 +195,16 @@ function Stories({ s, onAdd, picking, setPicking, onRemove }: { s: Session; onAd
   return <aside className={'pk-stories' + (open ? ' open' : '')} aria-labelledby="pk-st-h">
     {/* On a phone the list folds to this one row, so the round comes first. */}
     <button className="pk-stbar" id="pk-stbar" aria-expanded={open} aria-controls="pk-list" onClick={() => setOpen(o => !o)}>
-      <span className="pk-stbar-t">{cur ? `Story ${at + 1} of ${s.stories.length} · ${cur.title}` : s.stories.length ? `${done} of ${plural(s.stories.length)} done` : 'No stories yet'}</span>
+      <span className="pk-stbar-t">{cur ? `Story ${at + 1} of ${s.stories.length} · ${cur.title}` : s.stories.length ? far : 'No stories yet'}</span>
       <Ico n={open ? 'chev-up' : 'chev-down'} />
     </button>
     <div className="pk-sth">
-      <h3 id="pk-st-h" className="pk-h">{s.stories.length ? `Stories · ${done} of ${s.stories.length} done` : 'Stories'}</h3>
+      <h3 id="pk-st-h" className="pk-h">Stories</h3>
       {/* With no story to vote on, the round's own Add stories is the one way in. */}
       {picking ? <button className="btn sm quiet" id="pk-pick-done" onClick={stop}><Ico n="x" />Done</button>
         : cur ? <button className="btn sm" id="pk-add" onClick={() => onAdd('plan')}><Ico n="plus" />Add</button> : null}
     </div>
+    {s.stories.length ? <p className="pk-far" id="pk-far">{far}</p> : null}
     {picking ? <div className="pk-pickbar" id="pk-picking">
       <label className="pk-ck"><Checkbox id="pk-sel-all" checked={chosen.length === ids.length && ids.length > 0 ? true : chosen.length ? 'indeterminate' : false} onChange={() => setSel(new Set(chosen.length === ids.length ? [] : ids))} />{`${chosen.length} selected`}</label>
       <span className="pk-sp" />
@@ -209,11 +214,11 @@ function Stories({ s, onAdd, picking, setPicking, onRemove }: { s: Session; onAd
       {s.stories.map((x, i) => <li key={x.id} className={'pk-story' + (x.id === s.current ? ' on' : '') + (drag === x.id ? ' drag' : '')} data-story={x.id} draggable={!picking}
         onDragStart={e => { setDrag(x.id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => setDrag(null)} onDragOver={e => e.preventDefault()} onDrop={e => drop(e, i)} onClickCapture={e => { shift.current = e.shiftKey }}>
         {picking ? <Checkbox aria-label={`Select ${x.title}`} data-sel={x.id} checked={sel.has(x.id)} onChange={on => toggle(i, on)} /> : null}
-        <button className="pk-pick" aria-current={x.id === s.current ? 'true' : undefined} aria-label={`${x.key && x.key !== x.title ? x.key + ' ' : ''}${x.title}, ${spSay(x, s)}. ${picking ? 'Select' : 'Estimate this story'}`}
+        <button className="pk-pick" aria-current={x.id === s.current ? 'true' : undefined} aria-label={`${x.key && x.key !== x.title ? x.key + ' ' : ''}${x.title}, ${spSay(x, s, next)}. ${picking ? 'Select' : 'Estimate this story'}`}
           onClick={() => { if (picking) toggle(i, !sel.has(x.id)); else void pickStory(x.id) }}>
           {x.key && x.key !== x.title ? <b>{x.key}</b> : null}<span>{x.title}</span>
         </button>
-        <span className={'pk-pts' + (x.sp !== null ? ' ok' : x.id === s.current ? ' cur' : ' none')} aria-hidden="true">{chip(x, s)}</span>
+        <span className={'pk-pts' + (x.sp !== null ? ' ok' : x.id === s.current ? ' cur' : x.id === next ? ' next' : ' none')} aria-hidden="true">{chip(x, s, next)}</span>
         {picking ? null : <span className="pk-acts">
           <IconButton icon="arrow-up" className="sm" label={`Move ${x.title} up`} disabled={i === 0} onClick={() => move(x.id, i - 1)} />
           <IconButton icon="arrow-down" className="sm" label={`Move ${x.title} down`} disabled={i === s.stories.length - 1} onClick={() => move(x.id, i + 1)} />
@@ -224,4 +229,4 @@ function Stories({ s, onAdd, picking, setPicking, onRemove }: { s: Session; onAd
   </aside>;
 }
 
-const spSay = (x: Story, s: Session) => x.sp !== null ? `${spText(x.sp)} SP` : x.id === s.current ? 'voting now' : x.skipped ? 'skipped' : 'not estimated';
+const spSay = (x: Story, s: Session, next: string | null) => x.sp !== null ? `${spText(x.sp)} SP` : x.id === s.current ? 'voting now' : x.skipped ? 'skipped' : x.id === next ? 'next' : 'not estimated';
