@@ -116,6 +116,14 @@ describe("AccountsTest", () => {
     expect((await call(srv.port, "POST", "/api/auth/login", { login: "nobody", password: "whatever1" }))[0]).toBe(401);
   });
 
+  test("a new temporary password from an admin ends the wait after too many wrong ones (#688)", async () => {
+    const bo = (await call(srv.port, "GET", "/api/people", undefined, admin))[1].find((p: Json) => p.login === "bo@agency.mil");
+    expect((await call(srv.port, "POST", "/api/auth/login", { login: "bo@agency.mil", password: "bos password" }))[0]).toBe(429);
+    expect((await call(srv.port, "PUT", `/api/people/${bo.id}/password`, { password: "bos new temp" }, admin))[0]).toBe(200);
+    const [code, r] = await call(srv.port, "POST", "/api/auth/login", { login: "BO@agency.mil", password: "bos new temp" });
+    expect([code, r]).toEqual([200, { user: "bo@agency.mil", must_change: true }]);
+  });
+
   test("per-plan access works for password sign-ins: a restricted plan is hidden from others, a PM too", async () => {
     // An admin picks the role as they add someone.
     expect((await call(srv.port, "POST", "/api/people", { login: "cy@agency.mil", password: "temporary3", role: "pm" }, admin))[1].role).toBe("pm");

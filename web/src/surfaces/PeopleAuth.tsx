@@ -53,7 +53,7 @@ export function PasswordDialog({ p, mode, self, onClose }: { p: Person; mode: 's
   if (mode === 'set') {
     const submit = (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      send(() => setTempPassword(p, val(new FormData(e.currentTarget), 'password')), () => { close(); toast(`${who} has a new temporary password. Their sign-ins were ended.`) });
+      send(() => setTempPassword(p, val(new FormData(e.currentTarget), 'password')), () => { close(); toast(`${who} has a new temporary password and can sign in with it now. Their sign-ins were ended.`) });
     };
     return <DialogShell open onClose={close} className="pt-dlg" id="pt-pwd-dlg" labelledBy="pt-pwd-h" dismiss="backdrop">
       <h2 id="pt-pwd-h">Set temporary password</h2>

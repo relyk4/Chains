@@ -191,8 +191,13 @@ export async function routeAuth(method: string, p: string[], b: Dict, c: AuthCtx
     const pw = passwordArg(b.password);
     if (typeof pw !== "string") return { reply: pw };
     const hash = await hashPw(pw);
-    const reply = tx(con => setPassword(con, me, id, hash));
-    if (reply[1] === 200) log(`${me.login} set a temporary password for person ${id}`);
+    const [reply, login] = tx(con => [setPassword(con, me, id, hash), personById(con, id)?.login] as const);
+    if (reply[1] === 200) {
+      // Whoever set it vouched for them: the wait after too many wrong passwords for their name ends (#688). The
+      // address's count stays: several people may share it.
+      if (login) clearFails(`login:${lower(login)}`);
+      log(`${me.login} set a temporary password for person ${id}`);
+    }
     return { reply };
   }
   return null;
