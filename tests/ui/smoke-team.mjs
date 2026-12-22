@@ -565,6 +565,15 @@ try {
     await edit(String(was)); $('#plan-zoom [data-zoom=month]').click(); await settle();
     await B.more('plan-edit');
     ok(B.$('#pi-dlg') && B.$('#pi-name').value === (await api(PAT, 'GET', 'pis')).pis[0].name, 'the PM\'s Edit sprints lists the PIs');
+    // #588: a second PI can't take a name the team already uses, and taking a sprint from another PI is said first
+    {const pis0 = (await api(PAT, 'GET', 'pis')).pis, p1 = pis0[0].name;
+      await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), ' ' + p1.toLowerCase() + ' '); B.$('#pi-save').click(); await settle();
+      ok(B.$('#pi-name').getAttribute('aria-invalid') === 'true' && B.$('#pi-name-err')?.textContent === `${p1.toLowerCase()} is already a PI's name. Give this one its own: plan items keep their PI by name.` && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
+        'a new PI named like one the team has is refused under its name, and none is added');
+      B.typeTo(B.$('#pi-name'), 'PI X'); const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
+      theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
+      ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
+        'ticking a sprint another PI has asks first: Save says which PI it leaves and becomes Move and save')}
     B.$('#pi-cancel').click(); await settle();
     // Objectives (#331, #357, #370): the Team tab shows a one-line summary that opens the Objectives page at that PI; the
     // PM adds one from its empty state and types its actual BV in the row; Mo opens the page from the sidebar, and Mo and
@@ -575,7 +584,13 @@ try {
     await until(() => B.$('#pio-empty #pio-add'), 'the PM\'s empty objectives page');
     ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open objectives opens its own page, marked in the sidebar');
     B.$('#pio-add').click(); await settle();
-    B.typeTo(B.$('#pio-title'), 'Ship search'); B.commit(B.$('#pio-planned'), '8'); await settle();
+    B.typeTo(B.$('#pio-title'), 'Ship search');
+    // A planned BV out of 1–10 is refused under the field, never made 1 or 10 (#644).
+    {const said = [];
+      for (const v of ['99', '0', '11', '-1']) {B.commit(B.$('#pio-planned'), v); await settle(); B.$('#pio-save').click(); await settle(); said.push(B.$('#pio-dlg') && B.$('#pio-planned').value === v && B.$('#pio-planned').getAttribute('aria-invalid') === 'true' && B.$('#pio-planned-err')?.textContent)}
+      ok(said.every(s => s === 'Planned BV is a whole number from 1 to 10.') && !(await api(PAT, 'GET', 'objectives?pi=' + (await api(PAT, 'GET', 'pis')).pis[0].id)).objectives.length,
+        'Add objective refuses a planned BV of 99, 0, 11 and -1 with the message under the field, and saves nothing')}
+    B.commit(B.$('#pio-planned'), '8'); await settle();
     B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
     B.$('#pio-save').click();
@@ -729,6 +744,10 @@ try {
     C.$(`#pt-pm-${ids[SAM]} [data-pe=edit]`).click(); await settle();
     const pd = C.$('#pt-edit');
     ok(pd?.querySelector('[aria-label="Role for Sam Member"][role=combobox]') && pd.querySelector('[aria-label="Team for Sam Member"][role=combobox]') && pd.querySelector(`[data-cap="${ids[SAM]}"]`), 'an admin finds a person\'s role, team and capacity % in their Edit dialog');
+    {const cap = () => C.$(`#pt-edit [data-cap="${ids[SAM]}"]`), c0 = (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).capacity_pct;
+      for (const v of ['0', '101']) {C.commit(cap(), v); await settle(); C.$('#pt-edit-save').click(); await settle()}
+      ok(C.$('#pt-edit') && cap().value === '101' && cap().getAttribute('aria-invalid') === 'true' && C.$(`#pt-cap-${ids[SAM]}-err`)?.textContent === 'Capacity is a whole percent from 1 to 100.'
+        && (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).capacity_pct === c0 && c0 !== undefined, 'capacity % 0 and 101 are refused under the field, not made 1 or 100, and Save keeps the dialog open (#584)')}
     [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle();
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
@@ -783,6 +802,11 @@ try {
   ok(C.$('#hol-dlg.nudge') && C.$('#hol-name').value === 'Office closure', 'a half-filled Add day off keeps Holidays open on a backdrop click');
   C.$('#hol-add-btn').click(); await settle();
   ok(sw().getAttribute('aria-checked') === 'false' && /Office closure/.test(C.$('#hol-add')?.textContent ?? ''), 'the admin turns Christmas off for the year and adds a day off');
+  {const f0 = (await api(PAT, 'GET', 'ooo')).bank.default;
+    for (const v of ['-1', '51']) {C.commit(C.$('#fl-default'), v); await settle()}
+    ok(C.$('#fl-default').value === '51' && C.$('#fl-default').getAttribute('aria-invalid') === 'true' && C.$('#fl-default-err')?.textContent === 'Floating holidays are a whole number from 0 to 50.' && (await api(PAT, 'GET', 'ooo')).bank.default === f0,
+      'floating holidays per year for everyone refuses -1 and 51 under the field, rather than saving 0 or 50 for the whole company (#584)');
+    C.commit(C.$('#fl-default'), String(f0)); await settle()}
   await A.refresh();
   ok(!$(`#ooo-grid thead th[data-date="${xmas}"]`).classList.contains('hol') && $(`#ooo-grid thead th[data-date="${extra}"]`).getAttribute('aria-label').endsWith(', Office closure'), 'the changes show on a member\'s calendar without a reload');
   sw().click(); await settle(); await A.refresh();
@@ -867,6 +891,9 @@ try {
   const prev3 = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today && s.totals.completed_n > 0).slice(-3), avg2 = Math.round(prev3.reduce((n, s) => n + s.totals.completed_sp, 0) / 3 * 10) / 10;
   ok(D.$(`#vel-chart g[data-sprint="${lastEnded.name}"]`)?.dataset.entered === 'no' && D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg2} SP`), `an ended sprint without completed SP shows as not entered and is left out of the average (${avg2})`);
   D.$('#cap-prev').click(); await settle();
+  D.commit(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]'), '-2'); await settle();
+  ok(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]').getAttribute('aria-invalid') === 'true' && /whole or half numbers from 0 to 999/.test(D.$('#toast').textContent)
+    && (await api(PAT, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'))).rows.find(r => r.person_id === ids[SAM]).completed_sp !== 0, 'completed SP -2 is refused, not saved as 0 (#584)');
   D.commit(capRow(D, ids[SAM]).querySelector('input[data-k=completed_sp]'), '4.5'); await settle();
   const prevT = await api(PAT, 'GET', 'capacity?sprint=' + D.$('#cap-sprint').getAttribute('value'));
   ok(prevT.rows.find(r => r.person_id === ids[SAM]).completed_sp === 4.5 && D.$('#cap-done-total').textContent === String(prevT.totals.completed_sp), 'the PM enters completed SP and the team total follows: ' + prevT.totals.completed_sp);
@@ -877,12 +904,28 @@ try {
   const last = (await api(PAT, 'GET', 'sprints')).sprints.at(-1);
   D.commit(D.$('#sp-start'), last.end); await settle(); D.$('#sp-save').click(); await settle();
   ok(/^That overlaps Sprint/.test(D.$('#sp-err')?.textContent ?? ''), 'an overlapping sprint is refused: ' + D.$('#sp-err')?.textContent);
+  // #588: a name the team's sprints already have, and a sprint with no working day, are refused under the field
+  {const sat = new Date(last.end + 'T00:00:00Z'); do sat.setUTCDate(sat.getUTCDate() + 1); while (sat.getUTCDay() !== 6);
+    const iso = d => d.toISOString().slice(0, 10), sun = new Date(sat), n0 = (await api(PAT, 'GET', 'sprints')).sprints.length; sun.setUTCDate(sat.getUTCDate() + 1);
+    D.commit(D.$('#sp-start'), iso(sat)); D.commit(D.$('#sp-end'), iso(sun)); D.typeTo(D.$('#sp-name'), last.name); await settle(); D.$('#sp-save').click(); await settle();
+    ok(D.$('#sp-name').getAttribute('aria-invalid') === 'true' && D.$('#sp-name-err')?.textContent === `${last.name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`, 'a sprint named like another is refused under its name');
+    D.typeTo(D.$('#sp-name'), 'Weekend sprint'); await settle(); D.$('#sp-save').click(); await settle();
+    ok(/^0 working days/.test(D.$('#sp-days').textContent) && D.$('#sp-days-err')?.textContent === 'A sprint needs at least one working day; these dates have none.' && D.$('#sp-end').getAttribute('aria-invalid') === 'true'
+      && (await api(PAT, 'GET', 'sprints')).sprints.length === n0, 'a sprint of a Saturday and Sunday, 0 working days, is refused and none is added')}
   D.$('#sp-cancel').click(); await settle();
   D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await settle();
   ok(!D.$('#sp-dlg') && D.$('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `) && D.$$('#cap-table .cap-auto').length === 4 && D.$('#cap-table input[data-k=planned_sp]').value && !D.$('#cap-table [data-flag]'), 'saving adds the sprint, its planned SP filled in from working days as Auto, with no flags (#493)');
   D.$('#cap-copy').click(); await settle();
   const planned = P => P.$$('#cap-table input[data-k=planned_sp]').map(i => i.value).join();
   ok(planned(D) && !planned(D).split(',').includes(''), 'copy fills planned SP from the previous sprint: ' + planned(D));
+  // Out of range is refused, never changed to fit (#584): -3 isn't pinned at 0, 1000 isn't cut to 999.
+  {const lastSp = async () => (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[MO]).planned_sp;
+    const p0 = await lastSp(), moIn = () => capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]');
+    for (const v of ['-3', '1000']) {
+      D.commit(moIn(), v); await settle();
+      ok(moIn().value === v && moIn().getAttribute('aria-invalid') === 'true' && D.$('#toast').textContent === 'Story points are whole or half numbers from 0 to 999.' && await lastSp() === p0,
+        `planned SP ${v} is refused with the Team tab's message, the field marked and left as typed; ${p0} stays (#584)`);
+    }}
   D.commit(capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]'), '12.5'); await settle();
   const total = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).totals.planned_sp;
   ok(capRow(D, ids[MO]).querySelector('input[data-k=planned_sp]').value === '12.5' && D.$('#cap-total').textContent === String(total), 'the PM sets planned SP in halves and the team total follows: ' + total);
@@ -898,6 +941,12 @@ try {
   // repeating sprints (#203): the cadence carries on from the last sprint and makes the next three
   await D.more('cap-repeat');
   ok(D.$('#cad-dlg') && D.$('#cad-pattern').value === 'Sprint {n}' && D.$('#cad-n').value === String(nSprints + 1) && /^Next: Sprint \d+ \(/.test(D.$('#cad-next').textContent), 'Repeat sprints follows the last sprint: ' + D.$('#cad-next').textContent);
+  D.commit(D.$('#cad-n'), '-1'); await settle(); D.$('#cad-save').click(); await settle();
+  ok(D.$('#cad-dlg') && D.$('#cad-n').value === '-1' && D.$('#cad-n').getAttribute('aria-invalid') === 'true' && D.$('#cad-n-err')?.textContent === 'The first number is a whole number from 0 to 99999.',
+    'Repeat sprints refuses a first number of -1 under the field and doesn\'t save, rather than making it 0 (#584)');
+  D.commit(D.$('#cad-n'), '1'); await settle(); D.$('#cad-save').click(); await settle();
+  ok(D.$('#cad-dlg') && /^Sprint 1, Sprint 2, .* already a sprint's name: start the numbers after them\.$/.test(D.$('#cad-n-err')?.textContent ?? ''), 'Repeat sprints numbered from 1 again is refused: those names are taken (#588): ' + D.$('#cad-n-err')?.textContent);
+  D.commit(D.$('#cad-n'), String(nSprints + 1)); await settle();
   D.$('#cad-save').click(); await settle();
   const rep = await api(PAT, 'GET', 'sprints');
   ok(D.d.activeElement?.id === 'cal-more-btn', 'closing Cadence gives focus back to the More button: ' + D.d.activeElement?.id);
@@ -1223,6 +1272,22 @@ try {
     P.$('#id-btn').click(); await settle(); P.$('#id-new-btn').click(); await settle();
     P.typeTo(P.$('#id-new #id-title'), 'Dark mode for reports'); P.$('#id-add').click();
     ok(await until(() => !P.$('#id-new') && P.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the new idea'), 'New idea opens a dialog; Add idea closes it and lists the idea');
+    // Score (#673): the dialog shows the score before saving and refuses what can't be a factor, beside the field
+    {const idea = async () => (await api(MO, 'GET', 'ideas')).ideas.find(i => i.title === 'Dark mode for reports'), id = (await idea()).id, fac = k => P.$(`#id-sc [data-factor=${k}]`);
+      P.$(`[data-score-edit="${id}"]`).click(); await settle();
+      for (const [k, v] of [['reach', '200'], ['impact', '2'], ['confidence', '80'], ['effort', '4']]) P.commit(fac(k), v);
+      await settle();
+      ok(P.$('#id-sc-val').textContent.endsWith('Score: 80.'), 'the Score dialog shows the score these factors give before saving');
+      const said = [];
+      for (const [k, v] of [['effort', '-3'], ['effort', 'abc'], ['confidence', '250']]) {
+        P.commit(fac(k), v); await settle(); P.$('#id-sc-ok').click(); await settle();
+        said.push(P.$('#id-sc') && fac(k).value === v && fac(k).getAttribute('aria-invalid') === 'true' && P.$(`#id-sc-${k}-err`)?.textContent);
+        P.commit(fac(k), k === 'effort' ? '4' : '80'); await settle();
+      }
+      ok(said.join('|') === 'Effort must be above 0.|Effort must be above 0.|Confidence is a percent from 0 to 100.' && !(await idea()).score,
+        'Effort -3 and abc and Confidence 250 are refused beside the field and nothing is saved: ' + said.join('|'));
+      P.$('#id-sc-ok').click();
+      ok(await until(async () => (await idea()).score?.value === 80 && !P.$('#id-sc'), 'the saved score'), 'fixed, Save saves the score shown')}
     P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page'); P.$('#hc-new').click(); await settle(); P.$('#hc-go').click();
     ok(await until(() => !P.$('#hc-start') && P.$('#hc-open'), 'the open round'), 'Start round opens a dialog; starting closes it and shows the open round');
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}

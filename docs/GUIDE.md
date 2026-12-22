@@ -6,6 +6,8 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  The name at the top of the page is trimmed of spaces when you leave it and
+  takes up to 200 characters; typing past that is refused with a message.
 - **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
@@ -82,7 +84,11 @@ Jira. The [README](../README.md) has the short tour.
   target ("+2 days" late, "1 day early", "on time"), and a line under the box
   sums it up ("Started 2 days late. 3 days left to the target end."); the
   task's step has its own *Step* box. The actual dates fill in when the status
-  moves to In progress and Done, and you can correct them. Quick edit shows all
+  moves to In progress and Done, and you can correct them. An end can't come
+  before its start, an actual date can't be after today, an actual start needs
+  the task started and an actual end needs it done (an external's *Delivered*
+  date needs it delivered); a date that breaks one of these is refused and the
+  field says why. Quick edit shows all
   four, and the selection bar's *Dates* sets or clears the actual dates of
   several tasks at once. The Grid's columns and the CSV download
   use the same four names, and *Import* reads them as well as the older
@@ -344,7 +350,10 @@ can type in.
 - The plan keeps the name, not a link to the Calendar, so it reads the same
   in a download or on another server. Renaming a sprint on the Calendar
   doesn't rename it on items; the picker shows such a value as *not on the
-  Calendar* until you pick again.
+  Calendar* until you pick again. So on the Calendar two PIs, or two sprints, of
+  a team can't share a name (Add sprint, Edit sprints and Repeat sprints say so),
+  a sprint needs at least one working day, and ticking a sprint another PI has
+  says which PI it leaves before Save moves it.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.
@@ -707,6 +716,11 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors").
+- Dates are read one way round per column: if any date in a column starts with
+  a number over 12 (`25/03/2027`), the whole column is day first; dates with
+  dots (`05.03.2027`) are always day first. A date the import can't be sure of
+  (a day that doesn't exist, a bare number, words) is left empty, and an end
+  before its start leaves the start empty; the preview's notes count both.
 - CSV exports from Azure DevOps, Trello, Asana, Monday and Shortcut are
   recognised by their columns and mapped for you (the preview says which):
   - Azure DevOps: Epics become objectives and Features features, placed by
@@ -985,8 +999,10 @@ Settings) collects the team's ideas.
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
 - **Score** (optional): who can change the idea gives it a RICE or WSJF score
-  from its factors, the same formulas as a plan's tasks. *Highest score*
-  above the list puts the scored ideas first.
+  from its factors, the same formulas as a plan's tasks. The dialog shows the
+  score before you save; Confidence is a percent from 0 to 100, Effort and Job
+  size are above 0, and the other factors 0 or more. *Highest score* above the
+  list puts the scored ideas first.
 - **Views**: *List*, *Now · next · later* (a board with a column for ideas
   not sorted yet) and *Value · effort* (a matrix of quick wins, big bets,
   fill-ins and time sinks, with the ideas not scored yet under it). Who may

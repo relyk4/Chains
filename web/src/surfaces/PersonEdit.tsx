@@ -6,12 +6,16 @@ import { editPerson, ROLE_LABEL, type People as P, type Person, type Role } from
 import { CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
+import { numIn } from '../model/numText';
 import { Tip } from '../ui/Tip';
+
+/** Capacity % (#584): refused out of range, never changed to fit. */
+const CAP_SAY = 'Capacity is a whole percent from 1 to 100.';
 
 export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: () => void }) {
   const may = (k: Person['can'][number]) => p.can.includes(k);
   const [name, setName] = useState(p.name), [role, setRole] = useState<Role>(p.role), [team, setTeam] = useState(String(p.team_id ?? ''));
-  const [cap, setCap] = useState(String(p.capacity_pct ?? 100)), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [cap, setCap] = useState(String(p.capacity_pct ?? 100)), [err, setErr] = useState(''), [capErr, setCapErr] = useState(''), [busy, setBusy] = useState(false);
   const [counted, setCounted] = useState(p.cap_counted ?? true);
   const roles: Role[] = data.me.role === 'admin' ? ['admin', 'pm', 'member'] : ['pm', 'member'];
   // An admin puts people in any team, a PM only theirs; a team that follows its group takes no one by hand.
@@ -20,12 +24,12 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
   if (may('name') && name.trim() !== p.name) patch.name = name.trim();
   if (may('role') && role !== p.role) patch.role = role;
   if (may('team') && team !== String(p.team_id ?? '')) patch.team_id = team ? +team : null;
-  const n = Number(cap), capOk = Number.isInteger(n) && n >= 1 && n <= 100;
-  if (may('capacity') && capOk && n !== (p.capacity_pct ?? 100)) patch.capacity_pct = n;
+  const n = numIn(cap, 1, 100);
+  if (may('capacity') && n !== null && n !== (p.capacity_pct ?? 100)) patch.capacity_pct = n;
   if (may('capacity') && counted !== (p.cap_counted ?? true)) patch.cap_counted = counted;
   const dirty = Object.keys(patch).length > 0;
   const save = () => {
-    if (may('capacity') && !capOk) { setErr('Capacity is a whole percent from 1 to 100.'); return }
+    if (may('capacity') && n === null) { setCapErr(CAP_SAY); return }
     if (!dirty) { onClose(); return }
     setBusy(true);
     editPerson(p, patch).then(onClose, (e: Error) => { setErr(e.message); setBusy(false) });
@@ -40,7 +44,8 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
       {may('team') ? <div className="field">Team<Select aria-label={`Team for ${p.name}`} value={team} onChange={setTeam}
         options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div> : null}
       {may('capacity') ? <div className="field"><Tip tip="The share of each working day this person spends on the team's sprints"><span>Capacity %</span></Tip>
-        <NumberField value={cap} min={1} max={100} step={5} aria-label={`Capacity % for ${p.name}`} data-cap={p.id} onInput={v => { setCap(v); setErr('') }} /></div> : null}
+        <NumberField value={cap} min={1} max={100} step={5} aria-label={`Capacity % for ${p.name}`} data-cap={p.id} id={'pt-cap-' + p.id}
+          check={v => numIn(v, 1, 100) === null ? CAP_SAY : ''} err={capErr} onInput={v => { setCap(v); setErr(''); setCapErr('') }} /></div> : null}
       {may('capacity') ? <CheckRow cls="ckf" data-capcount={p.id} checked={counted} onChange={setCounted}
         inner={<span>Counts toward capacity<span className="hint">Off: still shown with their numbers, but left out of the team's totals, flags count, velocity and suggestions. Ended sprints keep what they counted.</span></span>} /> : null}
       {err ? <p className="ferr" role="alert">{err}</p> : null}

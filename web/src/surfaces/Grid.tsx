@@ -2,7 +2,7 @@
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
-import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, XS, XSL } from '../model/core';
+import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, unspace, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
@@ -14,7 +14,10 @@ import { GNMIN, gnMax, gnWidth, gridPad, setGnW, sizes, useSizes } from '../stat
 import { editView, mutate, pollBusyWhen, store, toast } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselRange } from './Bulk';
-import { DateField, readDate } from '../ui/DateField';
+import { DateField } from '../ui/DateField';
+import { dateWhy, readDate } from '../model/dateText';
+import { itemDateWhy, type DateKey } from '../model/taskDates';
+import { today } from '../../../shared/dates';
 import { OwnerOut } from '../ui/controls';
 import { useRaidFlag } from '../state/raid';
 import { RaidFlag } from './raidparts';
@@ -274,7 +277,7 @@ function setCell(id: string, k: string, v: string) {
     else if (DATES[k]) fld(it)[k] = okd(v);
     else if (k === 'labels') { const ls = parseLabels(v); if (ls.length) it.labels = ls; else delete it.labels }
     else if (k === 'pi' || k === 'sprint') { const x = v.trim().slice(0, 120); if (x) it[k] = x; else delete it[k] }
-    else fld(it)[k] = v;
+    else fld(it)[k] = unspace(v);
     // Typed owner text matches people by name (#200); a person picked before no longer applies.
     if (k === 'owner') delete it.ownerId;
   });
@@ -288,6 +291,8 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   const k = ed.k, col = gcol(S, k)!, cf = cfOfKey(S, k), cal = calNames.use(), names = psNames(cal, k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names || cf?.type === 'select';
   const [val, setVal] = useState(() => sel ? (k === 'status' ? (it.type === 'task' ? stOf(statuses(S), it).id : it.status || '') : k === 'rel' ? it.rel || '' : cellVal(C, statuses(S), it, k)) : col.d ? cellVal(C, statuses(S), it, k) : ed.initial ?? cellVal(C, statuses(S), it, k));
   const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
+  // A date cell's text refused on Enter or Tab: marked until the next key.
+  const [bad, setBad] = useState(false);
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
@@ -322,12 +327,28 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
       value={val} onChange={v => { setVal(v); commit(mv.current, v) }} options={opts.map(([v, l]) => ({ v, l }))} />;
   }
   // Opening the calendar moves focus out of the input but not out of the cell; a picked day commits at once. Enter and
-  // Tab take the text as the drawer would (12/5/26, Dec 9); text that isn't a date leaves the cell as it was.
+  // Tab take the text as the drawer would (12/5/26, Dec 9). Text that isn't a date (#613) or a date that can't be (Feb
+  // 31, #578) is refused: Enter and Tab keep the editor open on the text, marked, and a toast says why; leaving the
+  // cell keeps the date it had.
   // An objective's or feature's target start and end (#557) keep each other's side: the calendar greys out the wrong days.
   const grp = isGrp(it) ? (k === 'startBy' ? { max: it.due || undefined } : k === 'due' ? { min: it.startBy || undefined } : null) : null;
-  if (col.d) return <DateField {...p} {...grp} onRefuse={grp ? () => toast(GRP_ORDER) : undefined} value={val} onChange={setVal} onCommit={v => commit(null, v)} clearable={false}
-    onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Tab') { const v = readDate(e.currentTarget.value, false); if (v !== null) cur.current = v } key(e) }}
-    onBlur={e => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget)) commit(null) }} />;
+  const outside = grp ? GRP_ORDER : undefined;
+  // A task's or external's dates keep their order and follow its status (#612).
+  const rule = DATES[k] ? (v: string) => itemDateWhy(it, k as DateKey, v, today()) : undefined;
+  if (col.d) return <DateField {...p} {...grp} outside={outside} check={rule} onRefuse={toast} aria-invalid={bad || undefined} value={val} onCommit={v => commit(null, v)} clearable={false}
+    onKeyDown={e => {
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : v && rule ? rule(v) : '';
+        if (why) { e.preventDefault(); e.stopPropagation(); setBad(true); toast(why); return }
+        if (v !== null) cur.current = v;
+      }
+      setBad(false); key(e);
+    }}
+    onBlur={e => {
+      if (e.currentTarget.parentElement!.contains(e.relatedTarget)) return;
+      const v = readDate(e.currentTarget.value, false, grp?.min, grp?.max);
+      if (v === null || (v && rule?.(v))) { fin.current = true; done(null) } else commit(null, v);
+    }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }

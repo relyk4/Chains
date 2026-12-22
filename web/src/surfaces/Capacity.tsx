@@ -17,7 +17,7 @@ import { setCapCounted } from '../state/team';
 import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
-import { NumberField, Select } from '../ui/fields';
+import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu } from '../ui/menus';
 import { Empty, RowMenu } from '../ui/parts';
@@ -27,7 +27,9 @@ import { Velocity } from './Velocity';
 import { SprintBurn } from './Burndown';
 import { SprintReportView } from './SprintReport';
 import { WhosOut } from './WhosOut';
-import { pl } from '../model/core';
+import { pl, sameName } from '../model/core';
+import { numIn } from '../model/numText';
+import { MAX_SP } from '../../../shared/plan';
 
 /** "Sprint 14 · Jan 5 to Jan 16 · 9 working days". */
 const sprintLabel = (s: Sprint) => `${sprintTitle(s)} · ${dayRange(s.start, s.end)} · ${pl(s.workdays, 'working day')}`;
@@ -61,8 +63,8 @@ export function Capacity() {
       : !list.sprints.length ? <p className="hint" id="cap-empty">{list.can_edit ? 'Add your team\'s first sprint to plan its story points.' : 'Your PM hasn\'t added any sprints yet.'}</p>
       : table ? <><Table key={table.sprint.id} t={table} first={i === 0} /><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.start <= cal.today ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1)} today={cal.today} /> : null}<Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
-    {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
-    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
+    {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
+    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
   </section>;
 }
 
@@ -153,12 +155,15 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
 }
 
 const fail = (e: Error) => toast(e.message);
+const SP_SAY = `Story points are whole or half numbers from 0 to ${MAX_SP}.`;
+/** A typed SP's problem (#584): blank, or whole or half numbers from 0 to MAX_SP; the message otherwise. */
+const spWhy = (v: string) => !v.trim() || numIn(v, 0, MAX_SP, 0.5) !== null ? '' : SP_SAY;
 
 /** Take a typed SP for one person (the Capacity tab and the Team tab's plan, #227): blank clears it (planned SP goes
- * back to auto); else whole or half numbers, 0 or more, which pins planned SP (#493). */
+ * back to auto); else whole or half numbers from 0 to MAX_SP, which pins planned SP (#493). */
 export function commitSp(s: Sprint, r: CapRow, k: 'planned_sp' | 'completed_sp', v: string) {
+  if (spWhy(v)) { toast(SP_SAY); return }
   const n = v.trim() === '' ? null : Number(v);
-  if (n !== null && (!Number.isFinite(n) || n < 0 || !Number.isInteger(n * 2))) { toast('Story points are whole or half numbers, 0 or more.'); return }
   if (n !== r[k] || (k === 'planned_sp' && r.planned_auto && n !== null)) setSp(s, r, k, n).catch(fail);
 }
 
@@ -223,14 +228,14 @@ function Completed({ s, r }: { s: Sprint; r: CapRow }) {
   if (!on) return <button className="cap-dash" aria-label={`Completed SP, ${r.name}: not entered yet`} onClick={() => setOn(true)} onFocus={() => setOn(true)}>–</button>;
   // Leaving it still empty turns it back into the dash.
   return <span className="cap-done" onBlur={e => { const el = e.currentTarget; if (!el.contains(e.relatedTarget) && !el.querySelector('input')?.value.trim()) setOn(false) }}>
-    <NumberField className="cap-n" autoFocus value="" min={0} max={999} step={0.5} aria-label={`Completed SP, ${r.name}`} data-k="completed_sp" onCommit={v => commitSp(s, r, 'completed_sp', v)} />
+    <NumberField className="cap-n" autoFocus value="" min={0} max={MAX_SP} step={0.5} aria-label={`Completed SP, ${r.name}`} data-k="completed_sp" check={spWhy} onRefuse={toast} onCommit={v => commitSp(s, r, 'completed_sp', v)} />
   </span>;
 }
 
 function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; live: boolean; sug: { sp: number; why: string } | null }) {
   const field = (k: 'planned_sp' | 'completed_sp', label: string) => !edit ? sp(r[k])
     : k === 'completed_sp' && live && r.completed_sp === null ? <Completed s={s} r={r} />
-    : <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={999} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} onCommit={v => commitSp(s, r, k, v)} />;
+    : <NumberField className="cap-n" value={r[k] === null ? '' : String(r[k])} min={0} max={MAX_SP} step={0.5} aria-label={`${label}, ${r.name}`} data-k={k} check={spWhy} onRefuse={toast} onCommit={v => commitSp(s, r, k, v)} />;
   const days = `${r.ooo_days} ${r.ooo_days === 1 ? 'day' : 'days'} off`;
   const av = r.flag === '' ? sp(r.available_sp)
     : <div className="cap-flag">
@@ -257,21 +262,26 @@ const addDays = (d: string, k: number) => isoDay(dayNum(d)! + k);
 /** The Monday on or after `d`. */
 const monday = (d: string) => { const n = dayNum(d)!; return isoDay(n + (7 - weekday(n)) % 7) };
 
-function SprintForm({ sprint, team, last, today, onClose }: { sprint: Sprint | null; team: number; last: Sprint | undefined; today: string; onClose: () => void }) {
+function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprint | null; team: number; all: readonly Sprint[]; last: Sprint | undefined; today: string; onClose: () => void }) {
   // A new sprint follows the last one: the next number, from the Monday after it, two weeks long.
   const n = last && /(\d+)\s*$/.exec(last.name), start0 = last ? monday(addDays(last.end, 1)) : monday(today);
   const [name, setName] = useState(sprint?.name ?? (n ? last.name.replace(/\d+\s*$/, String(+n[1]! + 1)) : 'Sprint 1'));
   const [label, setLabel] = useState(sprint?.label ?? '');
   const [goal, setGoal] = useState(sprint?.goal ?? '');
   const [start, setStart] = useState(sprint?.start ?? start0), [end, setEnd] = useState(sprint?.end ?? addDays(start0, 11));
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), ov = overridesOf(holidayYears.use());
+  // nameErr and daysErr: the name's and the dates' refusals, under them (#588).
+  const [err, setErr] = useState(''), [nameErr, setNameErr] = useState(''), [daysErr, setDaysErr] = useState(''), [busy, setBusy] = useState(false), ov = overridesOf(holidayYears.use());
   const [first] = useState({ name, label, goal, start, end }), dirty = name !== first.name || label !== first.label || goal !== first.goal || start !== first.start || end !== first.end;
+  const wd = start && end && end >= start ? workdays(start, end, holidayDates(start, end, ov)) : null;
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr('');
     try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const save = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
+    // Tasks keep their sprint by name, so two of one name would be one sprint to them; a sprint is for working in.
+    if (all.some(s => s.id !== sprint?.id && sameName(s.name, name))) { setNameErr(`${name.trim()} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`); return }
+    if (wd === 0) { setDaysErr('A sprint needs at least one working day; these dates have none.'); return }
     const f = { name: name.trim(), label: label.trim() || null, goal: goal.trim() || null, start, end };
     void run(() => (sprint ? editSprint(sprint, f) : addSprint(team, f)));
   };
@@ -279,16 +289,18 @@ function SprintForm({ sprint, team, last, today, onClose }: { sprint: Sprint | n
     <h2 id="sp-h">{sprint ? `Change ${sprint.name}` : 'Add sprint'}</h2>
     <form onSubmit={e => { e.preventDefault(); save() }}>
       <div className="ooo-dates">
-        <label className="field">Name<input id="sp-name" maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
+        <label className="field">Name<input id="sp-name" maxLength={80} value={name} onChange={e => { setName(e.target.value); setNameErr('') }}
+          aria-invalid={nameErr ? true : undefined} aria-describedby={nameErr ? 'sp-name-err' : undefined} /><FieldErr id="sp-name-err" msg={nameErr} /></label>
         {/* A label leaves a repeating sprint the cadence's: only a name or date change makes it the PM's. */}
         <label className="field">Label<input id="sp-label" maxLength={60} placeholder="Optional, e.g. Payments" value={label} onChange={e => setLabel(e.target.value)} /></label>
       </div>
       <label className="field">Goal<input id="sp-goal" maxLength={200} placeholder="Optional: what the sprint should achieve, in one sentence" value={goal} onChange={e => setGoal(e.target.value)} /></label>
       <div className="ooo-dates">
-        <DateField id="sp-start" label="First day" value={start} clearable={false} onChange={v => { setStart(v); if (v && end && end < v) setEnd(v) }} />
-        <DateField id="sp-end" label="Last day" value={end} min={start || undefined} clearable={false} onChange={setEnd} />
+        <DateField id="sp-start" label="First day" value={start} clearable={false} aria-invalid={daysErr ? true : undefined} aria-describedby={daysErr ? 'sp-days-err' : undefined} onChange={v => { setStart(v); setDaysErr(''); if (v && end && end < v) setEnd(v) }} />
+        <DateField id="sp-end" label="Last day" value={end} min={start || undefined} clearable={false} aria-invalid={daysErr ? true : undefined} aria-describedby={daysErr ? 'sp-days-err' : undefined} onChange={v => { setEnd(v); setDaysErr('') }} />
       </div>
-      <p className="hint" id="sp-days" aria-live="polite">{start && end && end >= start ? `${pl(workdays(start, end, holidayDates(start, end, ov)), 'working day')}: Monday to Friday, without holidays.` : 'Monday to Friday, without holidays.'} Sprints can't overlap.</p>
+      <p className="hint" id="sp-days" aria-live="polite">{wd !== null ? `${pl(wd, 'working day')}: Monday to Friday, without holidays.` : 'Monday to Friday, without holidays.'} Sprints can't overlap.</p>
+      <FieldErr id="sp-days-err" msg={daysErr} />
       {err ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
       <div className="btns">
         {sprint ? <button type="button" className="btn danger" id="sp-del" disabled={busy} onClick={() => void run(() => deleteSprint(sprint))}><Ico n="trash" />Delete</button> : null}
@@ -301,23 +313,25 @@ function SprintForm({ sprint, team, last, today, onClose }: { sprint: Sprint | n
 }
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** Repeat sprints' first number: the server's range (#584). */
+const MAX_FIRST_N = 99999, FIRST_N_SAY = `The first number is a whole number from 0 to ${MAX_FIRST_N}.`;
 /** "Repeats every 2 weeks on Mondays, named Sprint {n}; 3 made ahead." */
 const cadenceLabel = (c: SprintCadence) =>
   `Repeats every ${c.weeks === 1 ? 'week' : `${c.weeks} weeks`} on ${DAYS[weekday(dayNum(c.first)!)]}s, named ${c.pattern}; ${c.ahead} made ahead. Edited or deleted sprints stay as you left them.`;
 
 /** Repeating sprints (#203): length, start day, first sprint and name pattern. The server makes the sprints; a change
  * only replaces the repeating sprints that haven't started. */
-function CadenceForm({ cadence, team, last, today, onClose }: { cadence: SprintCadence | null; team: number; last: Sprint | undefined; today: string; onClose: () => void }) {
+function CadenceForm({ cadence, team, all, last, today, onClose }: { cadence: SprintCadence | null; team: number; all: readonly Sprint[]; last: Sprint | undefined; today: string; onClose: () => void }) {
   // A new cadence carries on from the last sprint: its numbering, from the Monday after it.
   const n = last && /(\d+)\s*$/.exec(last.name);
   const init = cadence ? { weeks: cadence.weeks, first: cadence.first, pattern: cadence.pattern, first_n: cadence.first_n, ahead: cadence.ahead }
     : { weeks: 2, first: last ? monday(addDays(last.end, 1)) : monday(today), pattern: n ? last.name.replace(/\d+\s*$/, '{n}') : 'Sprint {n}', first_n: n ? +n[1]! + 1 : 1, ahead: 3 };
   const [f, setF] = useState(init), [num, setNum] = useState(String(init.first_n));
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''), [numErr, setNumErr] = useState(''), [busy, setBusy] = useState(false);
   const dirty = (Object.keys(init) as (keyof typeof init)[]).some(k => f[k] !== init[k]) || num !== String(init.first_n);
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const wd = f.first ? weekday(dayNum(f.first)!) : 0;
-  const firstN = Number(num), valid = f.first && f.pattern.includes('{n}') && Number.isInteger(firstN) && firstN >= 0;
+  const firstN = numIn(num, 0, MAX_FIRST_N), valid = f.first && f.pattern.includes('{n}') && firstN !== null;
   const next = valid ? slotsFor({ ...f, first_n: firstN }, today).slice(0, 3) : [];
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setErr('');
@@ -326,7 +340,12 @@ function CadenceForm({ cadence, team, last, today, onClose }: { cadence: SprintC
   const save = () => {
     if (!f.first) { setErr('Pick the first sprint\'s first day.'); return }
     if (!f.pattern.includes('{n}')) { setErr('Put {n} in the name where the sprint number goes, like Sprint {n}.'); return }
-    if (!valid) { setErr('The first number is a whole number, 0 or more.'); return }
+    if (firstN === null) { setNumErr(FIRST_N_SAY); return }
+    // The sprints it makes may not take a name another sprint keeps (#588); the repeating ones that haven't started are
+    // the ones it replaces, and one already on a slot's days is that slot.
+    const kept = all.filter(s => !(s.repeats && s.start > today));
+    const clash = slotsFor({ ...f, first_n: firstN }, today).filter(x => kept.some(s => sameName(s.name, x.name) && !(s.start === x.start && s.end === x.end))).map(x => x.name);
+    if (clash.length) { setNumErr(`${clash.join(', ')} ${clash.length === 1 ? 'is' : 'are'} already a sprint's name: start the numbers after ${clash.length === 1 ? 'it' : 'them'}.`); return }
     void run(() => setCadence(team, { ...f, pattern: f.pattern.trim(), first_n: firstN }, cadence));
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg" id="cad-dlg" labelledBy="cad-h" dismiss="form" dirty={dirty}>
@@ -345,7 +364,8 @@ function CadenceForm({ cadence, team, last, today, onClose }: { cadence: SprintC
       </div>
       <div className="ooo-dates">
         <label className="field">Name<input id="cad-pattern" maxLength={80} value={f.pattern} onChange={e => set({ pattern: e.target.value })} /></label>
-        <label className="field">First number<NumberField id="cad-n" value={num} min={0} max={99999} onInput={setNum} /></label>
+        <label className="field">First number<NumberField id="cad-n" value={num} min={0} max={MAX_FIRST_N} check={v => numIn(v, 0, MAX_FIRST_N) === null ? FIRST_N_SAY : ''} err={numErr}
+          onInput={v => { setNum(v); setNumErr('') }} /></label>
       </div>
       <p className="hint" id="cad-next" aria-live="polite">{next.length ? `Next: ${next.map(x => `${x.name} (${dayRange(x.start, x.end)})`).join(', ')}.` : 'Put {n} in the name where the number goes.'} New sprints copy the planned SP of the one before.{cadence ? ' A change only replaces repeating sprints that haven\'t started; ones you edited stay.' : null}</p>
       {err ? <p className="ferr" id="cad-err" role="alert">{err}</p> : null}

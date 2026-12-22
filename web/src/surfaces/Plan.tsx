@@ -4,7 +4,7 @@
 // (the Capacity tab's tables, #106), only summed here; PMs and admins edit planned SP in place and handle flags.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
-import { DOW, pl } from '../model/core';
+import { DOW, pl, sameName } from '../model/core';
 import { bands, diff, load, piTotal, planDays, tally, type Plan } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
 import { holidayYears, overridesOf } from '../state/holidays';
@@ -14,7 +14,7 @@ import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint
 import { moduleOn, people } from '../state/team';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
-import { NumberField, Select } from '../ui/fields';
+import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
@@ -237,21 +237,28 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
   const free = list.sprints.filter(s => s.pi_id === null && s.end >= (list.pis.reduce((m, p) => (p.end && p.end > m ? p.end : m), '')));
   const [name, setName] = useState(pi?.name ?? ''), [ext, setExt] = useState(pi?.ext_id ?? '');
   const [ids, setIds] = useState<number[]>(pi?.sprint_ids ?? free.slice(0, 6).map(s => s.id)), [ip, setIp] = useState<number | null>(pi?.ip_sprint_id ?? null);
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const toggle = (id: number) => { const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; setIds(next); if (ip !== null && !next.includes(ip)) setIp(null) };
+  // nameErr: the name's refusal, under it; sure: the move of sprints from other PIs was said, so Save makes it (#588).
+  const [err, setErr] = useState(''), [nameErr, setNameErr] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  const toggle = (id: number) => { const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; setIds(next); setSure(false); if (ip !== null && !next.includes(ip)) setIp(null) };
+  // The ticked sprints another PI has, by that PI: saving takes them from it.
+  const taken = list.pis.filter(p => p.id !== pi?.id).map(p => ({ p, ss: list.sprints.filter(s => s.pi_id === p.id && ids.includes(s.id)) })).filter(x => x.ss.length);
   const run = async (f: () => Promise<unknown>, after: number | null) => {
     setBusy(true); setErr('');
     try { await f(); onDone(after) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const save = () => {
-    if (!name.trim()) { setErr('Give the PI a name.'); return }
+    if (!name.trim()) { setNameErr('Give the PI a name.'); return }
+    // Plan items keep their PI by name, so two of one name would be one PI to them (#588).
+    if (list.pis.some(p => p.id !== pi?.id && sameName(p.name, name))) { setNameErr(`${name.trim()} is already a PI's name. Give this one its own: plan items keep their PI by name.`); return }
+    if (taken.length && !sure) { setSure(true); return }
     const f = { name: name.trim(), ext_id: ext.trim() || null, sprint_ids: ids, ip_sprint_id: ip };
     void run(() => (pi ? editPi(pi, f) : addPi(list.team_id!, f)), null);
   };
   const piName = (id: number | null) => list.pis.find(p => p.id === id)?.name;
   return <form onSubmit={e => { e.preventDefault(); save() }}>
     <div className="ooo-dates">
-      <label className="field">Name<input id="pi-name" maxLength={80} placeholder="PI 2027.1" value={name} onChange={e => setName(e.target.value)} /></label>
+      <label className="field">Name<input id="pi-name" maxLength={80} placeholder="PI 2027.1" value={name} onChange={e => { setName(e.target.value); setNameErr('') }}
+        aria-invalid={nameErr ? true : undefined} aria-describedby={nameErr ? 'pi-name-err' : undefined} /><FieldErr id="pi-name-err" msg={nameErr} /></label>
       <label className="field">Tracker id (optional)<input id="pi-ext" maxLength={64} value={ext} onChange={e => setExt(e.target.value)} /></label>
     </div>
     <div className="pi-sprints" id="pi-sprints" role="group" aria-labelledby="pi-sl"><p className="pi-sl" id="pi-sl">Sprints (one after another)</p>
@@ -264,12 +271,13 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
     <label className="field">IP sprint<Select id="pi-ip" value={String(ip ?? '')} onChange={v => setIp(v ? +v : null)}
       options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label>
     <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={() => { onClose(); showView('cap') }}>Capacity tab</button>.</p>
+    {sure ? <p className="hint" id="pi-move" role="alert">{taken.map(({ p, ss }) => `${ss.map(s => s.name).join(', ')} ${ss.length === 1 ? 'is' : 'are'} in ${p.name}, which keeps ${pl(p.sprint_ids.length - ss.length, 'sprint')}.`).join(' ') + ' Saving moves them here.'}</p> : null}
     {err ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
     <div className="btns">
       {pi ? <button type="button" className="btn danger" id="pi-del" disabled={busy} onClick={() => void run(() => deletePi(pi), list.pis.find(p => p.id !== pi.id)?.id ?? null)}><Ico n="trash" />Delete PI</button> : null}
       <span className="grow"></span>
       <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Close</button>
-      <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{pi ? 'Save' : 'Add PI'}</button>
+      <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
     </div>
   </form>;
 }

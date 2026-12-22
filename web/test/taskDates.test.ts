@@ -1,7 +1,7 @@
 // A task's actual dates against its target ones (#562): the editor's offset chips and its summary line.
 import { describe, expect, test } from 'bun:test';
 import { dn, mk } from '../src/model/core';
-import { actualSay, offBy, offTxt } from '../src/model/taskDates';
+import { actualSay, itemDateWhy, offBy, offTxt } from '../src/model/taskDates';
 
 const T = dn('2030-03-06')!;
 const task = (o: Parameters<typeof mk>[4]) => mk('t', 'task', 'f', 'T', o);
@@ -30,5 +30,30 @@ describe('summary line (#562)', () => {
   });
   test('not started: nothing', () => {
     expect(actualSay(task({ startBy: '2030-03-02', due: '2030-03-13' }), T)).toBe('');
+  });
+});
+
+describe('typed dates a task or external refuses (#612)', () => {
+  const today = '2026-12-17', ext = (o: Parameters<typeof mk>[4]) => mk('x', 'ext', null, 'X', o);
+  const t = task({ status: 'todo', startBy: '2027-02-01', due: '2027-03-01' });
+  test('an end before its start, target or actual', () => {
+    expect(itemDateWhy(t, 'due', '2026-12-01', today)).toBe("Target end can't be before target start.");
+    expect(itemDateWhy(t, 'startBy', '2027-03-02', today)).toBe("Target end can't be before target start.");
+    expect(itemDateWhy(t, 'due', '2027-02-01', today)).toBe('');
+    const d = task({ status: 'done', startedOn: '2026-12-04', doneOn: '2026-12-10' });
+    expect(itemDateWhy(d, 'doneOn', '2026-12-01', today)).toBe("Actual end can't be before actual start.");
+    expect(itemDateWhy(d, 'startedOn', '2026-12-11', today)).toBe("Actual end can't be before actual start.");
+  });
+  test('actual dates that contradict the status, or are in the future', () => {
+    expect(itemDateWhy(t, 'startedOn', '2026-12-01', today)).toBe('A task that hasn\'t started has no actual start: set its status to In progress first.');
+    expect(itemDateWhy(task({ status: 'doing' }), 'doneOn', '2026-12-15', today)).toBe('Only a done task has an actual end: set its status to Done first.');
+    expect(itemDateWhy(task({ status: 'doing' }), 'startedOn', '2028-06-01', today)).toBe("An actual date can't be after today (2026-12-17).");
+    expect(itemDateWhy(task({ status: 'done', startedOn: '2026-12-01' }), 'doneOn', '2026-12-25', today)).toBe("An actual date can't be after today (2026-12-17).");
+    expect(itemDateWhy(ext({ status: 'atrisk' }), 'doneOn', '2027-01-05', today)).toBe('Only a delivered external has a delivered date: set its status to Delivered first.');
+    expect(itemDateWhy(ext({ status: 'delivered' }), 'doneOn', '2026-12-05', today)).toBe('');
+  });
+  test('clearing a date, and other kinds of item, are left alone', () => {
+    expect(itemDateWhy(t, 'startedOn', '', today)).toBe('');
+    expect(itemDateWhy(mk('f', 'feat', null, 'F', { startBy: '2027-02-01' }), 'due', '2026-12-01', today)).toBe('');
   });
 });

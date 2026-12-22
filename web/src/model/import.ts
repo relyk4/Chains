@@ -2,7 +2,7 @@
 // (impMatch/impApply) so importing the same file again updates instead of duplicating. Live sync reuses buildImport and
 // impApply with a field map of its own. Plain data: .xlsx's reader, which needs the page's DOMParser, is xlsx.ts.
 import { hasPs, link, mk, nid, pl, psName } from './core';
-import { isoDay, MON } from '../../../shared/dates';
+import { dayNum, isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
 import type { CField, Item, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
@@ -63,23 +63,44 @@ export function parseCSV(text: string): Rows {
   return rows.filter(r => r.some(v => String(v).trim() !== ''));
 }
 
-export function pdate(v: unknown): string {
+/** Year, month and day as YYYY-MM-DD, or '' when that day doesn't exist (Feb 30, month 13): skipped, never rolled over. */
+const realDay = (y: number, mo: number, d: number) => { const s = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; return dayNum(s) === null ? '' : s };
+/** The item date fields a file fills. */
+const DATE_F = ['startBy', 'due', 'startedOn', 'doneOn'];
+/** A file's day and month in numbers: 25/03/2027, 3/25/27, 25-03-2027, 05.03.2027. */
+const NUM_DATE = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2,4})/;
+
+/**
+ * A file's date as YYYY-MM-DD, or '' when it can't be read for sure (#653): ISO, an Excel day number, a day and month in
+ * numbers, a day, month name and year, or other text naming a month with a four-digit year. A day that doesn't exist is
+ * skipped, never kept or rolled over. Numbers with / or - are month first unless `df` (the column is day first, see
+ * dayFirst) or the first part can't be a month; with dots they're day first, as German, Dutch and Nordic Excel write
+ * them. A bare number ("12") or words ("next Tuesday") aren't dates.
+ */
+export function pdate(v: unknown, df = false): string {
   const s = String(v ?? '').trim(); if (!s) return '';
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return dayNum(s.slice(0, 10)) === null ? '' : s.slice(0, 10);
   if (/^\d{4,5}(\.\d+)?$/.test(s)) { const n = +s; if (n > 20000 && n < 80000) return isoDay(Math.floor(n) - 25569) }
-  // M/D/Y unless the first part can't be a month (then D/M/Y); impossible dates are skipped, not rolled over.
-  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  let m = s.match(NUM_DATE);
   if (m) {
-    let y = +m[3]!; if (y < 100) y += 2000; const df = +m[1]! > 12, mo = df ? +m[2]! : +m[1]!, d = df ? +m[1]! : +m[2]!;
-    if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return ''; return isoDay(Math.round(Date.UTC(y, mo - 1, d) / 864e5));
+    let y = +m[4]!; if (y < 100) y += 2000; const d1 = df || m[2] === '.' || +m[1]! > 12;
+    return realDay(y, d1 ? +m[3]! : +m[1]!, d1 ? +m[1]! : +m[3]!);
   }
   m = s.match(/^(\d{1,2})[/\- ]([A-Za-z]{3})[A-Za-z]*[/\- ,]+(\d{2,4})/);
-  if (m) { const mi = MON.findIndex(x => x.toLowerCase() === m[2]!.toLowerCase()); let y = +m[3]!; if (y < 100) y += 2000; if (mi >= 0) return isoDay(Math.round(Date.UTC(y, mi, +m[1]!) / 864e5)) }
+  if (m) { const mi = MON.findIndex(x => x.toLowerCase() === m[2]!.toLowerCase()); let y = +m[3]!; if (y < 100) y += 2000; if (mi >= 0) return realDay(y, mi + 1, +m[1]!) }
+  if (!/[a-z]/i.test(s) || !/\d{4}/.test(s)) return '';
   const t = Date.parse(s); if (!isNaN(t)) { const d = new Date(t); return isoDay(Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)) }
   return '';
 }
-// Not started, Unstarted (Shortcut) and Stuck, Working on it (Monday, #391) before the words they contain.
-export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (/done|closed|resolved|complete|released|finished|accepted/.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
+/** Whether a column of dates is written day first (#653): one numeric date whose first part can't be a month (25/03/2027)
+ * makes the whole column read that way, so 05/03/2027 beside it is 5 March, not May 3. */
+export const dayFirst = (vs: readonly string[]) => vs.some(v => { const m = v.match(NUM_DATE); return !!m && m[2] !== '.' && +m[1]! > 12 });
+/** A status saying it isn't done (#657): "Not done", "Incomplete", "Undone", "Unresolved", before the done word it holds. */
+const NOT_DONE = /\b(not[\s-]*(done|completed?|finished|resolved|closed)|incomplete|undone|unresolved|unfinished|uncompleted)\b/;
+/** A status saying it's done, as whole words, so "Abandoned" isn't "done" (#657). */
+const DONE = /\b(done|closed|resolved|completed?|released|finished|accepted)\b/;
+// Not started, Unstarted (Shortcut), the not-done words (#657) and Stuck, Working on it (Monday, #391) before the words they contain.
+export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s) || NOT_DONE.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (DONE.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
 
 export function guessMap(head: string[]): FieldMap {
   const lh = head.map(h => String(h).trim().toLowerCase()), m: FieldMap = {};
@@ -110,6 +131,9 @@ export function cfColumns(head: string[], fields: readonly CField[], taken: Read
 }
 export interface Built {
   items: ImpItem[]; rels: Release[]; nl: number; miss: number; cut: number; sub: number; multiRel: number; skip: string[]; hasSt: boolean;
+  /** Picked rows' dates that couldn't be read for sure and were left empty, and items whose start came after its end
+   * (#653), the start left empty. */
+  unread: number; endFirst: number;
   counts: Record<'obj' | 'feat' | 'task' | 'ms' | 'ext', number>;
   /** Row → the id of the item it makes ('' for none), and → the rows it waits on (links from the file, picked or not). */
   rowItem: string[]; rowDeps: number[][];
@@ -121,7 +145,7 @@ export const cell = (r: string[], m: FieldMap, f: string) => m[f]! < 0 ? '' : St
 /** A row's task status from its Status Category (c) and Status (s) cells; hasS: the file has a Status column. */
 function stOf(c: string, s: string, hasS: boolean) {
   const lc = c.toLowerCase(), p = pstatus(s); if (!lc || p === 'blocked') return hasS ? p : 'todo';
-  return /done|complete/.test(lc) ? 'done' : /progress/.test(lc) ? 'doing' : 'todo';
+  return DONE.test(lc) && !NOT_DONE.test(lc) ? 'done' : /progress/.test(lc) ? 'doing' : 'todo';
 }
 /** Whether row r's status maps to done (Import's Hide done). */
 export const rowDone = (r: string[], m: FieldMap) => (m.status! >= 0 || m.cat! >= 0) && stOf(cell(r, m, 'cat'), cell(r, m, 'status'), m.status! >= 0) === 'done';
@@ -215,12 +239,26 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
   const objOf = (r: string[]) => { const v = val(r, 'objective'); if (v) return obj(v).id; loose.obj = true; return 'id' in place.obj ? place.obj.id : obj(place.obj.name).id };
   // Row ri's picked parent, when it is of type t.
   const picked = (ri: number, t: 'obj' | 'feat') => { const u = under?.get(ri); if (!u) return ''; if ('row' in u) { const x = rowItem[u.row]; return x?.type === t ? x.id : '' } return u.type === t ? u.id : '' };
-  // An objective's or feature's own Start and Due (#557); with a Due before the Start the Start is dropped, as sync does.
-  const gd = (r: string[]) => { const startBy = pdate(val(r, 'startBy')), due = pdate(val(r, 'due')); return { startBy: grpOrderOk(startBy, due) ? startBy : '', due } };
-  rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); Object.assign(o, gd(r)); rowItem[ri] = o });
+  // Dates (#653): each column read one way round; a picked row's cell that can't be read for sure is left empty and
+  // counted, and a start after its end is left empty and counted, as the editor refuses one.
+  const df = Object.fromEntries(DATE_F.map(f => [f, dayFirst(rows.map(r => val(r, f)))]));
+  let unread = 0, endFirst = 0;
+  const date = (r: string[], ri: number, f: string) => { const raw = val(r, f), d = pdate(raw, df[f]); if (raw && !d && on(ri)) unread++; return d };
+  // An objective's or feature's own Start and Due (#557); its actual dates come from its tasks.
+  const gd = (r: string[], ri: number) => {
+    const sb = date(r, ri, 'startBy'), due = date(r, ri, 'due'), t = !grpOrderOk(sb, due);
+    if (t && on(ri)) endFirst++;
+    return { startBy: t ? '' : sb, due };
+  };
+  const dates = (r: string[], ri: number) => {
+    const sb = date(r, ri, 'startBy'), due = date(r, ri, 'due'), so = date(r, ri, 'startedOn'), dn = date(r, ri, 'doneOn'), t = !grpOrderOk(sb, due), a = !grpOrderOk(so, dn);
+    if ((t || a) && on(ri)) endFirst++;
+    return { startBy: t ? '' : sb, due, startedOn: a ? '' : so, doneOn: dn };
+  };
+  rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); Object.assign(o, gd(r, ri)); rowItem[ri] = o });
   rows.forEach((r, ri) => {
     if (lvl[ri] !== 'feat') return; const nm = val(r, 'name'), po = rowItem[pr[ri]!];
-    const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri), ...gd(r), ...ps(r) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
+    const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri), ...gd(r, ri), ...ps(r) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
   });
   const featFor = (r: string[], ri: number): string => {
     const u = picked(ri, 'feat'); if (u) return u;
@@ -230,21 +268,26 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
     if (fv) return group(fv.toLowerCase(), objOf(r), fv);
     loose.feat = true; return 'id' in place.feat ? place.feat.id : group(place.feat.name.toLowerCase(), objOf(r), place.feat.name);
   };
-  const task = (r: string[], ri: number) => { const t = keyed(mk(nid(), 'task', featFor(r, ri), val(r, 'name'), { owner: val(r, 'owner'), status: hasSt ? st(r) : 'todo', startBy: pdate(val(r, 'startBy')), due: pdate(val(r, 'due')), startedOn: pdate(val(r, 'startedOn')), doneOn: pdate(val(r, 'doneOn')), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); if (hasSt && val(r, 'status')) t.stn = val(r, 'status'); items.push(t); rowItem[ri] = t };
+  const task = (r: string[], ri: number) => { const t = keyed(mk(nid(), 'task', featFor(r, ri), val(r, 'name'), { owner: val(r, 'owner'), status: hasSt ? st(r) : 'todo', ...dates(r, ri), notes: notes(r), rel: relOf(r, ri), ...ps(r) }), r); if (hasSt && val(r, 'status')) t.stn = val(r, 'status'); items.push(t); rowItem[ri] = t };
   // Sub-tasks go after the tasks they belong to and join the same feature: the plan has three levels.
   let sub = 0;
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && lvl[pr[ri]!] !== 'task') task(r, ri) });
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && !rowItem[ri]) { if (on(ri)) sub++; task(r, ri) } });
   rows.forEach((r, ri) => {
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
-    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: pdate(val(r, 'due')), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
+    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
   // Custom field columns: a date in any form Due takes; a value that doesn't fit its field is left out.
   const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
+  const cdf = cfc.map(([, c]) => dayFirst(rows.map(r => String(r[c] ?? '').trim())));
   rows.forEach((r, ri) => {
     const it = rowItem[ri]; if (!it) return;
     const ls = normLabels(vals(r, 'labels').flatMap(v => v.split(',')).filter(l => !/^relyk-(milestone|external)$/i.test(l.trim()))); if (ls.length) it.labels = ls;
-    for (const [f, c] of cfc) { const raw = String(r[c] ?? '').trim(), x = cfParse(f, f.type === 'date' ? pdate(raw) || raw : raw); if (x !== '' && x !== null) setCustom(it, f.id, x) }
+    cfc.forEach(([f, c], k) => {
+      const raw = String(r[c] ?? '').trim(), d = f.type === 'date' ? pdate(raw, cdf[k]) : '';
+      if (f.type === 'date' && raw && !d && on(ri)) unread++;
+      const x = cfParse(f, f.type === 'date' ? d : raw); if (x !== '' && x !== null) setCustom(it, f.id, x);
+    });
   });
   // Every row's item is made, so a picked row lands where it would in a whole import; then only the picked rows' items,
   // the items above them and the releases they use are kept.
@@ -254,7 +297,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
   const used = new Set([...builtin, ...cfc.map(([, c]) => c)]), skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
-  return { items: kept, rels: rl, nl, miss, cut, sub, multiRel, skip, hasSt, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, loose };
+  return { items: kept, rels: rl, nl, miss, cut, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, loose };
 }
 
 /** amb: the imported objectives and features left unmatched because more than one in the plan has their name. */
@@ -342,6 +385,8 @@ export function impNotes(b: Built) {
   if (b.sub) nt.push(`${pl(b.sub, 'sub-task')} became ${b.sub === 1 ? 'a task' : 'tasks'} in the parent's feature: plans have three levels.`);
   if (b.miss) nt.push(`${b.miss} dependency ${b.miss === 1 ? 'entry names' : 'entries name'} no item in the file and will be skipped.`);
   if (b.multiRel) nt.push(`${pl(b.multiRel, 'issue')} with more than one Fix Version will go in the first one: an item has one release.`);
+  if (b.unread) nt.push(`${pl(b.unread, 'date')} could not be read for sure and will be left empty. Dates read best as 2027-03-31.`);
+  if (b.endFirst) nt.push(`${pl(b.endFirst, 'item')} ${b.endFirst === 1 ? 'has an end before its start' : 'have an end before their start'}; the start will be left empty.`);
   if (b.skip.length) nt.push(`Not imported, no matching plan field: ${b.skip.slice(0, 8).join(', ')}${b.skip.length > 8 ? ` and ${b.skip.length - 8} more` : ''}.`);
   return nt;
 }

@@ -4,9 +4,9 @@
 import type { ReactNode } from 'react';
 import { dn, fd } from '../model/core';
 import { GRP_ORDER, grpEnd, isGrp, setGrpDate } from '../model/grpDates';
-import { offBy, offTxt } from '../model/taskDates';
+import { itemDateWhy, offBy, offTxt } from '../model/taskDates';
+import { today } from '../../../shared/dates';
 import type { Computed, Item, Plan } from '../model/types';
-import { toast } from '../state/store';
 import { DateIn, DateSay } from './edparts';
 
 type Df = 'startBy' | 'due' | 'startedOn' | 'doneOn';
@@ -20,7 +20,8 @@ export function DatesBox({ C, it }: { C: Computed; it: Item }) {
   const g = isGrp(it) ? C.gd[it.id] : undefined, id = it.id;
   const set = (f: Df) => (S: Plan, v: string) => { const o = S.items.find(x => x.id === id); if (!o) return; if (g && (f === 'startBy' || f === 'due')) setGrpDate(o, f, v); else o[f] = v };
   const field = (f: Df, cls: string, x: { min?: string; max?: string; placeholder?: string } = {}, chip: ReactNode = null) => <div className={'dts-f ' + cls}>
-    <DateIn label={<span className="vh">{WORD[f]}</span>} id={'f-' + f} data-f={f} value={it[f]} set={set(f)} onRefuse={g ? () => toast(GRP_ORDER) : undefined} {...x} />{chip}</div>;
+    <DateIn label={<span className="vh">{WORD[f]}</span>} id={'f-' + f} data-f={f} value={it[f]} set={set(f)} outside={g ? GRP_ORDER : undefined}
+      check={g ? undefined : v => itemDateWhy(it, f, v, today())} {...x} />{chip}</div>;
   const shown = (f: 'startedOn' | 'doneOn', cls: string, v: ReactNode, chip: ReactNode) => <div className={'dts-f field ' + cls}>
     <label className="vh" htmlFor={'f-' + f}>{WORD[f]}</label><output id={'f-' + f} className="dts-ro">{v}</output>{chip}</div>;
   const sb = dn(it.startBy), due = dn(it.due), as = g ? g.afrom : dn(it.startedOn), ae = g ? g.ato : dn(it.doneOn);
