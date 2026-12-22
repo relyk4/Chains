@@ -146,6 +146,9 @@ function recentGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): Group[]
 /** Every group for the query, in order. planHits: this plan's matching items, for Find on map. */
 export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): { groups: Group[]; planHits: PlanHit[] } {
   const { query, S } = ctx, empty = isEmpty(query), f = query.f;
+  // What couldn't be read (too long, a bad date or number) is said first; with nothing left to search, it's all there is.
+  const err: Group | null = query.err ? { key: 'qe', title: 'Search', total: 0, rows: [], note: query.err } : null;
+  if (err && empty) return { groups: [err], planHits: [] };
   const only = itemOnly(query);
   const groups: Group[] = [], sg = suggestions(ctx.q, S, ctx.planNames, ctx.setQ);
   if (sg) groups.push(sg);
@@ -169,5 +172,6 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   const sp = empty ? null : sprintGroup(ctx, only);
   if (sp) groups.push(sp);
   if (f.type && typeOf(f.type) === f.type && !Object.hasOwn(TYPE_WORD, f.type)) groups.unshift({ key: 'bad', title: 'Filter', total: 0, rows: [], note: `No type called "${f.type}". Try task, feature, objective, milestone, external, release, decision or raid.` });
+  if (err) groups.unshift(err);
   return { groups, planHits: planHits.filter(h => h.kind === 'item') };
 }

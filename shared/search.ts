@@ -5,6 +5,7 @@
 // (due<2027-01-15 on the target end, start>=2027-01-01 the target start, started>2027-01-01 the actual start,
 // done<=2027-02-01 the actual end, sp>=5; due:none for none), joined by AND (or nothing), OR and NOT, with parentheses.
 // Words and filter values match in any case; a filter's value may be quoted to hold spaces.
+import { dayNum } from "./dates";
 
 export const FILTER_KEYS = ["type", "status", "owner", "release", "plan", "label", "sprint", "pi"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
@@ -28,7 +29,6 @@ const TYPES: Record<string, string> = {
   milestone: "ms", ms: "ms", milestones: "ms", external: "ext", ext: "ext", externals: "ext", release: "rel", releases: "rel",
   decision: "dec", dec: "dec", decisions: "dec", raid: "raid",
 };
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const isKey = <K extends string>(ks: readonly K[], k: string): k is K => (ks as readonly string[]).includes(k);
 
 type Tok = { k: "(" | ")" | "and" | "or" | "not" } | { k: "t"; n: Node };
@@ -40,7 +40,8 @@ function term(key: string | undefined, op: string | undefined, val: string, raw:
     if (isKey(CMP_KEYS, k)) {
       const o = (op === ":" ? "=" : op) as Op;
       if (v === "none" && o === "=") return { t: "cmp", k, op: o, v: "" };
-      if (k === "sp" ? Number.isFinite(Number(v)) && v !== "" : ISO.test(v)) return { t: "cmp", k, op: o, v };
+      // A date must be a real day: 2027-13-45 is refused like due<banana, not compared as text.
+      if (k === "sp" ? Number.isFinite(Number(v)) && v !== "" : dayNum(v) !== null) return { t: "cmp", k, op: o, v };
       bad.push(raw); return null;
     }
   }
@@ -90,7 +91,7 @@ function parse(ts: Tok[]): Node | null {
   return join("and", a);
 }
 
-/** Reads a query. An unknown key is a word; a date or SP comparison that isn't one is left out and named in err. */
+/** Reads a query. An unknown key is a word; a date (a real day) or SP comparison that isn't one is left out and named in err. */
 export function parseQuery(s: string): Query {
   // A query past the limit isn't read at all (tooLong() says so), so a long one costs nothing.
   if (s.length > MAX_Q) return { words: [], f: {}, late: false, risk: false, expr: null, adv: false, err: TOO_LONG };
