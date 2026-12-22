@@ -135,6 +135,31 @@ describe("AccountsTest", () => {
     expect((await call(srv.port, "GET", `/api/plans/${pl.id}`, undefined, cy))[0]).toBe(404);
   });
 
+  test("the only admin who can sign in can't stop being an admin (#771)", async () => {
+    const [, me] = await call(srv.port, "GET", "/api/me", undefined, admin);
+    const id = me.person.id, patch = (who: string, body: Json) => call(srv.port, "PATCH", `/api/people/${id}`, body, who);
+    const no: [number, Json, string] = [400, { error: "This is the only admin who can sign in. Make another admin first: without one, nobody can manage people, modules or access" }, ""];
+    expect(await patch(admin, { role: "member", rev: me.person.rev })).toEqual(no);
+    expect(await patch(admin, { role: "pm", name: "Demoted" })).toEqual(no);
+    // an admin with no password can't sign in, so doesn't count
+    const [, ed] = await call(srv.port, "POST", "/api/people", { login: "ed@agency.mil", password: "temporary5", role: "admin" }, admin);
+    expect((await call(srv.port, "DELETE", `/api/people/${ed.id}/password`, {}, admin))[1].has_password).toBe(false);
+    expect(await patch(admin, { role: "member" })).toEqual(no);
+    // nothing was changed by the refused requests, and a team move keeps the role (#489 drops only a PM's)
+    const [, t] = await call(srv.port, "POST", "/api/teams", { name: "Front office" }, admin);
+    expect((await patch(admin, { team_id: t.id }))[1]).toMatchObject({ role: "admin", name: "Root Admin", team_id: t.id });
+    expect((await patch(admin, { team_id: null, role: "admin" }))[1]).toMatchObject({ role: "admin", team_id: null });
+    // once another admin has a password, it goes through: now a member, who can't take the role back
+    await call(srv.port, "PUT", `/api/people/${ed.id}/password`, { password: "temporary6" }, admin);
+    expect((await patch(admin, { role: "member" }))[1]).toMatchObject({ role: "member", can: ["name"] });
+    expect((await patch(admin, { role: "admin" }))[0]).toBe(403);
+    // the other admin gives it back, and can be demoted in turn while the first can sign in
+    const [, , eds] = await call(srv.port, "POST", "/api/auth/login", { login: "ed@agency.mil", password: "temporary6" });
+    await call(srv.port, "POST", "/api/auth/password", { current: "", password: "eds own pass" }, eds);
+    expect((await patch(eds, { role: "admin" }))[1].role).toBe("admin");
+    expect((await call(srv.port, "PATCH", `/api/people/${ed.id}`, { role: "member" }, admin))[1].role).toBe("member");
+  });
+
   test("the only admin who can sign in can't turn off their own password (#691)", async () => {
     const [, me] = await call(srv.port, "GET", "/api/me", undefined, admin);
     const off = () => call(srv.port, "DELETE", `/api/people/${me.person.id}/password`, {}, admin);

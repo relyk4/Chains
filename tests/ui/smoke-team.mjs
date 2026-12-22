@@ -793,6 +793,17 @@ try {
       ok(C.$('#pt-edit') && cap().value === '101' && cap().getAttribute('aria-invalid') === 'true' && C.$(`#pt-cap-${ids[SAM]}-err`)?.textContent === 'Capacity is a whole percent from 1 to 100.'
         && (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).capacity_pct === c0 && c0 !== undefined, 'capacity % 0 and 101 are refused under the field, not made 1 or 100, and Save keeps the dialog open (#584)')}
     [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle();
+    // #771: the only admin can't make themselves a Member; the refusal is said under Role and the dialog stays open.
+    {const ADA = 'ada@demo.example', me = (await api(ADA, 'GET', 'people')).find(p => p.login === ADA), role = () => C.$('#pt-edit [aria-label="Role for Ada Admin"]');
+      C.$(`#pt-people [data-person="${me.id}"] .pt-mo`).click(); await settle();
+      C.$(`#pt-pm-${me.id} [data-pe=edit]`).click(); await settle();
+      await C.pick(role(), 'member'); C.$('#pt-edit-save').click(); await until(() => C.$('#pt-role-err'), 'the refusal under Role');
+      ok(C.$('#pt-edit') && role().getAttribute('aria-invalid') === 'true' && role().getAttribute('aria-describedby') === 'pt-role-err' && C.$$('#pt-edit .ferr').length === 1
+        && C.$('#pt-role-err').textContent === 'This is the only admin who can sign in. Make another admin first: without one, nobody can manage people, modules or access'
+        && (await api(ADA, 'GET', 'people')).find(p => p.id === me.id).role === 'admin', 'the only admin making themselves a Member is refused under Role, the dialog stays open and they stay an admin (#771)');
+      await C.pick(role(), 'admin');
+      ok(!C.$('#pt-role-err') && !role().getAttribute('aria-invalid'), 'picking a role again takes the refusal away');
+      [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle()}
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
     C.$('#pt-tab-teams').click(); await settle();

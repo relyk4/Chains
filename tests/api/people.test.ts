@@ -110,6 +110,9 @@ describe("PeopleTest", () => {
 
     async test_8_listed_admins_stay_admins() {
       await refused("root@agency.mil", "PATCH", `/api/people/${ids.root}`, { role: "member" }, 400);
+      // an admin the list doesn't name may stop being one, by their own hand too: --admins always leaves an admin (#771)
+      await as("root@agency.mil", "PATCH", `/api/people/${ids.kim}`, { role: "admin" });
+      expect((await as("kim@agency.mil", "PATCH", `/api/people/${ids.kim}`, { role: "member" })).role).toBe("member");
       // someone listed who signs in later is an admin from the start
       expect((await as("other@agency.mil", "GET", "/api/me")).person.role).toBe("admin");
     },
