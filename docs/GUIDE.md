@@ -926,8 +926,10 @@ Settings) collects the team's ideas.
   feature or a feature under an objective, with the idea in its notes. The
   idea turns *Planned* and its button opens the new item.
 - **Score** (optional): who can change the idea gives it a RICE or WSJF score
-  from its factors, the same formulas as a plan's tasks. *Highest score*
-  above the list puts the scored ideas first.
+  from its factors, the same formulas as a plan's tasks. The dialog shows the
+  score before you save; Confidence is a percent from 0 to 100, Effort and Job
+  size are above 0, and the other factors 0 or more. *Highest score* above the
+  list puts the scored ideas first.
 - **Views**: *List*, *Now · next · later* (a board with a column for ideas
   not sorted yet) and *Value · effort* (a matrix of quick wins, big bets,
   fill-ins and time sinks, with the ideas not scored yet under it). Who may
