@@ -1463,6 +1463,22 @@ try {
     ok(cell('1.1.2', 'name').textContent.includes('Guide v2') && it('t2').name === 'Guide v2' && it('t1').owner === 'Jo', 'the next edit, to a field that isn\'t locked, shows and saves');
     E.close()}
 
+  // #689: the Grid's Owner cell offers the people, and a person's name typed there makes the task theirs, as the item editor does
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', owner: 'Jo'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', owner: 'Jo'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Grid owners', data: {title: 'Grid owners', items}});
+    const E = await page(MO, html), cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const typeIn = async (td, v) => {td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(E.w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new E.w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid');
+    cell('1.1.1', 'owner').dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle();
+    {const inp = cell('1.1.1', 'owner').querySelector('input'), dl = inp && E.d.getElementById(inp.getAttribute('list'));
+      ok([...dl?.options ?? []].some(o => o.value === 'Sam Member'), 'the Grid\'s Owner cell offers the people to pick from');
+      inp?.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle()}
+    await typeIn(cell('1.1.1', 'owner'), 'Sam Member'); await typeIn(cell('1.1.2', 'owner'), 'Zed'); await saved();
+    const P = (await api(MO, 'GET', 'plans/' + pl.id)).data, it = id => P.items.find(i => i.id === id);
+    ok(it('t1').owner === 'Sam Member' && it('t1').ownerId === ids[SAM] && it('t2').owner === 'Zed' && it('t2').ownerId === undefined, 'a person\'s name typed in the Grid links the task to them; other text stays text: ' + JSON.stringify([it('t1').ownerId, it('t2').ownerId]));
+    ok((await api(SAM, 'GET', 'inbox')).entries.some(e => e.kind === 'assign' && e.plan.id === pl.id && e.items.some(i => i.id === 't1')), 'the person typed in the Grid\'s Owner cell gets the assignment in their Inbox');
+    E.close()}
+
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');

@@ -28,7 +28,7 @@ import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
-import { setHrs, setSp } from './ItemEditor';
+import { putOwner, setHrs, setSp, usePeopleList } from './ItemEditor';
 import { stampStatus } from '../model/core';
 import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
@@ -277,9 +277,9 @@ function setCell(id: string, k: string, v: string) {
     else if (DATES[k]) fld(it)[k] = okd(v);
     else if (k === 'labels') { const ls = parseLabels(v); if (ls.length) it.labels = ls; else delete it.labels }
     else if (k === 'pi' || k === 'sprint') { const x = v.trim().slice(0, 120); if (x) it[k] = x; else delete it[k] }
+    // Typed owner text matches people by name (#200), as in the item editor: a person's name links the task to them.
+    else if (k === 'owner') putOwner(it, unspace(v), store.get().ownerOut?.people);
     else fld(it)[k] = unspace(v);
-    // Typed owner text matches people by name (#200); a person picked before no longer applies.
-    if (k === 'owner') delete it.ownerId;
   });
   return true;
 }
@@ -293,6 +293,8 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
   // A date cell's text refused on Enter or Tab: marked until the next key.
   const [bad, setBad] = useState(false);
+  // The Owner cell offers the people the item editor's Owner box does.
+  const people = usePeopleList('gcell');
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
@@ -350,6 +352,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
       if (v === null || (v && rule?.(v))) { fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
+  if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
   return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 
