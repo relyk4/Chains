@@ -3,7 +3,7 @@
 // endpoint in the same transaction as the change itself, so the two can never disagree. seq is the counter the page
 // polls: "anything new since N?".
 import type { Database } from "bun:sqlite";
-import { can, canSee, type Person } from "./access";
+import { byline, can, canSee, type Person } from "./access";
 import { dumps, loads, toInt, type Dict } from "./compat";
 import { offKinds } from "./modules";
 import type { Reply } from "./routes";
@@ -210,20 +210,21 @@ function span(r: Dict): string {
   return days + (typeof r.note === "string" && r.note ? ` (${r.note})` : "");
 }
 
-interface ChangeRow { seq: number; team_id: number | null; at: number; person_id: number | null; kind: string; record_id: string; before: string | null; after: string | null }
+/** via_token (#708): the name of the access token the change came in with, copied so it outlives the token. */
+interface ChangeRow { seq: number; team_id: number | null; at: number; person_id: number | null; kind: string; record_id: string; before: string | null; after: string | null; via_token: string | null }
 
 /** Write one change. team_id is the record's team after the change (before it, for a deletion or a move out of a
  * team); history for a team also finds changes whose before was in it. by is who made it, null for the server. */
 export function logTeamChange(con: Database, by: Person | null, kind: string, recordId: number | string, teamId: number | null,
   before: Dict | null, after: Dict | null, at: number): void {
-  con.query("INSERT INTO team_changes(team_id, at, person_id, kind, record_id, before, after) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
-    teamId, at, by?.id ?? null, kind, String(recordId), before && dumps(before, { compact: true }), after && dumps(after, { compact: true }));
+  con.query("INSERT INTO team_changes(team_id, at, person_id, kind, record_id, before, after, via_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
+    teamId, at, by?.id ?? null, kind, String(recordId), before && dumps(before, { compact: true }), after && dumps(after, { compact: true }), by?.via_token ?? null);
 }
 
 /** Who last changed a record, for a 409's "someone changed this". */
 export function lastChangedBy(con: Database, kind: string, recordId: number | string, name: (id: number) => string): string | null {
-  const r = con.query("SELECT person_id FROM team_changes WHERE kind=? AND record_id=? ORDER BY seq DESC LIMIT 1").get(kind, String(recordId)) as { person_id: number | null } | null;
-  return r?.person_id == null ? null : name(r.person_id);
+  const r = con.query("SELECT person_id, via_token FROM team_changes WHERE kind=? AND record_id=? ORDER BY seq DESC LIMIT 1").get(kind, String(recordId)) as Pick<ChangeRow, "person_id" | "via_token"> | null;
+  return r?.person_id == null ? null : byline(name(r.person_id), r.via_token);
 }
 
 const latest = (con: Database) => (con.query("SELECT COALESCE(MAX(seq), 0) n FROM team_changes").get() as { n: number }).n;
@@ -271,8 +272,9 @@ export function routeChanges(method: string, p: string[], q: Map<string, string>
     const teamName = (id: unknown) => (typeof id === "number" ? (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? "a deleted team" : "no team");
     return [rows.map(r => {
       const before = r.before === null ? null : loads(r.before) as Dict, after = r.after === null ? null : loads(r.after) as Dict;
-      const who = r.person_id === null ? "The server" : names(r.person_id);
-      return { seq: r.seq, at: r.at, by: r.person_id === null ? null : who, kind: r.kind, record_id: r.record_id, team_id: r.team_id, before, after,
+      const who = r.person_id === null ? "The server" : byline(names(r.person_id), r.via_token);
+      return { seq: r.seq, at: r.at, by: r.person_id === null ? null : who, via_token: r.via_token === null ? null : { name: r.via_token },
+        kind: r.kind, record_id: r.record_id, team_id: r.team_id, before, after,
         // self: the change was to the changer's own record (a person's own row, or their own OOO).
         summary: KINDS[r.kind]?.describe(who, before, after, teamName, r.person_id !== null && (r.kind === "person" ? String(r.person_id) === r.record_id : (after ?? before)?.person_id === r.person_id)) ?? `${who} changed a ${r.kind}` };
     }), 200];

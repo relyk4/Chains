@@ -153,7 +153,7 @@ Then:
   ExecStart=/usr/local/bin/oauth2-proxy --alpha-config=/etc/chains/oauth2-proxy.yaml \
     --redirect-url=https://chains.corp/oauth2/callback --email-domain=* \
     --skip-provider-button --cookie-expire=12h \
-    --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$$'
+    --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$$' --skip-auth-route='^/ext/'
   ```
 
 - Start Chains with `--name-header X-Forwarded-Name` as well (or
@@ -291,6 +291,7 @@ oauth2-proxy \
   --skip-provider-button \
   --cookie-expire=12h \
   --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$' \
+  --skip-auth-route='^/ext/' \
   --backend-logout-url="https://keycloak.corp/realms/corp/protocol/openid-connect/logout?id_token_hint={id_token}"
 ```
 
@@ -329,6 +330,25 @@ owner's Calendar shows (their team), read only. Outlook on the desktop fetches
 it from the person's own computer; Outlook on the web fetches it from
 Microsoft's servers, so there it works only if those can reach `chains.corp`.
 Leave the flag out and everything else works; the feed just doesn't load.
+
+### AI access
+
+With *Access tokens* turned on (see [HOSTING.md](HOSTING.md#ai-access)), an
+AI app or a script signs in with a token instead of Keycloak: it can't follow
+a browser sign-in. The commands in this guide let `/ext/` through to Chains,
+which checks the token itself:
+
+```sh
+  --skip-auth-route='^/ext/'
+```
+
+It has no `$`, so it is written the same in a systemd unit. Every other address
+still needs the Keycloak sign-in. A request to `/ext/` without a valid token
+gets 401 from Chains, not a redirect to Keycloak. oauth2-proxy passes the
+`Authorization` header through on this route, and Chains ignores
+`X-Forwarded-Email` and the other proxy headers on `/ext/`, so a forged one
+signs nobody in. While *Access tokens* is off, `/ext/` answers 404. Leave the
+flag out and nothing else changes; AI apps and scripts just can't connect.
 
 ## 5. Run them with systemd
 
@@ -372,7 +392,7 @@ ExecStart=/usr/local/bin/oauth2-proxy --provider=keycloak-oidc \
   --https-address=0.0.0.0:443 --tls-cert-file=/etc/chains/tls.crt --tls-key-file=%d/tls.key \
   --upstream=http://127.0.0.1:8080/ --email-domain=* --allowed-group=chains-users \
   --skip-provider-button --cookie-expire=12h \
-  --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$$' \
+  --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$$' --skip-auth-route='^/ext/' \
   --backend-logout-url="https://keycloak.corp/realms/corp/protocol/openid-connect/logout?id_token_hint={id_token}"
 DynamicUser=yes
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -452,8 +472,10 @@ live in the browser's cookie.
   `--cookie-expire`.
 - **Names from Keycloak** (`--name-header`) are trusted the same way: only
   oauth2-proxy can set that header. A header that arrives twice is ignored.
-- **The calendar feed** (`/feed/…`, see step 4) is the one path oauth2-proxy
-  lets through without a sign-in. It carries only time off and holidays, and
+- **The calendar feed** (`/feed/…`, see step 4) and **AI access** (`/ext/…`)
+  are the paths oauth2-proxy lets through without a sign-in. Under `/ext/`
+  Chains signs a request in by its access token alone, or refuses it (401).
+- The calendar feed carries only time off and holidays, and
   only for whoever holds its secret address; *Regenerate* or *Turn off* in
   *Subscribe* stops the old one at once. Chains keeps only a hash of each
   address and leaves it out of its log; oauth2-proxy's own request log
@@ -489,7 +511,7 @@ docker run -d --name oauth2-proxy --restart unless-stopped --network chains \
   --https-address=0.0.0.0:443 --tls-cert-file=/etc/chains/tls.crt --tls-key-file=/etc/chains/tls.key \
   --upstream=http://relyk-chains:8080/ --email-domain='*' --allowed-group=chains-users \
   --skip-provider-button --cookie-expire=12h \
-  --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$' \
+  --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$' --skip-auth-route='^/ext/' \
   --backend-logout-url="https://keycloak.corp/realms/corp/protocol/openid-connect/logout?id_token_hint={id_token}"
 ```
 

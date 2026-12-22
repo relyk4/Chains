@@ -553,6 +553,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     vis('hidden'); await theirs(ts => {ts.find(t => t.id === tid).name = 'While hidden'});
     vis('visible'); await settle();
     ok(nameOf(tid) === 'While hidden', 'coming back to the tab checks right away');
+    await fetch(url + '/edits', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({edits: [{op: 'set', id: other, set: {name: 'Edited by Alex'}}]})});
+    await check();
+    ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
     const np = await (await fetch(origin + 'api/plans', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({name: 'Alex plan'})})).json();
     await check(); const listed = () => $$('#plans [data-plan]').map(r => r.dataset.plan);
     ok(listed().includes(np.id), 'a plan someone else creates appears in the sidebar');

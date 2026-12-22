@@ -20,7 +20,8 @@ shared/                Pure modules imported by server/ and web/ (each with a *.
   ownerout.ts          Tasks whose owner is out (#200)
   whosout.ts           Who's out in the next ten working days (#206)
 web/                   The page: React 19 + TypeScript, Radix primitives (web/ARCHITECTURE.md)
-  src/model/           Pure TypeScript: the plan model, compute, link routing, import, export, live sync
+  src/model/           Pure TypeScript: the plan model, compute, link routing, import, export, live sync; the server
+                       reads plans with it too (server/planmodel.ts, decision 190)
   src/state/           The store, hooks, actions, sizes, sideways scrolling, the HTTP API, preferences
   src/surfaces/        One component per surface (map, Grid, Gantt, editor, History…)
   src/ui/              Shared pieces: dialog shell, menus, icon, small controls
@@ -188,6 +189,12 @@ those semantics.
     updates that version instead of adding one.
   - `POST …/versions` (Save version) takes `{note, base_rev}` and answers 409
     when `base_rev` is stale.
+  - `POST …/edits` (#717, `server/planedits.ts`) applies a list of small edits
+    to the stored plan with the page's model (`stampStatus`, `placeItem`,
+    `delPlan`, the link loop check, then rules and repeats) and saves the
+    result through `savePlan()` like a PUT, keeping view state as stored;
+    `server/planeffects.ts` compares `compute()` before and after to say what
+    the change caused.
 - **Backups**: `backupNow()` copies the database with `VACUUM INTO` to
   `<data>/backups/planner-YYYY-MM-DD.db` at startup and then hourly if today's
   copy is missing, keeping the newest `--backups` (default 14; 0 = off).
@@ -313,6 +320,20 @@ those semantics.
   as all-day events, each part-day OOO as a timed event converted from the
   server's zone to UTC by `wallToUtc()`) and the team's holidays, folded at 75
   octets. `/api/feed` is part of the Calendar module.
+- **Access tokens** (#707, #708, #710, decision 188; `server/tokens.ts`, `surfaces/Tokens.tsx`, `state/tokens.ts`):
+  `access_tokens` holds each token's SHA-256, name, expiry day and `last_used`; revoking sets `revoked` and keeps the
+  row. `makeHandler` in `http.ts` strips a leading `/ext` and, for those requests only, resolves `me` with
+  `tokenAuth()` from `Authorization: Bearer` instead of the proxy's header or the cookie, sets `via` to `"token"` and
+  `me.via_token` to the token's name, then runs the same routes; `tokenRefused()` is the one place that keeps a
+  token off tokens, sign-in, passwords and the module's switch. `byline()` in `access.ts` words what a token records
+  (`Name (via token "x")`): the request's `user` string for plans, `team_changes.via_token` for shared records,
+  `audit()`'s `who`. The module is `tokens` in `MODULES` (off until turned on).
+- **AI tools** (#711, decision 189; `server/mcp/`): `index.ts` answers `POST /ext/mcp` (after the token check in
+  `http.ts`) for the 2026-07-28 revision and the 2025 handshake; `tools.ts` holds the registry `TOOLS` and
+  `toolsFor()`, which filters it by role and modules; each area's tools live in their own file (`whoami.ts`,
+  `calendar.ts`) built from the types in `kit.ts`. A tool's `ctx.api()` runs `route()` as the token's owner in its
+  own transaction, the same path `/ext/api/` takes. `coverage.ts` marks the rest of `docs/API.md`; `mcp.test.ts`
+  checks every row is marked.
 - **Time off** (#210, decision 79; `shared/pto.ts`, `server/timeoff.ts`,
   `surfaces/TimeOff.tsx`, `state/timeoff.ts`): `ptoYear()` runs a person's
   year in day order (pay days from `payDays()` in `shared/dates.ts` add the
