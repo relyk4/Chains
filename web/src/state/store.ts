@@ -75,7 +75,8 @@ interface Cur { id: string; rev: number; name: string; archived?: boolean; updat
   scenario?: { of: string };
   /** The open plan's links into other plans (#380), by external item id, as the server read them. */
   xrefs?: Record<string, XrefInfo> }
-export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
+/** retry: not saved, and the page tries again by itself (#618). */
+export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string; retry?: true }
 export interface AppState {
   /** S and C together, replaced on every commit so hooks see a new object. S itself is edited in place by mutate(). */
   plan: { S: Plan; C: Computed; oo: ReadonlyMap<string, string> };
@@ -335,7 +336,7 @@ async function saveNow(s: string, force: boolean) {
     // Only view state was unsaved (a tab, a collapsed row): load their version, which keeps this page's view, not the dialog.
     if (e.status === 409) { if (!edited()) setTimeout(poll); else if (!conflicted) { conflicted = true; conflict(e.body) } }
     else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
-    else if (!e.status || e.status >= 500) { setSave('Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', 'err'); saveT = setTimeout(flush, 5000) }
+    else if (!e.status || e.status >= 500) { set({ save: { text: 'Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', cls: 'err', tip: '', retry: true } }); saveT = setTimeout(flush, 5000) }
     else setSave('Not saved: ' + e.message, 'err');
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
 }
