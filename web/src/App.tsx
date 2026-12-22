@@ -35,6 +35,7 @@ import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
 import { ErrorRetry } from './ui/parts';
+import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
 
@@ -54,6 +55,15 @@ function Unloaded({ err }: { err: string }) {
   return <ToolPage id="unloaded" icon="alert" title={err ? 'Plans not loaded' : 'Cannot reach the server'} narrow search={false}>
     <ErrorRetry retryId="unloaded-retry" onRetry={() => void boot()}>{`${err ? `The server could not load your plans: ${err.replace(/\.$/, '')}.` : 'The server cannot be reached, so your plans could not be loaded.'} Nothing is lost: they are kept on the server. This page tries again every few seconds and opens your plan once the server answers.`}</ErrorRetry>
   </ToolPage>;
+}
+
+/** Saving failed (#618): said over everything but dialogs, so a panel covering the save dot can't hide it, until a save
+ * gets through. */
+function SaveAlert() {
+  const save = useStore(s => s.save), open = useStore(s => s.cur !== null);
+  if (save.cls !== 'err' || !open) return null;
+  return <div className="toast savealert" id="savealert" role="alert"><Ico n="alert" />
+    <span>{save.text + (save.retry ? ' Your changes are kept in this tab and saved as soon as saving works again. Keep this tab open until then.' : '')}</span></div>;
 }
 
 function Toast() {
@@ -117,6 +127,7 @@ export function App() {
     <Keys />
     <SyncRunner settingsOpen={set !== null} showSettings={() => openSettings('int')} />
     <Conflict />
+    <SaveAlert />
     <Toast />
     {/* The description every map and Gantt row points to (aria-describedby). */}
     <span id="row-hint" hidden>Press Enter to open</span>

@@ -1327,8 +1327,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await until(() => /cannot reach the server/.test($4('#save')?.getAttribute('aria-label') ?? ''), 'the failed save');
     $4('#acct-btn').click(); await settle();
     ok($4('#conn')?.textContent === 'Cannot reach the server' && !/Failed to fetch/.test($4('#save').getAttribute('aria-label')), 'while saving fails, the account menu says the server cannot be reached, in plain words like the save line');
+    ok($4('#savealert[role=alert]')?.textContent.startsWith('Not saved: cannot reach the server') && /Keep this tab open/.test($4('#savealert').textContent), 'while saving fails a lasting notice says so where no panel covers it, and to keep the tab open (#618)');
     down = false; await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? ''), 'the save once the server is back', undefined, 6000);
-    ok($4('#conn')?.textContent === 'Saved on the local server', 'once a save gets through, it says saved on the server again');
+    ok($4('#conn')?.textContent === 'Saved on the local server' && !$4('#savealert'), 'once a save gets through, it says saved on the server again and the notice goes');
     f4.typeTo($4('#ttl'), name); await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? '') && $4('#ttl').value === name, 'the name put back', undefined, 2000);
     w4.close()}
 });

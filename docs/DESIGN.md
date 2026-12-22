@@ -815,7 +815,8 @@ blocked chain lchain`, `reached`, `committed atrisk delivered`. The link tag
 `.tp` (`.FS .SS .FF .SF`, `.bk`) letters a link in its colour.
 
 ### Toast `.toast`
-A short message at the bottom (`toast(text)`).
+A short message at the bottom (`toast(text)`). While saving fails, a lasting one (`.savealert`, role `alert`) sits at
+the top instead, over the side panels that cover the save dot, until a save gets through (#618).
 
 ## Writing
 
