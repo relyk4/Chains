@@ -94,7 +94,7 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
   const me = s.people.find(p => p.me), mine = me?.card ?? null, [now, setNow] = useState(at);
   useEffect(() => { const t = setInterval(() => setNow(performance.now()), 250); return () => clearInterval(t) }, []);
   useKeys(k => {
-    if (k === 'R') { void reveal(); return true }
+    if (k === 'R' && s.can_reveal) { void reveal(); return true }
     const c = me?.watching ? null : keyCard(k, s.deck);
     if (c) void vote(c);
     return !!c;
@@ -112,8 +112,9 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
       <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
       <span className="pk-sp" />
       <span className="pk-btns">
-        {/* Reveal leads only once there's a card to show. */}
-        <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
+        {/* Reveal leads only once there's a card to show; only the person in charge or an admin reveals by hand (#781). */}
+        {s.can_reveal ? <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
+          : s.lead ? <span className="pk-who" id="pk-who-reveals"><Ico n="eye" />{`${s.lead}${left !== null || s.options.reveal_at !== null ? ' or the timer' : ''} reveals the cards`}</span> : null}
         <button className="btn" id="pk-skip" onClick={() => { void skip().then(ok => { if (ok) toast('Story skipped.') }) }}><Ico n="skip" />Skip</button>
       </span>
     </div>
@@ -126,7 +127,7 @@ function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
             return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}><Face c={c} /></button></Tip>;
           })}
         </div>
-        <p className="vh" id="pk-keys">Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure, C a break, R reveals.</p>
+        <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure, C a break${s.can_reveal ? ', R reveals' : ''}.`}</p>
       </div>}
   </>;
 }

@@ -76,6 +76,8 @@ interface Session {
   custom: Custom | null;
   /** Who left the round open (#404): a reveal at its time with nobody's request behind it saves under their name. */
   openBy?: string;
+  /** Who started the session (#781): in charge of revealing by hand. Missing on a round left open before #781. */
+  by?: number;
 }
 /** A session that ended: what it estimated, read-only. ended and created are Unix seconds. */
 interface Archived { id: string; name: string; created: number; ended: number; stories: Story[] }
@@ -152,6 +154,15 @@ function sweep(con: Database, t: number) {
 
 const present = (s: Session, t: number) => [...s.people.values()].filter(p => t - p.seen <= HERE_S);
 
+/** The person in charge (#781), while they're in the session: whoever started it. */
+function lead(s: Session, t: number): Seat | null {
+  const seat = s.by === undefined ? undefined : s.people.get(s.by);
+  return seat && t - seat.seen <= HERE_S ? seat : null;
+}
+/** Only the person in charge or an admin reveals by hand; with the person in charge gone, anyone does, so a round is
+ * never stuck. The timer, auto-reveal and an open round's time reveal by themselves. */
+const canReveal = (s: Session, me: Person, t: number) => { const l = lead(s, t); return !l || l.id === me.id || me.role === "admin" };
+
 /** Someone came or went (by the 20-second rule): that is a change too, so pollers see the table update. */
 function checkHere(s: Session, t: number) {
   const k = present(s, t).map(p => p.id).sort((a, b) => a - b).join(",");
@@ -184,6 +195,7 @@ function view(con: Database, s: Session, me: Person, t: number): Dict {
   const seats = [...s.people.values()].filter(p => t - p.seen <= HERE_S || s.votes.has(p.id)).sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return {
     id: s.id, name: s.name, rev: s.rev, here: present(s, t).length, revealed: s.revealed, current: s.current,
+    lead: lead(s, t)?.name ?? null, can_reveal: canReveal(s, me, t),
     started_ago: Math.max(0, Math.round(t - s.started)),
     // Seconds left on the vote timer by the server's clock, so every page counts down to the same reveal.
     ends_in: s.ends === null ? null : Math.max(0, Math.round((s.ends - t) * 10) / 10),
@@ -394,7 +406,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
     const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
-      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null }, ends: null, auto: null, custom: null };
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null }, ends: null, auto: null, custom: null, by: me.id };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(con, s, me, t), 201];
@@ -522,7 +534,12 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
     } else return err(400, `card must be one of ${deck.join(", ")}, or null`);
     return changed();
   }
-  if (act === "reveal") { if (!s.revealed) doReveal(con, user, s); return changed() }
+  if (act === "reveal") {
+    if (s.revealed) return changed();
+    if (!canReveal(s, me, t)) return err(403, `Only ${lead(s, t)!.name} or an admin can reveal the cards`, { session: view(con, s, me, t) });
+    doReveal(con, user, s);
+    return changed();
+  }
   if (act === "revote") {
     if (s.auto?.story === cur.id) return err(409, "Undo the saved estimate first");
     newRound(s, t);

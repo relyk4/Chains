@@ -55,7 +55,10 @@ describe("PokerTest", () => {
 
     async test_4_reveal_revote_and_save_to_the_plan() {
       expect(await call(MO, "POST", url("/save"), { sp: 5, story: s.current })).toEqual([409, { error: "Reveal the cards first" }]);
-      s = await as(NIA, "POST", url("/reveal"), { story: s.current });
+      // Only Mo, who started the session, or an admin reveals by hand (#781); Nia gets the session back, still hidden.
+      expect([s.lead, s.can_reveal, (await as(NIA, "GET", url())).can_reveal]).toEqual(["Mo Member", true, false]);
+      expect(await call(NIA, "POST", url("/reveal"), { story: s.current })).toEqual([403, { error: "Only Mo Member or an admin can reveal the cards", session: expect.objectContaining({ revealed: false }) }]);
+      s = await as(MO, "POST", url("/reveal"), { story: s.current });
       expect(s.people.filter((x: Json) => !x.watching).map((x: Json) => x.card).sort()).toEqual(["13", "5"]);
       // A late vote (a timer may have revealed under it) gets the session back, so the page shows the reveal.
       expect(await call(MO, "POST", url("/vote"), { card: "8", story: s.current })).toEqual([409, { error: "The cards are already revealed", session: expect.objectContaining({ revealed: true }) }]);
