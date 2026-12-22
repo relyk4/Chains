@@ -28,7 +28,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const lra = $('#grid .lra'); key('Tab'); lra.focus(); await settle();
     ok($('.tip')?.textContent.startsWith(lra.getAttribute('aria-label')), 'keyboard focus on a row\'s + shows its hint at once'); lra.blur(); await settle()}
   // No globals: the bundle is one closure. Element ids are on window by spec; anything else is a leak.
-  {const own = new Set([...Object.getOwnPropertyNames(new JSDOM('', {runScripts: 'dangerously', pretendToBeVisual: true}).window), 'ResizeObserver', 'PointerEvent', 'fetch', 'revealed', 'scrolls', 'ticks', '__busy']);
+  {const own = new Set([...Object.getOwnPropertyNames(new JSDOM('', {runScripts: 'dangerously', pretendToBeVisual: true}).window), 'ResizeObserver', 'PointerEvent', 'TextDecoder', 'fetch', 'revealed', 'scrolls', 'ticks', '__busy']);
     const got = Object.getOwnPropertyNames(w).filter(k => !own.has(k) && !d.getElementById(k) && !k.startsWith('__REACT'));
     ok(!got.length, 'the page adds no globals' + (got.length ? ': ' + got.join(' ') : ''))}
   ok($$('#plans [data-plan]').length === 1 && $('#ttl').value === 'Sample plan', 'the sample plan, the server\'s only plan, opens');

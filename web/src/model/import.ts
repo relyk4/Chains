@@ -62,6 +62,23 @@ export class FileError extends Error {}
  * no sheet does (#652). Tab, the line ends and the Ctrl-Z old DOS files end with are fine. */
 export const isText = (t: string) => !/[\u0000-\u0008\u000E-\u0019\u001B-\u001F]/.test(t);
 
+/** How a file's bytes were read as text (#656). */
+export type Enc = 'UTF-8' | 'UTF-16' | 'Windows-1252';
+/**
+ * A text file's bytes as text, and how they were read (#656). By its byte-order mark when it has one: UTF-8, or UTF-16,
+ * which is Excel's "Unicode Text". Else as UTF-8 when the bytes are UTF-8 and nothing else; else as Windows-1252, what
+ * Excel on Windows writes for plain "CSV (Comma delimited)", so Zoë and Müller keep their letters. The browsers' own
+ * file.text() reads everything as UTF-8 (WebKit a UTF-16 file too), so the dialog decodes the bytes here instead.
+ */
+export function decodeText(b: Uint8Array): { text: string; enc: Enc } {
+  const as = (label: 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252', fatal = false) => new TextDecoder(label, { fatal }).decode(b);
+  if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return { text: as('utf-8'), enc: 'UTF-8' };
+  // UTF-16 with its mark, or without: text in which every other byte is zero.
+  if ((b[0] === 0xFF && b[1] === 0xFE) || (b.length > 3 && b[0] && !b[1] && b[2] && !b[3])) return { text: as('utf-16le'), enc: 'UTF-16' };
+  if ((b[0] === 0xFE && b[1] === 0xFF) || (b.length > 3 && !b[0] && b[1] && !b[2] && b[3])) return { text: as('utf-16be'), enc: 'UTF-16' };
+  try { return { text: as('utf-8', true), enc: 'UTF-8' } } catch { return { text: as('windows-1252'), enc: 'Windows-1252' } }
+}
+
 /** A CSV's rows, and where it was cut off (#652): a file that ends inside a quoted cell (an export that stopped
  * halfway) loses the row the quote opens in and every line after it, which that cell would otherwise swallow as one
  * name. cut: the line the quote opens on (from 1) and how many lines with text could not be read. */
