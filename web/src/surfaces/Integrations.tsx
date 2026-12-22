@@ -127,7 +127,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
   const test = async () => {
     a.setSay(x => ({ ...x, [p.kind]: { text: 'Testing…' } }));
     try { await intApi('POST', `/api/integrations/${encodeURIComponent(p.kind)}/test`, {}); await a.load(); a.setSay(x => { const n = { ...x }; delete n[p.kind]; return n }) }
-    catch (err) { a.setSay(x => ({ ...x, [p.kind]: { text: (err as Error).message, bad: true } })) }
+    catch (err) { const e = err as ApiError; if (e.body?.admin) await adminLost(e); else a.setSay(x => ({ ...x, [p.kind]: { text: e.message, bad: true } })) }
   };
   const f = fieldMakers(p, locked, () => a.markDirty(p.kind)), { ck } = f;
   const [canCreate, setCanCreate] = useState(!!p.can_create);
@@ -147,7 +147,7 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
       {ck('can_write', `Allow writing back to ${p.label}`, <><i>Send changes</i>{` updates ${p.kind === 'github' ? 'open or closed and assignee' : p.kind === 'jira' ? 'status, assignee, due date, Blocks links and custom fields set to Write back' : 'status, assignee, due date and Blocks links'} of issues with a key, logged in History.`}</>, { checked: canWrite, onChange: v => { setCanWrite(v); if (!v) setCanCreate(false) } })}
       {ck('can_create', 'Also create issues for new tasks', 'For tasks without a ticket key, in the project above.', { checked: canCreate, onChange: setCanCreate, disabled: locked || !canWrite })}
     </div>
-    <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={!p.enabled} onClick={test}><Ico n="server" />Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
+    <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={locked || !p.enabled} onClick={test}><Ico n="server" />Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
   </div>;
 }
 

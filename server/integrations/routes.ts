@@ -114,6 +114,12 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
       }), 200];
     }
     if (p.length === 3 && p[2] === "test" && method === "POST") {
+      // A test calls the tracker with the saved token, so it is the admin's, like the webhook's test message (#668).
+      const st = adminState();
+      if (st === "locked") {
+        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
+      }
+      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
       const r = tx(con => intRow(con, kind));
       // Off means no calls at all, a test included; the settings stay saved.
       if (!r || !r.enabled) return err(409, `Turn ${prov.label} on first: the server makes no calls for an integration that is off.`);

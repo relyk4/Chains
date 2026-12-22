@@ -452,7 +452,8 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   `planner.db` or its backups) and never sent back to a browser
   (the field only says one is saved). Moving to another host or scheme forgets
   the saved token unless a new one is typed at the same time. *Test connection*
-  checks it.
+  checks it; it calls the tracker with that token, so like the settings it
+  needs the section unlocked with the admin token.
 - **On and off.** The switch in each card's head saves at once. Off, the card
   is only its head; every setting and the token stay saved, the server makes no
   call for it (no sync, send, test or background check), and switching it back
