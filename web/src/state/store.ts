@@ -10,6 +10,7 @@ import { appSample } from '../model/appSample';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
+import { planDelta, type Delta } from '../model/conflict';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
@@ -110,6 +111,9 @@ export interface AppState {
   save: SaveLine;
   /** Set while a 409 waits on the conflict dialog: its message. */
   conflict: string | null;
+  /** The conflict dialog's comparison (#690): what the saved copy and this page each changed since this page's last
+   * save or load, null while it loads; err when their copy couldn't be loaded. */
+  clashDelta: { by: string; theirs: Delta[]; mine: Delta[] } | { err: string } | null;
   /** act: one button in the toast (Undo after moving an OOO block, #189). */
   toast: { msg: string; n: number; act?: ToastAct } | null;
   me: string; theme: Theme;
@@ -147,7 +151,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, clashDelta: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -350,7 +354,18 @@ let clash: Record<string, unknown> = {};
 export function conflict(b: Record<string, unknown>) {
   conflicted = true; clash = b;
   const by = typeof b.updated_by === 'string' && b.updated_by ? b.updated_by : 'Someone', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
-  set({ conflict: `${by} saved this plan${at} after you opened it.`, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
+  set({ conflict: `${by} saved this plan${at} after you opened it.`, clashDelta: null, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
+  void compareClash(by);
+}
+/** What the saved copy and this page each changed since the copy this page last saved or loaded (#690). */
+async function compareClash(by: string) {
+  const id = state.cur?.id, base = lastSaved ? norm(JSON.parse(lastSaved)) : null;
+  if (!id || !base) return;
+  try {
+    const p = await db.get(id), theirs = norm(p.data);
+    if (!theirs) throw new Error('the saved copy could not be read');
+    if (conflicted && state.cur?.id === id) set({ clashDelta: { by, theirs: planDelta(base, theirs), mine: planDelta(base, state.plan.S) } });
+  } catch (e) { if (conflicted && state.cur?.id === id) set({ clashDelta: { err: (e as Error).message } }) }
 }
 /** Conflict dialog: Load saved copy (drops local edits) or Keep mine (saves over it). */
 export async function conflictLoad() { set({ conflict: null }); if (!await openPlan(state.cur!.id)) conflict({}) }
