@@ -362,7 +362,24 @@ export async function accessChanged() {
   const list = await db.list(false), r = list.find(p => p.id === id);
   if (state.cur?.id !== id) return;
   set({ plans: list });
-  if (r) setAccess(r);
+  // Handed to someone else with nothing left (#419): the Access dialog says so; the page leaves the plan.
+  if (r) setAccess(r); else await planLost(id, false);
+}
+/** The open plan is no longer there for this person (#692): deleted, or their access taken away (the server answers
+ * both alike). The page leaves it for another plan, as Archive does, and says why. Unsaved edits keep it on screen
+ * instead, so they can be exported. */
+async function planLost(id: string, say: boolean) {
+  if (goneId === id) return;
+  const name = state.cur!.name;
+  if (edited()) {
+    goneId = id; clearTimeout(saveT);
+    setSave('Not saved: this plan was deleted, or you no longer have access', 'err');
+    toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
+    return;
+  }
+  const rest = state.plans.filter(p => p.id !== id); set({ plans: rest, cur: null });
+  if (rest.length) await openPlan(rest[0]!.id); else await newPlan(blank(), 'Untitled plan');
+  if (say) toast(`${name} was deleted, or you no longer have access to it.`);
 }
 /** The open plan's access changed (#375). Edits waiting to save when it turns view only can't be saved: say so, and
  * drop them from the save line so it doesn't stay at Unsaved. */
@@ -440,9 +457,13 @@ async function pollRun() {
   const cur = state.cur, S = state.plan.S;
   set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
   if (!cur) return;
-  // An open plan missing from the list was archived, here or by someone else; it can still be edited.
-  const id = cur.id, r = list.find(p => p.id === id) || (arch || await db.list(true)).find(p => p.id === id);
+  // An open plan missing from the list was archived, here or by someone else; it can still be edited. A scenario is in
+  // neither list: its live plan is.
+  const id = cur.id, home = cur.scenario?.of ?? id, has = (l: PlanMeta[]) => l.find(p => p.id === home);
+  const old = has(list) ? null : arch || await db.list(true), r = list.find(p => p.id === id) || old?.find(p => p.id === id);
   const still = () => state.cur?.id === id;
+  // In neither list: deleted, or this person's access was taken away (#692).
+  if (old && !has(old)) { if (still()) await planLost(id, true); return }
   // Access changed since (#375): the page follows at once, without waiting for a new rev.
   if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) setAccess(r);
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;

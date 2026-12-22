@@ -21,7 +21,7 @@ const url = (id: string) => `/api/plans/${encodeURIComponent(id)}/access`, lockU
 const key = (g: Grant) => (g.person !== undefined ? 'p' + g.person : 't' + g.team);
 
 export function AccessDialog({ onClose }: { onClose: () => void }) {
-  const id = useStore(s => s.cur?.id), teams = people.use()?.teams ?? [];
+  const id = useStore(s => s.cur?.id), plan = useStore(s => s.cur?.name) ?? 'this plan', teams = people.use()?.teams ?? [];
   const [a, setA] = useState<Access | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
   const [q, setQ] = useState(''), [found, setFound] = useState<Person[]>([]), [xfer, setXfer] = useState(false);
   const [locks, setLocks] = useState<string[]>([]), [locks0, setLocks0] = useState<string[]>([]);
@@ -56,8 +56,9 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
     setBusy(true); setErr('');
     try {
       const x = await api<Access>('PUT', `/api/plans/${encodeURIComponent(id)}/owner`, { person: p.id });
+      // With nothing left, the page leaves the plan (#692): the message names it.
       await accessChanged();
-      if (x.my_access === 'none') { onClose(); toast(`${p.name} now owns this plan. You no longer have access to it.`); return }
+      if (x.my_access === 'none') { onClose(); toast(`${p.name} now owns ${plan}. You no longer have access to it.`); return }
       setA(y => y && { ...y, creator: x.creator, can_transfer: x.can_transfer, can_change: x.can_change });
       setXfer(false); setQ(''); setFound([]);
       toast(`${p.name} now owns this plan.`);

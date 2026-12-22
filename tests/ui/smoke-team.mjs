@@ -1188,6 +1188,11 @@ try {
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge'), 'the View only badge');
     ok(V.$('#ro-badge') && !V.$('#add-btn') && !V.$('#undo') && V.$('#ttl').readOnly, 'a viewer sees View only, with no Add or Undo and a read-only plan name');
     ok(!N.$(`#plans [data-plan="${pl.id}"]`), 'a restricted plan is left out of the sidebar of someone not granted it');
+    // #692: taken off the list, the viewer's page leaves the plan at its next check and says why
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: []});
+    const lost = () => /^Locked plan was deleted, or you no longer have access to it/.test(V.$('#toast')?.textContent ?? '');
+    await V.refresh(); await until(lost, 'the page to leave a plan it lost access to');
+    ok(lost() && !V.$(`#plans [data-plan="${pl.id}"]`) && !V.$('#ro-badge') && V.$('#plans .rli:is(.on,.cur)'), 'losing access to the open plan leaves it for another and says why');
     V.close(); N.close()}
 
   // picking a plan switches back

@@ -17,7 +17,10 @@ Jira. The [README](../README.md) has the short tour.
 - **Owner** (behind a sign-in): whoever made a plan owns it and can always
   manage it. The same dialog shows the owner; the owner or an admin can
   *Transfer…* it to someone else. The old owner keeps only what their role or a
-  grant gives them, so on a restricted plan they may lose access.
+  grant gives them, so on a restricted plan they may lose access. Someone who
+  loses access to the plan they have open (or whose open plan is deleted) is
+  moved to another plan at the page's next check, with a message saying why;
+  with unsaved changes the plan stays on screen so they can export them.
 - **Who else is here** (behind a sign-in): the initials of anyone else who
   has the plan open show at the top, next to Search; hover for their names.
   They update with the page's regular check, every 10 seconds or so, and someone
