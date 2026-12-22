@@ -587,6 +587,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await fetch(url + '/edits', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({edits: [{op: 'set', id: other, set: {name: 'Edited by Alex'}}]})});
     await check();
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
+    // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
+    {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
+        if (xref) x.xref = xref; else delete x.xref;
+        await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})}); await check(); return x.id};
+      const xid = await follow({plan: 'gone-plan', item: 'gone-item'}), row = () => $(`#grid .lr[data-id="${xid}"]`);
+      const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip);
+      $('[data-view=grid]').click(); await settle();
+      const gridSays = [...$$('#gridv tr')].find(r => r.textContent.includes('Schema registry access granted'))?.querySelector('td[data-k=status] .xbrk')?.textContent === 'Broken link';
+      $('[data-view=map]').click(); await settle(); await follow(null);
+      ok(mapSays && gridSays && !row()?.querySelector('.xbrk') && puts === 0, `an external whose followed item is gone shows Broken link on its map row, marker and Grid status, and the mark goes once it stops following (#621): map ${mapSays}, grid ${gridSays}`)}
     const np = await (await fetch(origin + 'api/plans', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({name: 'Alex plan'})})).json();
     await check(); const listed = () => $$('#plans [data-plan]').map(r => r.dataset.plan);
     ok(listed().includes(np.id), 'a plan someone else creates appears in the sidebar');

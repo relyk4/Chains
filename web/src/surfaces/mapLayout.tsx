@@ -19,6 +19,8 @@ import { LateFlag, OwnerOut } from '../ui/controls';
 import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
 import { fcol, Fcs, featDone, KindGlyph, rowLbl, Tk } from './rowbits';
+import type { XrefInfo } from '../state/api';
+import { BrokenFlag } from './Xref';
 import { relLeft, relLeftShort } from '../state/releases';
 import { Timeline, tlLayout } from './Timeline';
 import type { Comparison } from '../model/compare';
@@ -27,8 +29,8 @@ import { cmpLayer } from './mapCompare';
 /** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
 type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
-/** What only restyles or labels rows, so never reroutes: critOn, msel and the RAID flags (#328). */
-type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo> };
+/** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328) and the follow links (#621). */
+type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo>; xr?: Record<string, XrefInfo> };
 type MapV = LinkV & StyleV;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
@@ -75,8 +77,10 @@ const latePill = (C: Computed, id: string) => {
   const f = C.df[id]; if (!f || !(f.od || f.ls || f.rk)) return null;
   return <LateFlag od={f.od} ls={f.ls} rk={f.rk} tips={{ od: `Overdue by ${days(f.od || 0)}`, ls: `Its step started ${days(f.ls || 0)} ago, but it hasn't started yet`, rk: f.rk ? (f.their ? 'The external team says this is at risk' : rkTxt(C, f)) : undefined }} />;
 };
-/** One quiet meta per Work breakdown row: a date flag if there is one, else the owner, a milestone's note or an external's state. */
-const lrMeta = (C: Computed, it: Item, ef: string) => {
+/** One quiet meta per Work breakdown row: a date flag if there is one, else the owner, a milestone's note or an
+ * external's state; a broken follow link (#621) before all. */
+const lrMeta = (C: Computed, it: Item, ef: string, brk: boolean) => {
+  if (brk) return <BrokenFlag />;
   const lp = it.type === 'ext' && !C.df[it.id]?.od && C.df[it.id]?.their ? null : latePill(C, it.id); if (lp && it.type !== 'obj' && it.type !== 'feat') return lp;
   const t = it.type === 'ext' ? LBL[ef] : it.type === 'ms' ? it.target : it.owner; return t ? <span className="ow">{t}</span> : null;
 };
@@ -158,6 +162,7 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
   const prePill = (id: string) => rxP.has(id) ? <i data-tip={`Needed for ${rxN}. It isn't in the release, but it must be done before the release can ship`} className="chip dir rpre">Needed</i> : null;
   const cdir = (id: string) => !SC || SC.base.has(id) ? '' : SC.up.has(id) ? 'fup' : SC.down.has(id) ? 'fdn' : '', dirTip = (id: string) => cdir(id) ? `. ${cdir(id) === 'fup' ? 'Upstream' : 'Downstream'} of ${C.lbl[sel!]}` : '';
   const dirPill = (id: string) => { const c = cdir(id); return c ? <i data-tip={c === 'fup' ? `Upstream: ${C.lbl[sel!]} waits on this` : `Downstream: this waits on ${C.lbl[sel!]}`} className={`chip dir ${c}`}>{(c === 'fup' ? 'Up' : 'Down') + (LW0 < 300 ? '' : 'stream')}</i> : null };
+  const brokenOf = (id: string) => v.xr?.[id]?.state === 'unavailable';
   const pt: Record<string, PtGeo> = {}, ptM = (id: string, i: number) => { const x = bx(step(id)); pt[id] = { l: x - 16 * zf, r: x + 16 * zf, y: cy(i), h: 20 * zf, row: i } };
   const msMark = (m: Item, i: number, key: string) => {
     ptM(m.id, i); const g = step(m.id), ef = C.eff[m.id]!, cls = [ef, lateHeld(C, m.id) ? 'lchain' : '', held(C, m.id) ? 'chain' : '', C.df[m.id]?.od ? 'late' : C.df[m.id]?.rk ? 'risk' : '', v.critOn && C.crit.has(m.id) ? 'crit' : '', sel === m.id ? 'on' : '', v.msel.includes(m.id) ? 'msel' : '', cdir(m.id), F && !F.has(m.id) ? 'dim' : ''].join(' ');
@@ -166,17 +171,17 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
   /** A milestone's, external's, objective's or feature's date after its marker or span; late and dim default to its own date flag and the focus. */
   const dueTag = (n: Item, i: number, x: number, late = !!C.df[n.id]?.od, dim = !!F && !F.has(n.id)) => { const dl = n.type === 'ext' && n.status === 'delivered' ? (n.doneOn ? 'Delivered ' + fd(dn(n.doneOn)!) : '') : n.due ? (n.type === 'ext' ? 'Expected ' : n.type === 'ms' ? 'Due ' : 'Target end ') + fd(dn(n.due)!) : ''; return dl ? <span key={'xd' + n.id} className={`xd${late ? ' late' : ''}${dim ? ' dim' : ''}`} style={{ left: x, top: cy(i) - 9 * zf }}>{dl}</span> : null };
   const xMark = (x: Item, i: number, bar: boolean, key: string) => {
-    ptM(x.id, i); const g = step(x.id), ef = C.eff[x.id]!, f = C.df[x.id] || {}, dm = F && !F.has(x.id) ? ' dim' : '', cls = [ef, lateHeld(C, x.id) ? 'lchain' : '', f.od ? 'late' : '', v.critOn && C.crit.has(x.id) ? 'crit' : '', sel === x.id ? 'on' : '', v.msel.includes(x.id) ? 'msel' : '', cdir(x.id)].join(' ');
-    const tip = `${C.lbl[x.id]} ${x.name}${x.team ? ' (' + x.team + ')' : ''}: ${LBL[ef]}${x.due ? ', expected ' + fd(dn(x.due)!) : ''}${dirTip(x.id)}${preTip(x.id)}`;
+    ptM(x.id, i); const g = step(x.id), ef = C.eff[x.id]!, f = C.df[x.id] || {}, dm = F && !F.has(x.id) ? ' dim' : '', brk = brokenOf(x.id), cls = [ef, brk ? 'brk' : '', lateHeld(C, x.id) ? 'lchain' : '', f.od ? 'late' : '', v.critOn && C.crit.has(x.id) ? 'crit' : '', sel === x.id ? 'on' : '', v.msel.includes(x.id) ? 'msel' : '', cdir(x.id)].join(' ');
+    const tip = `${C.lbl[x.id]} ${x.name}${x.team ? ' (' + x.team + ')' : ''}: ${brk ? 'Broken link' : LBL[ef]}${x.due ? ', expected ' + fd(dn(x.due)!) : ''}${dirTip(x.id)}${preTip(x.id)}`;
     return [bar && g > 0 ? <div key={key + 'b'} data-tip={tip} role="img" aria-label={tip} className={`xb ${ef}${dm}`} data-id={x.id} style={{ left: 0, width: Math.max(0, bx(g) - 12 * zf), top: cy(i) - 4 * zf }}></div> : null,
       <div key={key} data-tip={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}. Drag to move`} aria-label={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}. Drag to move`} role="img" className={`xk ${cls}${dm}`} data-id={x.id} style={{ left: bx(g) - 7 * zf, top: cy(i) - 7 * zf }}></div>];
   };
-  return { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark };
+  return { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark, brokenOf };
 }
 
 function mapRows(K: Ctx, hid: HidLinks) {
   const { S, C, v, oo, W, zf, sel, F, FV, PM, RH, P, D, TW, bx, bL, bR, step, map, rows, H, cy } = K;
-  const { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark } = rowBits(K);
+  const { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark, brokenOf } = rowBits(K);
   const grpIn = (it: Item) => !F || tasksUnder(C, it).some(t => F.has(t.id));
   const L: ReactNode[] = [], B: ReactNode[] = [], BG: ReactNode[] = [], G: ReactNode[] = [];
   const padSt = (h: number, lvl = 0): CSSProperties => ({ height: h, paddingLeft: rowPad(lvl, W, zf) });
@@ -214,7 +219,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       {icon}
       {idk(C, it.id) ? <Tk S={S} it={it} cls="cd idk">{cd}</Tk> : <span className="cd">{cd}</span>}
       {it.key && !(S.itemIds === 'key' && (it.type === 'feat' || it.type === 'task')) ? <Tk S={S} it={it} cls="ky">{it.key}</Tk> : null}
-      <span className="nm" data-tip={it.name || 'Untitled'} data-tipcut="">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}<RaidFlag f={v.rf.get(it.id)} />{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef)}{add}
+      <span className="nm" data-tip={it.name || 'Untitled'} data-tipcut="">{it.name || 'Untitled'}</span>{fpl}{dirPill(it.id)}{prePill(it.id)}{linkHint(hid[i], it.id)}<RaidFlag f={v.rf.get(it.id)} />{oo.has(it.id) ? <>{latePill(C, it.id)}<OwnerOut tip={oo.get(it.id)!} /></> : lrMeta(C, it, ef, brokenOf(it.id))}{add}
     </div>);
     if (it.type === 'task') {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };

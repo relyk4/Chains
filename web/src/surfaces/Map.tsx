@@ -33,7 +33,7 @@ export function MapView({ hidden }: { hidden: boolean }) {
   const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
   const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
   // The baseline comparison (#335) and RAID flags are layers on top of the stage: they never rerun routing.
-  const rf = useRaidFlags(), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf }, cmp), [stage, critOn, msel, rf, cmp]);
+  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr }, cmp), [stage, critOn, msel, rf, xr, cmp]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.
