@@ -83,6 +83,32 @@ try {
   const A = await page(MO, html);
   const {$, $$} = A;
 
+  // #770: behind a sign-in the page makes no plan for someone who has none (it would be saved in their name and open
+  // to everyone): it says so, with New plan and Import. The sample plan the rest of this test uses is made on purpose.
+  {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans');
+    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#rail-rel') && !P.$('#rail-pages') && P.$('#plans .pe')?.textContent === 'No plans yet.';
+    ok(none(A) && (await plans(ADA)).length === 0, 'on a server with no plans, the first person sees "You have no plans yet" with New plan and Import, and none is made (#770)');
+    $('#app-set').click(); await settle(); $('#ap-sample').click(); await until(() => $('#ttl')?.value === 'Sample plan' && !$('#noplans'), 'the sample plan made in Settings'); await saved();
+    const [sp] = await plans(MO);
+    // The ticket's steps: every plan restricted, then Nia opens the app.
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: []});
+    const N = await page(NIA, html);
+    ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'Nia, who can see no plan, gets the empty state on opening the app; no plan is made for her');
+    // Given a plan, it opens at the page's next check. Taken away again (her last), the page says why and makes none.
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: [{person: ids[NIA], level: 'edit'}]});
+    await N.refresh(); await until(() => N.$(`#plans .rli.on[data-plan="${sp.id}"]`) && N.$('#ttl')?.value === 'Sample plan', 'the plan shared with Nia to open'); await saved();
+    ok(!N.$('#noplans') && N.$('#rail-rel'), 'a plan shared with someone who had none opens by itself');
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: []});
+    await N.refresh(); await until(() => none(N), 'the page to leave Nia\'s last plan');
+    ok(/^Sample plan was deleted, or you no longer have access to it/.test(N.$('#toast')?.textContent ?? '') && (await plans(ADA)).map(p => p.id).join() === sp.id, 'losing her last plan shows the empty state and says why; no Untitled plan is made');
+    // New plan is the way out, and only then is something written.
+    N.$('#np-new').click(); await until(() => N.$('#ttl')?.value === 'Untitled plan', 'Nia\'s new plan'); await saved();
+    const mine = await plans(NIA);
+    ok(mine.length === 1 && mine[0].updated_by === 'Nia Newcomer' && !N.$('#noplans'), 'New plan in the empty state makes her a plan and opens it');
+    N.close();
+    await api(NIA, 'PATCH', `plans/${mine[0].id}`, {archived: true}); await api(NIA, 'DELETE', `plans/${mine[0].id}`);
+    await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: false})}
+
   // switching people and the People & teams page (#102)
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
   ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
