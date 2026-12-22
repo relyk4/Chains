@@ -578,7 +578,8 @@ happened since History began.
 
 - **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
   of the plan team's sprints to another. **Team** narrows it to the tasks of
-  one team, using each task's *Team* field. The plan's *Filter* (status,
+  one team, using the *Team* field under each task's *Details* in the editor;
+  it shows once some task has a team. The plan's *Filter* (status,
   owner, My work) doesn't apply here: Metrics always counts every task.
 - **Cumulative flow** shows how many tasks were in each status at the end of
   each day.
