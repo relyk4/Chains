@@ -2,7 +2,10 @@
 // select on (web/ARCHITECTURE.md).
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
-import { conflictKeep, conflictLoad, setView, toastClear } from './state/store';
+import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
+import { download, fileSafe } from './state/api';
+import { exportText } from './model/export';
+import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';
 import { usePage } from './state/page';
 import { Calendar } from './surfaces/Calendar';
@@ -34,16 +37,66 @@ import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
+import { ErrorRetry, Skeleton } from './ui/parts';
+import { AppBarStart } from './surfaces/Main';
+import { Ico } from './ui/Icon';
+import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
 
-/** "This plan changed somewhere else": a 409 on save. Load drops local edits; Keep saves over theirs. */
+const SHOW = 6;
+/** One side's changes in the conflict dialog, the first few, then how many more. both: changes the other side made too. */
+function Deltas({ id, title, ds, both }: { id: string; title: string; ds: readonly Delta[]; both: ReadonlySet<string> }) {
+  const lbl = useStore(s => s.plan.C.lbl);
+  if (!ds.length) return null;
+  const line = (d: Delta) => `${d.id ? `${lbl[d.id] ? lbl[d.id] + ' ' : ''}${d.name}: ` : ''}${d.from || d.to ? `${d.field} ${d.from} → ${d.to}` : d.field}${both.has(d.id + ':' + d.field) ? ' (you both changed this)' : ''}`;
+  return <><p className="fh" id={id + '-h'}>{title}</p>
+    <ul className="hint" id={id} aria-labelledby={id + '-h'}>{ds.slice(0, SHOW).map(d => <li key={d.id + ':' + d.field}>{line(d)}</li>)}
+      {ds.length > SHOW ? <li>{`and ${ds.length - SHOW} more`}</li> : null}</ul></>;
+}
+
+/** "This plan changed somewhere else": a 409 on save. It lists what each copy changed (#690); Load drops local edits,
+ * which Download my copy keeps as a plan file first; Keep saves over theirs, putting back what they changed, and their
+ * copy stays in Versions (#617). */
 function Conflict() {
-  const msg = useStore(s => s.conflict);
+  const msg = useStore(s => s.conflict), dd = useStore(s => s.clashDelta);
+  const mine = () => { const S = store.get().plan.S; download('relyk-chains-' + fileSafe(S.title) + '-my-copy.json', exportText(S)) };
+  const got = dd && 'theirs' in dd ? dd : null, keys = (ds: readonly Delta[]) => new Set(ds.map(d => d.id + ':' + d.field));
+  const both = got ? new Set([...keys(got.theirs)].filter(k => keys(got.mine).has(k))) : new Set<string>();
+  const undo = got?.theirs.length ? ` Keeping yours puts back what ${got.by} changed above.` : '';
   return <DialogShell open={msg !== null} ovId="cfd" labelledBy="cfh" dismiss="none">
           <h2 id="cfh">This plan changed somewhere else</h2><p id="cft">{msg}</p>
-          <p>Load the saved copy to see their changes (your unsaved edits are dropped), or keep yours and save over it. Either way, both copies stay in the version history.</p>
-          <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button></div>
+          {dd === null ? <p className="hint" role="status">Comparing the two copies…</p> : 'err' in dd ? <p className="hint" id="cf-err">{`Couldn't compare the two copies: ${dd.err}`}</p>
+            : <><Deltas id="cf-theirs" title={`What ${dd.by} changed`} ds={dd.theirs} both={both} /><Deltas id="cf-mine" title="What you changed" ds={dd.mine} both={both} /></>}
+          <p id="cf-how">{`Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.${undo}`}</p>
+          <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button>
+            <button className="btn quiet" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button></div>
   </DialogShell>;
+}
+
+/** The plans could not be loaded at start (#686): said in place of a plan, so nothing looks editable, while the page
+ * tries again by itself; the plans open once the server answers. */
+function Unloaded({ err }: { err: string }) {
+  return <ToolPage id="unloaded" icon="alert" title={err ? 'Plans not loaded' : 'Cannot reach the server'} narrow search={false}>
+    <ErrorRetry retryId="unloaded-retry" onRetry={() => void boot()}>{`${err ? `The server could not load your plans: ${err.replace(/\.$/, '')}.` : 'The server cannot be reached, so your plans could not be loaded.'} Nothing is lost: they are kept on the server. This page tries again every few seconds and opens your plan once the server answers.`}</ErrorRetry>
+  </ToolPage>;
+}
+
+/** Start-up hasn't opened a plan yet (#639): a placeholder in place of the plan, so nothing can be typed that the plan
+ * arriving would throw away. */
+function Loading() {
+  return <main className="main" id="loading" tabIndex={-1}>
+    <header className="appbar"><AppBarStart /></header>
+    <div className="content"><Skeleton label="Loading your plan" /></div>
+  </main>;
+}
+
+/** Saving failed (#618): said over everything but dialogs, so a panel covering the save dot can't hide it, until a save
+ * gets through. */
+function SaveAlert() {
+  const save = useStore(s => s.save), open = useStore(s => s.cur !== null);
+  if (save.cls !== 'err' || !open) return null;
+  return <div className="toast savealert" id="savealert" role="alert"><Ico n="alert" />
+    <span>{save.text + (save.retry ? ' Your changes are kept in this tab and saved as soon as saving works again. Keep this tab open until then.' : '')}</span></div>;
 }
 
 function Toast() {
@@ -76,7 +129,7 @@ function SkipLink() {
 }
 
 export function App() {
-  const gated = useStore(s => s.gate !== null);
+  const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
@@ -87,7 +140,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
@@ -107,6 +160,7 @@ export function App() {
     <Keys />
     <SyncRunner settingsOpen={set !== null} showSettings={() => openSettings('int')} />
     <Conflict />
+    <SaveAlert />
     <Toast />
     {/* The description every map and Gantt row points to (aria-describedby). */}
     <span id="row-hint" hidden>Press Enter to open</span>

@@ -250,7 +250,10 @@ describe('downloads match actions.js', () => {
     // The date columns' headers were renamed (#562); their cells are as before.
     expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels|,,,)$/gm, '').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
     expect(ex.jiraCsv(S, C)).toBe(old.__x.jiraCsv());
-    expect(ex.exportText(S)).toBe(old.__x.exportText());
+    // The plan file holds the classic file's fields first, in its order and with its values, then the newer ones (#658).
+    const mine = JSON.parse(ex.exportText(S)) as Record<string, unknown>, theirs = JSON.parse(old.__x.exportText()) as Record<string, unknown>;
+    expect(Object.keys(mine).slice(0, Object.keys(theirs).length)).toEqual(Object.keys(theirs));
+    expect(Object.fromEntries(Object.keys(theirs).map(k => [k, mine[k]]))).toEqual(theirs);
   });
   test('csvQ()', () => {
     const old = classicExport();

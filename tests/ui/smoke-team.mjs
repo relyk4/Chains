@@ -146,7 +146,16 @@ try {
   ok($$('#db-add-dlg .dw-kind').length === 4 && $$('#db-add-dlg .dw-ka').every(d => d.textContent.length > 0), 'Add widget opens a gallery of the four widget types, each described');
   $('#db-add-dlg [data-kind=velocity]').click(); await settle(); $('#db-pin').click(); await settle();
   {const ls = A.w.localStorage, k = [...Array(ls.length).keys()].map(i => ls.key(i)).find(x => x.startsWith(`planner.dashboard.${ids[MO]}.`));
-    ok(!$('#db-add-dlg') && $('#db-pins .dw[data-kind=velocity] .drag-handle') && k && JSON.parse(ls.getItem(k)).widgets.some(w => w.kind === 'velocity'), 'the widget joins the grid with its grip, and the layout is kept for this person and team')}
+    ok(!$('#db-add-dlg') && $('#db-pins .dw[data-kind=velocity] .drag-handle') && k && JSON.parse(ls.getItem(k)).widgets.some(w => w.kind === 'velocity'), 'the widget joins the grid with its grip, and the layout is kept for this person and team');
+    // A change made just before a reload, so this browser's copy has it but the server never got it (#683): the page
+    // that opens next shows it and sends it.
+    await saved(); const copy = JSON.parse(ls.getItem(k)), team = k.split('.').pop();
+    copy.widgets = copy.widgets.map(w => w.kind === 'velocity' ? {...w, tall: true} : w); copy.synced = false;
+    const F = await page(MO, html); F.w.localStorage.setItem(k, JSON.stringify(copy));
+    F.$('#db-btn').click(); await until(() => F.$('#db-pins .dw[data-kind=velocity]'), 'the dashboard on the next page'); await saved();
+    const srv = await api(MO, 'GET', 'dashboard/layout?team=' + team);
+    ok(F.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && srv.widgets?.find(w => w.kind === 'velocity')?.tall === true && JSON.parse(F.w.localStorage.getItem(k)).synced === true, 'a layout change the server never got comes back after a reload, and is sent then');
+    F.close()}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -924,8 +933,10 @@ try {
   ok(backup.team_data?.sprints.length >= 10 && backup.team_data.people.length === 5 && !('team_data' in await api(MO, 'GET', 'export')), 'an admin\'s backup holds people, teams and calendar data; a member\'s is plans only');
   const E = await page('ada@demo.example', html);
   E.$('#imp-file').click(); await settle();
-  E.$('#impx').value = JSON.stringify(backup); E.$('#impparse').click(); await saved();
-  ok(/^Restored \d+ plans? from the backup\. Team data: Nothing new\.$/.test(E.$('#toast').textContent), 'restoring it on the same server matches instead of duplicating: ' + E.$('#toast').textContent);
+  E.$('#impx').value = JSON.stringify(backup); E.$('#impparse').click(); await settle();
+  ok(E.$('#impbk-team')?.getAttribute('aria-checked') === 'true' && !E.$('#impgo').disabled, 'the backup lists its team data, ticked (#651)');
+  E.$('#impgo').click(); await saved();
+  ok(/^Restored 0 of \d+ plans? from the backup\. \d+ plans? left out, as you chose\. Team data: Nothing new\.$/.test(E.$('#toast').textContent), 'restoring it on the same server matches instead of duplicating: ' + E.$('#toast').textContent);
   E.close();
 
   // modules (#181): Mo sees the Calendar switch read only; Ada turns the Calendar off, so Mo's button goes and his open
@@ -1229,6 +1240,21 @@ try {
     await V.refresh(); await until(lost, 'the page to leave a plan it lost access to');
     ok(lost() && !V.$(`#plans [data-plan="${pl.id}"]`) && !V.$('#ro-badge') && V.$('#plans .rli:is(.on,.cur)'), 'losing access to the open plan leaves it for another and says why');
     V.close(); N.close()}
+
+  // field locks (#626): a refused change goes back on screen, and the next edit to a field that isn't locked saves
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', owner: 'Jo'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', owner: 'Jo'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Owner locked', data: {title: 'Owner locked', items}});
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
+    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['owner']});
+    const E = await page(SAM, html), cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const typeIn = async (td, v) => {td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(E.w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new E.w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid');
+    await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    ok(/Owner is locked on this plan/.test(E.$('#toast').textContent) && cell('1.1.1', 'owner').textContent === 'Jo', 'a change a lock refuses is said and put back on screen');
+    await typeIn(cell('1.1.2', 'name'), 'Guide v2'); await saved();
+    const P = (await api(MO, 'GET', 'plans/' + pl.id)).data, it = id => P.items.find(i => i.id === id);
+    ok(cell('1.1.2', 'name').textContent.includes('Guide v2') && it('t2').name === 'Guide v2' && it('t1').owner === 'Jo', 'the next edit, to a field that isn\'t locked, shows and saves');
+    E.close()}
 
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();

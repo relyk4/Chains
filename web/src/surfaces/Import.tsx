@@ -1,22 +1,22 @@
 // The Import dialog (import.js, #impd): a CSV, .xlsx or plan file chosen or pasted, each plan field's column (guessed,
 // then checked by the user), the file's rows as the items they make with a box each to pick which to import
 // (ImportPick.tsx, #186), a summary, and Import into a new plan or this one. A plan file or full backup opens as new
-// plans, never into the open one. The model is in model/import.ts and model/importPick.ts.
+// plans, never into the open one; a backup lists its plans first (ImportBackup.tsx). The model is in model/import.ts
+// and model/importPick.ts.
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
 import { fromFile } from '../model/importTools';
 import { buildImport, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, readXlsx, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
-import { api, db } from '../state/api';
-import { loadPeople } from '../state/team';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
-import { mutate, newPlan, reloadPlans, setView, toast } from '../state/store';
+import { mutate, newPlan, setView, toast } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { ImportPick, type Res } from './ImportPick';
+import { BackupPick, readBackup, type Backup } from './ImportBackup';
 
 /** The files Import reads, for the file picker's accept and the check of a dropped file (#514). */
 const IMPORT_EXT = ['.csv', '.tsv', '.txt', '.xlsx', '.json'];
@@ -28,33 +28,10 @@ interface File_ { head: string[]; rows: Rows; name: string; m: FieldMap; tool: {
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
 
-/** A plan file or a full backup, chosen as a file or pasted. The dialog closes once everything is in; a restore that
- * fails partway says how far it got (say) and leaves the dialog open. */
-async function impJson(j: unknown, say: (m: string) => void) {
-  const o = j as { plans?: { name?: string; data?: unknown }[]; team_data?: unknown };
-  if (Array.isArray(o.plans)) {
-    let n = 0;
-    for (const p of o.plans) {
-      const d = norm(p.data || p); if (!d) continue; delete d.sample;
-      try { await db.create(p.name || d.title, d) } catch (e) { await reloadPlans(); say(`Restored ${n} of ${o.plans.length} plans, then the server refused one: ${(e as Error).message}`); return }
-      n++;
-    }
-    await reloadPlans();
-    const team = o.team_data ? await restoreTeam(o.team_data) : '';
-    close(); toast(`Restored ${n} ${n === 1 ? 'plan' : 'plans'} from the backup.${team}`); return;
-  }
-  const d = norm(o); if (!d) throw new Error('it is not a plan file from Relyk Chains');
+/** A plan file, chosen as a file or pasted, opens as a new plan and the dialog closes. */
+async function impPlan(j: unknown) {
+  const d = norm(j); if (!d) throw new Error('it is not a plan file from Relyk Chains');
   delete d.sample; if (await newPlan(d, d.title)) { close(); toast('Plan file imported as a new plan.') }
-}
-
-/** A backup's people, teams and calendar data (#136), for an admin behind a sign-in; anyone else is told it was left
- * out. Returns the words for the toast. */
-async function restoreTeam(td: unknown): Promise<string> {
-  try {
-    const r = await api<{ summary: string }>('POST', '/api/team/restore', { team_data: td });
-    await loadPeople();
-    return ` Team data: ${r.summary}.`;
-  } catch (e) { return ` Its people, teams and calendar data were left out: ${(e as Error).message}.` }
 }
 
 function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (m: FieldMap) => void; dest: string; setDest: (s: string) => void }) {
@@ -209,32 +186,44 @@ function DropZone({ name, onFile }: { name: string; onFile: (f: File) => void })
 
 function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   const [msg, setMsg] = useState(''), [f, setF] = useState<File_ | null>(null), [fn, setFn] = useState(0), px = useRef<HTMLTextAreaElement>(null);
-  const [typed, setTyped] = useState(false), [name, setName] = useState('');
-  useEffect(() => { setDirty(!!f || typed) }, [f, typed, setDirty]);
+  const [typed, setTyped] = useState(false), [name, setName] = useState(''), [bk, setBk] = useState<Backup | null>(null);
+  useEffect(() => { setDirty(!!f || !!bk || typed) }, [f, bk, typed, setDirty]);
+  // A backup waits on its list of plans (#651); one with none says so and the dialog stays open.
+  const json = async (j: unknown) => {
+    const b = readBackup(j);
+    if (!b) { await impPlan(j); return }
+    if (!b.plans.length) { setMsg('This backup holds no plans.'); return }
+    setMsg(''); setBk(b); setFn(n => n + 1);
+  };
   const show = (rows: Rows, name: string) => {
     if (rows.length < 2) { setMsg('That file has no data rows.'); return }
     setF({ ...fromFile(rows), name }); setFn(n => n + 1);
   };
+  // A new file or text replaces what was loaded at once (#654): if it can't be read, nothing is left to import by mistake.
   const file = async (fl: File) => {
-    if (fl.size > MAX_FILE) { toast(`${fl.name} is larger than 20 MB, too large to import`); return }
+    const can = canImport(fl.name);
+    setF(null); setBk(null); setName(can ? fl.name : '');
+    if (!can) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return }
+    if (fl.size > MAX_FILE) { setMsg(`${fl.name} is larger than 20 MB, too large to import.`); return }
     setMsg('Reading ' + fl.name + '…');
     try {
-      if (/\.json$/i.test(fl.name)) { await impJson(JSON.parse(await fl.text()), setMsg); return }
+      if (/\.json$/i.test(fl.name)) { await json(JSON.parse(await fl.text())); return }
       const rows = /\.xlsx$/i.test(fl.name) ? await readXlsx(await fl.arrayBuffer()) : parseCSV(await fl.text()); setMsg(''); show(rows, fl.name);
     } catch (e) { setMsg('Could not read that file: ' + (e as Error).message) }
   };
   const paste = async () => {
     const t = px.current!.value.trim(); if (!t) { setMsg('Paste CSV text or a plan file first.'); return }
-    if (t[0] === '{') { try { await impJson(JSON.parse(t), setMsg) } catch (e) { setMsg('Could not read that plan file: ' + (e as Error).message) } return }
+    setF(null); setBk(null); setName('');
+    if (t[0] === '{') { try { await json(JSON.parse(t)) } catch (e) { setMsg('Could not read that plan file: ' + (e as Error).message) } return }
     show(parseCSV(t), 'pasted text');
   };
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>
     <p>Works with Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday and Shortcut exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
-    <DropZone name={name} onFile={fl => { if (!canImport(fl.name)) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return } setName(fl.name); void file(fl) }} />
+    <DropZone name={name} onFile={fl => void file(fl)} />
     <p id="impmsg" className="muted imp-msg" role="status">{msg}</p>
     <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
-    {f ? <Loaded key={fn} f={f} /> : <><div id="impmap"></div><Foot off /></>}
+    {f ? <Loaded key={fn} f={f} /> : bk ? <BackupPick key={fn} bk={bk} say={setMsg} /> : <><div id="impmap"></div><Foot off /></>}
   </>;
 }
 

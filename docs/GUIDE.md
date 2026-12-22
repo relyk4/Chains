@@ -6,6 +6,10 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+- **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
+  *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
+  your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
+  *Cannot reach the server*; the page keeps your edits and saves them once the server is back.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
@@ -33,6 +37,11 @@ Jira. The [README](../README.md) has the short tour.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
+- **This plan changed somewhere else**: when someone saved the plan after you opened it, your next save asks. The
+  dialog lists what they changed and what you changed (item, field, before and after), marking anything you both
+  changed. *Load saved copy* shows theirs and drops your unsaved edits (*Download my copy* first keeps them as a plan
+  file); *Keep mine and save* saves over theirs, which puts back what they changed, and their copy stays in Versions
+  to restore.
 - **Baseline compare**: in History > *Versions*, *Compare* on an earlier
   version makes it the baseline. The map shows a dashed ghost where each moved
   item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
@@ -284,7 +293,8 @@ Jira. The [README](../README.md) has the short tour.
   risk flags), and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
-  type. Saved reports are listed under the form and open read-only, exactly as
+  type. A report not saved yet stays as you left it while the browser tab is open, so you can leave the page (to
+  check an item, say) and come back to it. Saved reports are listed under the form and open read-only, exactly as
   they were saved, however the plan changes later. An open saved report can be
   *Archive*d, which moves it into the folded *Archived* group (*Restore* brings
   it back), or deleted with *Delete*, clicked twice to confirm.
@@ -703,9 +713,13 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
   A status whose name matches one of the plan's own statuses keeps it.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
-  ones saved before it was renamed from Planner.
+  ones saved before it was renamed from Planner. *More* > *Download* > *Plan file (JSON)* holds the whole plan, as a
+  version from History does: its items, roadmap, Decision log, Risks & issues, statuses, saved filters and shared Grid
+  views. Item comments are not in it.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,
-  `relyk-chains-backup-YYYY-MM-DD.json`. Plan exports (*Download plan (JSON)*,
+  `relyk-chains-backup-YYYY-MM-DD.json`. Importing that file lists its plans first, each with a box: plans already in
+  your list start unticked (restoring one makes a second copy), and plans that can't be read are greyed out. *Restore*
+  brings back the ticked ones as new plans and says how many came back and which couldn't be read. Plan exports (*Download plan (JSON)*,
   *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
 - *Settings* (Plan settings, shared by everyone) > *Item IDs* switches features and tasks from outline
   numbers (`1.2.3`) to their ticket keys (`UDM-123`) everywhere, CSV export
@@ -995,7 +1009,8 @@ draw, worked out fresh each time you open the page.
   tall), opens its **Settings** (title, plan, the flow's time window, the
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
-- Your layout is yours, kept in this browser for each team. It starts from
+- Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**.
 - Velocity and the burndown need the Calendar's sprints; the burndown shows

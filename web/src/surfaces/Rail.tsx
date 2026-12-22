@@ -14,6 +14,7 @@ import { Select } from '../ui/fields';
 import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
+import { Skeleton } from '../ui/parts';
 import { Pop } from '../ui/menus';
 import { Conn, MeHint, NameInput, ThemeSeg } from './shared';
 import { Tip } from '../ui/Tip';
@@ -103,7 +104,7 @@ function NoTeam() {
 }
 
 function Plans({ page }: { page: Page }) {
-  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur);
+  const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null), loading = useStore(s => s.loading);
   const myTeam = people.use()?.me.team_id ?? null, view = useStore(s => s.v.view);
   const open = (p: PlanMeta) => !!cur && p.id === cur.id && page === 'plan';
   const [q, setQ] = useState('');
@@ -120,8 +121,8 @@ function Plans({ page }: { page: Page }) {
     <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>
       <div id="plans" className="plans" role="group" aria-label="Plan list">
         {mine.length ? <><p className="rgh" id="plans-mine">My team's plans</p>{mine.map(row)}{rest.length ? <p className="rgh">Other plans</p> : null}</> : null}
-        {list.length ? rest.map(row)
-          : <p className="pe">{showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
+        {list.length ? rest.map(row) : loading ? <Skeleton label="Loading plans" />
+          : <p className="pe">{unloaded ? 'Plans not loaded.' : showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
       </div>
     </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
   </>;

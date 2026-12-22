@@ -10,8 +10,9 @@ import { appSample } from '../model/appSample';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
+import { planDelta, type Delta } from '../model/conflict';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
-import { ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
+import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { lockedChange, lockedSay } from '../../../shared/locks';
@@ -75,7 +76,8 @@ interface Cur { id: string; rev: number; name: string; archived?: boolean; updat
   scenario?: { of: string };
   /** The open plan's links into other plans (#380), by external item id, as the server read them. */
   xrefs?: Record<string, XrefInfo> }
-export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string }
+/** retry: not saved, and the page tries again by itself (#618). */
+export interface SaveLine { text: string; cls: '' | 'saving' | 'pend' | 'ok' | 'err' | 'conflict'; tip: string; retry?: true }
 export interface AppState {
   /** S and C together, replaced on every commit so hooks see a new object. S itself is edited in place by mutate(). */
   plan: { S: Plan; C: Computed; oo: ReadonlyMap<string, string> };
@@ -86,8 +88,14 @@ export interface AppState {
   who: Who | null;
   cur: Cur | null;
   plans: PlanMeta[]; archList: PlanMeta[]; showArch: boolean;
-  /** '' until /api/health answers; the server's version after. */
+  /** up: whether the server answered the last request (#686): a failed save or check marks it down, any answer up.
+   * ver: '' until /api/health answers; the server's version after. */
   server: { up: boolean; ver: string };
+  /** The plans could not be loaded at start (#686): the server's reason, or '' when it can't be reached; said in place of
+   * a plan while the page tries again. null once they loaded. */
+  bootErr: string | null;
+  /** Start-up hasn't opened a plan yet (#639): the page shows that it is loading, with nothing to edit. */
+  loading: boolean;
   /** The sign-in proxy's name for this browser (store.js db.signin/who), or null without one. */
   signin: string | null;
   /** Built-in sign-in (--local-accounts, #395): how this browser is signed in, or null without it. */
@@ -103,6 +111,9 @@ export interface AppState {
   save: SaveLine;
   /** Set while a 409 waits on the conflict dialog: its message. */
   conflict: string | null;
+  /** The conflict dialog's comparison (#690): what the saved copy and this page each changed since this page's last
+   * save or load, null while it loads; err when their copy couldn't be loaded. */
+  clashDelta: { by: string; theirs: Delta[]; mine: Delta[] } | { err: string } | null;
   /** act: one button in the toast (Undo after moving an OOO block, #189). */
   toast: { msg: string; n: number; act?: ToastAct } | null;
   me: string; theme: Theme;
@@ -140,7 +151,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, clashDelta: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -173,11 +184,13 @@ const afterEdits: AfterEdit[] = [];
 export const afterEdit = (f: AfterEdit) => { afterEdits.push(f) };
 /** Field locks (#421) that bind this page: an editor's, not a manager's. */
 const locksOn = (s: AppState) => s.cur?.my === 'edit' && s.cur.locks?.length ? s.cur.locks : null;
-/** After an edit: when it changed a locked field group, puts the plan back as it was (before) and says why. */
+/** After an edit: when it changed a locked field group, puts the plan back as it was (before) and says why. C is worked
+ * out again from the plan put back (#626): the views read and edit items through C, so a C left on the edited items
+ * would keep showing the refused value and take the next edit into a plan no longer on screen. */
 function refused(before: string, locks: readonly string[] | null): boolean {
   const n = locks && lockedChange(JSON.parse(before), state.plan.S, locks);
   if (!n) return false;
-  set({ plan: { ...state.plan, S: JSON.parse(before) as Plan } }); toast(lockedSay(n) + '.');
+  commit(JSON.parse(before) as Plan); toast(lockedSay(n) + '.');
   return true;
 }
 /** Every plan edit. fn edits S in place; its return value is passed back, or undefined when the plan is view only or the
@@ -284,6 +297,10 @@ const mdFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month
 export const dtFmt = (ts: number) => mdFmt(ts) + ' ' + tmFmt(ts);
 export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : mdFmt(ts) };
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
+/** Whether a request failed because the server can't be reached, as opposed to the server refusing it. */
+const unreachable = (e: unknown) => e instanceof ApiError && e.status === 0;
+/** The server answered (or not): the account menu's line and Settings follow (#686). */
+const reach = (up: boolean) => { if (state.server.up !== up) set({ server: { ...state.server, up } }) };
 
 let lastSaved = '', saveT: Timer, savingP: Promise<void> | null = null, conflicted = false, goneId: string | null = null;
 /** Schedules a save when S changed since the last one. view: only view fields changed, so the compare, a whole-plan
@@ -312,6 +329,7 @@ async function saveNow(s: string, force: boolean) {
   setSave('Saving…', 'saving'); const id = state.cur!.id; let again = true;
   try {
     const r = await db.save(id, JSON.parse(s) as Plan, state.cur!.rev, force), ts = r.updated || Date.now() / 1000;
+    reach(true);
     let plans = state.plans.map(p => p.id === id ? { ...p, updated: ts, updated_by: user() } : p);
     if (state.cur && state.cur.id === id) {
       lastSaved = s; plans = plans.map(p => p.id === id ? { ...p, name: state.plan.S.title } : p);
@@ -321,24 +339,54 @@ async function saveNow(s: string, force: boolean) {
     }
     set({ plans: plans.sort((a, b) => b.updated - a.updated) });
   } catch (err) {
-    again = false; if (!state.cur || state.cur.id !== id) return;
+    again = false; reach(!unreachable(err)); if (!state.cur || state.cur.id !== id) return;
     const e = err as ApiError;
     // Only view state was unsaved (a tab, a collapsed row): load their version, which keeps this page's view, not the dialog.
     if (e.status === 409) { if (!edited()) setTimeout(poll); else if (!conflicted) { conflicted = true; conflict(e.body) } }
     else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
-    else if (!e.status || e.status >= 500) { setSave('Not saved: ' + (e.message || 'cannot reach the server') + '. Retrying…', 'err'); saveT = setTimeout(flush, 5000) }
+    else if (!e.status || e.status >= 500) { set({ save: { text: 'Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', cls: 'err', tip: '', retry: true } }); saveT = setTimeout(flush, 5000) }
     else setSave('Not saved: ' + e.message, 'err');
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
 }
+// The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
+let clash: Record<string, unknown> = {};
 /** Opens the conflict dialog for a 409's body. Also used by Save version. */
 export function conflict(b: Record<string, unknown>) {
-  conflicted = true;
+  conflicted = true; clash = b;
   const by = typeof b.updated_by === 'string' && b.updated_by ? b.updated_by : 'Someone', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
-  set({ conflict: `${by} saved this plan${at} after you opened it.`, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
+  set({ conflict: `${by} saved this plan${at} after you opened it.`, clashDelta: null, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
+  void compareClash(by);
+}
+/** What the saved copy and this page each changed since the copy this page last saved or loaded (#690). */
+async function compareClash(by: string) {
+  const id = state.cur?.id, base = lastSaved ? norm(JSON.parse(lastSaved)) : null;
+  if (!id || !base) return;
+  try {
+    const p = await db.get(id), theirs = norm(p.data);
+    if (!theirs) throw new Error('the saved copy could not be read');
+    if (conflicted && state.cur?.id === id) set({ clashDelta: { by, theirs: planDelta(base, theirs), mine: planDelta(base, state.plan.S) } });
+  } catch (e) { if (conflicted && state.cur?.id === id) set({ clashDelta: { err: (e as Error).message } }) }
 }
 /** Conflict dialog: Load saved copy (drops local edits) or Keep mine (saves over it). */
 export async function conflictLoad() { set({ conflict: null }); if (!await openPlan(state.cur!.id)) conflict({}) }
-export async function conflictKeep() { set({ conflict: null }); await flush(true) }
+/** Their copy is kept as a named version first when it was saved by this same name (#617): another tab of yours, or
+ * no sign-in, whose saves within a couple of minutes the server merges into one version, so saving over it would
+ * leave it in none. A copy saved by someone else already has a version of its own. */
+export async function conflictKeep() {
+  set({ conflict: null });
+  const id = state.cur!.id, b = clash;
+  if (b.updated_by === user() && typeof b.rev === 'number') {
+    try { await api('POST', `/api/plans/${encodeURIComponent(id)}/versions`, { note: 'Saved over by Keep mine', base_rev: b.rev }) }
+    catch (e) {
+      // Saved again meanwhile: ask again about that copy. Else theirs isn't kept, so it isn't saved over either.
+      if (e instanceof ApiError && e.status === 409) conflict(e.body);
+      else { conflict(b); toast('Their copy couldn\'t be kept as a version, so yours wasn\'t saved over it: ' + (e as Error).message) }
+      return;
+    }
+    if (state.cur?.id !== id) return;
+  }
+  await flush(true);
+}
 addEventListener('beforeunload', e => { if (state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. */
 export async function reloadPlans() { set({ plans: await db.list(false) }) }
@@ -432,10 +480,13 @@ function savedSay(p: PlanMeta): SaveLine {
 export const POLL_MS = 10000;
 // pollP: the check running, if any. behind: the server has a newer rev that waits until the user is done editing.
 let pollT: Timer | undefined, pollP: Promise<void> | null = null, behind = false;
-// The server unreachable shows in the save line; anything else (a bad plan from the server, a bug) is said once until a check succeeds.
+// The server unreachable shows in the account menu (reach); anything else (a bad plan from the server, a bug) is said
+// once until a check succeeds. Checks go on while it is unreachable, so the page sees it come back.
 let pollSaid = false;
-const pollFailed = (e: unknown) => { if (e instanceof ApiError && e.status === 0 || pollSaid) return; pollSaid = true; toast('Couldn\'t check for other people\'s changes: ' + (e as Error).message) };
-function pollLater() { clearTimeout(pollT); if (state.server.up && document.visibilityState !== 'hidden') pollT = setTimeout(poll, POLL_MS) }
+const pollFailed = (e: unknown) => { if (unreachable(e)) { reach(false); return } if (pollSaid) return; pollSaid = true; toast('Couldn\'t check for other people\'s changes: ' + (e as Error).message) };
+// Until the plans have loaded (boot) there is nothing to check.
+const polling = () => state.bootErr === null && state.gate === null;
+function pollLater() { clearTimeout(pollT); if (polling() && document.visibilityState !== 'hidden') pollT = setTimeout(poll, POLL_MS) }
 /** Resolves once the check, and any update it loads, is done. A check already running is shared, not doubled. */
 function poll(): Promise<void> {
   clearTimeout(pollT);
@@ -455,8 +506,9 @@ export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
 // a save in flight, a focused plan field or a drag.
 const busy = () => !!savingP || conflicted || goneId === state.cur?.id || edited() || typing() || dragging.some(f => f());
 async function pollRun() {
-  if (!state.server.up) return;
+  if (!polling()) return;
   const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);
+  reach(true);
   const cur = state.cur, S = state.plan.S;
   set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
   if (!cur) return;
@@ -534,8 +586,22 @@ export async function toggleArchived() {
   set({ showArch, archList });
 }
 
-/** Start-up: the server's health, the plan list (seeding a sample into an empty one), then the last plan opened. */
-export async function boot() {
+/** How often start-up tries again while the plans can't be loaded (#686). */
+export const BOOT_RETRY_MS = 5000;
+let bootT: Timer, bootP: Promise<void> | null = null;
+/** Start-up: the server's health, the plan list (seeding a sample into an empty one), then the last plan opened. When
+ * the plans can't be loaded the page says so in place of a plan (bootErr) and tries again every BOOT_RETRY_MS; Try
+ * again runs it at once. A start-up already running is shared, not doubled. */
+export function boot(): Promise<void> {
+  clearTimeout(bootT);
+  return bootP ??= bootRun().finally(() => { bootP = null });
+}
+function bootFailed(e: unknown) {
+  const down = unreachable(e);
+  set({ bootErr: down ? '' : (e as Error).message, loading: false, ...(down ? { server: { ...state.server, up: false } } : {}) });
+  bootT = setTimeout(() => void boot(), BOOT_RETRY_MS);
+}
+async function bootRun() {
   try {
     const h = await db.health();
     let who = h.ok && h.signin === true ? String(h.user || '') : null, demo: AppState['demo'] = null;
@@ -547,18 +613,20 @@ export async function boot() {
     const l = h.local, gate: AppState['gate'] = !l ? null : l.setup ? 'setup' : h.user == null ? 'signin' : l.must_change ? 'change' : null;
     setLocal(!!l);
     // Nothing else loads until the form is done: every other call would be refused.
-    if (gate) { set({ server: { up: !!h.ok, ver: h.version || '' }, gate }); return }
+    if (gate) { set({ server: { up: !!h.ok, ver: h.version || '' }, gate, bootErr: null, loading: false }); return }
     setSignin(who); set({ server: { up: !!h.ok, ver: h.version || '' }, signin: who, signOut: h.sign_out || null, localVia: l?.via ?? null, demo, ...(who !== null ? { me: who } : {}) });
-  } catch { set({ server: { up: false, ver: '' } }) }
-  if (state.signin === null && !LS.get(K.user) && !LS.get(K.namehint) && state.server.up) setTimeout(() => { LS.set(K.namehint, '1'); toast('Add your name at the foot of the sidebar so history shows who changed what.') }, 600);
+  } catch (e) { bootFailed(e); return }
   // Seed only a list that loaded and is empty: a failed load must not add another sample plan to the server.
-  let plans: PlanMeta[] = [], listed = true;
-  try { plans = await db.list(false) } catch (e) { listed = false; toast('Could not load the plan list: ' + (e as Error).message) }
-  if (listed && !plans.length) {
+  let plans: PlanMeta[];
+  try { plans = await db.list(false) } catch (e) { bootFailed(e); return }
+  if (state.signin === null && !LS.get(K.user) && !LS.get(K.namehint)) setTimeout(() => { LS.set(K.namehint, '1'); toast('Add your name at the foot of the sidebar so history shows who changed what.') }, 600);
+  if (!plans.length) {
     try { await db.create('Sample plan', norm(appSample()) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans });
   const last = LS.get(K.last);
   if (plans.length) await openPlan((plans.find(p => p.id === last) || plans[0]!).id);
+  // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
+  set({ bootErr: null, loading: false });
   pollLater();
 }

@@ -18,19 +18,21 @@ export const newWidget = (kind: Kind, plan: string | null, id = 'w' + Date.now()
 /** The layout the team's pins give: each pin a widget at its kind's usual width. */
 export const fromPins = (pins: readonly Pin[]): Widget[] => pins.map(p => newWidget(p.kind, p.plan, ID.test(p.id) ? p.id : undefined));
 
-/** This browser's copy: the widgets (null: the team's), and whether the server has them. A copy from before #517
- * has no `synced`, so it is uploaded once when the server has no layout yet. */
-export function cachedLayout(person: number, team: number): { w: Widget[] | null; synced: boolean } {
+/** This browser's copy: the widgets (null: the team's), whether the server has them, and whether it is a change made
+ * here that wasn't sent yet (unsent: `synced` false). A copy from before #517 has no `synced`: not synced, but not a
+ * change either, so it is uploaded once when the server has no layout yet. */
+export function cachedLayout(person: number, team: number): { w: Widget[] | null; synced: boolean; unsent: boolean } {
   const raw = LS.get(K.dash(person, team));
-  if (!raw) return { w: null, synced: true };
+  if (!raw) return { w: null, synced: true, unsent: false };
   try {
     const v = JSON.parse(raw) as { widgets?: unknown; synced?: unknown };
-    return { w: layoutOf(v.widgets), synced: v.synced === true };
-  } catch { return { w: null, synced: true } }
+    return { w: layoutOf(v.widgets), synced: v.synced === true, unsent: v.synced === false };
+  } catch { return { w: null, synced: true, unsent: false } }
 }
 
+/** An unsent Reset (w null) is kept too, so it isn't lost to a reload before it is sent. */
 function cache(person: number, team: number, w: readonly Widget[] | null, synced: boolean) {
-  if (w) LS.set(K.dash(person, team), JSON.stringify({ widgets: w, synced }));
+  if (w || !synced) LS.set(K.dash(person, team), JSON.stringify({ widgets: w, synced }));
   else LS.del(K.dash(person, team));
 }
 
@@ -63,12 +65,13 @@ export function saveLayout(person: number, team: number, w: Widget[] | null) {
 /** Sends every change still waiting, as the page leaves the dashboard. */
 export function flushLayouts() { for (const k of [...pending.keys()]) send(k) }
 
-/** Settles this browser's copy against the server's: the server's wins; an unsynced copy is uploaded only while the
- * server has none (a layout from before #517, or a change the page left before sending). Returns what to show. */
+/** Settles this browser's copy against the server's: the server's wins, except over a change made here that wasn't
+ * sent yet (#683: the page reloaded or closed within the pause before sending), which is sent now. A copy from before
+ * #517 is uploaded only while the server has none. Returns what to show. */
 export function reconcile(person: number, team: number, server: Widget[] | null): Widget[] | null {
   if (pending.has(`${person}.${team}`)) return cachedLayout(person, team).w;
   const mine = cachedLayout(person, team);
-  if (server === null && mine.w && !mine.synced) { saveLayout(person, team, mine.w); return mine.w }
+  if (mine.unsent || server === null && mine.w && !mine.synced) { saveLayout(person, team, mine.w); return mine.w }
   cache(person, team, server, true);
   return server;
 }

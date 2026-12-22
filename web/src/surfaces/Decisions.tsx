@@ -1,7 +1,7 @@
 // The Decision log (#330): the open plan's decisions in the main area instead of the plan (view state `decisions`),
 // while its module is on, in the logs' shared layout (logparts.tsx, #355). Every change goes through state/decisions.ts.
 import { useState } from 'react';
-import { DST } from '../model/core';
+import { DST, LOG_MAX } from '../model/core';
 import type { Computed, Decision, DecStatus, Plan } from '../model/types';
 import { addDecision, archiveDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision } from '../state/decisions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -40,10 +40,10 @@ function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
   return <LogDetails pre="dec" name={decName(d)} noun="decision" tone={d.status} archived={!!d.archived} back={() => setView({ selDec: null })}
     archive={on => archiveDecision(d.id, on)} del={() => deleteDecision(d.id)}
     main={<LogSection title="The decision">
-      <LogText label="Title" id="dec-title" data={{ 'data-df': 'title' }} value={d.title} onType={v => typeDecision(d.id, 'title', v)} placeholder="Use the vendor's data feed" hint="What was decided, in a few words." />
-      <LogText label="Decision" area id="dec-text" data={{ 'data-df': 'decision' }} value={d.decision} onType={v => typeDecision(d.id, 'decision', v)} placeholder="What was agreed, in full" />
-      <LogText label="Why" area id="dec-why" data={{ 'data-df': 'why' }} value={d.why} onType={v => typeDecision(d.id, 'why', v)} placeholder="The reasons behind it" hint="What tipped it: the facts, costs or constraints." />
-      <LogText label="Options considered" area id="dec-opts" data={{ 'data-df': 'options' }} value={d.options} onType={v => typeDecision(d.id, 'options', v)} placeholder="What else was on the table, and why not" />
+      <LogText label="Title" id="dec-title" max={LOG_MAX.title} data={{ 'data-df': 'title' }} value={d.title} onType={v => typeDecision(d.id, 'title', v)} placeholder="Use the vendor's data feed" hint="What was decided, in a few words." />
+      <LogText label="Decision" area id="dec-text" max={LOG_MAX.decision} data={{ 'data-df': 'decision' }} value={d.decision} onType={v => typeDecision(d.id, 'decision', v)} placeholder="What was agreed, in full" />
+      <LogText label="Why" area id="dec-why" max={LOG_MAX.why} data={{ 'data-df': 'why' }} value={d.why} onType={v => typeDecision(d.id, 'why', v)} placeholder="The reasons behind it" hint="What tipped it: the facts, costs or constraints." />
+      <LogText label="Options considered" area id="dec-opts" max={LOG_MAX.options} data={{ 'data-df': 'options' }} value={d.options} onType={v => typeDecision(d.id, 'options', v)} placeholder="What else was on the table, and why not" />
     </LogSection>}
     side={<>
       <LogSection title="Where it stands">
@@ -61,7 +61,7 @@ function Details({ S, C, d }: { S: Plan; C: Computed; d: Decision }) {
             <DateIn label="Date" id="dec-date" data-df="date" aria-describedby="dec-date-hint" value={d.date} set={(S, v) => { const x = S.decisions?.find(y => y.id === d.id); if (x) x.date = v }} />
             <LogHint id="dec-date-hint">When it was made.</LogHint>
           </div>
-          <LogOwner label="Decided by" id="dec-by" data={{ 'data-df': 'by' }} value={d.by} onType={v => typeDecision(d.id, 'by', v)} placeholder="A person or a group" hint="Who made the call." />
+          <LogOwner label="Decided by" id="dec-by" max={LOG_MAX.by} data={{ 'data-df': 'by' }} value={d.by} onType={v => typeDecision(d.id, 'by', v)} placeholder="A person or a group" hint="Who made the call." />
         </div>
       </LogSection>
       <LogSection title="What it concerns"><LinkedItems C={C} ids={d.items} pre="dec" link={(x, on) => linkDecision(d.id, x, on)} /></LogSection>

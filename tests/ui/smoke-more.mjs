@@ -4,7 +4,7 @@
 import {JSDOM} from 'jsdom';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {ROOT, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {ROOT, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -471,15 +471,25 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const url = origin + 'api/plans/' + encodeURIComponent(id);
     vis('hidden');
     await saved(); const sv = await (await fetch(url)).json();
-    await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({data: {...sv.data, title: sv.data.title + ' (theirs)'}, base_rev: sv.rev})});
+    // Theirs is saved by the same name, as from another tab, so it would merge into this page's last version (#617).
+    await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': encodeURIComponent('Smoke test')}, body: JSON.stringify({data: {...sv.data, title: sv.data.title + ' (theirs)'}, base_rev: sv.rev})});
     let puts = 0; const f0 = w.fetch; w.fetch = (u, o) => {if (o && o.method === 'PUT' && String(u).includes('api/plans/')) puts++; return f0(u, o)};
     const t = $('#ttl'); t.focus(); setv(t, 'Conflict edit'); await saved();
     ok($('#cfd') && puts === 1 && /saved this plan/.test($('#cft').textContent), `a save over someone else's change opens the conflict dialog (${puts} PUT)`);
+    await until(() => $('#cf-theirs'), 'the comparison of the two copies');
+    ok(/Plan name .+ → .+ \(theirs\) \(you both changed this\)/.test($('#cf-theirs').textContent) && /Plan name .+ → Conflict edit/.test($('#cf-mine').textContent) && /Keeping yours puts back what Smoke test changed above/.test($('#cf-how').textContent),
+      'the dialog lists what each copy changed, marks what both changed, and says Keep mine puts theirs back (#690): ' + $('#cf-theirs').textContent);
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
+    {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
+      w.URL.createObjectURL = b => {got.push(b); return 'blob:smoke'}; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
+      $('#cf-dl').click(); await settle(); w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+      ok(!/both copies/.test($('#cfd').textContent) && /download your copy first/.test($('#cf-how').textContent) && /-my-copy\.json$/.test(got.name) && $('#cfd'), 'the dialog says Load drops unsaved edits, and Download my copy saves them as a plan file, leaving the dialog open (#617)')}
     $('#cf-keep').click(); await settle();
-    const after = await (await fetch(url)).json();
-    ok(!$('#cfd') && puts === 2 && after.rev === sv.rev + 2, `Keep mine saves over it and closes the dialog (${puts} PUT, rev ${sv.rev}→${after.rev})`);
+    const after = await (await fetch(url)).json(), vs = await (await fetch(url + '/versions')).json();
+    // Theirs (sv.rev + 1), kept as a version of its own (+ 2), then mine over it (+ 3).
+    ok(!$('#cfd') && puts === 2 && after.rev === sv.rev + 3, `Keep mine saves over it and closes the dialog (${puts} PUT, rev ${sv.rev}→${after.rev})`);
+    ok(vs[1].note === 'Saved over by Keep mine' && / \(theirs\)$/.test((await (await fetch(url + '/versions/' + vs[1].id)).json()).data.title) && !/ \(theirs\)$/.test(after.data.title), 'the copy Keep mine saved over stays in Versions, though the same name saved both (#617)');
     w.fetch = f0; vis('visible'); await settle()}
 
   // Someone else's save shows on the open plan without a reload (#56): the editor stays open on the same item, undo
@@ -999,8 +1009,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const live = async () => (await api('plans')).length, n0 = await live(), all = await (await fetch(origin + 'api/export')).text();
     $('#imp-file').click(); await settle(); const imp = $('#impf');
     Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([all], 'planner-backup-2026-01-01.json'), {text: async () => all})]});
-    imp.dispatchEvent(new w.Event('change', {bubbles: true})); await saved();
-    const k = JSON.parse(all).plans.length; ok(k > 0 && await live() === n0 + k && !$('#impd'), `an old planner-backup-….json still imports (${k} plans restored)`)}
+    imp.dispatchEvent(new w.Event('change', {bubbles: true})); await settle();
+    // A backup lists its plans and waits (#651); its plans are all here already, so each is flagged and unticked.
+    const k = JSON.parse(all).plans.length, rows = $$('#impbk [data-bk]');
+    ok(k > 0 && await live() === n0 && rows.length === k && rows.every(r => r.getAttribute('aria-checked') === 'false') && $$('#impbk .pk').every(r => /Already in your plans/.test(r.textContent)) && $('#impgo').disabled && new RegExp(`^A backup of .+ with ${k} plans?\\.`).test($('#impbk-say').textContent), 'a backup lists its plans and restores nothing yet; plans already here are flagged and unticked');
+    for (const r of rows) {r.click(); await settle()}
+    $('#impgo').click(); await saved();
+    ok(await live() === n0 + k && !$('#impd') && $('#toast').textContent === `Restored ${k} plan${k === 1 ? '' : 's'} from the backup.`, `an old planner-backup-….json still imports once its plans are ticked (${k} plans restored)`)}
+  // A backup with a plan that can't be read, and one with none (#651): the restore says what it left out.
+  {const good = (await api('plans/' + w.localStorage.getItem('planner.last'))).data, live = async () => (await api('plans')).length, n0 = await live();
+    const pickTxt = async (t, n) => {$('#imp-file').click(); await settle(); const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true})); await settle()};
+    await pickTxt(JSON.stringify({plans: [{name: 'QA good', data: good}, {name: 'QA bad', data: {nope: 1}}]}), 'backup-mixed.json');
+    ok($('#impbk [data-bk="0"]').getAttribute('aria-checked') === 'true' && $('#impbk [data-bk="1"]').disabled && /Can't be read/.test($('#impbk [data-bk="1"]').closest('.pk').textContent) && $('#impgo').textContent === 'Restore 1 plan', 'a plan that can\'t be read is listed, greyed out, and left out');
+    $('#impgo').click(); await saved();
+    ok(await live() === n0 + 1 && $('#toast').textContent === 'Restored 1 of 2 plans from the backup. "QA bad" could not be read.', 'the restore says how many came back and which couldn\'t be read: ' + $('#toast').textContent);
+    await pickTxt('{"plans":[]}', 'backup-empty.json');
+    ok($('#impd') && $('#impmsg').textContent === 'This backup holds no plans.' && await live() === n0 + 1, 'an empty backup says so and the dialog stays open');
+    $('#impclose').click(); await settle()}
 
   // Jira: a Jira CSV export maps to the plan, the Jira download parses back, and importing it into the same plan adds nothing
   {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data}, jtxt = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
@@ -1010,6 +1035,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {$('#imp-file').click(); await settle(); const f = new w.File(['x'], 'photo.png'), ev = new w.Event('drop', {bubbles: true, cancelable: true});
       Object.defineProperty(ev, 'dataTransfer', {value: {files: [f], types: ['Files']}}); $('.dropz').dispatchEvent(ev); await settle();
       ok(/Can't import photo\.png/.test($('#impmsg').textContent) && !$('#impfn'), 'a dropped file of another type is refused and says why');
+      $('#impclose').click(); await settle()}
+    // A file that can't be read after one that could (#654): the first one's preview goes, so Import can't bring it in.
+    {const pickFile = f => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [f]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};
+      const txt = 'Summary,Issue Type\nPlain task,Task\n', mkf = (t, n) => Object.assign(new w.File([t], n), {text: async () => t});
+      $('#imp-file').click(); await settle(); pickFile(mkf(txt, 'plain.csv')); await settle();
+      ok($('#impsum') && !$('#impgo').disabled, 'a readable file shows its preview');
+      pickFile(mkf('Summary,Issue Type\n', 'empty.csv')); await settle();
+      ok($('#impfn')?.textContent === 'empty.csv' && $('#impmsg').textContent === 'That file has no data rows.' && !$('#impsum') && $('#impgo').disabled, 'a file with no rows after it leaves no preview of the first, and Import is off');
+      pickFile(mkf(txt, 'plain.csv')); await settle();
+      const big = mkf('x', 'over20mb.csv'); Object.defineProperty(big, 'size', {value: 21e6}); pickFile(big); await settle();
+      ok(/over20mb\.csv is larger than 20 MB/.test($('#impmsg').textContent) && !$('#impsum') && $('#impgo').disabled, 'a file over 20 MB is refused with a message in the dialog, and nothing is left to import');
       $('#impclose').click(); await settle()}
     await drop(jtxt, 'jira-export.csv');
     ok(/Jira export/.test($('#impmap').textContent) && $('#im-blocks').value !== '-1' && $('#im-cat').value !== '-1' && $('#im-parent').value !== '-1', 'a Jira CSV is recognised and its Parent, Blocks and Status Category columns are mapped');
@@ -1117,6 +1153,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     d.activeElement.blur(); press('z', d.body, {ctrlKey: true}); await settle();
     ok(!$('#dec-links .irow') && $('#dec-title').value === 'Use the vendor feed', 'Undo takes back the link and keeps the decision');
     $('#dec-links button[data-dlink]').click(); await settle(); await saved();
+    // Text over a field's limit (#634): the field stops at it and says so, so what shows is what is kept.
+    typeTo($('#dec-title'), 'T'.repeat(220) + ' <<THE END'); d.activeElement.blur(); await saved();
+    ok($('#dec-title').maxLength === 200 && $('#dec-title').value.length === 200 && $('#dec-title-max')?.textContent === 'This field holds up to 200 characters.' && (await mplan()).data.decisions[0].title.length === 200 && $('#dec-text').maxLength === 10000, 'a decision\'s title stops at its 200 characters and says so, and only that is saved');
+    typeTo($('#dec-title'), 'Use the vendor feed'); d.activeElement.blur(); await saved();
+    ok(!$('#dec-title-max'), 'the limit note goes once the text is shorter');
     typeTo($('#dec-q'), 'zz-nothing'); await settle();
     ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
     typeTo($('#dec-q'), ''); await settle();
@@ -1277,6 +1318,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
     ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
     typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
+    // Leaving the page and coming back keeps the report being written (#635).
+    $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
+    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report again');
+    ok($('#rpt-sum').value === 'Steady week.' && $('#rpt-rag [data-rag=amber]').getAttribute('aria-pressed') === 'true', 'leaving the Status report and coming back keeps the summary and status being written');
     $('#rpt-save').click(); await until(() => $('#rpt-saved-by'), 'the saved report');
     const sent = $('#rpt-doc').textContent;
     ok($$('#rpt-ul [data-rpt]').length === 1 && $('#rpt-summary')?.textContent === 'Steady week.' && $('#rpt-doc .rag.amber') && !$('#rpt-sum'), 'Save report lists it and opens it read-only with its summary and RAG');
@@ -1314,4 +1359,37 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#acct-btn').click(); await settle();
     ok(!$('#me').readOnly && $('#me').value === 'Smoke test' && !$('#me-h').textContent.includes('sign-in') && !$('#acct-out'), 'without a sign-in proxy Your name is typed as before');
     pclick($('#tal')); await settle()}
+
+  // The server out of reach (#686): at load the page says so in place of a plan and opens the plan once the server
+  // answers; while a save fails, the account menu says so too, and saved again once it is back.
+  {let ld4, down = true; const dom4 = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w4) {
+      w4.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w4.Element.prototype.scrollIntoView = () => {}; w4.scrollTo = () => {};
+      const f = pageFetch(base); w4.fetch = (u, o) => down && String(u).includes('api/') ? Promise.reject(new TypeError('Failed to fetch')) : f(u, o);
+      w4.localStorage.setItem('planner.user', 'Smoke test'); instrument(w4); ld4 = new Promise(r => w4.addEventListener('load', r))}});
+    const w4 = dom4.window, $4 = s => w4.document.querySelector(s), f4 = fields(w4); await ld4; await settle();
+    ok($4('#unloaded [role=alert]') && $4('#unloaded h2').textContent.includes('Cannot reach the server') && $4('#unloaded-retry') && !$4('#ttl') && !$4('#views') && $4('#plans .pe')?.textContent === 'Plans not loaded.', 'with the server out of reach at load, the page says so with Try again, in place of an editable plan');
+    down = false; await until(() => $4('#ttl'), 'the plans to load once the server answers', undefined, 6000);
+    const name = $4('#ttl').value;
+    ok(!$4('#unloaded') && $4('#plans [data-plan]') && $4('#plans .rli:is(.on,.cur) .rln')?.textContent === name, 'once the server answers, the plans load and one opens, without a reload');
+    down = true; f4.typeTo($4('#ttl'), name + ' offline'); await settle();
+    await until(() => /cannot reach the server/.test($4('#save')?.getAttribute('aria-label') ?? ''), 'the failed save');
+    $4('#acct-btn').click(); await settle();
+    ok($4('#conn')?.textContent === 'Cannot reach the server' && !/Failed to fetch/.test($4('#save').getAttribute('aria-label')), 'while saving fails, the account menu says the server cannot be reached, in plain words like the save line');
+    ok($4('#savealert[role=alert]')?.textContent.startsWith('Not saved: cannot reach the server') && /Keep this tab open/.test($4('#savealert').textContent), 'while saving fails a lasting notice says so where no panel covers it, and to keep the tab open (#618)');
+    down = false; await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? ''), 'the save once the server is back', undefined, 6000);
+    ok($4('#conn')?.textContent === 'Saved on the local server' && !$4('#savealert'), 'once a save gets through, it says saved on the server again and the notice goes');
+    f4.typeTo($4('#ttl'), name); await until(() => /^Saved/.test($4('#save').getAttribute('aria-label') ?? '') && $4('#ttl').value === name, 'the name put back', undefined, 2000);
+    w4.close()}
+
+  // A slow server (#639): until the plan arrives the page shows that it is loading, with no plan to type into.
+  {let ld5, go; const held = new Promise(r => { go = r }); const dom5 = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w5) {
+      w5.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w5.Element.prototype.scrollIntoView = () => {}; w5.scrollTo = () => {};
+      const f = pageFetch(base); w5.fetch = (u, o) => /api\/plans/.test(String(u)) ? held.then(() => f(u, o)) : f(u, o);
+      w5.localStorage.setItem('planner.user', 'Smoke test'); instrument(w5); ld5 = new Promise(r => w5.addEventListener('load', r))}});
+    const w5 = dom5.window, $5 = s => w5.document.querySelector(s); await ld5;
+    await until(() => $5('#loading'), 'the page to start loading');
+    ok($5('#loading [role=status]') && !$5('#ttl') && !$5('#views') && !$5('#add-btn') && $5('#plans [role=status]') && !$5('#plans .pe'), 'while the plans load the page shows that it is loading: no Untitled plan to type into, no "No plans yet"');
+    go(); await until(() => $5('#ttl'), 'the plan to arrive');
+    ok(!$5('#loading') && $5('#ttl').value === $5('#plans .rli:is(.on,.cur) .rln')?.textContent && $5('#ttl').value !== 'Untitled plan', 'then the stored plan opens in its place');
+    w5.close()}
 });
