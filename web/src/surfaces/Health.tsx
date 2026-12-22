@@ -53,7 +53,8 @@ function Start({ d }: { d: Pulse }) {
   const [open, setOpen] = useState(false);
   return <section className="pk-hero" aria-labelledby="hc-hero-h">
     <h1 id="hc-hero-h">How is the team doing?</h1>
-    <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. Answers are anonymous: the team sees only the averages, once the round is closed.`}</p>
+    {/* Says what others see, no more (#682): the page shows no one's scores, but an admin's backup holds them by person. */}
+    <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. The page shows no one's scores: the team sees how many answered and, once the round is closed with at least ${MIN_ANSWERS} answers, only the averages. An admin's backup of the team data does hold each person's answers.`}</p>
     <div className="pk-start"><button className="btn pri lg" id="hc-new" onClick={() => setOpen(true)}><Ico n="plus" />Start round</button></div>
     <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="hc-start" labelledBy="hc-start-h" describedBy="hc-start-p" dismiss="backdrop">
       {open ? <StartForm d={d} onClose={() => setOpen(false)} /> : null}
@@ -135,7 +136,7 @@ function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: 
       {manage ? <RowMenu id="hc-more" triggerId="hc-more-btn" label={`Actions for ${r.name}`} tip="More">
         <Item id="hc-del" className="danger" onSelect={() => setAsk(true)}><Ico n="trash" />Delete round…</Item>
       </RowMenu> : null}</SectionHead>
-    {mine ? <p className="hint">1: not at all, 5: completely. You can change your answer until the round is closed.</p> : null}
+    {mine ? <p className="hint" id="hc-who">{`1: not at all, 5: completely. You can change your answer until the round is closed. The team sees how many answered and, once it's closed with at least ${MIN_ANSWERS} answers, the averages; an admin's backup holds your answer with your name.`}</p> : null}
     {mine ? r.questions.map((q, i) => <FieldGroup className="hc-q" key={q} label={q} labelId={`hc-q${i}`}>
       <Segmented aria-labelledby={`hc-q${i}`} attr="data-score" value={s[i] ?? ''} onPick={v => setS(xs => xs.map((x, j) => j === i ? v : x))}
         choices={SCALE.map(v => ({ v, label: v, tip: v === '1' ? 'Not at all' : v === '5' ? 'Completely' : undefined }))} />

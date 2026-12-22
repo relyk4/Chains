@@ -910,10 +910,11 @@ an admin turns it on in *Settings* > *Modules*.
 - **Start a round** for one of your team's sprints (when the Calendar is on)
   or under any name. A team has one round open at a time.
 - **Answer**: score each statement from 1 (not at all) to 5 (completely). You
-  can change your answer until the round is closed. Answers are anonymous:
-  while a round is open the team sees only how many answered, and once it is
-  closed only the averages (and only when at least 3 people answered). An
-  admin's backup of the team data does contain each person's answers.
+  can change your answer until the round is closed. The page shows no one's
+  scores: while a round is open the team sees only how many answered, and once
+  it is closed only the averages (and only when at least 3 people answered).
+  An admin's backup of the team data does contain each person's answers, and
+  the page says so where you answer.
 - **Close** the round when everyone has answered (whoever started it, the
   team's PM or an admin can). *Close round…* asks first, saying how many of
   the team answered ("2 of 4") and whether that's enough for averages. A
