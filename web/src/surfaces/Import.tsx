@@ -7,8 +7,9 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
 import { fromFile } from '../model/importTools';
-import { buildImport, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, readXlsx, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
+import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { mutate, newPlan, setView, toast } from '../state/store';
 import { useBack } from '../ui/back';

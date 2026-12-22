@@ -14,6 +14,7 @@ import { addDenied, addPerson, display, passwordDenied, personById, setPassword,
 import { err, type Reply } from "./routes";
 import { lower, now, strftime, strip, type Dict } from "./compat";
 import { clearFails, forgive, limited, noteFail } from "./security";
+import { REFUSED } from "./tokens";
 
 export const SESSIONS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions(
@@ -178,6 +179,10 @@ export async function routeAuth(method: string, p: string[], b: Dict, c: AuthCtx
     // Permission before hashing, so nobody can make the server hash for them.
     const denied = tx(con => addDenied(con, me, login));
     if (denied) return { reply: denied };
+    // Without a password the account can't sign in until a temporary one is set (PUT …/password, #721); a token may
+    // add people only so, never choosing a password (epic #706, decision 5).
+    if (b.password === undefined || b.password === null) return { reply: tx(con => addPerson(con, me, b, login, null)) };
+    if (c.via === "token") return { reply: err(403, REFUSED) };
     const pw = passwordArg(b.password);
     if (typeof pw !== "string") return { reply: pw };
     const hash = await hashPw(pw);

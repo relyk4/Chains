@@ -8,6 +8,8 @@ import { BadValue, isDict, parseQs, strftime, urlparse, type Dict, type JsonVal 
 import { CFG, VERSION } from "../config";
 import { tx } from "../db";
 import { personById } from "../people";
+import { routeAuth } from "../accounts";
+import { isIntPath, routeInt } from "../integrations/routes";
 import { route } from "../routes";
 import { tokenRefused } from "../tokens";
 import type { Ctx, Out, Res } from "./kit";
@@ -44,18 +46,21 @@ function headerValue(v: string | null): string | null {
 
 /** The API as the token's owner: one call through the same routes as /ext/api/, in its own transaction. */
 function apiFor(me: Person, user: string): Ctx["api"] {
-  return (method, path, body = {}) => {
+  return async (method, path, body = {}) => {
     const u = urlparse(path), p = u.path.split("/").filter(x => x).slice(1);
     // The tools never reach what a token may not (tokens.ts); this keeps it so.
     if (tokenRefused(method, p)) throw new Error(`A tool asked for ${method} ${path}, which a token can't use`);
     try {
-      const [out, status] = tx(con => {
-        const fresh = personById(con, me.id);
-        return route(method, p, parseQs(u.query), body, con, user, fresh && { ...fresh, via_token: me.via_token }, CFG.local ? { via: "token", must_change: false } : null);
-      });
-      return Promise.resolve<Res>({ status, body: out });
+      const fresh = tx(con => personById(con, me.id)), who = fresh && { ...fresh, via_token: me.via_token };
+      // Adding a person with built-in sign-in lives with the sign-in code, as for the page (http.ts).
+      const auth = CFG.local && who ? await routeAuth(method, p, body, { ip: "", token: null, me: who, via: "token", secure: false }) : null;
+      if (auth) return { status: auth.reply[1], body: auth.reply[0] };
+      // Tracker calls, without the integrations admin token: a tool never changes integration settings (decision 12).
+      if (isIntPath(p)) { const [out, status] = await routeInt(method, p, body, user, "", "", who, parseQs(u.query)); return { status, body: out } }
+      const [out, status] = tx(con => route(method, p, parseQs(u.query), body, con, user, who, CFG.local ? { via: "token", must_change: false } : null));
+      return { status, body: out };
     } catch (e) {
-      if (e instanceof BadValue || e instanceof SyntaxError) return Promise.resolve<Res>({ status: 400, body: { error: e.message } });
+      if (e instanceof BadValue || e instanceof SyntaxError) return { status: 400, body: { error: e.message } } satisfies Res;
       throw e;
     }
   };

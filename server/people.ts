@@ -349,8 +349,6 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
 /** An admin adds anyone; a PM with a team adds people to it. */
 export const canAddPerson = (me: Person) => me.role === "admin" || (me.role === "pm" && me.team_id !== null);
 
-/** Add someone with a temporary password (POST /api/people). login and the password's hash are already checked. A PM's
- * new person joins the PM's team as a member; an admin may give a team (or none) and a role. */
 /** Why `me` may not add an account named `login`, or null: checked before the password is hashed, and again after. */
 export function addDenied(con: Database, me: Person, login: string): Reply | null {
   if (!canAddPerson(me)) return err(403, "Only an admin or a team's PM can add people");
@@ -360,7 +358,10 @@ export function addDenied(con: Database, me: Person, login: string): Reply | nul
   return null;
 }
 
-export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string): Reply {
+/** Add someone with a temporary password (POST /api/people), or with none (hash null: password sign-in off until one is
+ * set). login and the password's hash are already checked. A PM's new person joins the PM's team as a member; an admin
+ * may give a team (or none) and a role. */
+export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string | null): Reply {
   const denied = addDenied(con, me, login);
   if (denied) return denied;
   const name = b.name === undefined || b.name === null ? "" : nameArg(b.name, "Name", true);
@@ -379,8 +380,8 @@ export function addPerson(con: Database, me: Person, b: Dict, login: string, has
   const follow = followingTeams(con);
   if (team !== null && follow.has(team)) return err(403, `${teamById(con, team)!.name} follows its sign-in group: change the group instead`);
   const ts = now();
-  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp, signin_via) VALUES (?, ?, ?, ?, ?, ?, 1, 'local')")
-    .run(login, name, team, role, ts, hash).lastInsertRowid);
+  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp, signin_via) VALUES (?, ?, ?, ?, ?, ?, ?, 'local')")
+    .run(login, name, team, role, ts, hash, hash === null ? 0 : 1).lastInsertRowid);
   const p = personById(con, id)!;
   logTeamChange(con, me, "person", id, team, null, personRec(p), ts);
   audit(con, me, "person_add", display(p), "", `${role}${team === null ? "" : ", " + teamById(con, team)!.name}`);

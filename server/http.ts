@@ -8,7 +8,7 @@ import { cookie, routeAuth, sessionOf, tokenOf, type AuthCtx } from "./accounts"
 import { parseGroups } from "./groups";
 import { DEMO_PEOPLE } from "./demo";
 import type { Person } from "./access";
-import { routeInt } from "./integrations/routes";
+import { isIntPath, routeInt } from "./integrations/routes";
 import { gitlabHook } from "./integrations/gitlabhook";
 import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, strip, unquote, urlparse, BadValue, type Dict } from "./compat";
 import { feedFor } from "./feed";
@@ -308,8 +308,7 @@ export function makeHandler(files: StaticFiles) {
       if (out) {
         res = out.reply;
         if (out.cookie) setCookie = out.cookie;
-      } else if (parts[1] === "integrations" || (parts.length === 4 && parts[1] === "plans" && (parts[3] === "sync" || parts[3] === "push"))
-        || (parts.length === 5 && parts[1] === "plans" && parts[3] === "sync" && parts[4] === "mrs")) {
+      } else if (isIntPath(parts.slice(1))) {
         // Integration calls wait on outside servers, so they run their own short transactions between calls.
         res = await routeInt(method, parts.slice(1), b, user ?? "", ip, req.headers.get("x-admin-token") ?? "", me, q);
       } else {

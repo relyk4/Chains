@@ -6,6 +6,7 @@ import type { Database } from "bun:sqlite";
 import type { Person, Role } from "../access";
 import type { Dict } from "../compat";
 import { mayChange, mayView, moduleOn } from "../modules";
+import { ADMIN_TOOLS } from "./admin";
 import { CALENDAR } from "./calendar";
 import { HOLIDAYS } from "./holidays";
 import { SPRINTS } from "./sprints";
@@ -14,12 +15,15 @@ import { PLAN_ADMIN } from "./planadmin";
 import { PLAN_EDIT } from "./planedit";
 import { PLANS } from "./plans";
 import { PLAN_VIEWS } from "./planviews";
+import { TEAM_TOOLS } from "./team";
+import { TRACKER_TOOLS } from "./tracker";
 import { WHOAMI } from "./whoami";
 
 const RANK: Record<Role, number> = { member: 0, pm: 1, admin: 2 };
 
 /** Every tool, in the order tools/list gives them. */
-export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...HOLIDAYS, ...SPRINTS, ...PLANS, ...PLAN_VIEWS, ...PLAN_EDIT, ...PLAN_ADMIN];
+export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...HOLIDAYS, ...SPRINTS, ...PLANS, ...PLAN_VIEWS, ...PLAN_EDIT, ...PLAN_ADMIN, ...TRACKER_TOOLS, ...TEAM_TOOLS,
+  ...ADMIN_TOOLS];
 
 /** The tools `me` may use now: their role, and the modules that are on and open to them. */
 export function toolsFor(con: Database, me: Person): Tool[] {

@@ -5,14 +5,6 @@
 
 /** Rows a later ticket of the epic gives a tool: the ticket's number. */
 export const PLANNED: Record<string, number> = {
-  // #721 people, teams and administration.
-  "GET / PATCH /api/modules": 721, "GET /api/audit": 721, "GET /api/people": 721, "PATCH /api/people/{id}": 721,
-  "GET / POST /api/teams": 721, "GET / PATCH /api/teams/settings": 721, "PATCH / DELETE /api/teams/{id}": 721,
-  "GET /api/team/history": 721, "GET /api/integrations": 721, "GET /api/integrations/jira/sprints": 721,
-  "POST /api/integrations/jira/sprints": 721, "POST /api/integrations/jira/sprints/accept": 721,
-  "GET /api/integrations/gitlab/sprints": 721, "POST /api/integrations/gitlab/sprints": 721,
-  "POST /api/integrations/gitlab/sprints/accept": 721, "GET / POST /api/plans/{id}/sync": 721, "GET /api/plans/{id}/sync/mrs": 721,
-  "POST /api/plans/{id}/push": 721,
   // #722 team modules.
   "GET / POST /api/poker": 722, "GET /api/poker/{id}": 722, "GET / POST / PUT / DELETE /api/poker/decks": 722,
   "GET /api/poker/archive/{id}": 722, "POST / PUT / DELETE /api/poker/{id}/stories": 722, "GET / POST /api/retros": 722,
@@ -37,7 +29,6 @@ const ADMIN_TOKEN = "Integration settings need the integrations admin token, whi
 export const LEFT_OUT: Record<string, string> = {
   "POST /api/auth/login": SIGN_IN, "POST /api/auth/logout": SIGN_IN, "POST /api/auth/setup": SIGN_IN, "POST /api/auth/password": SIGN_IN,
   "PUT / DELETE /api/people/{id}/password": SIGN_IN,
-  "POST /api/people": "Adding a person with built-in sign-in sets their password (epic decision 5)",
   "GET / POST / DELETE /api/feed": SECRET, "GET / POST /api/tokens": SECRET, "DELETE /api/tokens/{id}": SECRET,
   "GET /api/integrations/calendar/me": "Your calendar sync holds your secret calendar address", "PUT /api/integrations/calendar/me": SECRET,
   "POST /api/integrations/calendar/me/sync": "Your calendar sync holds your secret calendar address",

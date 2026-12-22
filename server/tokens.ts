@@ -47,11 +47,12 @@ const describe = (r: Pick<Row, "name" | "expires">) => `"${r.name}", ${r.expires
 
 export const REFUSED = "A token can't do that; sign in to the page";
 
-/** The paths a token may never use (epic #706, decision 5): tokens themselves, sign-in and passwords (adding a person
- * with built-in sign-in sets one), and switching the Access tokens module. p is the path after /api. */
+/** The paths a token may never use (epic #706, decision 5): tokens themselves, sign-in and passwords, and switching the
+ * Access tokens module. Adding a person with a password is refused where the body is read (accounts.ts); without one,
+ * a token may add them. p is the path after /api. */
 export function tokenRefused(method: string, p: string[]): boolean {
   if (p[0] === "tokens" || p[0] === "auth") return true;
-  if (p[0] === "people" && (p[2] === "password" || (p.length === 1 && method === "POST" && CFG.local))) return true;
+  if (p[0] === "people" && p[2] === "password") return true;
   return p[0] === "modules" && p[1] === "tokens" && method !== "GET";
 }
 

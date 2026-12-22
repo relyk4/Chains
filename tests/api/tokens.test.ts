@@ -239,8 +239,22 @@ describe("TokensLocalTest", () => {
     expect(await ext(srv.port, anaTok.token, "GET", "/api/plans")).toEqual([401, { error: "Not signed in" }, null]);
   });
 
-  test("a token can't add a person, since that sets a password", async () => {
-    expect(await ext(srv.port, anaTok.token, "POST", "/ext/api/people", { login: "eve", password: "temporary9" })).toEqual([403, REFUSED, null]);
+  test("a token adds someone only without a password: they can't sign in until one is set in the page (#721)", async () => {
+    const root = (await page(srv.port, "POST", "/api/tokens", { name: "Script", expires: null }, admin))[1].token as string;
+    expect(await ext(srv.port, root, "POST", "/ext/api/people", { login: "eve", password: "temporary9" })).toEqual([403, REFUSED, null]);
+    const [code, eve] = await ext(srv.port, root, "POST", "/ext/api/people", { login: "eve", name: "Eve" });
+    expect([code, eve.login, eve.has_password]).toEqual([201, "eve", false]);
+    expect((await page(srv.port, "POST", "/api/auth/login", { login: "eve", password: "temporary9" }))[0]).toBe(401);
+    const audit = (await page(srv.port, "GET", "/api/audit?action=person_add", undefined, admin))[1].entries[0];
+    expect([audit.who, audit.target]).toEqual(['Root (via token "Script")', "Eve"]);
+    // The AI tool does the same, and is offered only here, with built-in sign-in.
+    const mcp = async (method: string, params: Json) => (await http(srv.port, "POST", "/ext/mcp", { body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${root}` } })).body.result;
+    expect((await mcp("tools/list", {})).tools.some((t: Json) => t.name === "team_add_person")).toBe(true);
+    const r = await mcp("tools/call", { name: "team_add_person", arguments: { login: "fay", name: "Fay" } });
+    expect([r.isError, r.structuredContent.person.can_sign_in]).toEqual([false, false]);
+    // A member can't add anyone; sign-in stays the person's.
+    expect((await ext(srv.port, anaTok.token, "POST", "/ext/api/people", { login: "gus" }))[0]).toBe(403);
     expect(await ext(srv.port, anaTok.token, "POST", "/ext/api/auth/logout", {})).toEqual([403, REFUSED, null]);
   });
 
