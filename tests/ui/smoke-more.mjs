@@ -471,15 +471,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const url = origin + 'api/plans/' + encodeURIComponent(id);
     vis('hidden');
     await saved(); const sv = await (await fetch(url)).json();
-    await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({data: {...sv.data, title: sv.data.title + ' (theirs)'}, base_rev: sv.rev})});
+    // Theirs is saved by the same name, as from another tab, so it would merge into this page's last version (#617).
+    await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': encodeURIComponent('Smoke test')}, body: JSON.stringify({data: {...sv.data, title: sv.data.title + ' (theirs)'}, base_rev: sv.rev})});
     let puts = 0; const f0 = w.fetch; w.fetch = (u, o) => {if (o && o.method === 'PUT' && String(u).includes('api/plans/')) puts++; return f0(u, o)};
     const t = $('#ttl'); t.focus(); setv(t, 'Conflict edit'); await saved();
     ok($('#cfd') && puts === 1 && /saved this plan/.test($('#cft').textContent), `a save over someone else's change opens the conflict dialog (${puts} PUT)`);
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
+    {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
+      w.URL.createObjectURL = b => {got.push(b); return 'blob:smoke'}; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
+      $('#cf-dl').click(); await settle(); w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+      ok(!/both copies/.test($('#cfd').textContent) && /download your copy first/.test($('#cf-how').textContent) && /-my-copy\.json$/.test(got.name) && $('#cfd'), 'the dialog says Load drops unsaved edits, and Download my copy saves them as a plan file, leaving the dialog open (#617)')}
     $('#cf-keep').click(); await settle();
-    const after = await (await fetch(url)).json();
-    ok(!$('#cfd') && puts === 2 && after.rev === sv.rev + 2, `Keep mine saves over it and closes the dialog (${puts} PUT, rev ${sv.rev}→${after.rev})`);
+    const after = await (await fetch(url)).json(), vs = await (await fetch(url + '/versions')).json();
+    // Theirs (sv.rev + 1), kept as a version of its own (+ 2), then mine over it (+ 3).
+    ok(!$('#cfd') && puts === 2 && after.rev === sv.rev + 3, `Keep mine saves over it and closes the dialog (${puts} PUT, rev ${sv.rev}→${after.rev})`);
+    ok(vs[1].note === 'Saved over by Keep mine' && / \(theirs\)$/.test((await (await fetch(url + '/versions/' + vs[1].id)).json()).data.title) && !/ \(theirs\)$/.test(after.data.title), 'the copy Keep mine saved over stays in Versions, though the same name saved both (#617)');
     w.fetch = f0; vis('visible'); await settle()}
 
   // Someone else's save shows on the open plan without a reload (#56): the editor stays open on the same item, undo

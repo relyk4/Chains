@@ -11,7 +11,7 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
-import { ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
+import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { lockedChange, lockedSay } from '../../../shared/locks';
@@ -344,15 +344,34 @@ async function saveNow(s: string, force: boolean) {
     else setSave('Not saved: ' + e.message, 'err');
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
 }
+// The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
+let clash: Record<string, unknown> = {};
 /** Opens the conflict dialog for a 409's body. Also used by Save version. */
 export function conflict(b: Record<string, unknown>) {
-  conflicted = true;
+  conflicted = true; clash = b;
   const by = typeof b.updated_by === 'string' && b.updated_by ? b.updated_by : 'Someone', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
   set({ conflict: `${by} saved this plan${at} after you opened it.`, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
 }
 /** Conflict dialog: Load saved copy (drops local edits) or Keep mine (saves over it). */
 export async function conflictLoad() { set({ conflict: null }); if (!await openPlan(state.cur!.id)) conflict({}) }
-export async function conflictKeep() { set({ conflict: null }); await flush(true) }
+/** Their copy is kept as a named version first when it was saved by this same name (#617): another tab of yours, or
+ * no sign-in, whose saves within a couple of minutes the server merges into one version, so saving over it would
+ * leave it in none. A copy saved by someone else already has a version of its own. */
+export async function conflictKeep() {
+  set({ conflict: null });
+  const id = state.cur!.id, b = clash;
+  if (b.updated_by === user() && typeof b.rev === 'number') {
+    try { await api('POST', `/api/plans/${encodeURIComponent(id)}/versions`, { note: 'Saved over by Keep mine', base_rev: b.rev }) }
+    catch (e) {
+      // Saved again meanwhile: ask again about that copy. Else theirs isn't kept, so it isn't saved over either.
+      if (e instanceof ApiError && e.status === 409) conflict(e.body);
+      else { conflict(b); toast('Their copy couldn\'t be kept as a version, so yours wasn\'t saved over it: ' + (e as Error).message) }
+      return;
+    }
+    if (state.cur?.id !== id) return;
+  }
+  await flush(true);
+}
 addEventListener('beforeunload', e => { if (state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. */
 export async function reloadPlans() { set({ plans: await db.list(false) }) }
