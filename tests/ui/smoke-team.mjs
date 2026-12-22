@@ -628,6 +628,13 @@ try {
     await live(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
     ok(B.$('#pio-reason') && !$('#pio-reason'), 'a vote of 2 asks why; a 4 doesn\'t');
+    // #645: the question says who reads the answer, and with what; a member of the team never receives it.
+    B.typeTo(B.$('#pio-reason'), 'Too much scope'); B.$('#pio-reason-ok').click();
+    await until(() => /with your name and vote/.test(B.$('#toast')?.textContent ?? ''), 'the thanks for the reason');
+    ok(B.$('#pio-why-who')?.textContent === 'Your PM and admins see this with your name and your vote. The rest of the team doesn\'t.' && B.$('#pio-reason').getAttribute('aria-describedby') === 'pio-why-who',
+      'the low-vote question and its thanks say the PM sees the answer with your name and vote');
+    {const mo = await api(MO, 'GET', 'objectives?pi=' + piId), pat = await api(PAT, 'GET', 'objectives?pi=' + piId);
+      ok(mo.vote.reasons.length === 0 && !JSON.stringify(mo).includes('Too much scope') && pat.vote.reasons[0]?.name === 'Pat Manager', 'a member receives no one\'s reason, name or vote; the PM gets them as the question says')}
     B.$('#pio-close').click();
     await live(() => !$('#pio-fist') && $('#pio-vstate').textContent === 'Closed', 'the vote closed in Mo\'s page');
     ok(true, 'the PM closes the vote and Mo can no longer vote');

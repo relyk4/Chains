@@ -133,7 +133,8 @@ export function VotePanel({ s }: { s: PiSection }) {
   const max = Math.max(1, ...v.counts);
   return <section className="pio-card pio-vote" id="pio-vote" aria-labelledby="pio-vh">
     <div className="pio-head"><h3 id="pio-vh">Confidence vote</h3>
-      <Info id="pio-vinfo" label="About the confidence vote"><p className="cal-info-t">SAFe's fist-of-five: once the objectives for this period are set, everyone on the team shows how confident they are (1 to 5) that the team will meet them. A low average, or any 1s and 2s, means the plan needs another look before you commit.</p></Info>
+      <Info id="pio-vinfo" label="About the confidence vote"><p className="cal-info-t">SAFe's fist-of-five: once the objectives for this period are set, everyone on the team shows how confident they are (1 to 5) that the team will meet them. A low average, or any 1s and 2s, means the plan needs another look before you commit.</p>
+        <p className="cal-info-t">The team sees the average and how many chose each value, not who voted what. A 1 or 2 can say what would raise your confidence; the PM and admins see that answer with the name and vote of who gave it.</p></Info>
       <span className={'chip' + (v.open ? ' doing' : '')} id="pio-vstate">{v.open ? 'Open' : 'Closed'}</span>
       <span className="grow"></span>
       {s.can_edit ? <button className="btn sm" id="pio-close" onClick={() => setVoteOpen(s, !v.open).catch((e: Error) => toast('Couldn\'t change the vote: ' + e.message))}>{v.open ? 'Close vote' : 'Reopen vote'}</button> : null}
@@ -142,10 +143,11 @@ export function VotePanel({ s }: { s: PiSection }) {
       {FIST.map(n => <button key={n} type="button" data-fist={n} aria-pressed={v.mine?.value === n} aria-label={`${n}, ${FIST_SAY[n - 1]}`}
         onClick={() => castVote(s, v.mine?.value === n ? null : n, n <= 2 ? reason : undefined).catch(fail)}>{n}</button>)}
     </div> : null}
-    {s.can_vote && v.open && v.mine && v.mine.value <= 2 ? <form className="pio-why" onSubmit={e => { e.preventDefault(); castVote(s, v.mine!.value, reason).then(() => toast('Thanks, your PM will see why.'), fail) }}>
-      <label className="field">What would raise your confidence?<input id="pio-reason" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
+    {/* The PM and admins read the answer with the voter's name and vote (decision 105), so the question says so (#645). */}
+    {s.can_vote && v.open && v.mine && v.mine.value <= 2 ? <><form className="pio-why" onSubmit={e => { e.preventDefault(); castVote(s, v.mine!.value, reason).then(() => toast('Thanks. Your PM sees why, with your name and vote.'), fail) }}>
+      <label className="field">What would raise your confidence?<input id="pio-reason" maxLength={500} aria-describedby="pio-why-who" value={reason} onChange={e => setReason(e.target.value)} /></label>
       <button className="btn sm" id="pio-reason-ok" type="submit">Send</button>
-    </form> : null}
+    </form><p className="hint" id="pio-why-who">Your PM and admins see this with your name and your vote. The rest of the team doesn't.</p></> : null}
     <p className="pio-avg" id="pio-avg">{v.count ? `Average ${v.average} · ${v.count} ${v.count === 1 ? 'vote' : 'votes'}` : 'No votes yet'}</p>
     <div className="pio-spread" aria-label="Votes per value">
       {FIST.map(n => <div key={n} className="pio-bar" data-n={n}>
