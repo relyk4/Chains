@@ -39,13 +39,25 @@ function opt(o: Partial<Options>, said: string) { void setOptions(o).then(ok => 
 const AP_SAY = { off: 'Auto-point off.', same: 'Auto-point on when every card is the same.', near: 'Auto-point on when cards are within one of each other.' } as const;
 
 async function remove(ids: string[]) {
-  if (await removeStories(ids)) toast(ids.length === 1 ? 'Story removed.' : `${plural(ids.length)} removed.`);
+  const ok = await removeStories(ids);
+  if (ok) toast(ids.length === 1 ? 'Story removed.' : `${plural(ids.length)} removed.`);
+  return ok;
 }
+/** A description typed into the session (not a plan task's notes): removing the story loses it (#646). */
+const typedDesc = (x: Story) => x.plan === null && !!x.desc.trim();
 
 function SessionView({ s, at }: { s: Session; at: number }) {
   const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false), [decks, setDecks] = useState(false);
   const me = s.people.find(p => p.me), estimated = s.stories.filter(x => x.sp !== null).map(x => x.id);
   const end = () => { void endSession().then(() => setEnding(false)) };
+  // removing: stories to remove that hold a typed description, while their question is open (#646); then: what to do once
+  // they're gone. Stories without one (a title, a plan task, a Jira key) are quick to add again, so they go at once.
+  const [removing, setRemoving] = useState<{ ids: string[]; then?: () => void } | null>(null);
+  const typed = removing ? s.stories.filter(x => removing.ids.includes(x.id) && typedDesc(x)) : [];
+  const askRemove = (ids: string[], then?: () => void) => {
+    if (s.stories.some(x => ids.includes(x.id) && typedDesc(x))) setRemoving({ ids, then });
+    else void remove(ids).then(ok => { if (ok) then?.() });
+  };
   return <>
     <header className="appbar pk-bar">
       <AppBarStart />
@@ -74,7 +86,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       </Menu>
     </header>
     <div className="pk-body">
-      <Stories s={s} onAdd={setAdd} picking={picking} setPicking={setPicking} />
+      <Stories s={s} onAdd={setAdd} picking={picking} setPicking={setPicking} onRemove={askRemove} />
       <Round s={s} at={at} onAdd={() => setAdd('plan')} />
     </div>
     <AddStories tab={add} onTab={setAdd} s={s} />
@@ -83,6 +95,13 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <h2 id="pk-clr-h">{`Remove ${plural(estimated.length)} with points?`}</h2>
       <p>They leave this session's list. Points saved to plan tasks stay on the tasks.</p>
       <div className="btns"><button className="btn danger" id="pk-clr-ok" onClick={() => { void remove(estimated).then(() => setClearing(false)) }}><Ico n="trash" />Remove</button><button className="btn" onClick={() => setClearing(false)}>Cancel</button></div>
+    </DialogShell>
+    <DialogShell open={!!removing} onClose={() => setRemoving(null)} dismiss="backdrop" labelledBy="pk-rm-h" id="pk-rm-dlg" className="sm">
+      {removing ? <><h2 id="pk-rm-h">{removing.ids.length === 1 ? `Remove ${typed[0]?.title ?? 'the story'}?` : `Remove ${plural(removing.ids.length)}?`}</h2>
+        <p>{(removing.ids.length === 1 ? 'Its description was typed in this session and goes with it.'
+          : `${typed.length === 1 ? `The description typed for ${typed[0]!.title} goes` : `The descriptions typed for ${typed.length} of them go`} with them.`) + ' This can\'t be undone.'}</p>
+        <div className="btns"><button className="btn danger" id="pk-rm-ok" onClick={() => { void remove(removing.ids).then(ok => { if (ok) { setRemoving(null); removing.then?.() } }) }}><Ico n="trash" />Remove</button>
+          <button className="btn" onClick={() => setRemoving(null)}>Cancel</button></div></> : null}
     </DialogShell>
     <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="pk-end-h" className="sm">
       <h2 id="pk-end-h">End {s.name}?</h2>
@@ -151,7 +170,7 @@ function OptionsPop({ o, deckName, onDecks }: { o: Options; deckName: string; on
 /** The chip on a story row: its points, … while voting on it, ? once revealed, – before. */
 const chip = (x: Story, s: Session) => x.sp !== null ? spText(x.sp) : x.id === s.current ? (s.revealed ? '?' : '…') : x.skipped ? 'Skipped' : '–';
 
-function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: AddTab) => void; picking: boolean; setPicking: (on: boolean) => void }) {
+function Stories({ s, onAdd, picking, setPicking, onRemove }: { s: Session; onAdd: (t: AddTab) => void; picking: boolean; setPicking: (on: boolean) => void; onRemove: (ids: string[], then?: () => void) => void }) {
   const [open, setOpen] = useState(false), [drag, setDrag] = useState<string | null>(null), [sel, setSel] = useState<ReadonlySet<string>>(new Set()), done = s.stories.filter(x => x.sp !== null).length;
   const ids = s.stories.map(x => x.id), chosen = ids.filter(id => sel.has(id));
   const move = (id: string, to: number) => {
@@ -184,7 +203,7 @@ function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: Add
     {picking ? <div className="pk-pickbar" id="pk-picking">
       <label className="pk-ck"><Checkbox id="pk-sel-all" checked={chosen.length === ids.length && ids.length > 0 ? true : chosen.length ? 'indeterminate' : false} onChange={() => setSel(new Set(chosen.length === ids.length ? [] : ids))} />{`${chosen.length} selected`}</label>
       <span className="pk-sp" />
-      <button className="btn sm danger" id="pk-sel-rm" disabled={!chosen.length} onClick={() => { void remove(chosen).then(stop) }}><Ico n="trash" />Remove</button>
+      <button className="btn sm danger" id="pk-sel-rm" disabled={!chosen.length} onClick={() => onRemove(chosen, stop)}><Ico n="trash" />Remove</button>
     </div> : null}
     <ol className="pk-list" id="pk-list">
       {s.stories.map((x, i) => <li key={x.id} className={'pk-story' + (x.id === s.current ? ' on' : '') + (drag === x.id ? ' drag' : '')} data-story={x.id} draggable={!picking}
@@ -198,7 +217,7 @@ function Stories({ s, onAdd, picking, setPicking }: { s: Session; onAdd: (t: Add
         {picking ? null : <span className="pk-acts">
           <IconButton icon="arrow-up" className="sm" label={`Move ${x.title} up`} disabled={i === 0} onClick={() => move(x.id, i - 1)} />
           <IconButton icon="arrow-down" className="sm" label={`Move ${x.title} down`} disabled={i === s.stories.length - 1} onClick={() => move(x.id, i + 1)} />
-          <IconButton icon="trash" className="sm danger" label={`Remove ${x.title}`} onClick={() => void remove([x.id])} />
+          <IconButton icon="trash" className="sm danger" label={`Remove ${x.title}`} onClick={() => onRemove([x.id])} />
         </span>}
       </li>)}
     </ol>
