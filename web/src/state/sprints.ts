@@ -10,8 +10,9 @@ import { toast } from './store';
 import { moduleOn, people } from './team';
 
 /** workdays: Mon–Fri from start to end, minus the team's holidays. ext_id and board_id: a tracker's ids, for later.
- * pi_id: the PI it belongs to (#227), or null. goal: the sprint goal (#381), one sentence, or null. */
-export interface Sprint { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; rev: number; workdays: number; repeats: boolean; pi_id: number | null }
+ * pi_id: the PI it belongs to (#227), or null. goal: the sprint goal (#381), one sentence, or null. objectives: how many
+ * objectives the team set for it (#582). */
+export interface Sprint { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; rev: number; workdays: number; repeats: boolean; pi_id: number | null; objectives: number }
 /** "Sprint 4 · Payments": the name, then the optional label (#359). */
 export const sprintTitle = (s: { name: string; label?: string | null }) => (s.label ? `${s.name} · ${s.label}` : s.name);
 /** A PI (#227): a name for consecutive sprints (sprint_ids, in date order), one of them maybe its IP sprint; start, end

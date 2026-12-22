@@ -144,4 +144,15 @@ describe("SprintsTest", () => {
       expect((await as(MO, "GET", "/api/sprints")).sprints.some((s: Json) => s.id === s2)).toBe(false);
     },
   }, test);
+
+  test("a sprint counts the objectives that deleting it takes along (#582)", async () => {
+    const s = await as(PAT, "POST", "/api/sprints", { name: "Counted", start: "2032-06-07", end: "2032-06-18" });
+    expect(s.objectives).toBe(0);
+    await as(PAT, "POST", "/api/objectives", { team_id: s.team_id, period: `sprint:${s.id}`, title: "One", planned_bv: 3 });
+    expect((await as(PAT, "GET", `/api/sprints/${s.id}`)).objectives).toBe(1);
+    expect((await as(MO, "GET", "/api/sprints")).sprints.find((x: Json) => x.id === s.id).objectives).toBe(1);
+    expect((await as(PAT, "GET", `/api/capacity?sprint=${s.id}`)).sprint.objectives).toBe(1);
+    await as(PAT, "DELETE", `/api/sprints/${s.id}`, {});
+    await refused(PAT, "GET", `/api/objectives?team=${s.team_id}&period=sprint:${s.id}`, undefined, 400, "That sprint isn't this team's");
+  });
 });

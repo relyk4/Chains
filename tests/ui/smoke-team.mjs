@@ -971,8 +971,22 @@ try {
   await saved();
   const samSaved = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp;
   ok(samSaved === sam0 + 1.5 && !/wasn't saved/.test(D.$('#toast')?.textContent ?? ''), `three ArrowUps in a row all save: ${sam0} → ${samSaved}`);
-  await D.more('cap-edit'); D.$('#sp-del').click(); await settle();
-  ok(!D.$('#sp-dlg') && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints, 'the PM deletes the sprint');
+  // #582: Delete asks first, naming the planned SP someone typed (copied or typed; not Mo's, which follows the days); Cancel keeps it all.
+  const typedSp = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.reduce((a, r) => a + (r.planned_auto ? 0 : r.planned_sp ?? 0), 0);
+  await D.more('cap-edit'); D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the Delete sprint question');
+  ok(typedSp >= samSaved && D.$('#sp-del-dlg p').textContent === `Its ${typedSp} planned SP are deleted with it. This can't be undone.` && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints + 1,
+    'Delete sprint asks first, naming the planned SP typed for it: ' + D.$('#sp-del-dlg p').textContent);
+  [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
+  ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === samSaved,
+    'Cancel keeps the sprint and its SP');
+  D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'the sprint deleted');
+  ok(!D.$('#sp-del-dlg') && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints, 'the PM deletes the sprint from the question, which closes with the sprint dialog');
+  // A sprint with nothing typed for it goes on one click.
+  D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await until(() => !D.$('#sp-dlg'), 'a new empty sprint');
+  {const e = (await api(PAT, 'GET', 'sprints')).sprints.at(-1);
+    await D.pick(D.$('#cap-sprint'), String(e.id)); await until(() => D.$('#cap-ttl')?.textContent.startsWith(e.name + ' · '), 'the empty sprint picked')}
+  await D.more('cap-edit'); D.$('#sp-del').click(); await until(() => !D.$('#sp-dlg'), 'the empty sprint deleted');
+  ok(!D.$('#sp-del-dlg') && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints, 'a sprint with no SP typed and no objectives is deleted without a question');
   // repeating sprints (#203): the cadence carries on from the last sprint and makes the next three
   await D.more('cap-repeat');
   ok(D.$('#cad-dlg') && D.$('#cad-pattern').value === 'Sprint {n}' && D.$('#cad-n').value === String(nSprints + 1) && /^Next: Sprint \d+ \(/.test(D.$('#cad-next').textContent), 'Repeat sprints follows the last sprint: ' + D.$('#cad-next').textContent);
