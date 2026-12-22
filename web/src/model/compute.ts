@@ -7,7 +7,7 @@ import { ownerOf } from '../../../shared/ownerout';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
-import { grpCalc } from './grpDates';
+import { grpCalc, isLate } from './grpDates';
 import type { Computed, DateFlags, Flt, HeadRow, Item, Link, Plan, RelStat, Row, ViewCtx, Who } from './types';
 
 type Base = Omit<Computed, 'rel' | 'fs' | 'hr' | 'T' | 'df' | 'endOf' | 'lateUp' | 'gd'>;
@@ -126,6 +126,9 @@ export function taskCounts(C: Computed): TaskCounts {
  * under an objective or feature): the plan summary, the map's section rows and the Status report count these. */
 export const msProgress = (C: Computed) => ({ done: C.mss.filter(m => C.done(m.id)).length, all: C.mss.length });
 export const extProgress = (C: Computed) => ({ done: C.exts.filter(x => C.done(x.id)).length, all: C.exts.length });
+/** How many of the plan's tasks, milestones and external items are late: the plan summary's Late, the Grid's Flags >
+ * Late, the query `late` and the Dashboard's Progress all count these. */
+export const lateCount = (C: Computed) => [...C.mss, ...C.exts, ...C.order].filter(n => isLate(C, n)).length;
 
 export const linkState = (C: Computed, l: Link) => l.st === 'blocked' ? 'Blocked' : C.sat(l) ? 'Satisfied' : 'Open';
 

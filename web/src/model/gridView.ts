@@ -13,7 +13,7 @@ import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
 import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible } from './compute';
 import { rollup, timeOf } from './time';
-import { grpLate, grpRisk, grpSet, isGrp } from './grpDates';
+import { grpLate, grpRisk, grpSet, isGrp, isLate } from './grpDates';
 
 /** Statuses with their names, in ST_KEYS order. */
 export const STATUSES: [string, string][] = ST_KEYS.map(k => [k, k === 'open' ? 'Open milestone' : XSL[k] && k !== 'blocked' ? XSL[k] : LBL[k]!]);
@@ -31,11 +31,13 @@ function flagKeys(C: Computed, it: Item): string[] {
   if (isGrp(it)) { const g = C.gd[it.id], o: string[] = []; if (grpLate(g)) o.push('late'); if (grpRisk(g)) o.push('risk'); return o }
   if (!isDated(it)) return [];
   const f = C.df[it.id] || {}, o: string[] = [];
-  if (f.od || f.ls || lateHeld(C, it.id)) o.push('late');
+  // Late as the plan summary and the query `late` count it (#591); held up by overdue work is Held up, as is held up
+  // by blocked work.
+  if (isLate(C, it)) o.push('late');
   if (f.rk) o.push('risk');
   // Blocked and held up as the plan summary counts them (#595); an external item says Blocked itself.
   if (isBlocked(it) || (it.type === 'ext' && it.status === 'blocked')) o.push('blocked');
-  if (heldUp(C, it)) o.push('held');
+  if (heldUp(C, it) || (lateHeld(C, it.id) && !isLate(C, it))) o.push('held');
   return o;
 }
 const dueOf = (C: Computed, it: Item) => isGrp(it) ? C.gd[it.id]?.due ?? null : isDated(it) ? C.df[it.id]?.due ?? dn(it.due) : null;

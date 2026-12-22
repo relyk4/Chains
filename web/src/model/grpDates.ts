@@ -41,6 +41,10 @@ export function grpCalc(items: readonly Item[], T: number, tasks: (it: Item) => 
 
 /** Late: past its target end while not done, or its tasks run past it. */
 export const grpLate = (g: GrpDates | undefined) => !!(g && (g.od || g.run));
+/** Late (#591), one meaning everywhere: a task, milestone or external item that started late or is overdue (C.df's ls
+ * and od), or an objective or feature by its own target end (grpLate). Work only held up by overdue work isn't late:
+ * it's held up (compute.ts lateHeld()). */
+export const isLate = (C: Computed, it: Item) => { const f = C.df[it.id]; return !!(f?.ls || f?.od) || grpLate(C.gd?.[it.id]) };
 /** At risk, and not late. */
 export const grpRisk = (g: GrpDates | undefined) => !!g?.rk;
 /** Has a target start or end of its own. */

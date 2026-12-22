@@ -2,6 +2,7 @@
 // with their counts and words. The summary bar shows them; the AI's plan_problems and plan_progress (#718) give the
 // same answers. Pure.
 import { extProgress, lateHeld, msProgress, taskCounts } from './compute';
+import { isLate } from './grpDates';
 import type { Computed } from './types';
 
 /** One problem: key (the focus it highlights), class, count, chip word (blocked, late and at risk only), full words,
@@ -26,8 +27,8 @@ export function planSummary(C: Computed): Summary {
   const { held: down, ...tc } = taskCounts(C), c: Record<string, number> = Object.fromEntries(Object.entries(tc).filter(([, v]) => v));
   const nodes = [...C.mss, ...C.exts, ...C.order], mr = msProgress(C).done;
   const all = [...nodes, ...C.feats].flatMap(n => C.own(n)), bl = all.filter(l => l.st === 'blocked').length, nw = Object.keys(C.warn).length;
-  const dfl = nodes.map(n => C.df[n.id] || {}), nl = dfl.filter(f => f.ls || f.od).length, no = dfl.filter(f => f.od).length, nr = dfl.filter(f => f.rk).length;
-  const lh = nodes.filter(n => lateHeld(C, n.id) && !C.df[n.id]?.od && !C.df[n.id]?.ls).length;
+  const dfl = nodes.map(n => C.df[n.id] || {}), nl = nodes.filter(n => isLate(C, n)).length, no = dfl.filter(f => f.od).length, nr = dfl.filter(f => f.rk).length;
+  const lh = nodes.filter(n => lateHeld(C, n.id) && !isLate(C, n)).length;
   const xd = extProgress(C).done, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
   const n = C.order.length, nd = c.done || 0, pct = n ? Math.min(nd < n ? 99 : 100, Math.round(nd / n * 100)) : 0;
   // Blocked shows when only held-up work is left, late when only work held up by overdue items is.
