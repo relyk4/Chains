@@ -1479,6 +1479,22 @@ try {
     ok((await api(SAM, 'GET', 'inbox')).entries.some(e => e.kind === 'assign' && e.plan.id === pl.id && e.items.some(i => i.id === 't1')), 'the person typed in the Grid\'s Owner cell gets the assignment in their Inbox');
     E.close()}
 
+  // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items}});
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
+    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates']});
+    const E = await page(SAM, html), card = () => E.$('#kanv .kn-card[data-id="t1"]'), say = () => E.$('#toast')?.textContent ?? '';
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=board]').click(); await until(card, 'the Board');
+    // Shift+Right takes the same placeCard() as a drop on another column
+    const col = card().dataset.col; card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(/^Status is locked on this plan/.test(say()) && !/moved to/.test(say()) && card()?.dataset.col === col, 'a Board move the Status lock refuses says the lock, not that the card moved: ' + say());
+    E.$('[data-view=gantt]').click(); const bar = () => E.$('#ganttv .tk[data-tdrag="t1"]'); await until(bar, 'the Gantt bar');
+    E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
+    const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
+    ok(/^Planned dates is locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    E.close()}
+
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');

@@ -77,15 +77,17 @@ function tdMove(e: PointerEvent) {
 /** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
 const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} Target start ${fd(s)}, Target end ${fd(en)}` : `${c} ${f === 'due' ? 'Target end' : 'Target start'} ${fd(s)}`;
 /** Sets an objective's or feature's own dates in one mutate() (one Undo step): Start s and Due en (s <= en) for both,
- * else the one it has to s. Both move in the order that keeps Due on or after Start at every step. */
+ * else the one it has to s. Both move in the order that keeps Due on or after Start at every step. A change a field
+ * lock refuses (#421) leaves the lock's message as the only word (#629). */
 function grpCommit(id: string, f: GrpF, s: number, en: number) {
   const C = store.get().plan.C, n = C.map[id]!, a = isoDay(s), b = isoDay(en);
-  mutate(() => {
-    if (f !== 'both') { setGrpDate(n, f, a); return }
+  const done = mutate(() => {
+    if (f !== 'both') { setGrpDate(n, f, a); return true }
     const order: ['startBy' | 'due', string][] = n.due && a > n.due ? [['due', b], ['startBy', a]] : [['startBy', a], ['due', b]];
     for (const [k, v] of order) setGrpDate(n, k, v);
+    return true;
   });
-  toast(grpTxt(C.lbl[id]!, f, s, en) + '.');
+  if (done) toast(grpTxt(C.lbl[id]!, f, s, en) + '.');
 }
 function undrag(t: Td) { if (t.mode === 'n') t.el.remove(); else { t.el.classList.remove('tdrag'); t.el.style.left = t.l0; t.el.style.width = t.w0 } }
 /** Ends a date drag; cancel puts the bar back. */
@@ -97,7 +99,8 @@ function tdEnd(cancel: boolean) {
   undrag(t);
   if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
   if (t.grp) { grpCommit(t.id, t.grp, s, en); return }
-  mutate(() => { if (t.mode === 'd') n.due = isoDay(s); else if (t.mode === 's') n.startBy = isoDay(s); else if (t.mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } });
+  // Refused by a field lock (#421): the lock's message stays, not the dates the drag showed (#629).
+  if (!mutate(() => { if (t.mode === 'd') n.due = isoDay(s); else if (t.mode === 's') n.startBy = isoDay(s); else if (t.mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
   toast(t.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : t.mode === 's' ? `${c} target start ${fd(s)}.` : t.mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
 }
 let tdOn = false;
