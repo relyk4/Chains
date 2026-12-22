@@ -3,7 +3,8 @@
 // federal holiday worked and taking it back, an admin turning a federal holiday off, closure days, the year boundary
 // and capacity with a worked day.
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, inOrder, MO, PAT, SAM, type Json } from "./helpers";
+import { observed } from "../../shared/dates";
+import { ADA, demoServer, inOrder, MO, PAT, SAM, today, type Json } from "./helpers";
 
 describe("BankTest", () => {
   const id: Record<string, number> = {};
@@ -38,7 +39,8 @@ describe("BankTest", () => {
       // A PM gives one person their own count; null goes back to everyone's.
       expect(await refused(MO, "PUT", `/api/floating/people/${id[MO]}`, { allowance: 9 }, 403)).toContain("PM");
       expect(await refused(PAT, "PUT", `/api/floating/people/${id[ADA]}`, { allowance: 9 }, 403)).toBe("Only an admin can change an admin's floating holidays");
-      expect((await as(PAT, "PUT", `/api/floating/people/${id[MO]}`, { allowance: 2 })).size).toBe(13);
+      // The reply is Mo's bank this year: its federal holidays (11 or 12) and his 2.
+      expect((await as(PAT, "PUT", `/api/floating/people/${id[MO]}`, { allowance: 2 })).size).toBe(observed(+today().slice(0, 4)).length + 2);
       await as(ADA, "PUT", `/api/floating/people/${id[MO]}`, { allowance: null });
       expect((await bal(PAT, 2030))[MO]).toEqual([12, 11, 1]);
       expect(await history(2)).toEqual(["Ada Admin put Mo Member back on everyone's floating holidays", "Pat Manager gave Mo Member 2 floating holidays a year"]);

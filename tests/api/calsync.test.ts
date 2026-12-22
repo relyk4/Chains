@@ -1,7 +1,7 @@
 // CalSyncTest (#358): each person's secret iCal address against a fake calendar server: the admin's allowed hosts,
 // filters, imported entries beside hand-typed ones, updates as the feed changes, and the address never echoed.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { dayNum, holidays, isoDay, weekday } from "../../shared/dates";
+import { dayNum, holidayDates, isoDay, weekday } from "../../shared/dates";
 import { ADM, ARGS } from "./fakes";
 import { http, inOrder, MO, removeDir, startServer, stopServer, tempDir, type Json, type Server } from "./helpers";
 
@@ -29,7 +29,8 @@ describe("CalSyncTest", () => {
     return [r.status, text ? JSON.parse(text) : null];
   };
   const url = () => `http://127.0.0.1:${fake.port}/calendar/ical/${SECRET}/basic.ics`;
-  // A Monday three weeks out whose week has no federal holiday, so every weekday is a working day.
+  // A Monday three weeks out with no federal holiday in the two weeks the test uses (days 0 to 9), so every weekday is
+  // a working day.
   let mon = "";
   const d = (k: number) => isoDay(dayNum(mon)! + k), v = (k: number) => d(k).replace(/-/g, "");
   const feed = (...evs: string[][]) => ["BEGIN:VCALENDAR", "VERSION:2.0", ...evs.flatMap(e => ["BEGIN:VEVENT", ...e, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
@@ -43,7 +44,7 @@ describe("CalSyncTest", () => {
       const [, h] = await call("GET", "/api/health");
       let n = dayNum(h.today)! + 21;
       n += (7 - weekday(n)) % 7;
-      const hol = (k: number) => holidays(+isoDay(k).slice(0, 4)).some(x => dayNum(x.date)! >= k && dayNum(x.date)! <= k + 4);
+      const hol = (k: number) => holidayDates(isoDay(k), isoDay(k + 9)).size > 0;
       while (hol(n)) n += 7;
       mon = isoDay(n);
       const [, g] = await call("GET", "/api/integrations");

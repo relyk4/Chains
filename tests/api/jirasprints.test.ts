@@ -2,7 +2,7 @@
 // and renames, closed and future sprints, people matched by email or display name and the rest listed, hand-typed
 // values kept until the PM accepts Jira's, and velocity from the synced numbers.
 import { describe, expect, test } from "bun:test";
-import { ARGS, Base } from "./fakes";
+import { ARGS, Base, sday } from "./fakes";
 import { inOrder, type Json } from "./helpers";
 
 describe("JiraSprintsTest", () => {
@@ -55,11 +55,11 @@ describe("JiraSprintsTest", () => {
       const st = await sync();
       expect([st.board_id, st.error, st.created, st.ts > 0]).toEqual(["7", null, 5, true]);
       expect((await sprints()).map((s) => [s.name, s.start, s.end, s.ext_id, s.board_id]))
-        .toEqual([["PLAT 1", "2026-11-02", "2026-11-13", "101", "7"], ["PLAT 2", "2026-11-16", "2026-11-27", "102", "7"],
-          ["PLAT 3", "2026-11-30", "2026-12-11", "103", "7"], ["PLAT 5", "2026-12-16", "2026-12-22", "105", "7"],
-          ["PLAT 6", "2026-12-23", "2026-12-30", "106", "7"]]);
+        .toEqual([["PLAT 1", sday("2026-11-02"), sday("2026-11-13"), "101", "7"], ["PLAT 2", sday("2026-11-16"), sday("2026-11-27"), "102", "7"],
+          ["PLAT 3", sday("2026-11-30"), sday("2026-12-11"), "103", "7"], ["PLAT 5", sday("2026-12-16"), sday("2026-12-22"), "105", "7"],
+          ["PLAT 6", sday("2026-12-23"), sday("2026-12-30"), "106", "7"]]);
       // Jira's Wednesday-to-Wednesday sprints share a day: the earlier one ends the day before, and the report says so.
-      expect(st.trimmed).toEqual([{ sprint: "PLAT 5", end: "2026-12-22" }]);
+      expect(st.trimmed).toEqual([{ sprint: "PLAT 5", end: sday("2026-12-22") }]);
       // Done issues only, by email (Priya) or display name (Sam); another project's issue doesn't count.
       expect(await cap("PLAT 1")).toEqual({ pat: 0, Priya: 8, "Sam Lee": 2 });
       expect(await cap("PLAT 2")).toEqual({ pat: 0, Priya: 0, "Sam Lee": 1.5 });
@@ -74,7 +74,7 @@ describe("JiraSprintsTest", () => {
       expect(priya.sprints.map((s: Json) => s.completed_sp)).toEqual([8, 0]);
       // With a Jira board the team's cadence makes no sprints of its own (DECISIONS 88).
       const before = (await sprints()).length;
-      await ok("pat", "PUT", "/api/sprints/cadence", { team_id: team, weeks: 2, first: "2026-11-02", pattern: "Sprint {n}", first_n: 1, ahead: 3 });
+      await ok("pat", "PUT", "/api/sprints/cadence", { team_id: team, weeks: 2, first: sday("2026-11-02"), pattern: "Sprint {n}", first_n: 1, ahead: 3 });
       expect((await sprints()).length).toBe(before);
       // Members see when it last synced, but not the PM's lists.
       const m = await ok("priya@example.mil", "GET", `/api/integrations/jira/sprints?team=${team}`);
@@ -87,14 +87,14 @@ describe("JiraSprintsTest", () => {
       const sam = t.rows.find((r: Json) => r.name === "Sam Lee");
       await ok("pat", "PATCH", `/api/capacity/${p1.id}/${id.sam}`, { completed_sp: 6, rev: sam.rev });
       b.fake.agile.sprints[1].name = "PLAT 2 (renamed)";
-      b.fake.agile.sprints[1].endDate = "2026-11-26T17:00:00.000Z";
+      b.fake.agile.sprints[1].endDate = sday("2026-11-26T17:00:00.000Z");
       b.fake.agile.sprints[0].state = "closed";
       b.fake.agile.issues[101]!.push({ key: "PLAT-8", status: "Done", sp: 1, who: { displayName: "Sam Lee" } },
         { key: "PLAT-9", status: "Done", sp: 2, who: { emailAddress: "priya@example.mil", displayName: "P. Shah" } });
       const st = await sync();
       expect([st.created, st.updated]).toEqual([0, 1]);
       const s2 = (await sprints())[1];
-      expect([s2.name, s2.end]).toEqual(["PLAT 2 (renamed)", "2026-11-26"]);
+      expect([s2.name, s2.end]).toEqual(["PLAT 2 (renamed)", sday("2026-11-26")]);
       // Priya still had Jira's last number, so hers follows; Sam's was typed by hand, so it waits for the PM.
       expect(await cap("PLAT 1")).toEqual({ pat: 0, Priya: 10, "Sam Lee": 6 });
       expect(st.pending).toEqual([{ sprint_id: p1.id, sprint: "PLAT 1", field: "completed_sp", person_id: id.sam, name: "Sam Lee", have: 6, jira: 3 }]);
@@ -127,7 +127,7 @@ describe("JiraSprintsTest", () => {
       expect([code, r.error]).toEqual([502, "Board 9 is not in a project an admin allows for Jira"]);
       expect(r.error_ts).toBeGreaterThan(0);
       // Moved to board 7, a sprint typed for PLAT 1's dates is linked, not doubled.
-      const typed = (await ok("admin", "POST", "/api/sprints", { team_id: other, name: "M1", start: "2026-11-02", end: "2026-11-13" }));
+      const typed = (await ok("admin", "POST", "/api/sprints", { team_id: other, name: "M1", start: sday("2026-11-02"), end: sday("2026-11-13") }));
       await b.setupJira({ boards: { [other]: "7" } });
       const st = await ok("admin", "POST", "/api/integrations/jira/sprints", { team_id: other });
       const list = (await ok("admin", "GET", `/api/sprints?team=${other}`)).sprints;

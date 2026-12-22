@@ -3,7 +3,7 @@
 // page's suggestions come from, which change nothing by themselves.
 import { describe, expect, test } from "bun:test";
 import { perDay } from "../../shared/capacity";
-import { ADA, demoServer, inOrder, MO, PAT, SAM, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, MO, PAT, SAM, today, type Json } from "./helpers";
 
 describe("CapacitySuggestTest", () => {
   const id: Record<string, number> = {};
@@ -27,13 +27,13 @@ describe("CapacitySuggestTest", () => {
     },
 
     async test_2_the_table_carries_days_capacity_and_the_rate() {
-      const list = (await as(PAT, "GET", "/api/sprints")).sprints, today = new Date().toISOString().slice(0, 10);
-      const next = list.find((s: Json) => s.start > today);
+      const list = (await as(PAT, "GET", "/api/sprints")).sprints, day = today();
+      const next = list.find((s: Json) => s.start > day);
       const t = await as(PAT, "GET", `/api/capacity?sprint=${next.id}`);
       const sam = t.rows.find((r: Json) => r.person_id === id[SAM]);
       expect([sam.capacity_pct, sam.days]).toEqual([80, next.workdays - sam.ooo_days]);
       // the rate: the last 3 ended sprints with completed SP, each person's days weighed by capacity
-      const ended = list.filter((s: Json) => s.end < today && s.totals.completed_n > 0).slice(-3);
+      const ended = list.filter((s: Json) => s.end < day && s.totals.completed_n > 0).slice(-3);
       const rows = (await Promise.all(ended.map((s: Json) => as(PAT, "GET", `/api/capacity?sprint=${s.id}`)))).flatMap((x: Json) => x.rows);
       expect(t.sp_per_day).toBeCloseTo(perDay(rows)!);
       expect(t.sp_per_day).toBeGreaterThan(0);

@@ -100,7 +100,8 @@ describe("CapacityCountedTest", () => {
       const rows = (await Promise.all(done.slice(-3).map((s: Json) => table(s.id)))).flatMap((x: Json) => x.rows.filter((y: Json) => y.counted));
       const rate = (await table(next)).sp_per_day;
       expect(rate).toBeCloseTo(perDay(rows)!);
-      expect(rate).not.toBeCloseTo(rate0);
+      // Changed at all: how far depends on the sample sprints' dates, so some days it moves by less than 0.005.
+      expect(rate).not.toBe(rate0);
     },
 
     async test_6_workload_and_copy_keep_their_numbers() {

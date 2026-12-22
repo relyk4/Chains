@@ -10,6 +10,10 @@ export { today } from "../../shared/dates";
 setDefaultTimeout(30_000);
 
 const ROOT = dirname(dirname(import.meta.dir));
+/** The test process's time zone (UTC under `bun test` unless TZ is set). Every server runs in it too, so the tests'
+ * today() and the server's "today" (and its backup file names, which follow the machine's zone) are the same day at
+ * any hour (#574). A test's own env can still name another zone. */
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const TLS_DIR = join(ROOT, "tests", "tls");
 
 /** Shell-style split of PLANNER_SERVER_CMD: whitespace separates, single and double quotes group. */
@@ -79,7 +83,7 @@ export async function startServer(data: string, args: string[] = [], env: Record
   for (let attempt = 0; ; attempt++) {
     const port = freePort();
     const proc = Bun.spawn([...serverCmd(), "--port", String(port), "--data", data, ...args], {
-      cwd: ROOT, env: { ...process.env, PLANNER_QUIET: "1", ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe",
+      cwd: ROOT, env: { ...process.env, TZ: ZONE, PLANNER_QUIET: "1", ...env }, stdin: "ignore", stdout: "pipe", stderr: "pipe",
     });
     if (await announced(proc, port)) return { proc, port };
     proc.kill();
@@ -97,7 +101,7 @@ export async function stopServer(s: Server): Promise<void> {
 /** Run the server to completion (for start-up refusals): exit code and stderr. Throws if it is still running at timeout. */
 export async function runServer(args: string[], env: Record<string, string> = {}, timeout = 10_000): Promise<{ code: number; stderr: string }> {
   const proc = Bun.spawn([...serverCmd(), ...args], {
-    cwd: ROOT, env: { ...process.env, ...env }, stdin: "ignore", stdout: "ignore", stderr: "pipe", timeout,
+    cwd: ROOT, env: { ...process.env, TZ: ZONE, ...env }, stdin: "ignore", stdout: "ignore", stderr: "pipe", timeout,
   });
   const stderr = await new Response(proc.stderr).text();
   await proc.exited;
