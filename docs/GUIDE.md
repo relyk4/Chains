@@ -878,9 +878,12 @@ Jira can't hold some of the plan. Those parts are written as follows:
 each plan's objectives, their features and its releases, with how many of
 their tasks are done and any late or at-risk flag. A plan's own row shows
 the share of its tasks done. *Plans* picks which plans to show; the pick is
-kept in this browser, and *Show every plan* goes back to all of them. The
-page is read only: click a row to open that item or release in its plan.
-Plans you can't view never appear.
+kept in this browser, and *Show every plan* goes back to all of them. With
+no plan ticked, or when the plans you picked have since been archived,
+deleted or stopped being shared with you, the page says *No plans picked*
+rather than showing plans you didn't pick. The page is read only: click a
+row to open that item or release in its plan. Plans you can't view never
+appear.
 
 ## Objectives
 

@@ -48,20 +48,27 @@ interface Got { key: string; P: PfData | null; err: string }
 export function Portfolio() {
   const plans = useStore(s => s.plans), [pick, setPick] = useState(loadPick), dup = useMemo(() => planDupNote(plans), [plans]);
   const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), key = ids.join(',');
+  // A pick with nothing left in it (every plan unticked, or the picked plans are gone) asks for nothing: an empty
+  // ?plans= reads as no pick at all, which is every plan (#636).
+  const none = pick !== null && !ids.length;
   const [got, setGot] = useState<Got>({ key: '', P: null, err: '' }), [tries, setTries] = useState(0);
   useEffect(() => {
+    if (none) return;
     let live = true;
     api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key)).then(r => {
       if (live) setGot({ key, P: portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] })), err: '' });
     }, (e: Error) => { if (live) { setGot({ key, P: null, err: e.message }); toast('Couldn\'t load the portfolio: ' + e.message) } });
     return () => { live = false };
-  }, [key, tries]);
-  const mine = got.key === key ? got : null, P = mine?.P ?? null;
+  }, [key, tries, none]);
+  const mine = !none && got.key === key ? got : null, P = mine?.P ?? null;
   const toggle = (id: string, on: boolean) => {
     const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
     setPick(next); LS.set(K.portfolio, JSON.stringify(next));
   };
   const all = () => { setPick(null); LS.del(K.portfolio) };
+  // A pick that named plans but none came back: they were archived, deleted or are no longer shared with this person.
+  const picked = <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={all}>Show every plan</button>}>
+    {pick?.length ? 'The plans you picked are no longer available to you. Pick others with the Plans button above.' : 'Pick the plans to show with the Plans button above.'}</Empty>;
   return <main className="main pf-page" id="pf">
     <PageHeader icon="gantt" title="Portfolio" titleId="pf-h" search={false} bar={
       <Pop id="pf-pick" label="Plans in the portfolio" trigger={<button className="btn sm" id="pf-pick-btn"><Ico n="filter" />{`Plans: ${pick === null ? 'all' : ids.length}`}<Ico n="chev-down" c="cv" /></button>}>
@@ -71,11 +78,12 @@ export function Portfolio() {
         </div>
       </Pop>} />
     <div className="content pf-content">
-      {mine?.err ? <ErrorRetry className="pio-empty" retryId="pf-retry" onRetry={() => setTries(tries + 1)}>{`Couldn't load the portfolio: ${mine.err}`}</ErrorRetry>
+      {none ? picked
+        : mine?.err ? <ErrorRetry className="pio-empty" retryId="pf-retry" onRetry={() => setTries(tries + 1)}>{`Couldn't load the portfolio: ${mine.err}`}</ErrorRetry>
         : !P ? <Skeleton label="Loading the portfolio" />
         : !P.plans.length ? (pick === null
           ? <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans yet">Make a plan and it shows here with its objectives, features and releases.</Empty>
-          : <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={all}>Show every plan</button>}>Pick the plans to show with the Plans button above.</Empty>)
+          : picked)
         : <Chart plans={P.plans} lo={P.lo} hi={P.hi} />}
     </div>
   </main>;
