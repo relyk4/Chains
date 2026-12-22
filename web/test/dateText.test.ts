@@ -33,6 +33,9 @@ describe('dateWhy', () => {
     expect(dateWhy('2027-01-01', '2027-02-01', '2027-03-01')).toBe('Pick a day from 2027-02-01 to 2027-03-01.');
     expect(dateWhy('2027-02-10', '2027-02-01', '2027-03-01')).toBe('');
   });
+  test('text that is not a date says how to write one (#613)', () => {
+    for (const s of ['garbage', 'abc', '20261230', '2027-11-311', 'next Tuesday', 'foo 12']) expect(dateWhy(s)).toBe('Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.');
+  });
   test('a real date and blank are fine', () => {
     expect(dateWhy('2027-02-28')).toBe('');
     expect(dateWhy('')).toBe('');

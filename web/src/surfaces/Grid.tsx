@@ -325,9 +325,9 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
       value={val} onChange={v => { setVal(v); commit(mv.current, v) }} options={opts.map(([v, l]) => ({ v, l }))} />;
   }
   // Opening the calendar moves focus out of the input but not out of the cell; a picked day commits at once. Enter and
-  // Tab take the text as the drawer would (12/5/26, Dec 9); text that isn't a date leaves the cell as it was. A date
-  // that can't be (Feb 31) is refused (#578): Enter and Tab keep the editor open on the text, marked, and a toast says
-  // why; leaving the cell keeps the date it had.
+  // Tab take the text as the drawer would (12/5/26, Dec 9). Text that isn't a date (#613) or a date that can't be (Feb
+  // 31, #578) is refused: Enter and Tab keep the editor open on the text, marked, and a toast says why; leaving the
+  // cell keeps the date it had.
   // An objective's or feature's target start and end (#557) keep each other's side: the calendar greys out the wrong days.
   const grp = isGrp(it) ? (k === 'startBy' ? { max: it.due || undefined } : k === 'due' ? { min: it.startBy || undefined } : null) : null;
   const outside = grp ? GRP_ORDER : undefined;

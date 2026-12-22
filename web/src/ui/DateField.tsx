@@ -4,7 +4,7 @@
 import * as PO from '@radix-ui/react-popover';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEventHandler, type KeyboardEvent, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { dn, dObj, DOW, MONTHS } from '../model/core';
-import { dateWhy, readDate } from '../model/dateText';
+import { DATE_NEEDED, dateWhy, readDate } from '../model/dateText';
 import { isoDay, today, weekday as wd, ymdNum } from '../../../shared/dates';
 import { FieldErr } from './fields';
 import { Ico } from './Icon';
@@ -21,25 +21,25 @@ function addMonths(n: number, k: number) {
 const longDate = (n: number) => { const d = dObj(n); return `${DOW[wd(n)]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` };
 /**
  * onChange runs while typing whenever the text is a whole date (for soft() edits) and on a pick or clear; onCommit when
- * the field commits (blur or Enter, the native change event), a day is picked or the date cleared. A date that can't
- * be (Feb 31, month 13) or is outside min and max is refused when the field commits (#578): the typed text stays,
- * marked, with a message saying what the field takes (`outside` for a date outside min..max, else the range), and the
- * date from before the typing is put back if typing had changed it. With onRefuse the caller says why instead (the
- * Grid's toast) and no message shows. A text that isn't a date goes back to the last value. onFocus also runs as the
- * calendar opens, so a picked date has its undo snapshot. `label` names the input alone (give it an id); without one,
- * use aria-label.
+ * the field commits (blur or Enter, the native change event), a day is picked or the date cleared. Text that isn't a
+ * date (#613), a date that can't be (Feb 31, month 13, #578) or one outside min and max is refused when the field
+ * commits: the typed text stays, marked, with a message saying what the field takes (`outside` for a date outside
+ * min..max, else the range), and the date from before the typing is put back if typing had changed it. A `required`
+ * field has no clear button and refuses being left empty. With onRefuse the caller says why instead (the Grid's toast)
+ * and no message shows. onFocus also runs as the calendar opens, so a picked date has its undo snapshot. `label`
+ * names the input alone (give it an id); without one, use aria-label.
  */
-export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, outside, clearable = true, label, ref, id, disabled, ...rest }: {
+export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, outside, required, clearable = !required, label, ref, id, disabled, ...rest }: {
   label?: ReactNode; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void; onFocus?: () => void; onRefuse?: (why: string) => void; min?: string; max?: string;
-  outside?: string; clearable?: boolean; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
+  outside?: string; required?: boolean; clearable?: boolean; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
   'aria-describedby'?: string; 'aria-invalid'?: boolean; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; onBlur?: FocusEventHandler<HTMLInputElement>;
 } & Data) {
-  const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max, outside });
+  const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max, outside, required });
   // from: the value before this edit's typing; keep: a value put back after a refusal, which leaves the typed text up;
   // refused: the text refused, so the mark goes once it's changed.
   const from = useRef<string | null>(null), keep = useRef<string | null>(null), refused = useRef('');
   const [open, setOpen] = useState(false), [bad, setBad] = useState(''), cls = usePopClass('menu dcal'), uid = useId(), errId = (id ?? uid) + '-err';
-  useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max, outside } });
+  useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max, outside, required } });
   // Show the value when it changed elsewhere (Undo, Use today), but not over a typed text that already means it.
   useEffect(() => {
     const el = inp.current!;
@@ -49,11 +49,10 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
   useEffect(() => {
     const el = inp.current!;
     el.onchange = () => {
-      const c = cb.current, v = readDate(el.value, false, c.min, c.max), f = from.current ?? c.value;
+      const c = cb.current, empty = c.required && !el.value.trim(), v = empty ? null : readDate(el.value, false, c.min, c.max), f = from.current ?? c.value;
       from.current = null;
       if (v === null) {
-        const why = dateWhy(el.value, c.min, c.max, c.outside);
-        if (!why) { el.value = c.value; return }
+        const why = empty ? DATE_NEEDED : dateWhy(el.value, c.min, c.max, c.outside);
         if (f !== c.value) { keep.current = f; c.onChange?.(f) }
         refused.current = el.value; setBad(why); c.onRefuse?.(why); return;
       }
@@ -71,8 +70,8 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
         onChange={e => {
           if (bad && e.currentTarget.value !== refused.current) setBad('');
           from.current ??= value;
-          const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value) onChange?.(v);
-        }} />
+          const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value && (v || !required)) onChange?.(v);
+        }} aria-required={required || undefined} />
       {clearable && value && !disabled ? <Tip tip="Clear date"><button type="button" className="datef-b" aria-label="Clear date" onClick={() => { onFocus?.(); put(''); inp.current!.focus() }}><Ico n="x" /></button></Tip> : null}
       <Tip tip="Pick from a calendar"><PO.Trigger asChild><button type="button" className="datef-b" aria-label={'Choose date' + (value ? ', ' + longDate(dn(value)!) : '')} disabled={disabled}><Ico n="calendar" /></button></PO.Trigger></Tip>
     </span></PO.Anchor>
