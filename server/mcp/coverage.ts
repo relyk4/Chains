@@ -5,15 +5,6 @@
 
 /** Rows a later ticket of the epic gives a tool: the ticket's number. */
 export const PLANNED: Record<string, number> = {
-  // #722 team modules.
-  "GET / POST /api/poker": 722, "GET /api/poker/{id}": 722, "GET / POST / PUT / DELETE /api/poker/decks": 722,
-  "GET /api/poker/archive/{id}": 722, "POST / PUT / DELETE /api/poker/{id}/stories": 722, "GET / POST /api/retros": 722,
-  "GET / DELETE /api/retros/{id}": 722, "GET / DELETE /api/retros/templates": 722, "POST / PATCH / PUT / DELETE /api/retros/{id}/join": 722,
-  "GET /api/standups": 722, "GET /api/standups/history": 722, "PUT / DELETE /api/standups/{day}": 722,
-  "POST /api/standups/{id}/blockers/{blocker}/raid": 722, "GET / POST /api/pulse": 722, "PUT /api/pulse/questions": 722,
-  "PUT / POST / DELETE /api/pulse/{id}/answer": 722, "GET / POST /api/ideas": 722, "PATCH / DELETE /api/ideas/{id}": 722,
-  "POST /api/ideas/{id}/vote": 722, "GET / PUT /api/dashboard": 722, "GET /api/objectives": 722, "POST /api/objectives": 722,
-  "GET / PATCH / DELETE /api/objectives/{id}": 722, "PUT / PATCH /api/objectives/vote": 722, "GET / PUT /api/objectives/level": 722,
   // #723 comments, decisions, risks, reports and the roadmap (decisions, risks and the roadmap are plan data: #717's edits).
   "GET /api/plans/{id}/comments": 723, "GET / POST /api/plans/{id}/items/{item}/comments": 723, "PATCH / DELETE /api/plans/{id}/comments/{cid}": 723,
   "GET / PUT /api/plans/{id}/watch": 723, "GET /api/inbox": 723, "POST /api/inbox/read": 723, "GET / POST /api/plans/{id}/items/{item}/files": 723,
@@ -43,6 +34,7 @@ export const LEFT_OUT: Record<string, string> = {
   "GET / PUT /api/dashboard/layout": "Your own dashboard layout in the page",
   "GET / DELETE /api/plans/{id}/files/{fid}": "Downloading files, and uploading them, are left out (epic decision 12)",
   "POST /api/poker/{id}/join": "Live meeting actions are for the people in the room (epic decision 12)",
+  "GET / DELETE /api/retros/templates": "Templates are picked when a facilitator starts a board in the page",
   "PUT /api/integrations/{kind}": ADMIN_TOKEN, "POST /api/integrations/{kind}/test": ADMIN_TOKEN, "PUT /api/integrations/calendar": ADMIN_TOKEN,
   "PUT /api/integrations/webhook": ADMIN_TOKEN, "POST /api/integrations/webhook/test": ADMIN_TOKEN,
   "POST /api/integrations/gitlab/hook": "GitLab's webhook, signed in by its own token",

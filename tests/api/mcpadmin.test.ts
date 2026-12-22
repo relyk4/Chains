@@ -28,10 +28,12 @@ describe("McpAdminTest", () => {
     async test_1_offered_by_role_and_marked() {
       await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
       for (const who of [ADA, PAT, MO]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
-      const names = async (who: string) => (await tools(who)).map(t => t.name).filter(n => /^(team|admin)_/.test(n));
+      const mine = ["team_people", "team_change_person", "team_set_role", "team_add_person", "team_list", "team_add", "team_rename", "team_delete", "team_settings", "team_change_settings",
+        "team_history", "admin_modules", "admin_turn_on_module", "admin_turn_off_module", "admin_module_settings", "admin_audit", "admin_integrations"];
+      const names = async (who: string) => (await tools(who)).map(t => t.name).filter(n => mine.includes(n));
       expect(await names(MO)).toEqual(["team_people", "team_list", "team_settings", "admin_modules"]);
       expect(await names(PAT)).toEqual(["team_people", "team_change_person", "team_set_role", "team_list", "team_rename", "team_settings", "team_history", "admin_modules"]);
-      const all = await tools(ADA), destructive = all.filter(t => /^(team|admin)_/.test(t.name) && t.annotations.destructiveHint).map(t => t.name);
+      const all = await tools(ADA), destructive = all.filter(t => mine.includes(t.name) && t.annotations.destructiveHint).map(t => t.name);
       expect(destructive).toEqual(["team_set_role", "team_delete", "admin_turn_off_module"]);
       // Adding someone is for servers with built-in sign-in only, the tracker tools for servers with --integrations.
       expect(all.filter(t => ["team_add_person", "admin_integrations", "plan_sync", "plan_push", "calendar_tracker_sprints"].includes(t.name))).toEqual([]);

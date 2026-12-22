@@ -308,6 +308,20 @@ fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools hav
 | `team_list` / `team_add` / `team_rename` / `team_delete` | `{}` / admins `{name}` / `{team, name}` / admins `{team}` (destructive) | `GET / POST /api/teams`, `PATCH / DELETE /api/teams/{id}` |
 | `team_settings` / `team_change_settings` | `{}` / admins `{inactive_days?, mapped_only?}` | `GET / PATCH /api/teams/settings` |
 | `team_history` | PMs and admins, `{team?, since?, by?, limit?}`: a team's changes in words | `GET /api/team/history` |
+| `team_standups` / `team_standup_history` | `{day?, team_id?}` / `{person_id?, days?, team_id?}`: check-ins, and who hasn't checked in | `GET /api/standups`, `GET /api/standups/history` |
+| `team_write_standup` / `team_delete_standup` | Your own: `{yesterday?, today?, mood?, blockers?, day?}` (fields left out keep that day's) / `{day?}` (destructive) | `PUT / DELETE /api/standups/{day}` |
+| `team_standup_blocker_to_issue` | `{plan, blocker, day?, person_id?}` | `POST /api/standups/{id}/blockers/{blocker}/raid` |
+| `team_objectives` | `{period?, team_id?}`: a period's objectives (default the current one at the team's level), predictability and the vote | `GET /api/objectives`, `GET /api/objectives/level` |
+| `team_add_objective` / `team_change_objective` / `team_delete_objective` | PMs and admins: `{title, planned_bv, stretch?, actual_bv?, key_results?, links?, period?}` / `{objective, …}` / `{objective}` (destructive); `key_results` *name: current/target; …*, `links` *plan: item; …* | `POST /api/objectives`, `PATCH` / `DELETE /api/objectives/{id}` |
+| `team_confidence_vote` / `team_confidence_voting` / `team_objective_level` | Your vote `{value, reason?, period?}` (a member's too while Objectives is view-only) / PMs `{open, period?}` / PMs `{level}` | `PUT / PATCH /api/objectives/vote`, `PUT /api/objectives/level` |
+| `team_health` / `team_open_health_round` / `team_close_health_round` / `team_answer_health` / `team_set_health_questions` | `{team_id?}` / `{name?, sprint_id?}` / `{}` / your own `{scores}` / PMs `{questions}` | `GET / POST /api/pulse`, `…/close`, `…/answer`, `PUT /api/pulse/questions` |
+| `team_ideas` / `team_add_idea` / `team_change_idea` / `team_vote_idea` / `team_promote_idea` | `{status?, team_id?}` / `{title, description?, asked_by?}` / `{idea, status?, …}` / your vote `{idea, on?}` / `{idea, plan, under, type?}` | `GET / POST /api/ideas`, `PATCH /api/ideas/{id}`, `…/vote`, `…/promote` |
+| `team_retros` / `team_retro` | `{team_id?}` / `{board}`: columns, cards, votes, owners, comments, actions and their tasks | `GET /api/retros`, `GET /api/retros/{id}` |
+| `team_add_retro_card` / `team_retro_action_to_task` | Yours: `{board, column, text, owner?}` / `{board, card, plan, feature, owner?}` | `POST /api/retros/{id}/cards`, `…/cards/{card}/task` |
+| `team_poker` / `team_poker_session` | `{}` / `{session}`: stories and agreed points, live or ended | `GET /api/poker`, `GET /api/poker/{id}`, `GET /api/poker/archive/{id}` |
+| `team_poker_add_stories` / `team_poker_remove_story` | `{session, titles?, plan?, items?}` / `{session, story}` (destructive) | `POST / DELETE /api/poker/{id}/stories` |
+| `team_poker_decks` / `team_add_poker_deck` / `team_delete_poker_deck` | `{}` / `{name, cards, sp?}` / `{deck}` (destructive) | `/api/poker/decks` |
+| `team_dashboard` | `{team_id?}`: the dashboard's widgets and their plans | `GET /api/dashboard` |
 | `admin_modules` | Each module: on, access, options | `GET /api/modules` |
 | `admin_turn_on_module` / `admin_turn_off_module` / `admin_module_settings` | Admins: `{module}` / `{module}` (destructive) / `{module, access?, half_day_pto?, owner_out?, week_monday?}`; never Access tokens | `PATCH /api/modules/{id}` |
 | `admin_audit` | Admins, `{action?, since?, limit?, offset?}` | `GET /api/audit` |
@@ -355,8 +369,10 @@ fit several gets `{matches}` and nothing changes.
 People and teams are named by name or sign-in id, modules by name or id. A tool calls the same routes as `/ext/api/`:
 the sign-in code's (adding a person), the integrations' (without the integrations admin token, so no tool changes
 integration settings: epic decision 12) or the rest. Left out on purpose, as `server/mcp/coverage.ts` says why: setting
-passwords, tokens, integration settings, whole-server export and restore, re-recording a year's PTO end, file downloads
-and live meeting actions.
+passwords, tokens, integration settings, whole-server export and restore, re-recording a year's PTO end, file downloads,
+retro templates and live meeting actions (joining a session, voting a card or a story, revealing, finishing: for the
+people in the room). Each team module's tools come and go with the module, and a member's token isn't offered one an
+admin keeps to PMs and admins (#429).
 
 A sprint is named as people say it (*Sprint 4*, *Sprint 4 · Payments*) or by id; left out, it is the one in progress,
 else the next. A PM's tool isn't offered to a member's token, nor an admin's to a PM's; none of the Calendar's is while

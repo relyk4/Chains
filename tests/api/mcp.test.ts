@@ -7,8 +7,13 @@ const V = "2026-07-28";
 /** The rest of the Calendar's tools a member is offered (#720); a PM's and an admin's aren't. */
 const MEMBER_CALENDAR = ["calendar_holidays", "calendar_mark_holiday_worked", "calendar_holiday_bank", "calendar_check_pto", "calendar_sprints", "calendar_capacity",
   "calendar_velocity", "calendar_workload", "calendar_pis", "calendar_pi_capacity"];
-/** The people, team and administration tools a member is offered (#721): reading only. */
-const MEMBER_TEAM = ["team_people", "team_list", "team_settings", "admin_modules"];
+/** The people and team tools a member is offered (#721: reading only), the team modules' that are on (#722; not the
+ * Health check, off until an admin turns it on, nor the PM's changes to objectives), and reading the modules. */
+const MEMBER_TEAM = ["team_people", "team_list", "team_settings",
+  "team_standups", "team_write_standup", "team_delete_standup", "team_standup_history", "team_standup_blocker_to_issue", "team_objectives", "team_confidence_vote",
+  "team_ideas", "team_add_idea", "team_change_idea", "team_vote_idea", "team_promote_idea", "team_retros", "team_retro", "team_add_retro_card", "team_retro_action_to_task",
+  "team_poker", "team_poker_session", "team_poker_add_stories", "team_poker_remove_story", "team_poker_decks", "team_add_poker_deck", "team_delete_poker_deck",
+  "team_dashboard", "admin_modules"];
 /** The plan tools (#718, #719), offered to everyone: plans aren't a module, and each plan's access is checked per call. */
 const PLAN_TOOLS = ["plan_list", "plan_search", "plan_history", "plan_versions", "plan_portfolio", "plan_outline", "plan_item", "plan_find", "plan_problems",
   "plan_critical_path", "plan_releases", "plan_progress", "plan_add_item", "plan_change_item", "plan_change_items", "plan_move_item", "plan_delete_items", "plan_link", "plan_unlink",
@@ -133,7 +138,8 @@ describe("McpTest", () => {
     async test_6_no_calendar_tools_while_the_calendar_is_off() {
       await as(ADA, "PATCH", "/api/modules/calendar", { on: false });
       try {
-        expect((await rpc(MO, "tools/list"))[1].result.tools.map((t: Json) => t.name)).toEqual(["whoami", ...PLAN_TOOLS, ...MEMBER_TEAM]);
+        // Objectives build on the Calendar, so they go with it.
+        expect((await rpc(MO, "tools/list"))[1].result.tools.map((t: Json) => t.name)).toEqual(["whoami", ...PLAN_TOOLS, ...MEMBER_TEAM.filter(n => !["team_objectives", "team_confidence_vote"].includes(n))]);
         expect((await rpc(MO, "tools/call", { name: "calendar_whos_out", arguments: { from: "2030-01-01", to: "2030-01-02" } }))[1].error.code).toBe(-32602);
       } finally {
         await as(ADA, "PATCH", "/api/modules/calendar", { on: true });

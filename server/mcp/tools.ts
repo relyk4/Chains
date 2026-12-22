@@ -8,6 +8,13 @@ import type { Dict } from "../compat";
 import { mayChange, mayView, moduleOn } from "../modules";
 import { ADMIN_TOOLS } from "./admin";
 import { CALENDAR } from "./calendar";
+import { DASHBOARD } from "./dashboard";
+import { HEALTH } from "./health";
+import { IDEAS } from "./ideas";
+import { OBJECTIVES } from "./objectives";
+import { POKER } from "./poker";
+import { RETROS } from "./retros";
+import { STANDUP } from "./standup";
 import { HOLIDAYS } from "./holidays";
 import { SPRINTS } from "./sprints";
 import type { Tool } from "./kit";
@@ -23,12 +30,12 @@ const RANK: Record<Role, number> = { member: 0, pm: 1, admin: 2 };
 
 /** Every tool, in the order tools/list gives them. */
 export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...HOLIDAYS, ...SPRINTS, ...PLANS, ...PLAN_VIEWS, ...PLAN_EDIT, ...PLAN_ADMIN, ...TRACKER_TOOLS, ...TEAM_TOOLS,
-  ...ADMIN_TOOLS];
+  ...STANDUP, ...OBJECTIVES, ...HEALTH, ...IDEAS, ...RETROS, ...POKER, ...DASHBOARD, ...ADMIN_TOOLS];
 
 /** The tools `me` may use now: their role, and the modules that are on and open to them. */
 export function toolsFor(con: Database, me: Person): Tool[] {
   return TOOLS.filter(t => RANK[me.role] >= RANK[t.role ?? "member"]
-    && (!t.module || (moduleOn(con, t.module) && mayView(con, me, t.module) && (!t.writes || mayChange(con, me, t.module))))
+    && (!t.module || (moduleOn(con, t.module) && mayView(con, me, t.module) && (!t.writes || t.viewerWrites || mayChange(con, me, t.module))))
     && (!t.offered || t.offered(con)));
 }
 
