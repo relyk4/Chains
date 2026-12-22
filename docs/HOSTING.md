@@ -410,6 +410,31 @@ and [Open WebUI](https://openwebui.com) 0.14.3, on a Mac with 24 GB of memory.
 Without Docker, Open WebUI also installs with `pip install open-webui`; then
 the URL is `http://localhost:8080/ext/mcp` and `--allowed-hosts` isn't needed.
 
+#### Claude Code
+
+Where a hosted model is allowed: Claude runs at Anthropic, so what it reads
+from Relyk Chains (plan names, people, comments) leaves your network. Not for
+an air-gapped server; use a local model there, as above. Tried with Relyk
+Chains 1.0.0 and Claude Code 2.1.273.
+
+1. Make a token named *Claude* (*Settings > Access tokens*) and copy it.
+2. In the folder you use Claude Code in, add Relyk Chains once (its address
+   and port, and the token):
+
+   ```sh
+   claude mcp add --transport http chains http://localhost:8080/ext/mcp \
+     --header "Authorization: Bearer <the token>"
+   ```
+
+   `claude mcp list` then shows `chains … ✔ Connected`; `claude mcp remove
+   chains` takes it out again.
+3. Start `claude` and ask, for example, *"In the Sample plan, what is late or
+   blocked?"*, then *"Comment on 2.1.2: checked."* It asks before using a tool
+   the first time. The comment shows as *Kyler Smith (via token "Claude")*.
+
+The token is kept in Claude Code's settings on that computer
+(`~/.claude.json`); revoke it in *Settings > Access tokens* to cut it off.
+
 #### Behind Keycloak and oauth2-proxy
 
 Everything above applies, plus one rule in the proxy: AI apps and scripts
