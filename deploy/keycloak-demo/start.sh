@@ -91,8 +91,9 @@ chains_args=(--host 127.0.0.1 --port "$CHAINS_PORT" --data "$STATE/data"
   --trust-user-header X-Forwarded-Email --name-header X-Forwarded-Name --groups-header X-Forwarded-Groups
   --admins admin@chains.test
   --sign-out-url /oauth2/sign_out)
-# oauth2-proxy passes the browser's Host on, so Chains must answer to that name too.
-[ "$host" = localhost ] || chains_args+=(--allowed-hosts "$host")
+# oauth2-proxy passes the browser's Host on, so Chains must answer to that name too; and to host.docker.internal, the
+# name an AI app in a container on this machine (Open WebUI) reaches the kit by.
+if [ "$host" = localhost ]; then chains_args+=(--allowed-hosts host.docker.internal); else chains_args+=(--allowed-hosts "$host,host.docker.internal"); fi
 if ! running chains; then
   free_port "$CHAINS_PORT" Chains CHAINS_PORT
   if [ -n "$chains" ]; then
@@ -123,6 +124,7 @@ if ! running oauth2-proxy; then
     --cookie-secure=false \
     --skip-provider-button \
     --skip-auth-route='GET=^/feed/[A-Za-z0-9_-]{32}[.]ics$' \
+    --skip-auth-route='^/ext/' \
     >"$STATE/logs/oauth2-proxy.log" 2>&1 &
   echo $! >"$STATE/pids/oauth2-proxy.pid"
 fi

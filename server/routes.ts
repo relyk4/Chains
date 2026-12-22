@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
 import { CFG, signinOn, VERSION } from "./config";
 import { DEMO_PEOPLE, DEMO_TEAM } from "./demo";
-import { setupCode, setupOpen } from "./accounts";
+import { setupCode, setupOpen, type AuthCtx } from "./accounts";
 import type { Person } from "./access";
 import { routeFloating } from "./bank";
 import { offPath, refusedPath, routeModules } from "./modules";
@@ -11,6 +11,7 @@ import { audit, routeAudit } from "./audit";
 import { forget, present, viewers } from "./presence";
 import { routeInbox, routeWatch } from "./inbox";
 import { routeFeed } from "./feed";
+import { routeTokens } from "./tokens";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
@@ -29,6 +30,7 @@ import { routePortfolio } from "./portfolio";
 import { routeReports } from "./reports";
 import { routeComments } from "./comments";
 import { liveOnly, routeScenarios } from "./scenarios";
+import { planEdits } from "./planedits";
 import { routeFiles } from "./attachments";
 import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { personById, planTeamArg, routePeople } from "./people";
@@ -51,7 +53,7 @@ const listArgs = (q: Map<string, string>, k: string, def: number, max: number) =
 
 /** Return [body, status] for /api/<p…>. local: with --local-accounts, how this request signed in (#395). */
 export function route(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, who: string | null, me: Person | null = null,
-  local: { via: "local" | "proxy" | null; must_change: boolean } | null = null): Reply {
+  local: { via: AuthCtx["via"]; must_change: boolean } | null = null): Reply {
   const is = (...want: string[]) => p.length === want.length && want.every((w, i) => p[i] === w);
   if (is("health")) {
     const base = { ok: true, version: VERSION, timezone: CFG.timezone, today: today(CFG.timezone) };
@@ -78,7 +80,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (refused) return refused;
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routeWorkload(method, p, q, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me);
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me)
+    ?? routeTokens(method, p, q, b, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
     const arch = q.get("archived") === "1";
@@ -252,6 +255,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       const no = need("edit");
       if (no) return no;
     }
+    // One small edit at a time (#717), the page's model applying them.
+    if (restIs("edits") && method === "POST") return planEdits(con, r, b, me, user);
     const sc = routeScenarios(method, rest, r, b, con, me, user);
     if (sc) return sc;
     const rep = routeReports(method, rest, pid, b, con, me, user);

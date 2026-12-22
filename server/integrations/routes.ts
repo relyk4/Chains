@@ -34,6 +34,11 @@ const unexpected = (kind: string, e: unknown) =>
 const withBoards = (con: Database, kind: string, d: Dict) =>
   kind === "jira" ? { ...d, boards: jiraBoards(con) } : kind === "gitlab" ? { ...d, iterations: gitlabIterations(con), has_hook: hasHook() } : d;
 
+/** Whether `p` (the path after /api) is one routeInt answers: /api/integrations…, a plan's sync, push and merge
+ * requests. They wait on outside servers, so they don't run inside route()'s one transaction. */
+export const isIntPath = (p: string[]) => p[0] === "integrations"
+  || (p[0] === "plans" && ((p.length === 3 && (p[2] === "sync" || p[2] === "push")) || (p.length === 4 && p[2] === "sync" && p[3] === "mrs")));
+
 export async function routeInt(method: string, p: string[], b: Dict, user: string, client: string, adminTok: string,
   me: Person | null = null, q: Map<string, string> = new Map()): Promise<Reply> {
   // main() refuses --integrations without an admin token, so there is always one to match.

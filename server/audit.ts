@@ -2,7 +2,7 @@
 // team, or a plan's access, and when. Server-side only, for admins. It names what changed (a setting, a person, a
 // team, a plan by id) but copies no plan data, and keeps only the newest AUDIT_MAX entries.
 import type { Database } from "bun:sqlite";
-import type { Person } from "./access";
+import { byline, type Person } from "./access";
 import { now, type Dict } from "./compat";
 import { err, type Reply } from "./routes";
 import { signinOn } from "./config";
@@ -14,7 +14,7 @@ const PAGE_MAX = 200;
 /** What an entry is about. */
 export type AuditAction = "module" | "module_option" | "integration" | "role" | "person_team" | "team_add" | "team_rename"
   | "team_map" | "team_delete" | "plan_access" | "plan_team" | "plan_delete" | "team_restore" | "list_settings" | "plan_owner"
-  | "scenario_apply" | "scenario_discard" | "person_add" | "password" | "setup" | "module_access";
+  | "scenario_apply" | "scenario_discard" | "person_add" | "password" | "setup" | "module_access" | "token_add" | "token_revoke";
 
 /** Records one change. who: the signed-in person, or the name a request came in under (an integration change made with
  * the admin token and no sign-in). plan: the plan's id, for changes to a plan; its name is looked up when read. */
@@ -22,7 +22,7 @@ export function audit(con: Database, who: Person | string | null, action: AuditA
   // Without a sign-in there is nobody to name and nothing only admins may do: nothing to audit.
   if (!signinOn()) return;
   const person = typeof who === "string" ? null : who;
-  const name = typeof who === "string" ? who : who ? who.name || who.login : "";
+  const name = typeof who === "string" ? who : who ? byline(who.name || who.login, who.via_token) : "";
   con.query("INSERT INTO audit_log(at, person_id, who, action, target, plan_id, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .run(now(), person?.id ?? null, name.slice(0, 200), action, target.slice(0, 200), plan, before.slice(0, 500), after.slice(0, 500));
   con.query("DELETE FROM audit_log WHERE id <= (SELECT MAX(id) FROM audit_log) - ?").run(AUDIT_MAX);
