@@ -820,7 +820,9 @@ into a plan you already have. Items are matched by ticket key (or, for files
 the app wrote, by its own id), so they are updated rather than copied. Matched
 items take the file's names, owners, dates, status and release, and gain any
 new links. They are not moved to another feature or objective, and items that
-are not in the file are left alone.
+are not in the file are left alone. A link that would make a loop with the
+links already in the plan (A waits on B, B on C, C on A) is left out, and the
+notes under the preview count it: "1 link would make a loop and will be skipped."
 Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
 new* unticks and hides the rows already in the plan, so nothing there changes.
 A new row whose feature is already in the plan still goes under it.

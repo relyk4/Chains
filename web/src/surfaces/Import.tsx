@@ -7,7 +7,7 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
 import { fromFile } from '../model/importTools';
-import { buildImport, IFIELDS, impApply, impNotes, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, IFIELDS, impApply, impNotes, impPlanned, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -146,7 +146,8 @@ function Loaded({ f }: { f: File_ }) {
   const dT = useDeferredValue(TT);
   const prev = useMemo(() => {
     const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = buildImport(left ? { ...src, pick: dT.on } : src);
-    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl), notes: impNotes(b), none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+    const x = cur ? impPlanned(S, b) : null;
+    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: impNotes(b, x?.loop), none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
   }, [src, nodes, dT, cur, S, C]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
