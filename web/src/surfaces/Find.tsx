@@ -12,6 +12,14 @@ import { keysOpen } from './commands';
 
 export function openFind() { keysOpen.set(false); setView({ findOpen: true }) }
 
+/** A shortcut's keys as caps: its text split at its separators (", or ", ", ", " + ", " then "), each key through kl().
+ * The sheet draws them, and so does the legend on a poker round (#837). */
+export function KeyCaps({ k }: { k: string }) {
+  // The split is fixed for each shortcut, so a part's place is its identity.
+  // eslint-disable-next-line @eslint-react/no-array-index-key
+  return <>{(isMac ? k.replace(/(Mod|Shift|Alt|Ctrl) \+ (?=[a-z])/g, '$1 ') : k).split(/(, or |, | \+ | then )/).map((p, i) => i % 2 ? (isMac && p === ' + ' ? ' ' : p) : <kbd key={i}>{kl(p)}</kbd>)}</>;
+}
+
 function Wrap({ id, label, open, onClose, onKey, focus, children }: { id: string; label: string; open: boolean; onClose: () => void; onKey: (e: KeyboardEvent) => void; focus: () => HTMLElement | null; children: ReactNode }) {
   const back = useBack(focus);
   return <DialogShell open={open} onClose={onClose} top className="flush qf-dlg" id={id} label={label} dismiss="any" onKeyDown={onKey}
@@ -26,9 +34,7 @@ export function Shortcuts() {
     {/* The list takes focus, so the arrow keys and Page Down scroll it. */}
     <div className="qf-kg" ref={list} tabIndex={0} role="region" aria-label="Shortcuts by group">{SHEET.map(([g, rows]) => <section key={g} aria-labelledby={'qf-kh-' + g.replace(/\W/g, '')}>
       <h3 className="qf-kh" id={'qf-kh-' + g.replace(/\W/g, '')}>{g}</h3>
-      {/* A shortcut's text split at its separators: fixed for each shortcut, so a part's place is its identity. */}
-      {/* eslint-disable-next-line @eslint-react/no-array-index-key */}
-      <dl className="qf-kl">{rows.map(([k, d]) => <Fragment key={k + d}><dt>{(isMac ? k.replace(/(Mod|Shift|Alt|Ctrl) \+ (?=[a-z])/g, '$1 ') : k).split(/(, or |, | \+ | then )/).map((p, i) => i % 2 ? (isMac && p === ' + ' ? ' ' : p) : <kbd key={i}>{kl(p)}</kbd>)}</dt><dd>{d}</dd></Fragment>)}</dl>
+      <dl className="qf-kl">{rows.map(([k, d]) => <Fragment key={k + d}><dt><KeyCaps k={k} /></dt><dd>{d}</dd></Fragment>)}</dl>
     </section>)}</div>
   </Wrap>;
 }
