@@ -1206,6 +1206,37 @@ try {
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back again');
     press(P, 'Enter'); await live(async () => await t2() === 13, 'Enter saving 13 SP');
     ok(true, 'V votes again, R reveals, and Enter saves the final estimate');
+    // #646: a story with a typed description asks before it goes (Cancel keeps it); one with only a title goes at once.
+    {await api(MO, 'POST', `poker/${sid}/stories`, {stories: [{title: 'Typed one', desc: 'Written out in the session'}, {title: 'Bare one', desc: ''}]});
+      const story = t => P.$$('#pk-list .pk-story').find(li => li.querySelector('.pk-pick span')?.textContent === t);
+      const titles = async () => (await api(MO, 'GET', 'poker/' + sid)).stories.map(x => x.title);
+      await live(() => story('Typed one') && story('Bare one'), 'the typed stories');
+      story('Bare one').querySelector('[aria-label="Remove Bare one"]').click(); await live(() => !story('Bare one'), 'Bare one removed');
+      ok(!P.$('#pk-rm-dlg') && !(await titles()).includes('Bare one'), 'a story with only a title is removed on one click');
+      story('Typed one').querySelector('[aria-label="Remove Typed one"]').click(); await settle();
+      ok(P.$('#pk-rm-h')?.textContent === 'Remove Typed one?' && P.$('#pk-rm-dlg p').textContent === 'Its description was typed in this session and goes with it. This can\'t be undone.' && (await titles()).includes('Typed one'),
+        'a story with a typed description asks first and stays until answered');
+      P.$$('#pk-rm-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+      ok(!P.$('#pk-rm-dlg') && story('Typed one') && (await titles()).includes('Typed one'), 'Cancel keeps the story');
+      P.$('#pk-session').click(); await settle(); P.$('#pk-m-select').click(); await settle();
+      story('Typed one').querySelector('[data-sel]').click(); await settle(); P.$('#pk-sel-rm').click(); await settle();
+      ok(P.$('#pk-rm-dlg') && (await titles()).includes('Typed one'), 'Select stories to remove asks too when one has a typed description');
+      P.$('#pk-rm-ok').click(); await live(() => !story('Typed one') && !P.$('#pk-rm-dlg') && !P.$('#pk-picking'), 'Typed one removed');
+      ok(!(await titles()).includes('Typed one'), 'Remove in the question removes it, closes the question and ends selecting')}
+    // #646: a team deck asks before it's deleted; Cancel keeps it.
+    {P.$('#pk-opts').click(); await live(() => P.$('#pk-decks-open'), 'the options popover'); P.$('#pk-decks-open').click(); await settle();
+      P.$('#pk-deck-new').click(); await settle(); P.typeTo(P.$('#pk-deck-name'), 'QA deck'); P.typeTo(P.$('#pk-deck-vals'), '1, 2, 3'); P.$('#pk-deck-save').click();
+      const deck = await until(async () => (await api(MO, 'GET', 'poker/decks')).decks.find(d => d.name === 'QA deck'), 'the new deck');
+      const has = async () => (await api(MO, 'GET', 'poker/decks')).decks.some(d => d.id === deck.id);
+      await live(() => P.$(`[data-deckdel="${deck.id}"]`), 'the deck in Team decks');
+      P.$(`[data-deckdel="${deck.id}"]`).click(); await settle();
+      ok(P.$('#pk-deck-del-h')?.textContent === 'Delete QA deck?' && P.$('#pk-deck-del-dlg p').textContent.startsWith('Its cards (1, 2, 3') && await has(), 'deleting a team deck asks first, naming its cards');
+      P.$$('#pk-deck-del-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+      ok(!P.$('#pk-deck-del-dlg') && P.$(`[data-deckdel="${deck.id}"]`) && await has(), 'Cancel keeps the deck');
+      P.$(`[data-deckdel="${deck.id}"]`).click(); await settle(); P.$('#pk-deck-del-ok').click();
+      await live(() => !P.$('#pk-deck-del-dlg') && !P.$(`[data-deckdel="${deck.id}"]`), 'the deck deleted');
+      ok(!(await has()) && P.$('#pk-decks-h'), 'Delete deck in the question deletes it and leaves Team decks open');
+      P.$$('.dlg button').find(b => b.textContent === 'Close').click(); await settle()}
     P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
     await live(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
     const after = await api(MO, 'GET', 'poker');

@@ -181,7 +181,8 @@ export async function saveDeck(id: string | null, d: { name: string; cards: stri
     return true;
   } catch (e) { toast('Couldn\'t save the deck: ' + (e as Error).message); return false }
 }
+/** Delete a deck; true when it's gone. */
 export async function deleteDeck(d: TeamDeck) {
-  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}); toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`); await loadDecks() }
-  catch (e) { toast('Couldn\'t delete the deck: ' + (e as Error).message) }
+  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}); toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`); await loadDecks(); return true }
+  catch (e) { toast('Couldn\'t delete the deck: ' + (e as Error).message); return false }
 }
