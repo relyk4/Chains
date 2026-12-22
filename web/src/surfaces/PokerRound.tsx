@@ -4,12 +4,15 @@
 import { singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { byCard, cardKey, cardName, cardText, keyCard, numCards, results, revealText, spText, type Results } from '../model/poker';
-import { addStories, nextStory, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
+import { useStore } from '../state/hooks';
+import { addStories, nextStory, pokerSession, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
-import { FIB } from '../../../shared/poker';
+import { FIB, STORY_DESC_MAX } from '../../../shared/poker';
+import { closeEditor } from './Editor';
+import { MdText } from './LinkText';
 
 /** A card's story points in the session's deck, or null (#402). */
 const spOf = (s: Session) => (c: string) => s.deck_sp[s.deck.indexOf(c)] ?? null;
@@ -26,7 +29,7 @@ function useKeys(on: (key: string, e: KeyboardEvent) => boolean) {
       const t = e.target instanceof Element ? e.target : null;
       // A key another handler took, or a letter, digit or symbol while Settings has single-key shortcuts off (#256).
       if (e.defaultPrevented || e.key.length === 1 && !singleKeys.get()) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || t?.closest('input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], .menu')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || t?.closest('input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], .menu, .panel')) return;
       if (cur.current(e.key.length === 1 ? e.key.toUpperCase() : e.key, e)) e.preventDefault();
     };
     document.addEventListener('keydown', key);
@@ -48,7 +51,7 @@ export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => v
   }
   const voters = s.people.filter(p => !p.watching), r = s.revealed ? results(voters.flatMap(p => p.card ? [p.card] : []), numCards(s.deck)) : null;
   return <section className="pk-round" aria-label="Current story">
-    <StoryCard st={st} brief={s.revealed} />
+    <StoryCard st={st} sid={s.id} brief={s.revealed} />
     {s.revealed ? s.auto ? <Saved key={st.id} st={st} sp={s.auto.sp} /> : <Revealed key={st.id} s={s} st={st} r={r} /> : <Deck s={s} />}
     <div className="pk-ppl">
       {s.revealed ? <div className="pk-status">
@@ -65,14 +68,42 @@ async function openInPlan(pid: string, item: string) {
   setView({ poker: false, calendar: false, sel: item });
 }
 
-/** brief: after the reveal, only the meta line and the title, as the results need the room. */
-function StoryCard({ st, brief }: { st: Story; brief: boolean }) {
+/** Opens the task's side panel beside the round (#809): its plan becomes the open plan, and the session stays up. */
+async function openTask(sid: string, pid: string, item: string) {
+  if (store.get().cur?.id !== pid && !await openPlan(pid)) return;
+  // The plan took a moment to load: the person may have left the session since.
+  if (pokerSession.get()?.s.id !== sid) return;
+  if (!store.get().plan.C.map[item]) { toast('That task is no longer in its plan.'); return }
+  setView({ sel: item, selRel: null, calOpen: false, histOpen: false, drShut: null });
+}
+
+/** brief: after the reveal, only the meta line, the title and Task details, as the results need the room. */
+function StoryCard({ st, sid, brief }: { st: Story; sid: string; brief: boolean }) {
   const p = st.plan, key = st.key && st.key !== st.title ? st.key : '';
+  // The task's panel is open here: this plan's, on this item, and not shut with Escape or held in quick edit.
+  const open = useStore(s => !!p && s.cur?.id === p.id && s.v.sel === p.item && s.v.drShut !== p.item && s.v.qe !== p.item);
+  // The panel follows the round: open on the last story's task, it moves to this story's, or closes when this story has
+  // none. closeEditor() first, so a field being typed in is committed.
+  const pid = p?.id ?? null, item = p?.item ?? null, last = useRef({ story: st.id, pid, item });
+  useEffect(() => {
+    const was = last.current, g = store.get();
+    last.current = { story: st.id, pid, item };
+    if (was.story === st.id || !was.item || g.cur?.id !== was.pid || g.v.sel !== was.item || g.v.drShut === was.item) return;
+    closeEditor();
+    if (pid && item) void openTask(sid, pid, item);
+  }, [st.id, sid, pid, item]);
   const chips = p ? [p.owner ? `Owner: ${p.owner}` : '', p.step ? `Step ${p.step}` : '', p.deps.length ? `Depends on ${p.deps.join(', ')}` : ''].filter(Boolean) : [];
   return <div className="pk-cur" id="pk-cur">
     {key || p ? <p className="pk-meta">{key ? <b>{key}</b> : null}{p ? <>{`${key ? ' · ' : ''}${p.code ? `Task ${p.code} in ` : 'In '}`}<b>{p.name}</b>{p.feature ? ` · Feature ${p.feature}` : ''}</> : null}</p> : null}
-    <h3 id="pk-title">{st.title}</h3>
-    {st.desc && !brief ? <p className="pk-desc">{st.desc}</p> : null}
+    <div className="pk-curh">
+      <h3 id="pk-title">{st.title}</h3>
+      {p ? <Tip tip="Open this task's side panel here, without leaving the session"><button className="btn sm" id="pk-task" aria-expanded={open} aria-controls="dr"
+        onClick={() => { if (open) closeEditor(); else void openTask(sid, p.id, p.item) }}><Ico n="panel" />Task details</button></Tip> : null}
+    </div>
+    {st.desc && !brief ? <div className="pk-desc" id="pk-desc">
+      <MdText text={st.desc} />
+      {p && st.desc.length >= STORY_DESC_MAX ? <p className="pk-more" id="pk-more">The description is longer than this. Task details has the rest.</p> : null}
+    </div> : null}
     {(chips.length || p) && !brief ? <div className="pk-chips">
       {chips.map(c => <span key={c} className="chip">{c}</span>)}
       {p ? <button className="lnk bare accent pk-open" id="pk-open" onClick={() => void openInPlan(p.id, p.item)}>Open in plan<Ico n="external" /></button> : null}

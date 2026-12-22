@@ -32,6 +32,14 @@ describe("PokerTest", () => {
       expect(s.stories.map((x: Json) => [x.title, x.key, x.desc, x.sp])).toEqual([["Task", "UDM-1077", "Pull extracts", null], ["UDM-2000", "UDM-2000", "", null], ["Spike", "", "Retry", null]]);
       expect(s.stories[0].plan).toEqual({ id: pid, name: "P", item: "t1", code: "1.1.1", feature: "Feature", owner: "", step: "2", deps: [] });
       expect(s.current).toBe(s.stories[0].id);
+      // #809: a task's notes become the story's description with each link written out, as a round has no plan to look them up in.
+      const linked = "See [[item:f1]] and [[item:t1]], not [[item:zz]]. [[dec:d1]]; [[raid:r1]]; [[dec:zz]]; [[raid:zz]]. " + "x".repeat(2000);
+      const p2 = (await as(ADA, "POST", "/api/plans", { name: "Links", data: { ...plan(), items: plan().items.map((i: Json) => (i.id === "t1" ? { ...i, key: "UDM-1077", notes: linked } : i)),
+        decisions: [{ id: "d1", title: "Use CSV" }], raid: [{ id: "r1", type: "risk", title: "Vendor slips" }] } })).id;
+      const extra = (await as(PAT, "POST", url("/stories"), { stories: [{ plan: p2, item: "t1" }] })).stories[3];
+      expect(extra.desc.slice(0, 135)).toBe("See Feature and UDM-1077 Task, not (item gone). Decision: Use CSV; Risk: Vendor slips; (decision gone); (risk or issue gone). xxxxxxxxx");
+      expect(extra.desc.length).toBe(2000);
+      expect((await as(PAT, "DELETE", url(`/stories/${extra.id}`))).stories.map((x: Json) => x.id)).toEqual(s.stories.map((x: Json) => x.id));
       const ids = s.stories.map((x: Json) => x.id);
       expect(await call(PAT, "PUT", url("/stories"), { order: [ids[0]] })).toEqual([400, { error: "order must list every story id once" }]);
       s = await as(PAT, "PUT", url("/stories"), { order: [ids[0], ids[2], ids[1]] });

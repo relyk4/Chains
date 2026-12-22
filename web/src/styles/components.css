@@ -85,7 +85,7 @@
    settings). Its header (.panel-hd, from panelHd()) stays in view while the panel scrolls. Width is a per-viewer preference
    set by dragging the panel's left edge (.drh, sizes.js): --drw / --hpw on <html>, kept between the default --dr-min (440px, state/sizes.ts) and
    70% of the window, and never wider than the window. */
-.panel,.drh,.board{--pw:min(100%,max(var(--dr-min),min(var(--drw,var(--dr-min)),70vw)))}
+.panel,.drh,.board,.pk-body{--pw:min(100%,max(var(--dr-min),min(var(--drw,var(--dr-min)),70vw)))}
 .panel.aux,.panel.aux+.drh{--pw:min(100%,max(var(--dr-min),min(var(--hpw,var(--dr-min)),70vw)))}
 .panel{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-panel);width:var(--pw);overflow:auto;padding:0 var(--s5) 40px;background:var(--bg);border-left:1px solid var(--rim);transform:translateX(105%);visibility:hidden;transition:transform var(--dur) ease-out,visibility 0s var(--dur);container-type:inline-size}
 .panel.aux{z-index:var(--z-panel-aux)}

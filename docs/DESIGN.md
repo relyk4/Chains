@@ -760,6 +760,12 @@ revealed) over a table (`.pk-table`) of one row a person, the name left and the 
 *Story points*. A card is dashed while thinking, striped face down once voted, and face up after the reveal, when the
 rows go by card from the lowest. The owner chose this list over cards laid out round a table (#795); keep it.
 
+The story's description (`.pk-desc`) is drawn like an item's Notes (`MdText`). A story from a plan has *Task details*
+(`#pk-task`) beside its title, before and after the reveal: it opens the task's editor panel (`#dr`) on the poker page,
+and the panel follows the round from story to story. On a wide screen `.pk-body` ends at the panel's edge, as the map's
+board does, so cards can still be picked; up to 1440px the story list (`.pk-stories`) steps aside for it; under 900px
+the panel covers the round. A click on the poker page doesn't close the panel (#809).
+
 ### Calendar month `.om` (`calendar.css`, #191)
 
 Weeks as rows, Sunday first (Monday with the Calendar's week-start option, decision 174), in `.om-cal`; each `.om-week` is a 7-column grid whose day boxes (`.om-day`, `.out` for

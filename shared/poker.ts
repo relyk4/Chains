@@ -4,6 +4,9 @@
  * cards carry no points (T-shirt sizes without size points, #402). */
 export const FIB = ["0", "0.5", "1", "2", "3", "5", "8", "13", "21"] as const;
 
+/** The longest description a story keeps. A task's longer Notes are cut to it, and the round says so (#809). */
+export const STORY_DESC_MAX = 2000;
+
 /** The story a session moves to after `current`: not estimated, not skipped; the first one below it, then from the top;
  * else none. The server moves on by it and the story list marks it Next (#804). */
 export function nextStory(stories: readonly { id: string; sp: number | null; skipped: boolean }[], current: string | null): string | null {
