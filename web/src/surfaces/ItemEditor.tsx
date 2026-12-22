@@ -4,7 +4,7 @@ import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'r
 import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, XS } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -17,7 +17,7 @@ import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldBy, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { closeEditor, openCal } from './Editor';

@@ -101,6 +101,8 @@ export const groupRows = (C: Computed, g: string) => rowOrder(C.kids[g] || [], g
 /** ' idk' when an item shows its ticket key in place of its outline number. */
 export const idk = (C: Computed, id: string) => C.lbl[id] !== C.code[id] ? ' idk' : '';
 export const held = (C: Computed, id: string) => C.chain[id] && !C.done(id);
+/** The blocked items upstream of `id`: what holds it up (the editor's "Held up by", the AI's plan_item, #718). */
+export const heldBy = (C: Computed, id: string) => [...upOf(C, [id])].filter(d => C.eff[d] === 'blocked');
 export const lateHeld = (C: Computed, id: string) => !C.done(id) && (C.lateUp?.[id] || []).length > 0;
 export const linkState = (C: Computed, l: Link) => l.st === 'blocked' ? 'Blocked' : C.sat(l) ? 'Satisfied' : 'Open';
 

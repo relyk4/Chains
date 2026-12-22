@@ -642,7 +642,10 @@ has the setup.
    Integrations*, **+** next to *Connectors*, **MCP**): that address as the URL,
    **Bearer** auth with the token as the key.
 4. In a chat, try *"What time off do I have in January?"*, then *"Move it a
-   week later."*
+   week later."* Or ask about a plan: *"What's blocked in the Q1 plan?"*,
+   *"What does Sam have due next week?"*, *"Is release R2 at risk?"* The app
+   reads the answer the page works out (problems, the critical path, release
+   progress, History) and sees only the plans you can open.
 
 The app sees only tools for what you may do, and every change is checked as if
 you made it in the page. It may ask before changing something; say yes to let

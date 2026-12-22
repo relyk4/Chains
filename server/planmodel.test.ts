@@ -37,9 +37,10 @@ test("the server reads a stored plan as the page does: the same defaults and the
 
 test("a plan's own as-of date wins over the server's today", () => {
   const S = loadPlan({ ...appSample(), cal: { ...appSample().cal, asof: "2030-06-03" } })!;
-  expect([computePlan(S, "2001-01-01").T, computePlan(S).T]).toEqual([dn("2030-06-03"), dn("2030-06-03")]);
+  const day = dn("2030-06-03")!;
+  expect([computePlan(S, "2001-01-01").T, computePlan(S).T]).toEqual([day, day]);
   const open = loadPlan(appSample())!;
-  expect(computePlan(open, "2030-06-03").T).toBe(dn("2030-06-03"));
+  expect(computePlan(open, "2030-06-03").T).toBe(day);
 });
 
 test("not a plan: null, as for the page", () => {

@@ -5,9 +5,7 @@
 
 /** Rows a later ticket of the epic gives a tool: the ticket's number. */
 export const PLANNED: Record<string, number> = {
-  // #718 read plans; #719 change plans.
-  "GET /api/plans": 718, "GET /api/plans/{id}": 718, "GET /api/plans/{id}/versions": 718, "GET /api/plans/{id}/versions/{vid}": 718,
-  "GET /api/plans/{id}/changes": 718, "GET /api/search": 718, "GET /api/portfolio": 718,
+  // #719 change plans.
   "POST /api/plans": 719, "PATCH /api/plans/{id}": 719, "DELETE /api/plans/{id}": 719, "GET /api/plans/{id}/access": 719,
   "PUT /api/plans/{id}/access": 719, "GET / PUT /api/plans/{id}/locks": 719, "PUT /api/plans/{id}/owner": 719,
   "GET /api/plans/{id}/scenarios": 719, "POST /api/plans/{id}/scenarios": 719, "POST /api/plans/{id}/apply": 719,

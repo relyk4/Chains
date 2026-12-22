@@ -280,8 +280,27 @@ fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools hav
 | `calendar_add_time_off` | `{person_id?, start, end, type?, note?, from?, to?, half?}`: `type` `pto` (default), `holiday` or `ooo` with `from` and `to` on each working day; `half` `am` or `pm` for one PTO day | `POST /api/ooo` |
 | `calendar_change_time_off` | `{id, start?, end?, type?, note?, from?, to?, half?, rev?}`: moving keeps each day's type; with a stale `rev` the current entry comes back as `current` | `PATCH /api/ooo/{id}` |
 | `calendar_delete_time_off` | `{id, rev?}` | `DELETE /api/ooo/{id}` |
+| `plan_list` | `{archived?, offset?, limit?}`: the plans you can open (archived ones instead with `archived`), each `{id, name, team, updated, updated_by, access}` | `GET /api/plans` |
+| `plan_search` | `{query, limit?}`: plans by name and items, releases, decisions and risks in every plan you can open, in the search language | `GET /api/search` |
+| `plan_history` | `{plan, item?, since?, by?, offset?, limit?}`: changes newest first `{at, by, no, item, field, old, new}` | `GET /api/plans/{id}/changes` |
+| `plan_versions` | `{plan, offset?, limit?}`: saved versions `{id, at, by, note, changes}` | `GET /api/plans/{id}/versions` |
+| `plan_portfolio` | `{plans?}`: each plan's progress and flags, and its objectives, features and releases with dates, as the Portfolio page has them | `GET /api/portfolio` |
+| `plan_outline` | `{plan, version?, under?, offset?, limit?}`: the items in the page's order | `GET /api/plans/{id}`, `GET /api/plans/{id}/versions/{vid}` |
+| `plan_item` | `{plan, item}`: one item in full: fields, `waits_on`, `waited_on_by`, `why` (step, what it waits on, what holds it up, link conflicts) and its newest 20 comments | `GET /api/plans/{id}`, its comments |
+| `plan_find` | `{plan, query, version?, offset?, limit?}`: items the page's filter keeps (`queryKeep()`, #387) | `GET /api/plans/{id}` |
+| `plan_problems` | `{plan, version?}`: the plan summary's problems in its words (*2 blocked · 7 held up*), each with the items its chip highlights | `GET /api/plans/{id}` |
+| `plan_critical_path` | `{plan, version?}`: the critical path from the first step to the last | `GET /api/plans/{id}` |
+| `plan_releases` | `{plan, version?}`: each release's status, dates, tasks done, what it still needs, the step it lands in, overdue and at risk | `GET /api/plans/{id}` |
+| `plan_progress` | `{plan, version?}`: tasks done of the total, by state and by the plan's own statuses, story points, milestones reached, externals delivered | `GET /api/plans/{id}` |
 
-The add, change and delete results name how many sprints' available capacity moved and list them as `capacity`.
+`plan` is a plan's id or its name (any case, or a part of it that only one plan you can open has); `item` an item's
+number as the page shows it (*1.2.3*, *M1*, *X2*), its ticket key or its id. Plan tools answer with the page's own
+model run on the server (decision 190): each item as `{id, no, type, name, status, owner, step, start, due, started,
+done_on, release, flag, …}`, empty fields left out, never the plan document or view state. Lists come 50 at a time
+(`limit` up to 200) with `next_offset` while there are more. A plan you can't open is neither listed, found nor
+read: the tools see what `/api/` shows you.
+
+The calendar add, change and delete results name how many sprints' available capacity moved and list them as `capacity`.
 Every endpoint in the table above has a tool, is planned in a ticket of epic #706, or is left out on purpose
 (`server/mcp/coverage.ts`); a test fails when one is none of these.
 
