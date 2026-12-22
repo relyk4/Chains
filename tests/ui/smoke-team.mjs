@@ -1264,7 +1264,7 @@ try {
     // The need-a-break card and its C key are gone (#822).
     const press = (X, key, el) => (el ?? X.d.body).dispatchEvent(new X.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13, the eighth number card, by its key');
-    ok(!P.$('[data-card="coffee"]') && P.$$('#pk-deck .pk-card').at(-1).dataset.card === '?', 'the deck ends with the not sure card: there is no need-a-break card (#822)');
+    ok(!P.$('[data-card="coffee"]') && P.$$('#pk-deck .pk-card').at(-1).dataset.card === '?' && !/break|coffee/i.test(P.$('#poker').textContent), 'the deck ends with the not sure card: there is no need-a-break card, and nothing on the page names one (#822)');
     press(P, 'c'); await settle();
     ok(P.$('[data-card="13"][aria-pressed=true]'), 'C votes nothing now');
     press(P, '?'); await live(() => P.$('[data-card="?"][aria-pressed=true]'), 'the not sure card by ?');

@@ -182,7 +182,7 @@ function Deck({ s }: { s: Session }) {
         return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}>{cardText(c)}</button></Tip>;
       })}
     </div>
-    <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure, C a break${s.can_reveal ? ', R reveals' : ''}.`}</p>
+    <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure${s.can_reveal ? ', R reveals' : ''}.`}</p>
   </div>;
 }
 
