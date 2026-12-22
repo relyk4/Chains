@@ -16,7 +16,7 @@ export interface Sprint { id: number; team_id: number; name: string; label: stri
 export const sprintTitle = (s: { name: string; label?: string | null }) => (s.label ? `${s.name} · ${s.label}` : s.name);
 /** A PI (#227): a name for consecutive sprints (sprint_ids, in date order), one of them maybe its IP sprint; start, end
  * and workdays span them (null and 0 with none). ext_id: a tracker's id, for later. */
-export interface Pi { id: number; team_id: number; name: string; ext_id: string | null; rev: number; sprint_ids: number[]; ip_sprint_id: number | null; start: string | null; end: string | null; workdays: number }
+export interface Pi { id: number; team_id: number; name: string; ext_id: string | null; rev: number; sprint_ids: number[]; ip_sprint_id: number | null; start: string | null; end: string | null; workdays: number; objectives: number; votes: number }
 /** A sprint's totals, over the people counted toward capacity only (#556); flagged: people whose planned SP is above
  * what's available and not kept (#106); completed_n: how many people have completed SP entered (#107); not_counted:
  * how many rows are left out. */

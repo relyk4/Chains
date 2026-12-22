@@ -574,6 +574,22 @@ try {
       theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
         'ticking a sprint another PI has asks first: Save says which PI it leaves and becomes Move and save')}
+    // #580: Delete PI asks first, naming the objectives that go with it; Cancel keeps both. A PI with nothing in it goes at once.
+    {const tmp = await api(PAT, 'POST', 'pis', {name: 'PI temp'}), bare = await api(PAT, 'POST', 'pis', {name: 'PI empty'});
+      await api(PAT, 'POST', 'objectives', {pi_id: tmp.id, title: 'QA objective that must survive', planned_bv: 5});
+      const has = async id => (await api(PAT, 'GET', 'pis')).pis.some(p => p.id === id);
+      B.$('#pi-cancel').click(); await B.refresh(); await B.more('plan-edit');
+      await B.pick(B.$('#pi-pick'), String(bare.id)); B.$('#pi-del').click(); await settle();
+      ok(!B.$('#pi-del-dlg') && !(await has(bare.id)) && B.$('#pi-dlg'), 'Delete PI deletes a PI with no sprints, objectives or votes without a question');
+      await B.pick(B.$('#pi-pick'), String(tmp.id)); B.$('#pi-del').click(); await settle();
+      ok(B.$('#pi-del-h')?.textContent === 'Delete PI temp?' && B.$('#pi-del-dlg p').textContent === 'Its 1 objective is deleted with it. This can\'t be undone.' && await has(tmp.id),
+        'Delete PI asks first, naming the objective that goes with it, and deletes nothing yet');
+      [...B.$$('#pi-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
+      ok(!B.$('#pi-del-dlg') && B.$('#pi-name').value === 'PI temp' && await has(tmp.id) && (await api(PAT, 'GET', 'objectives?pi=' + tmp.id)).objectives.length === 1,
+        'Cancel keeps the PI and its objective');
+      B.$('#pi-del').click(); await settle(); B.$('#pi-del-ok').click(); await until(() => !B.$('#pi-del-dlg'), 'the PI deleted');
+      ok(!(await has(tmp.id)) && (await api(PAT, 'GET', 'objectives?pi=' + tmp.id)).error === 'PI not found' && B.$('#pi-dlg') && B.$('#pi-name').value !== 'PI temp',
+        'Delete PI in the question deletes it with its objective, then closes the question')}
     B.$('#pi-cancel').click(); await settle();
     // Objectives (#331, #357, #370): the Team tab shows a one-line summary that opens the Objectives page at that PI; the
     // PM adds one from its empty state and types its actual BV in the row; Mo opens the page from the sidebar, and Mo and
@@ -1219,7 +1235,7 @@ try {
     await live(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board');
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
     // A custom template is deleted from the Start a retro dialog (#487).
-    {const r = await api(MO, 'POST', 'retros', {name: 'Template source'}); await api(MO, 'POST', `retros/${r.id}/template`, {name: 'Ours'});
+    {const r = await api(MO, 'POST', 'retros', {name: 'Template source'}); await api(MO, 'POST', `retros/${r.id}/template`, {name: 'Ours'}); await settle();
       P.$('#rt-more').click(); await settle(); P.$('#rt-leave').click(); await until(() => P.$('#rt-new'), 'the retro lobby'); P.$('#rt-new').click(); await settle();
       const o = await until(async () => (await api(MO, 'GET', 'retros/templates')).templates.find(x => x.name === 'Ours'), 'the saved template');
       await P.pick(P.$('#rt-tpl'), o.id); P.$('#rt-tpl-del').click();
