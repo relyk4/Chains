@@ -1164,7 +1164,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(rows.length === 11 && row('Profile page')[col('Parent')] === iid('Account portal') && row('Account portal')[col('Issue Type')] === 'Epic' && row('Customer self-service')[col('Issue Type')] === 'Initiative' && blk('Login page') === [iid('Profile page'), iid('Invoice list')].sort().join() && row('Login page')[col('Assignee')] === 'Priya Shah' && row('Login page')[col('Due date')] === '2027-01-15' && row('Login page')[col('Fix Version/s')] === 'R1' && row('Invoice list')[col('Status')] === 'Blocked', 'the Jira download parses back: Issue Id/Parent hierarchy, Blocks links, assignee, due date, Fix Version');
     ok(jd.name === 'relyk-chains-jira-export-jira.csv', 'More > Download for Jira (CSV) saves ' + jd.name);
     await drop(jd.text, 'jira-again.csv'); await toCur();
-    ok($('#impsum').textContent === 'Nothing new to add. 10 already in this plan will be updated.', 'importing the Jira download into the same plan matches every item: ' + $('#impsum').textContent);
+    ok($('#impsum').textContent === 'Nothing to add, nothing to update.', 'importing the Jira download into the same plan matches every item: ' + $('#impsum').textContent);
     $('#impgo').click(); await saved();
     const p2 = await plan();
     ok(JSON.stringify(p2.items) === JSON.stringify(p.items) && p2.releases.length === 2, 'and changes nothing');
@@ -1172,7 +1172,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const sp = await plan(), sd = await grab('jira'), srows = parseCSV(sd.text), sh = srows[0], lab = srows.filter(r => r.some((v, i) => sh[i] === 'Labels' && v === 'relyk-milestone')).length;
     ok(lab === sp.items.filter(i => i.type === 'ms').length && srows.some(r => /-- Relyk Chains --\n[^]*\(SS/.test(r[sh.indexOf('Description')])), 'milestones go out labelled and SS links as description text');
     await drop(sd.text, 'sample-jira.csv'); await toCur();
-    ok($('#impsum').textContent === `Nothing new to add. ${sp.items.length} already in this plan will be updated.`, 'the sample plan round-trips through the Jira download without duplicates: ' + $('#impsum').textContent);
+    ok($('#impsum').textContent === 'Nothing to add, nothing to update.', 'the sample plan round-trips through the Jira download without duplicates: ' + $('#impsum').textContent);
     $('#impclose').click(); await settle();
     ok(!$('#impd'), 'Cancel closes Import')}
 
@@ -1229,20 +1229,42 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const res = s => box(s).closest('tr').lastElementChild.textContent;
     ok(res('S-1') === 'No change' && /^Updates /.test(res('S-2')) && res('S-3') === 'New', 'into this plan each row says New, Updates or No change');
     $('#imnew').click(); await settle();
-    ok(!box('S-2') && on('S-3') === 'true' && on('S-1') === 'mixed' && /^Will add 1 feature and 2 tasks\. 2 rows not selected/.test($('#impsum').textContent), 'Only new unticks and hides the rows already in the plan: ' + $('#impsum').textContent);
+    ok(!box('S-2') && on('S-3') === 'true' && on('S-1') === 'mixed' && /^Will add 1 feature, 2 tasks and 1 link\. 2 rows not selected\.$/.test($('#impsum').textContent), 'Only new unticks and hides the rows already in the plan: ' + $('#impsum').textContent);
     $('#impgo').click(); await saved();
     const p2 = await plan(), by = k => p2.items.find(i => i.key === k);
-    ok(by('S-2').name === 'A one' && by('S-3').parent === by('S-1').id && by('S-5') && p2.items.length === 6, 'importing only the new rows updates nothing and puts them under the features already there')}
+    ok(by('S-2').name === 'A one' && by('S-3').parent === by('S-1').id && by('S-3').deps[0]?.id === by('S-2').id && by('S-5') && p2.items.length === 6, 'importing only the new rows updates nothing, puts them under the features already there and keeps a new task\'s link to a task of the plan (#663)')}
 
   // Import, group 7 of the QA work order (#697): one block, so other branches' lines don't land between these.
   {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data};
     const paste = async t => {$('#imp-file').click(); await settle(); $('#impx').value = t; $('#impparse').click(); await settle()};
+    const back = $('#plans .rli:is(.on,.cur)').dataset.plan, again = f => readFileSync(join(ROOT, 'tests', 'imports', f), 'utf8');
+    // Import opened with a mouse click keeps the feature selected on the map, and offers it for tasks with no feature (#663).
+    {const PE = w.PointerEvent || w.MouseEvent, f = $('#grid .lr.feat'), at = {bubbles: true, cancelable: true, button: 0, clientX: 5, clientY: 5};
+      f.click(); await settle();
+      const b = $('#imp-file'); b.dispatchEvent(new PE('pointerdown', at)); b.dispatchEvent(new PE('pointerup', at)); b.dispatchEvent(new w.MouseEvent('click', at)); await settle();
+      $('#impx').value = 'Summary,Status\nLoose one,To Do\n'; $('#impparse').click(); await settle(); await pick($('#im-dest'), 'cur');
+      ok(f.dataset.id && $('#im-feat')?.value === 'f:' + f.dataset.id, 'Import opened with the mouse still offers the feature selected on the map');
+      $('#impclose').click(); await settle()}
     // A link that would make a loop with the plan's own links (#659): C waits on B waits on A, then a file says A waits on C.
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,\nB,L-21,Story,L-1,L-11\nC,L-22,Story,L-1,L-21\n'); await pick($('#im-dest'), 'cur'); $('#impgo').click(); await saved();
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,L-22\nC,L-22,Story,L-1,\n'); await pick($('#im-dest'), 'cur');
-    ok(/^Nothing new to add\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped\./.test($('#impnote').textContent), 'a link that would make a loop with the plan\'s links is counted as skipped, not as added: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
+    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped\./.test($('#impnote').textContent), 'a link that would make a loop with the plan\'s links is counted as skipped, not as added: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
     $('#impgo').click(); await saved();
-    ok((await plan()).items.find(i => i.key === 'L-11').deps.length === 0, 'and Import leaves it out')}
+    ok((await plan()).items.find(i => i.key === 'L-11').deps.length === 0, 'and Import leaves it out');
+    // Importing again (#663), with the fixtures in tests/imports: the counts are of what changes, Only new keeps a new
+    // task's link to a task of the plan, and a key twice in the file or on another kind of item is flagged.
+    await paste(again('again-plan.csv')); $('#impgo').click(); await saved();
+    await paste(again('again-plan.csv')); await pick($('#im-dest'), 'cur');
+    ok($('#impsum').textContent === 'Nothing to add, nothing to update.' && $$('#imprev tbody tr[data-imk]').length === 7, 'the same file again adds and updates nothing, and lists only its own rows: ' + $('#impsum').textContent);
+    await paste(again('again-v2.csv')); await pick($('#im-dest'), 'cur'); $('#imnew').click(); await settle();
+    ok(/^Will add 1 task to .*Query API and 1 link\. No objectives or features created\. 7 rows not selected\.$/.test($('#impsum').textContent) && !$('#imprev .imw'), 'Only new keeps the new task\'s link to a task already in the plan: ' + $('#impsum').textContent);
+    $('#impgo').click(); await saved();
+    const p = await plan(), k = key => p.items.find(i => i.key === key);
+    ok(k('UDM-23').deps[0]?.id === k('UDM-22').id && $('#toast').textContent === 'Imported into this plan: 1 added, 0 updated.', 'and the toast counts what changed: ' + $('#toast').textContent);
+    await paste(again('again-edge.csv')); await pick($('#im-dest'), 'cur');
+    ok(/Repeated key: not imported/.test($('#imprev tr.none')?.textContent) && /New: key in use \(task\)/.test($('#imprev').textContent) && /1 row repeats a ticket key/.test($('#impnote').textContent), 'a key twice in the file and a key on another kind of item are flagged: ' + $('#impnote').textContent);
+    $('#impclose').click(); await settle();
+    $(`#plans [data-plan="${back}"]`).click(); await settle()}
 
   // Undo and the L key reach the page when no field has focus
   {const before = $('#ttl').value; const t = $('#ttl'); t.focus(); setv(t, before + ' x'); t.blur(); await settle();

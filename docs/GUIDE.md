@@ -813,7 +813,9 @@ while they do, *Select shown* and *Unselect shown* act on the rows shown. *Hide
 done* also unticks done rows. A ticked row that depends on an unticked one says so, with
 *Also select it*; links to unticked rows are skipped and the summary counts
 them. Each row's *Goes under* is a list: pick another feature (for a task) or
-objective (for a feature), from the plan or from the file.
+objective (for a feature), from the plan or from the file. A ticket key is one
+item: a row that repeats the key of a row above it is greyed, says *Repeated
+key: not imported*, and the notes count it.
 
 **Importing again.** Choose *Import into* > *This plan* to bring a newer export
 into a plan you already have. Items are matched by ticket key (or, for files
@@ -825,7 +827,16 @@ links already in the plan (A waits on B, B on C, C on A) is left out, and the
 notes under the preview count it: "1 link would make a loop and will be skipped."
 Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
 new* unticks and hides the rows already in the plan, so nothing there changes.
-A new row whose feature is already in the plan still goes under it.
+A new row whose feature is already in the plan still goes under it, and a new
+task that waits on a task already in the plan keeps that link. The summary and
+the message after Import count the items that change, not the ones that only
+match ("Nothing to add, nothing to update." when the plan already has the file
+as it is). A ticket key matched in another case (`udm-11` for UDM-11) stays as
+the plan writes it. A task the file moves out of Done loses its actual end, and
+one moved back to not started its actual start too, as when you change the
+status yourself. A row whose ticket key is on another kind of item in the plan
+(an epic in the file, a task in the plan) says *New: key in use (task)*: it
+comes in as a new item unless you untick it.
 
 **Adding to a plan.** Into this plan, a feature or objective the file names
 goes into the plan's one with the same ticket key, or the same name when only
@@ -833,7 +844,9 @@ one has it, wherever it sits; nothing new is made for it. When the file has task
 no feature, *Tasks with no feature go in* offers the plan's features first
 (the feature selected in the plan, if any, is picked) or a new feature you
 name; *Features with no objective go in* does the same for objectives. They
-show only when the file has such rows. A name that two of the plan's features
+show only when the file has such rows that the plan doesn't have yet, and a
+feature or objective the import would only have made to hold rows already in
+the plan is not listed. A name that two of the plan's features
 share can't be placed on its own: its rows say *Pick a feature* and stay
 unticked until you pick one. The summary says where things go, for example
 *Will add 12 tasks to 1.2 Source connectors. No objectives or features

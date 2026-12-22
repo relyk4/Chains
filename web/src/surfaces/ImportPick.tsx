@@ -4,13 +4,17 @@
 // picked, since Import reads them.
 import { memo, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
 import { GLYPH, KIND } from '../model/core';
+import type { ItemType } from '../model/types';
 import { setTicks, tickState, untickOnly, type PNode, type Ticks } from '../model/importPick';
 import { Checkbox, Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 
 /** What importing into the open plan does to a node's item (k '' when importing into a new plan, or for a row that
- * makes nothing); e is the item it matches and code that item's label; amb: its name is on more than one in the plan. */
-export interface Res { k: 'new' | 'upd' | 'same' | ''; code: string; e: string; amb: boolean }
+ * makes nothing); e is the item it matches and code that item's label; amb: its name is on more than one in the plan;
+ * clash: the kind of the plan's item that already has its ticket key ('' for none, #663). */
+export interface Res { k: 'new' | 'upd' | 'same' | ''; code: string; e: string; amb: boolean; clash: ItemType | '' }
+/** Why a row of the file makes nothing: in its Name cell, and on its greyed box. */
+const WHY = { name: ['No name: not imported', 'has no name'], dup: ['Repeated key: not imported', 'repeats a ticket key from a row above'] } as const;
 interface Act { tick: (i: number, v: boolean) => void; fold: (k: string) => void; also: (i: number) => void; under: (row: number, v: string) => void }
 
 /** The item's mark: the map's status glyph for a task, milestone or external, the sprite's icon for a group. */
@@ -29,33 +33,34 @@ const Row = memo(function Row({ n, i, st, open, res, warn, wn, act, g, opts, ove
   const what = [n.key, n.name].filter(Boolean).join(' ');
   return <>
     <tr className={n.type ?? 'none'} data-imk={n.k}>
-      <td className="imck">{!n.type ? <Checkbox checked={false} disabled aria-label={`Row ${+n.k.slice(1) + 2} of the file has no name and makes nothing`} />
+      <td className="imck">{!n.type ? <Checkbox checked={false} disabled aria-label={`Row ${+n.k.slice(1) + 2} of the file ${WHY[n.why || 'name'][1]} and makes nothing`} />
         : g.v === 'pick' ? <Checkbox checked={false} disabled aria-label={`${g.l} for ${what} to import it`} />
           : <Checkbox checked={st === 2 ? true : st === 1 ? 'indeterminate' : false} onChange={v => act.tick(i, v)} aria-label={open === null ? `Import ${what}` : `Import ${what} and everything under it`} />}</td>
       <td className="imkey">{n.key}</td>
       <td className="imnm" style={{ '--d': n.depth } as CSSProperties}>
         {open === null ? <span className="gcar"></span>
           : <button type="button" className="gcar imcar" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${n.name}`} data-tip={open ? 'Collapse' : 'Expand'} onClick={() => act.fold(n.k)}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>}
-        {n.type ? n.name : <span className="muted">No name: not imported</span>}</td>
+        {n.type ? n.name : <span className="muted">{WHY[n.why || 'name'][0]}</span>}</td>
       <td className="imty"><Mark n={n} />{n.type ? KIND[n.type] : ''}{n.ftype ? <span className="muted">{` · ${n.ftype}`}</span> : null}</td>
       <td className="imun">{opts && g.v
         ? <Select aria-label={`${what} goes under`} value={g.v} onChange={v => { if (v !== g.v) act.under(n.rows[0]!, v) }}
           options={[...over ? [{ v: '', l: 'Back to default' }] : [], ...opts.some(o => o.v === g.v) ? [] : [g], ...opts]} />
         : g.l}</td>
       <td>{n.fstatus}</td><td>{n.owner}</td><td>{n.due}</td>
-      {res ? <td className="imres">{res.amb ? <span className="muted">Several match</span> : res.k === 'new' ? <span className="chip ok">New</span> : res.k === 'upd' ? `Updates ${res.code}` : res.k === 'same' ? <span className="muted">No change</span> : null}</td> : null}
+      {res ? <td className="imres">{res.amb ? <span className="muted">Several match</span> : res.k === 'new' && res.clash ? <span className="chip late">{`New: key in use (${KIND[res.clash].toLowerCase()})`}</span> : res.k === 'new' ? <span className="chip ok">New</span> : res.k === 'upd' ? `Updates ${res.code}` : res.k === 'same' ? <span className="muted">No change</span> : null}</td> : null}
     </tr>
     {warn ? <tr className="imw"><td></td><td colSpan={res ? 8 : 7}><Ico n="alert" />{`Depends on ${warn} (not selected)`}<button type="button" className="lnk inl" onClick={() => act.also(i)}>{wn === 1 ? 'Also select it' : 'Also select them'}</button></td></tr> : null}
   </>;
 });
 
-/** The rows (by node index) that ticked rows of node i wait on and that aren't ticked. */
-function waits(n: PNode, on: ReadonlySet<number>, rowDeps: readonly number[][]) {
-  return [...new Set(n.rows.filter(r => on.has(r)).flatMap(r => rowDeps[r]!).filter(d => !on.has(d)))];
+/** The rows (by node index) that ticked rows of node i wait on and that aren't ticked. A row whose item the plan
+ * already has (has) isn't one: the link is made to the plan's item (#663). */
+function waits(n: PNode, on: ReadonlySet<number>, rowDeps: readonly number[][], has: ReadonlyMap<number, string> | null) {
+  return [...new Set(n.rows.filter(r => on.has(r)).flatMap(r => rowDeps[r]!).filter(d => !on.has(d) && !has?.has(d)))];
 }
 
-export function ImportPick({ nodes, T, setT, res, rowDeps, need, goes, opts, under, pickUnder }: {
-  nodes: readonly PNode[]; T: Ticks; setT: Dispatch<SetStateAction<Ticks>>; res: readonly Res[] | null; rowDeps: readonly number[][]; need: (j: number) => boolean;
+export function ImportPick({ nodes, T, setT, res, rowDeps, has, need, goes, opts, under, pickUnder }: {
+  nodes: readonly PNode[]; T: Ticks; setT: Dispatch<SetStateAction<Ticks>>; res: readonly Res[] | null; rowDeps: readonly number[][]; has: ReadonlyMap<number, string> | null; need: (j: number) => boolean;
   goes: readonly Opt[]; opts: { feat: readonly Opt[]; obj: readonly Opt[] }; under: ReadonlyMap<number, string>; pickUnder: (row: number, v: string) => void;
 }) {
   const [q, setQ] = useState(''), [ty, setTy] = useState(''), [hideDone, setHideDone] = useState(false), [onlyNew, setOnlyNew] = useState(false);
@@ -82,9 +87,9 @@ export function ImportPick({ nodes, T, setT, res, rowDeps, need, goes, opts, und
   const act = useMemo<Act>(() => ({
     tick: (i, v) => setT(T => setTicks(nodes, T, [i], v, need, true)),
     fold: k => setShut(s => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n }),
-    also: i => setT(T => setTicks(nodes, T, waits(nodes[i]!, T.on, rowDeps).map(d => rowNode[d]!), true, need)),
+    also: i => setT(T => setTicks(nodes, T, waits(nodes[i]!, T.on, rowDeps, has).map(d => rowNode[d]!), true, need)),
     under: pickUnder,
-  }), [nodes, need, setT, rowDeps, rowNode, pickUnder]);
+  }), [nodes, need, setT, rowDeps, has, rowNode, pickUnder]);
   const all = (v: boolean) => setT(T => setTicks(nodes, T, hits, v, need));
   const doneOnly = (i: number) => nodes.slice(i, nodes[i]!.end).every(x => !x.rows.length || x.done);
   const pickDone = (v: boolean) => { setHideDone(v); if (v) setT(T => setTicks(nodes, T, nodes.flatMap((n, i) => n.done && doneOnly(i) ? [i] : []), false, need)) };
@@ -105,7 +110,7 @@ export function ImportPick({ nodes, T, setT, res, rowDeps, need, goes, opts, und
       <table className="gt imgt" id="imprev">
         <thead><tr><th className="imck"><span className="vh">Import</span></th><th>Key</th><th>Name</th><th>Type</th><th>Goes under</th><th>Status</th><th>Owner</th><th>Due</th>{res ? <th>Result</th> : null}</tr></thead>
         <tbody>{shown.map(i => {
-          const n = nodes[i]!, w = st[i] ? waits(n, T.on, rowDeps) : [], r = n.rows[0];
+          const n = nodes[i]!, w = st[i] ? waits(n, T.on, rowDeps, has) : [], r = n.rows[0];
           return <Row key={n.k} n={n} i={i} st={st[i]!} open={n.end > i + 1 ? !shut.has(n.k) : null} res={res ? res[i]! : null} act={act} wn={w.length}
             warn={w.length ? w.slice(0, 3).map(label).join(', ') + (w.length > 3 ? ` and ${w.length - 3} more` : '') : ''}
             g={goes[i]!} opts={r === undefined ? null : n.type === 'task' ? opts.feat : n.type === 'feat' ? opts.obj : null} over={r !== undefined && under.has(r)} />;
