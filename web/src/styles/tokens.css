@@ -157,7 +157,7 @@
     card head, a skeleton's height, a meter's thickness. */
  --pg-w:880px;--pg-w-wide:1280px;--pg-gap:48px;--pick-w:260px;--skel-h:104px;--meter-h:4px;
  /* The vote chart's baseline, from its top: 18 + 64 px of bars, drawn full width under the chart. */
- --pk-chart-base:82px;
+ --pk-chart-base:82px;--pk-count:220px;--pk-count-t:112px;
  /* Its bars: other votes take Indigo 5, as in the mockup; Indigo 3 sank into the dark page (#266). Highest is
     the mockup's orange, not --late, which is brown in light. */
  --pk-bar:var(--indigo-5);--pk-bar-line:light-dark(var(--indigo-7),var(--indigo-8));--pk-hi:light-dark(var(--orange-10),var(--orange-11));

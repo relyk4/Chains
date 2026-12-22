@@ -5,12 +5,12 @@ import { singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { byCard, cardKey, cardName, cardText, keyCard, numCards, results, revealText, spText, type Results } from '../model/poker';
 import { useStore } from '../state/hooks';
-import { addStories, nextStory, pokerSession, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
+import { addStories, countdown, nextStory, pokerSession, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
-import { FIB, STORY_DESC_MAX } from '../../../shared/poker';
+import { COUNTDOWN_S, FIB, STORY_DESC_MAX } from '../../../shared/poker';
 import { closeEditor } from './Editor';
 import { MdText } from './LinkText';
 
@@ -136,7 +136,9 @@ function Table({ s, r }: { s: Session; r: Results | null }) {
 
 const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
-/** The round's bar while voting: how many voted and the clock, then Reveal (or who reveals) and Skip. */
+/** The round's bar while voting: how many voted and the clock (a vote timer, or how long the round has run when that
+ * option is on), then 3 · 2 · 1 for everyone, Reveal (or who reveals) and Skip. The last seconds before the cards turn
+ * over, a countdown's or a vote timer's, are drawn large for everyone (#819). */
 function VoteBar({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
   const [now, setNow] = useState(at);
   useEffect(() => { const t = setInterval(() => setNow(performance.now()), 250); return () => clearInterval(t) }, []);
@@ -146,15 +148,18 @@ function VoteBar({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) 
   });
   // The timer counts down from the server's seconds left as of the reply, so every page shows the same time.
   const since = Math.max(0, now - at) / 1000, n = voters.filter(p => p.voted).length;
-  const left = s.ends_in === null ? null : Math.max(0, s.ends_in - since);
+  const left = s.ends_in === null ? null : Math.max(0, s.ends_in - since), counting = left !== null && left <= COUNTDOWN_S;
   return <div className="pk-status">
+    {/* Over the page and clicked through, so a card can still be picked while it counts. 1 stays up until the reveal lands. */}
+    {counting ? <div className="pk-count" id="pk-count-big" role="status"><div className="pk-count-in"><b>{String(Math.max(1, Math.ceil(left)))}</b><span>Cards turn over</span></div></div> : null}
     <span id="pk-status" role="status">{`${n} of ${voters.length} voted`}</span>
     {/* A timer role isn't read out on every tick; the 10-second warning is, once. */}
     {s.options.reveal_at !== null ? <span className="pk-elapsed" id="pk-open"><Ico n="clock" />{`Open until ${revealText(s.options.reveal_at)}`}</span>
-      : left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
-      : <span className="pk-elapsed"><Ico n="clock" />{`${mmss(s.started_ago + since)} elapsed`}</span>}
+      : left !== null && !counting ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
+      : s.options.clock && !counting ? <span className="pk-elapsed" id="pk-elapsed"><Ico n="clock" />{`${mmss(s.started_ago + since)} elapsed`}</span> : null}
     <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
     <span className="pk-btns">
+      <Tip tip="Count down 3, 2, 1 on everyone's screen, then the cards turn over"><button className="btn" id="pk-count" disabled={counting} onClick={() => void countdown()}><Ico n="clock" />3 · 2 · 1</button></Tip>
       {/* Reveal leads only once there's a card to show; only the person in charge or an admin reveals by hand (#781). */}
       {s.can_reveal ? <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
         : s.lead ? <span className="pk-who" id="pk-who-reveals"><Ico n="eye" />{`${s.lead}${left !== null || s.options.reveal_at !== null ? ' or the timer' : ''} reveals the cards`}</span> : null}

@@ -77,6 +77,10 @@ describe("PokerTest", () => {
       // Only Mo, who started the session, or an admin reveals by hand (#781); Nia gets the session back, still hidden.
       expect([s.lead, s.can_reveal, (await as(NIA, "GET", url())).can_reveal]).toEqual(["Mo Member", true, false]);
       expect(await call(NIA, "POST", url("/reveal"), { story: s.current })).toEqual([403, { error: "Only Mo Member or an admin can reveal the cards", session: expect.objectContaining({ revealed: false }) }]);
+      // #819: anyone starts the 3, 2, 1 countdown; the cards are still hidden while it counts, and it names its story like a vote.
+      expect(await call(NIA, "POST", url("/countdown"), { story: "gone" })).toEqual([409, { error: "Someone moved on; here's the current story", session: expect.objectContaining({ revealed: false }) }]);
+      const counting = await as(NIA, "POST", url("/countdown"), { story: s.current });
+      expect([counting.revealed, counting.ends_in > 2 && counting.ends_in <= 3]).toEqual([false, true]);
       s = await as(MO, "POST", url("/reveal"), { story: s.current });
       expect(s.people.filter((x: Json) => !x.watching).map((x: Json) => x.card).sort()).toEqual(["13", "5"]);
       // A late vote (a timer may have revealed under it) gets the session back, so the page shows the reveal.
@@ -122,7 +126,10 @@ describe("PokerTest", () => {
     async test_6_options_auto_reveal_and_auto_point_with_undo() {
       const [, r] = await call(MO, "POST", "/api/poker", { name: "Options" });
       sid = r.id;
-      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null });
+      expect(r.options).toEqual({ timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null, clock: false });
+      expect(await call(MO, "POST", url("/options"), { clock: "on" })).toEqual([400, { error: "clock must be true or false" }]);
+      expect((await as(NIA, "POST", url("/options"), { clock: true })).options.clock).toBe(true);
+      await as(NIA, "POST", url("/options"), { clock: false });
       expect(await call(MO, "POST", url("/options"), { timer: 5 })).toEqual([400, { error: "timer must be 0 (off) or whole seconds from 10 to 3600" }]);
       expect(await call(MO, "POST", url("/options"), { deck: "tarot" })).toEqual([400, { error: "deck must be one of fib, modfib, pow2, tshirt, or a team deck's id" }]);
       expect(await call(MO, "POST", url("/options"), { size_points: "yes" })).toEqual([400, { error: "size_points must be true or false" }]);
@@ -133,7 +140,7 @@ describe("PokerTest", () => {
       await as(NIA, "POST", url("/join"));
       // Anyone in the session may change the options.
       s = await as(NIA, "POST", url("/options"), { auto_reveal: true, auto_point: "same" });
-      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same", size_points: true, reveal_at: null });
+      expect(s.options).toEqual({ timer: 0, auto_reveal: true, deck: "fib", auto_point: "same", size_points: true, reveal_at: null, clock: false });
       s = await as(MO, "POST", url("/stories"), { stories: [{ plan: p2, item: "t1", code: "1.1.1" }, { title: "Near" }] });
       await as(MO, "POST", url("/vote"), { card: "5", story: s.current });
       // Everyone present has voted: the cards turn over, and the unanimous 5 is saved to the task.

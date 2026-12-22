@@ -21,7 +21,7 @@ import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
 import { GONE, LINK_RE } from "../shared/links";
-import { FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
+import { COUNTDOWN_S, FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
 export const DECKS = {
@@ -64,8 +64,8 @@ interface Story { id: string; title: string; key: string; desc: string; sp: numb
 interface Seat { id: number; name: string; seen: number; watching: boolean }
 /** size_points (#402): T-shirt sizes count as story points (SIZE_SP). reveal_at (#404): the round stays open for votes
  * until then (Unix seconds), whoever is here, and reveals at that time unless someone reveals it first; null for a live
- * round. */
-interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint; size_points: boolean; reveal_at: number | null }
+ * round. clock (#819): the round's bar shows how long the round has run; off until someone turns it on. */
+interface Options { timer: number; auto_reveal: boolean; deck: DeckId; auto_point: AutoPoint; size_points: boolean; reveal_at: number | null; clock: boolean }
 /** The estimate auto-point saved this round, and what the story (and its plan task) had before, for Undo. */
 interface Auto { story: string; sp: number; prev: number | null; taskPrev: number | null | undefined }
 interface Session {
@@ -108,7 +108,8 @@ export function loadPokerArchive(con: Database) {
     // A row that isn't a session as keep() writes it is skipped, not fatal at start.
     const s = loads(r.data) as (Omit<Session, "votes" | "people"> & { votes: [number, string][]; people: Seat[] }) | null;
     if (!isDict(s) || typeof s.id !== "string" || !isDict(s.opts) || !Array.isArray(s.votes) || !Array.isArray(s.people) || !Array.isArray(s.stories)) continue;
-    sessions.set(s.id, { ...s, votes: new Map(s.votes), people: new Map(s.people.map(p => [p.id, p])) });
+    // A session kept before the clock option (#819) has none: off.
+    sessions.set(s.id, { ...s, opts: { ...s.opts, clock: s.opts.clock === true }, votes: new Map(s.votes), people: new Map(s.people.map(p => [p.id, p])) });
   }
   const rows = con.query("SELECT id, name, created, ended, stories FROM poker_archive ORDER BY ended DESC LIMIT ?").all(ARCHIVE_MAX) as
     { id: string; name: string; created: number; ended: number; stories: string }[];
@@ -445,6 +446,10 @@ function optionsArg(con: Database, me: Person, b: Dict, o: Options, custom: Cust
     if (typeof b.size_points !== "boolean") return err(400, "size_points must be true or false");
     n.size_points = b.size_points;
   }
+  if (b.clock !== undefined) {
+    if (typeof b.clock !== "boolean") return err(400, "clock must be true or false");
+    n.clock = b.clock;
+  }
   if (b.reveal_at !== undefined) {
     const v = b.reveal_at;
     if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v <= t || v > t + OPEN_MAX_S)) return err(400, "reveal_at must be null or a time within the next 14 days");
@@ -466,7 +471,7 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     if (!name) return err(400, "Name the session");
     if (sessions.size >= MAX_SESSIONS) return err(409, "Too many sessions are running; end one first");
     const s: Session = { id: newId(), name, rev: 1, created: t, seen: t, stories: [], current: null, started: t, revealed: false, votes: new Map(), people: new Map(), hereKey: "",
-      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null }, ends: null, auto: null, custom: null, by: me.id };
+      opts: { timer: 0, auto_reveal: false, deck: "fib", auto_point: "off", size_points: true, reveal_at: null, clock: false }, ends: null, auto: null, custom: null, by: me.id };
     sessions.set(s.id, s);
     touch(s, me, t);
     return [view(con, s, me, t), 201];
@@ -582,7 +587,7 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   const cur = story(s.current)!;
   // Votes and moves name the story they're for, so two Skips at once skip one story, and a vote never lands on a story
   // its voter didn't see.
-  if (["vote", "reveal", "revote", "skip", "save", "next", "undo"].includes(act) && b.story !== s.current) {
+  if (["vote", "reveal", "countdown", "revote", "skip", "save", "next", "undo"].includes(act) && b.story !== s.current) {
     return err(409, "Someone moved on; here's the current story", { session: view(con, s, me, t) });
   }
   if (act === "vote") {
@@ -599,6 +604,13 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
     if (s.revealed) return changed();
     if (!canReveal(s, me, t)) return err(403, `Only ${lead(s, t)!.name} or an admin can reveal the cards`, { session: view(con, s, me, t) });
     doReveal(con, user, s);
+    return changed();
+  }
+  if (act === "countdown") {
+    // 3, 2, 1 on every page, then the cards turn over as at a vote timer's end (#819). Anyone starts it: the owner's
+    // call, knowing it lets anyone reveal three seconds on. Started again, or with a timer nearly out, the end never
+    // moves back.
+    if (!s.revealed) s.ends = Math.min(s.ends ?? Infinity, t + COUNTDOWN_S);
     return changed();
   }
   if (act === "revote") {

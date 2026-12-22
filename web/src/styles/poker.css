@@ -143,6 +143,11 @@
 .pk-timer{display:inline-flex;align-items:center;gap:var(--s2);color:var(--ink);font-weight:var(--w-medium)}
 .pk-timer.low{color:var(--late)}
 .pk-timer .ico{font-size:var(--ico-sm)}
+/* 3, 2, 1 before the cards turn over (#819): large, over the middle of the page, and clicked through. */
+.pk-count{position:fixed;inset:0;z-index:var(--z-toast);display:grid;place-items:center;pointer-events:none}
+.pk-count-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);width:var(--pk-count);height:var(--pk-count);border-radius:var(--r-full);background:var(--solid);color:var(--on-solid);box-shadow:var(--e3)}
+.pk-count-in b{font-size:var(--pk-count-t);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums}
+.pk-count-in span{font-size:var(--t-md);font-weight:var(--w-medium)}
 .pk-elapsed,.pk-who{display:inline-flex;align-items:center;gap:var(--s2)}
 .pk-elapsed .ico,.pk-who .ico{font-size:var(--ico-sm)}
 .pk-deckw{display:flex;flex-direction:column;gap:var(--s4)}

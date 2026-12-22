@@ -14,7 +14,7 @@ export interface Seat { id: number; name: string; watching: boolean; voted: bool
 /** Session options (decision 96): timer in seconds (0 off), auto_point off, same (unanimous) or near (one card apart). */
 /** size_points (#402): T-shirt sizes count as story points. reveal_at (#404): Unix seconds the open round reveals at,
  * null for a live round. */
-export interface Options { timer: number; auto_reveal: boolean; deck: string; auto_point: 'off' | 'same' | 'near'; size_points: boolean; reveal_at: number | null }
+export interface Options { timer: number; auto_reveal: boolean; deck: string; auto_point: 'off' | 'same' | 'near'; size_points: boolean; reveal_at: number | null; clock: boolean }
 /** ends_in: seconds left on the vote timer by the server's clock, null with no timer running. auto: the estimate
  * auto-point saved this round (decision 97). deck: the cards of the session's deck, as votes are stored; deck_sp: each
  * card's story points, null for one that carries none. lead: who started the session while they're in it (#781), the
@@ -130,6 +130,8 @@ export const pickStory = (story: string) => act('/current', { story });
 export const vote = (card: string | null) => act('/vote', { card, story: current() });
 export const setWatching = (onOff: boolean) => act('/watch', { on: onOff });
 export const reveal = () => act('/reveal', { story: current() });
+/** 3, 2, 1 on everyone's page, then the cards turn over (#819). */
+export const countdown = () => act('/countdown', { story: current() });
 export const revote = () => act('/revote', { story: current() });
 export const skip = () => act('/skip', { story: current() });
 export const saveEstimate = (sp: number) => act('/save', { sp, story: current() });
