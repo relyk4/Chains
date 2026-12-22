@@ -1037,9 +1037,11 @@ try {
   const samSaved = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp;
   ok(samSaved === sam0 + 1.5 && !/wasn't saved/.test(D.$('#toast')?.textContent ?? ''), `three ArrowUps in a row all save: ${sam0} → ${samSaved}`);
   // #582: Delete asks first, naming the planned SP someone typed (copied or typed; not Mo's, which follows the days); Cancel keeps it all.
-  const typedSp = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.reduce((a, r) => a + (r.planned_auto ? 0 : r.planned_sp ?? 0), 0);
+  const lastRows = (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows, typedSp = lastRows.reduce((a, r) => a + (r.planned_auto ? 0 : r.planned_sp ?? 0), 0);
+  // #814: the suggested SP beside them (Mo's) are named too, so the two add up to the Planned SP the page shows.
+  const autoSp = lastRows.reduce((a, r) => a + (r.planned_auto ? r.planned_sp ?? 0 : 0), 0);
   await D.more('cap-edit'); D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the Delete sprint question');
-  ok(typedSp >= samSaved && D.$('#sp-del-dlg p').textContent === `Its ${typedSp} planned SP are deleted with it. This can't be undone.` && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints + 1,
+  ok(typedSp >= samSaved && autoSp > 0 && D.$('#sp-del-dlg p').textContent === `Its ${typedSp} planned SP are deleted with it. The other ${autoSp} planned SP, suggested from its working days, go with it. This can't be undone.` && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints + 1,
     'Delete sprint asks first, naming the planned SP typed for it: ' + D.$('#sp-del-dlg p').textContent);
   [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
   ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === samSaved,
@@ -1088,6 +1090,37 @@ try {
     'switching Mo off drops the team total while his row stays, marked Not counted: ' + D.$('#cap-total').textContent + ' | ' + D.$('#cap-sum').textContent);
     await toggle(); await until(() => !capRow(D, ids[MO])?.dataset.counted, 'Mo counted again');
     ok(D.$('#cap-total').textContent === String(t0.totals.planned_sp), 'switching him back on restores the total')}
+  // #814: Delete also asks for the sample's Sprint 10: nobody typed its SP, but it is the last sprint of a PI and tasks of
+  // the open plan are planned into it. The two sprints after it have fixed dates, so the calendar never decides whether
+  // one has started: 2031's, in no PI with nothing in it, goes on one click; 2020's asks.
+  {const day = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+    const l0 = await api(PAT, 'GET', 'sprints'), s10 = l0.sprints.find(s => s.name === 'Sprint 10'), pi0 = l0.pis.find(p => p.id === s10.pi_id), prev = l0.sprints.find(s => s.id === pi0.sprint_ids.at(-2));
+    const planId = D.w.localStorage.getItem('planner.last'), plan = async () => { const p = await api(PAT, 'GET', 'plans/' + planId); return {title: p.data.title, rev: p.rev, in10: p.data.items.filter(i => i.type === 'task' && i.sprint === 'Sprint 10').length} };
+    const p0 = await plan(), t10 = await api(PAT, 'GET', 'capacity?sprint=' + s10.id), has = async id => (await api(PAT, 'GET', 'sprints')).sprints.some(s => s.id === id);
+    const open = async s => { await D.refresh(); await D.pick(D.$('#cap-sprint'), String(s.id)); await until(() => D.$('#cap-ttl')?.textContent.startsWith(s.name + ' · '), s.name + ' picked'); await D.more('cap-edit'); D.$('#sp-del').click() };
+    await open(s10); await until(() => D.$('#sp-del-dlg'), 'the question for Sprint 10');
+    const say = `Its ${t10.totals.planned_sp} planned SP, suggested from its working days, go with it. It leaves ${pi0.name}, which then ends ${day(prev.end)} instead of ${day(s10.end)}. `
+      + `${p0.in10} tasks in ${p0.title} are planned into it; they keep the sprint's name. This can't be undone.`;
+    ok(t10.rows.every(r => r.planned_auto) && t10.totals.planned_sp > 0 && pi0.sprint_ids.at(-1) === s10.id && p0.in10 > 1 && D.$('#sp-del-dlg p').textContent === say && await has(s10.id),
+      'Delete asks for a sprint with only suggested SP that is in a PI with plan tasks in it, and deletes nothing yet: ' + D.$('#sp-del-dlg p').textContent);
+    [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
+    {const l = await api(PAT, 'GET', 'sprints'), pi = l.pis.find(p => p.id === pi0.id), p = await plan();
+      ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && l.sprints.find(s => s.id === s10.id)?.pi_id === pi0.id && pi.start === pi0.start && pi.end === pi0.end && p.rev === p0.rev && p.in10 === p0.in10,
+        'Cancel keeps the sprint, its PI\'s dates and the plan as they were')}
+    D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'Sprint 10 deleted');
+    {const pi = (await api(PAT, 'GET', 'pis')).pis.find(p => p.id === pi0.id), p = await plan();
+      ok(!D.$('#sp-del-dlg') && !(await has(s10.id)) && pi.end === prev.end && p.rev === p0.rev && p.in10 === p0.in10, 'Delete sprint in the question removes it; its PI now ends with the sprint before, and the plan\'s tasks keep its name');
+      // Sprint 10 back in its PI, for the steps after this one.
+      const back = await api(PAT, 'POST', 'sprints', {team_id: s10.team_id, name: s10.name, start: s10.start, end: s10.end});
+      await api(PAT, 'PATCH', 'pis/' + pi.id, {sprint_ids: [...pi.sprint_ids, back.id], rev: pi.rev})}
+    const far = await api(PAT, 'POST', 'sprints', {team_id: s10.team_id, name: 'Added by mistake', start: '2031-06-02', end: '2031-06-13'});
+    await open(far); await until(() => !D.$('#sp-dlg'), 'the 2031 sprint deleted');
+    ok(!D.$('#sp-del-dlg') && !(await has(far.id)), 'a sprint just added, in no PI, not started and with nothing in it, is still deleted on one click');
+    const old = await api(PAT, 'POST', 'sprints', {team_id: s10.team_id, name: 'Long over', start: '2020-03-02', end: '2020-03-13'});
+    await open(old); await until(() => D.$('#sp-del-dlg'), 'the question for the 2020 sprint');
+    ok(/This can't be undone\.$/.test(D.$('#sp-del-dlg p').textContent) && await has(old.id), 'a sprint that has started asks, even in no PI and with nothing typed: ' + D.$('#sp-del-dlg p').textContent);
+    [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle(); D.$('#sp-cancel').click(); await settle();
+    await api(PAT, 'DELETE', 'sprints/' + old.id, {})}
   D.close();
   $('#cal-tab-team').click(); await settle();
 
