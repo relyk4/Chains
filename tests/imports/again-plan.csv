@@ -1,0 +1,8 @@
+Summary,Issue key,Issue id,Issue Type,Parent,Status,Assignee,Due date,Resolved,Inward issue link (Blocks)
+Platform modernisation,UDM-1,1001,Initiative,,In Progress,Pat Lead,2027-06-30,,
+Ingest pipeline,UDM-10,1010,Epic,UDM-1,In Progress,Ana Ruiz,2027-02-26,,
+Kafka connector,UDM-11,1011,Story,UDM-10,Done,Zed New,2027-01-15,2027-01-14,
+Schema registry,UDM-12,1012,Story,UDM-10,Done,Cy Tan,2027-01-29,2027-01-28,
+Query API,UDM-20,1020,Epic,UDM-1,To Do,Ben Okafor,2027-04-30,,
+REST gateway,UDM-21,1021,Story,UDM-20,To Do,Ben Okafor,2027-03-19,,UDM-11
+GraphQL layer,UDM-22,1022,Task,UDM-20,To Do,Dee Park,2027-03-26,,UDM-21

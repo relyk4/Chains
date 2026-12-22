@@ -37,7 +37,7 @@ const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: row
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
 // import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
-const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, at: undefined, dup: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -98,8 +98,8 @@ describe('a link that would make a loop with the plan\'s own links (#659)', () =
   const looped = (P: Plan) => { const C = cm.compute(P); return P.items.some(i => cm.downOf(C, [i.id]).has(i.id)) };
   test('A waits on C from the file is left out and counted; the summary\'s links are the links the plan gains', () => {
     const P = plan(), n0 = nLinks(P), b = im.buildImport(csv('Summary,Issue key,Depends on\nA v2,UDM-11,UDM-22\nC,UDM-22,\nD,UDM-30,UDM-11\n', by(P, 'UDM-1').id));
-    expect(im.impSummary(b, P)).toBe('Will add 1 task to Epic and 1 link. No objectives or features created. 2 already in this plan will be updated.');
-    expect(im.impNotes(b, im.impPlanned(P, b).loop)).toContain('1 link would make a loop and will be skipped.');
+    expect(im.impSummary(b, P)).toBe('Will add 1 task to Epic and 1 link. No objectives or features created. 1 already in this plan will be updated.');
+    expect(im.impNotes(b, im.impDry(P, b))).toContain('1 link would make a loop and will be skipped.');
     const x = im.impApply(P, b);
     expect([x.loop, nLinks(P) - n0, waits(P, 'UDM-11'), waits(P, 'UDM-30'), by(P, 'UDM-11').name, looped(P)]).toEqual([1, 1, [], ['UDM-11'], 'A v2', false]);
     // The preview's Result column: C is unchanged, as the link to it wasn't made.
@@ -123,6 +123,76 @@ describe('a link that would make a loop with the plan\'s own links (#659)', () =
     expect([x.loop, waits(P, 'UDM-22')]).toEqual([0, ['UDM-21', 'UDM-11']]);
     const b = im.buildImport(csv('Summary,Issue key,Depends on\nA,K-1,K-2\nB,K-2,K-1\n'));
     expect([b.nl, b.loop, b.miss, im.impNotes(b).filter(n => /link|dependency/.test(n))]).toEqual([1, 1, 0, ['1 link would make a loop and will be skipped.']]);
+  });
+});
+
+// The weekly refresh: the same tracker export imported again into the plan made from it. Fixtures in tests/imports.
+describe('importing again into this plan (#663)', () => {
+  const made = { feat: { name: 'Ungrouped' }, obj: { name: 'Imported work' } };
+  const file = (f: string, o: Partial<im.ImportSrc> = {}): im.ImportSrc => { const r = im.parseCSV(readFileSync(join(ROOT, 'tests', 'imports', f), 'utf8')); return { head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!), place: made, ...o } };
+  const plan = () => { const P: Plan = { ...core.blank(), items: [] }; im.impApply(P, im.buildImport(file('again-plan.csv'))); return P };
+  const by = (P: Plan, k: string) => P.items.find(i => i.key === k)!, row = (s: im.ImportSrc, k: string) => s.rows.findIndex(r => r[s.m.key!] === k);
+  /** How many of P's items differ from their copy in `was`. */
+  const changed = (P: Plan, was: Plan) => was.items.filter(i => JSON.stringify(i) !== JSON.stringify(P.items.find(x => x.id === i.id))).length;
+  test('the summary and the result count the items that change, not the ones that match', () => {
+    const P = plan(), same = im.buildImport(file('again-plan.csv'));
+    expect(im.impSummary(same, P)).toBe('Nothing to add, nothing to update.');
+    expect([...im.impResults(P, same).values()].every(r => r.same)).toBe(true);
+    const was = clone(P), b = im.buildImport(file('again-v2.csv'));
+    expect(im.impSummary(b, P)).toBe('Will add 1 task to Query API and 1 link. No objectives or features created. 3 already in this plan will be updated.');
+    const x = im.impApply(P, b);
+    expect([x.add.length, x.ch.size, changed(P, was), P.items.length - was.items.length]).toEqual([1, 3, 3, 1]);
+  });
+  test('a group the import makes up but never creates is not listed, and nothing asks where it should go', () => {
+    // Poller and Retry name no feature; Dead letter queue names one the sample plan has.
+    const S = smp(), f = S.items.find(i => i.name === 'Source connectors')!.id, s = file('again-tasks.csv', { place: { feat: { id: f }, obj: { name: 'again-tasks' } } });
+    const b = im.buildImport(s), r = im.impResults(S, b), gone = new Set(b.items.filter(i => !r.get(i.id)!.e && !r.get(i.id)!.add).map(i => i.id));
+    expect(b.items.filter(i => gone.has(i.id)).map(i => [i.type, i.name])).toEqual([['obj', 'again-tasks']]);
+    expect(ip.impTree(b, s, gone).map(n => n.name)).toEqual(['Poller', 'Retry', 'Source connectors', 'Dead letter queue']);
+    expect(im.impLoose(b, r)).toEqual({ feat: true, obj: false });
+    // Once the three tasks are in the plan, the same file adds nothing. Poller and Retry matched by name in the feature
+    // chosen, so that choice stays; with ticket keys they match wherever they are and nothing is asked.
+    im.impApply(S, b);
+    const b2 = im.buildImport(s), r2 = im.impResults(S, b2);
+    expect([im.impLoose(b2, r2), b2.items.filter(i => r2.get(i.id)!.add).length, im.impSummary(b2, S)]).toEqual([{ feat: true, obj: false }, 0, 'Nothing to add, nothing to update.']);
+    S.items.find(i => i.name === 'Poller')!.key = 'T-1'; S.items.find(i => i.name === 'Retry')!.key = 'T-2';
+    const t = im.parseCSV('Summary,Issue key\nPoller,T-1\nRetry,T-2\n'), b3 = im.buildImport({ head: t[0]!, rows: t.slice(1), m: im.guessMap(t[0]!), place: made });
+    expect(im.impLoose(b3, im.impResults(S, b3))).toEqual({ feat: false, obj: false });
+  });
+  test('a feature the file only names never renames the plan\'s feature', () => {
+    const S = smp(), s = file('again-tasks.csv'); s.rows[2]![2] = 'SOURCE CONNECTORS';
+    const x = im.impApply(S, im.buildImport(s));
+    expect([S.items.some(i => i.name === 'Source connectors'), S.items.some(i => i.name === 'SOURCE CONNECTORS'), x.ch.size]).toEqual([true, false, 0]);
+  });
+  test('Only new: a new task keeps its link to a task already in the plan, which is not touched', () => {
+    const P = plan(), was = clone(P), s = file('again-v2.csv'), full = im.buildImport(s), r = im.impResults(P, full);
+    // Only new unticks every row whose item the plan has; `has` says which plan item each of those rows is.
+    const pick = new Set([row(s, 'UDM-23')]), has = new Map(s.rows.flatMap((_, ri) => { const e = r.get(full.rowItem[ri]!)?.e; return e && !pick.has(ri) ? [[ri, e] as const] : [] }));
+    const b = im.buildImport({ ...s, pick, has });
+    expect([b.nl, b.cut]).toEqual([1, 0]);
+    expect(im.impSummary(b, P, 7)).toBe('Will add 1 task to Query API and 1 link. No objectives or features created. 7 rows not selected.');
+    im.impApply(P, b);
+    expect([by(P, 'UDM-23').deps.map(l => l.id), changed(P, was)]).toEqual([[by(P, 'UDM-22').id], 0]);
+    // The other way round (a task of the plan would wait on the new one) would change the plan's task: still cut.
+    const t = 'Summary,Issue key,Inward issue link (Blocks)\nGraphQL layer,UDM-22,UDM-30\nNew,UDM-30,\n', rows = im.parseCSV(t), s2 = { head: rows[0]!, rows: rows.slice(1), m: im.guessMap(rows[0]!), place: { ...made, feat: { id: by(P, 'UDM-20').id } } };
+    const b2 = im.buildImport({ ...s2, pick: new Set([1]), has: new Map([[0, by(P, 'UDM-22').id]]) });
+    expect([b2.nl, b2.cut]).toEqual([0, 1]);
+  });
+  test('a key twice in the file is one item: the second row is skipped and named', () => {
+    const P = plan(), s = file('again-edge.csv'), b = im.buildImport(s);
+    expect([b.dup, b.items.filter(i => i.key === 'UDM-22').length]).toEqual([[[4, 'UDM-22']], 1]);
+    expect(im.impNotes(b)).toContain('1 row repeats a ticket key from a row above it (UDM-22) and will be skipped: a ticket key is one item. If that column is not a ticket key, set Ticket key to "Not in file".');
+    expect(ip.impTree(b, s).filter(n => n.why).map(n => [n.key, n.why])).toEqual([['UDM-22', 'dup']]);
+    im.impApply(P, b);
+    expect(P.items.filter(i => i.key === 'UDM-22').map(i => i.owner)).toEqual(['First Owner']);
+  });
+  test('a key the plan uses on another kind of item is flagged; a match ignoring case keeps the plan\'s key; a reopened task loses its actual end', () => {
+    const P = plan(), b = im.buildImport(file('again-edge.csv')), d = im.impDry(P, b), epic = b.items.find(i => i.key === 'UDM-21')!;
+    expect([epic.type, [...d.clash].map(([id, e]) => [id, e.type]), im.impResults(P, b).get(epic.id)!.clash]).toEqual(['feat', [[epic.id, 'task']], 'task']);
+    expect(im.impNotes(b, d)).toContain('1 row has a ticket key that another kind of item in this plan already uses (UDM-21); it will be added as a new item. Untick it to leave it out.');
+    expect([by(P, 'UDM-12').status, by(P, 'UDM-12').doneOn]).toEqual(['done', '2027-01-28']);
+    im.impApply(P, b);
+    expect([P.items.some(i => i.key === 'udm-11'), by(P, 'UDM-11').doneOn, by(P, 'UDM-12').status, by(P, 'UDM-12').doneOn]).toEqual([false, '2027-01-14', 'todo', '']);
   });
 });
 
@@ -166,7 +236,7 @@ describe('import matches import.js', () => {
     expect([x.upd.length, x.add.length]).toEqual([y.upd.length, y.add.length]);
     expect(x.add.length).toBe(0);
     expect(canon(P, P.items, P.releases)).toEqual(canon(clone(Q), Q.items, Q.releases));
-    expect(im.impSummary(im.buildImport(src(rows, 'X')), S)).toBe(`Nothing new to add. ${S.items.length} already in this plan will be updated.`);
+    expect(im.impSummary(im.buildImport(src(rows, 'X')), S)).toBe('Nothing to add, nothing to update.');
   });
 });
 

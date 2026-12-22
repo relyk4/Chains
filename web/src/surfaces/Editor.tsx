@@ -39,13 +39,14 @@ export function edBack(v: ViewState, id: string | null, rid: string | null, cal:
 }
 
 /** A click outside the panels closes the editor and History (wiring.js outPress): a primary press and release that
- * didn't move, on the page, not in a panel or dialog. Keyboard clicks have no press and leave them open. */
+ * didn't move, on the page, not in a panel or dialog. Keyboard clicks have no press and leave them open, and so does a
+ * click that opens Import (#663), which offers the feature selected for the tasks a file brings. */
 function useOutsideClose() {
   useEffect(() => {
     let press: { x: number; y: number } | null = null;
     // #poker: a task's panel stays open beside a poker round while cards are picked (#809).
     const inPanel = (t: Element) => !t.isConnected || !!t.closest('#dr,#hp,.drh,.gnw,.ov,.lnh,.hsb,[role=dialog],#poker');
-    const sig = () => { const v = store.get().v; return [v.sel, v.qe, v.selRel, v.calOpen, v.histOpen].join() };
+    const sig = () => { const v = store.get().v; return [v.sel, v.qe, v.selRel, v.calOpen, v.histOpen, v.importOpen].join() };
     const down = (e: PointerEvent) => { press = e.button === 0 && e.isPrimary !== false && !inPanel(e.target as Element) ? { x: e.clientX, y: e.clientY } : null };
     let tUp: number | undefined, tClose: number | undefined;
     const up = () => { clearTimeout(tUp); tUp = window.setTimeout(() => { press = null }, 0) }, cancel = () => { press = null };

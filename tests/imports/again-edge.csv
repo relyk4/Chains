@@ -1,0 +1,6 @@
+Summary,Issue key,Issue Type,Parent,Status,Assignee,Resolved,Inward issue link (Blocks)
+Kafka connector,udm-11,Story,UDM-10,Done,Zed New,2027-01-14,
+Schema registry,UDM-12,Story,UDM-10,To Do,Cy Tan,,
+REST gateway,UDM-21,Epic,,To Do,Ben Okafor,,
+GraphQL layer,UDM-22,Task,UDM-20,To Do,First Owner,,
+GraphQL layer,UDM-22,Task,UDM-20,To Do,Second Owner,,

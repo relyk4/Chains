@@ -7,7 +7,7 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import type { CField, Computed } from '../model/types';
 import { blank, norm } from '../model/core';
 import { fromFile } from '../model/importTools';
-import { buildImport, IFIELDS, impApply, impNotes, impPlanned, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -124,12 +124,17 @@ function Loaded({ f }: { f: File_ }) {
   const [dest, setDest] = useState('new'), [T, setT] = useState<Ticks>(() => ({ on: new Set(f.rows.map((_, i) => i)), own: new Set() })), cur = dest === 'cur';
   const src = useSrc(f, m, sp, under, cur, C, S.fields);
   const full = useMemo(() => buildImport(src), [src]);
-  const nodes = useMemo(() => impTree(full, src), [full, src]);
-  const res = useMemo<Res[] | null>(() => {
-    if (!cur) return null;
-    const r = impResults(S, full);
-    return nodes.map(n => { const x = n.type ? r.get(n.id) : undefined; return !x ? { k: '', code: '', e: '', amb: false } : { k: !x.e ? 'new' : x.same ? 'same' : 'upd', code: C.lbl[x.e] || '', e: x.e, amb: x.amb } });
-  }, [cur, S, C, full, nodes]);
+  // Into this plan: what the import does with each item of the file. A group it made up and then has no use for (what
+  // goes in it is in the plan already) is not listed, and when no row needs a "go in" choice it isn't offered (#663).
+  const done = useMemo(() => cur ? impResults(S, full) : null, [cur, S, full]);
+  const nodes = useMemo(() => impTree(full, src, done ? new Set(full.items.filter(i => { const x = done.get(i.id); return !!x && !x.e && !x.add }).map(i => i.id)) : undefined), [full, src, done]);
+  const res = useMemo<Res[] | null>(() => done && nodes.map(n => {
+    const x = n.type ? done.get(n.id) : undefined;
+    return !x ? { k: '', code: '', e: '', amb: false, clash: '' } : { k: !x.e ? 'new' : x.same ? 'same' : 'upd', code: C.lbl[x.e] || '', e: x.e, amb: x.amb, clash: x.clash };
+  }), [done, C, nodes]);
+  const loose = useMemo(() => done ? impLoose(full, done) : full.loose, [done, full]);
+  // The rows whose item the plan has, with that item: a ticked row's link to one that isn't ticked is still made.
+  const has = useMemo(() => done && new Map(full.rowItem.flatMap((id, ri) => { const e = done.get(id)?.e; return e ? [[ri, e] as const] : [] })), [done, full]);
   const { goes, blocked } = useGoes(nodes, res, C, under);
   // A row that can't be placed stays unticked until a parent is picked for it; then it's ticked as before.
   const TT = useMemo<Ticks>(() => blocked.size ? { on: new Set([...T.on].filter(r => !blocked.has(r))), own: T.own } : T, [T, blocked]);
@@ -145,23 +150,23 @@ function Loaded({ f }: { f: File_ }) {
   // The summary follows the ticks a moment behind, so a box answers at once on a long file.
   const dT = useDeferredValue(TT);
   const prev = useMemo(() => {
-    const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = buildImport(left ? { ...src, pick: dT.on } : src);
-    const x = cur ? impPlanned(S, b) : null;
-    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: impNotes(b, x?.loop), none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
-  }, [src, nodes, dT, cur, S, C]);
+    const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = buildImport(left ? { ...src, pick: dT.on, ...(has ? { has } : {}) } : src);
+    const x = cur ? impDry(S, b) : null;
+    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: impNotes(b, x), none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+  }, [src, nodes, dT, cur, S, C, has]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
-    const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on } : src);
-    if (cur) { const x = mutate(S => impApply(S, b)); if (!x) return; close(); toast(`Imported into this plan: ${x.add.length} added, ${x.upd.length} updated.`) }
+    const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on, ...(has ? { has } : {}) } : src);
+    if (cur) { const x = mutate(S => impApply(S, b)); if (!x) return; close(); toast(`Imported into this plan: ${x.add.length} added, ${x.ch.size} updated.`) }
     else { const d = blank(); d.items = []; impApply(d, b); d.title = base || 'Imported plan'; if (await newPlan(d, d.title)) { close(); toast(`Imported ${b.counts.task} tasks into a new plan.`) } }
   };
   const c = prev.b.counts, set = (p: Partial<Spots>) => setSp(s => ({ ...s, ...p }));
   return <>
     <div id="impmap">
       <Mapping f={f} m={m} setM={setM} dest={dest} setDest={pickDest} />
-      {full.loose.feat ? <GoIn id="im-feat" label="Tasks with no feature go in" kind="feature" opts={opts.plan?.feat ?? null} v={'id' in src.place.feat ? sp.fid : ''} setV={v => set({ fid: v })} name={sp.fname} setName={v => set({ fname: v })} /> : null}
-      {full.loose.obj ? <GoIn id="im-obj" label="Features with no objective go in" kind="objective" opts={opts.plan?.obj ?? null} v={'id' in src.place.obj ? sp.oid : ''} setV={v => set({ oid: v })} name={sp.oname} setName={v => set({ oname: v })} /> : null}
-      <ImportPick nodes={nodes} T={TT} setT={setT} res={res} rowDeps={full.rowDeps} need={need} goes={goes} opts={opts.pick} under={under} pickUnder={pickUnder} />
+      {loose.feat ? <GoIn id="im-feat" label="Tasks with no feature go in" kind="feature" opts={opts.plan?.feat ?? null} v={'id' in src.place.feat ? sp.fid : ''} setV={v => set({ fid: v })} name={sp.fname} setName={v => set({ fname: v })} /> : null}
+      {loose.obj ? <GoIn id="im-obj" label="Features with no objective go in" kind="objective" opts={opts.plan?.obj ?? null} v={'id' in src.place.obj ? sp.oid : ''} setV={v => set({ oid: v })} name={sp.oname} setName={v => set({ oname: v })} /> : null}
+      <ImportPick nodes={nodes} T={TT} setT={setT} res={res} rowDeps={full.rowDeps} has={has} need={need} goes={goes} opts={opts.pick} under={under} pickUnder={pickUnder} />
       <p id="impsum" className="dsay">{prev.sum}</p><ul id="impnote" className="hint">{prev.notes.map(t => <li key={t}>{t}</li>)}</ul>
     </div>
     <Foot off={prev.none || !(c.task || c.feat)} go={go} />

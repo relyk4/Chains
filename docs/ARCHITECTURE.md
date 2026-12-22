@@ -1221,12 +1221,18 @@ shape the golden tests pin against the classic model, which has no such dates.
   row's item is still made so a picked row lands where it would, then only
   picked items and the items above them are kept; the ones kept only to place
   others are `ctx` and never updated, and links with one end unpicked are cut
-  (`cut`). With every row ticked the dialog passes no `pick`, so the import is
-  the same as before.
+  (`cut`), except a picked row's link to a row whose item the plan already has
+  (`ImportSrc.has`, #663): that one is made to the plan's item. With every row
+  ticked the dialog passes no `pick`, so the import is the same as before.
+- Importing again (#663): `impApply()` returns `ch`, the plan's items it
+  changed, and `impDry()` runs it on copies; the summary, the Result column
+  (`impResults()`) and the toast all count from that, so they agree with what
+  Import does. A row that repeats a ticket key makes nothing (`Built.dup`).
 - Placing imported rows (#239): `ImportSrc.place` says where a task with no
   feature and a feature with no objective go: an item already in the plan
   (`{id}`) or a group made up by name (`{name}`, `auto`); `Built.loose` says
-  whether any row needed it, so the dialog shows those choices only then.
+  whether any row needed it, so the dialog shows those choices only then (into
+  this plan, `impLoose()`: only while a row the plan doesn't have needs it).
   `ImportSrc.under` holds the parents picked per row in the preview (a plan
   item `{id, type}` or another row's item `{row}`), applied only when the type
   fits. An imported item's parent may therefore be a plan id; `impTree()` puts
