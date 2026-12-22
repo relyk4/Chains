@@ -1,7 +1,16 @@
 // Item structure edits from actions.js (placeItem, del, move, prioMove's target), pure: they edit S in place and are
 // called inside mutate(). Golden-tested against the classic actions.js.
+import { isoDay } from '../../../shared/dates';
 import { groupOf, groupRows, inTop, prioPut, ROOT, rowOrder, rowsVisible } from './compute';
+import { dn } from './core';
 import type { Computed, Item, Plan } from './types';
+
+/** Moves an item's target start and end (startBy, due) by n days, as the bulk bar's Shift does; an external that
+ * follows another plan (xref) keeps its dates. */
+export function shiftItem(it: Item, n: number) {
+  if (it.xref) return;
+  for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) }
+}
 
 /** Puts item id under parent p (null: top level), just before or after sibling ref, or last when ref is null. Only
  * S.items order and the item's parent change, and what was placed right after it (#175) moves up a row. */

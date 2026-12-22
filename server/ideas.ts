@@ -6,7 +6,7 @@
 import type { Database } from "bun:sqlite";
 import { can, canSee, type Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
-import { display } from "./people";
+import { display, signed } from "./people";
 import { needFields, needPlan } from "./planaccess";
 import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
@@ -122,7 +122,7 @@ function create(con: Database, me: Person, b: Dict, t: number): Reply {
     team = b.team_id;
   }
   if (!sees(me, team)) return err(403, "You can only add an idea for a team you can see");
-  const id = newId(), data: Data = { description: txt(b.description, DESC_LEN), asked_by: txt(b.asked_by, 200) || display(me), by_name: display(me), votes: [], promoted: null };
+  const id = newId(), data: Data = { description: txt(b.description, DESC_LEN), asked_by: txt(b.asked_by, 200) || display(me), by_name: signed(me), votes: [], promoted: null };
   con.query("INSERT INTO ideas(id, team_id, title, created, created_by, updated, status, data) VALUES (?, ?, ?, ?, ?, ?, 'new', ?)").run(id, team, title, t, me.id, t, JSON.stringify(data));
   bumps++;
   return [json(con, con.query("SELECT * FROM ideas WHERE id=?").get(id) as Row, me), 201];

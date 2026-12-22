@@ -22,10 +22,11 @@ const ACCESS_HINT: Record<string, string> = {
   objectives: 'Members always see their team\'s objectives and cast their confidence vote. Only PMs and admins change objectives.',
   decisions: PLAN_DATA, raid: PLAN_DATA, roadmap: PLAN_DATA,
   reports: 'With "Members view only", members can build and print a report; only PMs and admins save, archive or delete one.',
+  tokens: 'A token can do what the person who made it can. With "PMs and admins only", members can\'t make tokens and the ones they have stop working. A token never makes or revokes tokens, sets passwords or turns this module on or off.',
 };
 
 /** The sidebar's order: the team tools, then the plan's pages. A module not listed goes last, as the server lists it. */
-const ORDER = ['calendar', 'objectives', 'poker', 'retros', 'standup', 'ideas', 'health', 'decisions', 'raid', 'reports', 'roadmap'];
+const ORDER = ['calendar', 'objectives', 'poker', 'retros', 'standup', 'ideas', 'health', 'decisions', 'raid', 'reports', 'roadmap', 'tokens'];
 const rank = (m: Module) => { const i = ORDER.indexOf(m.id); return i < 0 ? ORDER.length : i };
 
 function Row({ m, admin, onSay, all }: { m: Module; admin: boolean; onSay: (s: string) => void; all: Module[] }) {

@@ -479,6 +479,15 @@
 .to-short{background:var(--late-soft);color:var(--late)}
 .to-custom{background:var(--accent-soft);color:var(--accent)}
 .to-t tfoot th,.to-t tfoot td{font-weight:var(--w-medium);border-bottom:0}
+/* Reconcile with Unanet (#758): the file and the day side by side, and a table that fits the dialog */
+.to-rec-pick{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:end}
+.to-rec-pick .field{flex:1 1 calc(var(--s6) * 8)}
+.to-t.to-rec-t{min-width:0}
+.to-rec-t .to-who{width:55%}
+.to-rec-t tbody tr:last-child>*{border-bottom:0}
+.to-rec-as{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.to-rec-skip{display:flex;flex-direction:column;gap:var(--s2);padding-left:var(--s4)}
+.to-rec-skip li>*{vertical-align:middle;margin-right:var(--s2)}
 .to-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--s6) * 16)),1fr));gap:var(--s4);margin-top:var(--s4);align-items:start}
 .to-panel{padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r-3)}
 .to-panel h4{margin:0 0 var(--s2);font-size:var(--t-sm)}

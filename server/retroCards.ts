@@ -3,7 +3,7 @@
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
-import { display } from "./people";
+import { signed } from "./people";
 import { planById, savePlan } from "./plans";
 import { needLevel, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
@@ -269,7 +269,7 @@ export function cardAct(con: Database, user: string, b: Board, me: Person, metho
     const text = txt(body.text, COMMENT_LEN);
     if (!text) return err(400, "A comment needs some words");
     if ((c.comments?.length ?? 0) >= MAX_COMMENTS) return err(409, `A card holds up to ${MAX_COMMENTS} comments`);
-    (c.comments ??= []).push({ id: newId(), by: me.id, by_name: display(me), text, at: now() });
+    (c.comments ??= []).push({ id: newId(), by: me.id, by_name: signed(me), text, at: now() });
     return null;
   }
   if (act === "group") return group(con, b, c, me, body.into, hiddenToMe);

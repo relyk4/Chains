@@ -6,7 +6,7 @@ import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
 import { loads, now, type Dict } from "./compat";
 import type { PlanRow } from "./plans";
-import { display } from "./people";
+import { signed } from "./people";
 import { notifyComment } from "./inbox";
 import { err, type Reply } from "./routes";
 
@@ -74,8 +74,8 @@ export function routeComments(method: string, rest: string[], plan: PlanRow, q: 
       const n = (con.query("SELECT COUNT(*) AS n FROM item_comments WHERE plan_id=? AND item_id=? AND deleted IS NULL").get(pid, item) as { n: number }).n;
       if (n >= COMMENTS_PER_ITEM) return err(409, `An item holds up to ${COMMENTS_PER_ITEM} comments`);
       const id = con.query("INSERT INTO item_comments(plan_id, item_id, by, by_name, body, created) VALUES (?,?,?,?,?,?)")
-        .run(pid, item, me.id, display(me), body, now()).lastInsertRowid;
-      notifyComment(con, plan, item, Number(id), body, me, display(me));
+        .run(pid, item, me.id, signed(me), body, now()).lastInsertRowid;
+      notifyComment(con, plan, item, Number(id), body, me, signed(me));
       return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(id) as Row, me, team), 201];
     }
     return err(404, "Unknown endpoint");
