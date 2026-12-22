@@ -51,6 +51,9 @@ export const unspace = (v: string) => v.trim() ? v : '';
 /** Whether two typed names are one name to a person (#588): trimmed, in any case. PIs and sprints must differ by it,
  * as plan items keep them by name. */
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** A new release's name (#615): R and the number after the highest R number in use, so a deleted release never
+ * brings back a name already taken ("R3" after R0, R1, R2; "R4" after R2, R3). */
+export const nextRelName = (rs: Pick<Release, 'name'>[]) => 'R' + (Math.max(0, ...rs.map(r => { const m = /^\s*R(\d+)\b/i.exec(r.name); return m ? +m[1]! + 1 : 0 })) || 1);
 const defCal = () => ({ asof: '' });
 interface Zoom { label: string; ppd: number; bot: string; top: string }
 export const ZO: Record<string, Zoom> = { days: { label: 'Days', ppd: 28, bot: 'day', top: 'month' }, weeks: { label: 'Weeks', ppd: 9, bot: 'week', top: 'month' }, months: { label: 'Months', ppd: 2.6, bot: 'month', top: 'year' }, quarters: { label: 'Quarters', ppd: 1, bot: 'quarter', top: 'year' } };

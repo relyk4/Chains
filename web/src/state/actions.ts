@@ -1,6 +1,6 @@
 // Plan actions shared by several surfaces (actions.js and handlers.js). Each goes through mutate() or editView().
 // Surfaces that are only one control's handler keep it in the component instead.
-import { nid } from '../model/core';
+import { nextRelName, nid } from '../model/core';
 import { compute, FST, featsOf } from '../model/compute';
 import { newItem, type AddPut } from '../model/addAt';
 import type { Computed, Item, ItemType, Release } from '../model/types';
@@ -42,10 +42,11 @@ function fltNote(it: Item) {
 /** A new item or release opens with its name selected, ready to type over. */
 // After the Add menu's own focus return (Radix restores its trigger in a timeout when the menu unmounts).
 export const nameFocus = () => setTimeout(() => { const n = document.getElementById('f-name') as HTMLInputElement | null; if (n) { n.focus(); n.select() } });
+/** On Releases it opens the new release's page; elsewhere (the map's Add menu) the view stays and its editor opens (#615). */
 export function addRel() {
-  const r: Release = { id: nid(), name: 'R' + (store.get().plan.S.releases.length + 1), target: '', status: 'planned', notes: '' };
+  const r: Release = { id: nid(), name: nextRelName(store.get().plan.S.releases), target: '', status: 'planned', notes: '' };
   mutate(S => { S.releases.push(r) });
-  setView({ view: 'rel', relPage: r.id, selRel: r.id, sel: null });
+  setView(store.get().v.view === 'rel' ? { relPage: r.id, selRel: r.id, sel: null } : { selRel: r.id, sel: null });
   requestAnimationFrame(nameFocus);
 }
 /** Full screen on or off: the browser's when it allows it, and the page's own either way (the sidebar and header

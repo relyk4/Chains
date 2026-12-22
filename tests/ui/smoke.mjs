@@ -664,7 +664,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#undo').click(); await saved();
   ok((await plan()).data.items.length === n0, 'Undo takes it out again and saves');
   $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
-  ok(!$('#relv').hidden && $('#relv .relp h2')?.textContent === 'R4' && $('#rail-rel-n').textContent === '4' && $('#rail-rel-l .rli.on .rln').textContent === 'R4', 'Add > Release opens the new release page, shown in the sidebar');
+  ok(!$('#board').hidden && $('#relv').hidden && isOpen() && $('#f-name').value === 'R3' && $('#rail-rel-n').textContent === '4', 'the map\'s Add > Release keeps the map in view and opens the new R3, the number after R2 (#615)');
+  $('#undo').click(); await settle();
+  $('[data-view=rel]').click(); await settle();
+  $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
+  ok(!$('#relv').hidden && $('#relv .relp h2')?.textContent === 'R3' && $('#rail-rel-n').textContent === '4' && $('#rail-rel-l .rli.on .rln').textContent === 'R3', 'Add > Release on Releases opens the new release page, shown in the sidebar');
   $('#undo').click(); await settle();
   ok($('#relv .relp') === null && $$('#relv .rr').length === 3 && $('#rail-rel-n').textContent === '3' && $('#rail-rel-l .rli.on').dataset.rp === '', 'undoing it returns to the release list');
   ok($$('[aria-current=page]').length === 1 && $('#plans .rli.cur') && !$('#plans .rli.on'), 'on Releases only All releases is the page; the open plan is marked current, quieter (#535)');
