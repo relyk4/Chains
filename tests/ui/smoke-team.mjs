@@ -1219,7 +1219,11 @@ try {
     const sid = Q.w.location.hash.slice(7), seen = await api(NIA, 'GET', 'poker/' + sid);
     ok(moSeat().querySelector('.pk-face').textContent === '' && seen.people.find(x => !x.me).card === undefined, 'Nia sees that Mo voted, but not his card, in the page or the API');
     Q.$('[data-card="8"]').click(); await settle();
-    Q.$('#pk-reveal').click(); await settle();
+    // #781: Mo started the session, so only Mo (or an admin) reveals; Nia sees who will.
+    ok(!Q.$('#pk-reveal') && Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} reveals the cards` && P.$('#pk-reveal'), 'only the person who started the session gets Reveal cards; the others see who reveals');
+    Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'r', bubbles: true, cancelable: true})); await settle();
+    ok(!Q.$('#pk-stats') && !P.$('#pk-stats'), 'R reveals nothing for someone not in charge');
+    P.$('#pk-reveal').click(); await settle();
     await live(() => P.$('#pk-stats'), 'the reveal on Mo\'s page');
     ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
     ok(P.$('#pk-stats .pk-tile2 b')?.textContent === 'No clear pick' && !P.$('#pk-stats .pk-cb.top'), 'one vote each: Most picked says there is no clear pick, and no bar stands out');
@@ -1251,8 +1255,10 @@ try {
     await P.pick(P.$('#pk-timer-sel'), '30'); await live(() => P.$('#pk-opts-timer')?.textContent === '30 s', 'the timer on the options button');
     await live(() => /^0:[23]\d$/.test(Q.$('#pk-timer')?.textContent ?? ''), 'the countdown on Nia\'s page');
     ok(true, 'anyone can set a vote timer, and everyone sees it count down');
-    Q.$('[data-card="13"]').click(); await settle(); Q.$('#pk-reveal').click();
-    await live(() => P.$('#pk-saved')?.textContent.includes('Saved 13 SP'), 'Saved 13 SP on Mo\'s page');
+    ok(Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} or the timer reveals the cards`, 'with a timer on, the others see that it reveals too');
+    Q.$('[data-card="13"]').click(); await settle(); P.$('#pk-reveal').click();
+    // Nia's page sees it too, so her next vote isn't on the round before.
+    await live(() => P.$('#pk-saved')?.textContent.includes('Saved 13 SP') && Q.$('#pk-saved'), 'Saved 13 SP on Mo\'s and Nia\'s pages');
     const t2 = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't2').sp;
     ok(await t2() === 13 && P.$('#pk-undo'), 'a unanimous reveal saves 13 SP to the task by itself, with Undo');
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');

@@ -23,6 +23,21 @@ test("someone who voted keeps their seat and their card in the reveal while away
   expect(r.people.map(p => [p.name, p.card])).toEqual([["Mo", "13"], ["Nia", "3"]]);
 });
 
+test("only whoever started the session or an admin reveals by hand, and anyone does once they're gone (#781)", () => {
+  const mo = person(21, "Mo"), nia = person(22, "Nia"), ada = { ...person(23, "Ada"), role: "admin" as const };
+  const id = (call(mo, "POST", "", { name: "S" })[0] as Dict).id as string;
+  const cur = (call(mo, "POST", `${id}/stories`, { stories: [{ title: "T" }] })[0] as Dict).current;
+  call(nia, "POST", `${id}/vote`, { card: "3", story: cur });
+  const [r, code] = call(nia, "POST", `${id}/reveal`, { story: cur }) as [Dict, number];
+  expect([code, r.error, (r.session as Dict).revealed, (r.session as Dict).lead, (r.session as Dict).can_reveal]).toEqual([403, "Only Mo or an admin can reveal the cards", false, "Mo", false]);
+  expect((call(ada, "POST", `${id}/reveal`, { story: cur })[0] as Dict).revealed).toBe(true);
+  call(mo, "POST", `${id}/revote`, { story: cur });
+  // Mo went to another tab a minute ago: nobody is in charge, so Nia reveals.
+  sessions.get(id)!.people.get(21)!.seen -= 60;
+  const s = call(nia, "POST", `${id}/reveal`, { story: cur })[0] as Dict;
+  expect([s.revealed, s.lead, s.can_reveal]).toEqual([true, null, true]);
+});
+
 test("the vote timer reveals for everyone at the server's end time, counted down in the view", () => {
   const mo = person(11, "Mo"), nia = person(12, "Nia");
   let t = 1_000_000;
