@@ -204,6 +204,8 @@ function ledger(con: Database, me: Person, b: Dict): Reply {
   if (!hoursOk(b.hours) || (kind === "adjust" && b.hours === 0)) return err(400, kind === "adjust" ? "hours must be a number of hours other than 0, to 2 decimals" : "hours must be a number of hours, to 2 decimals");
   const note = typeof b.note === "string" ? head(strip(b.note), 120) : "";
   if (kind === "adjust" && !note) return err(400, "Say what the adjustment is for");
+  // A starting balance, carryover or HR balance sets the day's balance outright, after anything else that day (decision 79).
+  if (kind === "adjust" && con.query("SELECT 1 FROM pto_ledger WHERE person_id=? AND day=? AND kind IN ('start', 'set', 'carry')").get(person.id, day)) return err(400, ADJUST_ON_SET);
   const ts = now();
   let id: number;
   if (kind === "set") {
@@ -214,6 +216,8 @@ function ledger(con: Database, me: Person, b: Dict): Reply {
   logTeamChange(con, me, "pto", id, person.team_id, null, { person_id: person.id, name: display(person), kind, day, hours: b.hours, note }, ts);
   return [rowOf(con, me, person, +day.slice(0, 4), today(CFG.timezone), false), 200];
 }
+
+const ADJUST_ON_SET = "The balance is set outright that day (a starting balance, carryover or balance from HR), so an adjustment would change nothing; date it after that day";
 
 const SET_BALANCE = "INSERT INTO pto_ledger(person_id, day, kind, hours, note, by, ts) VALUES (?, ?, 'set', ?, ?, ?, ?) ON CONFLICT(person_id, day, kind) WHERE kind IN ('start', 'set', 'carry', 'payout') DO UPDATE SET hours=excluded.hours, note=excluded.note, by=excluded.by, ts=excluded.ts";
 

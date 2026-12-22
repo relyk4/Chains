@@ -228,5 +228,16 @@ describe("TimeOffTest", () => {
       // Members can't see it, as with the rest of the tab (#429).
       expect(await refused(MO, "GET", `/api/timeoff?year=${P}`, undefined, 403)).toBe("Only PMs and admins can see time off balances");
     },
+
+    async test_8_an_adjustment_on_a_starting_balance_day_is_refused() {
+      // #573: a balance set that day replaces it after anything else that day (decision 79), so +8 h would count for nothing.
+      await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "set", day: "2026-01-01", hours: 40, note: "HR" });
+      const ledger = async () => (await as(ADA, "GET", "/api/export")).team_data.pto_ledger.filter((l: Json) => l.login === MO && l.day === "2026-01-01");
+      const before = await ledger();
+      expect(await refused(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day: "2026-01-01", hours: 8, note: "comp time" }, 400)).toContain("set outright");
+      expect(await ledger()).toEqual(before);
+      // The day after is fine.
+      await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day: "2026-01-02", hours: 8, note: "comp time" });
+    },
   }, test);
 });
