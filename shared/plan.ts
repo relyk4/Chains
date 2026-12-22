@@ -4,6 +4,9 @@
  * loads. Each item's `collapsed` is view state too. */
 export const VIEW_KEYS = ["view", "relOpen", "msCollapsed", "extCollapsed", "relCollapsed", "tl", "sample", "board", "story", "rmView"] as const;
 
+/** The longest plan name (#641): the plan list keeps this much, so the name typed in the app bar stops there too. */
+export const PLAN_NAME_MAX = 200;
+
 /** The most story points a task or sprint capacity takes (#157); values go in halves from 0. */
 export const MAX_SP = 999;
 

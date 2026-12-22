@@ -5,7 +5,7 @@ import { CFG, signinOn } from "./config";
 import type { Person } from "./access";
 import { canChangeAccess, planLevel } from "./planaccess";
 import { xrefStrip } from "./xref";
-import { VIEW_KEYS } from "../shared/plan";
+import { PLAN_NAME_MAX, VIEW_KEYS } from "../shared/plan";
 import { normLocks } from "../shared/locks";
 import { clip, diff } from "./diff";
 import { notifySave } from "./inbox";
@@ -126,7 +126,7 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
   const pid = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
   const ts = now();
   const data: Dict = isDict(dataIn) ? dataIn : {};
-  data.title = head(or(name, or(get(data, "title"), "Untitled plan")), 200);
+  data.title = head(or(name, or(get(data, "title"), "Untitled plan")), PLAN_NAME_MAX);
   xrefStrip(data);
   const blob = dumps(data, { compact: true });
   con.query("INSERT INTO plans(id,name,created,updated,updated_by,rev,archived,data,creator_id) VALUES(?,?,?,?,?,1,0,?,?)")
@@ -150,7 +150,7 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
   const ts = now();
   const changes = diff(old, data);
   const blob = dumps(data, { compact: true });
-  const name = head(or(get(data, "title"), or(r.name, "Untitled plan")), 200);
+  const name = head(or(get(data, "title"), or(r.name, "Untitled plan")), PLAN_NAME_MAX);
   con.query("UPDATE plans SET name=?,updated=?,updated_by=?,rev=?,data=? WHERE id=?").run(name, ts, user, nrev, blob, pid);
   const ins = con.query(CHANGE_SQL);
   for (const c of changes) {

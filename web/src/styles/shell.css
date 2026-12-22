@@ -81,6 +81,9 @@
 .ttl{flex:0 1 auto;field-sizing:content;min-width:8ch;max-width:min(460px,50%);padding:var(--s2) var(--s3);border:1px solid transparent;border-radius:var(--r-2);background:none;font-size:var(--t-lg);font-weight:var(--w-bold);line-height:1.25}
 @media(hover:hover){.ttl:hover{border-color:var(--hair)}}
 .ttl:focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
+/* A long name ends in an ellipsis while not typed in; a refused one (#641) is marked as a field is. */
+.ttl:not(:focus){text-overflow:ellipsis}
+.ttl[aria-invalid=true]{border-color:var(--red);outline-color:var(--red)}
 /* Save state: one dot left of History, in the state's colour; the words are its tooltip and accessible name. */
 .save{flex:none;display:grid;place-items:center;width:var(--ctl-sm);height:var(--ctl-sm);padding:0;border:0;border-radius:var(--r-full);background:none;cursor:pointer}
 .save[aria-expanded=true]{background:var(--hover)}@media(hover:hover){.save:hover{background:var(--hover)}}

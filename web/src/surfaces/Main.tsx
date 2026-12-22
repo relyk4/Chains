@@ -30,7 +30,8 @@ import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
 import { ScenarioBar, ScenariosDialog } from './Scenarios';
-import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, undo, ZMAX, ZMIN } from '../state/store';
+import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
+import { PLAN_NAME_MAX } from '../../../shared/plan';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
@@ -70,13 +71,21 @@ function WatchPlan() {
 }
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
-  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false);
+  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
     <AppBarStart />
-    <input id="ttl" className="ttl" aria-label="Plan name" value={S.title} readOnly={!manage} onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { S.title = v }) }}
-      onBlur={e => { if (!e.target.value.trim()) soft(S => { S.title = 'Untitled plan' }) }} />
+    {/* A name longer than the plan list keeps is refused, not cut (#641): the typing that would pass it is left out and
+        said; an old longer name can still be shortened. Leaving the field trims its spaces. */}
+    <input id="ttl" className="ttl" aria-label="Plan name" value={S.title} readOnly={!manage} onFocus={beginEdit} aria-invalid={long || undefined}
+      onChange={e => {
+        const v = e.target.value;
+        if (v.length > PLAN_NAME_MAX && v.length > S.title.length) { setLong(true); toast(`A plan name is at most ${PLAN_NAME_MAX} characters.`); return }
+        setLong(false); soft(S => { S.title = v });
+      }}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      onBlur={e => { setLong(false); const t = e.target.value.trim() || 'Untitled plan'; if (t !== e.target.value) soft(S => { S.title = t }) }} />
     <ViewOnlyBadge />
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
