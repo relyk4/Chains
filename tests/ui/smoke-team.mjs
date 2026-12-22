@@ -1223,7 +1223,7 @@ try {
     await live(() => P.$('#pk-stats'), 'the reveal on Mo\'s page');
     ok(P.$$('.pk-face.up').map(x => x.textContent).sort().join() === '5,8' && P.$('[data-final="8"][aria-pressed=true]'), 'the reveal shows both cards, and the tie picks the higher card');
     ok(P.$('#pk-stats .pk-tile2 b')?.textContent === 'No clear pick' && !P.$('#pk-stats .pk-cb.top'), 'one vote each: Most picked says there is no clear pick, and no bar stands out');
-    ok(P.$('[data-tile=avg] b')?.textContent === '8' && P.$('[data-tile=median] b')?.textContent === '8', 'a 5 and an 8 average to 8, the nearest card up, not 6.5 (#787)');
+    ok(P.$$('#pk-stats .pk-tile2').length === 2 && !/Average|Median/.test(P.$('#pk-stats').textContent), 'the results show most picked and the spread, no average or median (#787)');
     P.$('#pk-save').click(); await live(async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sp === 8, 'Story points on the task');
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
     ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
