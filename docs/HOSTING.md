@@ -263,8 +263,10 @@ Relyk Chains' own sign-in page with a username and a password.
    them it. At their first sign-in they pick their own.
 3. **Forgotten passwords.** An admin or their PM opens the person's details and
    sets a new temporary password; *Turn off password sign-in* takes it away.
-   Either signs them out everywhere. People change their own password from the
-   menu under their name. A PM may do this only for the members of their team:
+   Either signs them out everywhere. A new temporary password works at once,
+   even for someone who had to wait after too many wrong passwords. People
+   change their own password from the menu under their name. A PM may do this
+   only for the members of their team:
    never for an admin, another PM, someone `--admins` lists or someone who signs
    in through the proxy; only an admin may. Likewise only an admin can add an
    account whose username `--admins` lists. Usernames are matched without case.
