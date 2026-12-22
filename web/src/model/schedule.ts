@@ -4,6 +4,7 @@
 //
 // - A task takes ceil(SP ÷ SP per day) working days; one without SP keeps the working days its dates span, else one.
 // - Working days are Monday to Friday less team holidays, and less the owner's days out (OOO data, #200) when known.
+//   Team holidays are the federal ones (computed, so known without a sign-in, #593) with the admins' changes when known.
 // - An owner works on one task at a time, in priority order (the priority list, then the outline); unowned tasks
 //   don't wait for anyone.
 // - A link holds a task the way its type says: finish-to-start (FS) starts after the other finishes, SS starts no
@@ -11,7 +12,7 @@
 //   an open milestone or external item, to its due date. A link's lag is in map steps, not days, so it is left out.
 // - Done tasks stay as they are. A task in progress keeps its start and finishes its estimate from there (today at the
 //   earliest); one not started starts today at the earliest.
-import { isWorkday, isoDay } from '../../../shared/dates';
+import { holidays, isWorkday, isoDay, type HolidayOverrides } from '../../../shared/dates';
 import { dn } from './core';
 import { tasksUnder } from './compute';
 import type { Computed, Item, Plan } from './types';
@@ -29,8 +30,8 @@ export interface Schedule {
 
 export interface ScheduleOpts {
   today: number; spPerDay: number;
-  /** Team holidays (YYYY-MM-DD), off for everyone. */
-  holidays?: ReadonlySet<string>;
+  /** The admins' changes to the federal holidays (off for everyone); none when not known. */
+  holidayChanges?: HolidayOverrides;
   /** The days (day numbers) a task's owner is out; none when not known. */
   outFor?: (t: Item) => ReadonlySet<number>;
 }
@@ -41,7 +42,13 @@ export function suggestSchedule(C: Computed, o: ScheduleOpts): Schedule {
   const tasks = C.order, idx = new Map(tasks.map((t, i) => [t.id, i]));
   const prio = (t: Item) => (C.rank[t.id] ? C.rank[t.id]! : 1e9 + idx.get(t.id)!), byPrio = (a: Item, b: Item) => prio(a) - prio(b);
   const outs = new Map<string, ReadonlySet<number>>(tasks.map(t => [t.id, o.outFor?.(t) ?? NONE]));
-  const workday = (d: number) => isWorkday(isoDay(d), o.holidays);
+  const offByYear = new Map<number, ReadonlySet<string>>();
+  const workday = (d: number) => {
+    const s = isoDay(d), y = +s.slice(0, 4);
+    let off = offByYear.get(y);
+    if (!off) offByYear.set(y, off = new Set(holidays(y, o.holidayChanges).map(h => h.date)));
+    return isWorkday(s, off);
+  };
   const work = (d: number, t: Item) => workday(d) && !outs.get(t.id)!.has(d);
   const next = (d: number, t: Item) => { while (!work(d, t)) d++; return d };
   /** The last day of n working days from start (a working day). */

@@ -32,9 +32,25 @@ describe('suggestSchedule', () => {
   test('skips team holidays and books work in progress onto its owner first', () => {
     const S = plan(), d = S.items.find(t => t.id === 'd')!;
     d.status = 'doing'; d.startedOn = '2027-03-01';
-    const r = suggestSchedule(planCalc(S), { today: dn('2027-03-01')!, spPerDay: 1, holidays: new Set(['2027-03-02']) });
+    const r = suggestSchedule(planCalc(S), { today: dn('2027-03-01')!, spPerDay: 1, holidayChanges: { add: [{ date: '2027-03-02', name: 'Team day' }] } });
     const got = Object.fromEntries(r.changes.map(c => [c.id, `${c.startBy[1]} ${c.due[1]}`]));
     expect([got.d, got.a]).toEqual(['2027-03-01 2027-03-05', '2027-03-08 2027-03-10']);
+  });
+
+  test('skips the federal holidays without a sign-in: New Year\'s Day and MLK Day 2027 (#593)', () => {
+    const S = norm({ title: 'P', items: [
+      { id: 'o', type: 'obj', name: 'O' }, { id: 'f', type: 'feat', name: 'F', parent: 'o' },
+      { id: 'a', type: 'task', name: 'A', parent: 'f', owner: 'Mo', sp: 5 },
+      { id: 'b', type: 'task', name: 'B', parent: 'f', owner: 'Sam', sp: 1, deps: [{ id: 'a', type: 'SS' }], startBy: '2027-01-01' },
+      { id: 'c', type: 'task', name: 'C', parent: 'f', owner: 'Mo', sp: 7 },
+    ] })!;
+    const r = suggestSchedule(planCalc(S), { today: dn('2026-12-31')!, spPerDay: 1 });
+    const got = Object.fromEntries(r.changes.map(c => [c.id, `${c.startBy[1]} ${c.due[1]}`]));
+    // a: Dec 31, Jan 4-7 (Jan 1 is off); c: Jan 8 to Jan 19, Jan 18 off; b would start Dec 31 anyway, not Jan 1
+    expect(got).toEqual({ a: '2026-12-31 2027-01-07', b: '2026-12-31 2026-12-31', c: '2027-01-08 2027-01-19' });
+    // an admin turning New Year's Day off makes it a working day again
+    const on = suggestSchedule(planCalc(S), { today: dn('2026-12-31')!, spPerDay: 1, holidayChanges: { off: ['2027-01-01'] } });
+    expect(on.changes.find(c => c.id === 'a')!.due[1]).toBe('2027-01-06');
   });
 
   test('more SP per day shortens tasks', () => {
