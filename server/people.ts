@@ -3,7 +3,7 @@
 // first shared team data (#135): each row has a rev, a stale update gets 409 with the current row, and every change
 // is logged in team_changes in the request's transaction.
 import type { Database } from "bun:sqlite";
-import { can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
+import { byline, can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
 import { audit } from "./audit";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
@@ -28,6 +28,8 @@ interface TeamRow { id: number; name: string; created: number; ext_id: string | 
 /** The name shown for a person: the one set in People & teams, else --users', else the proxy's (--name-header), else
  * the sign-in id. */
 export const display = (p: Pick<Person, "login"> & { name: string | null; proxy_name: string | null }) => p.name || CFG.users.get(lower(p.login)) || p.proxy_name || p.login;
+/** The name something `p` makes is recorded under: their display name, with the token's when one made it (#708). */
+export const signed = (p: Person) => byline(display(p), p.via_token);
 /** SQL ordering people by name, roughly as shown (--users isn't in the database). */
 export const BY_NAME = "COALESCE(NULLIF(name,''), NULLIF(proxy_name,''), login) COLLATE NOCASE";
 

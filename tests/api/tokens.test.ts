@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ADA, demoServer, http, inOrder, MO, PAT, removeDir, startServer, stopServer, tempDir, today, type Json, type Server } from "./helpers";
+import { ADA, demoServer, http, inOrder, MO, PAT, plan, removeDir, startServer, stopServer, tempDir, today, type Json, type Server } from "./helpers";
 
 const REFUSED = { error: "A token can't do that; sign in to the page" };
 const ASK = 'Bearer realm="Relyk Chains"', BAD = `${ASK}, error="invalid_token"`;
@@ -68,7 +68,6 @@ describe("TokensTest", () => {
       const o = (await x(MO, "POST", "/ext/api/ooo", { start: "2030-12-22", end: "2030-12-22", note: "PTO" }))[1];
       const [code, moved] = await x(MO, "PATCH", `/ext/api/ooo/${o.id}`, { start: "2030-12-29", end: "2030-12-29", rev: o.rev });
       expect([code, moved.start, moved.person_id]).toEqual([200, "2030-12-29", o.person_id]);
-      expect((await as(ADA, "GET", "/api/team/history?limit=1"))[0].by).toBe("Mo Member");
       // Plans: made and read through the token.
       const pl = (await x(PAT, "POST", "/ext/api/plans", { name: "Via token" }))[1];
       expect((await x(PAT, "GET", `/ext/api/plans/${pl.id}`))[1].name).toBe("Via token");
@@ -132,6 +131,34 @@ describe("TokensTest", () => {
       await as(MO, "GET", `/api/plans?open=${pid}`);
       const row = (await as(PAT, "GET", `/api/plans?open=${pid}`)).find((p: Json) => p.id === pid);
       expect(row.viewers.map((v: Json) => v.name)).toEqual(["Mo Member"]);
+    },
+
+    async test_a_history_says_a_token_made_the_change() {
+      const MO_VIA = 'Mo Member (via token "Claude")', ADA_VIA = 'Ada Admin (via token "Script")';
+      // The Calendar's history (test_3's time off): by, the summary and via_token. Changes made in the page don't have it.
+      const h = await as(ADA, "GET", "/api/team/history?limit=20");
+      const ooo = h.find((c: Json) => c.kind === "ooo");
+      expect([ooo.by, ooo.via_token, ooo.summary.startsWith(MO_VIA + " ")]).toEqual([MO_VIA, { name: "Claude" }, true]);
+      expect(h.find((c: Json) => c.kind === "module").via_token).toBeNull();
+      // A plan: its versions, its change log and its saved-by, and the 409 someone else gets.
+      const made = await as(ADA, "POST", "/api/plans", { name: "Logged", data: plan() });
+      const [, saved] = await x(ADA, "PUT", `/ext/api/plans/${made.id}`, { data: plan("Renamed obj"), base_rev: made.rev });
+      expect((await as(ADA, "GET", `/api/plans/${made.id}/versions`))[0].user).toBe(ADA_VIA);
+      expect((await as(ADA, "GET", `/api/plans/${made.id}/changes`))[0].user).toBe(ADA_VIA);
+      const [code, conflict] = await call(ADA, "PUT", `/api/plans/${made.id}`, { data: plan("Mine"), base_rev: made.rev });
+      expect([code, conflict.updated_by, conflict.rev]).toEqual([409, ADA_VIA, saved.rev]);
+      // A comment, beside its author, and the audit log.
+      const [, c] = await x(MO, "POST", `/ext/api/plans/${made.id}/items/t1/comments`, { body: "Looks late" });
+      expect(c.by_name).toBe(MO_VIA);
+      await x(ADA, "PATCH", "/ext/api/modules/calendar", { options: { week_monday: true } });
+      await as(ADA, "PATCH", "/api/modules/calendar", { options: { week_monday: false } });
+      const a = (await as(ADA, "GET", "/api/audit?limit=2")).entries.map((e: Json) => [e.who, e.action]);
+      expect(a).toEqual([["Ada Admin", "module_option"], [ADA_VIA, "module_option"]]);
+      // Revoked, the token's name stays where it was recorded.
+      await as(MO, "DELETE", `/api/tokens/${tok[MO].id}`);
+      expect((await as(ADA, "GET", "/api/team/history?limit=50")).find((x: Json) => x.kind === "ooo").by).toBe(MO_VIA);
+      expect((await as(ADA, "GET", `/api/plans/${made.id}/items/t1/comments`)).comments[0].by_name).toBe(MO_VIA);
+      tok[MO] = await as(MO, "POST", "/api/tokens", { name: "Claude", expires: null });
     },
 
     async test_z_guessing_is_locked_out() {

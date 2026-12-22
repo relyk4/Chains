@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dayNum, isoDay, today } from "../shared/dates";
+import { byline } from "./access";
 import { now } from "./compat";
 import { CFG } from "./config";
 import { closeDb, initDb, tx } from "./db";
@@ -64,6 +65,13 @@ test("last_used moves forward at most once an hour", () => {
   tx(con => con.query("UPDATE access_tokens SET last_used=? WHERE id=?").run(now() - 3700, id));
   auth();
   expect(used()).toBeGreaterThan(now() - 5);
+});
+
+test("a token's byline keeps the token's part whole within 80 characters", () => {
+  expect(byline("Kyler Smith", "Claude")).toBe('Kyler Smith (via token "Claude")');
+  expect(byline("Kyler Smith", undefined)).toBe("Kyler Smith");
+  const long = byline("K".repeat(80), "T".repeat(80));
+  expect([long.length, long.endsWith(` (via token "${"T".repeat(30)}")`)]).toEqual([80, true]);
 });
 
 test("removing the person removes their tokens", () => {

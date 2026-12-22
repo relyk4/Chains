@@ -3,7 +3,7 @@
 import type { Server } from "bun";
 import { CFG, MAX_BODY, VERSION, WRITE_METHODS } from "./config";
 import { tx } from "./db";
-import { display, personById, signIn } from "./people";
+import { display, personById, signed, signIn } from "./people";
 import { cookie, routeAuth, sessionOf, tokenOf, type AuthCtx } from "./accounts";
 import { parseGroups } from "./groups";
 import { DEMO_PEOPLE } from "./demo";
@@ -239,8 +239,9 @@ export function makeHandler(files: StaticFiles) {
         return out;
       }
       used = t;
-      me = t.person;
-      user = head(display(t.person), 80);
+      me = { ...t.person, via_token: t.name };
+      // What it changes is recorded as "Kyler Smith (via token "Claude")" (#708).
+      user = signed(me);
       via = "token";
       // A token's reads don't put its owner on a plan's viewers (#418).
       q.delete("open");
@@ -293,7 +294,10 @@ export function makeHandler(files: StaticFiles) {
         res = await routeInt(method, parts.slice(1), b, user ?? "", ip, req.headers.get("x-admin-token") ?? "", me, q);
       } else {
         // The person again inside the transaction, so a role or team changed since the lookup above counts at once.
-        res = tx(con => route(method, parts.slice(1), q, b, con, user, me && personById(con, me.id), CFG.local ? { via, must_change: mustChange } : null));
+        res = tx(con => {
+          const fresh = me && personById(con, me.id);
+          return route(method, parts.slice(1), q, b, con, user, fresh && used ? { ...fresh, via_token: used.name } : fresh, CFG.local ? { via, must_change: mustChange } : null);
+        });
       }
     } catch (e) {
       // A stored blob that doesn't parse is a 400 with the parse error, as before.

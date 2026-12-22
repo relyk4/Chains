@@ -284,6 +284,8 @@ export function initDb(): boolean {
     // (null: their default). An ended sprint's row keeps the value it had when the default later changes.
     addColumn(c, "people", "cap_counted", "INTEGER NOT NULL DEFAULT 1");
     addColumn(c, "capacity", "counted", "INTEGER");
+    // The access token a shared record's change came in with (#708); null: made in the page, or before tokens.
+    addColumn(c, "team_changes", "via_token", "TEXT");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;
