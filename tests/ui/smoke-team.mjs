@@ -628,13 +628,13 @@ try {
     await live(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
     ok(B.$('#pio-reason') && !$('#pio-reason'), 'a vote of 2 asks why; a 4 doesn\'t');
-    // #645: the question says who reads the answer, and with what; a member of the team never receives it.
+    // #645, #773: the vote isn't anonymous; the question says the team reads the answer with your name and vote, and it does.
     B.typeTo(B.$('#pio-reason'), 'Too much scope'); B.$('#pio-reason-ok').click();
-    await until(() => /with your name and vote/.test(B.$('#toast')?.textContent ?? ''), 'the thanks for the reason');
-    ok(B.$('#pio-why-who')?.textContent === 'Your PM and admins see this with your name and your vote. The rest of the team doesn\'t.' && B.$('#pio-reason').getAttribute('aria-describedby') === 'pio-why-who',
-      'the low-vote question and its thanks say the PM sees the answer with your name and vote');
-    {const mo = await api(MO, 'GET', 'objectives?pi=' + piId), pat = await api(PAT, 'GET', 'objectives?pi=' + piId);
-      ok(mo.vote.reasons.length === 0 && !JSON.stringify(mo).includes('Too much scope') && pat.vote.reasons[0]?.name === 'Pat Manager', 'a member receives no one\'s reason, name or vote; the PM gets them as the question says')}
+    await until(() => /The team sees why, with your name and vote/.test(B.$('#toast')?.textContent ?? ''), 'the thanks for the reason');
+    ok(B.$('#pio-why-who')?.textContent === 'Everyone on the team sees this with your name and your vote.' && B.$('#pio-reason').getAttribute('aria-describedby') === 'pio-why-who',
+      'the low-vote question and its thanks say the team sees the answer with your name and vote');
+    await live(() => /Pat Manager · 2\s*Too much scope/.test($('#pio-ballots')?.textContent ?? '') && /Mo Member · 4/.test($('#pio-ballots').textContent), 'who voted what in Mo\'s page');
+    ok(true, 'a member sees each vote with its name, and the PM\'s reason for a 2');
     B.$('#pio-close').click();
     await live(() => !$('#pio-fist') && $('#pio-vstate').textContent === 'Closed', 'the vote closed in Mo\'s page');
     ok(true, 'the PM closes the vote and Mo can no longer vote');

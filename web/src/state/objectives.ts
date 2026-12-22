@@ -14,8 +14,11 @@ export interface ItemLink { plan: string; item: string; plan_name: string | null
 export interface Objective { id: number; team_id: number; title: string; stretch: boolean; planned_bv: number; actual_bv: number | null; items: ItemLink[];
   /** Measurable key results (#407); [] with none. */
   key_results: KeyResult[]; rev: number }
-/** counts[0]: how many voted 1. reasons: a low vote's why, for the PM and admins only. */
-export interface Vote { open: boolean; count: number; average: number | null; counts: number[]; mine: { value: number; reason: string | null } | null; reasons: { person_id: number; name: string; value: number; reason: string }[] }
+/** counts[0]: how many voted 1. ballots: who voted what, lowest first; reasons: a low vote's why. Everyone sees both. */
+export interface Vote {
+  open: boolean; count: number; average: number | null; counts: number[]; mine: { value: number; reason: string | null } | null;
+  ballots: { person_id: number; name: string; value: number }[]; reasons: { person_id: number; name: string; value: number; reason: string }[];
+}
 /** Which set: a team and a period key ("pi:4", "sprint:12", "quarter:2026-Q3", "year:2026"). */
 export interface SetKey { team: number; period: string }
 export interface PiSection {

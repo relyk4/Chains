@@ -19,7 +19,7 @@ describe("ObjectivesTest", () => {
       pi = list.pis[0].id; team = list.team_id;
       expect(await as(MO, "GET", `/api/objectives?pi=${pi}`)).toEqual({
         pi_id: pi, team_id: team, rev: 0, viewer: expect.any(String), can_edit: false, can_vote: true, objectives: [], predictability: { planned: 0, actual: 0, pct: null },
-        vote: { open: true, count: 0, average: null, counts: [0, 0, 0, 0, 0], mine: null, reasons: [] },
+        vote: { open: true, count: 0, average: null, counts: [0, 0, 0, 0, 0], mine: null, ballots: [], reasons: [] },
       });
       expect((await as(PAT, "GET", `/api/objectives?pi=${pi}`)).can_edit).toBe(true);
       await refused(NIA, "GET", `/api/objectives?pi=${pi}`, undefined, 404, "PI not found");
@@ -85,9 +85,13 @@ describe("ObjectivesTest", () => {
       expect((await as(MO, "GET", q)).rev).toBe(s.rev + 1);
     },
 
-    async test_6_the_team_votes_and_low_votes_say_why_to_the_pm() {
+    async test_6_the_team_votes_and_everyone_sees_who_voted_what_and_why() {
       const mine = await as(SAM, "PUT", "/api/objectives/vote", { pi_id: pi, value: 1, reason: " Too much scope " });
-      expect(mine.vote).toEqual({ open: true, count: 2, average: 2.5, counts: [1, 0, 0, 1, 0], mine: { value: 1, reason: "Too much scope" }, reasons: [] });
+      const sam = { person_id: expect.any(Number), name: "Sam Member", value: 1 }, mo = { person_id: expect.any(Number), name: "Mo Member", value: 4 };
+      expect(mine.vote).toEqual({ open: true, count: 2, average: 2.5, counts: [1, 0, 0, 1, 0], mine: { value: 1, reason: "Too much scope" },
+        ballots: [sam, mo], reasons: [{ ...sam, reason: "Too much scope" }] });
+      // the vote isn't anonymous (#773): another member sees who voted what and why, as the PM does
+      expect((await as(MO, "GET", `/api/objectives?pi=${pi}`)).vote).toMatchObject({ ballots: [sam, mo], reasons: [{ ...sam, reason: "Too much scope" }] });
       // a vote above 2 keeps no reason; changing it replaces the old one
       expect((await as(MO, "PUT", "/api/objectives/vote", { pi_id: pi, value: 5, reason: "ignored" })).vote.mine).toEqual({ value: 5, reason: null });
       const pm = await as(PAT, "GET", `/api/objectives?pi=${pi}`);

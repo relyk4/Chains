@@ -914,12 +914,11 @@ Beside them, in its own card (under them on a narrow window), is the team's
 the level; the (i) beside its title says what it's for. Once the objectives
 are set, everyone on the team picks 1 (no confidence) to 5 (very high) and can
 change it while the vote is open; picking your vote again takes it back. The
-average and how many chose each value update live for everyone. If you vote 1
-or 2 you're asked what would raise your confidence; only the PM and admins see
-the answers, each with the name and vote of who gave it, and the question says
-so. The PM closes the vote with *Close vote* (and can reopen it). The team
-never sees who voted what, but in a small team the live counts can show it as
-each vote arrives.
+average, how many chose each value and who voted what update live for
+everyone: the vote isn't anonymous. If you vote 1 or 2 you're asked what would
+raise your confidence; the whole team sees your answer beside your name and
+vote, and the question says so. The PM closes the vote with *Close vote* (and
+can reopen it).
 
 ## Retrospectives
 
