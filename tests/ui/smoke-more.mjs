@@ -1446,8 +1446,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
     ok(!$('#rpt') && $('#views'), 'picking the plan in the sidebar leaves the report')}
 
-  // Portfolio (#379): the open plan's rows on the shared timeline; a row opens its item in the plan
-  {$('#pf-btn').click(); await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
+  // Portfolio (#379): the open plan's rows on the shared timeline; a row opens its item in the plan. A plan renamed
+  // and straight to the Portfolio, before its autosave, shows there with the new name (#637).
+  {const id = w.localStorage.getItem('planner.last'), name = $('#ttl').value + ' renamed';
+    typeTo($('#ttl'), name); $('#pf-btn').click();
+    ok(await until(() => $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent === name, 'the new name in the Portfolio', 5000).then(() => true, () => false), 'a plan renamed just before opening the Portfolio shows there with its new name');
+    await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
     ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
     // #636: no plan ticked, or a pick of plans you can no longer see, shows No plans picked, never every plan
     $('#pf-pick-btn').click(); await settle();

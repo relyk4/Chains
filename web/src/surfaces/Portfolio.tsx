@@ -13,7 +13,7 @@ import { go } from '../state/items';
 import { planDupNote } from '../state/planNames';
 import { K, LS } from '../state/prefs';
 import { leaveSettings } from '../state/route';
-import { openPlan, setView, store, toast } from '../state/store';
+import { flush, openPlan, setView, store, toast } from '../state/store';
 import { CheckRow, LateFlag } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
@@ -52,14 +52,21 @@ export function Portfolio() {
   // ?plans= reads as no pick at all, which is every plan (#636).
   const none = pick !== null && !ids.length;
   const [got, setGot] = useState<Got>({ key: '', P: null, err: '' }), [tries, setTries] = useState(0);
+  // The open plan's saved rev while it is in the portfolio: each save of it (or another tab's, loaded) reads again (#637).
+  const rev = useStore(s => s.cur && ids.includes(s.cur.id) ? s.cur.rev : 0);
   useEffect(() => {
     if (none) return;
     let live = true;
-    api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key)).then(r => {
-      if (live) setGot({ key, P: portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] })), err: '' });
-    }, (e: Error) => { if (live) { setGot({ key, P: null, err: e.message }); toast('Couldn\'t load the portfolio: ' + e.message) } });
+    void (async () => {
+      // The open plan's last edit is saved first, so the server's copy read here has it (#637).
+      await flush(); if (!live) return;
+      try {
+        const r = await api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key));
+        if (live) setGot({ key, P: portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] })), err: '' });
+      } catch (e) { if (live) { setGot({ key, P: null, err: (e as Error).message }); toast('Couldn\'t load the portfolio: ' + (e as Error).message) } }
+    })();
     return () => { live = false };
-  }, [key, tries, none]);
+  }, [key, tries, none, rev]);
   const mine = !none && got.key === key ? got : null, P = mine?.P ?? null;
   const toggle = (id: string, on: boolean) => {
     const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
