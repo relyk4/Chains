@@ -2,7 +2,7 @@
 // where it comes from (Capacity, Metrics, the plan summary), with one loading, empty and error look for all of them.
 import { useEffect, useMemo, useState } from 'react';
 import { today as todayOf } from '../../../shared/dates';
-import { planCalc, taskCounts } from '../model/compute';
+import { lateCount, planCalc, taskCounts } from '../model/compute';
 import { norm, pl } from '../model/core';
 import type { Item, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -87,7 +87,7 @@ function Burn({ id, name, rev, items, team, unit }: { id: string; name: string; 
 /** The plan's tasks by status, as the plan summary's bar, with what's done, blocked and late. */
 function Progress({ S }: { S: Plan }) {
   const C = useMemo(() => planCalc(S), [S]), c = taskCounts(C);
-  const n = C.order.length, nd = c.done, late = C.order.filter(t => C.df[t.id]?.ls || C.df[t.id]?.od).length;
+  const n = C.order.length, nd = c.done, late = lateCount(C);
   if (!n) return <Empty icon="list-checks">This plan has no tasks yet.</Empty>;
   const segs = (['done', 'doing', 'ready', 'waiting', 'blocked'] as const).filter(k => c[k]);
   return <div className="dash-prog">

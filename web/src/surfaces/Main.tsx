@@ -20,6 +20,7 @@ import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
 import { extProgress, FST, fltN, initials, lateHeld, msProgress, taskCounts } from '../model/compute';
+import { isLate } from '../model/grpDates';
 import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
@@ -126,8 +127,8 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
   const nodes = [...C.mss, ...C.exts, ...C.order];
   const down = c.held, mr = msp.done;
   const all = [...nodes, ...C.feats].flatMap(n => C.own(n)), bl = all.filter(l => l.st === 'blocked').length, nw = Object.keys(C.warn).length;
-  const dfl = nodes.map(n => C.df[n.id] || {}), nl = dfl.filter(f => f.ls || f.od).length, no = dfl.filter(f => f.od).length, nr = dfl.filter(f => f.rk).length;
-  const lh = nodes.filter(n => lateHeld(C, n.id) && !C.df[n.id]?.od && !C.df[n.id]?.ls).length;
+  const dfl = nodes.map(n => C.df[n.id] || {}), nl = nodes.filter(n => isLate(C, n)).length, no = dfl.filter(f => f.od).length, nr = dfl.filter(f => f.rk).length;
+  const lh = nodes.filter(n => lateHeld(C, n.id) && !isLate(C, n)).length;
   const xd = xp.done, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
   const n = C.order.length, nd = c.done, pct = n ? Math.min(nd < n ? 99 : 100, Math.round(nd / n * 100)) : 0;
   const pr = (k: string) => ({ 'data-focus': k, 'aria-pressed': focus === k, onClick: () => toggleFocus(k) });

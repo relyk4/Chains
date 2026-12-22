@@ -76,6 +76,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(mn === '6' && msRow === `${mr} of ${mn} reached` && rpt.includes(`${mr} of ${mn} milestones reached`), `milestones: the summary, the map's row (${msRow}) and the report count all ${mn}`);
       ok(xn === '5' && xRow === `${xd} of ${xn} delivered` && rpt.includes(`${xd} of ${xn} external`), `externals: the summary, the map's row (${xRow}) and the report count all ${xn}`);
       $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle()}
+    // #591: the Grid's Flags > Late lists the items the summary counts late, not those only held up by overdue work.
+    {const late = chip('late').querySelector('b').textContent;
+      $('[data-view=grid]').click(); await settle(); $('#gvf-btn').click(); await settle(); $('[data-gvf="flags:late"]').click(); await settle();
+      const rows = $$('#gridv tbody tr').filter(r => /\b(task|ms|ext)\b/.test(r.className)).length;
+      $('#gvf-clear').click(); key('Escape'); await settle(); $('[data-view=map]').click(); await settle();
+      ok(String(rows) === late, `Flags > Late in the Grid lists as many items as the summary counts late: ${rows} and ${late}`)}
     // A plan whose only blocked item is an external still flags the work held up behind it (no blocked task of its own).
     {const id0 = w.localStorage.getItem('planner.last'), src = (await api('plans/' + id0)).data, h = {'Content-Type': 'application/json', 'X-User': 'Visual'};
       src.items.forEach(i => { if (i.type === 'task' && i.status === 'blocked') i.status = 'doing'; if (i.type === 'task') { i.blocker = ''; (i.deps || []).forEach(l => { l.st = 'auto' }) } });
