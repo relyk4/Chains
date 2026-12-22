@@ -1,5 +1,6 @@
 // Form parts of built-in sign-in (#395): Radix Form fields whose server errors land on the field they name, a password
-// input with a show/hide toggle, and the 8-character setup code. Used by the sign-in page, Change password and People.
+// input with a show/hide toggle, and the 8-character setup code. Used by the sign-in page, Change password, People and
+// Access tokens.
 import * as Form from '@radix-ui/react-form';
 import * as OTP from '@radix-ui/react-one-time-password-field';
 import * as PTF from '@radix-ui/react-password-toggle-field';
@@ -15,6 +16,9 @@ function fieldOf(msg: string): string | undefined {
   if (msg === 'Your current password is wrong') return 'current';
   if (/^Username|that username/.test(msg)) return 'login';
   if (/^Password (must|can)|^Pick a password/.test(msg)) return 'password';
+  // Access tokens (#710).
+  if (/^Token name/.test(msg)) return 'name';
+  if (/^The expiry date|^expires /.test(msg)) return 'expires';
   return undefined;
 }
 

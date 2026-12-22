@@ -25,6 +25,7 @@ import { COMMENTS_SCHEMA } from "./comments";
 import { SESSIONS_SCHEMA } from "./accounts";
 import { INBOX_SCHEMA } from "./inbox";
 import { FILES_SCHEMA } from "./attachments";
+import { TOKENS_SCHEMA } from "./tokens";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -215,6 +216,7 @@ export function initDb(): boolean {
     c.run(SESSIONS_SCHEMA);
     c.run(INBOX_SCHEMA);
     c.run(FILES_SCHEMA);
+    c.run(TOKENS_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");
@@ -282,6 +284,8 @@ export function initDb(): boolean {
     // (null: their default). An ended sprint's row keeps the value it had when the default later changes.
     addColumn(c, "people", "cap_counted", "INTEGER NOT NULL DEFAULT 1");
     addColumn(c, "capacity", "counted", "INTEGER");
+    // The access token a shared record's change came in with (#708); null: made in the page, or before tokens.
+    addColumn(c, "team_changes", "via_token", "TEXT");
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

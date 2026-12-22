@@ -6,7 +6,7 @@ import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, unspace, XS, XSL }
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
-import { downOf, held, idk, lateHeld, lvlOf, prioPut, tasksUnder } from '../model/compute';
+import { downOf, held, idk, lateHeld, linkBase, lvlOf, prioPut } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
@@ -214,7 +214,7 @@ function gridRows(C: Computed, vr: ViewRows): GRow[] {
 const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph' && r.type !== 'lane';
 
 function parseDeps(C: Computed, it: Item, text: string) {
-  const out: Link[] = [], errs: string[] = [], base = it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id], bad = new Set([...base, ...downOf(C, base)]);
+  const out: Link[] = [], errs: string[] = [], base = linkBase(C, it), bad = new Set([...base, ...downOf(C, base)]);
   // "REF [type][±lag] [(blocked)]". Try the longest reference first, so a key like UDM-1031 isn't read as UDM with a lag of -1031.
   const tail = /^(?:\s*\b(FS|SS|FF|SF)\b)?\s*(?:([+\-−])\s*(\d+)\s*[a-z]*)?\s*(\(?\s*blocked\s*\)?)?$/i;
   for (const raw of String(text || '').split(/[,;\n]+/)) {

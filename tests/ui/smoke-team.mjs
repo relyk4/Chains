@@ -1018,6 +1018,41 @@ try {
   $('#cal-btn').click(); await settle();
   ok(blocks > 0 && $$('#ooo-grid .ooo-b').length === blocks, 'turning it on again brings back Mo\'s Calendar with his OOO');
 
+  // access tokens (#710): Settings shows them only while the module is on; the secret shows once; an admin sees and
+  // revokes everyone's after a confirm; a member keeps only their own
+  {const T = await page('ada@demo.example', html);
+    await openMods(T);
+    ok(!T.$('#ap-tok'), 'Settings has no Access tokens while the module is off');
+    T.$('[data-mod=tokens] [data-mon]').click(); await settle();
+    await api(MO, 'POST', 'tokens', {name: 'Mo script', expires: null});
+    await until(() => T.$('#tok-none'), 'Ada\'s empty token list');
+    T.$('#tok-new').click(); await settle();
+    ok(T.$('#tok-can').textContent.includes('everything you can do in Relyk Chains as an admin') && T.$('#tok-day').value, 'a new token says what it can do and starts with an expiry day');
+    T.$('#tok-exp [data-exp=never]').click(); await settle();
+    T.typeTo(T.$('#tok-dlg input[name=name]'), 'Claude'); T.$('#tok-make').click(); await settle();
+    await until(() => T.$('#tok-secret'), 'the new secret');
+    ok(/^rct_[\w-]{32}$/.test(T.$('#tok-secret').value) && T.$('#tok-once') && T.$('#tok-mcp').value.endsWith('/ext/mcp') && T.$('#tok-base').value.endsWith('/ext/api/'), 'the secret shows once, with the addresses for an AI app and for scripts');
+    T.$('#tok-done').click(); await settle();
+    ok(!T.$('#tok-secret') && T.$('#tok-mine [data-tok]')?.textContent.includes('Never'), 'closed, the secret is gone and the token is listed, never expiring');
+    const M = await page(MO, html);
+    M.$('#app-set').click(); await settle();
+    await until(() => M.$('#tok-mine'), 'Mo\'s tokens');
+    ok(M.$$('#tok-mine [data-tok]').length === 1 && !M.$('#tok-all'), 'a member sees only their own tokens');
+    await until(() => T.$$('#tok-all [data-tok]').length === 2, 'everyone\'s tokens');
+    const mo = T.$$('#tok-all [data-tok]').find(r => r.textContent.includes('Mo script'));
+    mo.querySelector('[data-tok-revoke]').click(); await settle();
+    ok(T.$('#tok-rev-dlg')?.textContent.includes('programs using this token stop working') && T.$$('#tok-all [data-tok]').length === 2, 'revoking asks first');
+    T.$('#tok-rev-yes').click(); await settle();
+    await until(() => T.$$('#tok-all [data-tok]').length === 1, 'the revoked token to go');
+    ok(!T.$('#tok-rev-dlg'), 'an admin revokes someone else\'s token');
+    await T.pick(T.$('[data-macc=tokens]'), 'pm');
+    await M.refresh();
+    ok(!M.$('#ap-tok'), 'a member loses Access tokens when it is kept to PMs and admins');
+    await T.pick(T.$('[data-macc=tokens]'), 'all');
+    T.$('[data-mod=tokens] [data-mon]').click(); await settle();
+    ok(!T.$('#ap-tok'), 'turning the module off hides Access tokens');
+    M.close(); T.close()}
+
   // owner out (#200): Mo's PTO week flags his task (its owner is his sign-in id; he was renamed Mo M above) on the map, the grid and the Gantt; the filter and the plan's switch
   {const n = Date.parse(today + 'T00:00:00Z') / 864e5 + 200, m = n - (new Date(n * 864e5).getUTCDay() + 6) % 7, iso = k => new Date(k * 864e5).toISOString().slice(0, 10);
     await api(MO, 'POST', 'ooo', {start: iso(m), end: iso(m + 4), note: 'Away'});

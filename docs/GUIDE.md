@@ -622,6 +622,69 @@ team, added, renamed, mapped or deleted a team, or changed a plan's access or
 team or deleted it, and when. It names what changed but holds nothing from
 inside a plan. The server keeps the newest 5000 changes.
 
+## Access tokens
+
+An access token lets a script or an AI assistant use Relyk Chains as you,
+without your password or your browser. An admin turns it on in *Settings >
+Modules* (*Access tokens*, off until then) and can keep it to PMs and admins.
+
+- **Make one** in *Settings > Access tokens* with *New token*: a name that says
+  what uses it (such as *Claude*), and when it expires, a day (90 days on to
+  start with) or *Never*. The dialog says what it can do: everything you can
+  do, as the PM, admin or member you are. It can never make tokens, sign in or
+  set passwords.
+- **Copy it** from the dialog: for safety it is shown only once. Give it to
+  the program with the server address shown under it; the program sends it as
+  `Authorization: Bearer <token>`.
+- **Your tokens** lists each one with when it was made, when it expires and
+  when it was last used; expired ones are grey. *Revoke* asks first, then the
+  token stops working at once.
+- **Admins** also see *Everyone's tokens*, with each owner's name and role,
+  and can revoke any of them.
+
+What a token changes shows in History as yours, with the token named:
+*Kyler Smith (via token "Claude")*. A token also stops working when you
+haven't opened Relyk Chains for 30 days; sign in again and it works again.
+
+## Connect an AI assistant
+
+An AI app that speaks MCP (Model Context Protocol), such as Open WebUI, can
+look things up and make changes in Relyk Chains for you. Whoever runs your
+server decides which app and model to use; [HOSTING](HOSTING.md#ai-access)
+has the setup.
+
+1. In *Settings > Access tokens*, make a token named after the app, with an
+   expiry unless you have a reason for *Never*.
+2. Copy the token and the **Address for an AI app (MCP)** shown under it
+   (`https://<your server>/ext/mcp`).
+3. In the app, add an MCP connection (in Open WebUI: *Admin settings >
+   Integrations*, **+** next to *Connectors*, **MCP**): that address as the URL,
+   **Bearer** auth with the token as the key.
+4. In a chat, try *"What time off do I have in January?"*, then *"Move it a
+   week later."* Or ask about a plan: *"What's blocked in the Q1 plan?"*,
+   *"What does Sam have due next week?"*, *"Is release R2 at risk?"* The app
+   reads the answer the page works out (problems, the critical path, release
+   progress, History) and sees only the plans you can open. It can change them
+   too: *"Mark 2.3.1 done and push 2.3.2 a week"*, *"Add a task under Ingest
+   for the schema review, owner Sam"*. Each answer says what changed and what
+   it set off (*2.3.2 now lands in step 5*). It also writes: *"Write this
+   week's status report for the Q1 plan"*, *"Log the decision to drop the
+   legacy importer"*, *"Post my standup"*, *"What's in my inbox?"* Comments,
+   reports and changes it makes show your name with the token's.
+
+The app sees only tools for what you may do, and every change is checked as if
+you made it in the page. It may ask before changing something; say yes to let
+it go ahead. What it changes shows in History as yours, with the token named,
+and the Calendar shows it at once. Before you connect one, know that:
+
+- **It can do anything you can.** An admin's token is as powerful as the
+  admin. Make the token as the least powerful person who can do the job.
+- **Where the model runs is where your data goes.** A model on your own
+  computer or network keeps it there; a cloud model sends what the tools
+  return (plans, names, time off, notes) to its vendor.
+- **It can get things wrong.** Check History; restore a plan version if you
+  need to; *Revoke* the token to stop it at once.
+
 ## Prioritisation score
 
 *Plan settings* > *Prioritisation score* gives every task a score to rank by.

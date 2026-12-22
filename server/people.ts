@@ -3,7 +3,7 @@
 // first shared team data (#135): each row has a rev, a stale update gets 409 with the current row, and every change
 // is logged in team_changes in the request's transaction.
 import type { Database } from "bun:sqlite";
-import { can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
+import { byline, can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
 import { audit } from "./audit";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
@@ -28,6 +28,8 @@ interface TeamRow { id: number; name: string; created: number; ext_id: string | 
 /** The name shown for a person: the one set in People & teams, else --users', else the proxy's (--name-header), else
  * the sign-in id. */
 export const display = (p: Pick<Person, "login"> & { name: string | null; proxy_name: string | null }) => p.name || CFG.users.get(lower(p.login)) || p.proxy_name || p.login;
+/** The name something `p` makes is recorded under: their display name, with the token's when one made it (#708). */
+export const signed = (p: Person) => byline(display(p), p.via_token);
 /** SQL ordering people by name, roughly as shown (--users isn't in the database). */
 export const BY_NAME = "COALESCE(NULLIF(name,''), NULLIF(proxy_name,''), login) COLLATE NOCASE";
 
@@ -347,8 +349,6 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
 /** An admin adds anyone; a PM with a team adds people to it. */
 export const canAddPerson = (me: Person) => me.role === "admin" || (me.role === "pm" && me.team_id !== null);
 
-/** Add someone with a temporary password (POST /api/people). login and the password's hash are already checked. A PM's
- * new person joins the PM's team as a member; an admin may give a team (or none) and a role. */
 /** Why `me` may not add an account named `login`, or null: checked before the password is hashed, and again after. */
 export function addDenied(con: Database, me: Person, login: string): Reply | null {
   if (!canAddPerson(me)) return err(403, "Only an admin or a team's PM can add people");
@@ -358,7 +358,10 @@ export function addDenied(con: Database, me: Person, login: string): Reply | nul
   return null;
 }
 
-export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string): Reply {
+/** Add someone with a temporary password (POST /api/people), or with none (hash null: password sign-in off until one is
+ * set). login and the password's hash are already checked. A PM's new person joins the PM's team as a member; an admin
+ * may give a team (or none) and a role. */
+export function addPerson(con: Database, me: Person, b: Dict, login: string, hash: string | null): Reply {
   const denied = addDenied(con, me, login);
   if (denied) return denied;
   const name = b.name === undefined || b.name === null ? "" : nameArg(b.name, "Name", true);
@@ -377,8 +380,8 @@ export function addPerson(con: Database, me: Person, b: Dict, login: string, has
   const follow = followingTeams(con);
   if (team !== null && follow.has(team)) return err(403, `${teamById(con, team)!.name} follows its sign-in group: change the group instead`);
   const ts = now();
-  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp, signin_via) VALUES (?, ?, ?, ?, ?, ?, 1, 'local')")
-    .run(login, name, team, role, ts, hash).lastInsertRowid);
+  const id = Number(con.query("INSERT INTO people(login, name, team_id, role, created, pw_hash, pw_temp, signin_via) VALUES (?, ?, ?, ?, ?, ?, ?, 'local')")
+    .run(login, name, team, role, ts, hash, hash === null ? 0 : 1).lastInsertRowid);
   const p = personById(con, id)!;
   logTeamChange(con, me, "person", id, team, null, personRec(p), ts);
   audit(con, me, "person_add", display(p), "", `${role}${team === null ? "" : ", " + teamById(con, team)!.name}`);

@@ -14,7 +14,8 @@ web/
     styles/             every style: radix.css (generated), tokens.css, then one file per part; palette.ts PAL (docs/DESIGN.md)
     main.tsx            createRoot + boot(); StrictMode in the development build
     App.tsx             the page's body: #app (rail, scrim, main), #dr, #hp, dialogs, #toast
-    model/              pure TypeScript, no React, no DOM (golden-tested)
+    model/              pure TypeScript, no React, no DOM, no browser globals (golden-tested); the server imports it too
+                        (server/planmodel.ts: norm() and compute() on stored plans, decision 190), so it stays runnable in Bun
       types.ts          Plan, Item, Link, Computed, ViewCtx…
       core.ts           constants, dates, mk, sample, blank, norm, tkUrl…
       compute.ts        planCalc (compute, calc, relStats: the plan alone), viewCalc (fltSet, selection fixes: plan + view),
@@ -111,7 +112,8 @@ classic page had:
 
 Replace the empty container with your component (`<div id="gridv" …>` → `<Grid />` rendering that same element), so
 the ids, classes, roles and `hidden` stay exactly as the classic markup had them. Model code (anything that doesn't
-touch the DOM) goes in `src/model/` with a golden test, never in a component.
+touch the DOM) goes in `src/model/` with a golden test, never in a component. The server runs that code too (decision
+190), so a model file never reaches for `window`, `document`, `localStorage` or `fetch` (lint refuses them there).
 
 ### Module pages are built from parts
 

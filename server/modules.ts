@@ -80,6 +80,10 @@ export const MODULES: Module[] = [
     paths: ["pulse"], kinds: [], options: [], off: true, levels: ["all", "pm"] },
   { id: "ideas", name: "Ideas", description: "A team's ideas with who asked, votes and a status; promoting one makes it a task or feature on a plan.",
     paths: ["ideas"], kinds: [], options: [], levels: ["all", "pm"] },
+  // Off until an admin turns it on (#707): a token lets a program act as its owner. Off stops every token at once and
+  // keeps them; tokens.ts refuses /ext/ while it is.
+  { id: "tokens", name: "Access tokens", description: "Secrets people make so a script or an AI assistant can act as them through the API, with an expiry they pick; revoking one stops it at once.",
+    paths: ["tokens"], kinds: [], options: [], off: true, levels: ["all", "pm"] },
 ];
 
 const key = (id: string) => "module." + id;
@@ -134,7 +138,8 @@ export function refusedPath(con: Database, me: Person | null, method: string, p:
 
 /** Each module as a refusal names it: "Only PMs and admins can use Scrum poker", "… the Status report". */
 const SAY: Record<string, string> = { calendar: "the Calendar", poker: "Scrum poker", retros: "Retrospectives", objectives: "Objectives",
-  decisions: "the Decision log", raid: "Risks & issues", reports: "the Status report", roadmap: "the High-level roadmap", standup: "Standup", health: "the Health check", ideas: "Ideas" };
+  decisions: "the Decision log", raid: "Risks & issues", reports: "the Status report", roadmap: "the High-level roadmap", standup: "Standup", health: "the Health check", ideas: "Ideas",
+  tokens: "Access tokens" };
 /** A level as the audit log shows it, in the Settings choice's words. */
 const LEVEL_SAY: Record<Access, string> = { all: "Everyone", view: "Members view only", pm: "PMs and admins only" };
 
