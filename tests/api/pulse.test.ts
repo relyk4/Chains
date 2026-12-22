@@ -60,5 +60,18 @@ describe("PulseTest", () => {
       expect(await call(MO, "DELETE", `/api/pulse/${rid}`)).toEqual([403, { error: "Only the team's PM or an admin can delete a round" }]);
       expect((await as(ADA, "DELETE", `/api/pulse/${rid}`)).rounds.map((r: Json) => r.id)).not.toContain(rid);
     },
+
+    async test_6_a_closed_round_reopens_with_its_answers_and_the_team_size_is_sent() {
+      const l = await as(SAM, "GET", "/api/pulse"), two = l.rounds[0];
+      expect(l.team_size).toBe((await as(ADA, "GET", "/api/people")).filter((p: Json) => p.team_id === l.team_id).length);
+      expect(await call(MO, "POST", `/api/pulse/${two.id}/reopen`)).toEqual([403, { error: "Only who started the round, the team's PM or an admin can reopen it" }]);
+      const o = await as(SAM, "POST", `/api/pulse/${two.id}/reopen`);
+      expect([o.open.id, o.open.answers, o.open.closed, o.rounds.some((r: Json) => r.id === two.id)]).toEqual([two.id, 1, null, false]);
+      expect(await call(SAM, "POST", `/api/pulse/${two.id}/reopen`)).toEqual([409, { error: "This round is open" }]);
+      await as(SAM, "POST", `/api/pulse/${two.id}/close`);
+      const three = (await as(PAT, "POST", "/api/pulse", { name: "Sprint 3" })).open.id;
+      expect(await call(PAT, "POST", `/api/pulse/${two.id}/reopen`)).toEqual([409, { error: "The team has a round open; close it first" }]);
+      await as(PAT, "DELETE", `/api/pulse/${three}`);
+    },
   }, test);
 });

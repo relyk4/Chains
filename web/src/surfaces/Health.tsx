@@ -2,9 +2,10 @@
 // behind a sign-in and while its module is on. The open round to answer (or a form to start one), then the trend of
 // closed rounds as a bar chart in plain SVG like Velocity's (its classes and helpers), or the same as a table.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { MIN_ANSWERS } from '../../../shared/pulse';
 import { chartLabel } from '../model/velocity';
 import { api } from '../state/api';
-import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
+import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, reopenRound, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
@@ -40,8 +41,8 @@ export function Health() {
         {d?.can_manage ? <button className="btn sm" id="hc-qs" onClick={() => setEdit(true)}><Ico n="pencil" />Questions</button> : null}
       </Toolbar>
       {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty> : <Skeleton label="Loading the health check" />) : <>
-        {d.open ? <OpenRound key={d.open.id} r={d.open} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
-        <Trend rounds={d.rounds} questions={d.questions} />
+        {d.open ? <OpenRound key={d.open.id} r={d.open} size={d.team_size} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
+        <Trend rounds={d.rounds} questions={d.questions} d={d} />
       </>}
     {d ? <QuestionsDialog open={edit} d={d} onClose={() => setEdit(false)} /> : null}
   </ToolPage>;
@@ -93,10 +94,33 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
   </>;
 }
 
-function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boolean }) {
-  // Delete round asks first; its dialog closes once the round is gone.
-  const [ask, setAsk] = useState(false), [gone, setGone] = useState(false);
-  const del = () => { setGone(true); void deleteRound(r.id).then(ok => { setGone(false); if (ok) setAsk(false) }) };
+/** Delete round asks first; its dialog closes once the round is gone (an open round's answers, or a closed one's place
+ * in the trend, #680). */
+function DeleteRound({ r, open, onClose }: { r: Round; open: boolean; onClose: () => void }) {
+  const [gone, setGone] = useState(false);
+  const del = () => { setGone(true); void deleteRound(r.id).then(ok => { setGone(false); if (ok) onClose() }) };
+  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-del-h" id="hc-del-dlg" className="sm">
+    <h2 id="hc-del-h">{`Delete ${r.name}?`}</h2>
+    <p>{`Its answers go with it${r.closed !== null ? ', and it leaves the trend' : ''}. This can't be undone.`}</p>
+    <div className="btns"><button className="btn danger" type="button" id="hc-del-ok" disabled={gone} onClick={del}><Ico n="trash" />Delete round</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
+  </DialogShell>;
+}
+
+/** Close round asks first (#680), saying how many of the team answered and whether that's enough for averages; Reopen
+ * in the trend's table takes it back. */
+function CloseRound({ r, size, open, onClose }: { r: Round; size: number; open: boolean; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const close = () => { setBusy(true); void closeRound(r.id).then(ok => { setBusy(false); if (ok) onClose() }) };
+  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-close-h" id="hc-close-dlg" className="sm">
+    <h2 id="hc-close-h">{`Close ${r.name}?`}</h2>
+    <p>{`${r.answers} of ${size} answered. ` + (r.answers < MIN_ANSWERS ? `Averages show only once at least ${MIN_ANSWERS} people answered, so this round will show none.`
+      : 'The team then sees the averages, and answers can no longer change.') + ' A closed round can be reopened from the trend\'s table.'}</p>
+    <div className="btns"><button className="btn pri" type="button" id="hc-close-ok" disabled={busy} onClick={close}><Ico n="lock" />Close round</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
+  </DialogShell>;
+}
+
+function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: boolean; mine: boolean }) {
+  const [ask, setAsk] = useState(false), [closing, setClosing] = useState(false);
   const [s, setS] = useState<string[]>(() => r.questions.map((_, i) => String(r.mine?.[i] ?? ''))), [busy, setBusy] = useState(false);
   const full = s.every(Boolean);
   const submit = (e: FormEvent) => {
@@ -106,7 +130,7 @@ function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boole
     void answerRound(r.id, s.map(Number)).then(ok => { setBusy(false); if (ok) toast('Thanks, your answer is in.') });
   };
   return <Card as="form" id="hc-open" onSubmit={submit} aria-labelledby="hc-open-h">
-    <SectionHead headingId="hc-open-h" title={`${r.name} · open`}><Meta as="span" id="hc-count">{`${r.answers} answered`}</Meta>
+    <SectionHead headingId="hc-open-h" title={`${r.name} · open`}><Meta as="span" id="hc-count">{`${r.answers} of ${size} answered`}</Meta>
       {/* Delete stays out of the row of answer and Close round, in the round's ⋯ menu. */}
       {manage ? <RowMenu id="hc-more" triggerId="hc-more-btn" label={`Actions for ${r.name}`} tip="More">
         <Item id="hc-del" className="danger" onSelect={() => setAsk(true)}><Ico n="trash" />Delete round…</Item>
@@ -118,13 +142,10 @@ function OpenRound({ r, manage, mine }: { r: Round; manage: boolean; mine: boole
     </FieldGroup>) : <p className="hint">Only the team's people answer its health check.</p>}
     <div className="btns">
       {mine ? <button className="btn pri" id="hc-send" type="submit" disabled={busy || !full}><Ico n="check" />{r.mine ? 'Update answer' : 'Send answer'}</button> : null}
-      {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => void closeRound(r.id)}><Ico n="lock" />Close round</button> : null}
+      {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => setClosing(true)}><Ico n="lock" />Close round…</button> : null}
     </div>
-    <DialogShell open={ask} onClose={() => setAsk(false)} dismiss="backdrop" labelledBy="hc-del-h" id="hc-del-dlg" className="sm">
-      <h2 id="hc-del-h">{`Delete ${r.name}?`}</h2>
-      <p>Its answers go with it. This can't be undone.</p>
-      <div className="btns"><button className="btn danger" type="button" id="hc-del-ok" disabled={gone} onClick={del}><Ico n="trash" />Delete round</button><button className="btn" type="button" onClick={() => setAsk(false)}>Cancel</button></div>
-    </DialogShell>
+    <DeleteRound r={r} open={ask} onClose={() => setAsk(false)} />
+    <CloseRound r={r} size={size} open={closing} onClose={() => setClosing(false)} />
   </Card>;
 }
 
@@ -134,17 +155,21 @@ const avgOf = (r: Round, q: string) => {
   return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
 };
 
-function Trend({ rounds, questions }: { rounds: Round[]; questions: string[] }) {
+function Trend({ rounds, questions, d }: { rounds: Round[]; questions: string[]; d: Pulse }) {
   const [q, setQ] = useState('all'), [table, setTable] = useState(false);
   const shown = rounds.slice(0, TREND).reverse(), pick = q === 'all' || questions.includes(q) ? q : 'all';
+  // A round closed with too few answers shows no averages: a gap in the chart, dashes in the table (#680).
+  const few = shown.some(r => r.answers < MIN_ANSWERS);
   return <section className="vel" aria-labelledby="hc-trend-h">
     <SectionHead className="vel-hd" title="Trend" headingId="hc-trend-h">
       {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...questions.map(x => ({ v: x, l: x }))]} /> : null}
       {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
         choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
     </SectionHead>
-    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} />
+    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} d={d} />
       : <Chart shown={shown} q={pick} />}
+    {few ? <p className="hint" id="hc-few">{`A round answered by fewer than ${MIN_ANSWERS} people shows no averages: with so few, they would give people's scores away.`}</p> : null}
+    {shown.length && !table && (d.can_manage || shown.some(r => r.can_close)) ? <p className="hint" id="hc-manage">Reopen or delete a closed round from the Table.</p> : null}
   </section>;
 }
 
@@ -174,13 +199,22 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
   </figure>;
 }
 
-function TrendTable({ shown }: { shown: Round[] }) {
-  const qs = [...new Set(shown.flatMap(r => r.questions))];
+function TrendTable({ shown, d }: { shown: Round[]; d: Pulse }) {
+  const qs = [...new Set(shown.flatMap(r => r.questions))], acts = d.can_manage || shown.some(r => r.can_close);
+  // deleting: the closed round whose Delete question is open.
+  const [deleting, setDeleting] = useState<Round | null>(null);
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="hc-table" aria-label="Average score per question and round">
-    <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}</tr></thead>
-    <tbody>{shown.map(r => <tr key={r.id}><th scope="row" className="cap-who">{r.name}<Meta as="span">{` · ${when(r.closed ?? r.created)}`}</Meta></th><td data-l="Answers">{r.answers}</td>
-      {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
-  </table></div>;
+    <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}{acts ? <th scope="col"><span className="vh">Actions</span></th> : null}</tr></thead>
+    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who">{r.name}<Meta as="span">{` · ${when(r.closed ?? r.created)}`}</Meta></th>
+      <td data-l="Answers">{r.answers < MIN_ANSWERS ? `${r.answers}, too few for averages` : r.answers}</td>
+      {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}
+      {acts ? <td data-l="Actions">{r.can_close || d.can_manage ? <RowMenu id={`hc-rm-${r.id}`} label={`Actions for ${r.name}`} tip="More">
+        {r.can_close ? <Item data-reopen={r.id} disabled={!!d.open} tip={d.open ? `Close ${d.open.name} first: a team has one round open at a time.` : undefined}
+          onSelect={() => { void reopenRound(r.id).then(ok => { if (ok) toast(`${r.name} is open again.`) }) }}><Ico n="undo" />Reopen round</Item> : null}
+        {d.can_manage ? <Item data-delround={r.id} className="danger" onSelect={() => setDeleting(r)}><Ico n="trash" />Delete round…</Item> : null}
+      </RowMenu> : null}</td> : null}</tr>)}</tbody>
+  </table>
+  {deleting ? <DeleteRound key={deleting.id} r={deleting} open onClose={() => setDeleting(null)} /> : null}</div>;
 }
 
 /** The team's PM (or an admin) changes the questions; a round asks those it started with. */

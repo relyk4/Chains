@@ -4,6 +4,7 @@
 // one per sprint when started for a Calendar sprint. Off until an admin turns it on (the owner's choice). Live like
 // Retrospectives (decision 92): GET /api/pulse?rev=N answers {rev, unchanged: true} until something changed.
 import type { Database } from "bun:sqlite";
+import { MIN_ANSWERS } from "../shared/pulse";
 import { can, canSee, type Person } from "./access";
 import { head, isDict, loads, now, strip, type Dict } from "./compat";
 import { moduleOn } from "./modules";
@@ -25,8 +26,6 @@ CREATE TABLE IF NOT EXISTS pulse_answers(round_id TEXT NOT NULL, person_id INTEG
 export const DEFAULT_QUESTIONS = ["We deliver work we're proud of", "Our pace is sustainable", "We're learning and getting better",
   "We help each other", "We enjoy working together"];
 export const MAX_QUESTIONS = 8, QUESTION_LEN = 120, ROUNDS_MAX = 50;
-/** Fewest answers a round shows averages for. */
-export const MIN_ANSWERS = 3;
 const ID = /^[\w-]{1,64}$/;
 
 interface Round { id: string; team_id: number; sprint_id: number | null; name: string; created: number; created_by: number; closed: number | null; questions: string }
@@ -79,7 +78,9 @@ function teamArg(con: Database, me: Person, v: unknown): number | Reply {
 function listJson(con: Database, me: Person, team: number): Dict {
   const rows = con.query("SELECT * FROM pulse_rounds WHERE team_id=? ORDER BY created DESC LIMIT ?").all(team, ROUNDS_MAX + 1) as Round[];
   const open = rows.find(r => r.closed === null);
-  return { rev: rev(), team_id: team, team: teamName(con, team), questions: questionsOf(con, team), can_manage: can(me, "team", { team_id: team }),
+  // team_size: who can answer, so a round's count reads "2 of 4 answered" (#680).
+  const size = (con.query("SELECT COUNT(*) n FROM people WHERE team_id=?").get(team) as { n: number }).n;
+  return { rev: rev(), team_id: team, team: teamName(con, team), team_size: size, questions: questionsOf(con, team), can_manage: can(me, "team", { team_id: team }),
     open: open ? roundJson(con, open, me) : null, rounds: rows.filter(r => r.closed !== null).slice(0, ROUNDS_MAX).map(r => roundJson(con, r, me)) };
 }
 
@@ -145,6 +146,15 @@ export function routePulse(method: string, p: string[], q: Map<string, string>, 
     if (!manage) return err(403, "Only who started the round, the team's PM or an admin can close it");
     if (r.closed !== null) return err(409, "This round is closed");
     con.query("UPDATE pulse_rounds SET closed=? WHERE id=?").run(t, r.id);
+    bumps++;
+    return [listJson(con, me, r.team_id), 200];
+  }
+  // Reopen a closed round (#680), by whoever may close it, while the team has no other round open; its answers stay.
+  if (act === "reopen" && method === "POST") {
+    if (!manage) return err(403, "Only who started the round, the team's PM or an admin can reopen it");
+    if (r.closed === null) return err(409, "This round is open");
+    if (con.query("SELECT 1 FROM pulse_rounds WHERE team_id=? AND closed IS NULL").get(r.team_id)) return err(409, "The team has a round open; close it first");
+    con.query("UPDATE pulse_rounds SET closed=NULL WHERE id=?").run(r.id);
     bumps++;
     return [listJson(con, me, r.team_id), 200];
   }

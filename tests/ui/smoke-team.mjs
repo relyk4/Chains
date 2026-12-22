@@ -1384,6 +1384,37 @@ try {
       ok(await until(async () => (await idea()).score?.value === 80 && !P.$('#id-sc'), 'the saved score'), 'fixed, Save saves the score shown')}
     P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page'); P.$('#hc-new').click(); await settle(); P.$('#hc-go').click();
     ok(await until(() => !P.$('#hc-start') && P.$('#hc-open'), 'the open round'), 'Start round opens a dialog; starting closes it and shows the open round');
+    // #680: Close round asks first, saying how many of the team answered and that under 3 no averages show; a closed
+    // round says why it has none, and reopens from the trend's table (Mo started it); the PM deletes a closed round.
+    {const l = await api(MO, 'GET', 'pulse'), rid = l.open.id, scores = l.open.questions.map(() => 4);
+      await api(MO, 'PUT', `pulse/${rid}/answer`, {scores}); await api(SAM, 'PUT', `pulse/${rid}/answer`, {scores});
+      await live(() => P.$('#hc-count')?.textContent === `2 of ${l.team_size} answered`, 'the count of two');
+      ok(l.team_size === 4, 'the open round counts answers out of the team: ' + P.$('#hc-count').textContent);
+      P.$('#hc-close').click(); await settle();
+      ok(P.$('#hc-close-h')?.textContent === `Close ${l.open.name}?` && P.$('#hc-close-dlg p').textContent.startsWith('2 of 4 answered. Averages show only once at least 3 people answered, so this round will show none.')
+        && (await api(MO, 'GET', 'pulse')).open?.id === rid, 'Close round asks first, saying 2 of 4 answered is too few for averages');
+      P.$$('#hc-close-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+      ok(!P.$('#hc-close-dlg') && P.$('#hc-open') && (await api(MO, 'GET', 'pulse')).open?.id === rid, 'Cancel leaves the round open');
+      P.$('#hc-close').click(); await settle(); P.$('#hc-close-ok').click(); await until(() => !P.$('#hc-close-dlg') && !P.$('#hc-open') && P.$('#hc-few'), 'the round closed');
+      ok(P.$('#hc-few').textContent === 'A round answered by fewer than 3 people shows no averages: with so few, they would give people\'s scores away.' && !(await api(MO, 'GET', 'pulse')).open,
+        'a round closed with 2 answers says why the trend has no averages for it');
+      P.$('[data-hc-as=table]').click(); await settle();
+      ok(P.$(`#hc-table tr[data-round="${rid}"] td[data-l=Answers]`)?.textContent === '2, too few for averages', 'the table says the answers were too few');
+      P.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle();
+      ok(P.$(`[data-reopen="${rid}"]`) && !P.$(`[data-delround="${rid}"]`), 'who started a round may reopen it, and only a manager may delete it');
+      P.$(`[data-reopen="${rid}"]`).click(); await until(() => P.$('#hc-open'), 'the round open again');
+      ok((await api(MO, 'GET', 'pulse')).open?.answers === 2, 'Reopen round opens it again with its answers');
+      await api(MO, 'POST', `pulse/${rid}/close`, {});
+      const W = await page(PAT, html);
+      W.$('#hc-btn').click(); await until(() => W.$('#hc-new'), 'Pat\'s Health check'); W.$('[data-hc-as=table]').click(); await settle();
+      W.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle(); W.$(`[data-delround="${rid}"]`).click(); await settle();
+      ok(W.$('#hc-del-h')?.textContent === `Delete ${l.open.name}?` && W.$('#hc-del-dlg p').textContent === 'Its answers go with it, and it leaves the trend. This can\'t be undone.', 'the PM deletes a closed round after a question');
+      W.$$('#hc-del-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+      ok((await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Cancel keeps the closed round');
+      W.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle(); W.$(`[data-delround="${rid}"]`).click(); await settle(); W.$('#hc-del-ok').click();
+      await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
+      ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
+      W.close()}
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // per-plan access (#375): a viewer gets the plan read-only; someone not granted it doesn't see it
