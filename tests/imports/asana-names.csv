@@ -1,0 +1,5 @@
+Task ID,Created At,Completed At,Last Modified,Name,Section/Column,Assignee,Assignee Email,Start Date,Due Date,Tags,Notes,Projects,Parent task,Blocked By (Dependencies),Blocking (Dependencies)
+1201,2027-01-04,2027-01-08,2027-01-08,Research vendors,Done,Ann Lee,ann@x.com,,2027-01-08,,,Vendor selection,,,Shortlist vendors
+1202,2027-01-04,,2027-01-09,Shortlist vendors,In progress,Bo Chen,bo@x.com,,2027-01-15,,,Vendor selection,,Research vendors,Sign contract
+1203,2027-01-04,,2027-01-09,Sign contract,To do,Ann Lee,ann@x.com,,2027-01-29,,,Vendor selection,,Shortlist vendors,
+1204,2027-01-05,,2027-01-09,Call references,To do,Bo Chen,bo@x.com,,2027-01-12,,,Vendor selection,Shortlist vendors,,

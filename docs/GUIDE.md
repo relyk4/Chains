@@ -732,7 +732,10 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   columns to fields: name, ticket key, type, epic/feature, owner, status, dates,
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
-  or row numbers (Smartsheet "Predecessors").
+  or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
+  whose heading is the field's name or holds it as a whole word ("Planned
+  start"), never from letters inside another word; a date field also needs a
+  column that holds dates. A field with no such column says *Not in file*.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with
   dots (`05.03.2027`) are always day first. A date the import can't be sure of
@@ -742,13 +745,18 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   recognised by their columns and mapped for you (the preview says which):
   - Azure DevOps: Epics become objectives and Features features, placed by
     *Parent*; *Tags* are labels and the last part of *Iteration Path* the sprint.
+    An item on the project alone (`Fabrikam`) is in no sprint, and a part named
+    as a PI (`Fabrikam\PI 27.1\Sprint 3`) is the item's PI.
   - Trello: each card is a task, its list its status; label colours are dropped
     and archived cards are done.
   - Asana: *Section/Column* is the status, a completed task is done, *Blocked By*
-    links, and a subtask joins its parent's feature.
+    links (it names the blocking tasks, as *Parent task* names the parent), and
+    a subtask joins its parent's feature.
   - Monday: *Status*, *Person*, *Tags*, and *Timeline* as target start and end.
   - Shortcut: stories under their epic (a feature), *Iteration* as the sprint.
-  A status whose name matches one of the plan's own statuses keeps it.
+  A status whose name matches one of the plan's own statuses keeps it. The row
+  list's *Type* shows the file's own word (an Azure DevOps Epic is "Objective ·
+  Epic"), and "Not imported" names only the columns the import doesn't read.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
   ones saved before it was renamed from Planner. *More* > *Download* > *Plan file (JSON)* holds the whole plan, as a
   version from History does: its items, roadmap, Decision log, Risks & issues, statuses, saved filters and shared Grid
