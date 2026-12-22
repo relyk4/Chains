@@ -16,6 +16,8 @@ import { openItem } from './QuickEdit';
 import { mselRange } from './Bulk';
 import { DateField } from '../ui/DateField';
 import { dateWhy, readDate } from '../model/dateText';
+import { itemDateWhy, type DateKey } from '../model/taskDates';
+import { today } from '../../../shared/dates';
 import { OwnerOut } from '../ui/controls';
 import { useRaidFlag } from '../state/raid';
 import { RaidFlag } from './raidparts';
@@ -331,10 +333,12 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   // An objective's or feature's target start and end (#557) keep each other's side: the calendar greys out the wrong days.
   const grp = isGrp(it) ? (k === 'startBy' ? { max: it.due || undefined } : k === 'due' ? { min: it.startBy || undefined } : null) : null;
   const outside = grp ? GRP_ORDER : undefined;
-  if (col.d) return <DateField {...p} {...grp} outside={outside} onRefuse={toast} aria-invalid={bad || undefined} value={val} onCommit={v => commit(null, v)} clearable={false}
+  // A task's or external's dates keep their order and follow its status (#612).
+  const rule = DATES[k] ? (v: string) => itemDateWhy(it, k as DateKey, v, today()) : undefined;
+  if (col.d) return <DateField {...p} {...grp} outside={outside} check={rule} onRefuse={toast} aria-invalid={bad || undefined} value={val} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => {
       if (e.key === 'Enter' || e.key === 'Tab') {
-        const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : '';
+        const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : v && rule ? rule(v) : '';
         if (why) { e.preventDefault(); e.stopPropagation(); setBad(true); toast(why); return }
         if (v !== null) cur.current = v;
       }
@@ -343,7 +347,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     onBlur={e => {
       if (e.currentTarget.parentElement!.contains(e.relatedTarget)) return;
       const v = readDate(e.currentTarget.value, false, grp?.min, grp?.max);
-      if (v === null) { fin.current = true; done(null) } else commit(null, v);
+      if (v === null || (v && rule?.(v))) { fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
