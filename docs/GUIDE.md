@@ -8,6 +8,10 @@ Jira. The [README](../README.md) has the short tour.
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
   The name at the top of the page is trimmed of spaces when you leave it and
   takes up to 200 characters; typing past that is refused with a message.
+  Behind a sign-in, while you have no plan (you haven't made one and nobody has
+  shared one with you), the page says *You have no plans yet*, with *New plan*
+  and *Import*. It never makes a plan for you; one that someone shares with you
+  opens by itself within a few seconds.
 - **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
@@ -25,7 +29,8 @@ Jira. The [README](../README.md) has the short tour.
   *Transfer…* it to someone else. The old owner keeps only what their role or a
   grant gives them, so on a restricted plan they may lose access. Someone who
   loses access to the plan they have open (or whose open plan is deleted) is
-  moved to another plan at the page's next check, with a message saying why;
+  moved to another plan at the page's next check, with a message saying why
+  (to *You have no plans yet* when it was their last);
   with unsaved changes the plan stays on screen so they can export them.
 - **Who else is here** (behind a sign-in): the initials of anyone else who
   has the plan open show at the top, next to Search; hover for their names.
@@ -1011,8 +1016,8 @@ an admin turns it on in *Settings* > *Modules*.
   team's PM or an admin can). *Close round…* asks first, saying how many of
   the team answered ("2 of 4") and whether that's enough for averages. A
   closed round can be reopened, with its answers, from the trend's *Table*
-  (⋯ > *Reopen round*, while no other round is open); the PM or an admin can
-  delete it there too.
+  (the ⋯ beside the round's name > *Reopen round*, while no other round is
+  open); the PM or an admin can delete it there too.
 - **Trend**: closed rounds show as a chart, for all questions or one, or as a
   table of each question's average per round. A round answered by fewer than
   3 people has no averages, and the page says why.

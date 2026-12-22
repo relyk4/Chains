@@ -36,7 +36,8 @@ type Ctx = { url: string; init: Record<string, string>; hash: string; undo: (() 
 /** Sets a state up on one server before its page loads (localStorage to add in `init`, the page's `hash`). Each thing
  * it makes registers its cleanup in `undo` as soon as it exists, so a prep that fails partway still cleans up. */
 type Prep = (c: Ctx) => Promise<void>;
-// The sample plan each server makes on its first page load, archived once so only the fresh copies show in the sidebar.
+// The sample plan each server without a sign-in makes on its first page load, archived once so only the fresh copies
+// show in the sidebar.
 const samples = new Map<string, Promise<{ name: string; data: unknown }>>();
 const sample = (url: string) => samples.get(url) ?? (samples.set(url, (async () => {
   const open = async () => (await api<{ id: string; archived: boolean }[]>(url, 'plans')).find(p => !p.archived);
@@ -51,6 +52,19 @@ const freshPlan: Prep = async c => {
   c.init['planner.last'] = id;
 };
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example';
+// Behind a sign-in the page makes no plan by itself (#770), so each --demo-users server gets its sample plan once, as
+// Mo, from Settings > Plans and storage; a reference build from before #770 has made one on that first load already.
+const teamSamples = new Map<string, Promise<void>>();
+const teamSample = (b: Browser, url: string) => teamSamples.get(url) ?? (teamSamples.set(url, (async () => {
+  if ((await api<unknown[]>(url, 'plans', 'GET', undefined, MO)).length) return;
+  const ctx = await b.newContext();
+  try {
+    await ctx.addInitScript(who => localStorage.setItem('planner.demo', who), MO);
+    const p = await ctx.newPage();
+    await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
+    if (await p.$('#noplans')) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForSelector('#tal .ptx') }
+  } finally { await ctx.close() }
+})()), teamSamples.get(url)!);
 /** A Scrum poker session Pat started with three stories, Pat and Sam voted on the first; Mo (the page) joins it. */
 const poker = (revealed: boolean): Prep => async c => {
   const { id } = await api<{ id: string }>(c.url, 'poker', 'POST', { name: 'Sprint 12 estimates' }, PAT), u = 'poker/' + id;
@@ -228,6 +242,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
   const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}) }, hash: '', undo: [] };
   let failed = true;
   try {
+    if (st.team) await teamSample(b, url);
     await (st.prep ?? (st.team ? null : freshPlan))?.(c);
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
     try {

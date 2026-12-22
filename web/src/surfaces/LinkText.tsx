@@ -5,7 +5,8 @@
 import * as PO from '@radix-ui/react-popover';
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { hasMd, parseMd, type Inline } from '../model/markdown';
-import { chipText, GONE, hasLinks, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
+import { GONE } from '../../../shared/links';
+import { chipText, hasLinks, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';

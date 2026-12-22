@@ -1,5 +1,6 @@
 // Links typed into text (#353, decision 114): `[[item:<id>]]`, `[[dec:<id>]]`, `[[raid:<id>]]`. The token, the trigger
 // that opens the picker as `#` or `[[` is typed, and the picker's fuzzy ranking. Pure: LinkTextArea and LinkText read it.
+import { GONE, LINK_RE as RE } from '../../../shared/links';
 import { DST, live, RAIDT, tkKey } from './core';
 import type { Computed, Item, Plan } from './types';
 
@@ -7,7 +8,6 @@ export type LinkKind = 'item' | 'dec' | 'raid';
 /** A run of text or a link; at: where it starts in the text (a stable key while the text is drawn). */
 export type Seg = { t: 'text'; s: string; at: number } | { t: 'link'; kind: LinkKind; id: string; at: number };
 
-const RE = /\[\[(item|dec|raid):([\w-]{1,64})\]\]/g;
 export const linkToken = (kind: LinkKind, id: string) => `[[${kind}:${id}]]`;
 export const hasLinks = (s: string) => s.includes('[[') && new RegExp(RE.source).test(s);
 
@@ -80,9 +80,6 @@ export function linkLabel(S: Plan, C: Computed, kind: LinkKind, id: string): { t
   const r = S.raid?.find(x => x.id === id);
   return r ? { text: r.title || `Untitled ${RAIDT[r.type].toLowerCase()}`, type: RAIDT[r.type] } : null;
 }
-
-/** What a link to something deleted reads as, by kind. */
-export const GONE: Record<LinkKind, string> = { item: 'item gone', dec: 'decision gone', raid: 'risk or issue gone' };
 
 /** A link's chip text: its label with the type in front for a decision or RAID entry, or '' when it's gone. */
 export function chipText(S: Plan, C: Computed, kind: LinkKind, id: string): string {

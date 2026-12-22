@@ -129,8 +129,10 @@ function Plans({ page }: { page: Page }) {
 }
 
 function Releases({ page }: { page: Page }) {
-  const { C } = useStore(s => s.plan), view = useStore(s => s.v.view), relPage = useStore(s => s.v.relPage);
+  const { C } = useStore(s => s.plan), view = useStore(s => s.v.view), relPage = useStore(s => s.v.relPage), none = useStore(s => s.noPlans);
   const on = (id: string | null) => page === 'plan' && view === 'rel' && relPage === id;
+  // No plan to open (#770): no releases to list.
+  if (none) return null;
   return <RailSec id="rail-rel" ls={K.relRail} summary={<><span>Releases</span><span id="rail-rel-n">{C.rel.length}</span></>}>
     <div className="rail-rel-l" id="rail-rel-l" aria-label="Releases in this plan" role="group">
       <RailButton on={on(null)} data-rp="" name="All releases" onClick={() => { if (leaveSettings()) openRel(null) }} />
@@ -176,12 +178,20 @@ function DemoSwitch() {
   return <label className="field acct-demo">Signed in as<Select id="demo-as" value={demo.id} options={opts} onChange={switchDemo} /></label>;
 }
 
+/** New plan: an empty one, opened with its name selected to type over. */
+export async function startPlan() {
+  if (!leaveSettings()) return;
+  await newPlan(blank(), 'Untitled plan');
+  const t = document.getElementById('ttl') as HTMLInputElement | null;
+  t?.focus(); t?.select();
+}
+
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
   const page = usePage();
   return <nav className="rail" id="rail" aria-label="Plans, releases and tools">
     <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
-      <button className="btn pri" id="new-plan" onClick={async () => { if (!leaveSettings()) return; await newPlan(blank(), 'Untitled plan'); const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }}><Ico n="plus" />New plan</button>
+      <button className="btn pri" id="new-plan" onClick={startPlan}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
     </div>
     {/* One scroll area for every list and page; only you and Settings stay pinned at the foot (decision 34). */}

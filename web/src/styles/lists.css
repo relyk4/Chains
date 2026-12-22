@@ -157,7 +157,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 
 /* ======================================================================= quick find and keyboard shortcuts (find.js) */
 .qf-dlg{width:min(640px,100%);max-height:70vh}
-.qf-dlg kbd{display:inline-block;min-width:1.4em;padding:1px var(--s2);margin:0 var(--s1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-1);background:var(--pane);color:var(--ink);font:inherit;font-size:var(--t-xs);text-align:center}
+.qf-dlg kbd,.pk-keys kbd{display:inline-block;min-width:1.4em;padding:1px var(--s2);margin:0 var(--s1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-1);background:var(--pane);color:var(--ink);font:inherit;font-size:var(--t-xs);text-align:center}
 .qf-q{font:inherit;font-size:var(--t-lg);padding:var(--s4) var(--s5);border:0;border-bottom:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none}
 .qf-list{list-style:none;margin:0;padding:var(--s2) 0;overflow:auto;flex:1}
 .qf-o{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);cursor:pointer;font-size:var(--t-md)}

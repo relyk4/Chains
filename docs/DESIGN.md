@@ -73,12 +73,13 @@ them.
 | PI plan | `--plan-tally` / `--plan-tally-sm` the pinned tally column (phone narrower), `--plan-list` the PI dialog's sprint list height, `--plan-head` / `--plan-head-ink` the PI's title row (dark in both themes), `--plan-band` a sprint's header band (calmer in dark); `--cap-num` a capacity number column, `--cap-num-sm` the same between 600 and 900px, `--cap-min` the capacity table's least width | the Team tab's PI plan (#227) |
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
 | Velocity | `--vel-w` the most width of a chart's summary line and empty state (the chart fills its panel), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
+| Health check | `--hc-round` the most width of a round's name in the trend's table before it wraps, so the pinned Round column keeps the round's ⋯ in view | #815 |
 | Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover | the High-level roadmap's sheet (#571) |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
-| Scrum poker | `--pk-card-w` / `--pk-card-h` a card, `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
+| Scrum poker | `--pk-card-w` / `--pk-card-h` a card of a phone's deck, `--pk-pick-w` / `--pk-pick-h` / `--pk-pick-t` a card of the deck to pick from on a wider page and its figure, `--pk-seat-w` / `--pk-seat-h` the card in a person's row (#795), `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-count` / `--pk-count-t` the 3, 2, 1 countdown's disc and its figure (#819), `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
@@ -751,6 +752,29 @@ and says so on a line under it.
 A number and what it counts (`.bad` turns it red). On the release page
 (`.relp-k`) phones lay them out two to a row, the number above its label; the
 page's actions (`.relp-a`) get their own row there, Edit release first.
+
+### Scrum poker round `.pk-round` (`poker.css`, #157, #795)
+One column, top to bottom: the story (`.pk-cur`); your deck (`.pk-deck` of `.pk-card`, large and centred) or, after the
+reveal, the results (`.pk-tiles`: most picked and spread, the bar chart, the final estimate); then the people (`.pk-ppl`):
+the round's bar (`.pk-status`: how many voted, the clock, Reveal cards or who reveals, Skip, and Vote again once
+revealed) over a table (`.pk-table`) of one row a person, the name left and the card (`.pk-face`) at the row's end under
+*Story points*. A card is dashed while thinking, striped face down once voted, and face up after the reveal, when the
+rows go by card from the lowest. The owner chose this list over cards laid out round a table (#795); keep it.
+
+The story's description (`.pk-desc`) is drawn like an item's Notes (`MdText`). A story from a plan has *Task details*
+(`#pk-task`) beside its title, before and after the reveal: it opens the task's editor panel (`#dr`) on the poker page,
+and the panel follows the round from story to story. On a wide screen `.pk-body` ends at the panel's edge, as the map's
+board does, so cards can still be picked; up to 1440px the story list (`.pk-stories`) steps aside for it; under 900px
+the panel covers the round. A click on the poker page doesn't close the panel (#809).
+
+The last three seconds before a timed reveal, a 3 · 2 · 1 countdown's (`#pk-count`, on the bar for everyone) or a vote
+timer's, are drawn large for everyone: `.pk-count`, a solid disc (`--pk-count`) with the figure (`--pk-count-t`) over
+the middle of the page, clicked through so a card can still be picked. The bar's clock (`.pk-elapsed`) shows only with
+the session's *Show how long the round has run* option on; the owner has no use for a clock (#819).
+
+Under the people sits the legend of poker's keys (`.pk-keys`, #837): the *Poker* group of the shortcut sheet drawn with
+the sheet's own key caps (`KeyCaps`), so the two can't disagree, as one quiet row that wraps. R shows only for someone
+who may reveal; the legend is not drawn with single-key shortcuts off, nor on a touch screen.
 
 ### Calendar month `.om` (`calendar.css`, #191)
 
