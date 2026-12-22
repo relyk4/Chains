@@ -115,4 +115,22 @@ describe("SharedTeamDataTest", () => {
       expect(await seq()).toBe(s + 2);
     },
   }, test);
+
+  test("a team tells whoever may delete it what deleting it deletes (#581)", async () => {
+    const t = (await as(ADA, "POST", "/api/teams", { name: "Holds" })).id;
+    expect((await team(t)).holds).toEqual({ sprints: 0, pis: 0, objectives: 0, plans: 0 });
+    const s = (await as(ADA, "POST", "/api/sprints", { team_id: t, name: "H1", start: "2031-05-05", end: "2031-05-16" })).id;
+    const pi = (await as(ADA, "POST", "/api/pis", { team_id: t, name: "HP", sprint_ids: [s] })).id;
+    await as(ADA, "POST", "/api/objectives", { pi_id: pi, title: "One", planned_bv: 3 });
+    await as(ADA, "PUT", "/api/objectives/level", { team_id: t, level: "sprint" });
+    await as(ADA, "POST", "/api/objectives", { team_id: t, period: `sprint:${s}`, title: "Two", planned_bv: 3 });
+    const plan = (await as(ADA, "POST", "/api/plans", { name: "Held" })).id;
+    await as(ADA, "PATCH", `/api/plans/${plan}`, { team: t });
+    expect((await team(t)).holds).toEqual({ sprints: 1, pis: 1, objectives: 2, plans: 1 });
+    // A PM sees their team without it: only an admin may delete a team.
+    expect((await as(PAT, "GET", "/api/teams")).every((x: Json) => !("holds" in x))).toBe(true);
+    await as(ADA, "DELETE", `/api/teams/${t}`);
+    expect((await call(ADA, "GET", `/api/sprints/${s}`))[0]).toBe(404);
+    expect((await call(ADA, "GET", `/api/pis/${pi}`))[0]).toBe(404);
+  });
 });

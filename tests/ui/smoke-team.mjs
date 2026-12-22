@@ -771,6 +771,25 @@ try {
     ok(C.$('#pt-new-open') && C.$$('#pt-teams [data-team] .pt-mo').length === C.$$('#pt-teams [data-team]').length, 'an admin can add a team and open every team');
     C.$('#pt-teams [data-team] .pt-mo').click(); await settle();
     ok(C.$('#pt-team-dlg [aria-label^="Team name,"]') && C.$('#pt-del-ask'), 'a team\'s dialog holds its rename and Delete team');
+    // #581: Delete team… names what goes (sprints, PIs, objectives) and who is left with no team; Cancel keeps it all.
+    {const ADA = 'ada@demo.example', t0 = (await api(ADA, 'GET', 'teams')).find(t => t.name === C.$('#pt-team-h').textContent), h = t0.holds;
+      C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-dlg'), 'the Delete team question');
+      const say = C.$('#pt-del-dlg p').textContent;
+      ok(h.sprints > 0 && h.pis > 0 && C.$('#pt-del-h').textContent === `Delete ${t0.name}?` && say.startsWith(`Its ${h.sprints} sprints with their capacity and velocity history, ${h.pis} PI`)
+        && say.includes(`Its ${t0.size} people`) && say.endsWith('left with no team. This can\'t be undone.'), 'Delete team… names the sprints, PIs and people it touches: ' + say);
+      [...C.$$('#pt-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
+      ok(!C.$('#pt-del-dlg') && C.$('#pt-team-dlg') && (await api(ADA, 'GET', 'teams')).some(t => t.id === t0.id) && (await api(ADA, 'GET', 'sprints?team=' + t0.id)).sprints.length === h.sprints,
+        'Cancel keeps the team and its sprints');
+      const tmp = await api(ADA, 'POST', 'teams', {name: 'QA tmp'}), sp = await api(ADA, 'POST', 'sprints', {team_id: tmp.id, name: 'S1', start: '2031-03-03', end: '2031-03-14'});
+      C.$('#pt-team-close').click(); await C.refresh();
+      (await until(() => C.$(`#pt-teams [data-team="${tmp.id}"] .pt-mo`), 'the new team')).click(); await settle();
+      C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-dlg'), 'the Delete team question');
+      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. This can\'t be undone.',
+        'a team with one sprint and nobody on it says just that');
+      C.$('#pt-del-dlg [data-del]').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
+      ok(!C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
+        'Delete team in the question deletes the team with its sprint, then both dialogs close');
+      [...C.$$('#pt-teams [data-team]')].find(r => r.dataset.team === String(t0.id)).querySelector('.pt-mo').click(); await settle()}
     // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.
     const rm = () => C.$(`#pt-mem-list [data-rm="${ids[SAM]}"]`);
     await until(rm, 'the team\'s members');

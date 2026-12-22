@@ -2,6 +2,8 @@
 // opens the team's dialog: the rename, its members (#489), the sign-in group mapping (#212) and, for admins, Delete team. Admins add a
 // team from the toolbar; a typed but not yet added name holds Settings once on closing (#211).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { pl } from '../model/core';
+import { api } from '../state/api';
 import { toast } from '../state/store';
 import { addTeam, deleteTeam, listedPeople, mapTeam, renameTeam, type People as P, type Person, type Team } from '../state/team';
 import { IconButton, Segmented } from '../ui/controls';
@@ -34,7 +36,17 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
   const canRename = t.can.includes('rename'), canDelete = t.can.includes('delete'), map = (data.settings.groups || t.source === 'group') && t.can.includes('map');
   // adding: Add people shows in place of the team; back: it just closed, so focus returns to its button.
   // picked: people ticked in Add people, which Esc or a click outside would drop, so those nudge instead.
-  const [sure, setSure] = useState(false), [adding, setAdding] = useState(false), [back, setBack] = useState(false), [picked, setPicked] = useState(false);
+  const [adding, setAdding] = useState(false), [back, setBack] = useState(false), [picked, setPicked] = useState(false);
+  // asking: the team as just read, while Delete team's question is open (#581); it closes once the team is gone.
+  const [asking, setAsking] = useState<Team | null>(null), [busy, setBusy] = useState(false);
+  const ask = () => {
+    setBusy(true);
+    void api<Team[]>('GET', '/api/teams').then(ts => setAsking(ts.find(x => x.id === t.id) ?? t), (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  };
+  const del = (x: Team) => {
+    setBusy(true);
+    void deleteTeam(x).then(onClose, (e: Error) => { setBusy(false); toast(e.message) });
+  };
   const leave = () => { setAdding(false); setPicked(false); setBack(true) };
   return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy={adding ? 'pt-pick-h' : 'pt-team-h'} dismiss={adding ? 'form' : 'backdrop'} dirty={adding && picked}
     onEscape={adding ? () => { if (picked) return 'nudge'; leave(); return 'done' } : undefined}>
@@ -46,12 +58,30 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
     </div>
     <Members t={t} data={data} onAdd={() => setAdding(true)} back={back} onLeft={onClose} />
     <div className="btns">
-      {canDelete ? sure ? <><span className="hint">Its people and plans are left with no team.</span>
-        <button className="btn danger" data-del={t.id} aria-label={`Delete team ${t.name}`} onClick={() => deleteTeam(t).then(onClose, (e: Error) => toast(e.message))}><Ico n="trash" />Delete team</button></>
-        : <button className="btn quiet danger" id="pt-del-ask" onClick={() => setSure(true)}><Ico n="trash" />Delete team…</button> : null}
+      {canDelete ? <button className="btn quiet danger" id="pt-del-ask" disabled={busy} onClick={ask}><Ico n="trash" />Delete team…</button> : null}
       <span className="grow"></span><button className="btn pri" id="pt-team-close" onClick={onClose}>Done</button>
     </div></>}
+    <DialogShell open={!!asking} onClose={() => setAsking(null)} dismiss="backdrop" labelledBy="pt-del-h" id="pt-del-dlg" className="sm">
+      {asking ? <><h2 id="pt-del-h">{`Delete ${asking.name}?`}</h2>
+        <p>{teamGoes(asking)}</p>
+        <div className="btns"><button className="btn danger" data-del={t.id} aria-label={`Delete team ${t.name}`} disabled={busy} onClick={() => del(asking)}><Ico n="trash" />Delete team</button>
+          <button className="btn" onClick={() => setAsking(null)}>Cancel</button></div></> : null}
+    </DialogShell>
   </DialogShell>;
+}
+
+/** What deleting a team deletes and what it leaves with no team (#581): the sprints (their capacity, so the velocity
+ * built from it), PIs and objectives go, with the cadence, retro templates and dashboard; people and plans stay. */
+function teamGoes(t: Team) {
+  const h = t.holds ?? { sprints: 0, pis: 0, objectives: 0, plans: 0 }, and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
+  // "is" for one thing alone ("Its 1 PI is deleted"), "are" for more.
+  const verb = (ns: number[]) => (ns.filter(Boolean).length === 1 && ns.some(n => n === 1) ? 'is' : 'are');
+  const gone = [h.sprints && `${pl(h.sprints, 'sprint')} with ${h.sprints === 1 ? 'its' : 'their'} capacity and velocity history`, h.pis && pl(h.pis, 'PI'),
+    h.objectives && `${pl(h.objectives, 'objective')} with ${h.objectives === 1 ? 'its' : 'their'} confidence votes`].filter(x => typeof x === 'string');
+  const left = [t.size && pl(t.size, 'person', 'people'), h.plans && pl(h.plans, 'plan')].filter(x => typeof x === 'string');
+  return (gone.length ? `Its ${and(gone)} ${verb([h.sprints, h.pis, h.objectives])} deleted, along with any sprint cadence, retro templates and dashboard it has.`
+    : 'Any sprint cadence, retro templates and dashboard it has are deleted.')
+    + (left.length ? ` Its ${and(left)} ${verb([t.size, h.plans])} left with no team.` : '') + ' This can\'t be undone.';
 }
 
 function NewTeam({ onDraft, warn }: { onDraft: (name: string) => void; warn: boolean }) {
