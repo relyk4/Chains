@@ -30,6 +30,8 @@ export interface Tool {
   role?: Role;
   /** It changes something: needs the module's change access too (#429), and apps ask before running it. */
   writes?: boolean;
+  /** A change the module lets its viewers make (a member's confidence vote under `view`): offered without change access. */
+  viewerWrites?: boolean;
   /** It deletes or overwrites something: apps should ask first. */
   destructive?: boolean;
   /** Offered only while this holds, for a tool an admin's option turns off (Holiday banking for marking a day worked). */
@@ -41,6 +43,21 @@ export interface Tool {
 
 /** A refusal from the API, in its own words, as a tool error. */
 export const refusal = (r: Res, extra: Dict = {}): Out => ({ summary: typeof r.body?.error === "string" ? r.body.error : `The server answered ${r.status}`, data: extra, error: true });
+
+/** One /api call's body, or its refusal as the tool's answer. */
+export async function call(ctx: Ctx, method: string, path: string, body?: Dict): Promise<JsonVal> {
+  const r = await ctx.api(method, path, body);
+  return r.status >= 400 ? refusal(r) : r.body;
+}
+
+/** The one entry of `list` that `ref` names: its id, one of `keys` exactly (any case), else the one entry whose key
+ * contains it; several or none answer as a tool error naming the matches, never a guess. */
+export function pick(list: readonly JsonVal[], ref: unknown, keys: readonly string[], what: string): JsonVal {
+  const low = String(ref).trim().toLowerCase(), has = (x: JsonVal, f: (s: string) => boolean) => keys.some(k => f(String(x[k] ?? "").toLowerCase()));
+  const hit = list.filter(x => String(x.id) === low || has(x, s => s === low)), near = hit.length ? hit : list.filter(x => has(x, s => s.includes(low)));
+  if (near.length === 1) return near[0];
+  return { summary: near.length ? `${near.length} ${what}s match that; name one exactly.` : `No ${what} matches that.`, data: { matches: near.slice(0, 20).map(x => ({ id: x.id, name: x[keys[0]!] })) }, error: true } satisfies Out;
+}
 
 /** A YYYY-MM-DD argument. */
 export const DAY = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "a date, YYYY-MM-DD" };

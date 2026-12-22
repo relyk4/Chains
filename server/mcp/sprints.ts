@@ -6,7 +6,7 @@ import { today } from "../../shared/dates";
 import { velocity } from "../../web/src/model/velocity";
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
-import { DAY, refusal, type Ctx, type Out, type Tool } from "./kit";
+import { call, DAY, pick, type Ctx, type Out, type Tool } from "./kit";
 import { isOut, plural } from "./planread";
 
 const TEAM = { team_id: { type: "integer", description: "another team's id (admins); default your own team" } };
@@ -14,17 +14,12 @@ const SPRINT = { type: "string", description: "the sprint, by name (\"Sprint 4\"
 const PERSON = { type: "integer", description: "the person's id (from calendar_capacity)" };
 const SP = { type: "number", description: "story points, 0 to 999 in halves" };
 
-/** One /api call's body, or its refusal. */
-async function get(ctx: Ctx, method: string, path: string, body?: Dict): Promise<JsonVal> {
-  const r = await ctx.api(method, path, body);
-  return r.status >= 400 ? refusal(r) : r.body;
-}
 const q = (a: Dict) => a.team_id === undefined ? "" : `?team=${String(a.team_id)}`;
 const title = (s: JsonVal) => s.label ? `${String(s.name)} · ${String(s.label)}` : String(s.name);
 
 /** The sprint list of a's team, and the sprint `ref` names in it (default: in progress, else next). */
 async function sprintOf(ctx: Ctx, a: Dict, ref: unknown = a.sprint): Promise<{ list: JsonVal; s: JsonVal } | Out> {
-  const list = await get(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
+  const list = await call(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
   const ss = list.sprints as JsonVal[], day = today(CFG.timezone);
   if (ref === undefined) {
     const s = ss.find(x => x.start <= day && x.end >= day) ?? ss.find(x => x.start > day);
@@ -43,10 +38,8 @@ async function sprintIds(ctx: Ctx, a: Dict, refs: string): Promise<number[] | Ou
 }
 /** The PI `ref` names among a's team's. */
 async function piOf(ctx: Ctx, a: Dict): Promise<JsonVal> {
-  const r = await get(ctx, "GET", `/api/pis${q(a)}`); if (isOut(r)) return r;
-  const low = String(a.pi).trim().toLowerCase(), ps = r.pis as JsonVal[];
-  const hit = ps.filter(p => String(p.id) === low || String(p.name).toLowerCase() === low), near = hit.length ? hit : ps.filter(p => String(p.name).toLowerCase().includes(low));
-  return near.length === 1 ? near[0] : { summary: near.length ? `${near.length} PIs match that; name one exactly.` : "Your team has no PI by that name; calendar_pis lists them.", error: true };
+  const r = await call(ctx, "GET", `/api/pis${q(a)}`);
+  return isOut(r) ? r : pick(r.pis as JsonVal[], a.pi, ["name"], "PI");
 }
 
 const sprintOut = (s: JsonVal) => ({ id: s.id, name: title(s), ...(s.goal ? { goal: s.goal } : {}), start: s.start, end: s.end, workdays: s.workdays, ...(s.repeats ? { repeats: true } : {}),
@@ -65,7 +58,7 @@ export const SPRINTS: Tool[] = [
     input: { type: "object", properties: TEAM, additionalProperties: false },
     covers: ["GET /api/sprints"],
     async run(ctx, a) {
-      const r = await get(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(r)) return r;
+      const r = await call(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(r)) return r;
       const c = r.cadence;
       return { summary: `${plural((r.sprints as unknown[]).length, "sprint")}${c ? `, repeating every ${plural(c.weeks as number, "week")}` : ""}.`,
         data: { team_id: r.team_id, can_edit: r.can_edit, sprints: (r.sprints as JsonVal[]).map(sprintOut), ...(c ? { cadence: { weeks: c.weeks, first: c.first, pattern: c.pattern, ahead: c.ahead } } : {}),
@@ -79,7 +72,7 @@ export const SPRINTS: Tool[] = [
       goal: { type: "string", description: "the sprint goal, a sentence" }, ...TEAM }, required: ["name", "start", "end"], additionalProperties: false },
     covers: ["POST /api/sprints"],
     async run(ctx, a) {
-      const r = await get(ctx, "POST", "/api/sprints", { ...a }); if (isOut(r)) return r;
+      const r = await call(ctx, "POST", "/api/sprints", { ...a }); if (isOut(r)) return r;
       return { summary: `Sprint added: ${String(r.start)} to ${String(r.end)}.`, data: { sprint: sprintOut(r) } };
     },
   },
@@ -91,7 +84,7 @@ export const SPRINTS: Tool[] = [
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
       const body = Object.fromEntries(["name", "label", "goal", "start", "end"].filter(k => a[k] !== undefined).map(k => [k, a[k]]));
-      const r = await get(ctx, "PATCH", `/api/sprints/${String(s.s.id)}`, { ...body, rev: s.s.rev }); if (isOut(r)) return r;
+      const r = await call(ctx, "PATCH", `/api/sprints/${String(s.s.id)}`, { ...body, rev: s.s.rev }); if (isOut(r)) return r;
       return { summary: "Sprint changed.", data: { sprint: sprintOut(r) } };
     },
   },
@@ -102,7 +95,7 @@ export const SPRINTS: Tool[] = [
     covers: [],
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
-      const r = await get(ctx, "DELETE", `/api/sprints/${String(s.s.id)}`, { rev: s.s.rev }); if (isOut(r)) return r;
+      const r = await call(ctx, "DELETE", `/api/sprints/${String(s.s.id)}`, { rev: s.s.rev }); if (isOut(r)) return r;
       return { summary: "Sprint deleted." };
     },
   },
@@ -116,16 +109,16 @@ export const SPRINTS: Tool[] = [
     }, additionalProperties: false },
     covers: ["PUT / DELETE /api/sprints/cadence"],
     async run(ctx, a) {
-      const list = await get(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
+      const list = await call(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
       const c = list.cadence, team = list.team_id as number;
       if (a.stop === true) {
         if (!c) return { summary: "Your team's sprints don't repeat.", error: true };
-        const r = await get(ctx, "DELETE", "/api/sprints/cadence", { team_id: team, rev: c.rev }); if (isOut(r)) return r;
+        const r = await call(ctx, "DELETE", "/api/sprints/cadence", { team_id: team, rev: c.rev }); if (isOut(r)) return r;
         return { summary: "Sprints no longer repeat; the ones made stay." };
       }
       const body: Dict = { team_id: team, ...(c ? { weeks: c.weeks, first: c.first, pattern: c.pattern, first_n: c.first_n, ahead: c.ahead, rev: c.rev } : {}) };
       for (const k of ["weeks", "first", "pattern", "first_n", "ahead"]) if (a[k] !== undefined) body[k] = a[k];
-      const r = await get(ctx, "PUT", "/api/sprints/cadence", body); if (isOut(r)) return r;
+      const r = await call(ctx, "PUT", "/api/sprints/cadence", body); if (isOut(r)) return r;
       return { summary: `Sprints repeat every ${plural(r.cadence.weeks as number, "week")}.`, data: { sprints: (r.sprints as JsonVal[]).map(sprintOut) } };
     },
   },
@@ -136,7 +129,7 @@ export const SPRINTS: Tool[] = [
     covers: ["GET /api/capacity"],
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
-      const t = await get(ctx, "GET", `/api/capacity?sprint=${String(s.s.id)}`); if (isOut(t)) return t;
+      const t = await call(ctx, "GET", `/api/capacity?sprint=${String(s.s.id)}`); if (isOut(t)) return t;
       const n = over(t);
       return { summary: `${plural((t.rows as unknown[]).length, "person", "people")}; ${n ? `${plural(n, "person is", "people are")} over capacity` : "nobody over capacity"}.`, data: table(t) };
     },
@@ -149,15 +142,15 @@ export const SPRINTS: Tool[] = [
     covers: ["PATCH /api/capacity/{sprint}/{person}"],
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
-      const t = await get(ctx, "GET", `/api/capacity?sprint=${String(s.s.id)}`); if (isOut(t)) return t;
+      const t = await call(ctx, "GET", `/api/capacity?sprint=${String(s.s.id)}`); if (isOut(t)) return t;
       const row = (t.rows as JsonVal[]).find(r => r.person_id === a.person_id);
       if (!row) return { summary: "That person isn't in this sprint's table; calendar_capacity lists who is.", error: true };
       const body: Dict = { rev: row.rev };
       if (a.planned_sp !== undefined) body.planned_sp = a.planned_sp;
       if (a.auto === true) body.planned_sp = null;
       for (const k of ["completed_sp", "counted"]) if (a[k] !== undefined) body[k] = a[k];
-      const r = await get(ctx, "PATCH", `/api/capacity/${String(s.s.id)}/${String(a.person_id)}`, body); if (isOut(r)) return r;
-      const t2 = await get(ctx, "GET", `/api/capacity?sprint=${String(s.s.id)}`); if (isOut(t2)) return t2;
+      const r = await call(ctx, "PATCH", `/api/capacity/${String(s.s.id)}/${String(a.person_id)}`, body); if (isOut(r)) return r;
+      const t2 = await call(ctx, "GET", `/api/capacity?sprint=${String(s.s.id)}`); if (isOut(t2)) return t2;
       const mine = (t2.rows as JsonVal[]).find(x => x.person_id === a.person_id);
       return { summary: mine?.flag === "open" ? "Saved; they are now over capacity." : "Saved.", data: { row: mine ? rowOut(mine) : null, totals: t2.totals } };
     },
@@ -169,7 +162,7 @@ export const SPRINTS: Tool[] = [
     covers: ["POST / DELETE /api/capacity/{sprint}/{person}/ack"],
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
-      const r = await get(ctx, a.undo === true ? "DELETE" : "POST", `/api/capacity/${String(s.s.id)}/${String(a.person_id)}/ack`); if (isOut(r)) return r;
+      const r = await call(ctx, a.undo === true ? "DELETE" : "POST", `/api/capacity/${String(s.s.id)}/${String(a.person_id)}/ack`); if (isOut(r)) return r;
       return { summary: a.undo === true ? "The flag is raised again." : "Kept anyway; the flag is down until their days off change." };
     },
   },
@@ -180,7 +173,7 @@ export const SPRINTS: Tool[] = [
     covers: ["POST /api/capacity/{sprint}/copy"],
     async run(ctx, a) {
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
-      const t = await get(ctx, "POST", `/api/capacity/${String(s.s.id)}/copy`); if (isOut(t)) return t;
+      const t = await call(ctx, "POST", `/api/capacity/${String(s.s.id)}/copy`); if (isOut(t)) return t;
       return { summary: `Copied; ${over(t) ? `${plural(over(t), "person is", "people are")} over capacity` : "nobody over capacity"}.`, data: table(t) };
     },
   },
@@ -190,7 +183,7 @@ export const SPRINTS: Tool[] = [
     input: { type: "object", properties: { last: { type: "integer", description: "how many ended sprints (default 8)" }, ...TEAM }, additionalProperties: false },
     covers: ["GET /api/velocity"],
     async run(ctx, a) {
-      const list = await get(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
+      const list = await call(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
       const v = velocity(list.sprints as JsonVal[], today(CFG.timezone)), shown = (v.shown).slice(-Math.max(1, (a.last as number | undefined) ?? 8));
       const per = await ctx.api("GET", `/api/velocity?team=${String(list.team_id)}`);
       return {
@@ -206,7 +199,7 @@ export const SPRINTS: Tool[] = [
     input: { type: "object", properties: TEAM, additionalProperties: false },
     covers: ["GET /api/workload"],
     async run(ctx, a) {
-      const w = await get(ctx, "GET", `/api/workload${q(a)}`); if (isOut(w)) return w;
+      const w = await call(ctx, "GET", `/api/workload${q(a)}`); if (isOut(w)) return w;
       const sp = w.sprints as JsonVal[];
       const people = (w.people as JsonVal[]).map(p => ({ person_id: p.person_id, name: p.name, sprints: (p.sprints as JsonVal[]).map((x, i) => ({ sprint: sp[i]?.title ?? sp[i]?.name, ...x })) }));
       const heavy = people.filter(p => p.sprints.some(x => (x.assigned_sp as number) > ((x.available_sp as number | null) ?? Infinity))).length;
@@ -220,7 +213,7 @@ export const SPRINTS: Tool[] = [
     input: { type: "object", properties: TEAM, additionalProperties: false },
     covers: ["GET /api/pis"],
     async run(ctx, a) {
-      const r = await get(ctx, "GET", `/api/pis${q(a)}`); if (isOut(r)) return r;
+      const r = await call(ctx, "GET", `/api/pis${q(a)}`); if (isOut(r)) return r;
       return { summary: `${plural((r.pis as unknown[]).length, "PI")}.`, data: { pis: (r.pis as JsonVal[]).map(p => ({ id: p.id, name: p.name, start: p.start, end: p.end, sprint_ids: p.sprint_ids, ip_sprint_id: p.ip_sprint_id, workdays: p.workdays })) } };
     },
   },
@@ -234,7 +227,7 @@ export const SPRINTS: Tool[] = [
       const body: Dict = { name: a.name, ...(a.team_id === undefined ? {} : { team_id: a.team_id }) };
       if (typeof a.sprints === "string") { const ids = await sprintIds(ctx, a, a.sprints); if (isOut(ids)) return ids; body.sprint_ids = ids }
       if (typeof a.ip_sprint === "string") { const ip = await sprintOf(ctx, a, a.ip_sprint); if (isOut(ip)) return ip; body.ip_sprint_id = ip.s.id }
-      const r = await get(ctx, "POST", "/api/pis", body); if (isOut(r)) return r;
+      const r = await call(ctx, "POST", "/api/pis", body); if (isOut(r)) return r;
       return { summary: "PI added.", data: { pi: { id: r.id, name: r.name, start: r.start, end: r.end, sprint_ids: r.sprint_ids } } };
     },
   },
@@ -249,7 +242,7 @@ export const SPRINTS: Tool[] = [
       const body: Dict = { rev: p.rev, ...(a.name === undefined ? {} : { name: a.name }) };
       if (typeof a.sprints === "string") { const ids = await sprintIds(ctx, a, a.sprints); if (isOut(ids)) return ids; body.sprint_ids = ids }
       if (typeof a.ip_sprint === "string") { const ip = await sprintOf(ctx, a, a.ip_sprint); if (isOut(ip)) return ip; body.ip_sprint_id = ip.s.id }
-      const r = await get(ctx, "PATCH", `/api/pis/${String(p.id)}`, body); if (isOut(r)) return r;
+      const r = await call(ctx, "PATCH", `/api/pis/${String(p.id)}`, body); if (isOut(r)) return r;
       return { summary: "PI changed.", data: { pi: { id: r.id, name: r.name, start: r.start, end: r.end, sprint_ids: r.sprint_ids } } };
     },
   },
@@ -260,7 +253,7 @@ export const SPRINTS: Tool[] = [
     covers: [],
     async run(ctx, a) {
       const p = await piOf(ctx, a); if (isOut(p)) return p;
-      const r = await get(ctx, "DELETE", `/api/pis/${String(p.id)}`, { rev: p.rev }); if (isOut(r)) return r;
+      const r = await call(ctx, "DELETE", `/api/pis/${String(p.id)}`, { rev: p.rev }); if (isOut(r)) return r;
       return { summary: "PI deleted; its sprints stay." };
     },
   },
@@ -271,7 +264,7 @@ export const SPRINTS: Tool[] = [
     covers: ["GET /api/pis/{id}/capacity"],
     async run(ctx, a) {
       const p = await piOf(ctx, a); if (isOut(p)) return p;
-      const r = await get(ctx, "GET", `/api/pis/${String(p.id)}/capacity`); if (isOut(r)) return r;
+      const r = await call(ctx, "GET", `/api/pis/${String(p.id)}/capacity`); if (isOut(r)) return r;
       const tables = (r.tables as JsonVal[]).map(table), n = (r.tables as JsonVal[]).reduce((s: number, t) => s + over(t), 0);
       return { summary: `${plural(tables.length, "sprint")}; ${n ? `${n} over-capacity ${n === 1 ? "flag" : "flags"}` : "nobody over capacity"}.`, data: { tables } };
     },

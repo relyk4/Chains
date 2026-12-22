@@ -4,25 +4,14 @@
 // and every change is in History and the audit log under the person with the token named (#708).
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
-import { refusal, type Ctx, type Out, type Tool } from "./kit";
+import { call, pick, type Ctx, type Out, type Tool } from "./kit";
 import { at, isOut, more, page, PAGE, plural } from "./planread";
 
 const PERSON = { type: "string", description: "the person, by name, sign-in id or id" };
 const TEAM = { type: "string", description: "the team, by name or id" };
 
-async function get(ctx: Ctx, method: string, path: string, body?: Dict): Promise<JsonVal> {
-  const r = await ctx.api(method, path, body);
-  return r.status >= 400 ? refusal(r) : r.body;
-}
-/** The one entry of `list` that `ref` names: its id, a key exactly (any case), else the one that contains it. */
-function one(list: JsonVal[], ref: unknown, keys: string[], what: string): JsonVal {
-  const low = String(ref).trim().toLowerCase(), has = (x: JsonVal, f: (s: string) => boolean) => keys.some(k => f(String(x[k] ?? "").toLowerCase()));
-  const hit = list.filter(x => String(x.id) === low || has(x, s => s === low)), near = hit.length ? hit : list.filter(x => has(x, s => s.includes(low)));
-  if (near.length === 1) return near[0];
-  return { summary: near.length ? `${near.length} ${what}s match that; name one exactly.` : `No ${what} by that name.`, data: { matches: near.slice(0, 20).map(x => ({ id: x.id, name: x.name })) }, error: true };
-}
-const personOf = async (ctx: Ctx, ref: unknown) => { const l = await get(ctx, "GET", "/api/people"); return isOut(l) ? l : one(l as JsonVal[], ref, ["name", "login"], "person") };
-const teamOf = async (ctx: Ctx, ref: unknown) => { const l = await get(ctx, "GET", "/api/teams"); return isOut(l) ? l : one(l as JsonVal[], ref, ["name"], "team") };
+const personOf = async (ctx: Ctx, ref: unknown) => { const l = await call(ctx, "GET", "/api/people"); return isOut(l) ? l : pick(l as JsonVal[], ref, ["name", "login"], "person") };
+const teamOf = async (ctx: Ctx, ref: unknown) => { const l = await call(ctx, "GET", "/api/teams"); return isOut(l) ? l : pick(l as JsonVal[], ref, ["name"], "team") };
 const personOut = (p: JsonVal, teams: Map<number, string>) => ({ id: p.id, login: p.login, name: p.name, team: p.team_id === null ? null : teams.get(p.team_id) ?? p.team_id, role: p.role,
   ...(p.capacity_pct !== undefined ? { capacity_pct: p.capacity_pct } : {}), ...(p.has_password === false ? { can_sign_in: false } : {}), ...(p.last_seen ? { last_seen: at(p.last_seen) } : {}) });
 const teamNames = async (ctx: Ctx) => { const t = await ctx.api("GET", "/api/teams"); return new Map<number, string>(t.status === 200 ? (t.body as JsonVal[]).map(x => [x.id, x.name]) : []) };
@@ -30,7 +19,7 @@ const teamNames = async (ctx: Ctx) => { const t = await ctx.api("GET", "/api/tea
 /** PATCH a person with their current rev; the reply in short. */
 async function patchPerson(ctx: Ctx, ref: unknown, body: Dict, said: string): Promise<Out> {
   const p = await personOf(ctx, ref); if (isOut(p)) return p;
-  const r = await get(ctx, "PATCH", `/api/people/${String(p.id)}`, { ...body, rev: p.rev }); if (isOut(r)) return r;
+  const r = await call(ctx, "PATCH", `/api/people/${String(p.id)}`, { ...body, rev: p.rev }); if (isOut(r)) return r;
   return { summary: said, data: { person: personOut(r, await teamNames(ctx)) } };
 }
 
@@ -40,7 +29,7 @@ export const TEAM_TOOLS: Tool[] = [
     input: { type: "object", properties: { query: { type: "string" }, team: TEAM, ...PAGE }, additionalProperties: false },
     covers: ["GET /api/people"],
     async run(ctx, a) {
-      const l = await get(ctx, "GET", "/api/people"); if (isOut(l)) return l;
+      const l = await call(ctx, "GET", "/api/people"); if (isOut(l)) return l;
       const teams = await teamNames(ctx), low = typeof a.query === "string" ? a.query.toLowerCase() : null;
       let team: number | null | undefined;
       if (a.team !== undefined) { const t = await teamOf(ctx, a.team); if (isOut(t)) return t; team = t.id as number }
@@ -84,7 +73,7 @@ export const TEAM_TOOLS: Tool[] = [
     async run(ctx, a) {
       const body: Dict = { login: a.login, ...(a.name === undefined ? {} : { name: a.name }), ...(a.role === undefined ? {} : { role: a.role }) };
       if (a.team !== undefined) { const t = await teamOf(ctx, a.team); if (isOut(t)) return t; body.team_id = t.id }
-      const r = await get(ctx, "POST", "/api/people", body); if (isOut(r)) return r;
+      const r = await call(ctx, "POST", "/api/people", body); if (isOut(r)) return r;
       return { summary: "Added. They can sign in once an admin or their PM sets a temporary password in People & teams.", data: { person: personOut(r, await teamNames(ctx)) } };
     },
   },
@@ -93,7 +82,7 @@ export const TEAM_TOOLS: Tool[] = [
     input: { type: "object", properties: {}, additionalProperties: false },
     covers: ["GET / POST /api/teams"],
     async run(ctx) {
-      const l = await get(ctx, "GET", "/api/teams"); if (isOut(l)) return l;
+      const l = await call(ctx, "GET", "/api/teams"); if (isOut(l)) return l;
       return { summary: `${plural((l as unknown[]).length, "team")}.`, data: { teams: (l as JsonVal[]).map(t => ({ id: t.id, name: t.name, size: t.size, ...(t.follows ? { follows_group: t.group } : {}) })) } };
     },
   },
@@ -101,7 +90,7 @@ export const TEAM_TOOLS: Tool[] = [
     name: "team_add", title: "Add a team", role: "admin", writes: true, description: "Add a team.",
     input: { type: "object", properties: { name: { type: "string" } }, required: ["name"], additionalProperties: false },
     covers: [],
-    async run(ctx, a) { const r = await get(ctx, "POST", "/api/teams", { name: a.name }); return isOut(r) ? r : { summary: "Team added.", data: { team: { id: r.id, name: r.name } } } },
+    async run(ctx, a) { const r = await call(ctx, "POST", "/api/teams", { name: a.name }); return isOut(r) ? r : { summary: "Team added.", data: { team: { id: r.id, name: r.name } } } },
   },
   {
     name: "team_rename", title: "Rename a team", role: "pm", writes: true, description: "Rename a team (its PM or an admin).",
@@ -109,7 +98,7 @@ export const TEAM_TOOLS: Tool[] = [
     covers: ["PATCH / DELETE /api/teams/{id}"],
     async run(ctx, a) {
       const t = await teamOf(ctx, a.team); if (isOut(t)) return t;
-      const r = await get(ctx, "PATCH", `/api/teams/${String(t.id)}`, { name: a.name, rev: t.rev }); return isOut(r) ? r : { summary: "Team renamed." };
+      const r = await call(ctx, "PATCH", `/api/teams/${String(t.id)}`, { name: a.name, rev: t.rev }); return isOut(r) ? r : { summary: "Team renamed." };
     },
   },
   {
@@ -118,14 +107,14 @@ export const TEAM_TOOLS: Tool[] = [
     covers: [],
     async run(ctx, a) {
       const t = await teamOf(ctx, a.team); if (isOut(t)) return t;
-      const r = await get(ctx, "DELETE", `/api/teams/${String(t.id)}`, { rev: t.rev }); return isOut(r) ? r : { summary: "Team deleted; its people and plans have no team now." };
+      const r = await call(ctx, "DELETE", `/api/teams/${String(t.id)}`, { rev: t.rev }); return isOut(r) ? r : { summary: "Team deleted; its people and plans have no team now." };
     },
   },
   {
     name: "team_settings", title: "People & teams settings", description: "Who People & teams lists: people inactive for how many days are hidden, and whether only people mapped to a team show.",
     input: { type: "object", properties: {}, additionalProperties: false },
     covers: ["GET / PATCH /api/teams/settings"],
-    async run(ctx) { const r = await get(ctx, "GET", "/api/teams/settings"); return isOut(r) ? r : { summary: "People & teams settings.", data: { inactive_days: r.inactive_days, mapped_only: r.mapped_only } } },
+    async run(ctx) { const r = await call(ctx, "GET", "/api/teams/settings"); return isOut(r) ? r : { summary: "People & teams settings.", data: { inactive_days: r.inactive_days, mapped_only: r.mapped_only } } },
   },
   {
     name: "team_change_settings", title: "Change People & teams settings", role: "admin", writes: true,
@@ -134,7 +123,7 @@ export const TEAM_TOOLS: Tool[] = [
     covers: [],
     async run(ctx, a) {
       const body = Object.fromEntries(["inactive_days", "mapped_only"].filter(k => a[k] !== undefined).map(k => [k, a[k]]));
-      const r = await get(ctx, "PATCH", "/api/teams/settings", body); return isOut(r) ? r : { summary: "Saved.", data: { inactive_days: r.inactive_days, mapped_only: r.mapped_only } };
+      const r = await call(ctx, "PATCH", "/api/teams/settings", body); return isOut(r) ? r : { summary: "Saved.", data: { inactive_days: r.inactive_days, mapped_only: r.mapped_only } };
     },
   },
   {
@@ -148,7 +137,7 @@ export const TEAM_TOOLS: Tool[] = [
       let team = ctx.me.role === "admin" || ctx.me.team_id === null ? "" : `&team=${ctx.me.team_id}`;
       if (a.team !== undefined) { const t = await teamOf(ctx, a.team); if (isOut(t)) return t; team = `&team=${String(t.id)}` }
       const lim = Math.min(500, Math.max(1, (a.limit as number | undefined) ?? 50));
-      const r = await get(ctx, "GET", `/api/team/history?limit=500${team}`); if (isOut(r)) return r;
+      const r = await call(ctx, "GET", `/api/team/history?limit=500${team}`); if (isOut(r)) return r;
       const since = typeof a.since === "string" ? Date.parse(`${a.since}T00:00:00Z`) / 1000 : null, by = typeof a.by === "string" ? a.by.toLowerCase() : null;
       const list = (r as JsonVal[]).filter(c => (since === null || c.at >= since) && (by === null || String(c.by).toLowerCase().includes(by))).slice(0, lim);
       return { summary: `${plural(list.length, "change")}.`, data: { changes: list.map(c => ({ at: at(c.at), by: c.by, kind: c.kind, summary: c.summary })) } };

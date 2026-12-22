@@ -4,18 +4,14 @@
 // integration settings need the integrations admin token, which no tool takes (epic decision 12).
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
-import { refusal, type Ctx, type Out, type Tool } from "./kit";
+import { call, type Ctx, type Out, type Tool } from "./kit";
 import { at, isOut, plural } from "./planread";
 
 const MODULE = { type: "string", description: "the module, by name or id (calendar, poker, retros, objectives, decisions, raid, reports, roadmap, standup, health, ideas)" };
 
-async function get(ctx: Ctx, method: string, path: string, body?: Dict): Promise<JsonVal> {
-  const r = await ctx.api(method, path, body);
-  return r.status >= 400 ? refusal(r) : r.body;
-}
 /** The module `ref` names; Access tokens is refused here, before the API refuses it. */
 async function moduleOf(ctx: Ctx, ref: unknown): Promise<JsonVal> {
-  const l = await get(ctx, "GET", "/api/modules"); if (isOut(l)) return l;
+  const l = await call(ctx, "GET", "/api/modules"); if (isOut(l)) return l;
   const low = String(ref).trim().toLowerCase(), ms = l as JsonVal[];
   const m = ms.find(x => x.id === low || String(x.name).toLowerCase() === low) ?? (ms.filter(x => String(x.name).toLowerCase().includes(low)).length === 1 ? ms.find(x => String(x.name).toLowerCase().includes(low)) : undefined);
   if (!m) return { summary: "No module by that name; admin_modules lists them.", error: true };
@@ -24,7 +20,7 @@ async function moduleOf(ctx: Ctx, ref: unknown): Promise<JsonVal> {
 }
 const moduleOut = (m: JsonVal) => ({ id: m.id, name: m.name, on: m.on, access: m.access, ...(m.needs ? { needs: m.needs } : {}), ...(m.options ? { options: m.options } : {}) });
 async function patch(ctx: Ctx, m: JsonVal, body: Dict, said: string): Promise<Out> {
-  const r = await get(ctx, "PATCH", `/api/modules/${String(m.id)}`, body); if (isOut(r)) return r;
+  const r = await call(ctx, "PATCH", `/api/modules/${String(m.id)}`, body); if (isOut(r)) return r;
   return { summary: said, data: { module: moduleOut(r) } };
 }
 
@@ -34,7 +30,7 @@ export const ADMIN_TOOLS: Tool[] = [
     input: { type: "object", properties: {}, additionalProperties: false },
     covers: ["GET / PATCH /api/modules"],
     async run(ctx) {
-      const l = await get(ctx, "GET", "/api/modules"); if (isOut(l)) return l;
+      const l = await call(ctx, "GET", "/api/modules"); if (isOut(l)) return l;
       const ms = (l as JsonVal[]).map(moduleOut);
       return { summary: `${ms.filter(m => m.on).length} of ${ms.length} modules are on.`, data: { modules: ms } };
     },
@@ -76,7 +72,7 @@ export const ADMIN_TOOLS: Tool[] = [
     async run(ctx, a) {
       const qs = [`limit=${String(Math.min(200, Math.max(1, (a.limit as number | undefined) ?? 50)))}`, a.offset === undefined ? "" : `offset=${String(a.offset)}`,
         a.action === undefined ? "" : `action=${encodeURIComponent(String(a.action))}`].filter(Boolean).join("&");
-      const r = await get(ctx, "GET", `/api/audit?${qs}`); if (isOut(r)) return r;
+      const r = await call(ctx, "GET", `/api/audit?${qs}`); if (isOut(r)) return r;
       const since = typeof a.since === "string" ? Date.parse(`${a.since}T00:00:00Z`) / 1000 : null;
       const list = (r.entries as JsonVal[]).filter(e => since === null || e.at >= since);
       return { summary: `${plural(list.length, "entry", "entries")} of ${String(r.total)}.`,
@@ -88,7 +84,7 @@ export const ADMIN_TOOLS: Tool[] = [
     input: { type: "object", properties: {}, additionalProperties: false },
     covers: ["GET /api/integrations"],
     async run(ctx) {
-      const r = await get(ctx, "GET", "/api/integrations"); if (isOut(r)) return r;
+      const r = await call(ctx, "GET", "/api/integrations"); if (isOut(r)) return r;
       const items = ((r.items ?? []) as JsonVal[]).map(i => ({ kind: i.kind, enabled: i.enabled, base_url: i.base_url, can_write: i.can_write, can_create: i.can_create, has_token: i.has_token }));
       return { summary: `${items.filter(i => i.enabled).length} of ${items.length} trackers on.`,
         data: { enabled: r.enabled, trackers: items, ...(r.calendar ? { calendar_sync: { enabled: r.calendar.enabled, hosts: r.calendar.hosts } } : {}), ...(r.webhook ? { chat_posts: { enabled: r.webhook.enabled, host: r.webhook.host } } : {}) } };
