@@ -321,6 +321,12 @@ those semantics.
   token off tokens, sign-in, passwords and the module's switch. `byline()` in `access.ts` words what a token records
   (`Name (via token "x")`): the request's `user` string for plans, `team_changes.via_token` for shared records,
   `audit()`'s `who`. The module is `tokens` in `MODULES` (off until turned on).
+- **AI tools** (#711, decision 189; `server/mcp/`): `index.ts` answers `POST /ext/mcp` (after the token check in
+  `http.ts`) for the 2026-07-28 revision and the 2025 handshake; `tools.ts` holds the registry `TOOLS` and
+  `toolsFor()`, which filters it by role and modules; each area's tools live in their own file (`whoami.ts`,
+  `calendar.ts`) built from the types in `kit.ts`. A tool's `ctx.api()` runs `route()` as the token's owner in its
+  own transaction, the same path `/ext/api/` takes. `coverage.ts` marks the rest of `docs/API.md`; `mcp.test.ts`
+  checks every row is marked.
 - **Time off** (#210, decision 79; `shared/pto.ts`, `server/timeoff.ts`,
   `surfaces/TimeOff.tsx`, `state/timeoff.ts`): `ptoYear()` runs a person's
   year in day order (pay days from `payDays()` in `shared/dates.ts` add the

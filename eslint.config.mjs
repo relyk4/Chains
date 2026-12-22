@@ -59,8 +59,9 @@ export default tseslint.config(
     },
   },
   // JsonVal is `any` at the JSON boundary until it takes `unknown`; String(v) there is the old server's str(v) on purpose.
+  // The AI tools (server/mcp) read the API's replies the same way.
   {
-    files: ['server/compat.ts', 'server/diff.ts', 'server/plans.ts', 'server/routes.ts', 'server/integrations/**/*.ts'],
+    files: ['server/compat.ts', 'server/diff.ts', 'server/plans.ts', 'server/routes.ts', 'server/integrations/**/*.ts', 'server/mcp/**/*.ts'],
     rules: { ...unsafeOff, '@typescript-eslint/no-base-to-string': 'off' },
   },
   // The API suite reads replies as untyped JSON, as a client would.

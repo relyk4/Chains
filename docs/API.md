@@ -111,6 +111,7 @@ is no identity, so access control is off and every plan is open.
 | GET / POST | `/api/tokens?all=1` | Behind a sign-in, with Access tokens on (#707; 404 *Unknown endpoint* otherwise): your access tokens, newest first, each `{id, name, created, expires, last_used, expired}` (`expires` a `YYYY-MM-DD` day or `null` for never; `last_used` Unix seconds or `null`, moved forward at most hourly), never the secret; revoked ones aren't listed. An admin's `?all=1` lists everyone's, each also with `person: {id, name, role}` (403 *Only an admin can see everyone's tokens*) / make one `{name, expires}`: 201 with the listed fields and `token`, the secret (`rct_` and 32 characters), shown only this once; only its SHA-256 is kept. 400 *Token name can't be blank*, *Token name must be text*, *expires must be a date, YYYY-MM-DD, or null for never*, *The expiry date has passed*, *You have 50 tokens: revoke one first*. Logged as `token_add` |
 | DELETE | `/api/tokens/{id}` | Revoke one of yours (an admin: anyone's): 200 `{ok: true}`, and it stops working at once. 404 *Token not found* for a revoked one, or someone else's when you aren't an admin. Logged as `token_revoke` |
 | any | `/ext/api/…` | Any `/api/` path, run as an access token's owner (#707): send `Authorization: Bearer <token>`. Replies, statuses and error texts are the `/api/` path's own, with the owner's role, team, plan access and module access as they are now. The proxy's header, `X-User`, `X-Demo-User` and the session cookie are ignored here, and a token is never accepted on `/api/`. 404 *Not found* without a sign-in, while Access tokens is off, or for a path outside `/ext/api/`. 401 with `WWW-Authenticate: Bearer realm="Relyk Chains"` and *Send an access token: Authorization: Bearer &lt;token&gt;* when there is none, or with `error="invalid_token"` and *Unknown access token*, *This access token was revoked*, *This access token has expired* (it works through its `expires` day in the server's time zone), *This access token's owner hasn't signed in to Relyk Chains for 30 days: sign in to the page to use it again* (using a token doesn't count as signing in) or, with `--local-accounts`, *This access token's owner can't sign in any more* (their password sign-in was turned off). 403 *Only PMs and admins can use Access tokens* for a member's token while the module is kept to PMs and admins, and 403 `{error: "Change your temporary password first", must_change: true}` while the owner's password is temporary. 403 *A token can't do that; sign in to the page* on `/ext/api/tokens…`, `/ext/api/auth/…`, `/ext/api/people/{id}/password`, `POST /ext/api/people` with `--local-accounts`, and changes to `/ext/api/modules/tokens`. 429 *Too many tries: wait 15 minutes and try again* after 30 unknown tokens from one address in 15 minutes. What a token changes is recorded under *{name} (via token "{token}")* (#708), at most 80 characters with the token's name cut to 30: a plan's `updated_by`, its versions' and change log's `user` (so a 409's `updated_by` too), the audit log's `who`, comments' and retro cards' `by_name`, an idea's `by_name`, inbox entries, and `by` in `/api/team/history` (and a shared record's 409 `updated_by`); it stays after the token is revoked |
+| POST | `/ext/mcp` | The MCP endpoint for AI apps (#711), signed in like `/ext/api/` (401, 404 and 429 as there; 405 for GET and DELETE); see [details](#the-mcp-endpoint-and-its-tools) |
 | GET | `/feed/{token}.ics` | The calendar feed (#205): an iCalendar file of the token owner's team's time off from 90 days back to a year ahead (PTO and Holiday days as all-day events, part-day OOO as timed events in UTC) and the team's holidays. Needs no sign-in header: the token is the key. 404 for an unknown token, without a sign-in proxy, or while the Calendar module is off |
 | GET / POST | `/api/poker` | Behind a sign-in, with Scrum poker on (#157): the live sessions `{live, sessions, archived}`, each `{id, name, here, stories, done, reveal_at}` (`reveal_at`: when its open round reveals, #404, or null); `archived` is the last 50 ended sessions, newest first, each `{id, name, created, ended, stories, done, points}` (Unix seconds; `points` sums the agreed estimates) / start one `{name}` (201, you join it). Sessions are kept in memory only, never stored |
 | GET | `/api/poker/{id}?rev=` | The session as you see it `{id, name, rev, here, revealed, current, started_ago, ends_in, options, deck, deck_name, deck_sp, auto, stories, people}` (`deck_sp`: each card's story points in deck order, null for one worth none, #402) (and you're in it for 20 seconds); `ends_in` is the vote timer's seconds left by the server's clock, and a timer that ran out reveals on this request; before the reveal others' votes are only `voted: true`. With the current `rev`: `{rev, unchanged: true}`. 404 *Session not found* once it ended |
@@ -199,6 +200,48 @@ Behind a sign-in: your team's calendar (an admin may name any `team`) from `from
 POST `/api/ooo`
 
 Add time off `{person_id, start, end, note, days, type}` (`person_id` defaults to you; `days` as above for any working days, quarter hours with `from` before `to` for OOO and no times for PTO and Holiday, and `half` `am` or `pm` for a half PTO day when an admin allows half days (#202; 4 h, 0.5 SP); working days it leaves out take `type`, `pto` or `holiday`, default `pto`); yourself, your team's PM or an admin; 400 when it overlaps that person's time off, when a day is bad, when it adds a half day while half days are off, or when Holiday days would use more than the person's Holiday bank has left that year (#208). This and the changes below return `capacity`: each sprint whose available SP it moved `{sprint_id, sprint, planned_sp, auto, from, to}` (`auto`: planned SP follows, so it is now `to`)
+
+### The MCP endpoint and its tools
+
+POST `/ext/mcp`
+
+Model Context Protocol for AI apps (#711, decision 189), JSON-RPC 2.0 written by hand, one request per POST, every
+reply `application/json` (no streams, no sessions). Signed in by an access token as for `/ext/api/`, with the same 401,
+404 and 429; GET and DELETE get 405. Two eras are answered:
+
+- **2026-07-28**: each request carries `_meta` with `io.modelcontextprotocol/protocolVersion` and
+  `io.modelcontextprotocol/clientCapabilities`, and the headers `MCP-Protocol-Version` (equal to the `_meta` one),
+  `Mcp-Method` and, for `tools/call`, `Mcp-Name` (plain, or `=?base64?…?=`). Methods: `server/discover`
+  (`supportedVersions`, `capabilities: {tools}`, `instructions`), `tools/list` (`ttlMs` 60000, `cacheScope`
+  `private`) and `tools/call`. Results carry `resultType: "complete"` and the server's `serverInfo` in `_meta`. A
+  missing or different header is 400 `-32020` (HeaderMismatch); a version other than these is 400 `-32022` with
+  `data: {supported, requested}`; missing `_meta` fields are 400 `-32602`; another method is 404 `-32601`.
+- **2025-11-25, 2025-06-18 and 2025-03-26**, for apps that start with `initialize`: it answers with the version asked
+  (or 2025-11-25), then `tools/list`, `tools/call` and `ping`; `notifications/initialized` gets 202.
+
+A body that isn't JSON is 400 `-32700`, one that isn't a single request object 400 `-32600`; a notification gets 202
+and no body. An unknown tool, or one the token's owner isn't offered, is `-32602` *Unknown tool: {name}*.
+
+`tools/list` offers what the owner may use now: a tool of a module only while the module is on and open to them (a
+change tool also needs the module's change access), and none above their role. Each tool calls the `/api/` routes as
+the owner, so the reply to a refusal is the API's own text. A tool's result is `structuredContent` (its own
+`summary`, in words with no text anyone typed, and the data, where names and notes are fields) and the same as JSON
+in one text block; `isError` is true for a refusal, with the API's message as `summary`, or for arguments that don't
+fit (*to is required*, *from must be the first day, YYYY-MM-DD*). Read tools have `readOnlyHint`, deleting ones
+`destructiveHint`.
+
+| Tool | Does | Calls |
+|---|---|---|
+| `whoami` | Who the token acts as `{person, team, token, today, timezone, modules}` | `GET /api/me`, `GET /api/health` |
+| `calendar_list_time_off` | `{from, to, person_id?, team_id?}`: entries with `id`, `rev`, `person`, `note`, `days` and `uses` (*2 PTO days*) | `GET /api/ooo` |
+| `calendar_whos_out` | `{from, to, team_id?}`: per person, the days off in the range | `GET /api/ooo` |
+| `calendar_add_time_off` | `{person_id?, start, end, type?, note?, from?, to?, half?}`: `type` `pto` (default), `holiday` or `ooo` with `from` and `to` on each working day; `half` `am` or `pm` for one PTO day | `POST /api/ooo` |
+| `calendar_change_time_off` | `{id, start?, end?, type?, note?, from?, to?, half?, rev?}`: moving keeps each day's type; with a stale `rev` the current entry comes back as `current` | `PATCH /api/ooo/{id}` |
+| `calendar_delete_time_off` | `{id, rev?}` | `DELETE /api/ooo/{id}` |
+
+The add, change and delete results name how many sprints' available capacity moved and list them as `capacity`.
+Every endpoint in the table above has a tool, is planned in a ticket of epic #706, or is left out on purpose
+(`server/mcp/coverage.ts`); a test fails when one is none of these.
 
 ### Scrum poker session actions
 

@@ -28,7 +28,7 @@ function Secret({ secret }: { secret: string }) {
     // navigator.clipboard is missing on plain-http pages reached by IP, so a missing API fails like a refusal.
     Promise.resolve().then(() => navigator.clipboard.writeText(secret)).then(() => { setCopied(true); setErr('') }, () => setErr('Copy didn\'t work here: select the token and copy it yourself.'));
   };
-  const base = location.origin + '/ext/api/';
+  const mcp = location.origin + '/ext/mcp', base = location.origin + '/ext/api/';
   return <>
     <label className="field">Your token<span className="feed-row">
       <input id="tok-secret" readOnly value={secret} onFocus={e => e.currentTarget.select()} />
@@ -36,8 +36,9 @@ function Secret({ secret }: { secret: string }) {
     </span></label>
     <p className="hint" id="tok-once">Copy it now; for safety it won't be shown again. Anyone who has it can act as you until it expires or you revoke it.</p>
     {err ? <p className="ferr" role="alert">{err}</p> : null}
-    <label className="field">Server address for scripts<input id="tok-base" readOnly value={base} onFocus={e => e.currentTarget.select()} /></label>
-    <p className="hint">A program sends the token as <code>Authorization: Bearer &lt;token&gt;</code> to this address.</p>
+    <label className="field">Address for an AI app (MCP)<input id="tok-mcp" readOnly value={mcp} onFocus={e => e.currentTarget.select()} /></label>
+    <label className="field">Address for scripts (the API)<input id="tok-base" readOnly value={base} onFocus={e => e.currentTarget.select()} /></label>
+    <p className="hint">The app or script sends the token as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
   </>;
 }
 

@@ -971,7 +971,7 @@ try {
     T.$('#tok-exp [data-exp=never]').click(); await settle();
     T.typeTo(T.$('#tok-dlg input[name=name]'), 'Claude'); T.$('#tok-make').click(); await settle();
     await until(() => T.$('#tok-secret'), 'the new secret');
-    ok(/^rct_[\w-]{32}$/.test(T.$('#tok-secret').value) && T.$('#tok-once') && T.$('#tok-base').value.endsWith('/ext/api/'), 'the secret shows once, with the address to send it to');
+    ok(/^rct_[\w-]{32}$/.test(T.$('#tok-secret').value) && T.$('#tok-once') && T.$('#tok-mcp').value.endsWith('/ext/mcp') && T.$('#tok-base').value.endsWith('/ext/api/'), 'the secret shows once, with the addresses for an AI app and for scripts');
     T.$('#tok-done').click(); await settle();
     ok(!T.$('#tok-secret') && T.$('#tok-mine [data-tok]')?.textContent.includes('Never'), 'closed, the secret is gone and the token is listed, never expiring');
     const M = await page(MO, html);

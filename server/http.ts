@@ -13,6 +13,7 @@ import { gitlabHook } from "./integrations/gitlabhook";
 import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, strip, unquote, urlparse, BadValue, type Dict } from "./compat";
 import { feedFor } from "./feed";
 import { REFUSED, tokenAuth, tokenRefused, type TokenUse } from "./tokens";
+import { mcp } from "./mcp/index";
 import { route, type Reply } from "./routes";
 import { blocked, refreshCsp } from "./security";
 import { disposition, FileBody } from "./attachments";
@@ -215,8 +216,10 @@ export function makeHandler(files: StaticFiles) {
       const [code, msg, read] = await gitlabHook(req, ip);
       return code === 204 ? sendBytes(204, "", "text/plain", "no-store", clientClose) : fail(code, msg, !read);
     }
-    if (ext && parts[0] !== "api") return fail(404, "Not found", true);
-    if (!parts.length || parts[0] !== "api") {
+    // The MCP endpoint (#711) is /ext/mcp; everything else under /ext/ is the API.
+    const mcpPath = ext && parts.length === 1 && parts[0] === "mcp";
+    if (ext && parts[0] !== "api" && !mcpPath) return fail(404, "Not found", true);
+    if (!ext && (!parts.length || parts[0] !== "api")) {
       if (method !== "GET") return fail(405, "Method not allowed", true);
       const got = files.resolve(lstripChars(url.path, "/") || "index.html");
       if (!got) return fail(404, "Not found");
@@ -270,6 +273,23 @@ export function makeHandler(files: StaticFiles) {
     if (used && tokenRefused(method, parts.slice(1))) return fail(403, REFUSED, true);
     const mustChange = (via === "local" || via === "token") && me?.pw_temp === 1;
     if (mustChange && !health && !auth) return sendJson({ error: "Change your temporary password first", must_change: true }, 403, true);
+    if (mcpPath && me && user !== null) {
+      if (method !== "POST") {
+        const out = fail(405, "Method not allowed", true);
+        out.headers.set("Allow", "POST");
+        return out;
+      }
+      // A body that isn't one JSON object is MCP's own error (parse error or invalid request), not the API's.
+      let mb: Dict | Error;
+      try {
+        mb = await readBody(req);
+      } catch (e) {
+        if (!(e instanceof SyntaxError || e instanceof RangeError || e instanceof BadValue)) throw e;
+        mb = e;
+      }
+      const [code, out] = await mcp(req.headers, mb, me, user);
+      return code === 202 ? sendBytes(202, "", "text/plain", "no-store", clientClose) : sendJson(out, code);
+    }
     // Read the body before touching the database, and answer after, so one slow client can't stall everyone.
     let b: Dict = {};
     if (WRITE_METHODS.includes(method)) {

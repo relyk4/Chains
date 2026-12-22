@@ -372,7 +372,9 @@ nothing else needs installing or setting up.
 
 A token is a secret such as `rct_…` that a program sends as
 `Authorization: Bearer <token>` to the same API under `/ext/`, for example
-`GET https://chains.corp/ext/api/plans`. It can do whatever its owner can do
+`GET https://chains.corp/ext/api/plans`. An AI app connects to the MCP address,
+`https://chains.corp/ext/mcp`, with the same token, and gets tools for what its
+owner may do (see [API.md](API.md#the-mcp-endpoint-and-its-tools)). It can do whatever its owner can do
 at that moment, with their role, team, plan access and module access, and
 nothing more; if their role changes, so does what their tokens can do. It can
 never make or revoke tokens, sign in, set a password or turn the Access tokens
@@ -397,7 +399,7 @@ an expiry day (it works through the end of that day in the server's
   never shows its owner as having a plan open.
 - **Behind a sign-in proxy**, the proxy has to pass `/ext/` to the server
   without its own sign-in, as it does for the calendar feed: with oauth2-proxy,
-  add `--skip-auth-route='^/ext/api/'`. The token is the sign-in there.
+  add `--skip-auth-route='^/ext/'`. The token is the sign-in there.
 
 ```json
 {"alex@agency.mil": "Alex Kim", "sam@agency.mil": "Sam Ortiz"}
