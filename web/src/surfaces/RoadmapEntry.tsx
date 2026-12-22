@@ -30,6 +30,9 @@ export function EntryDialog({ edit }: { edit: boolean }) {
   </DialogShell>;
 }
 
+/** A roadmap-only bar's or line's End typed before its Start (#612). */
+const RM_ORDER = "End can't be before Start.";
+
 function Text({ e, f, label, hint, placeholder }: { e: RmEntry; f: RmText; label: string; hint?: string; placeholder?: string }) {
   return <label className="field">{label}<input id={'rm-' + f} data-rmf={f} value={e[f] ?? ''} placeholder={placeholder} autoComplete="off" aria-describedby={hint ? 'rm-' + f + '-hint' : undefined}
     onFocus={beginEdit} onChange={x => typeEntry(e.id, f, x.target.value)} />{hint ? <span className="hint" id={'rm-' + f + '-hint'}>{hint}</span> : null}</label>;
@@ -75,8 +78,10 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
         hint="Drawn on the chart in place of the name. The key dates list and the tooltip keep the whole name." /> : null}
       <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={rm.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
       {own ? <div className="rm-dates">
-        <DateIn label={span ? 'Start' : k !== 'dec' ? 'Date' : e.dec === 'decided' ? 'Decided on' : 'Needed by'} id="rm-start" data-rmf="start" required value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
-        {span ? <DateIn label="End" id="rm-end" data-rmf="end" required value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} /> : null}
+        {/* A bar's or line's End never comes before its Start (#612), as dragging its end past its start is refused. */}
+        <DateIn label={span ? 'Start' : k !== 'dec' ? 'Date' : e.dec === 'decided' ? 'Decided on' : 'Needed by'} id="rm-start" data-rmf="start" required value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }}
+          check={span ? v => e.end && v > e.end ? RM_ORDER : '' : undefined} />
+        {span ? <DateIn label="End" id="rm-end" data-rmf="end" required value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} check={v => v < e.start ? RM_ORDER : ''} /> : null}
       </div> : sh.own ? <div className="rm-dates">
         {/* An open decision's day is the roadmap's own even when linked (#571): the log's date is when it was made. */}
         <DateIn label="Needed by" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" required value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />

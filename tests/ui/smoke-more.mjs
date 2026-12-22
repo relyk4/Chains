@@ -109,7 +109,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(cell('1.1.3', 'due').querySelector('input[aria-invalid=true]')?.value === 'garbage' && $('#toast').textContent.startsWith('Not a date. Type one such as 2027-03-31') && $('#gridv td.gsel') === cell('1.1.3', 'due'),
         'text that is not a date is refused in a Grid cell with a toast saying how to write one, and the selection stays on the cell (#613)');
       cell('1.1.3', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'and the cell keeps its date')}
+      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'and the cell keeps its date');
+      // A task's dates keep their order and follow its status (#612).
+      const typeRef = async (c, k, v) => {cell(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const i = cell(c, k).querySelector('input'); setVal(i, v); i.dispatchEvent(new w.Event('input', {bubbles: true})); i.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+        const ok1 = !!cell(c, k).querySelector('input[aria-invalid=true]'), msg = $('#toast').textContent; cell(c, k).querySelector('input')?.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle(); return ok1 && msg};
+      const s123 = cell('1.2.3', 'startedOn').textContent;
+      ok(await typeRef('1.1.3', 'due', '1999-12-31') === 'Target end can\'t be before target start.' && cell('1.1.3', 'due').textContent === 'Dec 5', 'a task\'s target end before its target start is refused in the Grid, as on features (#612)');
+      ok(await typeRef('1.2.3', 'startedOn', '2026-12-01') === 'A task that hasn\'t started has no actual start: set its status to In progress first.' && cell('1.2.3', 'startedOn').textContent === s123, 'an actual start on a task that has not started is refused, saying to set the status');
+      ok((await typeRef('1.1.3', 'doneOn', '2199-01-01')).startsWith('An actual date can\'t be after today'), 'an actual end in the future is refused')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
     ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
@@ -172,8 +179,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const s0 = act('startedOn'), e0 = act('doneOn');
     w.localStorage.setItem('planner.clickopens', 'quick'); pc(rn()); await settle();
     ok(['q-startBy', 'q-due', 'q-startedOn', 'q-doneOn'].every(i => $('#qe #' + i)), 'quick edit on a task holds its Target start, Target end, Actual start and Actual end');
-    typeTo($('#q-doneOn'), '2027-01-05'); await settle();
-    const qOk = act('doneOn') === 'Jan 5'; $('#undo').click(); await settle();
+    // Its actual start's own day: an actual end can't be before the start or after today (#612).
+    typeTo($('#q-doneOn'), (await mplan()).data.items.find(i => i.id === tid).startedOn); await settle();
+    const qOk = act('doneOn') === s0 && s0 !== e0; $('#undo').click(); await settle();
     ok(qOk && act('doneOn') === e0, 'an actual end typed in quick edit shows in the Grid, and one Undo takes it back');
     press('Escape', $('#q-name')); await settle(); w.localStorage.setItem('planner.clickopens', 'panel');
     pc(rn(), {shiftKey: true}); await settle();
@@ -1217,6 +1225,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     ok($('#rm-dlg #rm-label'), 'the lane\'s Add bar opens the entry editor');
     typeTo($('#rm-label'), 'Pilot workshops'); d.activeElement.blur(); await settle();
+    commit($('#rm-end'), '2000-01-01'); await settle();
+    ok($('#rm-end').getAttribute('aria-invalid') === 'true' && $('#rm-end-err')?.textContent === 'End can\'t be before Start.', 'a bar\'s End typed before its Start is refused, with a message under it (#612)');
     $('#rm-done').click(); await settle(); await saved();
     rm = (await mplan()).data.roadmap; const bar = rm.entries.find(e => e.label === 'Pilot workshops');
     ok(bar?.kind === 'bar' && bar.lane === lane.id && !bar.links && bar.start && bar.end > bar.start && $(`.rm-bar[data-rm="${bar.id}"]`), 'the roadmap-only bar saves in that lane with its dates and is drawn');

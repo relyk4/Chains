@@ -82,7 +82,11 @@ Jira. The [README](../README.md) has the short tour.
   target ("+2 days" late, "1 day early", "on time"), and a line under the box
   sums it up ("Started 2 days late. 3 days left to the target end."); the
   task's step has its own *Step* box. The actual dates fill in when the status
-  moves to In progress and Done, and you can correct them. Quick edit shows all
+  moves to In progress and Done, and you can correct them. An end can't come
+  before its start, an actual date can't be after today, an actual start needs
+  the task started and an actual end needs it done (an external's *Delivered*
+  date needs it delivered); a date that breaks one of these is refused and the
+  field says why. Quick edit shows all
   four, and the selection bar's *Dates* sets or clears the actual dates of
   several tasks at once. The Grid's columns and the CSV download
   use the same four names, and *Import* reads them as well as the older
