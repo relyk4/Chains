@@ -5,8 +5,8 @@
 // - setView(patch): view-only state (selection, filters, zoom…). Never saved with the plan, never in Undo.
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
-import { blank, norm, sample } from '../model/core';
-import { appSample } from '../model/appSample';
+import { blank, norm } from '../model/core';
+import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
@@ -610,11 +610,23 @@ export async function toggleArchived() {
   set({ showArch, archList });
 }
 
+/** The starter plan for an empty plan list (#836), in place of the sample start-up made before: a small plan whose
+ * tasks are lessons. Without a sign-in whenever the list is empty, as the sample was. Behind one, once per person and
+ * theirs alone (the server sees to both), so nobody else's list grows (#770). false when they have had theirs. */
+async function firstPlan(): Promise<boolean> {
+  const who = state.signin;
+  if (who !== null && (await api<{ had_starter?: boolean }>('GET', '/api/me')).had_starter) return false;
+  const S = norm(starter(who)) ?? blank();
+  // Another tab of theirs made it in the meantime: the list has it.
+  try { await api('POST', '/api/plans', { name: S.title, data: S, starter: true }) } catch (e) { if (!(e instanceof ApiError && e.status === 409)) throw e }
+  return true;
+}
+
 /** How often start-up tries again while the plans can't be loaded (#686). */
 export const BOOT_RETRY_MS = 5000;
 let bootT: Timer, bootP: Promise<void> | null = null;
-/** Start-up: the server's health, the plan list (seeding a sample into an empty one without a sign-in; behind one an
- * empty list stays empty and the page says so, #770), then the last plan opened. When
+/** Start-up: the server's health, the plan list (an empty one gets the starter plan, #836; behind a sign-in only once
+ * per person, after which an empty list stays empty and the page says so, #770), then the last plan opened. When
  * the plans can't be loaded the page says so in place of a plan (bootErr) and tries again every BOOT_RETRY_MS; Try
  * again runs it at once. A start-up already running is shared, not doubled. */
 export function boot(): Promise<void> {
@@ -645,8 +657,8 @@ async function bootRun() {
   let plans: PlanMeta[];
   try { plans = await db.list(false) } catch (e) { bootFailed(e); return }
   if (state.signin === null && !LS.get(K.user) && !LS.get(K.namehint)) setTimeout(() => { LS.set(K.namehint, '1'); toast('Add your name at the foot of the sidebar so history shows who changed what.') }, 600);
-  if (!plans.length && state.signin === null) {
-    try { await db.create('Sample plan', norm(appSample()) ?? sample()); plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
+  if (!plans.length) {
+    try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans, noPlans: !plans.length && state.signin !== null });
   const last = LS.get(K.last);

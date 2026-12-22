@@ -83,17 +83,26 @@ try {
   const A = await page(MO, html);
   const {$, $$} = A;
 
-  // #770: behind a sign-in the page makes no plan for someone who has none (it would be saved in their name and open
-  // to everyone): it says so, with New plan and Import. The sample plan the rest of this test uses is made on purpose.
-  {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans');
+  // #836 and #770: behind a sign-in a person with no plans gets a starter plan, once, that only they (and admins) see;
+  // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
+  // rest of this test uses is made on purpose, and the starter plans go, so every later check counts the plans it did.
+  {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans'), gone = async (who, id) => {await api(who, 'PATCH', 'plans/' + id, {archived: true}); await api(who, 'DELETE', 'plans/' + id)};
     const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#rail-rel') && !P.$('#rail-pages') && P.$('#plans .pe')?.textContent === 'No plans yet.';
-    ok(none(A) && (await plans(ADA)).length === 0, 'on a server with no plans, the first person sees "You have no plans yet" with New plan and Import, and none is made (#770)');
-    $('#app-set').click(); await settle(); $('#ap-sample').click(); await until(() => $('#ttl')?.value === 'Sample plan' && !$('#noplans'), 'the sample plan made in Settings'); await saved();
+    const [st] = await plans(MO);
+    ok($('#ttl')?.value === 'Mo Member\'s starter plan' && $('#note p')?.textContent.startsWith('This is your starter plan') && st.access === 'restricted' && st.my_access === 'manage'
+      && (await plans(PAT)).length === 0 && (await plans(ADA)).map(p => p.id).join() === st.id, 'on a new server the first person gets a starter plan of their own: nobody else has it in their list, an admin can open it (#836)');
+    $('#app-set').click(); await settle(); $('#ap-sample').click(); await until(() => $('#ttl')?.value === 'Sample plan', 'the sample plan made in Settings'); await saved();
+    await gone(MO, st.id); await A.refresh();
     const [sp] = await plans(MO);
-    // The ticket's steps: every plan restricted, then Nia opens the app.
+    // #770's steps: every plan restricted, then Nia opens the app. Her first time, so she gets her own starter plan.
     await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: []});
+    const N0 = await page(NIA, html), [hers] = await plans(NIA);
+    ok(N0.$('#ttl')?.value === 'Nia Newcomer\'s starter plan' && hers.access === 'restricted' && (await plans(MO)).map(p => p.id).join() === sp.id && (await plans(PAT)).length === 0,
+      'Nia, who can see no plan, gets her own starter plan; it is in nobody else\'s list (#770)');
+    // Once: with hers gone she has had it, so opening the app again makes nothing.
+    N0.close(); await gone(NIA, hers.id);
     const N = await page(NIA, html);
-    ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'Nia, who can see no plan, gets the empty state on opening the app; no plan is made for her');
+    ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'someone who has had their starter plan and has no plans gets the empty state; no plan is made for them');
     // Given a plan, it opens at the page's next check. Taken away again (her last), the page says why and makes none.
     await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: [{person: ids[NIA], level: 'edit'}]});
     await N.refresh(); await until(() => N.$(`#plans .rli.on[data-plan="${sp.id}"]`) && N.$('#ttl')?.value === 'Sample plan', 'the plan shared with Nia to open'); await saved();

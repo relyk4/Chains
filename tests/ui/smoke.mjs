@@ -31,7 +31,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const own = new Set([...Object.getOwnPropertyNames(new JSDOM('', {runScripts: 'dangerously', pretendToBeVisual: true}).window), 'ResizeObserver', 'PointerEvent', 'fetch', 'revealed', 'scrolls', 'ticks', '__busy']);
     const got = Object.getOwnPropertyNames(w).filter(k => !own.has(k) && !d.getElementById(k) && !k.startsWith('__REACT'));
     ok(!got.length, 'the page adds no globals' + (got.length ? ': ' + got.join(' ') : ''))}
-  ok($$('#plans [data-plan]').length === 1 && $('#ttl').value === 'Sample plan', 'an empty server gets the sample plan, which opens');
+  ok($$('#plans [data-plan]').length === 1 && $('#ttl').value === 'Sample plan', 'the sample plan, the server\'s only plan, opens');
   ok(/^6 of 22 done · \d+%$/.test($('#tal .ptx').textContent) && $$('#tal .pbs').length >= 4 && $$('#tal .pbs').every(b => /^[1-9]\d* /.test(b.getAttribute('aria-label'))), 'the summary shows task progress and a bar split by status, labelled with counts');
   ok(!$('#note').hidden, 'the sample note shows on the sample plan');
 
@@ -1079,4 +1079,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#add-btn').click(); await settle();
     ok(['obj', 'feat', 'task', 'ms', 'ext', 'rel'].every(k => $(`#add [data-add=${k}] :is(svg, .cm-mk)`)), 'the Add menu marks each kind'); $('#add-btn').click(); await settle();
   }
+}, async ({$, $$, api}) => {
+  // #836: a new server opens the starter plan, a small plan whose tasks are lessons, where it opened the sample before.
+  const [p] = await api('plans'), row = name => $$('#grid .lr[data-id]').find(r => r.textContent.includes(name));
+  ok($$('#plans [data-plan]').length === 1 && $('#ttl').value === 'Starter plan' && p.name === 'Starter plan' && /^1 of 8 done · \d+%$/.test($('#tal .ptx').textContent) && /^1 late/.test($('#tal .chip.alert[data-focus=late]')?.textContent ?? '')
+    && !$('#note').hidden && $('#note p').textContent.startsWith('This is your starter plan: each task is a short lesson.'), 'an empty server opens the starter plan: eight lessons, one done and one late, and a note that says where they are (#836)');
+  row('Mark me done').click(); await settle();
+  ok($('#dr').classList.contains('open') && $('#dr [data-sec=notes]').open && $('#f-notes').value.startsWith('Click me and set Status to Done.'), 'a lesson\'s how-to is in its Notes, which the starter plan shows open');
+  $('#app-set').click(); await settle(); $('#ap-starter').click(); await until(() => $$('#plans [data-plan]').length === 2, 'a second starter plan'); await saved();
+  ok($('#ttl').value === 'Starter plan' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
 });

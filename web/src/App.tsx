@@ -98,7 +98,7 @@ function NoPlans() {
     <Empty className="pio-empty" id="np-empty" icon="folder-open" level={2} title="You have no plans yet" action={<div className="btns">
       <button className="btn pri" id="np-new" onClick={() => void startPlan()}><Ico n="plus" />New plan</button>
       <button className="btn" id="np-imp" onClick={() => setView({ importOpen: true })}><Ico n="upload" />Import</button></div>}>
-      Start one with New plan, or bring one in with Import. A plan that someone shares with you shows here too. To look around first, make a sample plan in Settings, under Plans and storage.
+      Start one with New plan, or bring one in with Import. A plan that someone shares with you shows here too. To look around first, make a starter or sample plan in Settings, under Plans and storage.
     </Empty>
   </ToolPage>;
 }

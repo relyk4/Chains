@@ -82,6 +82,8 @@ export type TlLanes = 'owner' | 'team';
 /** The plan (S), as norm() returns it. sample() and blank() leave some optional fields out. */
 export interface Plan {
   title: string; view?: View; relOpen?: boolean; sample?: boolean;
+  /** A starter plan (#836, model/starter.ts): the note above it says where its lessons are, until it is dismissed. */
+  starter?: true;
   msCollapsed: boolean; extCollapsed?: boolean; relCollapsed?: boolean;
   itemIds?: 'outline' | 'key'; ticketUrl?: string;
   stepW?: Record<string, number>;
