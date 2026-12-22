@@ -996,8 +996,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const live = async () => (await api('plans')).length, n0 = await live(), all = await (await fetch(origin + 'api/export')).text();
     $('#imp-file').click(); await settle(); const imp = $('#impf');
     Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([all], 'planner-backup-2026-01-01.json'), {text: async () => all})]});
-    imp.dispatchEvent(new w.Event('change', {bubbles: true})); await saved();
-    const k = JSON.parse(all).plans.length; ok(k > 0 && await live() === n0 + k && !$('#impd'), `an old planner-backup-….json still imports (${k} plans restored)`)}
+    imp.dispatchEvent(new w.Event('change', {bubbles: true})); await settle();
+    // A backup lists its plans and waits (#651); its plans are all here already, so each is flagged and unticked.
+    const k = JSON.parse(all).plans.length, rows = $$('#impbk [data-bk]');
+    ok(k > 0 && await live() === n0 && rows.length === k && rows.every(r => r.getAttribute('aria-checked') === 'false') && $$('#impbk .pk').every(r => /Already in your plans/.test(r.textContent)) && $('#impgo').disabled && new RegExp(`^A backup of .+ with ${k} plans?\\.`).test($('#impbk-say').textContent), 'a backup lists its plans and restores nothing yet; plans already here are flagged and unticked');
+    for (const r of rows) {r.click(); await settle()}
+    $('#impgo').click(); await saved();
+    ok(await live() === n0 + k && !$('#impd') && $('#toast').textContent === `Restored ${k} plan${k === 1 ? '' : 's'} from the backup.`, `an old planner-backup-….json still imports once its plans are ticked (${k} plans restored)`)}
+  // A backup with a plan that can't be read, and one with none (#651): the restore says what it left out.
+  {const good = (await api('plans/' + w.localStorage.getItem('planner.last'))).data, live = async () => (await api('plans')).length, n0 = await live();
+    const pickTxt = async (t, n) => {$('#imp-file').click(); await settle(); const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true})); await settle()};
+    await pickTxt(JSON.stringify({plans: [{name: 'QA good', data: good}, {name: 'QA bad', data: {nope: 1}}]}), 'backup-mixed.json');
+    ok($('#impbk [data-bk="0"]').getAttribute('aria-checked') === 'true' && $('#impbk [data-bk="1"]').disabled && /Can't be read/.test($('#impbk [data-bk="1"]').closest('.pk').textContent) && $('#impgo').textContent === 'Restore 1 plan', 'a plan that can\'t be read is listed, greyed out, and left out');
+    $('#impgo').click(); await saved();
+    ok(await live() === n0 + 1 && $('#toast').textContent === 'Restored 1 of 2 plans from the backup. "QA bad" could not be read.', 'the restore says how many came back and which couldn\'t be read: ' + $('#toast').textContent);
+    await pickTxt('{"plans":[]}', 'backup-empty.json');
+    ok($('#impd') && $('#impmsg').textContent === 'This backup holds no plans.' && await live() === n0 + 1, 'an empty backup says so and the dialog stays open');
+    $('#impclose').click(); await settle()}
 
   // Jira: a Jira CSV export maps to the plan, the Jira download parses back, and importing it into the same plan adds nothing
   {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data}, jtxt = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');

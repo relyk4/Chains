@@ -924,8 +924,10 @@ try {
   ok(backup.team_data?.sprints.length >= 10 && backup.team_data.people.length === 5 && !('team_data' in await api(MO, 'GET', 'export')), 'an admin\'s backup holds people, teams and calendar data; a member\'s is plans only');
   const E = await page('ada@demo.example', html);
   E.$('#imp-file').click(); await settle();
-  E.$('#impx').value = JSON.stringify(backup); E.$('#impparse').click(); await saved();
-  ok(/^Restored \d+ plans? from the backup\. Team data: Nothing new\.$/.test(E.$('#toast').textContent), 'restoring it on the same server matches instead of duplicating: ' + E.$('#toast').textContent);
+  E.$('#impx').value = JSON.stringify(backup); E.$('#impparse').click(); await settle();
+  ok(E.$('#impbk-team')?.getAttribute('aria-checked') === 'true' && !E.$('#impgo').disabled, 'the backup lists its team data, ticked (#651)');
+  E.$('#impgo').click(); await saved();
+  ok(/^Restored 0 of \d+ plans? from the backup\. \d+ plans? left out, as you chose\. Team data: Nothing new\.$/.test(E.$('#toast').textContent), 'restoring it on the same server matches instead of duplicating: ' + E.$('#toast').textContent);
   E.close();
 
   // modules (#181): Mo sees the Calendar switch read only; Ada turns the Calendar off, so Mo's button goes and his open
