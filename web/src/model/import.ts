@@ -126,8 +126,12 @@ export function pdate(v: unknown, df = false): string {
 /** Whether a column of dates is written day first (#653): one numeric date whose first part can't be a month (25/03/2027)
  * makes the whole column read that way, so 05/03/2027 beside it is 5 March, not May 3. */
 export const dayFirst = (vs: readonly string[]) => vs.some(v => { const m = v.match(NUM_DATE); return !!m && m[2] !== '.' && +m[1]! > 12 });
-// Not started, Unstarted (Shortcut) and Stuck, Working on it (Monday, #391) before the words they contain.
-export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (/done|closed|resolved|complete|released|finished|accepted/.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
+/** A status saying it isn't done (#657): "Not done", "Incomplete", "Undone", "Unresolved", before the done word it holds. */
+const NOT_DONE = /\b(not[\s-]*(done|completed?|finished|resolved|closed)|incomplete|undone|unresolved|unfinished|uncompleted)\b/;
+/** A status saying it's done, as whole words, so "Abandoned" isn't "done" (#657). */
+const DONE = /\b(done|closed|resolved|completed?|released|finished|accepted)\b/;
+// Not started, Unstarted (Shortcut), the not-done words (#657) and Stuck, Working on it (Monday, #391) before the words they contain.
+export function pstatus(v: unknown) { const s = String(v || '').toLowerCase(); if (/\b(not started|unstarted)\b/.test(s) || NOT_DONE.test(s)) return 'todo'; if (/stuck/.test(s)) return 'blocked'; if (/working/.test(s)) return 'doing'; if (DONE.test(s)) return 'done'; if (/progress|doing|review|active|testing|dev|started|implement/.test(s)) return 'doing'; if (/block|imped|hold/.test(s)) return 'blocked'; return 'todo' }
 
 export function guessMap(head: string[]): FieldMap {
   const lh = head.map(h => String(h).trim().toLowerCase()), m: FieldMap = {};
@@ -172,7 +176,7 @@ export const cell = (r: string[], m: FieldMap, f: string) => m[f]! < 0 ? '' : St
 /** A row's task status from its Status Category (c) and Status (s) cells; hasS: the file has a Status column. */
 function stOf(c: string, s: string, hasS: boolean) {
   const lc = c.toLowerCase(), p = pstatus(s); if (!lc || p === 'blocked') return hasS ? p : 'todo';
-  return /done|complete/.test(lc) ? 'done' : /progress/.test(lc) ? 'doing' : 'todo';
+  return DONE.test(lc) && !NOT_DONE.test(lc) ? 'done' : /progress/.test(lc) ? 'doing' : 'todo';
 }
 /** Whether row r's status maps to done (Import's Hide done). */
 export const rowDone = (r: string[], m: FieldMap) => (m.status! >= 0 || m.cat! >= 0) && stOf(cell(r, m, 'cat'), cell(r, m, 'status'), m.status! >= 0) === 'done';
