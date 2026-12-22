@@ -288,7 +288,8 @@ Jira. The [README](../README.md) has the short tour.
   risk flags), and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
-  type. Saved reports are listed under the form and open read-only, exactly as
+  type. A report not saved yet stays as you left it while the browser tab is open, so you can leave the page (to
+  check an item, say) and come back to it. Saved reports are listed under the form and open read-only, exactly as
   they were saved, however the plan changes later. An open saved report can be
   *Archive*d, which moves it into the folded *Archived* group (*Restore* brings
   it back), or deleted with *Delete*, clicked twice to confirm.
