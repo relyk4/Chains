@@ -24,6 +24,7 @@ import { RaidFlag } from './raidparts';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Fcs, KindGlyph, Tk } from './rowbits';
+import { XrefFlag } from './Xref';
 import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
@@ -142,7 +143,7 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   const rn = (id?: string) => S.releases.find(r => r.id === id)?.name;
   const cf = cfOfKey(S, k);
   if (cf) { const v = cellVal(C, statuses(S), it, k); return cf.type === 'date' ? dv(v) : !wrap && cf.type === 'text' && v.includes('\n') ? <span data-tip={v}>{v.split('\n')[0]}</span> : <>{v}</> }
-  if (it.xref && FOLLOWED_KEYS.includes(k)) return <span className="gxref" data-tip={FOLLOWED_HINT}><Ico n="link" />{k === 'status' ? <StatusCell C={C} it={it} /> : dv(fld(it)[k])}</span>;
+  if (it.xref && FOLLOWED_KEYS.includes(k)) return <span className="gxref" data-tip={FOLLOWED_HINT}><Ico n="link" />{k === 'status' ? <XrefFlag id={it.id}><StatusCell C={C} it={it} /></XrefFlag> : dv(fld(it)[k])}</span>;
   switch (k) {
     case 'key': return <Tk S={S} it={it}>{(it.type === 'ext' ? it.ref : it.key) || ''}</Tk>;
     case 'kind': return <>{kindTxt(it)}</>;

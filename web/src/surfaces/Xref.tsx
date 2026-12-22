@@ -1,7 +1,7 @@
 // Cross-plan dependencies (#380): an external that follows an item in another plan. Its status and dates come from
 // that item, read on the server when the plan opens (shared/xref.ts); a link into a plan you can't view, or to an item
 // that's gone, shows as broken without anything of that plan.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { FOLLOWS, followed } from '../../../shared/xref';
 import { dn, fd, norm, XSL } from '../model/core';
 import { compute } from '../model/compute';
@@ -11,10 +11,21 @@ import { useCanEdit, useStore } from '../state/hooks';
 import { mutate, setXref } from '../state/store';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
+import { Tip } from '../ui/Tip';
 
+/** What a following external whose item is gone, or in a plan you can't view, says (#621). */
+export const BROKEN = 'Broken link: the item it followed is gone, or in a plan you can\'t view.';
 const say = (x: XrefInfo | undefined) => !x ? 'Linked here; it follows the item once the plan is opened again.'
-  : x.state === 'ok' ? `Follows ${x.name || 'Untitled'} in ${x.plan_name}.`
-    : 'Broken link: the item it followed is gone, or in a plan you can\'t view.';
+  : x.state === 'ok' ? `Follows ${x.name || 'Untitled'} in ${x.plan_name}.` : BROKEN;
+
+/** The mark of a broken follow link (#621), in place of the external's status wherever its row shows. */
+export function BrokenFlag() {
+  return <Tip tip={BROKEN}><i className="chip bad xbrk"><Ico n="unlink" />Broken link</i></Tip>;
+}
+/** The same mark for item id when its follow link is broken, else children (what shows of it otherwise). */
+export function XrefFlag({ id, children }: { id: string; children?: ReactNode }) {
+  return useStore(s => s.cur?.xrefs?.[id]?.state === 'unavailable') ? <BrokenFlag /> : children;
+}
 
 
 /** The followed status and dates, read only, with what it follows (in place of their fields). */

@@ -376,6 +376,9 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .edfs{border:0;margin:0;padding:0;min-inline-size:0}
 .chip.ro-badge{display:inline-flex;align-items:center;gap:var(--s1)}
 .chip.ro-badge .ico{font-size:var(--ico-sm)}
+/* A broken follow link (#621) on an external's map row, Grid status and Gantt row. */
+.chip.xbrk{display:inline-flex;align-items:center;gap:var(--s1)}
+.chip.xbrk .ico{flex:none;font-size:var(--ico-sm)}
 .dlg.acc-dlg{width:min(520px,100%)}
 .acc-list,.acc-found{list-style:none;margin:var(--s3) 0;padding:0;display:grid;gap:var(--s2)}
 .acc-list li{display:flex;align-items:center;gap:var(--s2)}
