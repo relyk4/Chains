@@ -3,9 +3,10 @@
 // back flat, with releases as tasks and links to the wrong rows; here its rows are read as what they are. The "For
 // Jira" file is read by the import as it is; this only says what that file doesn't hold. Pure, like importTools.ts.
 import { DATE_LABELS } from '../../../shared/plan';
-import { okd, RST, XS } from './core';
+import { dayNum } from '../../../shared/dates';
+import { mk, nid, okd, pl, RST, XS } from './core';
 import { IFIELDS, pstatus, type FieldMap, type RowLink, type Rows } from './import';
-import type { Item, LinkType, Release, RelStatus } from './types';
+import type { Item, LinkType, Plan, Release, RelStatus } from './types';
 
 const DEPS = 'depends on (type, lag, status)';
 /** The CSV download's header, whatever Item IDs was set to and whichever names its date columns had. */
@@ -18,6 +19,36 @@ const LOST_CSV = `This is Relyk Chains' own CSV download, a report. It does not 
 const LOST_JIRA = `This is Relyk Chains' own "For Jira" file. It does not hold the whole plan: an external's state, team and ticket, a milestone's target, where milestones and externals sit under a feature, each release's target, status, date and notes, link types other than finish-to-start, lag, link notes and blocked links, the External blocker text, feature colours, pins, the priority order, and custom statuses and custom field values the plan you import into doesn't have are not in it. ${PLAN_FILE}`;
 /** For one of the app's own downloads, what it doesn't hold, for the dialog's notes when it goes into a new plan. */
 export const ownLost = (head: readonly string[]) => { const lh = head.map(h => String(h).trim().toLowerCase()); return isOwnCsv(lh) ? LOST_CSV : isOwnJira(lh) ? LOST_JIRA : '' };
+
+/** The objective a repaired plan file's loose features and tasks go under. */
+const UNPLACED = 'Unplaced items';
+/**
+ * A plan file from outside made whole (#652): a file edited by hand or damaged can hold a task whose feature is
+ * missing, a feature with no objective, two items with one id, a link to an item that isn't there and a date that
+ * doesn't exist. norm() keeps all of that (a stored plan is never rewritten on load), and such items then show in no
+ * view. Here, for a file being imported: loose features go under an objective "Unplaced items" and loose tasks in its
+ * feature "Ungrouped", as a CSV's do; a repeated id is replaced (what points at it means the first item); such links
+ * and dates are dropped. Returns what was done, in a sentence, '' for nothing.
+ */
+export function repairPlan(P: Plan): string {
+  let placed = 0, ids = 0, links = 0, dates = 0;
+  const seen = new Set<string>(); for (const i of P.items) { if (seen.has(i.id)) { i.id = nid(); ids++ } seen.add(i.id) }
+  const by = new Map(P.items.map(i => [i.id, i])), add = (it: Item) => { P.items.push(it); by.set(it.id, it); return it };
+  let obj: Item | undefined, feat: Item | undefined;
+  const home = () => obj ??= add(mk(nid(), 'obj', null, UNPLACED)), loose = () => feat ??= add(mk(nid(), 'feat', home().id, 'Ungrouped'));
+  for (const i of [...P.items]) {
+    const up = by.get(i.parent ?? '')?.type;
+    if (i.type === 'obj' ? i.parent : i.type === 'feat' ? up !== 'obj' : i.type === 'task' && up !== 'feat') { i.parent = i.type === 'obj' ? null : i.type === 'feat' ? home().id : loose().id; placed++ }
+    const n = i.deps.length; i.deps = i.deps.filter(l => l.id !== i.id && by.has(l.id)); links += n - i.deps.length;
+    for (const f of ['due', 'startBy', 'startedOn', 'doneOn'] as const) if (i[f] && dayNum(i[f]) === null) { i[f] = ''; dates++ }
+  }
+  for (const r of P.releases) if (r.due && dayNum(r.due) === null) { r.due = ''; dates++ }
+  const is = (n: number) => n === 1 ? 'was' : 'were';
+  return [placed ? `${pl(placed, 'item')} had no place in the plan and ${placed === 1 ? 'is' : 'are'} now under "${UNPLACED}"` : '',
+    ids ? `${pl(ids, 'item')} shared an id with another and got a new one` : '',
+    links ? `${pl(links, 'link')} to itself or to an item that is not in the file ${is(links)} dropped` : '',
+    dates ? `${pl(dates, 'date')} that does not exist ${is(dates)} cleared` : ''].filter(Boolean).join('; ');
+}
 
 /** One "Depends on" entry as csv() writes it: the item's number or key, the link's type, lag and state, its note. */
 const ENTRY = /^(.+?) (FS|SS|FF|SF)([+\u2212-]\d+)?( blocked)?(?: \(([\s\S]*)\))?$/;

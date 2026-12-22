@@ -2,6 +2,7 @@
 // (plans already in the list flagged and left unticked), then Restore, which says what came back and what didn't.
 import { useState } from 'react';
 import { norm, pl } from '../model/core';
+import { repairPlan } from '../model/importOwn';
 import type { Plan } from '../model/types';
 import { api, db } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -9,7 +10,8 @@ import { loadPeople } from '../state/team';
 import { reloadPlans, setView, toast } from '../state/store';
 import { CheckRow } from '../ui/controls';
 
-interface BackupPlan { key: number; name: string; data: Plan | null }
+/** fix: what the plan needed repaired to be usable (#652), '' for nothing. */
+interface BackupPlan { key: number; name: string; data: Plan | null; fix: string }
 /** A backup file read: when it was made (seconds), its plans (data null: it can't be read) and its team data. */
 export interface Backup { at: number | null; plans: BackupPlan[]; team: unknown }
 
@@ -20,7 +22,7 @@ export function readBackup(j: unknown): Backup | null {
   const plans = o.plans.map((p: unknown, key): BackupPlan => {
     const x = (p && typeof p === 'object' ? p : {}) as { name?: unknown; data?: unknown }, data = norm(x.data || x);
     if (data) delete data.sample;
-    return { key, name: (typeof x.name === 'string' && x.name) || data?.title || 'Untitled plan', data };
+    return { key, name: (typeof x.name === 'string' && x.name) || data?.title || 'Untitled plan', data, fix: data ? repairPlan(data) : '' };
   });
   return { at: typeof o.exported === 'number' ? o.exported : null, plans, team: o.team_data ?? null };
 }
@@ -64,7 +66,8 @@ export function BackupPick({ bk, say }: { bk: Backup; say: (m: string) => void }
       <p className="dsay" id="impbk-say">{`A backup${when} with ${pl(bk.plans.length, 'plan')}${bk.team ? ', and people, teams and calendar data' : ''}. Tick what to restore: each plan comes back as a new plan.`}</p>
       {bk.plans.map(p => <CheckRow key={p.key} cls={'pk' + (p.data ? '' : ' off')} data-bk={p.key} checked={on.has(p.key) && !!p.data} disabled={!p.data || busy} onChange={v => tick(p.key, v)}
         inner={<><span className="nm">{p.name}</span>{!p.data ? <span className="muted">Can't be read, so it can't be restored.</span>
-          : names.has(p.name) ? <span className="muted">Already in your plans: restoring it makes a second one.</span> : null}</>} />)}
+          : names.has(p.name) ? <span className="muted">Already in your plans: restoring it makes a second one.</span> : null}
+        {p.fix ? <span className="muted">{`Repaired: ${p.fix}.`}</span> : null}</>} />)}
       {bk.team ? <CheckRow cls="pk" id="impbk-team" checked={withTeam} disabled={busy} onChange={setWithTeam}
         inner={<><span className="nm">People, teams and calendar data</span><span className="muted">Matched with what is here, not doubled. Admins only.</span></>} /> : null}
     </div>

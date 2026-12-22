@@ -1,17 +1,17 @@
 // .xlsx import's reader (import.js): the first sheet as rows. It needs the browser's DOMParser, so it lives apart from
 // import.ts, which the server imports through the model (decision 190); only the page's Import dialog reads sheets.
-import { unguard, type Rows } from './import';
+import { FileError, unguard, type Rows } from './import';
 
 const colIdx = (s: string) => { let n = 0; for (const ch of s.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1 };
 /** The first sheet of an .xlsx as rows: the zip read by hand, deflate by DecompressionStream, XML by DOMParser. */
 export async function readXlsx(buf: ArrayBuffer): Promise<Rows> {
   const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = u8.length - 22;
-  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('This is not an .xlsx file.');
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new FileError('it is not an Excel (.xlsx) file');
   const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files: Record<string, { meth: number; csz: number; lo: number }> = {}, td2 = new TextDecoder();
   for (let i = 0; i < n; i++) { const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true); files[td2.decode(u8.subarray(p + 46, p + 46 + nl))] = { meth, csz, lo }; p += 46 + nl + el + cl }
   const read = async (name: string) => {
     const f = files[name]; if (!f) return null; const st = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), data = u8.slice(st, st + f.csz);
-    if (f.meth === 0) return td2.decode(data); if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot open .xlsx files. Save the sheet as CSV instead.');
+    if (f.meth === 0) return td2.decode(data); if (typeof DecompressionStream === 'undefined') throw new FileError('this browser cannot open .xlsx files. Save the sheet as CSV instead');
     return td2.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   };
   const X = (s: string | null) => new DOMParser().parseFromString(s || '', 'application/xml');

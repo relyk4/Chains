@@ -55,21 +55,34 @@ export type Rows = string[][];
  * of .xlsx (a download saved again by a spreadsheet keeps the ') drop it. */
 export const unguard = (v: string) => /^'[=+\-@]/.test(v) ? v.slice(1) : v;
 
-export function parseCSV(text: string): Rows {
+/** What is wrong with a file, in words for the person who chose it (#652). Anything else thrown while a file is read
+ * is the program's own trouble, and the dialog says only that the file could not be read. */
+export class FileError extends Error {}
+/** Whether a file read as text is text: an image or another binary file given a .csv name holds control characters
+ * no sheet does (#652). Tab, the line ends and the Ctrl-Z old DOS files end with are fine. */
+export const isText = (t: string) => !/[\u0000-\u0008\u000E-\u0019\u001B-\u001F]/.test(t);
+
+/** A CSV's rows, and where it was cut off (#652): a file that ends inside a quoted cell (an export that stopped
+ * halfway) loses the row the quote opens in and every line after it, which that cell would otherwise swallow as one
+ * name. cut: the line the quote opens on (from 1) and how many lines with text could not be read. */
+export function readCSV(text: string): { rows: Rows; cut: { line: number; lines: number } | null } {
   text = text.replace(/^\ufeff/, ''); const first = text.split(/\r?\n/)[0] || '';
   const d = (first.split('\t').length > first.split(',').length) ? '\t' : (first.split(';').length > first.split(',').length) ? ';' : ',';
-  const rows: Rows = []; let row: string[] = [], f = '', q = false; const cell = unguard;
+  // at: where the row being read starts.
+  const rows: Rows = []; let row: string[] = [], f = '', q = false, at = 0; const cell = unguard;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++ } else q = false } else f += c }
     else if (c === '"' && f === '') q = true;
     else if (c === d) { row.push(cell(f)); f = '' }
-    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell(f)); rows.push(row); row = []; f = '' }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell(f)); rows.push(row); row = []; f = ''; at = i + 1 }
     else f += c;
   }
-  if (f !== '' || row.length) { row.push(cell(f)); rows.push(row) }
-  return rows.filter(r => r.some(v => String(v).trim() !== ''));
+  const cut = q ? { line: text.slice(0, at).split(/\r\n|\r|\n/).length, lines: text.slice(at).split(/\r\n|\r|\n/).filter(l => l.trim()).length } : null;
+  if (!q && (f !== '' || row.length)) { row.push(cell(f)); rows.push(row) }
+  return { rows: rows.filter(r => r.some(v => String(v).trim() !== '')), cut };
 }
+export const parseCSV = (text: string): Rows => readCSV(text).rows;
 
 /** Year, month and day as YYYY-MM-DD, or '' when that day doesn't exist (Feb 30, month 13): skipped, never rolled over. */
 const realDay = (y: number, mo: number, d: number) => { const s = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; return dayNum(s) === null ? '' : s };
