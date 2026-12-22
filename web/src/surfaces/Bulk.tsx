@@ -3,10 +3,9 @@
 // item shown in the view, Esc clears. The selection is view state (v.msel), never saved. Each bulk action is one
 // mutate(), so one Undo takes it back.
 import { useState } from 'react';
-import { dn, link, stampStatus } from '../model/core';
-import { isoDay } from '../../../shared/dates';
+import { link, stampStatus } from '../model/core';
 import { downOf } from '../model/compute';
-import { delApply, delPlan } from '../model/items';
+import { delApply, delPlan, shiftItem } from '../model/items';
 import type { Item } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, setView, store, toast } from '../state/store';
@@ -73,9 +72,7 @@ export const setActAll = (ids: string[], f: 'startedOn' | 'doneOn', v: string) =
 /** Clears the actual start and end of every task in ids, as one edit. */
 export const clearActAll = (ids: string[]) => each(ids, it => { if (it.type === 'task') { it.startedOn = ''; it.doneOn = '' } });
 export const setRelAll = (ids: string[], r: string) => each(ids, it => { if (it.type === 'task') it.rel = r });
-function shiftAll(ids: string[], n: number) {
-  each(ids, it => { if (it.xref) return; for (const f of ['startBy', 'due'] as const) { const d = dn(it[f]); if (d !== null) it[f] = isoDay(d + n) } });
-}
+const shiftAll = (ids: string[], n: number) => each(ids, it => shiftItem(it, n));
 /** Links each picked task, milestone or external to the one before it (finish to start), in the order picked; a link
  * that would close a loop is skipped. Objectives and features can't be linked to, so they are left out. */
 export function chainAll(all: string[]) {

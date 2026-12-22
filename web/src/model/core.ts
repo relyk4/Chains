@@ -306,11 +306,12 @@ export function norm(s: any): Plan | null {
  return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(roadmap ? { roadmap } : {}), ...(rmView ? { rmView } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(story ? { story } : {}), ...(rules ? { rules } : {}), ...(statuses ? { statuses } : {}), ...(filters.length ? { filters } : {}), ...(score ? { score } : {}) };
 }
 
-/** Sets an item's status and the dates it implies. A task's v is one of the plan's statuses (L, #389) or a category. */
-export function stampStatus(it: Item, v: string, L: readonly PStatus[] = DEF_ST) {
+/** Sets an item's status and the dates it implies. A task's v is one of the plan's statuses (L, #389) or a category. td:
+ * the day the dates take, today here; the server passes its own (#717). */
+export function stampStatus(it: Item, v: string, L: readonly PStatus[] = DEF_ST, td = today()) {
   const ps = it.type === 'task' ? L.find(s => s.id === v) : undefined; if (ps) v = ps.cat;
   if (it.xref) return;
-  const td = today(); it.status = v; if (v === 'done') it.blocker = '';
+  it.status = v; if (v === 'done') it.blocker = '';
   if (it.type === 'task') { if (ps) it.st = ps.id; else delete it.st; tidySt(L, it) }
   if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
   if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }

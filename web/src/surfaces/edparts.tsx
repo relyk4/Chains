@@ -1,7 +1,7 @@
 // Small pieces of the editor drawer (editor.js, actions.js, map.js, views.js and core.js helpers it draws with).
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { days, fd, TYPES, tag } from '../model/core';
-import { lateHeld, rkTxt, tasksUnder, upOf } from '../model/compute';
+import { lateHeld, rkTxt, tasksUnder } from '../model/compute';
 import { GRP_WARN, spanTxt } from '../model/grpDates';
 import { actualSay } from '../model/taskDates';
 import type { Computed, GrpDates, Item, Link, Plan, RelStat } from '../model/types';
@@ -44,7 +44,6 @@ export function ItemChip({ C, d, all, pre, l, meta }: { C: Computed; d: string; 
 const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => [i ? ', ' : '', <button className={cls} data-go={d} onClick={() => go(d)}>{nameOf(C, d)}</button>]);
 /** "Held up by overdue: …" (core.js lateTxt). */
 export const lateTxt = (C: Computed, id: string): ReactNode[] => lateHeld(C, id) ? [<br />, <span className="ltc">Held up by overdue:</span>, ' ', goBtns(C, C.lateUp[id]!, 'lnk inl late')] : [];
-export const heldBy = (C: Computed, id: string) => [...upOf(C, [id])].filter(d => C.eff[d] === 'blocked');
 export const heldTxt = (C: Computed, list: string[]): ReactNode[] => list.length ? [<br />, 'Held up by: ', goBtns(C, list, 'lnk inl bad')] : [];
 
 /** An objective's or feature's tasks' span and flags under its own dates (#557). */

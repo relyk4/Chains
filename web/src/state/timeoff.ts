@@ -72,6 +72,21 @@ export async function addLedger(person: number, kind: 'adjust' | 'set', day: str
   await api('POST', '/api/timeoff/ledger', { person_id: person, kind, day, hours, note });
   await loadTimeOff();
 }
+/** Unanet's People Accrual Summary against a team's balances (#758): the preview, or with `apply` the balances set. */
+export interface Reconciled {
+  day: string; dated: boolean; team_id: number; applied: boolean; changes: number;
+  /** `how`: matched by the same name, the only same last name, or a link (said now or remembered). */
+  rows: { person_id: number; name: string; as: string; how: 'name' | 'last' | 'link'; unanet: number; chains: number; diff: number; hire: string | null }[];
+  /** `pick`: nobody matched, so the PM may say who it is. */
+  skipped: { name: string; hours: number; why: string; pick: boolean }[]; missing: { person_id: number; name: string }[];
+}
+/** Who a row of the report is, by the name it gives: a person's id, or null to leave the row alone. */
+export type UnanetLinks = Record<string, number | null>;
+export async function reconcile(csv: string, team: number | null, day: string, apply: boolean, links: UnanetLinks): Promise<Reconciled> {
+  const r = await api<Reconciled>('POST', '/api/timeoff/reconcile', { csv, team, day: day || null, apply, links });
+  if (apply) await loadTimeOff();
+  return r;
+}
 /** Record a closed year's end again after its data changed. */
 export async function redoYear(person: number, year: number) {
   await api('POST', '/api/timeoff/redo', { person_id: person, year });

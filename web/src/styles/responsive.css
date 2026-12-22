@@ -40,6 +40,7 @@
 }
 /* Phones: the plan title gets its own line under the buttons; non-chosen view tabs and the tools go icon-only. */
 @media(max-width:600px){
+ .tok-t .tok-opt{display:none}
  /* Modules (#429): the access column takes only its words on a phone, so the name keeps room. */
  .apmod-acc{width:auto}
  .appbar{flex-wrap:wrap;row-gap:var(--s2)}

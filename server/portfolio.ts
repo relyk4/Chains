@@ -1,5 +1,5 @@
 // GET /api/portfolio (#379): several plans at once, for the Portfolio page's shared timeline. The page computes each
-// plan's dates and rollups itself (the model lives in the page), so this hands it the plans' data in one reply. Only
+// plan's dates and rollups itself, so this hands it the plans' data in one reply. Only
 // live plans you can view (#375): one you can't, an archived or an unknown id is left out without a word, so the reply
 // never names or counts a plan you can't see.
 import type { Database } from "bun:sqlite";

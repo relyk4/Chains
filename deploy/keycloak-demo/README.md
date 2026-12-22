@@ -93,6 +93,21 @@ their name from Keycloak*).
 Keycloak's admin console is at http://localhost:8180 (`admin` / `admin`), if you
 want to see how the `chains` client is set up. It matches KEYCLOAK.md step 1.
 
+## AI access
+
+The proxy lets `/ext/` through to Chains, which signs those requests in by an
+access token (see HOSTING.md, *AI access*). To try it:
+
+1. As `admin`: *Settings > Modules*, turn on **Access tokens**.
+2. As anyone: *Settings > Access tokens*, *New token*, copy it.
+3. Check it: `curl -H "Authorization: Bearer <token>" http://localhost:4180/ext/api/me`
+   answers as that person; without the header it's 401 from Chains, while
+   http://localhost:4180/api/me still sends you to Keycloak.
+4. Connect an AI app to `http://localhost:4180/ext/mcp` with that token. For
+   Open WebUI in Docker on this machine (HOSTING.md, *Everything on one
+   machine*), the URL is `http://host.docker.internal:4180/ext/mcp`; the kit's
+   Chains already answers to that name.
+
 ## Stop and clean up
 
 ```sh

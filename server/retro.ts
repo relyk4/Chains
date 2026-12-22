@@ -11,7 +11,7 @@ import type { Database } from "bun:sqlite";
 import { canSee, type Person } from "./access";
 import { head, loads, now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
-import { display } from "./people";
+import { display, signed } from "./people";
 import { err, type Reply } from "./routes";
 import { cardAct, clearVotes, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
 import { needPlan } from "./planaccess";
@@ -180,7 +180,7 @@ function create(con: Database, b: Dict, me: Person, t: number): Reply {
     else return err(404, "Template not found");
   }
   const id = newId();
-  const data = { by_name: display(me), cols, hidden: b.hidden !== false, revealed: false, ends: null,
+  const data = { by_name: signed(me), cols, hidden: b.hidden !== false, revealed: false, ends: null,
     cards: [], carried: lastActions(con, team) };
   con.query("INSERT INTO retros(id, name, team_id, sprint_id, created, created_by, finished, rev, data) VALUES (?, ?, ?, ?, ?, ?, NULL, 1, ?)")
     .run(id, name, team, sprint, t, me.id, JSON.stringify(data));
@@ -272,7 +272,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     const text = txt(b.text, 500);
     if (!text) return err(400, "A card needs some words");
     if (bd.cards.length >= MAX_CARDS) return err(409, `A retro holds up to ${MAX_CARDS} cards`);
-    bd.cards.push({ id: newId(), col: b.col as ColId, text, by: me.id, by_name: display(me), votes: [], group: null, task: null, owner: "" });
+    bd.cards.push({ id: newId(), col: b.col as ColId, text, by: me.id, by_name: signed(me), votes: [], group: null, task: null, owner: "" });
     return done();
   }
   if (p[2] === "cards" && p.length >= 4) {

@@ -6,7 +6,7 @@ import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, inTop, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -19,7 +19,7 @@ import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldBy, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { closeEditor, openCal } from './Editor';
@@ -165,7 +165,7 @@ function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () =>
   </div>;
 }
 function PickList({ C, it, q }: { C: Computed; it: Item; q: string }) {
-  const base = it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id], bs = new Set(base), down = downOf(C, base), ql = q.trim().toLowerCase();
+  const base = linkBase(C, it), bs = new Set(base), down = downOf(C, base), ql = q.trim().toLowerCase();
   const list = [...C.mss, ...C.exts, ...C.order].filter(t => t.id !== it.id && !bs.has(t.id) && (!ql || (C.lbl[t.id] + ' ' + C.code[t.id] + ' ' + t.name).toLowerCase().includes(ql)));
   if (!list.length) return <p className="empty">Nothing matches.</p>;
   return <>{list.map(t => {

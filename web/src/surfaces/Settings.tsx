@@ -14,7 +14,7 @@ import { K, LS } from '../state/prefs';
 import { closeSettings, leaveSettings, openSettings, openSettingsPage, setSettingsGuard, settingsHome } from '../state/route';
 import { resetSizes as resetAllSizes } from '../state/sizes';
 import { newPlan, setLines, setTags, setTheme, setView, toast } from '../state/store';
-import { people, peoplePage } from '../state/team';
+import { moduleOn, people, peoplePage } from '../state/team';
 import { CheckRow, IconButton, Segmented, SetRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
@@ -22,6 +22,7 @@ import { AppBarStart } from './Main';
 import { Integrations, useIntegrations } from './Integrations';
 import { AuditLog } from './AuditLog';
 import { Modules } from './Modules';
+import { Tokens } from './Tokens';
 import { PeopleTeams } from './People';
 import { clickOpensQuick } from './QuickEdit';
 import { Conn, NameInput, ThemeSeg } from './shared';
@@ -121,7 +122,9 @@ function Index({ list, cur }: { list: Entry[]; cur: string }) {
 /** sec: the section the address asked for, scrolled into view ('' for the top), or 'people' for that sub-page. */
 export function Settings({ sec }: { sec: string }) {
   const int = useIntegrations(() => { const h = document.getElementById('ap-h-int'); h?.closest('section')?.scrollIntoView({ block: 'start' }) });
-  const signin = useStore(s => s.signin) !== null, admin = people.use()?.me.role === 'admin', hasPlan = useStore(s => s.cur) !== null, psReady = !!people.use(), intReady = !!int.intg;
+  const signin = useStore(s => s.signin) !== null, ps = people.use(), admin = ps?.me.role === 'admin', hasPlan = useStore(s => s.cur) !== null, psReady = !!ps, intReady = !!int.intg;
+  // Access tokens (#710): while an admin has the module on, for whoever may use it.
+  const tokens = signin && moduleOn(ps, 'tokens');
   const page = sec === 'people' && signin ? 'people' : '';
   // A New team name typed but not added holds People & teams once, as unsaved card edits hold the page.
   const draft = useRef(''), [teamWarn, setTeamWarn] = useState(false), [onDraft] = useState(() => (n: string) => { draft.current = n });
@@ -170,6 +173,7 @@ export function Settings({ sec }: { sec: string }) {
     ...(signin ? [{ k: 'mod', title: 'Modules', scope: 'This server', body: <Modules /> }] : []),
     { k: 'int', title: 'Integrations', scope: 'This server', help: 'The server makes every call to the trackers and keeps the tokens. Each tracker starts as read only, and one that is turned off is never contacted.', body: <Integrations api={int} /> },
     ...(signin ? [{ k: 'team', title: 'People & teams', scope: 'This server', help: 'Who is on which team, their roles and capacity, and who is listed.', body: <PeopleRow /> }] : []),
+    ...(tokens ? [{ k: 'tok', title: 'Access tokens', scope: 'Yours', help: 'Secrets that let a script or an AI assistant use Relyk Chains as you. Each expires on the day you pick, or never, and stops at once when revoked.', body: <Tokens /> }] : []),
     ...(admin ? [{ k: 'audit', title: 'Audit log', scope: 'This server', help: 'Who changed modules, integrations, roles, teams and plan access, and when. The server keeps the newest 5000 changes.', body: <AuditLog /> }] : []),
   ];
   const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);
