@@ -99,7 +99,7 @@ describe("TokensTest", () => {
       expect(await call(MO, "DELETE", `/api/tokens/${tok[PAT].id}`)).toEqual([404, { error: "Token not found" }]);
       expect(await call(MO, "GET", "/api/tokens?all=1")).toEqual([403, { error: "Only an admin can see everyone's tokens" }]);
       const all = await as(ADA, "GET", "/api/tokens?all=1");
-      expect(all.map((t: Json) => [t.name, t.person.name])).toEqual([["Pat's", "Pat Manager"], ["Script", "Ada Admin"], ["Claude", "Mo Member"]]);
+      expect(all.map((t: Json) => [t.name, t.person.name, t.person.role])).toEqual([["Pat's", "Pat Manager", "pm"], ["Script", "Ada Admin", "admin"], ["Claude", "Mo Member", "member"]]);
       expect(await as(ADA, "DELETE", `/api/tokens/${tok[PAT].id}`)).toEqual({ ok: true });
       expect(await x(PAT, "GET", "/ext/api/plans")).toEqual([401, { error: "This access token was revoked" }, BAD]);
       expect(await call(ADA, "DELETE", `/api/tokens/${tok[PAT].id}`)).toEqual([404, { error: "Token not found" }]);

@@ -386,11 +386,18 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .md code{font-family:var(--mono);font-size:var(--t-sm);background:var(--pane);border-radius:var(--r-1);padding:0 var(--s1)}
 .md .md-pre{white-space:pre;overflow-x:auto;padding:var(--s2) var(--s3)}
 .md a{color:var(--accent)}
-/* Settings > Audit log (#420): a plain table of changes, newest first. */
-.aud-t{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
-.aud-t th,.aud-t td{padding:var(--s1) var(--s3);border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
-.aud-t th{color:var(--mute);font-weight:var(--w-medium)}
+/* Settings > Audit log (#420) and Access tokens (#710): plain tables, newest first. */
+.aud-t,.tok-t{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
+.aud-t th,.aud-t td,.tok-t th,.tok-t td{padding:var(--s1) var(--s3);border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.aud-t th,.tok-t th{color:var(--mute);font-weight:var(--w-medium)}
 .aud-t td:first-child{white-space:nowrap;color:var(--mute)}
+.tok-t td{vertical-align:middle}
+.tok-t td:last-child{text-align:right;white-space:nowrap}
+.tok-t .off td{color:var(--mute)}
+.tok-sub{margin:var(--s5) 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-bold)}
+.tok-can{display:flex;align-items:flex-start;gap:var(--s2)}
+.tok-can .ico{flex:none;color:var(--mute);margin-top:var(--s1)}
+.tok-exp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
 .acc-own{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3)}
 .acc-own .ico{color:var(--mute)}
 .acc-own .btn{margin-left:auto}

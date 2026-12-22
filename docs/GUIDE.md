@@ -603,6 +603,30 @@ team, added, renamed, mapped or deleted a team, or changed a plan's access or
 team or deleted it, and when. It names what changed but holds nothing from
 inside a plan. The server keeps the newest 5000 changes.
 
+## Access tokens
+
+An access token lets a script or an AI assistant use Relyk Chains as you,
+without your password or your browser. An admin turns it on in *Settings >
+Modules* (*Access tokens*, off until then) and can keep it to PMs and admins.
+
+- **Make one** in *Settings > Access tokens* with *New token*: a name that says
+  what uses it (such as *Claude*), and when it expires, a day (90 days on to
+  start with) or *Never*. The dialog says what it can do: everything you can
+  do, as the PM, admin or member you are. It can never make tokens, sign in or
+  set passwords.
+- **Copy it** from the dialog: for safety it is shown only once. Give it to
+  the program with the server address shown under it; the program sends it as
+  `Authorization: Bearer <token>`.
+- **Your tokens** lists each one with when it was made, when it expires and
+  when it was last used; expired ones are grey. *Revoke* asks first, then the
+  token stops working at once.
+- **Admins** also see *Everyone's tokens*, with each owner's name and role,
+  and can revoke any of them.
+
+What a token changes shows in History as yours, with the token named:
+*Kyler Smith (via token "Claude")*. A token also stops working when you
+haven't opened Relyk Chains for 30 days; sign in again and it works again.
+
 ## Prioritisation score
 
 *Plan settings* > *Prioritisation score* gives every task a score to rank by.

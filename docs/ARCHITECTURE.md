@@ -313,6 +313,14 @@ those semantics.
   as all-day events, each part-day OOO as a timed event converted from the
   server's zone to UTC by `wallToUtc()`) and the team's holidays, folded at 75
   octets. `/api/feed` is part of the Calendar module.
+- **Access tokens** (#707, #708, #710, decision 188; `server/tokens.ts`, `surfaces/Tokens.tsx`, `state/tokens.ts`):
+  `access_tokens` holds each token's SHA-256, name, expiry day and `last_used`; revoking sets `revoked` and keeps the
+  row. `makeHandler` in `http.ts` strips a leading `/ext` and, for those requests only, resolves `me` with
+  `tokenAuth()` from `Authorization: Bearer` instead of the proxy's header or the cookie, sets `via` to `"token"` and
+  `me.via_token` to the token's name, then runs the same routes; `tokenRefused()` is the one place that keeps a
+  token off tokens, sign-in, passwords and the module's switch. `byline()` in `access.ts` words what a token records
+  (`Name (via token "x")`): the request's `user` string for plans, `team_changes.via_token` for shared records,
+  `audit()`'s `who`. The module is `tokens` in `MODULES` (off until turned on).
 - **Time off** (#210, decision 79; `shared/pto.ts`, `server/timeoff.ts`,
   `surfaces/TimeOff.tsx`, `state/timeoff.ts`): `ptoYear()` runs a person's
   year in day order (pay days from `payDays()` in `shared/dates.ts` add the

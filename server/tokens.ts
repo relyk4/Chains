@@ -105,9 +105,12 @@ export function routeTokens(method: string, p: string[], q: Map<string, string>,
     if (q.get("all") === "1") {
       if (me.role !== "admin") return err(403, "Only an admin can see everyone's tokens");
       const rows = con.query("SELECT * FROM access_tokens WHERE revoked IS NULL ORDER BY created DESC, id DESC").all() as Row[];
-      const names = new Map<number, string>();
-      const who = (id: number) => { if (!names.has(id)) { const x = personById(con, id); names.set(id, x ? display(x) : "") } return names.get(id)! };
-      return [rows.map(r => ({ ...tokenJson(r), person: { id: r.person_id, name: who(r.person_id) } })), 200];
+      const owners = new Map<number, Dict>();
+      const who = (id: number) => {
+        if (!owners.has(id)) { const x = personById(con, id); owners.set(id, { id, name: x ? display(x) : "", role: x?.role ?? null }) }
+        return owners.get(id)!;
+      };
+      return [rows.map(r => ({ ...tokenJson(r), person: who(r.person_id) })), 200];
     }
     const rows = con.query("SELECT * FROM access_tokens WHERE person_id=? AND revoked IS NULL ORDER BY created DESC, id DESC").all(me.id) as Row[];
     return [rows.map(tokenJson), 200];
