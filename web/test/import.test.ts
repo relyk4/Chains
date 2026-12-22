@@ -35,8 +35,8 @@ function canon(v: unknown, ...lists: { id: string }[][]) {
 // PI and Sprint (#336) stay unmapped here: import.js doesn't have them (pisprint.test.ts covers them).
 const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: rows[0]!.map(h => String(h).trim()), rows: rows.slice(1), m: m || { ...im.guessMap(rows[0]!.map(h => String(h).trim())), pi: -1, sprint: -1 }, objName, place: { feat: { name: 'Ungrouped' }, obj: { name: objName } } });
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
-// place) is left out.
-const builtOut = (b: any) => canon({ ...b, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined }, b.items, b.rels);
+// place, the counts of dates left out, #653) is left out.
+const builtOut = (b: any) => canon({ ...b, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -44,16 +44,42 @@ const jiraOf = (S: Plan) => ex.jiraCsv(S, cm.recalc(S, { sel: null, selRel: null
 const CSVS: [string, string][] = [
   ['jira export', jira],
   ['sample plan Jira download', jiraOf(smp())],
-  ['plain sheet', 'Task name,Owner,Start,Finish,Predecessors,Status,Feature,Notes\nDesign,Ann,3/4/2027,3/14/2027,,Done,UI,"multi\nline"\nBuild,Bo,15/04/2027,2027-05-01,1FS;3,in progress,UI,\nTest,,04-May-27,46000,2 SS,blocked,QA,=1+1\nShip,,,,"1, 2, 9",,QA,\'=x\n'],
+  // A day-first column and a start after its end read differently on purpose (#653); "dates read for sure" covers them.
+  ['plain sheet', 'Task name,Owner,Start,Finish,Predecessors,Status,Feature,Notes\nDesign,Ann,3/4/2027,3/14/2027,,Done,UI,"multi\nline"\nBuild,Bo,4/15/2027,2027-05-01,1FS;3,in progress,UI,\nTest,,04-May-27,46600,2 SS,blocked,QA,=1+1\nShip,,,,"1, 2, 9",,QA,\'=x\n'],
   ['semicolons and tabs', 'name;deps;type\nA;;epic\nB;A-1;story\n'],
   ['tabbed', 'Summary\tIssue key\tIssue Type\tParent\nE\tK-1\tEpic\t\nS\tK-2\tStory\tK-1\nSub\tK-3\tSub-task\tK-2\n'],
 ];
+
+describe('dates read for sure (#653)', () => {
+  const build = (csv: string) => im.buildImport(src(im.parseCSV(csv), 'X'));
+  test('a date that does not exist, a bare number or words are not read as some other day', () => {
+    for (const v of ['2027-02-29', '2027-13-45', '12', '19999', 'next Tuesday', '02/30/2027', '31-Feb-2027']) expect(im.pdate(v)).toBe('');
+    expect([im.pdate('05.03.2027'), im.pdate('25-03-2027'), im.pdate('2028-02-29')]).toEqual(['2027-03-05', '2027-03-25', '2028-02-29']);
+  });
+  test('a column is read one way round: one day-first date makes the whole column day first', () => {
+    const b = build('Summary,Due date\nA,25/03/2027\nB,05/03/2027\n');
+    expect(b.items.filter(i => i.type === 'task').map(i => i.due)).toEqual(['2027-03-25', '2027-03-05']);
+    expect(build('Summary,Due date\nA,03/25/2027\nB,05/03/2027\n').items.filter(i => i.type === 'task').map(i => i.due)).toEqual(['2027-03-25', '2027-05-03']);
+  });
+  test('dates that cannot be read are left empty and counted in the notes', () => {
+    const b = build('Summary,Due date\nA,12\nB,next Tuesday\nC,2027-02-29\nD,2027-03-01\n');
+    expect([b.unread, b.items.filter(i => i.type === 'task').map(i => i.due)]).toEqual([3, ['', '', '', '2027-03-01']]);
+    expect(im.impNotes(b)).toContain('3 dates could not be read for sure and will be left empty. Dates read best as 2027-03-31.');
+  });
+  test('an end before its start leaves the start empty for tasks and features alike, with a note', () => {
+    const b = build('Summary,Issue Type,Target start,Target end,Actual start,Actual end\nDC-3,Task,2027-02-10,2027-02-01,2027-02-12,2027-02-11\nDC-4,Epic,2027-05-10,2027-05-01,,\n');
+    const by = (n: string) => b.items.find(i => i.name === n)!;
+    expect([by('DC-3').startBy, by('DC-3').due, by('DC-3').startedOn, by('DC-3').doneOn, by('DC-4').startBy, by('DC-4').due]).toEqual(['', '2027-02-01', '', '2027-02-11', '', '2027-05-01']);
+    expect(im.impNotes(b)).toContain('2 items have an end before their start; the start will be left empty.');
+  });
+});
 
 describe('import matches import.js', () => {
   test('parseCSV(), pdate(), pstatus()', () => {
     const O = classic().Import;
     for (const [, t] of CSVS) expect(im.parseCSV(t)).toEqual(clone(O.parseCSV(t)));
-    for (const v of ['2027-01-05x', '45000', '45000.5', '3/4/27', '13/4/2027', '2/30/2027', '15/Jan/27 12:00 AM', '1 March 2027', 'March 3, 2027', 'nope', '', null, '19999'])
+    // A bare number such as 19999 isn't a date any more (#653): "dates read for sure" covers it.
+    for (const v of ['2027-01-05x', '45000', '45000.5', '3/4/27', '13/4/2027', '2/30/2027', '15/Jan/27 12:00 AM', '1 March 2027', 'March 3, 2027', 'nope', '', null])
       expect(im.pdate(v)).toBe(O.pdate(v));
     for (const v of ['Closed', 'In Review', 'On hold', 'Backlog', '', null]) expect(im.pstatus(v)).toBe(O.pstatus(v));
   });
