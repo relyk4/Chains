@@ -1,8 +1,9 @@
-// Scrum poker's round (#157): the current story, the table with everyone's card, your deck before the reveal, and
-// after it the results, the vote chart and the final estimate, or the estimate auto-point saved with Undo.
+// Scrum poker's round (#157, #795): the current story; your deck before the reveal, and after it the results, the vote
+// chart and the final estimate, or the estimate auto-point saved with Undo; then everyone's card as a list, one row a
+// person, under the round's bar (how many voted, the clock, Reveal, Skip, Vote again).
 import { singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cardKey, cardName, cardText, keyCard, numCards, results, revealText, spText, type Results } from '../model/poker';
+import { byCard, cardKey, cardName, cardText, keyCard, numCards, results, revealText, spText, type Results } from '../model/poker';
 import { addStories, nextStory, reveal, revote, saveEstimate, setWatching, skip, undoAuto, vote, type Seat, type Session, type Story } from '../state/poker';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Segmented } from '../ui/controls';
@@ -48,8 +49,14 @@ export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => v
   const voters = s.people.filter(p => !p.watching), r = s.revealed ? results(voters.flatMap(p => p.card ? [p.card] : []), numCards(s.deck)) : null;
   return <section className="pk-round" aria-label="Current story">
     <StoryCard st={st} brief={s.revealed} />
-    <Table s={s} r={r} />
-    {s.revealed ? s.auto ? <Saved key={st.id} st={st} sp={s.auto.sp} /> : <Revealed key={st.id} s={s} st={st} r={r} /> : <Voting s={s} at={at} voters={voters} />}
+    {s.revealed ? s.auto ? <Saved key={st.id} st={st} sp={s.auto.sp} /> : <Revealed key={st.id} s={s} st={st} r={r} /> : <Deck s={s} />}
+    <div className="pk-ppl">
+      {s.revealed ? <div className="pk-status">
+        <span id="pk-status" role="status">{`${voters.filter(p => p.voted).length} of ${voters.length} voted`}</span>
+        {s.auto ? null : <span className="pk-btns"><Tip tip="Vote again (V)"><button className="btn" id="pk-revote" aria-keyshortcuts="V" onClick={() => void revote()}><Ico n="reset" />Vote again</button></Tip></span>}
+      </div> : <VoteBar s={s} at={at} voters={voters} />}
+      <Table s={s} r={r} />
+    </div>
   </section>;
 }
 
@@ -73,63 +80,77 @@ function StoryCard({ st, brief }: { st: Story; brief: boolean }) {
   </div>;
 }
 
+/** Everyone's card (#795): a row a person, the card at the row's end. Blank while thinking, face down once voted, face up
+ * after the reveal, when the rows go in card order so the lowest and the highest stand at the two ends. */
 function Table({ s, r }: { s: Session; r: Results | null }) {
   const mark = (p: Seat) => !r || !p.card || r.lo === r.hi ? '' : p.card === r.hi ? 'hi' : p.card === r.lo ? 'lo' : '';
-  return <div className="pk-table" id="pk-table" role="list" aria-label="The table">
-    {s.people.map(p => {
-      const m = mark(p), face = p.watching ? 'watch' : s.revealed && p.card ? 'up' : p.voted ? 'down' : 'think';
-      const say = p.watching ? 'Watching' : m === 'hi' ? 'Highest' : m === 'lo' ? 'Lowest' : s.revealed ? '' : p.voted ? 'Voted' : 'Thinking';
-      return <div key={p.id} className={'pk-seat' + (p.me ? ' me' : '')} role="listitem" data-seat={p.name} aria-label={`${p.name}${p.me ? ' (you)' : ''}: ${[face === 'up' ? cardName(p.card!) : '', say].filter(Boolean).join(', ') || 'No card'}`}>
-        <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : face === 'think' ? '…' : null}</span>
-        <span className="pk-name">{p.me ? 'You' : p.name}</span>
-        <span className={'pk-say ' + (m || (p.voted && !s.revealed ? 'ok' : ''))}>{say}</span>
-      </div>;
-    })}
-  </div>;
+  return <table className="pk-table" id="pk-table" aria-label="Everyone's card">
+    <thead><tr><th scope="col">Name</th><th scope="col">{numCards(s.deck).every(c => /^\d+(\.\d+)?$/.test(c)) ? 'Story points' : 'Card'}</th></tr></thead>
+    <tbody>
+      {(s.revealed ? byCard(s.people, s.deck) : s.people).map(p => {
+        const m = mark(p), face = p.watching ? 'watch' : s.revealed && p.card ? 'up' : p.voted ? 'down' : 'think';
+        const say = p.watching ? 'Watching' : m === 'hi' ? 'Highest' : m === 'lo' ? 'Lowest' : s.revealed ? '' : p.voted ? 'Voted' : 'Thinking';
+        return <tr key={p.id} className={'pk-seat' + (p.me ? ' me' : '')} data-seat={p.name}>
+          <th scope="row" className="pk-name">{p.me ? `${p.name} (you)` : p.name}</th>
+          <td><div className="pk-cell">
+            <span className={'pk-say ' + (m || (p.voted && !s.revealed ? 'ok' : ''))}>{say}</span>
+            {face === 'up' ? <span className="vh">{cardName(p.card!)}</span> : null}
+            <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : face === 'think' ? '…' : null}</span>
+          </div></td>
+        </tr>;
+      })}
+    </tbody>
+  </table>;
 }
 
 const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
-function Voting({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
-  const me = s.people.find(p => p.me), mine = me?.card ?? null, [now, setNow] = useState(at);
+/** The round's bar while voting: how many voted and the clock, then Reveal (or who reveals) and Skip. */
+function VoteBar({ s, at, voters }: { s: Session; at: number; voters: Seat[] }) {
+  const [now, setNow] = useState(at);
   useEffect(() => { const t = setInterval(() => setNow(performance.now()), 250); return () => clearInterval(t) }, []);
   useKeys(k => {
     if (k === 'R' && s.can_reveal) { void reveal(); return true }
-    const c = me?.watching ? null : keyCard(k, s.deck);
-    if (c) void vote(c);
-    return !!c;
+    return false;
   });
   // The timer counts down from the server's seconds left as of the reply, so every page shows the same time.
   const since = Math.max(0, now - at) / 1000, n = voters.filter(p => p.voted).length;
   const left = s.ends_in === null ? null : Math.max(0, s.ends_in - since);
-  return <>
-    <div className="pk-status">
-      <span id="pk-status" role="status">{`${n} of ${voters.length} voted`}</span>
-      {/* A timer role isn't read out on every tick; the 10-second warning is, once. */}
-      {s.options.reveal_at !== null ? <span className="pk-elapsed" id="pk-open"><Ico n="clock" />{`Open until ${revealText(s.options.reveal_at)}`}</span>
-        : left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
-        : <span className="pk-elapsed"><Ico n="clock" />{`${mmss(s.started_ago + since)} elapsed`}</span>}
-      <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
-      <span className="pk-sp" />
-      <span className="pk-btns">
-        {/* Reveal leads only once there's a card to show; only the person in charge or an admin reveals by hand (#781). */}
-        {s.can_reveal ? <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
-          : s.lead ? <span className="pk-who" id="pk-who-reveals"><Ico n="eye" />{`${s.lead}${left !== null || s.options.reveal_at !== null ? ' or the timer' : ''} reveals the cards`}</span> : null}
-        <button className="btn" id="pk-skip" onClick={() => { void skip().then(ok => { if (ok) toast('Story skipped.') }) }}><Ico n="skip" />Skip</button>
-      </span>
+  return <div className="pk-status">
+    <span id="pk-status" role="status">{`${n} of ${voters.length} voted`}</span>
+    {/* A timer role isn't read out on every tick; the 10-second warning is, once. */}
+    {s.options.reveal_at !== null ? <span className="pk-elapsed" id="pk-open"><Ico n="clock" />{`Open until ${revealText(s.options.reveal_at)}`}</span>
+      : left !== null ? <span className={'pk-timer' + (left <= 10 ? ' low' : '')} id="pk-timer" role="timer" aria-live="off" aria-label={`Vote timer, ${Math.ceil(left)} seconds left`}><Ico n="clock" />{mmss(Math.ceil(left))}</span>
+      : <span className="pk-elapsed"><Ico n="clock" />{`${mmss(s.started_ago + since)} elapsed`}</span>}
+    <span className="vh" role="status">{left !== null && left > 0 && left <= 10 ? '10 seconds left to vote' : ''}</span>
+    <span className="pk-btns">
+      {/* Reveal leads only once there's a card to show; only the person in charge or an admin reveals by hand (#781). */}
+      {s.can_reveal ? <Tip tip="Reveal cards (R)"><button className={'btn' + (n ? ' pri' : '')} id="pk-reveal" aria-keyshortcuts="R" onClick={() => void reveal()}><Ico n="eye" />Reveal cards</button></Tip>
+        : s.lead ? <span className="pk-who" id="pk-who-reveals"><Ico n="eye" />{`${s.lead}${left !== null || s.options.reveal_at !== null ? ' or the timer' : ''} reveals the cards`}</span> : null}
+      <button className="btn" id="pk-skip" onClick={() => { void skip().then(ok => { if (ok) toast('Story skipped.') }) }}><Ico n="skip" />Skip</button>
+    </span>
+  </div>;
+}
+
+/** Your cards, first in the round (#795), or the way back in for someone watching. */
+function Deck({ s }: { s: Session }) {
+  const me = s.people.find(p => p.me), mine = me?.card ?? null;
+  useKeys(k => {
+    const c = me?.watching ? null : keyCard(k, s.deck);
+    if (c) void vote(c);
+    return !!c;
+  });
+  if (me?.watching) return <p className="pk-watching">You're watching. <button className="btn sm" id="pk-unwatch" onClick={() => void setWatching(false)}><Ico n="cards" />Join the vote</button></p>;
+  return <div className="pk-deckw">
+    <h4 className="pk-h" id="pk-yours">Pick your card</h4>
+    <div className="pk-deck" id="pk-deck" role="group" aria-labelledby="pk-yours" aria-describedby="pk-keys">
+      {s.deck.map(c => {
+        const k = cardKey(c, s.deck);
+        return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}><Face c={c} /></button></Tip>;
+      })}
     </div>
-    {me?.watching ? <p className="pk-watching">You're watching. <button className="btn sm" id="pk-unwatch" onClick={() => void setWatching(false)}><Ico n="cards" />Join the vote</button></p>
-      : <div className="pk-deckw">
-        <p className="pk-yours" id="pk-yours">Your card</p>
-        <div className="pk-deck" id="pk-deck" role="group" aria-labelledby="pk-yours" aria-describedby="pk-keys">
-          {s.deck.map(c => {
-            const k = cardKey(c, s.deck);
-            return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}><Face c={c} /></button></Tip>;
-          })}
-        </div>
-        <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure, C a break${s.can_reveal ? ', R reveals' : ''}.`}</p>
-      </div>}
-  </>;
+    <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure, C a break${s.can_reveal ? ', R reveals' : ''}.`}</p>
+  </div>;
 }
 
 /** Auto-point saved the agreed points (decision 97): say so, with Undo, and move on when the room is ready. */
@@ -172,7 +193,6 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
       <span id="pk-final-l">Final estimate</span>
       <Segmented className="solid" choices={opts.map(c => ({ v: c, label: own && pts(c) !== Number(c) ? `${c} · ${spText(pts(c)!)}` : cardText(c) }))} value={pick} onPick={setPick} attr="data-final" aria-labelledby="pk-final-l" />
       <Tip tip="Save and go to the next story (Enter)"><button className="btn pri" id="pk-save" aria-describedby="pk-where" aria-keyshortcuts="Enter" onClick={save}><Ico n="check" />{`Save ${spText(sp)} SP and next story`}</button></Tip>
-      <Tip tip="Vote again (V)"><button className="btn" id="pk-revote" aria-keyshortcuts="V" onClick={() => void revote()}><Ico n="reset" />Vote again</button></Tip>
     </div>
     <p className="hint pk-where" id="pk-where">{st.plan ? `Saves ${spText(sp)} SP to task ${where} in ${st.plan.name}` : 'No plan task is linked, so the points stay in this session.'}</p>
   </>;

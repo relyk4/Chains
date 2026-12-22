@@ -1,8 +1,9 @@
 /* ======================================================================= Scrum poker (#157)
    The sidebar button reuses the Calendar's (.rail-cal) with a "N live" pill. The session: story list (.pk-stories)
-   beside the round (.pk-round), which is one quiet column: story, table, deck or results, no boxes. Cards are
-   .pk-card in the deck and .pk-face on the table (face down a striped solid, thinking and watching dashed, face up ink
-   with the highest late and the lowest in progress blue). */
+   beside the round (.pk-round), which is one quiet column: story, your deck or the results, then the people (.pk-ppl,
+   #795): the round's bar over a table, one row a person with the card at its end. Cards are .pk-card in the deck and
+   .pk-face in a row (face down a striped solid, thinking and watching dashed, face up ink with the highest late and
+   the lowest in progress blue). */
 .pk-badge{display:inline-block;padding:0 var(--s3);border-radius:var(--r-1);background:var(--brand);color:var(--railstrong);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1.6}
 .rail-pk .rlt:has(.pk-badge){display:flex;align-items:center}
 .pk-h{margin:0;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
@@ -101,17 +102,24 @@
 .pk-chips .pk-open{gap:var(--s1);font-size:var(--t-sm)}
 .pk-open .ico{font-size:var(--ico-sm)}
 
-.pk-table{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s5);padding:var(--s5);border:1px dashed var(--hair);border-radius:var(--r-3);background:var(--chrome)}
-.pk-seat{flex:none;display:flex;flex-direction:column;align-items:center;gap:var(--s1);min-width:var(--pk-card-w);font-size:var(--t-sm)}
-.pk-face{display:grid;place-items:center;width:var(--pk-card-w);height:var(--pk-card-h);border:1px solid var(--mark);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-xl);font-weight:var(--w-bold)}
+.pk-ppl{border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.pk-ppl>.pk-status{min-height:calc(var(--ctl) + 2*var(--s3));padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);border-radius:var(--r-3) var(--r-3) 0 0;background:var(--chrome)}
+.pk-table{width:100%;border-collapse:collapse}
+.pk-table :is(th,td){padding:var(--s2) var(--s4);font-weight:var(--w-regular);text-align:left}
+.pk-table thead th{padding-block:var(--s3);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.pk-table :is(th,td):last-child{text-align:right;white-space:nowrap}
+.pk-seat>*{border-top:1px solid var(--line)}
+/* The name takes the row's free width and trims; max-width 0 is what lets a table cell do that. */
+.pk-name{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-seat.me .pk-name{font-weight:var(--w-medium)}
+.pk-cell{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:var(--s3)}
+.pk-face{flex:none;display:grid;place-items:center;width:var(--pk-seat-w);height:var(--pk-seat-h);border:1px solid var(--mark);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-lg);font-weight:var(--w-bold);font-variant-numeric:tabular-nums}
 .pk-face.down{border-color:var(--solid);background:repeating-linear-gradient(135deg,var(--solid) 0 var(--pk-stripe),var(--solid-hover) var(--pk-stripe) calc(2*var(--pk-stripe)))}
-.pk-face:is(.think,.watch){border:1px dashed var(--hair);color:var(--mute);font-size:var(--ico-lg)}
+.pk-face:is(.think,.watch){border:1px dashed var(--hair);color:var(--mute)}
 .pk-face.hi{border-color:var(--pk-hi);color:var(--pk-hi)}
 .pk-face.lo{border-color:var(--doing);color:var(--doing)}
-.pk-face .ico{font-size:var(--ico-lg)}
-.pk-name{max-width:8em;margin-top:var(--s1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pk-seat.me .pk-name{font-weight:var(--w-medium)}
-.pk-say{min-height:1.5em;color:var(--mute);font-size:var(--t-xs)}
+.pk-face .ico{font-size:var(--ico-md)}
+.pk-say{color:var(--mute);font-size:var(--t-sm)}
 .pk-say.ok{color:var(--ok)}
 .pk-say.hi{color:var(--pk-hi)}
 .pk-say.lo{color:var(--doing)}
@@ -123,13 +131,12 @@
 .pk-timer .ico{font-size:var(--ico-sm)}
 .pk-elapsed,.pk-who{display:inline-flex;align-items:center;gap:var(--s2)}
 .pk-elapsed .ico,.pk-who .ico{font-size:var(--ico-sm)}
-.pk-deckw{display:flex;flex-direction:column;align-items:center;gap:var(--s2)}
-.pk-yours{min-height:1.5em;margin:0 0 var(--s2);color:var(--mute);font-size:var(--t-sm)}
+.pk-deckw{display:flex;flex-direction:column;gap:var(--s4)}
 .pk-deck{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3)}
-.pk-card{display:grid;place-items:center;width:var(--pk-card-w);height:var(--pk-card-h);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--t-lg);font-weight:var(--w-bold);cursor:pointer;transition:transform var(--dur) ease-out}
+.pk-card{display:grid;place-items:center;width:var(--pk-pick-w);height:var(--pk-pick-h);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--pk-pick-t);font-variant-numeric:tabular-nums;font-weight:var(--w-bold);cursor:pointer;transition:transform var(--dur) ease-out}
 .pk-card:hover{border-color:var(--accent);transform:translateY(calc(-1*var(--s2)))}
 .pk-card[aria-pressed=true]{border-color:var(--solid);background:var(--solid);color:var(--on-solid);box-shadow:var(--e1);transform:translateY(calc(-1*var(--s3)))}
-.pk-card .ico{font-size:var(--ico-lg)}
+.pk-card .ico{font-size:var(--pk-pick-t)}
 .pk-watching{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s3);margin:0;color:var(--mute)}
 
 .pk-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
@@ -166,7 +173,8 @@
  .pk-stories.open{max-height:50vh}
  .pk-stbar{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--ctl);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--t-sm);text-align:left;cursor:pointer}
  .pk-stbar-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .pk-deck{display:grid;grid-template-columns:repeat(6,var(--pk-card-w));justify-content:center}
+ /* A phone's deck is the small card again, six to a row. */
+ .pk-deck{--pk-pick-w:var(--pk-card-w);--pk-pick-h:var(--pk-card-h);--pk-pick-t:var(--t-lg);display:grid;grid-template-columns:repeat(6,var(--pk-pick-w));justify-content:center}
  .pk-chartw{zoom:var(--pk-chart-sm)}
  .pk-bar .pk-wide-only{display:none}
  .pk-bar .pk-narrow-only{display:inline}

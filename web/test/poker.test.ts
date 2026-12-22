@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cardKey, deckText, keyCard, parseDeck, results, timerText } from '../src/model/poker';
+import { byCard, cardKey, deckText, keyCard, parseDeck, results, timerText } from '../src/model/poker';
 
 const FIB = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21'];
 
@@ -22,6 +22,11 @@ describe('poker results', () => {
     expect(results(['3', '3', '5'], FIB)!.tie).toBe(false);
   });
   test('no numbers, no results', () => expect(results(['?', 'coffee'], FIB)).toBeNull());
+  test('the revealed list goes by card, lowest first; no card, then watchers, come last (#795)', () => {
+    const deck = [...FIB, '?', 'coffee'], seat = (name: string, card?: string, watching = false) => ({ name, card, watching });
+    const order = byCard([seat('Kyler'), seat('Scott', '21'), seat('Eve', undefined, true), seat('Ben', '5'), seat('Evan', '0'), seat('Dan', '?'), seat('Jeff', '3'), seat('Matheus', '5'), seat('Half', '0.5')], deck);
+    expect(order.map(p => p.name)).toEqual(['Evan', 'Half', 'Jeff', 'Ben', 'Matheus', 'Scott', 'Dan', 'Kyler', 'Eve']);
+  });
   test('another deck spaces its own cards: 4 and 16 on powers of 2 are two cards apart', () => {
     const r = results(['4', '16'], ['0', '1', '2', '4', '8', '16', '32'])!;
     expect([r.wide, r.bars.map(b => b.card)]).toEqual([false, ['4', '8', '16']]);
