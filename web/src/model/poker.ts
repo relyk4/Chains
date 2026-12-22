@@ -8,6 +8,14 @@ export const cardText = (c: string) => c === '0.5' ? '½' : c;
 export const cardName = (c: string) => c === '?' ? 'Not sure' : c === 'coffee' ? 'Need a break' : c === '0.5' ? 'Half a point' : c === '1' ? '1 point' : /^\d+(\.\d+)?$/.test(c) ? `${c} points` : `Size ${c}`;
 /** Story points as people read them: 0.5 as ½. */
 export const spText = (n: number) => n === 0.5 ? '½' : String(n);
+
+/** How far a session is, as the story list says it: "1 of 4 done · 2 left · 1 skipped". Left counts the story being
+ * voted on; a skipped story is neither done nor left, since the session passes over it (#804). */
+export function progressText(stories: readonly { sp: number | null; skipped: boolean }[]) {
+  const done = stories.filter(x => x.sp !== null).length, skipped = stories.filter(x => x.sp === null && x.skipped).length, left = stories.length - done - skipped;
+  return `${done} of ${stories.length} done` + (left ? ` · ${left} left` : '') + (skipped ? ` · ${skipped} skipped` : '');
+}
+
 /** The key that votes a card (#261): 1 to 9, then 0, for the number cards by their place in the deck; ? and C for the others; '' for none. */
 export function cardKey(c: string, deck: readonly string[]): string {
   if (c === '?' || c === 'coffee') return c === '?' ? '?' : 'C';

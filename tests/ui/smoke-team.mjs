@@ -1253,6 +1253,8 @@ try {
     ok(P.$('#toast').textContent === '2 stories added.', 'adding says how many went in');
     ok(P.$('#pk-title').textContent === 'Connector' && P.$('#pk-cur .pk-meta').textContent.startsWith('UDM-1077 · Task 1.1.1 in Poker plan · Feature Feat'), 'tasks added from a plan show their key, number, plan and feature');
     ok(P.$('#pk-stbar')?.textContent === 'Story 1 of 2 · Connector' && P.$('#pk-stbar').getAttribute('aria-expanded') === 'false', 'the story list folds to one row for a phone, naming the story being estimated');
+    ok(P.$('#pk-far')?.textContent === '0 of 2 done · 2 left' && P.$$('#pk-list .pk-pts').map(x => x.textContent).join() === '…,Next' && P.$('#pk-list .pk-pts.next').closest('li').querySelector('.pk-pick span').textContent === 'Validation',
+      'the story list says how many are left and marks the story that comes next (#804)');
     await Q.refresh();
     Q.$('#pk-btn').click(); await settle();
     ok(Q.$('#pk-live')?.textContent === '1 live' && Q.$('[data-join]'), 'someone on no team sees "1 live" and the session with Join');
@@ -1282,6 +1284,7 @@ try {
     const ch = (await api(MO, 'GET', `plans/${pl.id}/changes`))[0];
     ok(ch.field === 'Story points' && ch.user.endsWith(' via Scrum poker'), 'saving writes 8 SP to the plan task, in History under the saver and the session');
     await live(() => P.$('#pk-title')?.textContent === 'Validation', 'the next story');
+    ok(P.$('#pk-far').textContent === '1 of 2 done · 1 left' && !P.$('#pk-list .pk-pts.next'), 'saving moves to the story that was marked Next, one fewer is left, and with nothing after it no story is marked (#804)');
     S.w.location.hash = '#poker=' + sid; await live(() => S.$('#pk-table') && S.$$('.pk-seat.me').length === 1, 'Sam at the table');
     ok(!S.$('#ap-gen'), 'an invite link followed in a page already open, from Settings, joins the session (#266)');
     { const s2 = (await api(PAT, 'POST', 'poker', {name: 'Other room'})).id;

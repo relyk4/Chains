@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { byCard, cardKey, deckText, keyCard, parseDeck, results, timerText } from '../src/model/poker';
+import { byCard, cardKey, deckText, keyCard, parseDeck, progressText, results, timerText } from '../src/model/poker';
 
 const FIB = ['0', '0.5', '1', '2', '3', '5', '8', '13', '21'];
 
@@ -39,6 +39,19 @@ describe('poker results', () => {
     expect([n.tie, n.most]).toEqual([true, 'XL']);
   });
   test('timer lengths', () => expect([30, 60, 90, 300].map(timerText)).toEqual(['30 s', '1 min', '1 min 30 s', '5 min']));
+});
+
+describe('how far a session is (#804)', () => {
+  const st = (sp: number | null, skipped = false) => ({ sp, skipped });
+  test('left counts the story being voted on; a skipped story is neither done nor left', () => {
+    expect(progressText([st(null), st(null), st(null)])).toBe('0 of 3 done · 3 left');
+    expect(progressText([st(5), st(null, true), st(null), st(null), st(null)])).toBe('1 of 5 done · 3 left · 1 skipped');
+  });
+  test('nothing left: no "0 left", and a skipped story that was estimated after all counts as done', () => {
+    expect(progressText([st(5), st(0)])).toBe('2 of 2 done');
+    expect(progressText([st(5), st(null, true)])).toBe('1 of 2 done · 1 skipped');
+    expect(progressText([st(3, true), st(null)])).toBe('1 of 2 done · 1 left');
+  });
 });
 
 describe('poker card keys (#261)', () => {
