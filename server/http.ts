@@ -12,6 +12,7 @@ import { routeInt } from "./integrations/routes";
 import { gitlabHook } from "./integrations/gitlabhook";
 import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, strip, unquote, urlparse, BadValue, type Dict } from "./compat";
 import { feedFor } from "./feed";
+import { REFUSED, tokenAuth, tokenRefused, type TokenUse } from "./tokens";
 import { route, type Reply } from "./routes";
 import { blocked, refreshCsp } from "./security";
 import { disposition, FileBody } from "./attachments";
@@ -191,10 +192,13 @@ export function makeHandler(files: StaticFiles) {
     const url = urlparse(path);
     const q = parseQs(url.query);
     const parts = url.path.split("/").filter(p => p);
+    // Access tokens (#707): /ext/api/… is /api/… signed in by a token instead of the proxy's header or the cookie.
+    const ext = parts[0] === "ext";
+    if (ext) parts.shift();
     const stop = blocked(method, req.headers);
     if (stop) return fail(stop[0], stop[1], true);
     // The calendar feed (#205) signs in by the token in its address, not the proxy's header.
-    if (parts.length === 2 && parts[0] === "feed" && method === "GET") {
+    if (!ext && parts.length === 2 && parts[0] === "feed" && method === "GET") {
       const text = tx(con => feedFor(con, parts[1]!));
       if (text === null) return fail(404, "Not found");
       return sendBytes(200, text, "text/calendar; charset=utf-8", "no-store", clientClose);
@@ -207,10 +211,11 @@ export function makeHandler(files: StaticFiles) {
     const fwd = CFG.proxies.has(peer) ? strip((req.headers.get("x-forwarded-for") ?? "").split(",").pop() ?? "") : "";
     const ip = fwd ? lower(fwd.startsWith("::ffff:") ? fwd.slice(7) : fwd) : peer;
     // GitLab's webhook (#541) has no sign-in: it proves itself with its own token, after the Host and Origin gate above.
-    if (parts.length === 4 && parts[0] === "api" && parts[1] === "integrations" && parts[2] === "gitlab" && parts[3] === "hook" && method === "POST") {
+    if (!ext && parts.length === 4 && parts[0] === "api" && parts[1] === "integrations" && parts[2] === "gitlab" && parts[3] === "hook" && method === "POST") {
       const [code, msg, read] = await gitlabHook(req, ip);
       return code === 204 ? sendBytes(204, "", "text/plain", "no-store", clientClose) : fail(code, msg, !read);
     }
+    if (ext && parts[0] !== "api") return fail(404, "Not found", true);
     if (!parts.length || parts[0] !== "api") {
       if (method !== "GET") return fail(405, "Method not allowed", true);
       const got = files.resolve(lstripChars(url.path, "/") || "index.html");
@@ -221,11 +226,25 @@ export function makeHandler(files: StaticFiles) {
     }
     // Behind a sign-in, the person is looked up (and added on their first request) before anything else, and named
     // by their display name (decision 62). Without the proxy's header, built-in accounts (#395) go by the session cookie.
-    let me: Person | null = null, user = who, via: AuthCtx["via"] = null, renew: string | null = null;
-    const token = CFG.local ? tokenOf(req.headers) : null;
+    let me: Person | null = null, user = ext ? null : who, via: AuthCtx["via"] = null, renew: string | null = null, used: TokenUse | null = null;
+    const token = CFG.local && !ext ? tokenOf(req.headers) : null;
     // Behind --trusted-proxies the cookie is Secure whatever the proxy says: such a proxy is expected to serve https.
     const secure = req.url.startsWith("https:") || CFG.proxies.size > 0 || lower(req.headers.get("x-forwarded-proto") ?? "") === "https";
-    if (CFG.user_header && who !== null) {
+    if (ext) {
+      // On /ext/ only the token says who: the proxy's header, X-User, X-Demo-User and the cookie are ignored.
+      const t = tx(con => tokenAuth(con, req.headers.get("authorization"), ip));
+      if (Array.isArray(t)) {
+        const out = fail(t[0], t[1], true);
+        if (t[2]) out.headers.set("WWW-Authenticate", t[2]);
+        return out;
+      }
+      used = t;
+      me = t.person;
+      user = head(display(t.person), 80);
+      via = "token";
+      // A token's reads don't put its owner on a plan's viewers (#418).
+      q.delete("open");
+    } else if (CFG.user_header && who !== null) {
       const p = tx(con => signIn(con, who, proxyNameOf(req.headers), groupsOf(req.headers, who), "proxy"));
       me = p;
       user = head(display(p), 80);
@@ -246,7 +265,9 @@ export function makeHandler(files: StaticFiles) {
       return fail(401, `Not signed in: this server takes your name from the sign-in proxy's ${CFG.user_header} header, `
         + "and this request has no single one", true);
     }
-    const mustChange = via === "local" && me?.pw_temp === 1;
+    // A token can't make tokens, sign in, set passwords or switch its own module (epic #706, decision 5).
+    if (used && tokenRefused(method, parts.slice(1))) return fail(403, REFUSED, true);
+    const mustChange = (via === "local" || via === "token") && me?.pw_temp === 1;
     if (mustChange && !health && !auth) return sendJson({ error: "Change your temporary password first", must_change: true }, 403, true);
     // Read the body before touching the database, and answer after, so one slow client can't stall everyone.
     let b: Dict = {};

@@ -150,7 +150,8 @@ let dummy: Promise<string> | null = null;
 
 // ------------------------------------------------------------------ endpoints
 
-export interface AuthCtx { ip: string; token: string | null; me: Person | null; via: "local" | "proxy" | null; secure: boolean }
+/** via: how the request signed in; "token" is an access token on /ext/ (#707). */
+export interface AuthCtx { ip: string; token: string | null; me: Person | null; via: "local" | "proxy" | "token" | null; secure: boolean }
 export interface AuthOut { reply: Reply; cookie?: string }
 
 /** /api/auth/* and the people endpoints that hash a password (POST /api/people, /api/people/<id>/password); null for

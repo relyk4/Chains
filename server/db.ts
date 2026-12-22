@@ -25,6 +25,7 @@ import { COMMENTS_SCHEMA } from "./comments";
 import { SESSIONS_SCHEMA } from "./accounts";
 import { INBOX_SCHEMA } from "./inbox";
 import { FILES_SCHEMA } from "./attachments";
+import { TOKENS_SCHEMA } from "./tokens";
 import { dumps, truthy, type Dict } from "./compat";
 
 const SCHEMA = `
@@ -215,6 +216,7 @@ export function initDb(): boolean {
     c.run(SESSIONS_SCHEMA);
     c.run(INBOX_SCHEMA);
     c.run(FILES_SCHEMA);
+    c.run(TOKENS_SCHEMA);
     hashOldTokens(c);
     // When a version row was first made, so autosave merging can't slide forever.
     addColumn(c, "versions", "created", "REAL");

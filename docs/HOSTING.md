@@ -342,7 +342,7 @@ Without a sign-in, none of this appears.
 
 *Settings > Modules* lists the team tools (the Calendar, Scrum poker,
 Retrospectives, Objectives, the Decision log, Risks & issues, the Status
-report, Standup, Health check and Ideas). An admin turns each on or off and, in the choice beside its switch, picks who
+report, Standup, Health check, Ideas and Access tokens). An admin turns each on or off and, in the choice beside its switch, picks who
 may use it. PMs and admins always can; the choice is about members:
 
 | Module | Choices | Starts as |
@@ -353,6 +353,7 @@ may use it. PMs and admins always can; the choice is about members:
 | Decision log, Risks & issues | Everyone, or hidden from members (*PMs and admins only*; see below) | Everyone |
 | Status report | Everyone, Members view only (members build and print a report but don't save one), or PMs and admins only | Members view only |
 | Standup, Health check, Ideas | Everyone, or PMs and admins only | Everyone (Health check starts off) |
+| Access tokens | Everyone, or PMs and admins only (members' tokens stop working too) | Everyone, once an admin turns it on (it starts off) |
 
 With *PMs and admins only*, members don't see the module, and the server
 refuses them its data (403). The Decision log and Risks & issues are part of
@@ -360,6 +361,43 @@ each plan, so there the choice only hides them from members in the page and
 Search: the plan itself (a download, an export or a backup) still includes them.
 Capacity likewise is only hidden from members. Each change shows in the
 team's change log. `--modules-off` still locks a module off for everyone.
+
+#### Access tokens: let a script or an AI assistant act as you
+
+Behind any sign-in (a proxy, built-in sign-in with `--local-accounts`, or demo
+sign-in), people can make access tokens once an admin turns on *Access
+tokens* in *Settings > Modules*; it starts off on every server, and
+`--modules-off tokens` keeps it off for good. Built-in sign-in alone is enough:
+nothing else needs installing or setting up.
+
+A token is a secret such as `rct_…` that a program sends as
+`Authorization: Bearer <token>` to the same API under `/ext/`, for example
+`GET https://chains.corp/ext/api/plans`. It can do whatever its owner can do
+at that moment, with their role, team, plan access and module access, and
+nothing more; if their role changes, so does what their tokens can do. It can
+never make or revoke tokens, sign in, set a password or turn the Access tokens
+module on or off: for those, sign in to the page. The owner names it and picks
+an expiry day (it works through the end of that day in the server's
+`--timezone`) or none.
+
+- **Only its SHA-256 is stored**, and the secret is shown once, when it is
+  made, so a copy of `planner.db` or a backup opens nothing.
+- **It stops working** when it is revoked or expires, when its owner hasn't
+  signed in to the page for 30 days (using a token doesn't count), when the
+  owner's password sign-in is turned off (with built-in sign-in), and for
+  everyone at once while the module is off; turning it on again brings the
+  tokens back. A member's tokens also stop while the module is kept to PMs and
+  admins.
+- **Revoking.** Anyone revokes their own; an admin lists and revokes
+  everyone's. Making and revoking a token show in the admin audit log.
+- **Guessing** is limited: after 30 unknown tokens from one address in 15
+  minutes, that address waits 15 minutes.
+- On `/ext/` the proxy's header, `X-User`, `X-Demo-User` and the session
+  cookie are ignored, and a token is never accepted on `/api/`. Using a token
+  never shows its owner as having a plan open.
+- **Behind a sign-in proxy**, the proxy has to pass `/ext/` to the server
+  without its own sign-in, as it does for the calendar feed: with oauth2-proxy,
+  add `--skip-auth-route='^/ext/api/'`. The token is the sign-in there.
 
 ```json
 {"alex@agency.mil": "Alex Kim", "sam@agency.mil": "Sam Ortiz"}
