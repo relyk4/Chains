@@ -16,7 +16,8 @@ import { addObjective, castVote, deleteObjective, editObjective, getLevel, level
 import { openPlan, setView, store, toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
-import { NumberField, Select } from '../ui/fields';
+import { FieldErr, NumberField, Select } from '../ui/fields';
+import { numIn } from '../model/numText';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
@@ -93,6 +94,9 @@ function KrSum({ ks }: { ks: readonly KeyResult[] }) {
     <span className="pio-kr" data-kr={p}><Meter className="pio-bvt" value={p} max={100} label={`Key results ${p}% done`} />{`${pl(ks.length, 'key result')} · ${p}%`}</span></Tip>;
 }
 
+const PLANNED_SAY = `Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.`, ACTUAL_SAY = `Actual BV is a whole number from 0 to ${BV_MAX}, or empty.`;
+/** A typed actual BV's problem: blank, or a whole number from 0 to BV_MAX (#644). */
+const actualWhy = (v: string) => !v.trim() || numIn(v, 0, BV_MAX) !== null ? '' : ACTUAL_SAY;
 /** Planned BV as a bar out of BV_MAX with its number. */
 const Bv = ({ n }: { n: number }) => <span className="pio-bv"><Meter className="pio-bvt" value={n} max={BV_MAX} label={`Business value ${n} of ${BV_MAX}`} /><b>{n}</b></span>;
 
@@ -203,10 +207,10 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
     if (it && !items.some(x => x.plan === pid && x.item === item)) setItems([...items, { plan: pid, item, plan_name: plan?.name ?? '', name: it.label, type: null }]);
   };
   const save = async () => {
-    const p = Number(planned), a = actual.trim() === '' ? null : Number(actual);
+    const p = numIn(planned, BV_MIN, BV_MAX), a = actual.trim() === '' ? null : numIn(actual, 0, BV_MAX);
     if (!title.trim()) { setBad({ k: 'title', msg: 'Give the objective a title.' }); return }
-    if (!Number.isInteger(p) || p < BV_MIN || p > BV_MAX) { setBad({ k: 'planned', msg: `Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.` }); return }
-    if (a !== null && (!Number.isInteger(a) || a < 0 || a > BV_MAX)) { setBad({ k: 'actual', msg: `Actual BV is a whole number from 0 to ${BV_MAX}, or empty.` }); return }
+    if (p === null) { setBad({ k: 'planned', msg: PLANNED_SAY }); return }
+    if (actualWhy(actual)) { setBad({ k: 'actual', msg: ACTUAL_SAY }); return }
     setBad(null);
     const key_results = krs.map(k => ({ name: k.name.trim(), target: Number(k.t), current: Number(k.c || 0) }));
     if (key_results.some(k => !k.name || !(k.target > 0) || !(k.current >= 0))) { setErr('Each key result needs a name, a target above 0 and a current value from 0.'); return }
@@ -218,20 +222,23 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
     setBusy(true);
     try { await deleteObjective(o!); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
-  const fieldErr = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? { 'aria-invalid': true, 'aria-describedby': 'pio-' + k + '-err' } : {};
-  const errUnder = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? <span className="ferr" id={'pio-' + k + '-err'} role="alert">{bad.msg}</span> : null;
+  const errOf = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? bad.msg : '';
   return <DialogShell open onClose={onClose} className="pio-dlg" id="pio-dlg" top labelledBy="pio-dh" dismiss={edit ? 'form' : 'any'}>
     <h2 id="pio-dh">{o ? (edit ? 'Objective' : o.title) : 'New objective'}</h2>
     <form onSubmit={e => { e.preventDefault(); void save() }}>
       {edit ? <>
-        <label className="field">Title<input id="pio-title" maxLength={200} value={title} onChange={e => { setTitle(e.target.value); if (bad?.k === 'title') setBad(null) }} autoFocus {...fieldErr('title')} />{errUnder('title')}</label>
+        <label className="field">Title<input id="pio-title" maxLength={200} value={title} onChange={e => { setTitle(e.target.value); if (bad?.k === 'title') setBad(null) }} autoFocus
+          aria-invalid={errOf('title') ? true : undefined} aria-describedby={errOf('title') ? 'pio-title-err' : undefined} /><FieldErr id="pio-title-err" msg={errOf('title')} /></label>
         <div className="pio-nums">
           <FieldGroup className="pio-type" label="Type">{id => <Segmented id="pio-type" attr="data-type" aria-labelledby={id} value={stretch ? 'stretch' : 'committed'} onPick={v => setStretch(v === 'stretch')}
             choices={[{ v: 'committed', label: 'Committed', tip: 'Counts toward predictability' }, { v: 'stretch', label: 'Stretch', tip: 'Adds to actual BV only' }]} />}</FieldGroup>
-          <label className="field">{`Planned BV (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} onInput={setPlanned} onCommit={setPlanned} {...fieldErr('planned')} />{errUnder('planned')}</label>
+          {/* Out of range is refused, never made 1 or 10 (#644). */}
+          <label className="field">{`Planned BV (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} check={v => numIn(v, BV_MIN, BV_MAX) === null ? PLANNED_SAY : ''} err={errOf('planned')}
+            onInput={v => { setPlanned(v); if (bad?.k === 'planned') setBad(null) }} onCommit={setPlanned} /></label>
           {/* Actual BV is known only once the period is over, so a new objective doesn't ask for it; the row and this
               dialog take it later. */}
-          {o ? <label className="field">Actual BV<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} onInput={setActual} onCommit={setActual} {...fieldErr('actual')} />{errUnder('actual')}</label> : null}
+          {o ? <label className="field">Actual BV<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} check={actualWhy} err={errOf('actual')}
+            onInput={v => { setActual(v); if (bad?.k === 'actual') setBad(null) }} onCommit={setActual} /></label> : null}
         </div>
       </> : o ? <p className="pio-facts">{`${o.stretch ? 'Stretch' : 'Committed'} · planned BV ${o.planned_bv} · actual BV ${o.actual_bv ?? 'not yet'}`}</p> : null}
       <KrEdit ks={krs} edit={edit} onChange={setKrs} />

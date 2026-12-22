@@ -2,7 +2,34 @@
 // off its target, in the words the editor's chips and summary, the Gantt's tooltip and the reports share. Pure.
 import { workdays } from '../../../shared/dates';
 import { days, dn, fd } from './core';
+import { GRP_ORDER } from './grpDates';
 import type { Item } from './types';
+
+/** A task's or external's four dates, by their item field. */
+export type DateKey = 'startBy' | 'due' | 'startedOn' | 'doneOn';
+
+/**
+ * Why a task's or external's date `k` can't be the typed day `v` (#612), saying what it can be; '' when it can, and
+ * for blank (clearing) or any other kind of item. An end never comes before its start, target or actual (the same rule
+ * as objectives and features, GRP_ORDER). An actual date isn't after today, and follows the status, as setting the
+ * status fills it in: a task that hasn't started has no actual start, only a done task has an actual end and only a
+ * delivered external a delivered date.
+ */
+export function itemDateWhy(it: Pick<Item, 'type' | 'status' | 'startBy' | 'due' | 'startedOn' | 'doneOn'>, k: DateKey, v: string, today: string): string {
+  if (!v || (it.type !== 'task' && it.type !== 'ext')) return '';
+  if (k === 'startBy') return it.due && v > it.due ? GRP_ORDER : '';
+  if (k === 'due') return it.startBy && v < it.startBy ? GRP_ORDER : '';
+  if (it.type === 'ext') {
+    if (k !== 'doneOn') return '';
+    if (it.status !== 'delivered') return 'Only a delivered external has a delivered date: set its status to Delivered first.';
+  } else if (k === 'startedOn' ? it.status === 'todo' : it.status !== 'done') {
+    return k === 'startedOn' ? 'A task that hasn\'t started has no actual start: set its status to In progress first.'
+      : 'Only a done task has an actual end: set its status to Done first.';
+  }
+  if (v > today) return `An actual date can't be after today (${today}).`;
+  if (it.type === 'task' && (k === 'startedOn' ? it.doneOn && v > it.doneOn : it.startedOn && v < it.startedOn)) return "Actual end can't be before actual start.";
+  return '';
+}
 
 /** Days an actual date is after its target (negative: early); null when either is missing. */
 export const offBy = (actual: number | null, target: number | null): number | null => actual === null || target === null ? null : actual - target;

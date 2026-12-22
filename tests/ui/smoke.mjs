@@ -741,17 +741,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const f = k => $('#dr #f-' + k), chip = k => $(`#dr .chip[data-off=${k}]`)?.textContent || '', id = barOf('2.1.3').dataset.id;
       ok(['startBy', 'due', 'startedOn', 'doneOn'].every(k => f(k)?.closest('.dts')) && $('#dr .dts [for=f-startedOn]').textContent === 'Actual start'
         && $('#dr details[data-sec=step] .edl').textContent === 'Step' && !$('#dr details[data-sec=step] [data-f=startedOn]'), 'a task\'s four dates sit in one Dates box, labelled in full; the side box holds only the step');
-      commit(f('startBy'), '2027-03-02'); await settle(); commit(f('due'), '2027-03-13'); await settle(); commit(f('startedOn'), '2027-03-04'); await settle();
+      // Actual dates are in the past and follow the status (#612): In progress takes an actual start, Done an actual end.
+      commit(f('startBy'), '2026-03-02'); await settle(); commit(f('due'), '2026-03-13'); await settle(); await pick($('#f-status'), 'doing'); commit(f('startedOn'), '2026-03-04'); await settle();
       ok(chip('start') === '+2 days' && $('#dr .chip.late[data-off=start]') && !chip('end') && $('#dr .dsay').textContent.includes('Started 2 days late.'), 'an actual start after the target start shows +2 days in the late colour, and the summary says so');
-      commit(f('doneOn'), '2027-03-12'); await settle();
+      commit(f('doneOn'), '2026-03-12'); await settle();
+      ok(f('doneOn').getAttribute('aria-invalid') === 'true' && $('#f-doneOn-err')?.textContent === 'Only a done task has an actual end: set its status to Done first.', 'an actual end on a task that is not done is refused, saying to set the status (#612)');
+      await pick($('#f-status'), 'done'); commit(f('doneOn'), '2026-03-12'); await settle();
       ok(chip('end') === '1 day early' && $('#dr .chip.ok[data-off=end]'), 'an actual end before the target end shows 1 day early in the done colour');
+      commit(f('due'), '2026-03-01'); await settle();
+      ok(f('due').getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'Target end can\'t be before target start.', 'a target end before the target start is refused under the field, as on features (#612)');
+      commit(f('due'), '2026-03-13'); await settle();
       await saved(); const t = (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === id);
-      ok(t.startBy === '2027-03-02' && t.due === '2027-03-13' && t.startedOn === '2027-03-04' && t.doneOn === '2027-03-12', 'the four dates save in the task\'s startBy, due, startedOn and doneOn');
+      ok(t.startBy === '2026-03-02' && t.due === '2026-03-13' && t.startedOn === '2026-03-04' && t.doneOn === '2026-03-12', 'the four dates save in the task\'s startBy, due, startedOn and doneOn');
       pclick2($('[data-view=gantt]')); await until(() => $(`#ganttv .tk[data-id="${id}"]`), 'the task\'s Gantt bar');
       ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes('Target: Mar 2 → Mar 13 · Actual: Mar 4 (+2 days) → Mar 12 (1 day early)'), 'the Gantt tooltip names the Target and Actual dates with their offsets');
       pclick2($('[data-view=map]')); await settle(); pclick2(barOf('2.1.3')); await settle();
-      for (let i = 0; i < 4; i++) {$('#undo').click(); await settle()}
-      ok(f('startBy').value !== '2027-03-02' && !f('doneOn').value, 'one Undo per date edit puts them back')}
+      for (let i = 0; i < 6; i++) {$('#undo').click(); await settle()}
+      ok(f('startBy').value !== '2026-03-02' && !f('doneOn').value, 'one Undo per date and status edit puts them back')}
     pclick2($('[data-view=grid]')); await settle();
     ok(!isOpen() && !$('#gridv').hidden, 'clicking a view tab closes the editor and switches the view');
     pclick2($('[data-view=map]')); await settle()}

@@ -493,6 +493,13 @@ your own look (`.ttl`, `.rq`, `.qf-q`).
 `span.ferr` for a problem. `.ckf` is a checkbox field (box, label, hint under
 it). `.two` puts two fields side by side.
 
+A value a field can't hold is refused, never changed or cut to fit: what was
+stored stays, the control gets `aria-invalid="true"`, and `<FieldErr id msg>`
+(`ui/fields.tsx`, `.fmsg.ferr` under the field, `role="alert"`, pointed at by
+the control's `aria-describedby`) says what the field takes. A Grid cell has
+no room under it, so it keeps its editor open on the marked text and says why
+in a toast.
+
 ```html
 <label class="field">Owner<input placeholder="Unassigned"></label><p class="hint">Who does the work.</p>
 ```
@@ -530,7 +537,11 @@ a click on it ticks. Use it through `CheckRow` unless it stands alone.
 `inputMode="numeric"` between − and + buttons as tall as the field
 (`--ctl-sm` in a panel, `--ctl` on touch screens). ArrowUp and ArrowDown step
 it; a value outside min..max is clamped when it commits (blur or Enter) or
-loses focus, and a button is off at its limit. `onInput` gets each keystroke
+loses focus, and a button is off at its limit. With `check` (the field's rule,
+from `numIn` in `model/numText.ts`) nothing is clamped: a value the rule
+refuses stays as typed and is refused as above, under the field or, with
+`onRefuse`, in a toast (a table cell). `err` shows a message the caller found
+on Save the same way. `onInput` gets each keystroke
 (for `soft()` edits), `onCommit` the settled value; `onFocus` also runs when a
 button takes focus, so a stepped edit has its Undo snapshot.
 
@@ -539,11 +550,15 @@ button takes focus, so a stepped edit has its Undo snapshot.
 showing `YYYY-MM-DD` with a clear button (when it has a date) and a calendar
 button inside its right edge (`--ctl-xs`, `--ctl-sm` on touch screens). It
 takes a date typed the ways Import reads one (`2026-12-24`, `12/24/2026`,
-`24 Dec 2026`, `Dec 24 2026`); while typing only a whole date counts, and a
-text that isn't one goes back to the last date when the field commits. A day
-that doesn't exist (Feb 31) is refused, not rolled over; without a year
-(`Dec 24`, `12/24`) it's the next time that day comes. Pass `label` so the
-field's own `<label for>` names the input alone, not its buttons.
+`24 Dec 2026`, `Dec 24 2026`); while typing only a whole date counts (an ISO
+one with a two-digit day). Text that isn't a date, a day that doesn't exist
+(Feb 31, month 13) or one outside `min`/`max` is refused as above when the
+field commits: the typed text stays, marked, with a `FieldErr` ("Not a date.
+Type one such as …", "There's no February 31, 2027: February 2027 has 28
+days.", or `outside` for an order rule). A `required` field has no clear button
+and refuses being left empty. Without a year (`Dec 24`, `12/24`) it's the next
+time that day comes. Pass `label` so the field's own `<label for>` names the
+input alone, not its buttons.
 The calendar (`.menu.dcal`, on `@radix-ui/react-popover`) follows the WAI-ARIA
 date picker dialog: a `role="grid"` month with weeks starting Monday (as the
 Gantt's weeks), one focusable day moved by the arrows, PageUp/PageDown (Shift

@@ -7,6 +7,8 @@
 import * as PO from '@radix-ui/react-popover';
 import { useLayoutEffect, useMemo, useState, type PointerEvent as RPointerEvent } from 'react';
 import { KIND, XS } from '../model/core';
+import { itemDateWhy, type DateKey } from '../model/taskDates';
+import { today } from '../../../shared/dates';
 import type { Computed, Item, Plan } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
@@ -115,7 +117,7 @@ function Placer({ id, set }: { id: string; set: (p: { id: string; side: Side }) 
 function QuickFields({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const id = it.id, ext = it.type === 'ext';
   const status = (label: string, opts: [string, string][], val = it.status) => <label className="field">{label}<Select id="q-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>;
-  const date = (f: 'startBy' | 'due' | 'startedOn' | 'doneOn', label: string) => <DateIn label={label} id={'q-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} />;
+  const date = (f: DateKey, label: string) => <DateIn label={label} id={'q-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />;
   const owner = <label className="field">{ext ? 'Contact' : 'Owner'}{ext ? <F it={it} f="owner" id="q-owner" placeholder="Who to ask on their side" /> : <OwnerF it={it} id="q-owner" placeholder="Unassigned" />}</label>;
   const frn = relName(S, C.map[it.parent!]?.rel || '');
   return <>

@@ -96,10 +96,39 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const di = dd.querySelector('input'); setVal(di, '12/5/26'); di.dispatchEvent(new w.Event('input', {bubbles: true})); di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
       ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'a Grid date cell takes 12/5/26 on Enter');
       cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
-      const d2 = cell('1.1.3', 'due').querySelector('input'); setVal(d2, '2026-02-30'); d2.dispatchEvent(new w.Event('input', {bubbles: true})); d2.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'a Grid date cell refuses a day that does not exist')}
+      // Typed a key at a time, 2027-02-3 is Feb 3 on the way to 2027-02-31 (#578).
+      const d2 = cell('1.1.3', 'due').querySelector('input');
+      for (const s of ['2027-02-3', '2027-02-31']) {setVal(d2, s); d2.dispatchEvent(new w.Event('input', {bubbles: true})); await settle()}
+      d2.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+      const d3 = cell('1.1.3', 'due').querySelector('input');
+      ok(d3?.value === '2027-02-31' && d3.getAttribute('aria-invalid') === 'true' && $('#toast').textContent.includes('There\'s no February 31, 2027: February 2027 has 28 days.'), 'a Grid date cell refuses 2027-02-31 on Enter: the text stays, marked, and a toast says February 2027 has 28 days (#578)');
+      d3.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3');
+      cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+      const d4 = cell('1.1.3', 'due').querySelector('input'); setVal(d4, 'garbage'); d4.dispatchEvent(new w.Event('input', {bubbles: true})); d4.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').querySelector('input[aria-invalid=true]')?.value === 'garbage' && $('#toast').textContent.startsWith('Not a date. Type one such as 2027-03-31') && $('#gridv td.gsel') === cell('1.1.3', 'due'),
+        'text that is not a date is refused in a Grid cell with a toast saying how to write one, and the selection stays on the cell (#613)');
+      cell('1.1.3', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'and the cell keeps its date');
+      // A task's dates keep their order and follow its status (#612).
+      const typeRef = async (c, k, v) => {cell(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const i = cell(c, k).querySelector('input'); setVal(i, v); i.dispatchEvent(new w.Event('input', {bubbles: true})); i.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+        const ok1 = !!cell(c, k).querySelector('input[aria-invalid=true]'), msg = $('#toast').textContent; cell(c, k).querySelector('input')?.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle(); return ok1 && msg};
+      const s123 = cell('1.2.3', 'startedOn').textContent;
+      ok(await typeRef('1.1.3', 'due', '1999-12-31') === 'Target end can\'t be before target start.' && cell('1.1.3', 'due').textContent === 'Dec 5', 'a task\'s target end before its target start is refused in the Grid, as on features (#612)');
+      ok(await typeRef('1.2.3', 'startedOn', '2026-12-01') === 'A task that hasn\'t started has no actual start: set its status to In progress first.' && cell('1.2.3', 'startedOn').textContent === s123, 'an actual start on a task that has not started is refused, saying to set the status');
+      ok((await typeRef('1.1.3', 'doneOn', '2199-01-01')).startsWith('An actual date can\'t be after today'), 'an actual end in the future is refused')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
-    ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
+    ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time');
+    // #614: a name or owner of only spaces is no name or owner at all, so the row reads Untitled
+    {const id = cell('1.2.3', 'name').dataset.id, it = async () => (await mplan()).data.items.find(i => i.id === id);
+      await typeIn(cell('1.2.3', 'name'), '   '); await typeIn(cell('1.2.3', 'owner'), '   '); await saved();
+      const t = await it();
+      ok(t.name === '' && t.owner === '' && cell('1.2.3', 'name').textContent.endsWith('Untitled'), 'a Grid name or owner of three spaces is saved as none, and the row reads Untitled');
+      $('#undo').click(); await settle(); $('#undo').click(); await settle();
+      cell('1.2.3', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
+      typeTo($('#dr #f-name'), '   '); await saved();
+      ok($('#dr #f-name').value === '' && (await it()).name === '', 'the editor\'s Name of three spaces is saved as none');
+      $('#undo').click(); await settle(); $('#dr [data-act=close]').click(); await settle()}}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const nt = () => cell('1.1.3', 'notes'), ta = () => d.querySelector('.gnote textarea'), kd = (k, o = {}) => ta().dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
     const put = v => {Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(ta(), v); ta().dispatchEvent(new w.Event('input', {bubbles: true}))};
@@ -133,7 +162,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     let f = await feat();
     ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s target start and end typed in the Grid save on the feature');
     await typeIn(cell('1.2', 'due'), '2027-02-01'); await saved();
-    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start'), 'a target end before its target start is refused, with a message');
+    ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start') && cell('1.2', 'due').querySelector('input[aria-invalid=true]'), 'a target end before its target start is refused, with a message, the editor left open on it');
+    cell('1.2', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     cell('1.2', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
     ok($('#dr #f-startBy')?.value === '2027-03-01' && $('#dr #f-due')?.value === '2027-03-31' && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its target start and end beside the span its tasks run');
     ok($('#dr output#f-startedOn')?.textContent && $('#dr output#f-doneOn')?.textContent === 'In progress' && !$('#dr input#f-startedOn'), 'its Actual start and end are worked out from its tasks, shown, not edited (#562)');
@@ -159,8 +189,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const s0 = act('startedOn'), e0 = act('doneOn');
     w.localStorage.setItem('planner.clickopens', 'quick'); pc(rn()); await settle();
     ok(['q-startBy', 'q-due', 'q-startedOn', 'q-doneOn'].every(i => $('#qe #' + i)), 'quick edit on a task holds its Target start, Target end, Actual start and Actual end');
-    typeTo($('#q-doneOn'), '2027-01-05'); await settle();
-    const qOk = act('doneOn') === 'Jan 5'; $('#undo').click(); await settle();
+    // Its actual start's own day: an actual end can't be before the start or after today (#612).
+    typeTo($('#q-doneOn'), (await mplan()).data.items.find(i => i.id === tid).startedOn); await settle();
+    const qOk = act('doneOn') === s0 && s0 !== e0; $('#undo').click(); await settle();
     ok(qOk && act('doneOn') === e0, 'an actual end typed in quick edit shows in the Grid, and one Undo takes it back');
     press('Escape', $('#q-name')); await settle(); w.localStorage.setItem('planner.clickopens', 'panel');
     pc(rn(), {shiftKey: true}); await settle();
@@ -437,6 +468,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await plan()).data.title === 'Renamed sample' && $('#plans .rli:is(.on,.cur) .rln').textContent === 'Renamed sample' && $('#save').textContent.startsWith('Saved'), 'typing the plan name saves it and renames it in the list');
     $('#undo').click(); await saved();
     ok((await plan()).data.title === 'Sample plan', 'one Undo takes back the whole visit to the field')}
+  // #641: the name is trimmed, and a name longer than the plan list keeps is refused, not cut
+  {const t = $('#ttl'), listed = async () => (await api('plans')).find(p => p.id === w.localStorage.getItem('planner.last')).name;
+    t.focus(); setv(t, '  padded name  '); t.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await saved();
+    ok(t.value === 'padded name' && (await plan()).data.title === 'padded name' && await listed() === 'padded name', 'Enter leaves the plan name trimmed, in the plan and in the list');
+    t.focus(); setv(t, 'W'.repeat(320)); await settle();
+    ok(t.value === 'padded name' && t.getAttribute('aria-invalid') === 'true' && $('#toast').textContent === 'A plan name is at most 200 characters.', 'a 320-character name is refused with the limit said, and the name stays');
+    t.blur(); await settle(); $('#undo').click(); await saved();
+    ok((await plan()).data.title === 'Sample plan' && !t.getAttribute('aria-invalid'), 'Undo puts the name back')}
   const nPlans = $$('#plans [data-plan]').length;
   {const q = $('#plan-q');
     setv(q, 'zzz'); await settle();
@@ -720,9 +759,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         typeTo(due(), `${m}/24/${y}`); await settle(); commit(due(), due().value); await settle();
         ok(due().value === ym + '-24', `a date typed as ${m}/24/${y} is taken and shown as ${ym}-24`);
         commit(due(), 'next tuesday-ish'); await settle();
-        ok(due().value === ym + '-24', 'a typed text that is not a date goes back to the last date');
-        commit(due(), `${y}-02-31`); await settle(); commit(due(), `${y}-13-45`); await settle();
-        ok(due().value === ym + '-24', 'a day that does not exist (Feb 31, month 13) is refused, not rolled over');
+        ok(due().value === 'next tuesday-ish' && due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.',
+          'a typed text that is not a date is refused: it stays, marked, with a message saying how to write a date (#613)');
+        // Typed a key at a time, 2027-02-3 reads as Feb 3 on the way to 2027-02-31 (#578).
+        typeTo(due(), '2027-02-3'); await settle(); typeTo(due(), '2027-02-31'); await settle(); commit(due(), due().value); await saved();
+        const mine = (await mplan()).data.items.filter(i => i.name === $('#f-name').value);
+        ok(due().value === '2027-02-31' && due().getAttribute('aria-invalid') === 'true' && due().getAttribute('aria-describedby') === 'f-due-err'
+          && $('#f-due-err')?.textContent === 'There\'s no February 31, 2027: February 2027 has 28 days.' && mine.some(i => i.due === ym + '-24') && !mine.some(i => i.due === '2027-02-03'),
+        'a day that does not exist (2027-02-31) is refused: the typed text stays, marked, a message under it says February 2027 has 28 days, and the date stays as it was (#578)');
+        commit(due(), `${y}-13-45`); await settle();
+        ok(due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'There\'s no month 13: months run from 1 to 12.', 'month 13 is refused the same way');
         commit(due(), 'jan 1'); await settle();
         ok(due().value === (m === 1 && now.getDate() === 1 ? `${y}-01-01` : `${y + 1}-01-01`), 'a date typed without a year is the next time that day comes');
         commit(due(), `${m}/24/${y}`); await settle();
@@ -802,6 +848,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // a release's editor
     $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
     ok(open() && h2() === 'Release' && d.activeElement === $('#f-name') && /No tasks yet/.test($('#dr .info').textContent), 'Add > Release opens its editor with the name ready to type');
+    setv($('#f-name'), '   '); await settle();
+    ok($('#f-name').value === '' && $('#rail-rel-l .rli.on .rln').textContent === 'Untitled release', 'a release name of three spaces is no name: the sidebar reads Untitled release (#614)');
     setv($('#f-name'), 'R9 Smoke'); await settle();
     ok($('#rail-rel-l .rli.on .rln').textContent === 'R9 Smoke', 'typing the release name renames it in the sidebar');
     {const b = $('#dr [data-act=del-rel]'); b.click(); await settle(); ok(b.textContent.startsWith('Click again'), 'Delete release asks for a second click'); b.click(); await settle();
@@ -1193,6 +1241,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await settle();
     const ln = $$('#rm-lanes [data-rm-ln]').at(-1);
     ok(ln, 'Add lane opens the Lanes dialog with the new lane');
+    typeTo(ln, '   '); await settle();
+    ok(ln.value === '' && ln.getAttribute('placeholder') === 'Untitled lane', 'a lane name of three spaces is no name, so it reads Untitled lane (#614)');
     typeTo(ln, 'Customer onboarding'); d.activeElement.blur(); await settle();
     $('#rm-lanes-done').click(); await settle(); await saved();
     let rm = (await mplan()).data.roadmap; const lane = rm.lanes.at(-1);
@@ -1200,6 +1250,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     ok($('#rm-dlg #rm-label'), 'the lane\'s Add bar opens the entry editor');
     typeTo($('#rm-label'), 'Pilot workshops'); d.activeElement.blur(); await settle();
+    commit($('#rm-end'), '2000-01-01'); await settle();
+    ok($('#rm-end').getAttribute('aria-invalid') === 'true' && $('#rm-end-err')?.textContent === 'End can\'t be before Start.', 'a bar\'s End typed before its Start is refused, with a message under it (#612)');
     $('#rm-done').click(); await settle(); await saved();
     rm = (await mplan()).data.roadmap; const bar = rm.entries.find(e => e.label === 'Pilot workshops');
     ok(bar?.kind === 'bar' && bar.lane === lane.id && !bar.links && bar.start && bar.end > bar.start && $(`.rm-bar[data-rm="${bar.id}"]`), 'the roadmap-only bar saves in that lane with its dates and is drawn');
@@ -1227,6 +1279,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#rm-to-plan').click(); await settle(); await saved();
       const pm = (await mplan()).data, mi = pm.items.find(i => i.type === 'ms' && i.name === 'Pilot sign-off'), me = pm.roadmap.entries.find(e => e.kind === 'ms' && e.links?.[0] === mi?.id);
       ok(mi?.due && me && $('#rm-start-hint')?.textContent.includes('due date in the plan'), 'a milestone added to the plan is linked, and its editor\'s Date is the plan\'s due date, to change here');
+      commit($('#rm-start'), '2027-02-30'); await settle();
+      const rmOk = $('#rm-start').getAttribute('aria-invalid') === 'true' && $('#rm-start-err')?.textContent === 'There\'s no February 30, 2027: February 2027 has 28 days.' && $('#rm-start').getAttribute('aria-describedby') === 'rm-start-hint rm-start-err';
+      commit($('#rm-start'), 'abc'); await settle(); const rmAbc = $('#rm-start-err')?.textContent.startsWith('Not a date.');
+      commit($('#rm-start'), ''); await settle(); await saved();
+      ok(rmOk && rmAbc && $('#rm-start-err')?.textContent === 'This needs a date, such as 2027-03-31.' && !$('#rm-start').parentElement.querySelector('[aria-label="Clear date"]') && (await mplan()).data.items.find(i => i.id === mi.id).due === mi.due,
+        'the roadmap entry\'s Date refuses 2027-02-30, abc and being left empty, each with a message, and has no clear button; the date stays (#613)');
       $('#rm-done').click(); await settle();
       ok($(`.rm-mk[data-rm="${me.id}"]`), 'the linked milestone is drawn');
       $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
@@ -1286,6 +1344,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
+    commit($('#raid-due'), '13/45/2026'); await settle();
+    ok($('#raid-due').getAttribute('aria-invalid') === 'true' && $('#raid-due-err')?.textContent && $('#raid-due').getAttribute('aria-describedby') === 'raid-due-hint raid-due-err', 'Risks & issues > Due refuses 13/45/2026 with a message under it (#613)');
     $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
     const r = (await mplan()).data.raid?.[0];
     ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-ul .log-row').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
