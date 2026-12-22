@@ -272,9 +272,10 @@ Relyk Chains' own sign-in page with a username and a password.
    account whose username `--admins` lists. Usernames are matched without case.
    The password of the only admin who can still sign in can't be turned off:
    give another admin a password first, so the server always has someone to
-   manage people, modules and access. Turning off the last password on the
-   server reopens setup: the server makes a new setup code, so whoever reads its
-   console or data folder can make an admin.
+   manage people, modules and access. For the same reason that admin can't be
+   made a PM or a Member until another admin can sign in. Turning off the last
+   password on the server reopens setup: the server makes a new setup code, so
+   whoever reads its console or data folder can make an admin.
 
 Passwords are stored only as argon2id hashes in `planner.db`; sessions last 30
 days from their last use, and never more than 90 days from sign-in, and live in
@@ -467,7 +468,9 @@ teams, with how many people each has, and everyone's team and role.
 
 - **Admins** add, rename and delete teams and change anyone. Start the server
   with `--admins alice@agency.mil,bob@agency.mil` (or `PLANNER_ADMINS`) so a
-  new server has its first admins; listed people stay admins.
+  new server has its first admins; listed people stay admins. With nobody
+  listed, the only admin who can still sign in can't be made a PM or a Member:
+  make another admin first.
 - **PMs** manage their own team: add people who have no team yet, remove them,
   set their display name and make them PM or Member, and rename the team.
 - **Members** can change their own display name. The display name is shown

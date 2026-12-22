@@ -5,12 +5,15 @@ import { useState } from 'react';
 import { editPerson, ROLE_LABEL, type People as P, type Person, type Role } from '../state/team';
 import { CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
-import { NumberField, Select } from '../ui/fields';
+import { FieldErr, NumberField, Select } from '../ui/fields';
 import { numIn } from '../model/numText';
 import { Tip } from '../ui/Tip';
 
 /** Capacity % (#584): refused out of range, never changed to fit. */
 const CAP_SAY = 'Capacity is a whole percent from 1 to 100.';
+/** The server's refusals of a role (docs/API.md, PATCH /api/people/{id}): said under Role (#771), any other one above
+ * the buttons. */
+const ROLE_SAYS = /^This is the only admin|an admin from --admins|^Only an admin can make someone an admin|its PMs come from/;
 
 export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: () => void }) {
   const may = (k: Person['can'][number]) => p.can.includes(k);
@@ -34,13 +37,14 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
     setBusy(true);
     editPerson(p, patch).then(onClose, (e: Error) => { setErr(e.message); setBusy(false) });
   };
-  const who = p.name || p.login;
+  const who = p.name || p.login, roleErr = may('role') && ROLE_SAYS.test(err) ? err : '';
   return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-edit" labelledBy="pt-edit-h" dismiss="form" dirty={dirty}>
     <h2 id="pt-edit-h">{`Edit ${who}`}</h2>
     <p className="hint">{`Username: ${p.login}`}</p>
     <form className="pt-form" onSubmit={e => { e.preventDefault(); save() }}>
       {may('name') ? <label className="field">Display name<input aria-label={`Display name for ${p.login}`} value={name} placeholder={p.login} autoComplete="off" onChange={e => { setName(e.target.value); setErr('') }} /></label> : null}
-      {may('role') ? <div className="field">Role<Select aria-label={`Role for ${p.name}`} value={role} onChange={v => setRole(v as Role)} options={roles.map(r => ({ v: r, l: ROLE_LABEL[r] }))} /></div> : null}
+      {may('role') ? <div className="field">Role<Select aria-label={`Role for ${p.name}`} value={role} onChange={v => { setRole(v as Role); setErr('') }} options={roles.map(r => ({ v: r, l: ROLE_LABEL[r] }))}
+        aria-invalid={roleErr ? true : undefined} aria-describedby={roleErr ? 'pt-role-err' : undefined} /><FieldErr id="pt-role-err" msg={roleErr} /></div> : null}
       {may('team') ? <div className="field">Team<Select aria-label={`Team for ${p.name}`} value={team} onChange={setTeam}
         options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div> : null}
       {may('capacity') ? <div className="field"><Tip tip="The share of each working day this person spends on the team's sprints"><span>Capacity %</span></Tip>
@@ -48,7 +52,7 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
           check={v => numIn(v, 1, 100) === null ? CAP_SAY : ''} err={capErr} onInput={v => { setCap(v); setErr(''); setCapErr('') }} /></div> : null}
       {may('capacity') ? <CheckRow cls="ckf" data-capcount={p.id} checked={counted} onChange={setCounted}
         inner={<span>Counts toward capacity<span className="hint">Off: still shown with their numbers, but left out of the team's totals, flags count, velocity and suggestions. Ended sprints keep what they counted.</span></span>} /> : null}
-      {err ? <p className="ferr" role="alert">{err}</p> : null}
+      {err && !roleErr ? <p className="ferr" role="alert">{err}</p> : null}
       <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn pri" id="pt-edit-save" disabled={busy}>Save</button></div>
     </form>
   </DialogShell>;
