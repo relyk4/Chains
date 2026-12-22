@@ -62,6 +62,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#smd [data-focus=warn]').getAttribute('aria-pressed') === 'true', 'a problem in Details highlights like a chip');
     $('#smd [data-focus=warn]').click(); key('Escape'); await settle();
     ok(!$('#smd'), 'Esc closes Details');
+    // #595: blocked, milestones and externals read the same in the summary, the map's section rows, the Board and the
+    // Status report.
+    {const blocked = chip('blocked').querySelector('b').textContent;
+      $('#smd-btn').click(); await settle();
+      const det = $('#smd').textContent, [, mr, mn] = /(\d+) of (\d+) milestones/.exec(det), [, xd, xn] = /(\d+) of (\d+) external items delivered/.exec(det);
+      key('Escape'); await settle();
+      const msRow = $('#grid .lr.msh .ow')?.textContent, xRow = $('#grid .lr.exth .ow')?.textContent;
+      $('[data-view=board]').click(); await settle(); const col = String($$('.kn-card[data-col=blocked]').length);
+      $('[data-view=map]').click(); await settle();
+      $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report'); const rpt = $('#rpt-prog').textContent;
+      ok(blocked === '1' && col === blocked && rpt.includes(`, ${blocked} blocked,`), `blocked: the summary (${blocked}), the Board's column (${col}) and the Status report agree`);
+      ok(mn === '6' && msRow === `${mr} of ${mn} reached` && rpt.includes(`${mr} of ${mn} milestones reached`), `milestones: the summary, the map's row (${msRow}) and the report count all ${mn}`);
+      ok(xn === '5' && xRow === `${xd} of ${xn} delivered` && rpt.includes(`${xd} of ${xn} external`), `externals: the summary, the map's row (${xRow}) and the report count all ${xn}`);
+      $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle()}
     // A plan whose only blocked item is an external still flags the work held up behind it (no blocked task of its own).
     {const id0 = w.localStorage.getItem('planner.last'), src = (await api('plans/' + id0)).data, h = {'Content-Type': 'application/json', 'X-User': 'Visual'};
       src.items.forEach(i => { if (i.type === 'task' && i.status === 'blocked') i.status = 'doing'; if (i.type === 'task') { i.blocker = ''; (i.deps || []).forEach(l => { l.st = 'auto' }) } });

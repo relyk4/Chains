@@ -104,6 +104,29 @@ export const held = (C: Computed, id: string) => C.chain[id] && !C.done(id);
 /** The blocked items upstream of `id`: what holds it up (the editor's "Held up by", the AI's plan_item, #718). */
 export const heldBy = (C: Computed, id: string) => [...upOf(C, [id])].filter(d => C.eff[d] === 'blocked');
 export const lateHeld = (C: Computed, id: string) => !C.done(id) && (C.lateUp?.[id] || []).length > 0;
+
+// ------------------------------------------------------------------ counts (#595): one meaning each, on every surface
+/** Blocked: a task whose status is Blocked (its category), as the Board's column holds it. */
+export const isBlocked = (it: Item) => it.type === 'task' && it.status === 'blocked';
+/** Held up: not done and not blocked itself, but behind blocked work: a link marked blocked, a blocked or held-up item
+ * it waits on, or (a task) a reason typed while its status is another. */
+export const heldUp = (C: Computed, it: Item) => !isBlocked(it) && !C.done(it.id) && (!!held(C, it.id) || (it.type === 'task' && C.eff[it.id] === 'blocked'));
+/** A task's state as the counts take it: its computed state (C.eff, which colours the map), except that only isBlocked()
+ * is blocked; one held back by a blocked link is in progress once started, else waiting. */
+export const taskState = (C: Computed, t: Item) => { const e = C.eff[t.id]!; return e === 'blocked' && !isBlocked(t) ? (t.status === 'doing' ? 'doing' : 'waiting') : e };
+export type TaskCounts = Record<'done' | 'doing' | 'ready' | 'waiting' | 'blocked' | 'held', number>;
+/** The plan's tasks by taskState(), and how many are held up (heldUp()): the plan summary, the Dashboard's Progress
+ * and the Status report count these, and the Board's Blocked column holds the same tasks. */
+export function taskCounts(C: Computed): TaskCounts {
+ const c: TaskCounts = { done: 0, doing: 0, ready: 0, waiting: 0, blocked: 0, held: 0 };
+ for (const t of C.order) { const s = taskState(C, t) as keyof TaskCounts; if (s in c) c[s]++; if (heldUp(C, t)) c.held++ }
+ return c;
+}
+/** Milestones reached and external items delivered, out of all of the plan's, wherever each one shows (its section, or
+ * under an objective or feature): the plan summary, the map's section rows and the Status report count these. */
+export const msProgress = (C: Computed) => ({ done: C.mss.filter(m => C.done(m.id)).length, all: C.mss.length });
+export const extProgress = (C: Computed) => ({ done: C.exts.filter(x => C.done(x.id)).length, all: C.exts.length });
+
 export const linkState = (C: Computed, l: Link) => l.st === 'blocked' ? 'Blocked' : C.sat(l) ? 'Satisfied' : 'Open';
 
 /** Per release: land, the step its last task lands in; at, the gate its map triangle sits on; what's left to ship it (#70). */

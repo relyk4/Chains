@@ -1,7 +1,7 @@
 // The plan summary's figures (map.js renderStats): tasks by state, done of total, and the problems that need attention
 // with their counts and words. The summary bar shows them; the AI's plan_problems and plan_progress (#718) give the
 // same answers. Pure.
-import { held, lateHeld } from './compute';
+import { extProgress, lateHeld, msProgress, taskCounts } from './compute';
 import type { Computed } from './types';
 
 /** One problem: key (the focus it highlights), class, count, chip word (blocked, late and at risk only), full words,
@@ -22,13 +22,13 @@ export interface Summary {
 const s = (x: number, one: string, many: string) => x === 1 ? one : many;
 
 export function planSummary(C: Computed): Summary {
-  const c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
-  const nodes = [...C.mss, ...C.exts, ...C.order];
-  const down = C.order.filter(t => held(C, t.id) && C.eff[t.id] !== 'blocked').length, mr = C.mss.filter(m => C.done(m.id)).length;
+  // Blocked, held up, milestones and externals count as everywhere else (#595); c keeps only the states some task is in.
+  const { held: down, ...tc } = taskCounts(C), c: Record<string, number> = Object.fromEntries(Object.entries(tc).filter(([, v]) => v));
+  const nodes = [...C.mss, ...C.exts, ...C.order], mr = msProgress(C).done;
   const all = [...nodes, ...C.feats].flatMap(n => C.own(n)), bl = all.filter(l => l.st === 'blocked').length, nw = Object.keys(C.warn).length;
   const dfl = nodes.map(n => C.df[n.id] || {}), nl = dfl.filter(f => f.ls || f.od).length, no = dfl.filter(f => f.od).length, nr = dfl.filter(f => f.rk).length;
   const lh = nodes.filter(n => lateHeld(C, n.id) && !C.df[n.id]?.od && !C.df[n.id]?.ls).length;
-  const xd = C.exts.filter(x => C.done(x.id)).length, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
+  const xd = extProgress(C).done, xo = C.exts.filter(x => !C.done(x.id)), xbad = xo.some(x => C.df[x.id]?.od || C.df[x.id]?.rk);
   const n = C.order.length, nd = c.done || 0, pct = n ? Math.min(nd < n ? 99 : 100, Math.round(nd / n * 100)) : 0;
   // Blocked shows when only held-up work is left, late when only work held up by overdue items is.
   const probs: Problem[] = [

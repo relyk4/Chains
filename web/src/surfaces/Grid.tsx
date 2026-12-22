@@ -6,7 +6,7 @@ import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, unspace, XS, XSL }
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
-import { downOf, held, idk, lateHeld, linkBase, lvlOf, prioPut } from '../model/compute';
+import { downOf, heldUp, idk, isBlocked, lateHeld, linkBase, lvlOf, prioPut } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
@@ -128,8 +128,8 @@ export function Flags({ C, it }: { C: Computed; it: Item }) {
   }
   if (!['task', 'ms', 'ext'].includes(it.type)) return rf ? <RaidFlag f={rf} /> : null;
   const f = C.df[it.id] || {}, o: [string, string][] = [];
-  if (it.type === 'task' && C.eff[it.id] === 'blocked') o.push(['chip late bad', 'Blocked']);
-  else if (held(C, it.id)) o.push(['chip late bad', 'Held by blocker']);
+  if (isBlocked(it)) o.push(['chip late bad', 'Blocked']);
+  else if (heldUp(C, it)) o.push(['chip late bad', 'Held by blocker']);
   if (f.od) o.push(['chip late', `Overdue ${f.od}d`]); else if (f.ls) o.push(['chip late', `Late start ${f.ls}d`]);
   if (f.rk && !f.od) o.push(['chip late rk', 'At risk']);
   if (lateHeld(C, it.id) && !f.od) o.push(['chip late rk', 'Held by overdue']);
