@@ -41,7 +41,7 @@ function fltNote(it: Item) {
 }
 /** A new item or release opens with its name selected, ready to type over. */
 // After the Add menu's own focus return (Radix restores its trigger in a timeout when the menu unmounts).
-const nameFocus = () => setTimeout(() => { const n = document.getElementById('f-name') as HTMLInputElement | null; if (n) { n.focus(); n.select() } });
+export const nameFocus = () => setTimeout(() => { const n = document.getElementById('f-name') as HTMLInputElement | null; if (n) { n.focus(); n.select() } });
 export function addRel() {
   const r: Release = { id: nid(), name: 'R' + (store.get().plan.S.releases.length + 1), target: '', status: 'planned', notes: '' };
   mutate(S => { S.releases.push(r) });

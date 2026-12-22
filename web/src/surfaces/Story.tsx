@@ -10,6 +10,7 @@ import { days } from '../model/core';
 import { statuses, stOf } from '../model/statuses';
 import { normStory, smKey, smMove, smPlace, storyMap, type SmCol, type SmRow, type SmSlice, type StoryMap } from '../model/storymap';
 import type { Computed, Plan } from '../model/types';
+import { nameFocus } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { editView, mutate, store, toast } from '../state/store';
@@ -55,6 +56,7 @@ function addTask(feat: string, row: string) {
   const it = newItem('task'), id = it.id, slice = sliceOf(store.get().plan.S);
   mutate(P => { it.parent = feat; P.items.push(it); smMove(P, it, feat, row, slice) });
   openItem(id, { full: true });
+  requestAnimationFrame(nameFocus); // its name selected, ready to type over, as other adds do (#607)
 }
 
 /** Shift and an arrow moves a card to the next cell that way. */
