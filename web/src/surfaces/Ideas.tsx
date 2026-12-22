@@ -3,7 +3,8 @@
 // task or a feature; a promoted idea links to its item. Most votes first.
 import { useEffect, useState, type FormEvent } from 'react';
 import { norm } from '../model/core';
-import { FACTORS } from '../../../shared/score';
+import { FACTORS, scoreFrom } from '../../../shared/score';
+import { numIn } from '../model/numText';
 import { api, type PlanDoc } from '../state/api';
 import { useStore } from '../state/hooks';
 import { addIdea, deleteIdea, editIdea, ideas, promoteIdea, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
@@ -171,9 +172,23 @@ function ScoreDialog({ idea, onClose }: { idea: Idea | null; onClose: () => void
     {idea ? <ScoreForm key={idea.id} idea={idea} onClose={onClose} /> : null}
   </DialogShell>;
 }
+/** A typed factor's problem (#673), '' when it's fine: blank may wait; Confidence is a percent from 0 to 100; Effort and
+ * Job size divide, so they're above 0; the others are a number from 0. */
+function factorWhy(f: { k: string; l: string }, s: string): string {
+  if (!s.trim()) return '';
+  const n = numIn(s, 0, f.k === 'confidence' ? 100 : Infinity, 0);
+  if (f.k === 'confidence') return n === null ? 'Confidence is a percent from 0 to 100.' : '';
+  if (f.k === 'effort' || f.k === 'size') return n === null || n <= 0 ? `${f.l} must be above 0.` : '';
+  return n === null ? `${f.l} is a number, 0 or more.` : '';
+}
 function ScoreForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const [model, setModel] = useState<IdeaScore['model']>(idea.score?.model ?? 'rice'), [busy, setBusy] = useState(false);
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(idea.score?.v ?? {}).map(([k, n]) => [k, String(n)])));
+  // Each factor's refusal found on Save, by key.
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const typed = (k: string) => (v[k] ?? '').trim();
+  // The score these factors give, shown before saving (#673).
+  const value = scoreFrom(model, FACTORS[model].map(f => typed(f.k) && !factorWhy(f, typed(f.k)) ? Number(typed(f.k)) : undefined));
   const save = (score: Omit<IdeaScore, 'value'> | null) => {
     if (busy) return;
     setBusy(true);
@@ -181,16 +196,20 @@ function ScoreForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    save({ model, v: Object.fromEntries(FACTORS[model].flatMap(f => (v[f.k] ?? '').trim() === '' ? [] : [[f.k, Number(v[f.k])]])) });
+    const bad = Object.fromEntries(FACTORS[model].flatMap(f => { const w = factorWhy(f, typed(f.k)); return w ? [[f.k, w]] : [] }));
+    setErrs(bad);
+    if (Object.keys(bad).length) return;
+    save({ model, v: Object.fromEntries(FACTORS[model].flatMap(f => typed(f.k) === '' ? [] : [[f.k, Number(typed(f.k))]])) });
   };
   return <form onSubmit={submit}>
     <h2 id="id-sc-h">Score</h2>
     <p>{idea.title}</p>
     <FieldGroup label="Model" labelId="id-sc-m">{l => <Segmented aria-labelledby={l} attr="data-model" value={model} onPick={setModel} choices={[{ v: 'rice', label: 'RICE' }, { v: 'wsjf', label: 'WSJF' }]} />}</FieldGroup>
     {FACTORS[model].map(f => <label className="field" key={f.k}>{f.l}
-      <NumberField data-factor={f.k} min={0} step={0.01} value={v[f.k] ?? ''} placeholder={f.hint} onInput={x => setV(o => ({ ...o, [f.k]: x }))} />
+      <NumberField id={'id-sc-' + f.k} data-factor={f.k} min={0} step={0.01} value={v[f.k] ?? ''} placeholder={f.hint} check={x => factorWhy(f, x)} err={errs[f.k] ?? ''}
+        onInput={x => { setV(o => ({ ...o, [f.k]: x })); setErrs(o => ({ ...o, [f.k]: '' })) }} />
     </label>)}
-    <p className="hint">{model === 'rice' ? 'Reach × Impact × Confidence % ÷ Effort' : '(Business value + Time criticality + Risk reduction) ÷ Job size'}</p>
+    <p className="hint" id="id-sc-val" aria-live="polite">{`${model === 'rice' ? 'Reach × Impact × Confidence % ÷ Effort' : '(Business value + Time criticality + Risk reduction) ÷ Job size'}. ${value === null ? 'Set every factor to see the score.' : `Score: ${value}.`}`}</p>
     <div className="btns">
       <button className="btn pri" id="id-sc-ok" type="submit" disabled={busy}><Ico n="check" />Save</button>
       {idea.score ? <button className="btn" type="button" id="id-sc-clear" disabled={busy} onClick={() => save(null)}>Remove score</button> : null}

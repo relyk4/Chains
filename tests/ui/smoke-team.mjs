@@ -1218,6 +1218,22 @@ try {
     P.$('#id-btn').click(); await settle(); P.$('#id-new-btn').click(); await settle();
     P.typeTo(P.$('#id-new #id-title'), 'Dark mode for reports'); P.$('#id-add').click();
     ok(await until(() => !P.$('#id-new') && P.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the new idea'), 'New idea opens a dialog; Add idea closes it and lists the idea');
+    // Score (#673): the dialog shows the score before saving and refuses what can't be a factor, beside the field
+    {const idea = async () => (await api(MO, 'GET', 'ideas')).ideas.find(i => i.title === 'Dark mode for reports'), id = (await idea()).id, fac = k => P.$(`#id-sc [data-factor=${k}]`);
+      P.$(`[data-score-edit="${id}"]`).click(); await settle();
+      for (const [k, v] of [['reach', '200'], ['impact', '2'], ['confidence', '80'], ['effort', '4']]) P.commit(fac(k), v);
+      await settle();
+      ok(P.$('#id-sc-val').textContent.endsWith('Score: 80.'), 'the Score dialog shows the score these factors give before saving');
+      const said = [];
+      for (const [k, v] of [['effort', '-3'], ['effort', 'abc'], ['confidence', '250']]) {
+        P.commit(fac(k), v); await settle(); P.$('#id-sc-ok').click(); await settle();
+        said.push(P.$('#id-sc') && fac(k).value === v && fac(k).getAttribute('aria-invalid') === 'true' && P.$(`#id-sc-${k}-err`)?.textContent);
+        P.commit(fac(k), k === 'effort' ? '4' : '80'); await settle();
+      }
+      ok(said.join('|') === 'Effort must be above 0.|Effort must be above 0.|Confidence is a percent from 0 to 100.' && !(await idea()).score,
+        'Effort -3 and abc and Confidence 250 are refused beside the field and nothing is saved: ' + said.join('|'));
+      P.$('#id-sc-ok').click();
+      ok(await until(async () => (await idea()).score?.value === 80 && !P.$('#id-sc'), 'the saved score'), 'fixed, Save saves the score shown')}
     P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page'); P.$('#hc-new').click(); await settle(); P.$('#hc-go').click();
     ok(await until(() => !P.$('#hc-start') && P.$('#hc-open'), 'the open round'), 'Start round opens a dialog; starting closes it and shows the open round');
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
