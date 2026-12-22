@@ -18,9 +18,9 @@ export function cardKey(c: string, deck: readonly string[]): string {
 export const keyCard = (key: string, deck: readonly string[]) => deck.find(c => cardKey(c, deck) === key.toUpperCase()) ?? null;
 
 export interface Results {
-  /** avg and median are of the cards' points; null when a card played carries none (a size without size points). */
-  lo: string; hi: string; most: string; mostN: number; voted: number; avg: number | null; median: number | null;
-  /** No card has more picks than the others played: most is then the deck card nearest the median. */
+  /** No average or median (#787): poker estimates are cards, and the room talks through the spread instead. */
+  lo: string; hi: string; most: string; mostN: number; voted: number;
+  /** No card has more picks than the others played: most is then the highest card played. */
   tie: boolean;
   /** The highest is more than two cards above the lowest (3 → 13). */
   wide: boolean;
@@ -28,25 +28,16 @@ export interface Results {
   bars: { card: string; n: number }[];
 }
 
-/** The results of revealed cards on a deck's value cards (in deck order); null when no value card was played. sp: a
- * card's story points (a number card's own number by default). A tie for most picked between some cards takes the
- * higher, the cautious estimate; when every card played ties, the card nearest the median (the middle card played
- * when the cards carry no points). */
-export function results(cards: readonly string[], nums: readonly string[], sp: (c: string) => number | null = Number): Results | null {
+/** The results of revealed cards on a deck's value cards (in deck order); null when no value card was played. A tie
+ * for most picked takes the higher card, the cautious estimate, whether some cards tie or all of them do. */
+export function results(cards: readonly string[], nums: readonly string[]): Results | null {
   const at = cards.filter(c => nums.includes(c)).map(c => nums.indexOf(c)).sort((a, b) => a - b);
   if (!at.length) return null;
   const lo = at[0]!, hi = at[at.length - 1]!;
   const bars = nums.slice(lo, hi + 1).map(card => ({ card, n: at.filter(i => nums[i] === card).length }));
   const top = bars.reduce((a, b) => (b.n >= a.n ? b : a));
-  const vals = at.map(i => sp(nums[i]!)), pts = vals.every(v => v !== null) ? vals : null;
-  const mid = at.length >> 1, median = pts && (at.length % 2 ? pts[mid]! : (pts[mid - 1]! + pts[mid]!) / 2);
   const pickd = bars.filter(b => b.n), tie = pickd.length > 1 && pickd.every(b => b.n === top.n);
-  // The deck card nearest the median, the higher of two equally near.
-  const near = median === null ? nums[at[mid]!]! : nums.filter(c => sp(c) !== null).reduce((a, c) => (Math.abs(sp(c)! - median) <= Math.abs(sp(a)! - median) ? c : a));
-  return {
-    lo: nums[lo]!, hi: nums[hi]!, most: tie ? near : top.card, mostN: top.n, tie, voted: at.length, median,
-    avg: pts && Math.round(pts.reduce((a, b) => a + b, 0) / pts.length * 10) / 10, wide: hi - lo > 2, bars,
-  };
+  return { lo: nums[lo]!, hi: nums[hi]!, most: top.card, mostN: top.n, tie, voted: at.length, wide: hi - lo > 2, bars };
 }
 
 /** A team deck's values as typed (#403): comma-separated cards in order, each optionally `card=points` ("1, 2, Day=8").

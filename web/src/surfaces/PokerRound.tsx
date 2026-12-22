@@ -45,7 +45,7 @@ export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => v
       </div>
     </section>;
   }
-  const voters = s.people.filter(p => !p.watching), r = s.revealed ? results(voters.flatMap(p => p.card ? [p.card] : []), numCards(s.deck), spOf(s)) : null;
+  const voters = s.people.filter(p => !p.watching), r = s.revealed ? results(voters.flatMap(p => p.card ? [p.card] : []), numCards(s.deck)) : null;
   return <section className="pk-round" aria-label="Current story">
     <StoryCard st={st} brief={s.revealed} />
     <Table s={s} r={r} />
@@ -145,9 +145,8 @@ function Saved({ st, sp }: { st: Story; sp: number }) {
 function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
   // Cards worth points are picked by their face (a size saves its points); a deck whose cards carry none picks points.
   const pts = spOf(s), worth = numCards(s.deck).filter(c => pts(c) !== null), own = worth.length > 0;
-  // Only a card worth points is preselected: the most picked, else the one nearest the median, else the middle one.
-  const near = r && r.median !== null ? worth.reduce((a, c) => (Math.abs(pts(c)! - r.median!) < Math.abs(pts(a)! - r.median!) ? c : a)) : null;
-  const most = own ? (r && pts(r.most) !== null ? r.most : near ?? worth[(worth.length - 1) >> 1]!) : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
+  // Only a card worth points is preselected: the most picked (the higher in a tie), else the middle one.
+  const most = own ? (r && pts(r.most) !== null ? r.most : worth[(worth.length - 1) >> 1]!) : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
   const [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
   // A late vote (someone back from another tab) can change the most picked: preselect it again.
   if (was !== most) { setWas(most); setPick(most) }
@@ -164,8 +163,6 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
     {r ? <>
       <div className="pk-tiles" id="pk-stats">
         <div className="pk-tile2"><b>{r.tie ? 'No clear pick' : cardText(r.most)}</b><span>{r.tie ? 'Most picked: a tie' : `Most picked (${r.mostN} of ${r.voted})`}</span></div>
-        {r.avg !== null ? <div className="pk-tile2"><b>{String(r.avg)}</b><span>Average</span></div> : null}
-        {r.median !== null ? <div className="pk-tile2"><b>{spText(r.median)}</b><span>Median</span></div> : null}
         {r.wide ? <div className="pk-tile2 warn" id="pk-wide"><b>{`${cardText(r.lo)} → ${cardText(r.hi)}`}</b><span>Wide spread: talk it through</span></div>
           : <div className="pk-tile2"><b>{r.lo === r.hi ? cardText(r.lo) : `${cardText(r.lo)} → ${cardText(r.hi)}`}</b><span>{r.lo === r.hi ? 'Everyone agrees' : 'Spread'}</span></div>}
       </div>
