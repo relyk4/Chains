@@ -7,6 +7,7 @@
 // change what (`can_edit`) and checks it.
 import { useState } from 'react';
 import { dayNum, holidayDates, isoDay, weekday, workdays } from '../../../shared/dates';
+import { api } from '../state/api';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
 import { suggestSp, suggestWhy } from '../../../shared/capacity';
@@ -277,6 +278,16 @@ function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprin
     setBusy(true); setErr('');
     try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
+  // asking: the sprint's capacity table as just read, while Delete's question is open (#582); it closes once the sprint
+  // is gone, and a failure shows in it. A sprint with no SP entered and no objectives goes without a question.
+  const [asking, setAsking] = useState<CapTable | null>(null);
+  const piName = (id: number) => sprints.get()?.pis.find(p => p.id === id)?.name ?? null;
+  const del = (s: Sprint) => run(async () => { await deleteSprint(s); setAsking(null) });
+  const ask = async (s: Sprint) => {
+    setBusy(true); setErr('');
+    try { const t = await api<CapTable>('GET', '/api/capacity?sprint=' + s.id); if (sprintGoes(t, piName)) setAsking(t); else await del(t.sprint) }
+    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  };
   const save = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
     // Tasks keep their sprint by name, so two of one name would be one sprint to them; a sprint is for working in.
@@ -301,15 +312,36 @@ function SprintForm({ sprint, team, all, last, today, onClose }: { sprint: Sprin
       </div>
       <p className="hint" id="sp-days" aria-live="polite">{wd !== null ? `${pl(wd, 'working day')}: Monday to Friday, without holidays.` : 'Monday to Friday, without holidays.'} Sprints can't overlap.</p>
       <FieldErr id="sp-days-err" msg={daysErr} />
-      {err ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
+      {err && !asking ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
       <div className="btns">
-        {sprint ? <button type="button" className="btn danger" id="sp-del" disabled={busy} onClick={() => void run(() => deleteSprint(sprint))}><Ico n="trash" />Delete</button> : null}
+        {sprint ? <button type="button" className="btn danger" id="sp-del" disabled={busy} onClick={() => void ask(sprint)}><Ico n="trash" />Delete</button> : null}
         <span className="grow"></span>
         <button type="button" className="btn" id="sp-cancel" onClick={onClose}>Cancel</button>
         <button type="submit" className="btn pri" id="sp-save" disabled={busy}>{sprint ? 'Save' : 'Add'}</button>
       </div>
     </form>
+    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="sp-del-h" id="sp-del-dlg" className="sm">
+      {asking ? <><h2 id="sp-del-h">{`Delete ${asking.sprint.name}?`}</h2>
+        <p>{sprintGoes(asking, piName)}</p>
+        {err ? <p className="ferr" id="sp-del-err" role="alert">{err}</p> : null}
+        <div className="btns"><button className="btn danger" type="button" id="sp-del-ok" disabled={busy} onClick={() => void del(asking.sprint)}><Ico n="trash" />Delete sprint</button>
+          <button className="btn" type="button" onClick={() => { setAsking(null); setErr('') }}>Cancel</button></div></> : null}
+    </DialogShell>
   </DialogShell>;
+}
+
+/** What deleting a sprint deletes (#582): the planned SP someone entered (not the suggested ones), the completed SP, from
+ * which an ended sprint's velocity is worked out, and its objectives; and the PI it leaves. '' when it holds none of
+ * these, so it goes without a question. */
+function sprintGoes(t: CapTable, piName: (id: number) => string | null) {
+  const sum = (k: 'planned_sp' | 'completed_sp') => t.rows.reduce((a, r) => a + (k === 'planned_sp' && r.planned_auto ? 0 : r[k] ?? 0), 0);
+  const typed = t.rows.some(r => !r.planned_auto && r.planned_sp !== null), done = t.rows.some(r => r.completed_sp !== null), n = t.sprint.objectives;
+  if (!typed && !done && !n) return '';
+  const gone = [typed && `${sum('planned_sp')} planned SP`, done && `${sum('completed_sp')} completed SP`, n && pl(n, 'objective')].filter(x => typeof x === 'string');
+  const one = gone.length === 1 && !typed && !done && n === 1, pi = t.sprint.pi_id === null ? null : piName(t.sprint.pi_id);
+  return `Its ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} ${one ? 'is' : 'are'} deleted with it.`
+    + (t.ended && done ? ' The team\'s velocity is worked out from completed SP, so it changes.' : '')
+    + (pi ? ` It leaves ${pi}.` : '') + ' This can\'t be undone.';
 }
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

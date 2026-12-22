@@ -64,8 +64,12 @@ export const capRow = (con: Database, s: number, p: number) => con.query("SELECT
 
 /** The sprint's working days: Mon–Fri minus the team's holidays. */
 const sprintDays = (con: Database, s: SprintRow) => workdays(s.start, s.end, teamHolidays(con, s.start, s.end));
+/** The sprint's objectives (a team setting them per sprint, #370), which deleting the sprint deletes too (#582). */
+const sprintObjectives = (con: Database, s: SprintRow) =>
+  (con.query("SELECT COUNT(*) n FROM period_objectives WHERE team_id=? AND period=?").get(s.team_id, `sprint:${s.id}`) as { n: number }).n;
 const sprintJson = (con: Database, s: SprintRow): Dict =>
-  ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id });
+  ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id,
+    objectives: sprintObjectives(con, s) });
 // What the change log keeps.
 export const sprintRec = (s: SprintRow): Dict => ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev });
 const capRec = (s: SprintRow, p: Person, c: CapRow | null): Dict =>
