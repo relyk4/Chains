@@ -26,4 +26,12 @@ describe("field locks (#421)", () => {
     expect(lockedChange(plan([t(), t({ id: "t2" })]), plan([t({ id: "t2" }), t()]), ["structure"])).toBe("Adding, removing and moving items");
     expect(lockedChange(a, plan([t({ type: "ms" })]), ["structure"])).toBe("Adding, removing and moving items");
   });
+  test("dependencies (#628): a new item with no dependencies is free; adding or removing one is locked", () => {
+    const a = plan([t()]), d = ["links"];
+    expect(lockedChange(a, plan([t(), t({ id: "t2" })]), d)).toBeNull();
+    expect(lockedChange(a, plan([t({ deps: undefined })]), d)).toBeNull();
+    expect(lockedChange(a, plan([t(), t({ id: "t2", deps: [{ id: "t1" }] })]), d)).toBe("Dependencies");
+    expect(lockedChange(a, plan([t({ deps: [{ id: "t0" }] })]), d)).toBe("Dependencies");
+    expect(lockedChange(plan([t({ deps: [{ id: "t0" }] })]), plan([t()]), d)).toBe("Dependencies");
+  });
 });

@@ -22,7 +22,9 @@ export const normLocks = (v: unknown): LockKey[] => Array.isArray(v) ? LOCKS.map
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (!a && !b);
+/** Nothing set: missing, blank, or an empty list (a new item's `deps: []`, #628). */
+const unset = (v: unknown) => !v || (Array.isArray(v) && !v.length);
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null) || (unset(a) && unset(b));
 
 const list = (p: unknown) => (isObj(p) && Array.isArray(p.items) ? p.items : []).filter(isObj);
 /** Whether a plan names one item id twice: a lock compares items by id, so such a save can't be checked. */

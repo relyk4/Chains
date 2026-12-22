@@ -234,6 +234,17 @@ describe("PlanAccessTest", () => {
     const open = (await as(MO, "POST", "/api/plans", { name: "Open" })).id;
     expect((await as(SAM, "POST", "/api/plans", { copy_from: open })).access).toBe("open");
   });
+
+  test("with only Dependencies locked, an editor adds items but can't link them (#628)", async () => {
+    const p = await as(MO, "POST", "/api/plans", { name: "Links locked", data: { ...plan("Linked objective"), title: "Links locked" } });
+    await as(MO, "PUT", `/api/plans/${p.id}/access`, { restricted: true, grants: [{ person: id[SAM], level: "edit" }] });
+    await as(MO, "PUT", `/api/plans/${p.id}/locks`, { locks: ["links"] });
+    const cur = await as(SAM, "GET", `/api/plans/${p.id}`);
+    const add = (deps: Json[]) => ({ ...cur.data, items: [...cur.data.items, { id: "new1", type: "task", parent: cur.data.items[1].id, name: "New", status: "todo", deps }] });
+    expect(await call(SAM, "PUT", `/api/plans/${p.id}`, { data: add([{ id: "t1" }]), base_rev: cur.rev }))
+      .toEqual([403, { error: "Dependencies is locked on this plan: only its managers can change it" }]);
+    expect((await as(SAM, "PUT", `/api/plans/${p.id}`, { data: add([]), base_rev: cur.rev })).rev).toBe(cur.rev + 1);
+  });
 });
 
 describe("PlanAccessWithoutSignInTest", () => {
