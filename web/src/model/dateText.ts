@@ -52,14 +52,20 @@ export function readDate(s: string, typing: boolean, min?: string, max?: string)
   return v && (!min || v >= min) && (!max || v <= max) ? v : null;
 }
 
+/** What a field says to text that isn't a date at all (#613): the ways it takes one. */
+const NOT_DATE = 'Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.';
+/** What a field that must have a date says when it's left empty (#613). */
+export const DATE_NEEDED = 'This needs a date, such as 2027-03-31.';
+
 /**
- * Why committed text isn't a date a field takes, saying what it does take; '' when the text is one (or blank), or isn't
- * written as a date at all. A day that doesn't exist says so ("There's no February 31, 2027: February 2027 has 28
- * days."); a day outside min..max says `outside` when given (an order rule such as GRP_ORDER), else the range.
+ * Why committed text isn't a date a field takes, saying what it does take; '' when the text is one, or blank. Text
+ * that isn't written as a date says how to write one (#613); a day that doesn't exist says so ("There's no February
+ * 31, 2027: February 2027 has 28 days."); a day outside min..max says `outside` when given (an order rule such as
+ * GRP_ORDER), else the range.
  */
 export function dateWhy(s: string, min?: string, max?: string, outside?: string): string {
   const t = s.trim().toLowerCase(); if (!t) return '';
-  const p = parts(t); if (!p) return '';
+  const p = parts(t); if (!p) return NOT_DATE;
   const v = dayOf(p);
   if (!v) {
     if (p.y !== null && (p.y < Y0 || p.y > Y1)) return `Dates run from ${Y0} to ${Y1}.`;

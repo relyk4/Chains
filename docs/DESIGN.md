@@ -547,11 +547,12 @@ showing `YYYY-MM-DD` with a clear button (when it has a date) and a calendar
 button inside its right edge (`--ctl-xs`, `--ctl-sm` on touch screens). It
 takes a date typed the ways Import reads one (`2026-12-24`, `12/24/2026`,
 `24 Dec 2026`, `Dec 24 2026`); while typing only a whole date counts (an ISO
-one with a two-digit day), and a text that isn't one goes back to the last date
-when the field commits. A day that doesn't exist (Feb 31, month 13) or falls
-outside `min`/`max` is refused as above: the typed text stays, marked, with a
-`FieldErr` ("There's no February 31, 2027: February 2027 has 28 days.", or
-`outside` for an order rule). Without a year (`Dec 24`, `12/24`) it's the next
+one with a two-digit day). Text that isn't a date, a day that doesn't exist
+(Feb 31, month 13) or one outside `min`/`max` is refused as above when the
+field commits: the typed text stays, marked, with a `FieldErr` ("Not a date.
+Type one such as …", "There's no February 31, 2027: February 2027 has 28
+days.", or `outside` for an order rule). A `required` field has no clear button
+and refuses being left empty. Without a year (`Dec 24`, `12/24`) it's the next
 time that day comes. Pass `label` so the field's own `<label for>` names the
 input alone, not its buttons.
 The calendar (`.menu.dcal`, on `@radix-ui/react-popover`) follows the WAI-ARIA

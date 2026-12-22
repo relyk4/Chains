@@ -75,15 +75,15 @@ function EntryForm({ e, S, C, edit }: { e: RmEntry; S: Plan; C: Computed; edit: 
         hint="Drawn on the chart in place of the name. The key dates list and the tooltip keep the whole name." /> : null}
       <label className="field" id="rm-lane-l">Lane<Select id="rm-lane" aria-labelledby="rm-lane-l" value={e.lane} options={rm.lanes.map(l => ({ v: l.id, l: l.name || 'Untitled lane' }))} onChange={v => setEntry(e.id, x => { x.lane = v })} /></label>
       {own ? <div className="rm-dates">
-        <DateIn label={span ? 'Start' : k !== 'dec' ? 'Date' : e.dec === 'decided' ? 'Decided on' : 'Needed by'} id="rm-start" data-rmf="start" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
-        {span ? <DateIn label="End" id="rm-end" data-rmf="end" value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} /> : null}
+        <DateIn label={span ? 'Start' : k !== 'dec' ? 'Date' : e.dec === 'decided' ? 'Decided on' : 'Needed by'} id="rm-start" data-rmf="start" required value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
+        {span ? <DateIn label="End" id="rm-end" data-rmf="end" required value={e.end} set={(S2, v) => { const x = at(S2); if (x && v) x.end = v }} /> : null}
       </div> : sh.own ? <div className="rm-dates">
         {/* An open decision's day is the roadmap's own even when linked (#571): the log's date is when it was made. */}
-        <DateIn label="Needed by" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
+        <DateIn label="Needed by" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" required value={e.start} set={(S2, v) => { const x = at(S2); if (x && v) x.start = v }} />
         <span className="hint" id="rm-start-hint">Set here: the Decision log's date is when a decision was made.</span>
       </div> : sh.sets && sh.a !== null ? <div className="rm-dates">
         {/* A linked release's, milestone's or external's day is its Due in the plan (#571): set here, it is set there. */}
-        <DateIn label="Date" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" value={isoDay(sh.a)} set={(S2, v) => { if (v) setDue(S2, e.id, v) }} />
+        <DateIn label="Date" id="rm-start" data-rmf="start" aria-describedby="rm-start-hint" required value={isoDay(sh.a)} set={(S2, v) => { if (v) setDue(S2, e.id, v) }} />
         <span className="hint" id="rm-start-hint">{`The ${RM_KINDS[k].toLowerCase()}'s due date in the plan: changed here, it changes on the map, Grid, Gantt and Releases too.`}</span>
       </div> : <p className="field" id="rm-when"><span>Dates</span><span>{sh.gone ? `${when}, as last seen` : sh.a === null ? 'The plan has no dates for it yet.' : `${when}, from the plan`}</span></p>}
       {linkable(k) ? <div className="field" id="rm-rag-l">Status

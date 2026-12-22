@@ -97,7 +97,7 @@ function pairFocus(b: HTMLButtonElement) {
 /** A step or gate button: after its action, focus moves to its pair if a re-render disabled it. */
 export const act = (a: string, fn: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { const b = e.currentTarget; fn(); if (PAIR[a]) pairFocus(b) };
 /** A plan date field: typing a whole date or picking one edits softly, after the undo snapshot taken on focus. */
-export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; outside?: string; placeholder?: string } & Record<`data-${string}`, string>) {
+export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; outside?: string; required?: boolean; placeholder?: string } & Record<`data-${string}`, string>) {
   return <DateField value={value} onFocus={beginEdit} onChange={v => soft(S => set(S, v))} {...rest} />;
 }
 /** A button that asks for a second click before it fires (Delete). */

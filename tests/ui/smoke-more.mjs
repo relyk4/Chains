@@ -103,7 +103,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const d3 = cell('1.1.3', 'due').querySelector('input');
       ok(d3?.value === '2027-02-31' && d3.getAttribute('aria-invalid') === 'true' && $('#toast').textContent.includes('There\'s no February 31, 2027: February 2027 has 28 days.'), 'a Grid date cell refuses 2027-02-31 on Enter: the text stays, marked, and a toast says February 2027 has 28 days (#578)');
       d3.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3')}
+      ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3');
+      cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+      const d4 = cell('1.1.3', 'due').querySelector('input'); setVal(d4, 'garbage'); d4.dispatchEvent(new w.Event('input', {bubbles: true})); d4.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').querySelector('input[aria-invalid=true]')?.value === 'garbage' && $('#toast').textContent.startsWith('Not a date. Type one such as 2027-03-31') && $('#gridv td.gsel') === cell('1.1.3', 'due'),
+        'text that is not a date is refused in a Grid cell with a toast saying how to write one, and the selection stays on the cell (#613)');
+      cell('1.1.3', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'and the cell keeps its date')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
     ok(cell('1.1.2', 'key') && cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'undo takes the grid edits back one at a time')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
@@ -724,7 +730,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         typeTo(due(), `${m}/24/${y}`); await settle(); commit(due(), due().value); await settle();
         ok(due().value === ym + '-24', `a date typed as ${m}/24/${y} is taken and shown as ${ym}-24`);
         commit(due(), 'next tuesday-ish'); await settle();
-        ok(due().value === ym + '-24', 'a typed text that is not a date goes back to the last date');
+        ok(due().value === 'next tuesday-ish' && due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.',
+          'a typed text that is not a date is refused: it stays, marked, with a message saying how to write a date (#613)');
         // Typed a key at a time, 2027-02-3 reads as Feb 3 on the way to 2027-02-31 (#578).
         typeTo(due(), '2027-02-3'); await settle(); typeTo(due(), '2027-02-31'); await settle(); commit(due(), due().value); await saved();
         const mine = (await mplan()).data.items.filter(i => i.name === $('#f-name').value);
@@ -1237,6 +1244,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#rm-to-plan').click(); await settle(); await saved();
       const pm = (await mplan()).data, mi = pm.items.find(i => i.type === 'ms' && i.name === 'Pilot sign-off'), me = pm.roadmap.entries.find(e => e.kind === 'ms' && e.links?.[0] === mi?.id);
       ok(mi?.due && me && $('#rm-start-hint')?.textContent.includes('due date in the plan'), 'a milestone added to the plan is linked, and its editor\'s Date is the plan\'s due date, to change here');
+      commit($('#rm-start'), '2027-02-30'); await settle();
+      const rmOk = $('#rm-start').getAttribute('aria-invalid') === 'true' && $('#rm-start-err')?.textContent === 'There\'s no February 30, 2027: February 2027 has 28 days.' && $('#rm-start').getAttribute('aria-describedby') === 'rm-start-hint rm-start-err';
+      commit($('#rm-start'), 'abc'); await settle(); const rmAbc = $('#rm-start-err')?.textContent.startsWith('Not a date.');
+      commit($('#rm-start'), ''); await settle(); await saved();
+      ok(rmOk && rmAbc && $('#rm-start-err')?.textContent === 'This needs a date, such as 2027-03-31.' && !$('#rm-start').parentElement.querySelector('[aria-label="Clear date"]') && (await mplan()).data.items.find(i => i.id === mi.id).due === mi.due,
+        'the roadmap entry\'s Date refuses 2027-02-30, abc and being left empty, each with a message, and has no clear button; the date stays (#613)');
       $('#rm-done').click(); await settle();
       ok($(`.rm-mk[data-rm="${me.id}"]`), 'the linked milestone is drawn');
       $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
@@ -1296,6 +1309,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
+    commit($('#raid-due'), '13/45/2026'); await settle();
+    ok($('#raid-due').getAttribute('aria-invalid') === 'true' && $('#raid-due-err')?.textContent && $('#raid-due').getAttribute('aria-describedby') === 'raid-due-hint raid-due-err', 'Risks & issues > Due refuses 13/45/2026 with a message under it (#613)');
     $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
     const r = (await mplan()).data.raid?.[0];
     ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-ul .log-row').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
