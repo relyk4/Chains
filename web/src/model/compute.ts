@@ -71,6 +71,17 @@ export const tasksUnder = (C: Computed, it: Item): Item[] => it.type === 'task' 
 /** Where `it`'s links start: itself, or a feature's tasks. A link from it to any of them, or to anything downstream of
  * them (downOf), would make a loop: the editor's pick list, the Grid's Links column and plan edits (#717) check this. */
 export const linkBase = (C: Computed, it: Item): string[] => it.type === 'feat' ? tasksUnder(C, it).map(t => t.id) : [it.id];
+/** Whether a new link "to waits on from" would make a loop: from is where to's links start (linkBase) or already waits
+ * on one of them, through the plan's links and the ones added since C was computed (added: an item → those that now
+ * wait on it too). Link tasks and Import (#659) check every link they add with this. */
+export function wouldLoop(C: Computed, added: ReadonlyMap<string, readonly string[]>, to: Item, from: string) {
+  const seen = new Set(linkBase(C, to)), stk = [...seen];
+  while (stk.length) {
+    const id = stk.pop()!; if (id === from) return true;
+    for (const ds of [C.succ[id], added.get(id)]) for (const d of ds || []) if (!seen.has(d)) { seen.add(d); stk.push(d) }
+  }
+  return false;
+}
 /** An objective's features. */
 export const featsOf = (C: Computed, o: Item) => (C.kids[o.id] || []).filter(f => f.type === 'feat');
 /** Outline depth of a row: objectives and the top sections 0, features 1, tasks 2; placed milestones/externals follow their parent. */

@@ -1234,6 +1234,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const p2 = await plan(), by = k => p2.items.find(i => i.key === k);
     ok(by('S-2').name === 'A one' && by('S-3').parent === by('S-1').id && by('S-5') && p2.items.length === 6, 'importing only the new rows updates nothing and puts them under the features already there')}
 
+  // Import, group 7 of the QA work order (#697): one block, so other branches' lines don't land between these.
+  {const plan = async () => {await saved(); return (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data};
+    const paste = async t => {$('#imp-file').click(); await settle(); $('#impx').value = t; $('#impparse').click(); await settle()};
+    // A link that would make a loop with the plan's own links (#659): C waits on B waits on A, then a file says A waits on C.
+    await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,\nB,L-21,Story,L-1,L-11\nC,L-22,Story,L-1,L-21\n'); await pick($('#im-dest'), 'cur'); $('#impgo').click(); await saved();
+    await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,L-22\nC,L-22,Story,L-1,\n'); await pick($('#im-dest'), 'cur');
+    ok(/^Nothing new to add\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped\./.test($('#impnote').textContent), 'a link that would make a loop with the plan\'s links is counted as skipped, not as added: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
+    $('#impgo').click(); await saved();
+    ok((await plan()).items.find(i => i.key === 'L-11').deps.length === 0, 'and Import leaves it out')}
+
   // Undo and the L key reach the page when no field has focus
   {const before = $('#ttl').value; const t = $('#ttl'); t.focus(); setv(t, before + ' x'); t.blur(); await settle();
     d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true})); await settle();

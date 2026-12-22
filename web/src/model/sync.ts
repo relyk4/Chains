@@ -1,7 +1,7 @@
 // A plan's live sync (sync.js): a server pull turned into Jira-CSV rows, run through the import's matcher, then the
 // fields the tracker owns follow it. Never deletes: issues gone from the pull are only reported (syncGone).
 import { stByName, stOf } from './statuses';
-import { hasPs, nid, okSp, okUrl, tkUrl } from './core';
+import { hasPs, nid, okSp, okUrl, pl, tkUrl } from './core';
 import { normLabels } from './labels';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
 import { shortHash } from '../../../shared/hash';
@@ -84,7 +84,7 @@ function owned(it: Item, r: SyncRec, own: Set<string>) {
 export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & { say: string[] } {
   const say: string[] = [], mapped = syncFields(P, st, say);
   const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom } }]));
-  const x = impApply(P, buildImport(syncRows(st, mapped, P.fields ?? []))), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
+  const b = buildImport(syncRows(st, mapped, P.fields ?? [])), x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
   const desc: string[] = [], kept: string[] = [];
   const follow = (e: Item, r: SyncRec) => {
@@ -118,6 +118,8 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
   if (desc.length) say.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
   if (kept.length) say.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
+  // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
+  const lp = b.loop + x.loop; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
   return { ...x, say };
 }
 /** Items with a ticket key that the last pull didn't return: deleted, moved or outside the scope now. */

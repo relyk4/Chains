@@ -2,9 +2,10 @@
 // (impMatch/impApply) so importing the same file again updates instead of duplicating. Live sync reuses buildImport and
 // impApply with a field map of its own. Plain data: .xlsx's reader, which needs the page's DOMParser, is xlsx.ts.
 import { hasPs, link, mk, nid, pl, psName } from './core';
+import { compute, linkBase, wouldLoop } from './compute';
 import { dayNum, isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
-import type { CField, Item, LinkType, Plan, Release } from './types';
+import type { CField, Item, Link, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
 import { normLabels } from './labels';
 import { stByName, tidySt } from './statuses';
@@ -131,6 +132,8 @@ export function cfColumns(head: string[], fields: readonly CField[], taken: Read
 }
 export interface Built {
   items: ImpItem[]; rels: Release[]; nl: number; miss: number; cut: number; sub: number; multiRel: number; skip: string[]; hasSt: boolean;
+  /** Picked rows' links left out because, with the file's other links, they would make a loop (#659). */
+  loop: number;
   /** Picked rows' dates that couldn't be read for sure and were left empty, and items whose start came after its end
    * (#653), the start left empty. */
   unread: number; endFirst: number;
@@ -167,7 +170,7 @@ function keepPicked(items: ImpItem[], rowItem: (ImpItem | undefined)[], on: (ri:
 }
 /** The file's links between the kept items: each row's Depends on and Blocks entries. */
 function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem[], rowBy: Map<string, number>, on: (ri: number) => boolean, val: Val) {
-  let nl = 0, miss = 0, cut = 0;
+  let nl = 0, miss = 0, cut = 0, loop = 0;
   // A new link "it waits on src" loops when src already (transitively) waits on it, or on a task under it if it is a feature.
   // A task also waits on what its feature waits on, as compute() does.
   const byId = Object.fromEntries(kept.map(i => [i.id, i]));
@@ -194,7 +197,7 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
     if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return }
     const fresh = !rowDeps[tr]!.includes(fr); if (fresh) rowDeps[tr]!.push(fr);
     if (!on(tr) || !on(fr)) { if (fresh && (on(tr) || on(fr))) cut++; return }
-    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { miss++; return } to.deps.push(link(from.id, type)); nl++;
+    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { loop++; return } to.deps.push(link(from.id, type)); nl++;
   };
   const toks = (r: string[], f: string) => val(r, f).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
   rows.forEach((r, ri) => {
@@ -203,7 +206,7 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
     // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
     for (const s of toks(r, 'blocks')) { const h = find(s); if (h) add(h.ri, ri, 'FS', mine); else if (mine) miss++ }
   });
-  return { nl, miss, cut, rowDeps };
+  return { nl, miss, cut, loop, rowDeps };
 }
 
 /**
@@ -293,11 +296,11 @@ export function buildImport({ m, rows, head, place, pick, under, fields }: Impor
   // the items above them and the releases they use are kept.
   const kept = pick ? keepPicked(items, rowItem, on) : items;
   const rl = pick ? rels.filter(r => kept.some(i => i.rel === r.id)) : rels;
-  const { nl, miss, cut, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val);
+  const { nl, miss, cut, loop, rowDeps } = importLinks(rows, rowItem, kept, rowBy, on, val);
   const used = new Set([...builtin, ...cfc.map(([, c]) => c)]), skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
-  return { items: kept, rels: rl, nl, miss, cut, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, loose };
+  return { items: kept, rels: rl, nl, miss, cut, loop, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, loose };
 }
 
 /** amb: the imported objectives and features left unmatched because more than one in the plan has their name. */
@@ -317,6 +320,28 @@ function impMatch(P: Plan, b: Built): Matched {
   for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
   return { idm, upd, add, amb };
 }
+/** links: the file's links the import adds, each with the item that gains it (one of the plan's, or one of add). loop:
+ * those left out because, with the plan's own links and the ones before them, they would make a loop (#659). */
+export interface Planned extends Matched { links: [Item, Link][]; loop: number }
+/** What importing b into plan P does, before it is done: the summary counts from it what impApply() then applies. A
+ * link is checked as Link tasks checks one (wouldLoop), over the plan with the new items in it. */
+export function impPlanned(P: Plan, b: Built): Planned {
+  const x = impMatch(P, b), id = (v: string) => x.idm[v] || v, cand: [Item, Link][] = [];
+  const want = (to: Item, has: readonly Link[], ls: readonly Link[]) => {
+    const seen = new Set(has.map(d => d.id));
+    for (const l of ls) { const f = id(l.id); if (f !== to.id && !seen.has(f)) { seen.add(f); cand.push([to, { ...l, id: f }]) } }
+  };
+  for (const [e, it] of x.upd) want(e, e.deps, it.deps);
+  for (const it of x.add) want(it, [], it.deps);
+  if (!cand.length) return { ...x, links: cand, loop: 0 };
+  const C = compute({ ...P, items: [...P.items, ...x.add.map(i => ({ ...i, parent: i.parent ? id(i.parent) : i.parent, deps: [] }))] });
+  const added = new Map<string, string[]>(), links: [Item, Link][] = []; let loop = 0;
+  for (const c of cand) {
+    const [to, l] = c; if (wouldLoop(C, added, to, l.id)) { loop++; continue }
+    links.push(c); added.set(l.id, [...added.get(l.id) ?? [], ...linkBase(C, to)]);
+  }
+  return { ...x, links, loop };
+}
 /** What importing b into plan P does to each of b's items: its match in P ('' for none), whether applying it changes
  * that item (the preview's Result column), and whether its name is on more than one item in P. Works on copies; P and
  * b are left as they are. */
@@ -327,10 +352,11 @@ export function impResults(P: Plan, b: Built) {
   return out;
 }
 // Adds an import to plan P (inside mutate() for the open plan). Matched items get the file's non-empty values and any new links; they are not moved.
-export function impApply(P: Plan, b: Built): Matched {
-  const x = impMatch(P, b), rm: Record<string, string> = {};
+export function impApply(P: Plan, b: Built): Planned {
+  const x = impPlanned(P, b), rm: Record<string, string> = {};
   for (const r of b.rels) { const e = P.releases.find(q => q.name.trim().toLowerCase() === r.name.toLowerCase()); if (e) rm[r.id] = e.id; else P.releases.push(r) }
-  const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = it.deps.map(l => ({ ...l, id: id(l.id) })); if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; return it };
+  // The file's links come from x.links, which left out the ones that would make a loop.
+  const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = []; if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; return it };
   // A task's status by the name its row gives, when the plan has its own statuses (#389) and one has that name.
   const L = P.statuses, named = (e: Item, it: ImpItem) => { const n = it.stn; delete it.stn; if (!L || e.type !== 'task' || !b.hasSt) return; const s = n ? stByName(L, n) : undefined; if (s?.cat === e.status) e.st = s.id; else delete e.st; tidySt(L, e) };
   // Jira puts the Fix Version on every issue; a task whose feature already has that release just inherits it.
@@ -349,9 +375,9 @@ export function impApply(P: Plan, b: Built): Matched {
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
     if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) { e.status = it.status; named(e, it) }
     delete it.stn;
-    for (const l of it.deps) if (l.id !== e.id && !e.deps.some(d => d.id === l.id)) e.deps.push(l);
   }
   for (const it of x.add) { fix(it); inh(it, it.parent); named(it, it) }
+  for (const [to, l] of x.links) to.deps.push(l);
   P.items.push(...x.add);
   return x;
 }
@@ -360,12 +386,12 @@ export function impApply(P: Plan, b: Built): Matched {
  * The preview's summary line (impPreview). Into plan P it says what will be added and where (lbl: the plan's item
  * labels, "1.2"), and how many items already there will be updated. left: the rows not picked.
  */
-export function impSummary(b: Built, P: Plan | null, left = 0, lbl: Readonly<Record<string, string>> = {}) {
+export function impSummary(b: Built, P: Plan | null, left = 0, lbl: Readonly<Record<string, string>> = {}, x = P ? impPlanned(P, b) : null) {
   let s: string;
-  if (P) {
-    const x = impMatch(P, b), n = (t: string) => x.add.filter(i => i.type === t).length, id = (v: string) => x.idm[v] || v;
+  if (P && x) {
+    const n = (t: string) => x.add.filter(i => i.type === t).length, id = (v: string) => x.idm[v] || v;
     const to = new Set(x.add.filter(i => i.type === 'task').map(i => id(i.parent!))), dest = to.size === 1 ? P.items.find(i => to.has(i.id)) : undefined;
-    const nl = x.add.reduce((s, i) => s + i.deps.length, 0) + x.upd.reduce((s, [e, it]) => s + it.deps.filter(l => id(l.id) !== e.id && !e.deps.some(d => d.id === id(l.id))).length, 0);
+    const nl = x.links.length;
     const rels = b.rels.filter(r => !P.releases.some(q => q.name.trim().toLowerCase() === r.name.toLowerCase())).length;
     const what = [pl(n('obj'), 'objective'), pl(n('feat'), 'feature'), pl(n('task'), 'task') + (dest ? ` to ${[lbl[dest.id], dest.name].filter(Boolean).join(' ')}` : ''),
       pl(n('ms'), 'milestone'), pl(n('ext'), 'external'), pl(nl, 'link'), pl(rels, 'release')].filter(w => !w.startsWith('0 '));
@@ -379,11 +405,13 @@ export function impSummary(b: Built, P: Plan | null, left = 0, lbl: Readonly<Rec
   if (left) s += ` ${pl(left, 'row')} not selected${b.cut ? `; ${pl(b.cut, 'link')} to or from them will be skipped` : ''}.`;
   return s;
 }
-/** The preview's notes: what changed shape or was skipped, and why. */
-export function impNotes(b: Built) {
-  const nt: string[] = [];
+/** The preview's notes: what changed shape or was skipped, and why. loop: into a plan, the links that would make a loop
+ * with the plan's own (impPlanned). */
+export function impNotes(b: Built, loop = 0) {
+  const nt: string[] = [], lp = b.loop + loop;
   if (b.sub) nt.push(`${pl(b.sub, 'sub-task')} became ${b.sub === 1 ? 'a task' : 'tasks'} in the parent's feature: plans have three levels.`);
   if (b.miss) nt.push(`${b.miss} dependency ${b.miss === 1 ? 'entry names' : 'entries name'} no item in the file and will be skipped.`);
+  if (lp) nt.push(`${pl(lp, 'link')} would make a loop and will be skipped.`);
   if (b.multiRel) nt.push(`${pl(b.multiRel, 'issue')} with more than one Fix Version will go in the first one: an item has one release.`);
   if (b.unread) nt.push(`${pl(b.unread, 'date')} could not be read for sure and will be left empty. Dates read best as 2027-03-31.`);
   if (b.endFirst) nt.push(`${pl(b.endFirst, 'item')} ${b.endFirst === 1 ? 'has an end before its start' : 'have an end before their start'}; the start will be left empty.`);

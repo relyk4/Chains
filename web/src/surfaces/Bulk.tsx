@@ -4,7 +4,7 @@
 // mutate(), so one Undo takes it back.
 import { useState } from 'react';
 import { link, stampStatus } from '../model/core';
-import { downOf } from '../model/compute';
+import { wouldLoop } from '../model/compute';
 import { delApply, delPlan, shiftItem } from '../model/items';
 import type { Item } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -76,14 +76,13 @@ const shiftAll = (ids: string[], n: number) => each(ids, it => shiftItem(it, n))
 /** Links each picked task, milestone or external to the one before it (finish to start), in the order picked; a link
  * that would close a loop is skipped. Objectives and features can't be linked to, so they are left out. */
 export function chainAll(all: string[]) {
-  const C = store.get().plan.C, ids = all.filter(id => C.isN(id)), added: Record<string, string[]> = {}; let made = 0, loop = 0;
-  // What waits on id, through the plan's links and the ones this pass has added (C is from before the edit).
-  const waits = (id: string) => { const s = new Set<string>(), stk = [id]; while (stk.length) { const x = stk.pop()!; for (const d of [...downOf(C, [x]), ...(added[x] || [])]) if (!s.has(d)) { s.add(d); stk.push(d) } } return s };
+  // added: the links this pass has made, since C is from before the edit.
+  const C = store.get().plan.C, ids = all.filter(id => C.isN(id)), added = new Map<string, string[]>(); let made = 0, loop = 0;
   mutate((_, C2) => {
     for (let i = 1; i < ids.length; i++) {
       const a = ids[i - 1]!, b = C2.map[ids[i]!]; if (!b || !C2.map[a] || b.deps.some(l => l.id === a)) continue;
-      if (b.id === a || waits(b.id).has(a)) { loop++; continue }
-      b.deps.push(link(a, 'FS')); (added[a] ??= []).push(b.id); made++;
+      if (wouldLoop(C, added, b, a)) { loop++; continue }
+      b.deps.push(link(a, 'FS')); added.set(a, [...added.get(a) ?? [], b.id]); made++;
     }
   });
   toast(`${made} ${made === 1 ? 'link' : 'links'} added${loop ? `; ${loop} skipped, ${loop === 1 ? 'it' : 'they'} would make a loop` : ''}.`);

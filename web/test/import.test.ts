@@ -36,7 +36,8 @@ function canon(v: unknown, ...lists: { id: string }[][]) {
 const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: rows[0]!.map(h => String(h).trim()), rows: rows.slice(1), m: m || { ...im.guessMap(rows[0]!.map(h => String(h).trim())), pi: -1, sprint: -1 }, objName, place: { feat: { name: 'Ungrouped' }, obj: { name: objName } } });
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
-const builtOut = (b: any) => canon({ ...b, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+// import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -83,6 +84,45 @@ describe('a status that says it is not done (#657)', () => {
     const rows = im.parseCSV('Summary,Status\nA,Not Done\nB,Incomplete\nC,Undone\nD,Abandoned\nE,Done\n'), s = src(rows, 'X');
     expect(s.rows.map(r => im.rowDone(r, s.m))).toEqual([false, false, false, false, true]);
     expect(im.buildImport(s).items.filter(i => i.type === 'task').map(i => i.status)).toEqual(['todo', 'todo', 'todo', 'todo', 'done']);
+  });
+});
+
+describe('a link that would make a loop with the plan\'s own links (#659)', () => {
+  const made = { feat: { name: 'Ungrouped' }, obj: { name: 'Imported work' } };
+  const csv = (t: string, fid?: string) => { const r = im.parseCSV(t); return { head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!), place: fid ? { ...made, feat: { id: fid } } : made } };
+  // The ticket's plan: C (UDM-22) waits on B (UDM-21), which waits on A (UDM-11).
+  const plan = () => { const P: Plan = { ...core.blank(), items: [] }; im.impApply(P, im.buildImport(csv('Summary,Issue key,Issue Type,Parent,Depends on\nEpic,UDM-1,Epic,,\nA,UDM-11,Story,UDM-1,\nB,UDM-21,Story,UDM-1,UDM-11\nC,UDM-22,Story,UDM-1,UDM-21\n'))); return P };
+  const by = (P: Plan, k: string) => P.items.find(i => i.key === k)!, nLinks = (P: Plan) => P.items.reduce((s, i) => s + i.deps.length, 0);
+  const waits = (P: Plan, k: string) => by(P, k).deps.map(l => P.items.find(i => i.id === l.id)!.key);
+  /** Whether some item of P waits on itself. */
+  const looped = (P: Plan) => { const C = cm.compute(P); return P.items.some(i => cm.downOf(C, [i.id]).has(i.id)) };
+  test('A waits on C from the file is left out and counted; the summary\'s links are the links the plan gains', () => {
+    const P = plan(), n0 = nLinks(P), b = im.buildImport(csv('Summary,Issue key,Depends on\nA v2,UDM-11,UDM-22\nC,UDM-22,\nD,UDM-30,UDM-11\n', by(P, 'UDM-1').id));
+    expect(im.impSummary(b, P)).toBe('Will add 1 task to Epic and 1 link. No objectives or features created. 2 already in this plan will be updated.');
+    expect(im.impNotes(b, im.impPlanned(P, b).loop)).toContain('1 link would make a loop and will be skipped.');
+    const x = im.impApply(P, b);
+    expect([x.loop, nLinks(P) - n0, waits(P, 'UDM-11'), waits(P, 'UDM-30'), by(P, 'UDM-11').name, looped(P)]).toEqual([1, 1, [], ['UDM-11'], 'A v2', false]);
+    // The preview's Result column: C is unchanged, as the link to it wasn't made.
+    const Q = plan(), b2 = im.buildImport(csv('Summary,Issue key,Depends on\nA,UDM-11,UDM-22\nC,UDM-22,\n')), r = im.impResults(Q, b2);
+    expect(b2.items.filter(i => i.key).map(i => r.get(i.id)!.same)).toEqual([true, true]);
+  });
+  test('a loop that runs through an item the file adds is caught too', () => {
+    // A waits on N (new) and N waits on C, which waits on B, which waits on A.
+    const P = plan(), b = im.buildImport(csv('Summary,Issue key,Depends on\nA,UDM-11,UDM-40\nN,UDM-40,UDM-22\nC,UDM-22,\n', by(P, 'UDM-1').id));
+    expect(im.impSummary(b, P)).toMatch(/^Will add 1 task to Epic and 1 link\./);
+    const x = im.impApply(P, b);
+    expect([x.loop, waits(P, 'UDM-11'), waits(P, 'UDM-40'), looped(P)]).toEqual([1, ['UDM-40'], [], false]);
+  });
+  test('a feature that would wait on what waits on its own task is caught', () => {
+    const P = plan(), b = im.buildImport(csv('Summary,Issue key,Issue Type,Depends on\nEpic,UDM-1,Epic,UDM-22\nC,UDM-22,Story,\n'));
+    const x = im.impApply(P, b);
+    expect([x.loop, by(P, 'UDM-1').deps, looped(P)]).toEqual([1, [], false]);
+  });
+  test('a link that makes no loop still comes in, and a loop inside the file says the same thing', () => {
+    const P = plan(), x = im.impApply(P, im.buildImport(csv('Summary,Issue key,Depends on\nC,UDM-22,UDM-11\nA,UDM-11,\n')));
+    expect([x.loop, waits(P, 'UDM-22')]).toEqual([0, ['UDM-21', 'UDM-11']]);
+    const b = im.buildImport(csv('Summary,Issue key,Depends on\nA,K-1,K-2\nB,K-2,K-1\n'));
+    expect([b.nl, b.loop, b.miss, im.impNotes(b).filter(n => /link|dependency/.test(n))]).toEqual([1, 1, 0, ['1 link would make a loop and will be skipped.']]);
   });
 });
 
@@ -148,6 +188,15 @@ describe('live sync matches sync.js', () => {
     const theirs = clone(steps(old.Sync, A)), mine = steps(sy, clone(S));
     expect(canon(mine, mine.P.items, mine.P.releases)).toEqual(canon(theirs, theirs.P.items, theirs.P.releases));
     expect(mine.out[1]).toBe(true);
+  });
+  test('a link from the tracker that would make a loop with the plan\'s own is left out and said (#659)', () => {
+    const P = smp(), st = pull(); sy.syncApply(P, st);
+    const two = P.items.find(i => i.key === 'SYN-2')!, three = P.items.find(i => i.key === 'SYN-3')!;
+    expect(three.deps.map(l => l.id)).toEqual([two.id]);
+    // The plan's link is the other way round now; the tracker still says SYN-2 blocks SYN-3.
+    three.deps = []; two.deps = [core.link(three.id, 'FS')];
+    const x = sy.syncApply(P, st);
+    expect([three.deps, x.say]).toEqual([[], ['1 link from Jira would make a loop and was skipped.']]);
   });
   test('an epic\'s Start and Due fill its feature, follow the tracker, and a changed one is sent (#557)', () => {
     const st = { ...pull(), owns: ['name', 'status', 'owner', 'due', 'startBy'] };
