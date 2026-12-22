@@ -9,7 +9,8 @@ import { moduleOn, people } from './team';
 /** A round: scores are the averages per question, only once closed; mine your own answer. */
 export interface Round { id: string; name: string; sprint_id: number | null; sprint: string | null; created: number; closed: number | null; by_name: string;
   questions: string[]; answers: number; mine: number[] | null; scores: (number | null)[] | null; can_close: boolean }
-export interface Pulse { rev: number; team_id: number; team: string; questions: string[]; can_manage: boolean; open: Round | null; rounds: Round[] }
+/** team_size: how many people are on the team, who can answer (#680). */
+export interface Pulse { rev: number; team_id: number; team: string; team_size: number; questions: string[]; can_manage: boolean; open: Round | null; rounds: Round[] }
 
 export const pulse = cell<Pulse | null>(null);
 /** The team shown: '' your own. */
@@ -51,6 +52,7 @@ const round = (id: string) => '/api/pulse/' + encodeURIComponent(id);
 export const startRound = (b: { name: string; team_id: number } | { sprint_id: number }) => act('POST', '/api/pulse', b, 'start the round');
 export const answerRound = (id: string, scores: number[]) => act('PUT', round(id) + '/answer', { scores }, 'save your answer');
 export const closeRound = (id: string) => act('POST', round(id) + '/close', {}, 'close the round');
+export const reopenRound = (id: string) => act('POST', round(id) + '/reopen', {}, 'reopen the round');
 export const deleteRound = (id: string) => act('DELETE', round(id), {}, 'delete the round');
 export const saveQuestions = (team: number, questions: string[]) => act('PUT', '/api/pulse/questions', { team_id: team, questions }, 'save the questions');
 
