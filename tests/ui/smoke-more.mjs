@@ -1449,6 +1449,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // Portfolio (#379): the open plan's rows on the shared timeline; a row opens its item in the plan
   {$('#pf-btn').click(); await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
     ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
+    // #636: no plan ticked, or a pick of plans you can no longer see, shows No plans picked, never every plan
+    $('#pf-pick-btn').click(); await settle();
+    for (const b of $$('#pf-pick [data-pf][aria-checked=true]')) {b.click(); await settle()}
+    ok($('#pf-pick-btn').textContent.includes('Plans: 0') && $('#pf-empty h2')?.textContent === 'No plans picked' && !$('#pf-chart'), 'unticking every plan shows No plans picked, not every plan (#636)');
+    $('#pf-pick-btn').click(); await settle(); $('[data-plan]').click(); await settle();
+    w.localStorage.setItem('planner.portfolio', '["gone-plan"]'); $('#pf-btn').click(); await settle();
+    ok($('#pf-empty h2')?.textContent === 'No plans picked' && $('#pf-empty').textContent.includes('no longer') && !$('#pf-chart'), 'a pick of a plan you can no longer see says so, not every plan (#636)');
+    $('#pf-empty button').click(); await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'every plan again');
     $('#pf-chart .pf-k-feat .pf-open').click(); await settle();
     ok(!$('#pf') && $('#views'), 'a Portfolio row opens its item in the plan')}
 
