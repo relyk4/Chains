@@ -497,8 +497,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($$('#plans [data-plan]').length === nPlans && /archived/.test($('#toast').textContent), 'More > Archive plan takes it off the list');
   $('#show-arch').click(); await settle();
   ok($('#plans-h').textContent === 'Archived plans' && $$('#plans [data-unarch]').length === 1 && $('#show-arch').getAttribute('aria-pressed') === 'true', 'the archive button lists archived plans with Restore');
-  $('#plans [data-unarch]').click(); await settle();
-  ok(!$('#plans [data-unarch]') && /restored/.test($('#toast').textContent), 'Restore puts it back');
+  {const b = $('#plans [data-unarch]'), aid = b.dataset.unarch; b.focus();
+    // A browser clicks a focused button on Enter unless a handler cancelled the key (#640).
+    if (b.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}))) b.click(); await settle();
+    const still = (await api('plans?archived=1')).some(p => p.id === aid && p.archived);
+    ok(!$('#plans [data-unarch]') && /restored/.test($('#toast').textContent) && !still, 'Enter on a focused Restore puts the plan back (#640)')}
   $('#show-arch').click(); await settle();
   ok($$('#plans [data-plan]').length === nPlans + 1, 'and Back to plans lists it again');
   $(`#plans [data-plan="${id}"]`).click(); await settle();
