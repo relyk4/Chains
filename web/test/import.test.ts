@@ -74,6 +74,18 @@ describe('dates read for sure (#653)', () => {
   });
 });
 
+describe('a status that says it is not done (#657)', () => {
+  test('Not Done, Incomplete, Undone and Abandoned come in as not started; done words still read as done', () => {
+    expect(['Not Done', 'Incomplete', 'Undone', 'Abandoned', 'Not completed', 'Unresolved', 'Unfinished'].map(im.pstatus)).toEqual(Array(7).fill('todo'));
+    expect(['Done', 'Complete', 'Completed', 'Closed', 'Resolved', 'Released', 'Finished', 'Accepted'].map(im.pstatus)).toEqual(Array(8).fill('done'));
+  });
+  test('Hide done keeps them, and the import makes them not started', () => {
+    const rows = im.parseCSV('Summary,Status\nA,Not Done\nB,Incomplete\nC,Undone\nD,Abandoned\nE,Done\n'), s = src(rows, 'X');
+    expect(s.rows.map(r => im.rowDone(r, s.m))).toEqual([false, false, false, false, true]);
+    expect(im.buildImport(s).items.filter(i => i.type === 'task').map(i => i.status)).toEqual(['todo', 'todo', 'todo', 'todo', 'done']);
+  });
+});
+
 describe('import matches import.js', () => {
   test('parseCSV(), pdate(), pstatus()', () => {
     const O = classic().Import;
