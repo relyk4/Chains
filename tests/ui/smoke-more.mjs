@@ -1402,6 +1402,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#raid-ul .log-row.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');
     press('z', d.body, {ctrlKey: true}); await settle(); await saved();
     ok((await mplan()).data.raid?.[0]?.status === 'open' && $('#raid-ul .log-row.on'), 'Undo reopens it');
+    // The Owner filter offers the owners in use now (#632): a changed owner joins it and the old one leaves.
+    {const owners = async () => {$('#raid-fo').click(); await settle(); const v = $$('.sel-m [role=option]').map(o => o.dataset.v);
+      d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle(); return v};
+      typeTo($('#raid-owner'), 'Priya'); d.activeElement.blur(); await settle();
+      const was = await owners();
+      typeTo($('#raid-owner'), 'Zed Newowner'); d.activeElement.blur(); await settle();
+      const now = await owners();
+      ok(was.includes('Priya') && now.includes('Zed Newowner') && !now.includes('Priya'), 'changing an entry\'s owner updates the Owner filter: Zed Newowner offered, Priya gone');
+      await pick($('#raid-fo'), 'Zed Newowner');
+      ok($('#raid-ul .log-row.on'), 'filtering by the new owner shows the entry');
+      await pick($('#raid-fo'), '')}
     d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));
     ok(hit, 'Quick find finds the entry by a word in its notes');

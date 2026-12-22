@@ -15,6 +15,11 @@ import { mutate, onThisPlan, setView, soft, store, toast } from './store';
 export const useRaidOn = () => usePlanModOn('raid');
 
 const find = (S: Plan, id: string) => S.raid?.find(r => r.id === id);
+/** Changes one entry as a new object in a new list, so what reads S.raid by reference (the Owner filter, the flags, the
+ * sidebar's count) sees the change (#632). */
+export function editRaid(S: Plan, id: string, f: (r: Raid) => void) {
+  if (S.raid?.some(r => r.id === id)) S.raid = S.raid.map(r => { if (r.id !== id) return r; const x = { ...r }; f(x); return x });
+}
 
 /** The open plan's Risks & issues log in the main area; sel: the entry to show in its details panel. */
 export function showRaid(sel?: string | null) {
@@ -23,16 +28,16 @@ export function showRaid(sel?: string | null) {
 /** A new open entry owned by you, first in the log and open in its panel; items: what it concerns. */
 export function addRaid(items: string[] = [], type: RaidType = 'risk') {
   const id = nid();
-  mutate(S => { (S.raid ??= []).unshift({ id, type, title: '', owner: store.get().me.trim(), due: '', impact: '', likelihood: '', status: 'open', notes: '', items }) });
+  mutate(S => { S.raid = [{ id, type, title: '', owner: store.get().me.trim(), due: '', impact: '', likelihood: '', status: 'open', notes: '', items }, ...S.raid ?? []] });
   showRaid(id);
   requestAnimationFrame(() => document.getElementById('raid-title')?.focus());
 }
 export type RaidText = 'title' | 'owner' | 'notes';
 /** A text field typed straight into the entry: one Undo step per visit (beginEdit on focus, then soft). */
-export const typeRaid = (id: string, f: RaidText, v: string) => soft(S => { const r = find(S, id); if (r) { r[f] = v.slice(0, LOG_MAX[f]); r.items = withTextLinks(r.items, r[f], S) } });
+export const typeRaid = (id: string, f: RaidText, v: string) => soft(S => editRaid(S, id, r => { r[f] = v.slice(0, LOG_MAX[f]); r.items = withTextLinks(r.items, r[f], S) }));
 /** Change one picked field; ROAM stays on risks only. */
 export function setRaid(id: string, f: (r: Raid) => void) {
-  mutate(S => { const r = find(S, id); if (!r) return; f(r); if (r.type !== 'risk') delete r.roam });
+  mutate(S => editRaid(S, id, r => { f(r); if (r.type !== 'risk') delete r.roam }));
 }
 /** Link the entry to a plan item, or unlink it. */
 export function linkRaid(id: string, item: string, on: boolean) {
@@ -49,8 +54,9 @@ export function deleteRaid(id: string) {
   toast(`Deleted ${was.title.trim() || 'the entry'}`, { label: 'Undo', run: onThisPlan(() => {
     mutate(S => {
       if (find(S, id)) return;
-      const xs = S.raid ??= [], has = new Set(S.items.map(t => t.id));
+      const xs = [...S.raid ?? []], has = new Set(S.items.map(t => t.id));
       xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
+      S.raid = xs;
     });
     showRaid(id);
   }) });

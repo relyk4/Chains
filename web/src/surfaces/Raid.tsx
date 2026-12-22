@@ -5,7 +5,7 @@ import { today } from '../../../shared/dates';
 import { dn, fd, LEVEL, LOG_MAX, RAIDS, RAIDT, ROAM, raidLate } from '../model/core';
 import type { Computed, Level, Raid as Entry, RaidStatus, RaidType, Roam } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
-import { addRaid, archiveRaid, deleteRaid, linkRaid, setRaid, typeRaid } from '../state/raid';
+import { addRaid, archiveRaid, deleteRaid, editRaid, linkRaid, setRaid, typeRaid } from '../state/raid';
 import { setView } from '../state/store';
 import { CheckRow, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
@@ -72,7 +72,7 @@ function Details({ C, r }: { C: Computed; r: Entry }) {
         <div className="two">
           <LogOwner label="Owner" id="raid-owner" max={LOG_MAX.owner} data={{ 'data-rf': 'owner' }} value={r.owner} onType={v => typeRaid(r.id, 'owner', v)} placeholder="Unassigned" hint="Who looks after it." />
           <div className="log-fld">
-            <DateIn label="Due" id="raid-due" data-rf="due" aria-describedby="raid-due-hint" value={r.due} set={(S, v) => { const x = S.raid?.find(y => y.id === r.id); if (x) x.due = v }} />
+            <DateIn label="Due" id="raid-due" data-rf="due" aria-describedby="raid-due-hint" value={r.due} set={(S, v) => editRaid(S, r.id, x => { x.due = v })} />
             <LogHint id="raid-due-hint">When it should be dealt with.</LogHint>
           </div>
         </div>
