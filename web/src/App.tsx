@@ -5,6 +5,7 @@ import { useStore } from './state/hooks';
 import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
 import { download, fileSafe } from './state/api';
 import { exportText } from './model/export';
+import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';
 import { usePage } from './state/page';
 import { Calendar } from './surfaces/Calendar';
@@ -42,14 +43,31 @@ import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
 
-/** "This plan changed somewhere else": a 409 on save. Load drops local edits, which Download my copy keeps as a plan
- * file first; Keep saves over theirs, and the server keeps theirs as its own version (#617). */
+const SHOW = 6;
+/** One side's changes in the conflict dialog, the first few, then how many more. both: changes the other side made too. */
+function Deltas({ id, title, ds, both }: { id: string; title: string; ds: readonly Delta[]; both: ReadonlySet<string> }) {
+  const lbl = useStore(s => s.plan.C.lbl);
+  if (!ds.length) return null;
+  const line = (d: Delta) => `${d.id ? `${lbl[d.id] ? lbl[d.id] + ' ' : ''}${d.name}: ` : ''}${d.from || d.to ? `${d.field} ${d.from} → ${d.to}` : d.field}${both.has(d.id + ':' + d.field) ? ' (you both changed this)' : ''}`;
+  return <><p className="fh" id={id + '-h'}>{title}</p>
+    <ul className="hint" id={id} aria-labelledby={id + '-h'}>{ds.slice(0, SHOW).map(d => <li key={d.id + ':' + d.field}>{line(d)}</li>)}
+      {ds.length > SHOW ? <li>{`and ${ds.length - SHOW} more`}</li> : null}</ul></>;
+}
+
+/** "This plan changed somewhere else": a 409 on save. It lists what each copy changed (#690); Load drops local edits,
+ * which Download my copy keeps as a plan file first; Keep saves over theirs, putting back what they changed, and their
+ * copy stays in Versions (#617). */
 function Conflict() {
-  const msg = useStore(s => s.conflict);
+  const msg = useStore(s => s.conflict), dd = useStore(s => s.clashDelta);
   const mine = () => { const S = store.get().plan.S; download('relyk-chains-' + fileSafe(S.title) + '-my-copy.json', exportText(S)) };
+  const got = dd && 'theirs' in dd ? dd : null, keys = (ds: readonly Delta[]) => new Set(ds.map(d => d.id + ':' + d.field));
+  const both = got ? new Set([...keys(got.theirs)].filter(k => keys(got.mine).has(k))) : new Set<string>();
+  const undo = got?.theirs.length ? ` Keeping yours puts back what ${got.by} changed above.` : '';
   return <DialogShell open={msg !== null} ovId="cfd" labelledBy="cfh" dismiss="none">
           <h2 id="cfh">This plan changed somewhere else</h2><p id="cft">{msg}</p>
-          <p id="cf-how">Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.</p>
+          {dd === null ? <p className="hint" role="status">Comparing the two copies…</p> : 'err' in dd ? <p className="hint" id="cf-err">{`Couldn't compare the two copies: ${dd.err}`}</p>
+            : <><Deltas id="cf-theirs" title={`What ${dd.by} changed`} ds={dd.theirs} both={both} /><Deltas id="cf-mine" title="What you changed" ds={dd.mine} both={both} /></>}
+          <p id="cf-how">{`Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.${undo}`}</p>
           <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button>
             <button className="btn quiet" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button></div>
   </DialogShell>;

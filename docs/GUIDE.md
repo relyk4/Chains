@@ -37,9 +37,11 @@ Jira. The [README](../README.md) has the short tour.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
-- **This plan changed somewhere else**: when someone saved the plan after you opened it, your next save asks.
-  *Load saved copy* shows theirs and drops your unsaved edits (*Download my copy* first keeps them as a plan file);
-  *Keep mine and save* saves over theirs, and their copy stays in Versions to restore.
+- **This plan changed somewhere else**: when someone saved the plan after you opened it, your next save asks. The
+  dialog lists what they changed and what you changed (item, field, before and after), marking anything you both
+  changed. *Load saved copy* shows theirs and drops your unsaved edits (*Download my copy* first keeps them as a plan
+  file); *Keep mine and save* saves over theirs, which puts back what they changed, and their copy stays in Versions
+  to restore.
 - **Baseline compare**: in History > *Versions*, *Compare* on an earlier
   version makes it the baseline. The map shows a dashed ghost where each moved
   item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
