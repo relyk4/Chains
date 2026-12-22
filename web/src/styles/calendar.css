@@ -708,7 +708,6 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-grp>:not(.btn){align-self:stretch}
 .pio-nums .field{margin:0}
 .pio-nums .numf{width:var(--w-field-sm)}
-.pio-dlg .field>.ferr{display:block;margin-top:var(--s1);font-size:var(--t-xs)}
 .pio-avg{margin:0 0 var(--s2);font-weight:var(--w-bold)}
 .pio-spread{display:flex;flex-direction:column;gap:var(--s1)}
 .pio-bar{display:grid;grid-template-columns:1em minmax(0,1fr) 2em;align-items:center;gap:var(--s2);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
