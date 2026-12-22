@@ -116,4 +116,16 @@ describe("PisTest", () => {
     expect(td.pis.find((x: Json) => x.name === "PI 1")).toMatchObject({ team: "Data platform", ip_start: null });
     expect(td.sprints.filter((s: Json) => s.pi === "PI 1").map((s: Json) => s.name)).toEqual(["Sprint 8", "Sprint 9", "Sprint 10"]);
   });
+
+  test("a PI counts the objectives and votes that deleting it takes along (#580)", async () => {
+    const p = await as(PAT, "POST", "/api/pis", { name: "PI temp" });
+    expect([p.objectives, p.votes]).toEqual([0, 0]);
+    await as(PAT, "POST", "/api/objectives", { pi_id: p.id, title: "Must survive", planned_bv: 5 });
+    await as(MO, "PUT", "/api/objectives/vote", { pi_id: p.id, value: 4 });
+    const list = await as(MO, "GET", "/api/sprints");
+    expect(list.pis.find((x: Json) => x.id === p.id)).toMatchObject({ objectives: 1, votes: 1 });
+    expect(await as(PAT, "GET", `/api/pis/${p.id}`)).toMatchObject({ objectives: 1, votes: 1 });
+    await as(PAT, "DELETE", `/api/pis/${p.id}`, {});
+    await refused(PAT, "GET", `/api/objectives?pi=${p.id}`, undefined, 404, "PI not found");
+  });
 });

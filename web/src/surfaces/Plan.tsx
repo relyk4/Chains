@@ -7,6 +7,7 @@ import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dat
 import { DOW, pl, sameName } from '../model/core';
 import { bands, diff, load, piTotal, planDays, tally, type Plan } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
+import { api } from '../state/api';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
@@ -246,6 +247,15 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
     setBusy(true); setErr('');
     try { await f(); onDone(after) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
+  // asking: the PI as just read, while Delete PI's question is open; it closes once the PI is gone, and a failure shows
+  // in it. The PI is read again first, so objectives added since the list loaded are counted.
+  const [asking, setAsking] = useState<Pi | null>(null);
+  const del = (p: Pi) => run(async () => { await deletePi(p); setAsking(null) }, list.pis.find(x => x.id !== p.id)?.id ?? null);
+  const ask = async (p: Pi) => {
+    setBusy(true); setErr('');
+    try { const now = await api<Pi>('GET', '/api/pis/' + p.id); if (bare(now)) await del(now); else setAsking(now) }
+    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  };
   const save = () => {
     if (!name.trim()) { setNameErr('Give the PI a name.'); return }
     // Plan items keep their PI by name, so two of one name would be one PI to them (#588).
@@ -272,12 +282,30 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
       options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label>
     <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={() => { onClose(); showView('cap') }}>Capacity tab</button>.</p>
     {sure ? <p className="hint" id="pi-move" role="alert">{taken.map(({ p, ss }) => `${ss.map(s => s.name).join(', ')} ${ss.length === 1 ? 'is' : 'are'} in ${p.name}, which keeps ${pl(p.sprint_ids.length - ss.length, 'sprint')}.`).join(' ') + ' Saving moves them here.'}</p> : null}
-    {err ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
+    {err && !asking ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
     <div className="btns">
-      {pi ? <button type="button" className="btn danger" id="pi-del" disabled={busy} onClick={() => void run(() => deletePi(pi), list.pis.find(p => p.id !== pi.id)?.id ?? null)}><Ico n="trash" />Delete PI</button> : null}
+      {pi ? <button type="button" className="btn danger" id="pi-del" disabled={busy} onClick={() => void ask(pi)}><Ico n="trash" />Delete PI</button> : null}
       <span className="grow"></span>
       <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Close</button>
       <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
     </div>
+    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="pi-del-h" id="pi-del-dlg" className="sm">
+      {asking ? <><h2 id="pi-del-h">{`Delete ${asking.name}?`}</h2>
+        <p>{piGoes(asking)}</p>
+        {err ? <p className="ferr" id="pi-del-err" role="alert">{err}</p> : null}
+        <div className="btns"><button className="btn danger" type="button" id="pi-del-ok" disabled={busy} onClick={() => void del(asking)}><Ico n="trash" />Delete PI</button>
+          <button className="btn" type="button" onClick={() => { setAsking(null); setErr('') }}>Cancel</button></div></> : null}
+    </DialogShell>
   </form>;
+}
+
+/** A PI with no sprints, objectives or votes: deleting it loses nothing but its name, so it goes without a question. */
+const bare = (pi: Pi) => !pi.sprint_ids.length && !pi.objectives && !pi.votes;
+
+/** What deleting a PI takes with it and what it keeps (#580): objectives and votes go, sprints stay. */
+function piGoes(pi: Pi) {
+  const gone = [pi.objectives && pl(pi.objectives, 'objective'), pi.votes && pl(pi.votes, 'confidence vote')].filter(Boolean).join(' and ');
+  const s = pi.sprint_ids.length;
+  return (gone ? `Its ${gone} ${pi.objectives + pi.votes === 1 ? 'is' : 'are'} deleted with it.` : 'It has no objectives or votes.')
+    + (s ? ` Its ${pl(s, 'sprint')} ${s === 1 ? 'stays' : 'stay'} on the Calendar, with ${s === 1 ? 'its' : 'their'} capacity.` : '') + ' This can\'t be undone.';
 }

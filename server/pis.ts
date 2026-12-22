@@ -27,13 +27,17 @@ const NOT_ALLOWED = "Only an admin or the team's PM can change PIs";
 export const piById = (con: Database, id: number) => con.query("SELECT * FROM pis WHERE id=?").get(id) as PiRow | null;
 const piSprints = (con: Database, pi: number) => con.query("SELECT * FROM sprints WHERE pi_id=? ORDER BY start, id").all(pi) as SprintRow[];
 
-/** A PI as the API sends it: its sprints in date order, the IP sprint (null when none of them is), and its first and
- * last day and working days (null with no sprints). */
+const count = (con: Database, table: string, pi: number) => (con.query(`SELECT COUNT(*) AS n FROM ${table} WHERE pi_id=?`).get(pi) as { n: number }).n;
+
+/** A PI as the API sends it: its sprints in date order, the IP sprint (null when none of them is), its first and last
+ * day and working days (null with no sprints), and how many objectives and confidence votes it holds, which deleting
+ * it deletes too (#580). */
 function piJson(con: Database, p: PiRow): Dict {
   const ss = piSprints(con, p.id), start = ss[0]?.start ?? null, end = ss.length ? ss.reduce((m, s) => (s.end > m ? s.end : m), ss[0]!.end) : null;
   return { id: p.id, team_id: p.team_id, name: p.name, ext_id: p.ext_id, rev: p.rev, sprint_ids: ss.map(s => s.id),
     ip_sprint_id: ss.some(s => s.id === p.ip_sprint_id) ? p.ip_sprint_id : null, start, end,
-    workdays: start && end ? workdays(start, end, teamHolidays(con, start, end)) : 0 };
+    workdays: start && end ? workdays(start, end, teamHolidays(con, start, end)) : 0,
+    objectives: count(con, "pi_objectives", p.id), votes: count(con, "pi_ballots", p.id) };
 }
 export const piRec = (con: Database, p: PiRow): Dict => {
   const j = piJson(con, p);
