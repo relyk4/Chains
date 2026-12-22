@@ -73,7 +73,10 @@ these appear too:
 - **Calendar**: the team's time out of office, holidays and sprints, on one
   calendar.
 - **Time off**: each person's paid time off (PTO) balance, what they have
-  booked, and what is left, and their days off month by month in hours.
+  booked, and what is left, and their days off month by month in hours. When
+  the hours drift from HR's, *Reconcile with Unanet…* (the tab's *More* menu)
+  takes Unanet's People Accrual Summary as CSV, shows each person's hours
+  against the balance here, and sets the ones that differ.
 - **Capacity**: how many story points each person can take on in a sprint,
   once their time off is counted. *Story points* are the team's estimate of
   how big a task is.

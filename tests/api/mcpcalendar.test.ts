@@ -117,6 +117,8 @@ describe("McpCalendarTest", () => {
       expect(bal.rows.map((r: Json) => [r.person_id, r.balance_h])).toEqual(tab.rows.map((r: Json) => [r.person_id, r.balance]));
       const adj = await tool(PAT, "calendar_adjust_pto", { person_id: mo, kind: "adjust", day: today(), hours: 8, note: "Comp day" });
       expect(adj.isError).toBe(false);
+      const rec = await tool(PAT, "calendar_reconcile_pto", { csv: 'PERSON,AVAILABLE\n"Member, Mo (MM)",12.50', day: today() });
+      expect([rec.isError, rec.summary, rec.rows.map((r: Json) => [r.name, r.unanet_h])]).toEqual([false, `1 of 1 balances differ from Unanet as of ${today()}; nothing changed yet.`, [["Mo Member", 12.5]]]);
       // A Monday to Friday in March, which has no federal holiday.
       const mon = [...Array(7).keys()].map(i => `${y}-03-0${i + 1}`).find(s => new Date(`${s}T00:00:00Z`).getUTCDay() === 1)!, fri = `${y}-03-${String(+mon.slice(8) + 4).padStart(2, "0")}`;
       const chk = await tool(MO, "calendar_check_pto", { start: mon, end: fri });

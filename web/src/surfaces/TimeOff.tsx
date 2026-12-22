@@ -24,6 +24,7 @@ import { Tip } from '../ui/Tip';
 import { Meter } from '../ui/parts';
 import { CalMore } from './Ooo';
 import { MonthsOff } from './TimeOffMonths';
+import { ReconcileDialog } from './TimeOffReconcile';
 
 const h1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const d1 = (n: number, hpd: number) => `${(Math.round(n / hpd * 10) / 10).toFixed(1)} d`;
@@ -41,12 +42,12 @@ function Hours({ n, hpd, sign, short, days, l }: { n: number; hpd: number; sign?
 
 export function TimeOff() {
   const data = timeOff.use(), ps = people.use(), pick = calPick.use();
-  const [sel, setSel] = useState<number | null>(null), [dlg, setDlg] = useState<null | { k: 'adjust' | 'set'; row: TimeOffRow } | { k: 'settings' }>(null);
+  const [sel, setSel] = useState<number | null>(null), [dlg, setDlg] = useState<null | { k: 'adjust' | 'set'; row: TimeOffRow } | { k: 'settings' } | { k: 'reconcile' }>(null);
   if (!data || !ps) return <p className="muted">Loading time off…</p>;
   const me = ps.me, teams = me.role === 'admin' ? ps.teams : [];
   const row = data.rows.find(r => r.person_id === sel) ?? (data.rows.length === 1 ? data.rows[0] : undefined);
   return <section className="to" aria-label="Time off">
-    <Bar data={data} me={me} teams={teams} onSettings={() => setDlg({ k: 'settings' })} />
+    <Bar data={data} me={me} teams={teams} onSettings={() => setDlg({ k: 'settings' })} onReconcile={() => setDlg({ k: 'reconcile' })} />
     {data.banner ? <div className="cal-note accent" role="status" id="to-banner"><Ico n="info" />
       <span>{`Year end in ${pl(data.banner.days_left, 'day')}: `}<b>{pl(data.banner.people, 'person', 'people')}</b>{` ${data.banner.people === 1 ? 'is' : 'are'} projected over ${data.settings.carry} h and will have `}<b>{`${h1(data.banner.payout)} h`}</b>{' paid out on Dec 31. Booking PTO before then lowers the payout.'}</span>
     </div> : null}
@@ -58,12 +59,13 @@ export function TimeOff() {
       {row ? <YearEnd row={row} data={data} /> : null}
     </div>
     {dlg?.k === 'settings' ? <Settings data={data} team={pick.team === undefined ? data.team_id : pick.team} onClose={() => setDlg(null)} />
+      : dlg?.k === 'reconcile' ? <ReconcileDialog team={data.team_id} onClose={() => setDlg(null)} />
       : dlg ? <LedgerDialog kind={dlg.k} row={dlg.row} today={data.today} year={data.year} onClose={() => setDlg(null)} /> : null}
   </section>;
 }
 
 /** The toolbar: the year and ‹ ›, pay days so far, the team picker for an admin, and settings or the download. */
-function Bar({ data, me, teams, onSettings }: { data: Data; me: Person; teams: Team[]; onSettings: () => void }) {
+function Bar({ data, me, teams, onSettings, onReconcile }: { data: Data; me: Person; teams: Team[]; onSettings: () => void; onReconcile: () => void }) {
   return <div className="cal-bar" role="toolbar" aria-label="Year">
     <IconButton icon="chev-left" className="quiet" id="to-prev" label="Previous year" onClick={() => toYear.set(data.year - 1)} />
     <h3 className="cal-month" id="to-year" aria-live="polite">{data.year}</h3>
@@ -75,6 +77,7 @@ function Bar({ data, me, teams, onSettings }: { data: Data; me: Person; teams: T
     {/* A member has only the download, so it's a direct button rather than a menu of one. */}
     {data.can_edit ? <CalMore tip="More: PTO settings, download">
       <Item id="to-settings" data-m="settings" tip="Rates, starting balances, carryover" onSelect={onSettings}><Ico n="settings" />PTO settings…</Item>
+      {data.team_id !== null ? <Item id="to-reconcile" data-m="reconcile" tip="Set balances from Unanet's People Accrual Summary" onSelect={onReconcile}><Ico n="upload" />Reconcile with Unanet…</Item> : null}
       <Item id="to-csv" data-m="csv" aria-label="Download CSV" tip="The table, days off by month and every ledger" onSelect={() => download(data)}><Ico n="download" />Download CSV</Item>
     </CalMore> : <IconButton icon="download" className="quiet" id="to-csv" label="Download CSV" tip="Download the table and ledger as CSV" onClick={() => download(data)} />}
   </div>;
