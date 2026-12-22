@@ -9,6 +9,9 @@
 .su-hist{display:flex;flex-direction:column;gap:var(--s4);max-height:60vh;overflow:auto}
 .fgroup>.su-brow{align-self:stretch}
 .hck .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
+/* The trend's table: a round's name keeps its one line up to --hc-round and wraps past it, so the pinned Round column
+   never grows past the table's frame and takes the round's ⋯, at the name's end, out of view (#815). */
+.hck .cap-whoi>span{flex:none;width:max-content;max-width:var(--hc-round);padding-block:var(--s2);white-space:normal;overflow-wrap:break-word}
 .id-vote.on{color:var(--accent)}
 .ideas .tbar>.sel{--fh:var(--ctl-sm);flex:none;min-width:0;font-size:var(--t-sm)}
 /* A card's status: a small picker, the same height as its vote button. */

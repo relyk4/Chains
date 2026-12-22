@@ -996,8 +996,8 @@ an admin turns it on in *Settings* > *Modules*.
   team's PM or an admin can). *Close round…* asks first, saying how many of
   the team answered ("2 of 4") and whether that's enough for averages. A
   closed round can be reopened, with its answers, from the trend's *Table*
-  (⋯ > *Reopen round*, while no other round is open); the PM or an admin can
-  delete it there too.
+  (the ⋯ beside the round's name > *Reopen round*, while no other round is
+  open); the PM or an admin can delete it there too.
 - **Trend**: closed rounds show as a chart, for all questions or one, or as a
   table of each question's average per round. A round answered by fewer than
   3 people has no averages, and the page says why.
