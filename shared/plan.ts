@@ -10,6 +10,14 @@ export const PLAN_NAME_MAX = 200;
 /** The most story points a task or sprint capacity takes (#157); values go in halves from 0. */
 export const MAX_SP = 999;
 
+/** What a link has where the stored one leaves a field out (an older plan, or one written through the API): norm()
+ * fills these in when the page loads the plan, and a field lock compares links after them (#769). */
+export const LINK_DEF = { type: "FS", lag: 0, st: "auto", note: "" } as const;
+
+/** The status an item of this type has while its stored one is missing: norm() fills it in, and a field lock compares
+ * after it (#769). */
+export const statusDef = (type: unknown) => (type === "ext" ? "pending" : "todo");
+
 /** A task's dates as people read them (#562), by stored field; objectives' and features' own startBy and due read the
  * same. Milestones' and externals' dates keep their own words. */
 export const DATE_LABELS = { startBy: "Target start", due: "Target end", startedOn: "Actual start", doneOn: "Actual end" } as const;

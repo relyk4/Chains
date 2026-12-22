@@ -245,6 +245,56 @@ describe("PlanAccessTest", () => {
       .toEqual([403, { error: "Dependencies is locked on this plan: only its managers can change it" }]);
     expect((await as(SAM, "PUT", `/api/plans/${p.id}`, { data: add([]), base_rev: cur.rev })).rev).toBe(cur.rev + 1);
   });
+
+  test("under a lock, a field the stored plan leaves out is its default; a real change is still refused (#769)", async () => {
+    const FULL = { id: "t1", type: "FS", lag: 0, st: "auto", note: "" }, no = (what: string): [number, Json] => [403, { error: `${what} is locked on this plan: only its managers can change it` }];
+    const SHAPES: Json[] = [{ id: "t1" }, { id: "t1", type: "FS" }, { id: "t1", type: "FS", lag: 0 }, { id: "t1", type: "FS", lag: 0, st: "auto" }, { id: "t1", type: "FS", lag: 0, note: "" }];
+    const CHANGES: Json[] = [{ type: "SS" }, { lag: 2 }, { st: "blocked" }, { note: "waits on the vendor" }];
+    const p = await as(MO, "POST", "/api/plans", { name: "Short links", data: { ...plan("Stored objective"), title: "Short links" } }), url = `/api/plans/${p.id}`;
+    await as(MO, "PUT", `${url}/access`, { restricted: true, grants: [{ person: id[SAM], level: "edit" }, { person: id[PAT], level: "view" }] });
+    await as(MO, "PUT", `${url}/locks`, { locks: ["links", "status"] });
+    /** One save by `who`: the plan as they get it, changed by `edit`. */
+    const save = async (who: string, edit: (item: Record<string, Json>) => void) => {
+      const cur = await as(who, "GET", url), data = structuredClone(cur.data);
+      edit(Object.fromEntries(data.items.map((i: Json) => [i.id, i])));
+      return call(who, "PUT", url, { data, base_rev: cur.rev });
+    };
+    const stored = async (item: string) => (await as(SAM, "GET", url)).data.items.find((i: Json) => i.id === item);
+    let n = 0;
+    for (const shape of SHAPES) {
+      // A manager writes the link in its short shape (locks don't bind managers); it is stored as sent.
+      expect((await save(MO, i => { i.f1.deps = [shape] }))[0]).toBe(200);
+      expect((await stored("f1")).deps).toEqual([shape]);
+      // The editor's page fills the link in when it saves anything else: saved. And back in the short shape: saved.
+      expect([shape, (await save(SAM, i => { i.f1.deps = [FULL]; i.t1.name = `Renamed ${++n}` }))[0]]).toEqual([shape, 200]);
+      expect([(await stored("f1")).deps, (await stored("t1")).name]).toEqual([[FULL], `Renamed ${n}`]);
+      expect([shape, (await save(SAM, i => { i.f1.deps = [shape]; i.t1.name = `Renamed ${++n}` }))[0]]).toEqual([shape, 200]);
+      for (const change of CHANGES) {
+        // From a field left out (or at its default) to another value: refused, and nothing is stored.
+        expect([shape, change, await save(SAM, i => { i.f1.deps = [{ ...FULL, ...change }]; i.t1.name = "Sneaked in" })]).toEqual([shape, change, no("Dependencies")]);
+        // From another value to the field left out: refused too. The manager, and an admin, may do both.
+        expect((await save(n % 2 ? MO : ADA, i => { i.f1.deps = [{ ...shape, ...change }] }))[0]).toBe(200);
+        expect([shape, change, await save(SAM, i => { i.f1.deps = [shape] })]).toEqual([shape, change, no("Dependencies")]);
+        expect([shape, change, await save(SAM, i => { i.f1.deps = [FULL] })]).toEqual([shape, change, no("Dependencies")]);
+        expect((await save(MO, i => { i.f1.deps = [shape] }))[0]).toBe(200);
+      }
+      expect([(await stored("f1")).deps, (await stored("t1")).name]).toEqual([[shape], `Renamed ${n}`]);
+    }
+    // Status: plan() stores the objective and the feature with none, and the manager takes the task's away.
+    expect((await save(MO, i => { delete i.t1.status }))[0]).toBe(200);
+    expect([(await stored("o1")).status, (await stored("f1")).status, (await stored("t1")).status]).toEqual([undefined, undefined, undefined]);
+    expect((await save(SAM, i => { for (const x of Object.values(i)) x.status = "todo"; i.t1.name = "Statuses filled in" }))[0]).toBe(200);
+    expect((await save(SAM, i => { for (const x of Object.values(i)) delete x.status; i.t1.name = "Statuses left out" }))[0]).toBe(200);
+    expect(await save(SAM, i => { i.t1.status = "done" })).toEqual(no("Status"));
+    expect((await save(MO, i => { i.t1.status = "done" }))[0]).toBe(200);
+    expect(await save(SAM, i => { delete i.t1.status })).toEqual(no("Status"));
+    expect(await save(SAM, i => { i.t1.status = "todo" })).toEqual(no("Status"));
+    expect((await save(SAM, i => { i.t1.name = "Still editable" }))[0]).toBe(200);
+    // A viewer still can't save, and someone the plan isn't shared with doesn't see it.
+    const cur = await as(PAT, "GET", url);
+    expect(await call(PAT, "PUT", url, { data: cur.data, base_rev: cur.rev })).toEqual([403, { error: VIEW_ONLY }]);
+    expect((await call(NIA, "GET", url))[0]).toBe(404);
+  });
 });
 
 describe("PlanAccessWithoutSignInTest", () => {
