@@ -4,8 +4,10 @@ import { describe, expect, test } from 'bun:test';
 import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
-import { ARROW_Z, barDrag, itemSpan, rmLayout, RMS, rollup, showEntry, showRoadmap, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
-import type { Plan } from '../src/model/types';
+import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
+import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
+import { ARROW_Z, barDrag, clipName, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
   { id: 't1', type: 'task', parent: 'f1', name: 'A', startBy: '2030-01-06', due: '2030-01-20' },
@@ -315,5 +317,173 @@ describe('rmLayout packs entries clear of each other', () => {
   test('days and weeks zoom in: a day is at least 24 and 6 pixels wide', () => {
     const ppd = (zoom: RmShownAll['zoom']) => rmLayout({ lanes: [], rag: 'green', auto: true, lo: 0, hi: 1000, T: 0, zoom }, RMS.LW + 100).ppd;
     expect([ppd('day'), ppd('week'), ppd('month')]).toEqual([24, 6, 3.4]);
+  });
+});
+
+describe('key dates know their day, and an open decision goes overdue (#571)', () => {
+  const rm = { lanes: [lane], entries: [
+    { id: 'm', lane: 'l1', kind: 'ms', label: '', start: '', end: '', links: ['m1'] },
+    { id: 'd1', lane: 'l1', kind: 'dec', label: 'Pick a tool', start: '2030-01-20', end: '', dec: 'open', from: 'Board' },
+    { id: 'd2', lane: 'l1', kind: 'dec', label: 'Old call', start: '2029-12-20', end: '', dec: 'open' },
+    { id: 'd3', lane: 'l1', kind: 'dec', label: 'Made', start: '2029-12-01', end: '', dec: 'decided' },
+    { id: 'r', lane: 'l1', kind: 'rel', label: 'Beta', start: '2030-02-01', end: '', done: true },
+    { id: 'q', lane: 'l1', kind: 'ms', label: 'Loud', start: '2030-02-10', end: '', dates: true }] };
+  const S = plan(rm), C = planCalc(S), show = (id: string) => showEntry(S, C, S.roadmap!.entries.find(e => e.id === id)!, lane.color, true);
+
+  test('a marker shows only its name on the chart; its day and details are kept for the list, and drawn when asked for', () => {
+    expect(show('m')).toMatchObject({ when: 'Mar 31', quiet: true });
+    expect([subLine(show('m')), subText(show('m'))]).toEqual(['', 'Mar 31']);
+    expect(show('d1')).toMatchObject({ when: 'Needed by Jan 20', sub: 'from Board', state: 'open', rag: 'amber', quiet: true });
+    expect(show('d3')).toMatchObject({ when: 'Decided Dec 1', state: 'decided', rag: 'green' });
+    expect([show('q').quiet, subLine(show('q'))]).toEqual([undefined, 'Feb 10']);
+    // With no day to say, a decision says its state itself.
+    expect(showEntry(S, C, { ...S.roadmap!.entries[1]!, start: '' }, lane.color, true).sub).toBe('Decision open · from Board');
+  });
+
+  test('quiet markers take one line, so two that would have collided on their second lines share a row', () => {
+    const v = showRoadmap(S, C, { lanes: [lane], entries: [{ id: 'a', lane: 'l1', kind: 'dec', label: 'A', start: '2030-01-10', end: '', dec: 'open', from: 'A very long name of a steering board' },
+      { id: 'b', lane: 'l1', kind: 'dec', label: 'B', start: '2030-01-20', end: '', dec: 'open', from: 'Another very long name of a board' }] }, C.T, { dec: true });
+    const ys = (vv: RmShownAll) => rmLayout(vv, RMS.LW + 1000, s => s.length * 6).lanes[0]!.placed.map(p => p.y);
+    const loud = { ...v, lanes: v.lanes.map(l => ({ ...l, entries: l.entries.map(e => ({ ...e, quiet: undefined })) })) };
+    expect(new Set(ys(v)).size).toBe(1);
+    expect(new Set(ys(loud)).size).toBe(2);
+  });
+
+  test('a marker\'s name sits beside it: a long one is cut at a word, and its own short name replaces it on the chart only', () => {
+    const e = (o: Partial<RmEntry>) => showEntry(S, C, { id: 'x', lane: 'l1', kind: 'ms', label: 'Approve the data retention policy', start: '2030-02-01', end: '', ...o }, lane.color, true);
+    expect(e({})).toMatchObject({ lp: 'right', label: 'Approve the data retention policy', short: 'Approve the data retention…' });
+    expect(e({ short: 'Retention policy', lp: 'below' })).toMatchObject({ lp: 'below', label: 'Approve the data retention policy', short: 'Retention policy' });
+    expect(e({ label: 'Go live' }).short).toBeUndefined();
+    expect([clipName('Accreditation package submitted'), clipName('Supercalifragilisticexpialidocious word'), clipName('Short')]).toEqual(['Accreditation package…', 'Supercalifragilisticexpial…', 'Short']);
+    // A few characters over is left alone: the cut would save nothing.
+    expect(clipName('Vendor support contract signed')).toBe('Vendor support contract signed');
+    // Only a key date keeps one, trimmed; a bar's name is never cut.
+    const P = plan({ lanes: [lane], entries: [{ id: 'b', lane: 'l1', kind: 'bar', label: 'A bar with quite a long name to it', start: '2030-01-01', end: '2030-01-09', short: 'x' },
+      { id: 'k', lane: 'l1', kind: 'ms', label: 'M', start: '2030-01-01', end: '', short: '  Mm  ' }] });
+    expect(P.roadmap!.entries.map(x => x.short)).toEqual([undefined, 'Mm']);
+    const bar = showEntry(P, planCalc(P), P.roadmap!.entries[0]!, lane.color, true);
+    expect([bar.lp, bar.short]).toEqual([undefined, undefined]);
+  });
+
+  test('a name beside a marker goes to its left where the right has no room: across the Time now line and at the chart\'s end', () => {
+    const ms = (id: string, label: string, start: string) => ({ id, lane: 'l1', kind: 'ms', label, start, end: '' });
+    const v = showRoadmap(S, C, { lanes: [lane], entries: [ms('now', 'Decide the thing now', '2029-12-29'), ms('far', 'Far', '2030-01-15'), ms('end', 'The very last thing here', '2030-02-27')] as RmEntry[] },
+      C.T, { dec: true, view: { zoom: 'month', range: { from: '2029-11-01', to: '2030-02-28' } } });
+    const L = rmLayout(v, RMS.LW + 1000, s => s.length * 6), ps = L.lanes[0]!.placed;
+    expect(ps.map(p => [p.e.id, p.lp, p.flip ?? false])).toEqual([['now', 'right', true], ['far', 'right', false], ['end', 'right', true]]);
+    // One line each, so they share a row.
+    expect(new Set(ps.map(p => p.y)).size).toBe(1);
+  });
+
+  test('moving a linked milestone, external or release sets its Due in the plan; anything else has no plan date to set', () => {
+    const P = norm({ items: [...items, { id: 'x1', type: 'ext', name: 'Vendor API', due: '2030-02-10' }], cal: { asof: '2030-01-01' },
+      releases: [{ id: 'r1', name: 'Beta', target: '', status: 'planned', notes: '', due: '2030-03-01' }, { id: 'r2', name: 'GA', target: '', status: 'planned', notes: '' }],
+      roadmap: { lanes: [lane], entries: [
+        { id: 'm', lane: 'l1', kind: 'ms', label: 'Go live', start: '', end: '', links: ['m1'] },
+        { id: 'x', lane: 'l1', kind: 'ext', label: '', start: '', end: '', links: ['x1'] },
+        { id: 'r', lane: 'l1', kind: 'rel', label: '', start: '', end: '', links: ['r1'] },
+        { id: 'r0', lane: 'l1', kind: 'rel', label: '', start: '', end: '', links: ['r2'] },
+        { id: 'own', lane: 'l1', kind: 'ms', label: 'Mine', start: '2030-02-01', end: '' },
+        { id: 'gone', lane: 'l1', kind: 'ms', label: '', start: '2030-02-01', end: '', links: ['nope'] },
+        { id: 'wrong', lane: 'l1', kind: 'ms', label: '', start: '2030-02-01', end: '', links: ['t1'] }] } })!;
+    const Cp = planCalc(P), en = (id: string) => P.roadmap!.entries.find(e => e.id === id)!, sh = (id: string) => showEntry(P, Cp, en(id), lane.color, true);
+    // The name is the plan's, whatever the entry calls it.
+    expect(markDrag(P, Cp, en('m'), 7)).toEqual({ id: 'm1', rel: false, name: 'Live', was: dn('2030-03-31')!, due: '2030-04-07' });
+    expect(markDrag(P, Cp, en('x'), -3)).toEqual({ id: 'x1', rel: false, name: 'Vendor API', was: dn('2030-02-10')!, due: '2030-02-07' });
+    expect(markDrag(P, Cp, en('r'), 1)).toEqual({ id: 'r1', rel: true, name: 'Beta', was: dn('2030-03-01')!, due: '2030-03-02' });
+    expect(['m', 'x', 'r'].map(id => sh(id).sets)).toEqual([true, true, true]);
+    // Not moved, a release with no day, roadmap-only, its item gone, or linked to something that isn't a milestone.
+    expect([markDrag(P, Cp, en('m'), 0), markDrag(P, Cp, en('r0'), 5), markDrag(P, Cp, en('own'), 5), markDrag(P, Cp, en('gone'), 5), markDrag(P, Cp, en('wrong'), 5)]).toEqual([null, null, null, null, null]);
+    expect(['r0', 'own', 'gone', 'wrong'].map(id => sh(id).sets)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  test('an open decision past its day is late and red; a roadmap-only release marked done is released', () => {
+    expect(show('d2')).toMatchObject({ state: 'late', rag: 'red', when: 'Needed by Dec 20' });
+    expect(showEntry(S, C, { ...S.roadmap!.entries[2]!, rag: 'green' }, lane.color, true).rag).toBe('green');
+    expect(show('r')).toMatchObject({ state: 'released', sub: 'Released', when: 'Feb 1' });
+  });
+
+  test('a linked decision still open keeps the roadmap\'s own Needed by; once made, the log says when', () => {
+    const at = (status: string) => {
+      const P = norm({ items, cal: { asof: '2030-01-01' }, decisions: [{ id: 'x', title: 'Tool', date: '2030-01-05', status, items: [] }],
+        roadmap: { lanes: [lane], entries: [{ id: 'e', lane: 'l1', kind: 'dec', label: '', start: '2030-02-01', end: '', links: ['x'] }] } })!;
+      return showEntry(P, planCalc(P), P.roadmap!.entries[0]!, lane.color, true);
+    };
+    expect(at('proposed')).toMatchObject({ a: dn('2030-02-01'), own: true, when: 'Needed by Feb 1' });
+    const made = at('decided');
+    expect([made.a, made.own, made.when]).toEqual([dn('2030-01-05'), undefined, 'Decided Jan 5']);
+  });
+
+  test('the key dates list holds what is not yet met, soonest first, with how far off it is', () => {
+    const k = keyDates(showRoadmap(S, C, S.roadmap!, C.T, { dec: true }));
+    expect(k.decs.map(x => [x.id, x.day, x.flag, x.away, x.note])).toEqual([['d2', 'Dec 20, 2029', 'late', '12 days overdue', ''], ['d1', 'Jan 20', '', 'in 3 weeks', 'from Board']]);
+    expect(k.rels).toEqual([]);
+    expect(k.rest.map(x => [x.id, x.away])).toEqual([['q', 'in 6 weeks'], ['m', 'in 3 months']]);
+  });
+
+  test('an overdue decision from before the range shown is still listed; what lies past its end is not', () => {
+    const v = showRoadmap(S, C, S.roadmap!, C.T, { dec: true, view: { zoom: 'month', range: { from: '2030-01-01', to: '2030-01-31' } } }), k = keyDates(v);
+    expect(k.decs.map(x => x.id)).toEqual(['d2', 'd1']);
+    expect(k.rest).toEqual([]);
+  });
+
+  test('how far off reads in days, weeks and months', () => {
+    expect([0, 1, 13, 14, 69, 70, -1, -30].map(d => rmAway(d))).toEqual(['today', 'in 1 day', 'in 13 days', 'in 2 weeks', 'in 10 weeks', 'in 2 months', '1 day ago', '4 weeks ago']);
+    expect(rmAway(-3, true)).toBe('3 days overdue');
+  });
+
+  test('the legend names only what the chart shows', () => {
+    expect(legendOf(showRoadmap(S, C, S.roadmap!, C.T, { dec: true }))).toEqual({ kinds: ['rel', 'ms'], open: true, met: true, late: true, rag: false, pct: false, now: true });
+  });
+});
+
+describe('a linked bar shows how much of its work is done (#571)', () => {
+  test('the share of the tasks under its items, each counted once; a roadmap-only bar has none', () => {
+    const S = plan({ lanes: [lane], entries: [{ id: 'a', lane: 'l1', kind: 'bar', label: '', start: '', end: '', links: ['f1'] }, { id: 'b', lane: 'l1', kind: 'bar', label: '', start: '', end: '', links: ['o1', 'f1'] },
+      { id: 'c', lane: 'l1', kind: 'bar', label: 'Own', start: '2030-01-01', end: '2030-02-01' }] });
+    S.items.find(i => i.id === 't1')!.status = 'done';
+    const C = planCalc(S), [a, b, c] = S.roadmap!.entries.map(e => showEntry(S, C, e, lane.color, true));
+    expect([a!.pct, b!.pct, c!.pct]).toEqual([50, 33, undefined]);
+    expect(legendOf(showRoadmap(S, C, S.roadmap!, C.T, { dec: true }))).toMatchObject({ rag: true, pct: true });
+  });
+});
+
+describe('Build from the plan (#571)', () => {
+  const all = [...items, { id: 'x1', type: 'ext', name: 'Vendor', due: '2030-02-15' }, { id: 'o2', type: 'obj', name: 'Later' }];
+  const mk = () => norm({ items: all, cal: { asof: '2030-01-01' }, releases: [{ id: 'r1', name: 'R1', target: '', status: 'planned', notes: '', due: '2030-04-01' }],
+    decisions: [{ id: 'dx', title: 'Tool', date: '', status: 'proposed', items: [] }, { id: 'dy', title: 'Made', date: '2030-01-01', status: 'decided', items: [] }] })!;
+  const ids = () => { let n = 0; return () => 'n' + ++n };
+
+  test('draws the key dates on top, a lane per objective with a bar per feature, and the dependencies at the foot, all linked', () => {
+    const S = mk(), C = planCalc(S), b = rmFromPlan(S, C, { keys: true, bars: 'feat', dec: true }, ids());
+    expect(b.lanes.map(l => l.name)).toEqual(['Key dates', 'Ingest', 'External dependencies']);
+    expect(b.entries.map(e => [e.kind, e.links![0], b.lanes.find(l => l.id === e.lane)!.name])).toEqual([['rel', 'r1', 'Key dates'], ['ms', 'm1', 'Key dates'], ['dec', 'dx', 'Key dates'],
+      ['bar', 'f1', 'Ingest'], ['bar', 'f2', 'Ingest'], ['ext', 'x1', 'External dependencies']]);
+    const f1 = b.entries.find(e => e.links![0] === 'f1')!;
+    expect([f1.start, f1.end, f1.was, f1.label]).toEqual(['2030-01-06', '2030-02-28', 'Connectors', '']);
+    // An objective with no dates is left out and counted; an open decision with none is placed ahead and counted.
+    expect([b.undated, b.guessed]).toEqual([1, 1]);
+    expect(b.entries.find(e => e.kind === 'dec')!.start).toBe(isoDay(C.T + DEC_AHEAD));
+    // What it makes is a roadmap norm() keeps as it is.
+    const made = { lanes: b.lanes, entries: b.entries };
+    expect(norm({ ...S, roadmap: made })!.roadmap).toEqual(made);
+  });
+
+  test('adds nothing twice, so the same call tops a roadmap up; new lanes join the ones there', () => {
+    const S = mk(), C = planCalc(S), first = rmFromPlan(S, C, { keys: true, bars: 'feat', dec: true }, ids());
+    S.roadmap = { lanes: first.lanes, entries: first.entries };
+    expect(rmFromPlan(S, C, { keys: true, bars: 'feat', dec: true }, ids())).toMatchObject({ entries: [], guessed: 0 });
+    S.releases.push({ id: 'r2', name: 'R2', target: '', status: 'planned', notes: '', due: '2030-06-01' });
+    const more = rmFromPlan(S, planCalc(S), { keys: true, bars: null, dec: true }, ids());
+    expect(more.entries.map(e => e.links)).toEqual([['r2']]);
+    expect(more.entries[0]!.lane).toBe(first.lanes[0]!.id);
+    expect(more.lanes).toEqual(first.lanes);
+  });
+
+  test('one bar per objective in one lane; without the Decision log, no decisions; key dates alone make no bars', () => {
+    const S = mk(), C = planCalc(S), b = rmFromPlan(S, C, { keys: true, bars: 'obj', dec: false }, ids());
+    expect(b.lanes.map(l => l.name)).toEqual(['Key dates', 'Objectives', 'External dependencies']);
+    expect(b.entries.filter(e => e.kind === 'bar').map(e => e.links)).toEqual([['o1']]);
+    expect(b.entries.some(e => e.kind === 'dec')).toBe(false);
+    expect(rmFromPlan(S, C, { keys: true, bars: null, dec: false }, ids()).entries.some(e => e.kind === 'bar')).toBe(false);
   });
 });

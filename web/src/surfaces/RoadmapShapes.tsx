@@ -4,14 +4,11 @@
 // places them and makes them move.
 import type { CSSProperties, ReactNode } from 'react';
 import { RM_SIZE, symDefault } from '../model/roadmap';
-import { arrowHead, barTip, labelScale, rmWhen, RMS, type RmArrowLaid, type RmShown } from '../model/roadmapView';
+import { arrowHead, barTip, besideGap, chartName, labelScale, LBL_OUT, RM_GLYPH, rmWhen, RMS, subLine, subText, type RmArrowLaid, type RmShown } from '../model/roadmapView';
 import type { RmLabelAt, RmSymShape } from '../model/types';
 import { palCss } from '../styles/palette';
 
 export const tone = (c: string, ink?: string) => ({ '--c': palCss(c), ...(ink ? { '--ink-own': palCss(ink) } : {}) }) as CSSProperties;
-
-/** A marker's state as a glyph beside it (colour is never the only cue) and in words for the screen reader. */
-const GLYPH: Record<string, string> = { reached: 'check', decided: 'check', released: 'check', late: 'alert', risk: 'alert', open: 'clock', gone: 'unlink' };
 
 /** The fill's paint server, defined inside the entry so it takes the entry's --c: diagonal stripes or a fade. */
 function Paint({ id, fill, down }: { id: string; fill: RmShown['fill']; down?: boolean }) {
@@ -26,15 +23,17 @@ const paintOf = (id: string, fill: RmShown['fill']) => fill === 'hatch' || fill 
 /** A label's lines: the name, a marker's second line, the dates when shown. */
 function lines(e: RmShown, withSub: boolean) {
   const out: [string, string][] = [];
-  if (e.label) out.push(['n', e.label]);
-  if (withSub && e.sub) out.push(['s', e.sub]);
+  if (e.label) out.push(['n', chartName(e)]);
+  const sub = withSub ? subLine(e) : '';
+  if (sub) out.push(['s', sub]);
   if (e.dates) out.push(['d', rmWhen(e)]);
   return out;
 }
 
-/** Text lines centred on cy, lh apart. */
-function Lines({ ls, x, cy, lh, cls, anchor }: { ls: [string, string][]; x: number; cy: number; lh: number; cls: string; anchor?: 'start' | 'middle' }) {
-  return <>{ls.map(([k, t], i) => <text key={k} className={`${cls} rm-t-${k}`} x={x} y={cy + (i - (ls.length - 1) / 2) * lh} textAnchor={anchor}>{t}</text>)}</>;
+/** Text lines centred on cy, lh apart; from x on (start) or up to it (end) when not where the class puts them. */
+function Lines({ ls, x, cy, lh, cls, anchor }: { ls: [string, string][]; x: number; cy: number; lh: number; cls: string; anchor?: 'start' | 'end' }) {
+  const at = anchor === 'start' ? ' rm-ts' : anchor === 'end' ? ' rm-te' : '';
+  return <>{ls.map(([k, t], i) => <text key={k} className={`${cls} rm-t-${k}${at}`} x={x} y={cy + (i - (ls.length - 1) / 2) * lh}>{t}</text>)}</>;
 }
 
 /** A bar w by h: its outline (arrow, box or rounded), fill, RAG dot and name where it goes. */
@@ -43,12 +42,16 @@ export function BarBody({ e, w, h, lp, uid }: { e: RmShown; w: number; h: number
   const two = lp === 'in' && ls.length > 1 && h >= 2 * lh + 4, inner = lp === 'in' ? (two ? ls : ls.slice(0, 1)) : [];
   const under = lp === 'in' && !two ? ls.slice(1) : [];
   const fs = k > 1 ? { fontSize: `${k}em` } : undefined, f = e.fill ?? 'solid';
-  const shape = e.shape === 'rect' || e.shape === 'round' ? <rect className="rm-shape" width={w} height={h} rx={e.shape === 'round' ? Math.min(h / 2, 10) : 2} style={paintOf(pid, f)} />
-    : <polygon className="rm-shape" points={`0,0 ${w - tip},0 ${w},${h / 2} ${w - tip},${h} 0,${h}`} style={paintOf(pid, f)} />;
+  const outline = (cls?: string, style?: CSSProperties) => e.shape === 'rect' || e.shape === 'round' ? <rect className={cls} width={w} height={h} rx={e.shape === 'round' ? Math.min(h / 2, 10) : 2} style={style} />
+    : <polygon className={cls} points={`0,0 ${w - tip},0 ${w},${h / 2} ${w - tip},${h} 0,${h}`} style={style} />;
   const r = Math.min(7, h / 2 - 2);
   return <>
     <Paint id={pid} fill={f} />
-    {shape}
+    {outline('rm-shape', paintOf(pid, f))}
+    {/* How much of a linked bar's work is done (#571): a strip along its foot, cut to its outline. */}
+    {e.pct !== undefined && h >= 16 ? <g className="rm-pg" clipPath={`url(#${uid}c)`}><title>{`${e.pct}% of its work is done`}</title>
+      <clipPath id={uid + 'c'}>{outline()}</clipPath>
+      <rect className="rm-pgt" y={h - 4} width={w} height={4} /><rect className="rm-pgd" y={h - 4} width={w * e.pct / 100} height={4} /></g> : null}
     {r >= 4 ? <><circle className={'rm-rag ' + e.rag} cx={5 + r} cy={h / 2} r={r} /><text className="rm-ragl" x={5 + r} y={h / 2} aria-hidden="true">{e.rag[0]!.toUpperCase()}</text></> : null}
     <g style={fs}>
       {inner.length ? <Lines ls={inner} x={2 * r + 10} cy={h / 2} lh={lh} cls="rm-bl in" /> : null}
@@ -75,12 +78,16 @@ export function symPoints(shape: RmSymShape, s: number): ReactNode {
   }
 }
 
-/** A marker or symbol s tall: its shape, its state's glyph, and its name, second line and dates where they go. */
-export function MarkBody({ e, s, lp, lx, uid }: { e: RmShown; s: number; lp: RmLabelAt; lx: number; uid: string }) {
+/** A marker or symbol s tall: its shape, its state's glyph, and its name, second line and dates where they go; flip:
+ * a name beside it is on its left. */
+export function MarkBody({ e, s, lp, lx, flip, uid }: { e: RmShown; s: number; lp: RmLabelAt; lx: number; flip?: boolean; uid: string }) {
   const pid = uid + 'p', ls = lines(e, true), n = ls.length, lh = RMS.LH, f = e.fill;
   const sym = symPoints((e.shape as RmSymShape | undefined) ?? symDefault(e.kind), s);
-  const glyph = GLYPH[e.state];
+  const glyph = RM_GLYPH[e.state];
+  // On hover, what the chart leaves off (#571): its whole name when a shorter one is drawn, and its second line.
+  const tip = [e.short ? e.label : '', e.quiet ? subText(e) : ''].filter(Boolean).join(' · ');
   return <>
+    {tip ? <title>{tip}</title> : null}
     <Paint id={pid} fill={f} down />
     <rect className="rm-hit" x={-Math.max(12, s / 2)} y={0} width={Math.max(24, s)} height={s} />
     <g className={'rm-symg' + (f ? ' f-' + f : '')} style={paintOf(pid, f)}>{sym}</g>
@@ -89,7 +96,7 @@ export function MarkBody({ e, s, lp, lx, uid }: { e: RmShown; s: number; lp: RmL
     {lp === 'below' ? <Lines ls={ls} x={lx} cy={s + 4 + n * lh / 2} lh={lh} cls="rm-ml" /> : null}
     {lp === 'above' ? <Lines ls={ls} x={lx} cy={-4 - n * lh / 2} lh={lh} cls="rm-ml" /> : null}
     {lp === 'in' ? <Lines ls={ls} x={0} cy={s / 2} lh={lh} cls="rm-ml" /> : null}
-    {lp === 'right' ? <Lines ls={ls} x={s / 2 + 6} cy={s / 2} lh={lh} cls="rm-ml" anchor="start" /> : null}
+    {lp === 'right' ? <Lines ls={ls} x={flip ? -s / 2 - LBL_OUT : s / 2 + besideGap(e)} cy={s / 2} lh={lh} cls="rm-ml" anchor={flip ? 'end' : 'start'} /> : null}
   </>;
 }
 

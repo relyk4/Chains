@@ -5,7 +5,8 @@ import { isoDay } from '../../../shared/dates';
 import { dn, mk, nid } from '../model/core';
 import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
 import { GRP_ORDER, setGrpDate } from '../model/grpDates';
-import { barDrag, showEntry, zOf } from '../model/roadmapView';
+import { rmFromPlan, type RmBars } from '../model/roadmapPlan';
+import { barDrag, markDrag, showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
 import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download, fileSafe } from './api';
@@ -90,10 +91,10 @@ function putArrows(r: Roadmap, as: readonly RmArrow[]) {
 }
 
 // ------------------------------------------------------------------ entries
-/** A new roadmap-only entry of `kind` in the lane (else the first, made if there is none), dated from today; it opens
- * in the editor. */
-export function addEntry(kind: RmKind, laneId?: string) {
-  const id = nid(), d = day();
+/** A new roadmap-only entry of `kind` in the lane (else the first, made if there is none), dated from `on` (a day
+ * double-clicked on the chart, #571), else today; it opens in the editor. */
+export function addEntry(kind: RmKind, laneId?: string, on?: string) {
+  const id = nid(), d = on ?? day();
   const ok = mutate(S => {
     const r = rm(S);
     if (r.entries.length >= MAX_ENTRIES) return false;
@@ -112,7 +113,7 @@ export function addEntry(kind: RmKind, laneId?: string) {
   if (ok) rmEdit.set(id);
 }
 /** A text field typed straight into the entry: one Undo step per visit. */
-export type RmText = 'label' | 'team' | 'ref' | 'from';
+export type RmText = 'label' | 'team' | 'ref' | 'from' | 'short';
 export const typeEntry = (id: string, f: RmText, v: string) => soft(S => { const e = entry(S, id); if (e) { if (v || f === 'label') e[f] = v; else delete e[f] } });
 export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(S => { const e = entry(S, id); if (e) f(e, S) }) }
 /** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */
@@ -121,12 +122,15 @@ export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { co
  * (y, a line's end y2) and its size (h). */
 export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }
 /** An entry dropped where it was dragged, in one Undo step: its dates moved (a linked entry's follow the plan: a linked
- * bar over objectives and features changes theirs, after you confirm, through askBarDates), its lane, its place in the
- * lane and its size. A bar's end never goes before its start; a line turned around swaps its ends. */
+ * bar over objectives and features changes theirs, and a linked release, milestone or external its Due, after you
+ * confirm, through askDates), its lane, its place in the lane and its size. A bar's end never goes before its start; a
+ * line turned around swaps its ends. */
 export function dropEntry(id: string, ch: RmDrop) { setEntry(id, (e, S) => placeEntry(S, e, ch)) }
 function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   const fit = (v: number) => Math.max(-MAX_Y, Math.min(MAX_Y, Math.round(v)));
-  if ((ch.da || ch.db) && !e.links) {
+  // A linked entry's dates follow the plan, but for an open decision's Needed by (#571), which is the entry's own.
+  const free = !e.links || (e.kind === 'dec' && S.decisions?.find(d => d.id === e.links![0])?.status === 'proposed');
+  if ((ch.da || ch.db) && free) {
     const span = e.kind === 'bar' || e.kind === 'line', s = plus(e.start, ch.da ?? 0), t = span ? plus(e.end || e.start, ch.db ?? 0) : '';
     if (e.kind !== 'bar' || !t || t >= s) { e.start = s; e.end = t }
   }
@@ -137,34 +141,55 @@ function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
 }
 
-/** A linked bar over objectives and features dragged across (#557): its drop waits for the confirm dialog, which
- * shows what changes (barDrag). Not plan or view state. */
+/** A linked bar over objectives and features dragged across (#557), or a linked release, milestone or external (#571):
+ * its drop waits for the confirm dialog, which shows what changes in the plan (barDrag, markDrag). Not plan or view
+ * state. */
 export const rmDates = cell<{ id: string; ch: RmDrop } | null>(null);
 /** What dropping a linked bar so would change: its items' new dates; null when it would put a Due before its Start. */
 export function barDates(S: Plan, C: Computed, id: string, ch: RmDrop) {
   const e = entry(S, id);
   return e ? barDrag(C, (e.links ?? []).filter(x => !!C.map[x]), ch.da ?? 0, ch.db ?? 0) : null;
 }
-/** A linked bar dragged across: asks before changing its objectives' and features' dates; refused, says why. */
-export function askBarDates(id: string, ch: RmDrop) {
-  const { S, C } = store.get().plan;
-  if (!barDates(S, C, id, ch)) { toast(GRP_ORDER); return }
+/** What dropping a linked release, milestone or external so would change: its new Due in the plan; null for any other
+ * entry, or one that doesn't move. */
+export function dueDates(S: Plan, C: Computed, id: string, ch: RmDrop) {
+  const e = entry(S, id);
+  return e ? markDrag(S, C, e, ch.da ?? 0) : null;
+}
+/** Sets the Due a linked release, milestone or external takes its day from (#571), so every view follows, and the
+ * entry's own date with it, for when its item goes. */
+export function setDue(S: Plan, id: string, day: string) {
+  const e = entry(S, id), lid = e?.links?.[0];
+  const t = !e || !lid || !day ? undefined : e.kind === 'rel' ? S.releases.find(r => r.id === lid) : e.kind === 'ms' || e.kind === 'ext' ? S.items.find(i => i.id === lid && i.type === e.kind) : undefined;
+  if (e && t) { t.due = day; e.start = day }
+}
+/** A linked entry dragged across: asks before changing the plan's dates (a bar's objectives' and features', a
+ * release's, milestone's or external's Due); a bar's move refused, says why. */
+export function askDates(id: string, ch: RmDrop) {
+  const { S, C } = store.get().plan, e = entry(S, id);
+  if (!e) return;
+  if (e.kind === 'bar' ? !barDates(S, C, id, ch) : !dueDates(S, C, id, ch)) { if (e.kind === 'bar') toast(GRP_ORDER); return }
   rmDates.set({ id, ch });
 }
 /** Sets Start and Due together, in whichever order keeps Due from coming before Start on the way. */
 const setBoth = (it: Item, sb: string, due: string) => setGrpDate(it, 'startBy', sb) ? setGrpDate(it, 'due', due) : setGrpDate(it, 'due', due) && setGrpDate(it, 'startBy', sb);
-/** The confirm dialog's Change: the items' new dates and the bar's drop, in one Undo step. */
-export function confirmBarDates() {
+/** The confirm dialog's Change: the plan's new dates and the entry's drop, in one Undo step. */
+export function confirmDates() {
   const ask = rmDates.get(); rmDates.set(null);
   if (!ask) return;
   // The plan may have changed while the dialog was open (Undo): what the drop does is worked out again.
-  const { S: S0, C: C0 } = store.get().plan;
-  if (!barDates(S0, C0, ask.id, ask.ch)) { toast(GRP_ORDER); return }
+  const { S: S0, C: C0 } = store.get().plan, bar = entry(S0, ask.id)?.kind === 'bar';
+  if (bar && !barDates(S0, C0, ask.id, ask.ch)) { toast(GRP_ORDER); return }
   mutate((S, C) => {
-    const e = entry(S, ask.id)!, r = barDates(S, C, ask.id, ask.ch)!;
-    for (const x of r.edits) { const it = S.items.find(i => i.id === x.id); if (it) setBoth(it, x.startBy, x.due) }
-    // Its own dates keep up, for when its items go; the rest of the drop (lane, place) as any entry's.
-    e.start = isoDay(r.a); e.end = isoDay(r.b);
+    const e = entry(S, ask.id);
+    if (!e) return;
+    if (bar) {
+      const r = barDates(S, C, ask.id, ask.ch)!;
+      for (const x of r.edits) { const it = S.items.find(i => i.id === x.id); if (it) setBoth(it, x.startBy, x.due) }
+      // Its own dates keep up, for when its items go.
+      e.start = isoDay(r.a); e.end = isoDay(r.b);
+    } else { const d = dueDates(S, C, ask.id, ask.ch); if (d) setDue(S, ask.id, d.due) }
+    // The rest of the drop (lane, place) as any entry's.
     placeEntry(S, e, ask.ch);
   });
 }
@@ -225,6 +250,32 @@ export function deleteEntry(id: string) {
     putArrows(r, as);
   })) });
 }
+/** A copy of an entry after it (#571), open in the editor: the same dates, look and links, a little lower when it was
+ * placed by hand so the two don't lie on each other. Its arrows are not copied. */
+export function duplicateEntry(id: string) {
+  const copy = nid();
+  const ok = mutate(S => {
+    const r = rm(S), at = r.entries.findIndex(e => e.id === id), e = r.entries[at];
+    if (!e || r.entries.length >= MAX_ENTRIES) return false;
+    const c: RmEntry = { ...e, id: copy, ...(e.links ? { links: [...e.links] } : {}) };
+    if (c.y !== undefined && c.kind !== 'line') c.y = Math.min(MAX_Y, c.y + 16);
+    r.entries.splice(at + 1, 0, c);
+    return true;
+  });
+  if (ok === false) { toast(`A roadmap holds at most ${MAX_ENTRIES} entries.`); return }
+  if (ok) rmEdit.set(copy);
+}
+/** Build from the plan (#571): the plan's key dates and, when asked, its work as linked bars (rmFromPlan), added in one
+ * Undo step. Only what the roadmap doesn't link to yet is added, so it also tops a roadmap up. Says what it added, what
+ * it left out for having no date, and which open decisions still need their day set. */
+export function buildFromPlan(o: { keys: boolean; bars: RmBars | null; dec: boolean }) {
+  const { S: S0, C: C0 } = store.get().plan, b = rmFromPlan(S0, C0, o), n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  const late = b.undated ? ` ${n(b.undated, 'item')} with no date yet ${b.undated === 1 ? 'was' : 'were'} left out.` : '';
+  if (!b.entries.length) { toast(b.undated ? `Nothing to add:${late.replace(' left out', ' skipped')}` : 'The roadmap already has everything this adds from the plan.'); return }
+  if (!mutate(S => { const r = rm(S); r.lanes = b.lanes; r.entries.push(...b.entries); return true })) return;
+  const bars = b.entries.filter(e => e.kind === 'bar').length, keys = b.entries.length - bars;
+  toast(`Added ${[bars ? n(bars, 'bar') : '', keys ? n(keys, 'key date') : ''].filter(Boolean).join(' and ')} from the plan.${late}${b.guessed ? ` ${n(b.guessed, 'open decision')} had no date: set when each is needed.` : ''}`);
+}
 /** Add to plan: a roadmap-only entry becomes a real plan item (a bar an objective), release or decision, in one Undo
  * step, and the entry links to it. */
 export function addToPlan(id: string) {
@@ -268,7 +319,8 @@ export function printRoadmap() {
 export async function exportRoadmap(kind: 'png' | 'svg') {
   const el = document.getElementById('rm-in');
   if (!el) { toast('Open the roadmap to export it.'); return }
-  const w = Math.ceil(el.scrollWidth), h = Math.ceil(el.scrollHeight);
+  // The caption (plan, date, status) is in the picture though folded away on the page (.rm-cap), so its height is added.
+  const cap = el.querySelector<HTMLElement>('.rm-cap'), w = Math.ceil(el.scrollWidth), h = Math.ceil(el.scrollHeight + (cap && !cap.offsetHeight ? cap.scrollHeight : 0));
   const svg = snapSvg(el, w, h, { light: true, cls: 'rm-shot', bg: rs => rs.getPropertyValue('--paper'), prep: c => { for (const x of c.querySelectorAll('.rm-act')) x.remove() } });
   const name = 'relyk-chains-' + fileSafe(store.get().plan.S.title) + '-roadmap';
   if (kind === 'svg') { download(name + '.svg', new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml'); return }

@@ -165,17 +165,61 @@ Jira. The [README](../README.md) has the short tour.
   *Add to plan* turns a roadmap-only entry into a real item. *Add* also draws
   on the roadmap only: a *Symbol* (diamond, circle, square, triangle, star,
   arrow up or down), *Text* for a note, and a *Line*.
+  - **Start from the plan.** An empty roadmap offers *Build from the plan*:
+    a *Key dates* lane on top (every dated release and milestone, and each
+    decision still open), a lane per objective with a bar per feature (or one
+    lane with a bar per objective), and an *External dependencies* lane at the
+    foot. Everything it draws is linked, so it follows the plan from then on.
+    Later, *Add > From the plan* adds only what the roadmap doesn't have yet,
+    never anything twice. An item with no dates is left out (the message says
+    how many); an open decision with no date in the log is placed two weeks
+    out, for you to set its *Needed by*.
+  - **Key dates.** A release, milestone, external dependency or decision shows
+    only its name on the chart, beside its symbol on one line (on its left
+    where the right has no room: at the chart's end, or across the *Time now*
+    line), so a row of them stays readable. A long name is cut at a word with
+    "…"; give it a *Short name* in its editor to choose what the chart says
+    instead ("Retention policy" for "Approve the data retention policy").
+    The whole name stays in the list under the chart and in the tooltip.
+    Hover for its date and details, or tick *Show its date and details under
+    the name* in its *Look*, where *Name* also puts it above, below or in the
+    symbol. Under the chart, a legend names the symbols in use, and the
+    key dates not yet met are listed: *Decisions needed*, *Releases*, and
+    *Milestones and dependencies*, each with its date, who it's needed from
+    or what the plan says of it, and how far off it is. An open decision past
+    its *Needed by* date turns red and is listed as overdue, even when the
+    time frame no longer shows it. A linked decision that is still open keeps
+    its own *Needed by* on the roadmap (the Decision log's date is when a
+    decision was made); mark a roadmap-only release *Released* or a milestone
+    *Reached* in its editor.
+  - **Progress.** A bar linked to the plan carries a thin strip along its
+    foot: how much of the work under it is done.
+  - **Add where you are.** Double-click an empty spot in a lane for a bar from
+    that day; the **+** on a lane adds anything else to that lane. *Duplicate*
+    in an entry's editor copies it; Delete removes a focused entry (the
+    message has *Undo*).
   - **Place anything anywhere.** Left to right is time; up and down is yours.
     Drag an entry up or down to put it where you like, on top of a bar or into
     another lane, and it stays there (*Back in line* in its editor stacks it
     with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
-    taller. Drag the dot at an entry's right onto another entry for an arrow
+    taller. A release, milestone or external dependency linked to the plan
+    moves too: dragging it across (or the arrow keys, or the *Date* in its
+    editor) changes its due date in the plan itself, so the map, Grid, Gantt
+    and Releases follow. A drag or the arrow keys ask first, saying the old
+    and new date; dragged more down than across, it is only placed, and its
+    date stays. Drag the dot at an entry's right onto another entry for an arrow
     between them, which follows both; a line's ends drag too. Arrows run
     behind everything, as a Gantt draws a dependency: down from where one
     entry ends and across into the next. Drag an arrow sideways to move its
     upright part (the arrows in an entry's editor move it a week at a time;
     the reset button puts it back); a click on an arrow opens its entry.
+  - **Undo and Redo.** Every roadmap change is a plan change, so *Undo* at
+    the chart's top left corner (Ctrl+Z, ⌘Z on a Mac) takes back the last
+    one, a date changed in the plan included, and *Redo* beside it
+    (Ctrl+Shift+Z or Ctrl+Y) puts it back until you change something else.
+    Both keys work in an entry's editor too, outside its text fields, and on
+    every other view of the plan.
   - **Lane heights.** A lane grows by itself to hold its entries. Drag the
     bottom edge of its name, as you would a spreadsheet row, to make it
     taller (or use the up and down arrow keys there); it still grows past that
@@ -186,17 +230,23 @@ Jira. The [README](../README.md) has the short tour.
     colour (the palette or any colour), its name's colour, its size (S to XL,
     or any number of pixels), shape (a bar's arrow, box or rounded end; any
     symbol for a marker), fill (solid, hatched, outline or fade), where its
-    name goes (in the bar when it fits, else above it; or in, above, below,
-    beside or hidden), its dates under its name, *Bring to front* and *Send to
-    back*, and the arrows from it (their route, style and colour). A line has a
+    name goes (in the bar when it fits, else above it; beside a marker or
+    symbol; or in, above, below, beside or hidden), its dates under its name,
+    *Bring to front* and *Send to back*, and the arrows from it (their route,
+    style and colour). A line has a
     style (solid, dashed or dotted) and arrowheads.
   - **Keyboard:** the arrow keys move a focused entry (left and right a week,
     Shift a day; up and down a few pixels, Shift one), Alt with them a bar's
-    end or its size; the entry's editor has its dates.
+    end or its size; Enter opens it and Delete removes it; the entry's editor
+    has its dates. *More tips* under the chart lists all of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. *Export* a PNG or SVG, or print, on white. To share
-    it read only, tick *High-level roadmap* in a Status report. An entry whose
+    months) or two dates. *Export* a PNG or SVG, or print, on white: the
+    picture carries the plan's name, the day and the overall status, then the
+    chart, the legend and the key dates. *Present* (beside *Export*) hides the
+    sidebar, the header and everything for editing, for sharing your screen;
+    *Exit* or Esc brings them back. To share it read only, tick *High-level
+    roadmap* in a Status report, which lists the key dates too. An entry whose
     linked item is deleted stays, saying so, until you unlink or delete it.
     Behind a sign-in an admin can turn it off in *Settings*; the roadmap stays
     in the plan.

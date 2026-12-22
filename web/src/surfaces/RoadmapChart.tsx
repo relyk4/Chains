@@ -5,16 +5,19 @@
 // up or down to place it by hand, into another lane too; drag a bar's ends for its dates and its bottom edge for its
 // height, a line's ends, or the dot at an entry's right onto another entry for an arrow. Each drag has a keyboard twin:
 // the arrow keys move a focused entry a week (Shift: a day) or up and down, Alt with them a bar's end or its size;
-// Enter opens it.
+// Enter opens it, Delete removes it. A double click on an empty spot in a lane adds a bar from that day (#571). Above
+// the chart, the caption an exported, printed or presented roadmap carries; under it, the legend and the key dates
+// (RoadmapFoot.tsx).
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, rmLayout, RMS, rmWhen, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, besideGap, chartName, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
-import { addArrow, askBarDates, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
+import { addArrow, addEntry, askDates, deleteEntry, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
+import { RoadmapFoot } from './RoadmapFoot';
 import { ArrowBody, BarBody, LineBody, MarkBody, TextBody, tone } from './RoadmapShapes';
 
 /** A drag in progress: which entry, which part (the whole, a bar's start, end or bottom edge, a line's start or end,
@@ -27,9 +30,12 @@ const STATE: Record<string, string> = { reached: 'reached', decided: 'decided', 
 
 function says(p: RmPlaced, moves: boolean) {
   const e = p.e, when = e.a === null ? 'no date' : e.kind === 'bar' || e.kind === 'line' ? fr(e.a, e.b ?? e.a) : fd(e.a);
-  // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line.
-  const name = e.label || RM_KINDS[e.kind], plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
-  return `${name}${e.sub ? ', ' + e.sub : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
+  // The name starts with the words on screen (WCAG 2.5.3): the label, then a marker's second line, said even when the
+  // chart leaves it off.
+  // A short name of its own is on screen instead, so it leads.
+  const full = e.label || RM_KINDS[e.kind], seen = e.short?.replace(/…$/, ''), name = seen && !full.startsWith(seen) ? `${e.short}, ${full}` : full;
+  const plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
+  return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.sets ? '. Follows the plan; moving it changes its date there' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
 /** The lane at y (pixels from the chart's top): the open one it falls in, else the nearest open one. */
@@ -38,8 +44,8 @@ function laneAt(lanes: readonly RmLaneLaid[], y: number) {
   return open.find(l => y >= l.y && y < l.y + l.h) ?? (y < (open[0]?.y ?? 0) ? open[0] : open.at(-1));
 }
 
-export function RoadmapChart({ v, pick, laneTools, edit = false }: {
-  v: RmShownAll; pick?: (id: string) => void; laneTools?: (l: RmLaneShown, i: number) => ReactNode; edit?: boolean;
+export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: {
+  v: RmShownAll; pick?: (id: string) => void; laneTools?: (l: RmLaneShown, i: number) => ReactNode; corner?: ReactNode; cap?: ReactNode; edit?: boolean;
 }) {
   const [box, width] = useChartWidth(960, 360), svg = useRef<SVGSVGElement>(null), [tw, setTw] = useState<ReadonlyMap<string, number> | null>(null);
   const uid = useId().replace(/\W/g, '');
@@ -50,7 +56,7 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     if (!el || !g) return;
     const cs = getComputedStyle(el), w = new Map<string, number>();
     g.font = `600 ${cs.fontSize} ${cs.fontFamily}`;
-    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.sub, e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
+    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.short, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
     setTw(w);
   }, [v]);
   const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;
@@ -68,10 +74,16 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
   const [drag, setDrag] = useState<Drag | null>(null), moved = useRef(false);
   const laneOf = useMemo(() => new Map(L.lanes.flatMap(l => l.placed.map(p => [p.e.id, l] as const))), [L]);
   const { HEAD } = RMS, H = L.H + 26;
-  // A linked bar over objectives and features (#557) is dated too: its drop asks before changing their dates.
-  const can = edit && !!pick, canDate = (p: RmPlaced) => can && (!p.e.linked || !!p.e.grp);
-  const drop = (id: string, ch: RmDrop, linked: boolean) => { if (linked && (ch.da || ch.db)) askBarDates(id, ch); else dropEntry(id, ch) };
+  // A linked bar over objectives and features (#557) is dated too, and a linked release, milestone or external (#571):
+  // their days are the plan's, so a drop asks before changing them there.
+  // An open decision's Needed by is its own even when linked (#571), so it moves like a roadmap-only entry's.
+  const inPlan = (p: RmPlaced) => !!p.e.grp || !!p.e.sets;
+  const can = edit && !!pick, canDate = (p: RmPlaced) => can && (!p.e.linked || inPlan(p) || !!p.e.own);
+  const drop = (p: RmPlaced, ch: RmDrop) => { if (inPlan(p) && (ch.da || ch.db)) askDates(p.e.id, ch); else dropEntry(p.e.id, ch) };
   const days = (dx: number) => Math.round(dx / L.ppd);
+  /** The days a drag has taken an entry across. One whose days are the plan's stays on its day while it is dragged
+   * more down than across, so placing it never asks to change its date. */
+  const across = (p: RmPlaced, part: Part, dx: number, dy: number) => !canDate(p) || (inPlan(p) && part === 'move' && Math.abs(dy) > Math.abs(dx)) ? 0 : days(dx);
   // An arrow's leg stands on the day under the pointer; a click without a drag opens the entry it comes from.
   const legAt = (clientX: number) => isoDay(v.lo + Math.max(0, Math.floor((clientX - (svg.current?.getBoundingClientRect().left ?? 0)) / L.ppd)));
   const arrowDown = (id: string) => (ev: PointerEvent<SVGElement>) => {
@@ -114,10 +126,10 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     const { id, part, dx, dy, to } = drag, l = laneOf.get(id);
     setDrag(null);
     if (!moved.current || !l) return;
-    const dd = canDate(p) ? days(dx) : 0, ly = p.y - l.y;
+    const dd = across(p, part, dx, dy), ly = p.y - l.y;
     if (part === 'link') { if (to) addArrow(id, to); return }
-    if (part === 'a') drop(id, { da: dd }, p.e.linked);
-    else if (part === 'b') drop(id, { db: dd }, p.e.linked);
+    if (part === 'a') drop(p, { da: dd });
+    else if (part === 'b') drop(p, { db: dd });
     else if (part === 'h') dropEntry(id, { h: p.h + dy });
     else if (part === 'p1') dropEntry(id, { da: dd, y: ly + dy });
     else if (part === 'p2') dropEntry(id, { db: dd, y2: (p.y2 ?? p.y) - l.y + dy });
@@ -125,11 +137,12 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     else if (Math.abs(dy) >= 4) {
       // Up or down places it by hand, in the lane its middle is dropped in.
       const top = p.y + dy, to2 = laneAt(L.lanes, top + p.h / 2) ?? l;
-      drop(id, { da: dd, db: dd, lane: to2.lane.id, y: top - to2.y }, p.e.linked);
-    } else if (dd) drop(id, { da: dd, db: dd }, p.e.linked);
+      drop(p, { da: dd, db: dd, lane: to2.lane.id, y: top - to2.y });
+    } else if (dd) drop(p, { da: dd, db: dd });
   };
   const key = (p: RmPlaced) => (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick?.(p.e.id); return }
+    if (can && (ev.key === 'Delete' || ev.key === 'Backspace')) { ev.preventDefault(); deleteEntry(p.e.id); return }
     const l = laneOf.get(p.e.id);
     if (!can || !l || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)) return;
     ev.preventDefault();
@@ -143,14 +156,14 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     }
     if (!canDate(p)) return;
     const d = n * (ev.shiftKey ? 1 : 7);
-    drop(p.e.id, ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line') ? { db: d } : { da: d, db: d }, p.e.linked);
+    drop(p, ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line') ? { db: d } : { da: d, db: d });
   };
   const common = (p: RmPlaced) => pick ? {
     tabIndex: 0, role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),
     onClick: () => { if (!moved.current) pick(p.e.id); moved.current = false },
   } : { 'aria-label': says(p, false), role: 'img', 'data-rm': p.e.id };
   /** How far the drag has taken an entry so far: across by whole days (only one whose dates are its own), down freely. */
-  const shift = (p: RmPlaced) => drag?.id === p.e.id ? { x: canDate(p) ? days(drag.dx) * L.ppd : 0, y: drag.dy, part: drag.part } : { x: 0, y: 0, part: 'move' as Part };
+  const shift = (p: RmPlaced) => drag?.id === p.e.id ? { x: across(p, drag.part, drag.dx, drag.dy) * L.ppd, y: drag.dy, part: drag.part } : { x: 0, y: 0, part: 'move' as Part };
   const cls = (p: RmPlaced, base: string) => `${base}${p.e.ink ? ' inked' : ''}${can ? ' mov' : ''}${drag?.id === p.e.id ? ' drag' : ''}${drag?.to === p.e.id ? ' target' : ''}`;
   /** The dot at an entry's right: drag it onto another entry for an arrow. */
   const linkDot = (p: RmPlaced, x: number, y: number) => can && p.e.kind !== 'line' ? <circle className="rm-lk rm-act" cx={x} cy={y} r={5} onPointerDown={down(p, 'link')} /> : null;
@@ -173,8 +186,9 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
     const s = shift(p), e = p.e, size = s.part === 'h' ? Math.max(10, p.h + s.y) : p.h, own = e.paint ? ' own' : '';
     return <g key={e.id} className={cls(p, `rm-mk k-${e.kind} ${e.state}${own}`)} style={tone(e.paint ?? 'var(--mark)', e.ink)} transform={`translate(${p.x + s.x},${p.y + (s.part === 'move' ? s.y : 0)})`}
       onPointerDown={down(p, 'move')} {...common(p)}>
-      <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} uid={uid + e.id} />
-      {linkDot(p, size / 2 + 18, size / 2)}
+      <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} flip={p.flip} uid={uid + e.id} />
+      {/* The dot for an arrow comes after a name on its right. */}
+      {linkDot(p, p.lp === 'right' && !p.flip ? size / 2 + besideGap(e) + width0(chartName(e)) + 10 : size / 2 + 18, size / 2)}
     </g>;
   }
   function note(p: RmPlaced) {
@@ -212,8 +226,10 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
 
   return <figure className="rm-scroll" ref={box} aria-label="Roadmap">
     <div className={'rm-in' + (L.lw < RMS.LW ? ' narrow' : '')} id="rm-in" style={{ width: L.lw + L.span }}>
+      {cap ? <div className="rm-cap rm-stick" style={{ width }}><div className="rm-capi">{cap}</div></div> : null}
+      <div className="rm-row">
       <div className="rm-lanes" style={{ width: L.lw }}>
-        <div className="rm-corner" style={{ height: HEAD }} />
+        <div className="rm-corner" style={{ height: HEAD }}>{corner}</div>
         {L.lanes.map((l, i) => <div key={l.lane.id} className={'rm-lh' + (l.lane.folded ? ' folded' : '')} data-lane={l.lane.id} style={{ height: l.h, ...tone(l.lane.color) }}>
           <span className="rm-ln">{l.lane.name || 'Untitled lane'}</span>
           {l.off ? <span className="rm-off">{l.lane.folded ? `${l.off} folded` : `${l.off} out of range`}</span> : null}
@@ -228,7 +244,8 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
             <rect x={x} y={y} width={w} height={top || v.zoom !== 'year' ? HEAD / 2 : HEAD} />
             <text x={x + (c.u === 'day' ? 4 : 6)} y={y + (top || v.zoom !== 'year' ? HEAD / 4 : HEAD / 2)}>{say}</text>
           </g> })}
-        {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '') + (l.lane.fill ? ' tint' : '')} style={l.lane.fill ? tone(l.lane.fill) : undefined} x={0} y={l.y} width={L.span} height={l.h} />)}
+        {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '') + (l.lane.fill ? ' tint' : '')} style={l.lane.fill ? tone(l.lane.fill) : undefined} x={0} y={l.y} width={L.span} height={l.h}
+          onDoubleClick={can && !l.lane.folded ? ev => addEntry('bar', l.lane.id, legAt(ev.clientX)) : undefined} />)}
         {/* Every column's border runs from the header to the foot of the last lane, over the lanes' backgrounds; where a
             top-row unit (a month, a year) starts on a column's edge, the line is heavier. */}
         <g className="rm-gridg" aria-hidden="true">{L.units.filter(c => c.a > v.lo).map(c => <line key={c.cls + c.n} className={'rm-grid ' + c.cls} x1={L.x(c.a)} x2={L.x(c.a)}
@@ -237,6 +254,8 @@ export function RoadmapChart({ v, pick, laneTools, edit = false }: {
         {layers.map(([, n]) => n)}
         {from && drag ? <line className="rm-linking" x1={isMark(from.e.kind) ? from.x + from.h / 2 : from.x + from.w} y1={from.y + from.h / 2} x2={drag.px} y2={drag.py} /> : null}
       </svg>
+      </div>
+      <RoadmapFoot v={v} width={width} />
     </div>
   </figure>;
 }

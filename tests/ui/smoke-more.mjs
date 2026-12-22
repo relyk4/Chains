@@ -1149,7 +1149,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-lanes-done').click(); await settle(); await saved();
     let rm = (await mplan()).data.roadmap; const lane = rm.lanes.at(-1);
     ok(rm.lanes.length === l0 + 1 && lane.name === 'Customer onboarding' && $(`.rm-lh[data-lane="${lane.id}"]`)?.textContent.includes('Customer onboarding'), 'the lane saves with its name and shows on the chart');
-    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=bar]`).click(); await settle();
+    $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     ok($('#rm-dlg #rm-label'), 'the lane\'s Add bar opens the entry editor');
     typeTo($('#rm-label'), 'Pilot workshops'); d.activeElement.blur(); await settle();
     $('#rm-done').click(); await settle(); await saved();
@@ -1157,7 +1157,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(bar?.kind === 'bar' && bar.lane === lane.id && !bar.links && bar.start && bar.end > bar.start && $(`.rm-bar[data-rm="${bar.id}"]`), 'the roadmap-only bar saves in that lane with its dates and is drawn');
     $(`.rm-bar[data-rm="${bar.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
     ok((await mplan()).data.roadmap.entries.find(e => e.id === bar.id).start > bar.start, 'the arrow keys move a focused roadmap-only bar, the keyboard way to drag it');
-    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=dec]`).click(); await settle();
+    $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=dec]`).click(); await settle();
     typeTo($('#rm-label'), 'Pick the reporting tool'); typeTo($('#rm-from'), 'Steering board'); d.activeElement.blur(); await settle();
     $('#rm-done').click(); await settle(); await saved();
     const p1 = (await mplan()).data, star = p1.roadmap.entries.find(e => e.kind === 'dec' && e.label === 'Pick the reporting tool');
@@ -1167,7 +1167,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await saved();
     const p2 = (await mplan()).data;
     ok(!p2.roadmap.entries.some(e => e.id === star.id) && p2.roadmap.entries.some(e => e.id === bar.id), 'Undo takes back the star step by step and keeps the bar');
-    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=bar]`).click(); await settle();
+    // Undo and Redo at the chart's corner (#571)
+    ok($('.rm-corner #rm-undo') && $('.rm-corner #rm-redo') && !$('#rm-redo').disabled, 'the chart\'s corner has Undo and Redo, and Redo is on after an Undo');
+    $('#rm-redo').click(); await settle(); await saved();
+    ok((await mplan()).data.roadmap.entries.some(e => e.id === star.id), 'Redo puts back what Undo took away');
+    $('#rm-undo').click(); await settle(); await saved();
+    ok(!(await mplan()).data.roadmap.entries.some(e => e.id === star.id) && !$('#rm-redo').disabled, 'its Undo takes it away again, and Redo stays on until the next change');
+    // A linked milestone's day is the plan's (#571): the arrow keys ask, then change its due date there; Undo puts it back
+    {$(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=ms]`).click(); await settle();
+      typeTo($('#rm-label'), 'Pilot sign-off'); d.activeElement.blur(); await settle();
+      $('#rm-to-plan').click(); await settle(); await saved();
+      const pm = (await mplan()).data, mi = pm.items.find(i => i.type === 'ms' && i.name === 'Pilot sign-off'), me = pm.roadmap.entries.find(e => e.kind === 'ms' && e.links?.[0] === mi?.id);
+      ok(mi?.due && me && $('#rm-start-hint')?.textContent.includes('due date in the plan'), 'a milestone added to the plan is linked, and its editor\'s Date is the plan\'s due date, to change here');
+      $('#rm-done').click(); await settle();
+      ok($(`.rm-mk[data-rm="${me.id}"]`), 'the linked milestone is drawn');
+      $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+      ok($('#rm-gd-dlg') && $('#rm-gd-h').textContent === 'Change the milestone\'s due date?' && $(`[data-rm-gd="${mi.id}"]`), 'moving it asks before changing the plan, naming the milestone');
+      $('#rm-gd-ok').click(); await settle(); await saved();
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due > mi.due, 'Change date moves the milestone\'s due date in the plan itself');
+      ok($('#rm-redo').disabled, 'a new change ends what could be redone');
+      $('#rm-undo').click(); await settle(); await saved();
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
+    $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
     lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
@@ -1176,7 +1197,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $(`.rm-bar[data-rm="${lk.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle(); await saved();
     ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).y > 0 && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') !== t0, 'the down arrow places a bar by hand lower in its lane, a linked one too');
     const ids0 = new Set((await mplan()).data.roadmap.entries.map(e => e.id));
-    $(`[data-rm-lm="${lane.id}"]`).click(); await settle(); $(`#rm-lm-${lane.id} [data-rm-add=sym]`).click(); await settle();
+    $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=sym]`).click(); await settle();
     await pick($('#rm-shape'), 'arrow-up'); $('#rm-size [data-rm-size=L]').click(); await settle();
     $('#rm-dlg [data-rm-c="#dc3b5d"]').click(); await settle();
     await pick($('#rm-arw-add'), lk.id); await settle();
@@ -1199,6 +1220,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await mplan()).data.roadmap.lanes.find(l => l.id === lane.id).h === h0 + 24 && lh() === h0 + 24, 'the down arrow on a lane\'s bottom edge makes it taller, by hand');
     $(`[data-rm-lrz="${lane.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle(); await saved();
     ok(!('h' in (await mplan()).data.roadmap.lanes.find(l => l.id === lane.id)) && lh() === h0, 'Delete on the edge puts the lane back to its entries\' height');
+    // #571: the legend sits under the chart; Present hides the chrome (Build from the plan is unit-tested: this plan has no dated key dates to add)
+    ok($('#rm-in .rm-leg [data-rm-lg]'), 'under the chart sits the legend of what it shows');
+    $('#rm-present').click(); await settle();
+    ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
+    $('#rm-exit').click(); await settle();
+    ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
