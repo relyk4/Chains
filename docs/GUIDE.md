@@ -64,6 +64,7 @@ Jira. The [README](../README.md) has the short tour.
   the live plan as one version (restorable from its History) and deletes the
   scenario. If someone edited the live plan since you compared, you are asked
   to look at the comparison again first. *Discard*, open to anyone who can edit the plan, deletes the scenario.
+  A scenario is never archived on its own (More has no *Archive plan* in one); it is put away with its live plan.
 - **Change log**: one line per changed field, with who and when, custom field
   values included. Custom fields, automation rules and scoring settings added,
   changed or removed get a plan line too (a removed field's line says how many

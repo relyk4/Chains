@@ -110,7 +110,7 @@ function AppBar() {
         <Item data-m="pngl" aria-label="Export map as image in the light theme (PNG)" onSelect={() => void exportPng(true)}><Ico n="sun" />Image, light theme (PNG)</Item>
         <Item data-m="pdf" aria-label="Export map as PDF (print)" onSelect={() => void exportPdf()}><Ico n="download" />PDF</Item>
       </> : null}
-      {manage ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
+      {manage && !cur?.scenario ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
     </Menu>
     {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
     {scn ? <ScenariosDialog onClose={() => setScn(false)} /> : null}
