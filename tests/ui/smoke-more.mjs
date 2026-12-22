@@ -158,6 +158,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const feat = async () => (await mplan()).data.items.find(i => i.name === 'Source connectors'), fid = (await feat()).id;
     ok($('#gridv [data-sort=startBy]').textContent === 'Target start' && $('#gridv [data-sort=due]').textContent === 'Target end' && $('#gridv [data-sort=startedOn]').textContent === 'Actual start' && $('#gridv [data-sort=doneOn]').textContent === 'Actual end', 'the Grid date columns read Target start, Target end, Actual start and Actual end (#562)');
     ok(!cell('1.2', 'startBy').textContent && !cell('1.2', 'due').textContent, 'a feature without dates of its own has blank Target start and Target end cells, as before');
+    {const its = (await mplan()).data.items, k = n => its.find(i => i.name === n), md = s => new Date(s + 'T00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+      const a = (c, k2) => cell(c, k2).querySelector('.muted')?.textContent;
+      const s111 = md(k('Define source schema contract').startedOn);
+      ok(a('1.1', 'startedOn') === s111 && a('1.1', 'doneOn') === md(k('Build connector framework').doneOn) && a('1.2', 'startedOn') === md(k('Request schema registry access').startedOn) && a('1.2', 'doneOn') === 'In progress' && a('1', 'startedOn') === s111 && a('1', 'doneOn') === 'In progress',
+        'objectives and features show their worked-out Actual start and end in the Grid, muted, "In progress" while a task is open (#590)')}
     await typeIn(cell('1.2', 'startBy'), '2027-03-01'); await typeIn(cell('1.2', 'due'), '2027-03-31'); await saved();
     let f = await feat();
     ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s target start and end typed in the Grid save on the feature');
