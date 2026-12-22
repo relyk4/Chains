@@ -723,8 +723,8 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-spread{display:flex;flex-direction:column;gap:var(--s1)}
 .pio-bar{display:grid;grid-template-columns:1em minmax(0,1fr) 2em;align-items:center;gap:var(--s2);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
 .pio-bc{text-align:right}
-.pio-reasons{margin:var(--s3) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s2);font-size:var(--t-sm)}
-.pio-reasons b{display:block}
+.pio-ballots{margin:var(--s3) 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s2);font-size:var(--t-sm)}
+.pio-ballots b{display:block}
 .pio-items{margin:var(--s4) 0 0}
 .pio-item{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
 .pio-item .muted{font-size:var(--t-xs)}

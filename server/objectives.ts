@@ -178,8 +178,8 @@ const canVote = (me: Person, s: ObjSet) => me.team_id === s.team_id;
 /** Who the section was built for: it differs per person, role and team, so a cached one is only reused by the same. */
 const viewer = (me: Person) => `${me.id}:${me.role}:${me.team_id ?? ""}`;
 
-/** The set's objectives, predictability and vote as `me` sees them: reasons for a low vote go to the PM and admins
- * only (anyone else sees their own). Asked by period key (`keyed`), it also names the period and its level; asked
+/** The set's objectives, predictability and vote as `me` sees them: the vote isn't anonymous, so everyone who sees the
+ * set sees who voted what and why (#773). Asked by period key (`keyed`), it also names the period and its level; asked
  * by ?pi= it keeps its original shape. */
 export function setSection(con: Database, me: Person, s: ObjSet, keyed: boolean): Dict {
   const objs = setObjectives(con, s), items = itemsJson(con, objs, me), v = voteRow(con, s), edit = can(me, "team", { team_id: s.team_id });
@@ -194,7 +194,8 @@ export function setSection(con: Database, me: Person, s: ObjSet, keyed: boolean)
     predictability: predictability(objs.map(o => ({ stretch: !!o.stretch, planned_bv: o.planned_bv, actual_bv: o.actual_bv }))),
     vote: {
       open: !v.closed, ...voteSummary(ballots.map(b => b.value)), mine: mine ? { value: mine.value, reason: mine.reason } : null,
-      reasons: edit ? ballots.filter(b => b.reason).map(b => ({ person_id: b.person_id, name: display(b), value: b.value, reason: b.reason })) : [],
+      ballots: ballots.map(b => ({ person_id: b.person_id, name: display(b), value: b.value })),
+      reasons: ballots.filter(b => b.reason).map(b => ({ person_id: b.person_id, name: display(b), value: b.value, reason: b.reason })),
     },
   };
 }
