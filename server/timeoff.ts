@@ -10,7 +10,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, isoDay, payDays, today } from "../shared/dates";
 import { balanceAt, DEFAULT_CARRY, DEFAULT_RATE, fmtH, ptoCheck, ptoYear, type LedgerEntry, type LedgerKind, type PtoInput, type RateFrom } from "../shared/pto";
 import { can, canSee, type Person } from "./access";
-import { bank } from "./bank";
+import { bank, joinedOf } from "./bank";
 import { logTeamChange } from "./changes";
 import { now, strip, head, type Dict } from "./compat";
 import { CFG } from "./config";
@@ -52,8 +52,6 @@ const saveSettings = (con: Database, team: number | null, s: PtoSettings) =>
   con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1").run(key(team), JSON.stringify(s));
 /** The default rate now. */
 const rateNow = (s: PtoSettings, d: string) => [...s.rates].filter(x => x.from <= d).at(-1)?.rate ?? DEFAULT_RATE;
-
-const joinedOf = (con: Database, pid: number) => (con.query("SELECT joined FROM pto_people WHERE person_id=?").get(pid) as { joined: string | null } | null)?.joined ?? null;
 
 /** Everything ptoYear() needs for `p` in `year`. `skip`: an OOO entry to leave out. */
 function inputFor(con: Database, p: Person, year: number, day = today(CFG.timezone)): PtoInput {
@@ -126,7 +124,7 @@ function rowOf(con: Database, me: Person, p: Person, year: number, day: string, 
 }
 
 /** `p`'s days off in each month of `year` (#567), from their time off days (part-day OOO listed but not counted) and
- * the federal holidays `fed` in their bank they didn't work. */
+ * the federal holidays `fed` in their bank (none before their start date, #585) they didn't work. */
 function monthsOf(con: Database, p: Person, year: number, fed: readonly { date: string; worked: unknown }[], day: string) {
   const rows = con.query('SELECT * FROM ooo WHERE person_id=? AND start<=? AND "end">=? ORDER BY start').all(p.id, `${year}-12-31`, `${year}-01-01`) as OooRow[];
   return monthsOff(year, rows.flatMap(r => daysOf(con, r)), fed.filter(h => !h.worked).map(h => h.date), day);

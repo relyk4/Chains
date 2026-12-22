@@ -5,7 +5,8 @@
 // uses one; the server refuses a booking past what's left. Admin closure days are off for everyone and outside the
 // bank. The floating count (#149's allowance): an admin sets everyone's (team_settings, 1 when never set) and a team's
 // PM or an admin may give one person their own (people.floating_allowance; null means everyone's). The bank starts
-// again on 1 January: nothing carries over. Shared team data (#135): changes are logged and live.
+// again on 1 January: nothing carries over. A person with a start date (pto_people.joined, #210) has no federal holidays
+// before it (#585). Shared team data (#135): changes are logged and live.
 import type { Database } from "bun:sqlite";
 import { today } from "../shared/dates";
 import type { DaySpec } from "../shared/timeoff";
@@ -68,6 +69,9 @@ export function setBanking(con: Database, me: Person, mode: Banking, ts: number)
 
 const allowanceOf = (con: Database, p: Person) => p.floating_allowance ?? defaultAllowance(con);
 
+/** A person's start date (#210), or null when none is set. */
+export const joinedOf = (con: Database, pid: number) => (con.query("SELECT joined FROM pto_people WHERE person_id=?").get(pid) as { joined: string | null } | null)?.joined ?? null;
+
 /** `person`'s Holiday days on other days in `year`, leaving out the entry `skip` (one being changed). */
 function otherIn(con: Database, person: number, year: number, skip = 0): number {
   const a = `${year}-01-01`, z = `${year}-12-31`;
@@ -85,7 +89,8 @@ export function bank(con: Database, p: Person, year: number, skip = 0): Bank {
   const worked = new Map((con.query("SELECT w.day, w.ts, b.name, b.proxy_name, b.login FROM holiday_worked w LEFT JOIN people b ON b.id=w.by WHERE w.person_id=? AND w.day LIKE ?")
     .all(p.id, `${year}-%`) as { day: string; ts: number; name: string | null; proxy_name: string | null; login: string | null }[])
     .map(r => [r.day, { by: r.login ? display({ ...r, login: r.login }) : "", at: r.ts }]));
-  const fed = federal(con, year).map(h => ({ ...h, worked: worked.get(h.date) ?? null }));
+  const joined = joinedOf(con, p.id);
+  const fed = federal(con, year).filter(h => !joined || h.date >= joined).map(h => ({ ...h, worked: worked.get(h.date) ?? null }));
   // With banking off (#222) a worked mark stays, but the day isn't back in the bank: every federal date counts.
   const off = banking(con) === "off";
   const floating = allowanceOf(con, p), size = fed.length + floating, federal_used = fed.filter(h => off || !h.worked).length, other_used = otherIn(con, p.id, year, skip);

@@ -239,5 +239,20 @@ describe("TimeOffTest", () => {
       // The day after is fine.
       await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day: "2026-01-02", hours: 8, note: "comp time" });
     },
+
+    async test_9_no_federal_holidays_before_the_start_date() {
+      // Sam started on 2026-03-01 (#585): New Year's Day, MLK Day and Presidents' Day that year aren't his, nor any before.
+      await as(PAT, "PUT", `/api/timeoff/people/${id[SAM]}`, { joined: "2026-03-01" });
+      const sam = await row(PAT, SAM, 2026), fed = observed(2026).filter(h => h.date.startsWith("2026-") && h.date >= "2026-03-01");
+      expect([sam.months[0], sam.months[1]].map((x: Json) => [x.federal, x.days])).toEqual([[0, []], [0, []]]);
+      expect(sam.months.reduce((a: number, x: Json) => a + x.federal, 0)).toBe(fed.length);
+      expect(sam.holiday.federal.map((h: Json) => h.date)).toEqual(fed.map(h => h.date));
+      expect([sam.holiday.size, sam.holiday.federal_used]).toEqual([fed.length + sam.holiday.floating, fed.length]);
+      // The Calendar's Holiday bank agrees.
+      const bank = (await as(PAT, "GET", "/api/ooo?from=2026-01-01&to=2026-01-31")).bank.people.find((b: Json) => b.person_id === id[SAM]);
+      expect([bank.size, bank.federal.length]).toEqual([sam.holiday.size, fed.length]);
+      const before = await row(PAT, SAM, 2025);
+      expect([before.months.every((x: Json) => x.federal === 0 && !x.days.length), before.holiday.federal]).toEqual([true, []]);
+    },
   }, test);
 });
