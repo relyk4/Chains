@@ -771,6 +771,10 @@ timer's, are drawn large for everyone: `.pk-count`, a solid disc (`--pk-count`) 
 the middle of the page, clicked through so a card can still be picked. The bar's clock (`.pk-elapsed`) shows only with
 the session's *Show how long the round has run* option on; the owner has no use for a clock (#819).
 
+Under the people sits the legend of poker's keys (`.pk-keys`, #837): the *Poker* group of the shortcut sheet drawn with
+the sheet's own key caps (`KeyCaps`), so the two can't disagree, as one quiet row that wraps. R shows only for someone
+who may reveal; the legend is not drawn with single-key shortcuts off, nor on a touch screen.
+
 ### Calendar month `.om` (`calendar.css`, #191)
 
 Weeks as rows, Sunday first (Monday with the Calendar's week-start option, decision 174), in `.om-cal`; each `.om-week` is a 7-column grid whose day boxes (`.om-day`, `.out` for

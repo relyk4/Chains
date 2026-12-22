@@ -1228,6 +1228,10 @@ try {
     ok(rows()[0] === moName && P.$('.pk-ppl #pk-reveal'), 'while voting the rows keep the order people joined in, and Reveal cards sits on top of the list');
     // #781: Mo started the session, so only Mo (or an admin) reveals; Nia sees who will.
     ok(!Q.$('#pk-reveal') && Q.$('#pk-who-reveals')?.textContent === `${moSeat().dataset.seat} reveals the cards` && P.$('#pk-reveal'), 'only the person who started the session gets Reveal cards; the others see who reveals');
+    // #837: the round lists poker's own keys, and only those; R is there only for someone who may reveal.
+    ok(P.$$('#pk-keys dd').map(x => x.textContent).join('|') === 'Vote the card at that place in the deck|Not sure|Reveal the votes|Save the estimate, after the reveal|Vote again' && P.$('#pk-keys kbd'),
+      'the round shows a legend of poker\'s keyboard shortcuts (#837)');
+    ok(Q.$$('#pk-keys dd').length === 4 && !Q.$$('#pk-keys dd').some(x => x.textContent === 'Reveal the votes'), 'someone who can\'t reveal isn\'t shown the R key');
     Q.d.body.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'r', bubbles: true, cancelable: true})); await settle();
     ok(!Q.$('#pk-stats') && !P.$('#pk-stats'), 'R reveals nothing for someone not in charge');
     // #819: everyone has 3 · 2 · 1 and a new session shows no clock. Nia, who can't reveal by hand, starts the count:

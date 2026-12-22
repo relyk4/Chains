@@ -1,7 +1,7 @@
 // Scrum poker's round (#157, #795): the current story; your deck before the reveal, and after it the results, the vote
 // chart and the final estimate, or the estimate auto-point saved with Undo; then everyone's card as a list, one row a
 // person, under the round's bar (how many voted, the clock, Reveal, Skip, Vote again).
-import { singleKeys } from '../state/shortcuts';
+import { SHEET, singleKeys } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { byCard, cardKey, cardName, cardText, keyCard, numCards, results, revealText, spText, type Results } from '../model/poker';
 import { useStore } from '../state/hooks';
@@ -12,6 +12,7 @@ import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { COUNTDOWN_S, FIB, STORY_DESC_MAX } from '../../../shared/poker';
 import { closeEditor } from './Editor';
+import { KeyCaps } from './Find';
 import { MdText } from './LinkText';
 
 /** A card's story points in the session's deck, or null (#402). */
@@ -57,7 +58,20 @@ export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => v
       </div> : <VoteBar s={s} at={at} voters={voters} />}
       <Table s={s} r={r} />
     </div>
+    <KeyLegend canReveal={s.can_reveal} />
   </section>;
+}
+
+/** The Poker group of the shortcut sheet, so the legend and the sheet can't disagree. */
+const POKER_KEYS = SHEET.find(([g]) => g === 'Poker')![1];
+
+/** Poker's keys, always in view under the round (#837). R only for someone who may reveal; nothing where the keys
+ * don't work: with single-key shortcuts off here, or on a touch screen there (poker.css). */
+function KeyLegend({ canReveal }: { canReveal: boolean }) {
+  if (!singleKeys.use()) return null;
+  return <dl className="pk-keys" id="pk-keys" aria-label="Keyboard shortcuts">
+    {POKER_KEYS.filter(([k]) => canReveal || k !== 'R').map(([k, d]) => <div key={k}><dt><KeyCaps k={k} /></dt><dd>{d}</dd></div>)}
+  </dl>;
 }
 
 async function openInPlan(pid: string, item: string) {
@@ -176,13 +190,12 @@ function Deck({ s }: { s: Session }) {
   if (me?.watching) return <p className="pk-watching">You're watching. <button className="btn sm" id="pk-unwatch" onClick={() => void setWatching(false)}><Ico n="cards" />Join the vote</button></p>;
   return <div className="pk-deckw">
     <h4 className="pk-h" id="pk-yours">Pick your card</h4>
-    <div className="pk-deck" id="pk-deck" role="group" aria-labelledby="pk-yours" aria-describedby="pk-keys">
+    <div className="pk-deck" id="pk-deck" role="group" aria-labelledby="pk-yours">
       {s.deck.map(c => {
         const k = cardKey(c, s.deck);
         return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}>{cardText(c)}</button></Tip>;
       })}
     </div>
-    <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure${s.can_reveal ? ', R reveals' : ''}.`}</p>
   </div>;
 }
 
