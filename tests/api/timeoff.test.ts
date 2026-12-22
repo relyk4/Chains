@@ -122,14 +122,17 @@ describe("TimeOffTest", () => {
       expect(await refused(MO, "POST", "/api/timeoff/reconcile", { csv }, 403)).toContain("PM");
       expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv, team: id.web }, 403)).toContain("your own team");
       expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv: "a,b\n1,2" }, 400)).toContain("People Accrual Summary");
-      expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv: table }, 400)).toBe("The file doesn't give its date range: say the report's end date");
-      expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv: table, day })).day).toBe(day);
+      // Unanet's CSV export has no date: it is taken as run today, and says so; `day` gives another.
+      const undated = await as(PAT, "POST", "/api/timeoff/reconcile", { csv: table }), y1 = isoDay(dayNum(day)! - 1);
+      expect([undated.day, undated.dated]).toEqual([day, false]);
+      const given = await as(PAT, "POST", "/api/timeoff/reconcile", { csv: table, day: y1 });
+      expect([given.day, given.dated]).toEqual([y1, true]);
       // A report run through a later day holds today's hours; a day given by hand can't be after today.
       expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv: `Date Range: 1/1/${y} - 12/31/${y + 1}\r\n${table}` })).day).toBe(day);
       expect(await refused(PAT, "POST", "/api/timeoff/reconcile", { csv: table, day: `${y + 1}-12-31` }, 400)).toBe("The report's end date is after today");
       // The preview changes nothing.
       const pre = await as(PAT, "POST", "/api/timeoff/reconcile", { csv });
-      expect([pre.day, pre.applied, pre.changes, pre.rows.map((r: Json) => [r.person_id, r.unanet, r.chains, r.diff])]).toEqual([day, false, 1, [[id[MO], 61.25, 50, 11.25], [id[SAM], sam, sam, 0]]]);
+      expect([pre.day, pre.dated, pre.applied, pre.changes, pre.rows.map((r: Json) => [r.person_id, r.unanet, r.chains, r.diff])]).toEqual([day, true, false, 1, [[id[MO], 61.25, 50, 11.25], [id[SAM], sam, sam, 0]]]);
       expect(pre.skipped).toEqual([{ name: "Nobody, Nick (NNOBODY)", hours: 10, why: "No one on this team has that name" }]);
       expect(pre.missing.map((p: Json) => p.person_id).sort()).toEqual([id[ADA], id[PAT]].sort());
       expect((await row(PAT, MO, Y)).balance).toBe(50);

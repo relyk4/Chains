@@ -22,6 +22,14 @@ test("reads the people, their available hours and the report's end date", () => 
   ] });
 });
 
+test("reads Unanet's CSV export, which names its columns in full and has no date", () => {
+  const csv = ["Person Organization,Accrual Plan,Person,Bus Week Hours,Hire Date,Beginning Balance,Period Hours Accrued,Period Hours Total Balance,Period Hours Used,Period Hours Available",
+    'Platform,160 PTO Plan (Semi-Monthly),"Rivera, José (JRIVERA)",40.00,7/13/2026,0.00,68.00,68.00,0.00,68.00',
+    'Platform,160 PTO Plan (Semi-Monthly),"Okafor, Ada (AOKAFOR)",40.00,6/5/2023,233.01,0.33,233.34,22.00,211.34', ""].join("\n");
+  expect(readUnanet(csv)).toEqual({ day: null, rows: [
+    { name: "Rivera, José (JRIVERA)", key: "jose rivera", hours: 68, hire: "2026-07-13" }, { name: "Okafor, Ada (AOKAFOR)", key: "ada okafor", hours: 211.34, hire: "2023-06-05" }] });
+});
+
 test("a file without the date range, or that isn't the report, says so", () => {
   expect(readUnanet('Person,Available\n"Okafor, Ada",12.5')).toEqual({ day: null, rows: [{ name: "Okafor, Ada", key: "ada okafor", hours: 12.5, hire: null }] });
   expect(readUnanet("Summary,Status\nTask,done")).toContain("People Accrual Summary");

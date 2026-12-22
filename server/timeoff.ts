@@ -218,7 +218,7 @@ const SET_BALANCE = "INSERT INTO pto_ledger(person_id, day, kind, hours, note, b
 
 /** POST /api/timeoff/reconcile {csv, team, day, apply} (#758): Unanet's People Accrual Summary against a team's
  * balances. Unanet is the source of truth for hours: each person matched by name gets their AVAILABLE hours next to the
- * balance here at the end of the report's last day; with `apply`, those that differ are set to Unanet's, as Set balance
+ * balance here at the end of the report's last day (today unless the file or `day` says); with `apply`, those that differ are set to Unanet's, as Set balance
  * from HR does, all in one go. Nobody is guessed: a name that matches no one, or two people, is `skipped` with why. A
  * missing start date is filled from HIRE DATE. The team's PM or an admin; logged per person. */
 function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
@@ -230,10 +230,10 @@ function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
   if (b.csv.length > 1_000_000) return err(400, "That file is too big to be a People Accrual Summary");
   const rep = readUnanet(b.csv);
   if (typeof rep === "string") return err(400, rep);
-  // A range that runs past today (a report run "through tomorrow") still holds today's hours.
-  let day = rep.day && rep.day > today ? today : rep.day;
-  if (b.day !== undefined && b.day !== null && b.day !== "") { const d = dateArg(b.day, "day"); if (typeof d !== "string") return d; day = d }
-  if (!day) return err(400, "The file doesn't give its date range: say the report's end date");
+  // Unanet's CSV export has no date in it: a report is taken as run today unless `day` says otherwise (`dated` tells
+  // the page which). A range that runs past today (a report run "through tomorrow") holds today's hours too.
+  let day = rep.day && rep.day < today ? rep.day : today, dated = !!rep.day;
+  if (b.day !== undefined && b.day !== null && b.day !== "") { const d = dateArg(b.day, "day"); if (typeof d !== "string") return d; day = d; dated = true }
   if (day > today) return err(400, "The report's end date is after today");
   const first = +settingsOf(con, team).start.slice(0, 4), year = +day.slice(0, 4);
   if (year < first) return err(400, `Time off is tracked from ${first}`);
@@ -257,7 +257,7 @@ function reconcile(con: Database, me: Person, b: Dict, today: string): Reply {
     if (hire) logTeamChange(con, me, "pto", `person:${p.id}`, team, null, { person_id: p.id, name: display(p), kind: "person", joined: hire }, ts);
   }
   return [{
-    day, team_id: team, applied: b.apply === true, rows, skipped, changes: rows.filter(r => r.diff !== 0).length,
+    day, dated, team_id: team, applied: b.apply === true, rows, skipped, changes: rows.filter(r => r.diff !== 0).length,
     missing: people.filter(p => !seen.has(p.id) && !skipped.some(s => nameKey(s.name as string) === nameKey(display(p)))).map(p => ({ person_id: p.id, name: display(p) })),
   }, 200];
 }

@@ -74,7 +74,7 @@ export async function addLedger(person: number, kind: 'adjust' | 'set', day: str
 }
 /** Unanet's People Accrual Summary against a team's balances (#758): the preview, or with `apply` the balances set. */
 export interface Reconciled {
-  day: string; team_id: number; applied: boolean; changes: number;
+  day: string; dated: boolean; team_id: number; applied: boolean; changes: number;
   rows: { person_id: number; name: string; as: string; unanet: number; chains: number; diff: number; hire: string | null }[];
   skipped: { name: string; hours: number; why: string }[]; missing: { person_id: number; name: string }[];
 }

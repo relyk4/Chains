@@ -406,11 +406,11 @@ test fails when one is neither, so a new endpoint comes with a tool or a reason.
 POST `/api/timeoff/reconcile` `{csv, team, day, apply}`
 
 Unanet is the source of truth for PTO hours (#758). `csv` is the text of its People Accrual Summary: a header row naming
-the columns, `PERSON` and `AVAILABLE` among them (and `HIRE DATE`), people as `Last, First (USERNAME)`; `Totals…` rows
+the columns, `Person` and `Period Hours Available` (or `AVAILABLE`) among them, and `Hire Date`, people as `Last, First (USERNAME)`; `Totals…` rows
 are skipped. `team` defaults to yours (only an admin may name another). The balances are compared at the end of the
-report's last day: the end of the `Date Range:` a line above the table gives (today when it runs past today), or `day`,
-which wins; neither is 400 *The file doesn't give its date range: say the report's end date*, and a `day` after today
-or one before the team's tracking began is 400. Returns `{day, team_id, applied, changes, rows, skipped, missing}`: a
+report's last day: `day` when given, else the end of the `Date Range:` a line above the table gives, else today
+(Unanet's CSV export has no date in it; `dated: false` says the day was assumed), and never after today: a `day` after
+today or one before the team's tracking began is 400. Returns `{day, dated, team_id, applied, changes, rows, skipped, missing}`: a
 row per person matched by name (case, accents and the username aside) `{person_id, name, as, unanet, chains, diff, hire}`, `chains` the balance here that day
 and `hire` the hire date when the person has no start date yet; `skipped` the report's rows left alone `{name, hours,
 why}` (*No one on this team has that name*, *Two people on this team have that name*, *Listed more than once in the

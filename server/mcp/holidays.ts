@@ -169,7 +169,7 @@ export const HOLIDAYS: Tool[] = [
   {
     name: "calendar_reconcile_pto", title: "Reconcile PTO with Unanet", module: "calendar", role: "pm", writes: true,
     description: "Compare a team's PTO balances with Unanet's People Accrual Summary (its CSV text) and, with apply, set those that differ to Unanet's. Call it without apply first and show the person what would change.",
-    input: { type: "object", properties: { csv: { type: "string", description: "the report's CSV text, whole" }, day: { ...DAY, description: "the report's end date, when the file doesn't give its date range" },
+    input: { type: "object", properties: { csv: { type: "string", description: "the report's CSV text, whole" }, day: { ...DAY, description: "the day the report was run, when not today" },
       team_id: { type: "integer", description: "default your team" }, apply: { type: "boolean", description: "true to set the balances; left out only previews" } }, required: ["csv"], additionalProperties: false },
     covers: ["POST /api/timeoff/reconcile"],
     async run(ctx, a) {

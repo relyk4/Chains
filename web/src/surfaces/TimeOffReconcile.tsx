@@ -35,7 +35,7 @@ export function ReconcileDialog({ team, onClose }: { team: number | null; onClos
       <div className="to-rec-pick">
         <label className="btn"><input type="file" id="to-rec-file" className="vh" accept=".csv,text/csv" aria-label="Choose the People Accrual Summary (CSV)"
           onChange={e => { const fl = e.target.files?.[0]; if (fl) pick(fl).catch((x: Error) => setErr(x.message)) }} /><Ico n="folder-open" />{file ? file.name : 'Choose the CSV…'}</label>
-        <DateField id="to-rec-day" label="Report's end date, if the file doesn't say" value={day} onChange={d => { setDay(d); if (file) void run(file, d, false) }} />
+        <DateField id="to-rec-day" label="The day the report was run, if not today" value={day} onChange={d => { setDay(d); if (file) void run(file, d, false) }} />
       </div>
       {err ? <p className="ferr" id="to-rec-err" role="alert">{err}</p> : null}
       {res ? <Preview res={res} fills={fills} /> : null}
@@ -49,7 +49,7 @@ export function ReconcileDialog({ team, onClose }: { team: number | null; onClos
 
 function Preview({ res, fills }: { res: Reconciled; fills: number }) {
   return <>
-    <p className="hint" id="to-rec-sum">{`Balances at the end of ${monDay(res.day)}, ${res.day.slice(0, 4)}: ${res.changes} of ${res.rows.length} differ${fills ? `; ${pl(fills, 'start date')} to fill in from the hire date` : ''}.`}</p>
+    <p className="hint" id="to-rec-sum">{`Balances at the end of ${monDay(res.day)}, ${res.day.slice(0, 4)}${res.dated ? '' : ' (today: the file has no date in it)'}: ${res.changes} of ${res.rows.length} differ${fills ? `; ${pl(fills, 'start date')} to fill in from the hire date` : ''}.`}</p>
     {res.rows.length ? <div className="to-scroll">
       <table className="to-t to-rec-t" id="to-rec-table" aria-label="Unanet against balances here">
         <thead><tr><th scope="col" className="to-who">Person</th><th scope="col" className="to-n">Unanet</th><th scope="col" className="to-n">Here</th><th scope="col" className="to-n">Change</th></tr></thead>
