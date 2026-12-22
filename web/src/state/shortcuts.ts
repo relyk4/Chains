@@ -81,7 +81,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['T', 'Today'], ['[, ]', 'Previous and next'], ['W', 'Week'], ['M', 'Month'], ['Y', 'Year'],
   ]],
   ['Poker', [
-    ['1 … 9, 0', 'Vote the card at that place in the deck'], ['?', 'Not sure'], ['C', 'The coffee card'], ['R', 'Reveal the votes'],
+    ['1 … 9, 0', 'Vote the card at that place in the deck'], ['?', 'Not sure'], ['R', 'Reveal the votes'],
     ['Enter', 'Save the estimate, after the reveal'], ['V', 'Vote again'],
   ]],
 ];

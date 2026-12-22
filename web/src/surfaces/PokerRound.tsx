@@ -16,9 +16,6 @@ import { MdText } from './LinkText';
 
 /** A card's story points in the session's deck, or null (#402). */
 const spOf = (s: Session) => (c: string) => s.deck_sp[s.deck.indexOf(c)] ?? null;
-/** A card's face: a number or ?, or the coffee cup. */
-const Face = ({ c }: { c: string }) => c === 'coffee' ? <Ico n="coffee" /> : <>{cardText(c)}</>;
-
 /** Poker's keys (#261), off while typing in a field or with a dialog or menu open; `on` says whether it took the key. */
 function useKeys(on: (key: string, e: KeyboardEvent) => boolean) {
   // The latest handler, so the listener is added once rather than on every render.
@@ -126,7 +123,7 @@ function Table({ s, r }: { s: Session; r: Results | null }) {
           <td><div className="pk-cell">
             <span className={'pk-say ' + (m || (p.voted && !s.revealed ? 'ok' : ''))}>{say}</span>
             {face === 'up' ? <span className="vh">{cardName(p.card!)}</span> : null}
-            <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? <Face c={p.card!} /> : face === 'watch' ? <Ico n="eye" /> : face === 'think' ? '…' : null}</span>
+            <span className={`pk-face ${face} ${m}`} aria-hidden="true">{face === 'up' ? cardText(p.card!) : face === 'watch' ? <Ico n="eye" /> : face === 'think' ? '…' : null}</span>
           </div></td>
         </tr>;
       })}
@@ -182,7 +179,7 @@ function Deck({ s }: { s: Session }) {
     <div className="pk-deck" id="pk-deck" role="group" aria-labelledby="pk-yours" aria-describedby="pk-keys">
       {s.deck.map(c => {
         const k = cardKey(c, s.deck);
-        return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}><Face c={c} /></button></Tip>;
+        return <Tip key={c} tip={k ? `${cardName(c)} (${k})` : cardName(c)}><button className="pk-card" data-card={c} aria-pressed={mine === c} aria-label={cardName(c)} aria-keyshortcuts={k || undefined} onClick={() => void vote(mine === c ? null : c)}>{cardText(c)}</button></Tip>;
       })}
     </div>
     <p className="vh" id="pk-keys">{`Keys 1 to 9 and 0 pick a card by its place in the deck, ? not sure, C a break${s.can_reveal ? ', R reveals' : ''}.`}</p>

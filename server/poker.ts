@@ -23,7 +23,7 @@ import { spArg } from "./sprints";
 import { GONE, LINK_RE } from "../shared/links";
 import { COUNTDOWN_S, FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
 
-/** The decks: their value cards in order, smallest first; every deck adds not sure and need a break. */
+/** The decks: their value cards in order, smallest first; every deck adds not sure. */
 export const DECKS = {
   fib: FIB,
   modfib: ["0", "0.5", "1", "2", "3", "5", "8", "13", "20", "40", "100"],
@@ -36,12 +36,12 @@ type Builtin = keyof typeof DECKS;
 export const DECK_NAMES: Record<Builtin, string> = { fib: "Fibonacci", modfib: "Modified Fibonacci", pow2: "Powers of 2", tshirt: "T-shirt sizes" };
 /** The story points a T-shirt size stands for (#402), while the session's size_points option is on. */
 export const SIZE_SP: Record<string, number> = { XS: 1, S: 2, M: 3, L: 5, XL: 8, XXL: 13 };
-const EXTRA = ["?", "coffee"];
+const EXTRA = ["?"];
 /** The value cards of the session's deck: its team deck's copy, else the built-in one. */
 const values = (o: Pick<Options, "deck">, custom: Custom | null): readonly string[] => custom?.cards ?? DECKS[o.deck as Builtin];
 const deckCards = (o: Pick<Options, "deck">, custom: Custom | null): string[] => [...values(o, custom), ...EXTRA];
 /** Each card's story points, in deck order: a number card its number; a size its mapped points, or null with
- * size_points off; ? and coffee null. */
+ * size_points off; ? null. */
 export const deckSp = (o: Pick<Options, "deck" | "size_points">, custom: Custom | null = null): (number | null)[] =>
   custom ? [...custom.sp, ...EXTRA.map(() => null)] : deckCards(o, null).map(c => /^\d/.test(c) ? Number(c) : o.size_points && Object.hasOwn(SIZE_SP, c) ? SIZE_SP[c]! : null);
 /** off; same: every number card alike; near: every number card on one card or two side by side in the deck. */
@@ -109,7 +109,8 @@ export function loadPokerArchive(con: Database) {
     const s = loads(r.data) as (Omit<Session, "votes" | "people"> & { votes: [number, string][]; people: Seat[] }) | null;
     if (!isDict(s) || typeof s.id !== "string" || !isDict(s.opts) || !Array.isArray(s.votes) || !Array.isArray(s.people) || !Array.isArray(s.stories)) continue;
     // A session kept before the clock option (#819) has none: off.
-    sessions.set(s.id, { ...s, opts: { ...s.opts, clock: s.opts.clock === true }, votes: new Map(s.votes), people: new Map(s.people.map(p => [p.id, p])) });
+    // The need-a-break card is gone (#822): someone who had played it in a round kept from before hasn't voted.
+    sessions.set(s.id, { ...s, opts: { ...s.opts, clock: s.opts.clock === true }, votes: new Map(s.votes.filter(v => v[1] !== "coffee")), people: new Map(s.people.map(p => [p.id, p])) });
   }
   const rows = con.query("SELECT id, name, created, ended, stories FROM poker_archive ORDER BY ended DESC LIMIT ?").all(ARCHIVE_MAX) as
     { id: string; name: string; created: number; ended: number; stories: string }[];
