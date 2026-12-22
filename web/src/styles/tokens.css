@@ -105,6 +105,8 @@
  /* The floating-holiday balance's numbers: muted in light, ink in dark, where muted 12px text recedes (#158). */
  --fl-num:light-dark(var(--mute),var(--ink));
  --cal-who:180px;--cal-who-sm:120px;--cal-day:30px;
+ /* Health check (#815): the most width of a round's name in the trend's table before it wraps. */
+ --hc-round:260px;
  /* The Team tab's PI plan (#227): the pinned tally column (narrower on a phone), the summary cards' least width, the
     PI dialog's sprint list, and the PI's title row: dark in both themes, as in the mockup. */
  --plan-tally:200px;--plan-tally-sm:128px;--plan-list:240px;

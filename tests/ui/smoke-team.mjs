@@ -1534,6 +1534,16 @@ try {
       ok(P.$(`#hc-table tr[data-round="${rid}"] td[data-l=Answers]`)?.textContent === '2, too few for averages', 'the table says the answers were too few');
       P.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle();
       ok(P.$(`[data-reopen="${rid}"]`) && !P.$(`[data-delround="${rid}"]`), 'who started a round may reopen it, and only a manager may delete it');
+      // #815: the ⋯ sits at the round's name, in the pinned Round column, not in a last column past every question;
+      // it opens Reopen for who started the round, Reopen and Delete for the PM, and isn't there for another member.
+      ok(P.$(`#hc-table tr[data-round="${rid}"] th.cap-who [aria-label="Actions for ${l.open.name}"]`) && !P.$('#hc-table td [aria-label^="Actions for"]') && P.$$('#hc-table thead th').length === 2 + l.open.questions.length
+        && P.$(`[data-reopen="${rid}"]`).textContent === 'Reopen round', 'a closed round\'s ⋯ is beside its name in the pinned Round column, and the table has no Actions column to scroll to');
+      {const S = await page(SAM, html), W = await page(PAT, html);
+        for (const X of [S, W]) { X.$('#hc-btn').click(); await until(() => X.$('#hc-new'), 'the Health check'); X.$('[data-hc-as=table]').click(); await settle() }
+        W.$(`#hc-table tr[data-round="${rid}"] th.cap-who [aria-label^="Actions for"]`).click(); await settle();
+        ok(S.$(`#hc-table tr[data-round="${rid}"] th.cap-who`) && !S.$('#hc-table [aria-label^="Actions for"]') && W.$(`[data-reopen="${rid}"]`)?.textContent === 'Reopen round' && W.$(`[data-delround="${rid}"]`)?.textContent === 'Delete round…',
+          'from there the PM gets Reopen round and Delete round…, and a member who didn\'t start the round gets no ⋯');
+        S.close(); W.close()}
       P.$(`[data-reopen="${rid}"]`).click(); await until(() => P.$('#hc-open'), 'the round open again');
       ok((await api(MO, 'GET', 'pulse')).open?.answers === 2, 'Reopen round opens it again with its answers');
       await api(MO, 'POST', `pulse/${rid}/close`, {});

@@ -201,19 +201,21 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
 }
 
 function TrendTable({ shown, d }: { shown: Round[]; d: Pulse }) {
-  const qs = [...new Set(shown.flatMap(r => r.questions))], acts = d.can_manage || shown.some(r => r.can_close);
+  const qs = [...new Set(shown.flatMap(r => r.questions))];
   // deleting: the closed round whose Delete question is open.
   const [deleting, setDeleting] = useState<Round | null>(null);
+  // A round's ⋯ sits at its name's end, in the pinned Round column, as a person's does in the Capacity table: the
+  // question columns scroll sideways under it, so it is in view at any width (#815).
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="hc-table" aria-label="Average score per question and round">
-    <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}{acts ? <th scope="col"><span className="vh">Actions</span></th> : null}</tr></thead>
-    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who">{r.name}<Meta as="span">{` · ${when(r.closed ?? r.created)}`}</Meta></th>
-      <td data-l="Answers">{r.answers < MIN_ANSWERS ? `${r.answers}, too few for averages` : r.answers}</td>
-      {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}
-      {acts ? <td data-l="Actions">{r.can_close || d.can_manage ? <RowMenu id={`hc-rm-${r.id}`} label={`Actions for ${r.name}`} tip="More">
+    <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}</tr></thead>
+    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name}<Meta as="span">{` · ${when(r.closed ?? r.created)}`}</Meta></span>
+      {r.can_close || d.can_manage ? <RowMenu id={`hc-rm-${r.id}`} label={`Actions for ${r.name}`} tip="More">
         {r.can_close ? <Item data-reopen={r.id} disabled={!!d.open} tip={d.open ? `Close ${d.open.name} first: a team has one round open at a time.` : undefined}
           onSelect={() => { void reopenRound(r.id).then(ok => { if (ok) toast(`${r.name} is open again.`) }) }}><Ico n="undo" />Reopen round</Item> : null}
         {d.can_manage ? <Item data-delround={r.id} className="danger" onSelect={() => setDeleting(r)}><Ico n="trash" />Delete round…</Item> : null}
-      </RowMenu> : null}</td> : null}</tr>)}</tbody>
+      </RowMenu> : null}</span></th>
+      <td data-l="Answers">{r.answers < MIN_ANSWERS ? `${r.answers}, too few for averages` : r.answers}</td>
+      {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
   </table>
   {deleting ? <DeleteRound key={deleting.id} r={deleting} open onClose={() => setDeleting(null)} /> : null}</div>;
 }
