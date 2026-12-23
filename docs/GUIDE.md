@@ -762,6 +762,13 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   A status whose name matches one of the plan's own statuses keeps it. The row
   list's *Type* shows the file's own word (an Azure DevOps Epic is "Objective ·
   Epic"), and "Not imported" names only the columns the import doesn't read.
+- A file that isn't what it says is refused in plain words, and nothing is imported: an image or other file that
+  isn't text under a `.csv` name, an `.xlsx` that isn't a workbook, a `.json` that isn't a plan file. A CSV that ends
+  inside a quoted cell (an export that was cut off) keeps the rows above it, and the notes say how many lines could
+  not be read. A plan file whose items have lost their place (edited by hand, or damaged) is repaired as it comes in:
+  tasks without their feature and features without their objective go under an objective *Unplaced items*, a
+  repeated id is replaced, and links to items that aren't in the file and dates that don't exist are dropped. The
+  dialog stays open to say what was repaired; in a backup's list the plan's row says so.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
   ones saved before it was renamed from Planner. *More* > *Download* > *Plan file (JSON)* holds the whole plan, as a
   version from History does: its items, roadmap, Decision log, Risks & issues, statuses, saved filters and shared Grid

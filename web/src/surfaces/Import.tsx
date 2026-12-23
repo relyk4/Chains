@@ -5,9 +5,10 @@
 // and model/importPick.ts.
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { CField, Computed } from '../model/types';
-import { blank, norm } from '../model/core';
+import { blank, norm, pl } from '../model/core';
 import { fromFile, type FileRead } from '../model/importTools';
-import { buildImport, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, parseCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { repairPlan } from '../model/importOwn';
+import { buildImport, FileError, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, isText, readCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -25,20 +26,33 @@ const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().ends
 
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
-type File_ = FileRead & { name: string };
+/** warn: what of the file could not be read (#652), said with the notes. */
+type File_ = FileRead & { name: string; warn?: string };
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
 
-/** A plan file, chosen as a file or pasted, opens as a new plan and the dialog closes. */
-async function impPlan(j: unknown) {
-  const d = norm(j); if (!d) throw new Error('it is not a plan file from Relyk Chains');
-  delete d.sample; if (await newPlan(d, d.title)) { close(); toast('Plan file imported as a new plan.') }
+const NOT_PLAN = 'it is not a plan file from Relyk Chains';
+/** A plan file's or a backup's text read; text that isn't JSON is no file of ours, and says so in plain words (#652). */
+function fromJson(t: string): unknown { try { return JSON.parse(t) } catch { throw new FileError(NOT_PLAN) } }
+/** Why a file or pasted text could not be read: the reader's own words, never an exception's (#652). */
+const why = (e: unknown, xlsx = false) => e instanceof FileError ? e.message : xlsx ? 'it is damaged, or is not an Excel (.xlsx) file. Save it again from the spreadsheet, as .xlsx or CSV' : 'it is damaged. Export it again';
+/** What a file cut off inside a quoted cell lost (readCSV's cut), for the notes. */
+const cutSay = (c: { line: number; lines: number }) => `The file ends inside a quoted cell that opens on line ${c.line}, so ${c.lines === 1 ? 'that line' : `its last ${c.lines} lines`} could not be read and ${c.lines === 1 ? 'is' : 'are'} not in the list. The export was probably cut off: export it again.`;
+
+/** A plan file, chosen as a file or pasted, opens as a new plan and the dialog closes. One that had to be repaired
+ * (#652) opens too, and the dialog stays to say what was done. Returns that message, '' when there was none. */
+async function impPlan(j: unknown): Promise<string> {
+  const d = norm(j); if (!d) throw new FileError(NOT_PLAN);
+  delete d.sample; const fix = repairPlan(d);
+  if (!await newPlan(d, d.title)) return '';
+  if (fix) return `Imported as a new plan, but the file needed repairs: ${fix}.`;
+  close(); toast('Plan file imported as a new plan.'); return '';
 }
 
 function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (m: FieldMap) => void; dest: string; setDest: (s: string) => void }) {
   const title = usePlan().S.title, cur = useStore(s => s.cur), edit = useCanEdit();
   return <>
-    <p className="hint">{`${f.rows.length} rows in ${f.name}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
+    <p className="hint">{`${pl(f.rows.length, 'row')} in ${f.name}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
     <div className="imt">{IFIELDS.map(([k, l, req]) => <Fragment key={k}>
       <label htmlFor={'im-' + k}>{l + (req ? ' *' : '')}</label>
       {/* Columns are positional: their headings may repeat or be blank, so a choice's value is its index. */}
@@ -156,8 +170,8 @@ function Loaded({ f }: { f: File_ }) {
     const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = buildImport(left ? { ...src, pick: dT.on, ...(has ? { has } : {}) } : src);
     const x = cur ? impDry(S, b) : null;
     // One of the app's own downloads into a new plan: what the file doesn't hold is said with the notes (#661).
-    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
-  }, [src, nodes, dT, cur, S, C, has, f.lost]);
+    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+  }, [src, nodes, dT, cur, S, C, has, f.lost, f.warn]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
     const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on, ...(has ? { has } : {}) } : src);
@@ -202,13 +216,18 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   // A backup waits on its list of plans (#651); one with none says so and the dialog stays open.
   const json = async (j: unknown) => {
     const b = readBackup(j);
-    if (!b) { await impPlan(j); return }
+    if (!b) { setMsg(await impPlan(j)); return }
     if (!b.plans.length) { setMsg('This backup holds no plans.'); return }
     setMsg(''); setBk(b); setFn(n => n + 1);
   };
-  const show = (rows: Rows, name: string) => {
-    if (rows.length < 2) { setMsg('That file has no data rows.'); return }
-    setF({ ...fromFile(rows), name }); setFn(n => n + 1);
+  const show = (rows: Rows, name: string, warn = '') => {
+    if (rows.length < 2) { setMsg(warn ? `That file has no data rows that can be read. ${warn}` : 'That file has no data rows.'); return }
+    setMsg(''); setF({ ...fromFile(rows), name, ...(warn ? { warn } : {}) }); setFn(n => n + 1);
+  };
+  /** A .csv, .tsv or .txt file's rows. A file that isn't text (an image under a .csv name) is refused (#652). */
+  const sheet = (t: string, name: string) => {
+    if (!isText(t)) throw new FileError('it is not a text file. Choose a CSV, an Excel (.xlsx) file or a plan file (.json)');
+    const { rows, cut } = readCSV(t); show(rows, name, cut ? cutSay(cut) : '');
   };
   // A new file or text replaces what was loaded at once (#654): if it can't be read, nothing is left to import by mistake.
   const file = async (fl: File) => {
@@ -218,15 +237,15 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     if (fl.size > MAX_FILE) { setMsg(`${fl.name} is larger than 20 MB, too large to import.`); return }
     setMsg('Reading ' + fl.name + '…');
     try {
-      if (/\.json$/i.test(fl.name)) { await json(JSON.parse(await fl.text())); return }
-      const rows = /\.xlsx$/i.test(fl.name) ? await readXlsx(await fl.arrayBuffer()) : parseCSV(await fl.text()); setMsg(''); show(rows, fl.name);
-    } catch (e) { setMsg('Could not read that file: ' + (e as Error).message) }
+      if (/\.json$/i.test(fl.name)) await json(fromJson(await fl.text()));
+      else if (/\.xlsx$/i.test(fl.name)) show(await readXlsx(await fl.arrayBuffer()), fl.name);
+      else sheet(await fl.text(), fl.name);
+    } catch (e) { setMsg(`Could not read that file: ${why(e, /\.xlsx$/i.test(fl.name))}.`) }
   };
   const paste = async () => {
     const t = px.current!.value.trim(); if (!t) { setMsg('Paste CSV text or a plan file first.'); return }
     setF(null); setBk(null); setName('');
-    if (t[0] === '{') { try { await json(JSON.parse(t)) } catch (e) { setMsg('Could not read that plan file: ' + (e as Error).message) } return }
-    show(parseCSV(t), 'pasted text');
+    try { if (t[0] === '{') await json(fromJson(t)); else sheet(t, 'pasted text') } catch (e) { setMsg(`Could not read that text: ${why(e)}.`) }
   };
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>

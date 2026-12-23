@@ -1,0 +1,60 @@
+{
+ "title": "QA orphans",
+ "items": [
+  {
+   "id": "o1",
+   "type": "obj",
+   "name": "Objective"
+  },
+  {
+   "id": "f1",
+   "type": "feat",
+   "parent": "o1",
+   "name": "Feature"
+  },
+  {
+   "id": "t1",
+   "type": "task",
+   "parent": "f1",
+   "name": "Placed task",
+   "due": "2027-13-45",
+   "deps": [
+    {
+     "id": "t1",
+     "type": "FS"
+    },
+    {
+     "id": "gone",
+     "type": "FS"
+    },
+    {
+     "id": "t2",
+     "type": "FS"
+    }
+   ]
+  },
+  {
+   "id": "t1",
+   "type": "task",
+   "parent": "nope",
+   "name": "Task with a missing parent"
+  },
+  {
+   "id": "t2",
+   "type": "task",
+   "name": "Task with no parent"
+  },
+  {
+   "id": "f2",
+   "type": "feat",
+   "name": "Feature with no parent"
+  },
+  {
+   "id": "t3",
+   "type": "task",
+   "parent": "f2",
+   "name": "Task under the loose feature"
+  }
+ ],
+ "releases": []
+}

@@ -1279,7 +1279,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await paste(cd.text);
       const want = ['obj', 'feat', 'task', 'ms', 'ext'].map(t => n(p0, t));
       ok(/export from Relyk Chains/.test($('#impmap .hint').textContent) && $('#impsum').textContent === `Found ${want[0]} objective${want[0] === 1 ? '' : 's'}, ${want[1]} feature${want[1] === 1 ? '' : 's'}, ${want[2]} task${want[2] === 1 ? '' : 's'}${want[3] ? `, ${want[3]} milestone${want[3] === 1 ? '' : 's'}` : ''}${want[4] ? `, ${want[4]} external${want[4] === 1 ? '' : 's'}` : ''}, ${links(p0)} link${links(p0) === 1 ? '' : 's'} and ${p0.releases.length} release${p0.releases.length === 1 ? '' : 's'}.` && /own CSV download, a report\. It does not hold the whole plan/.test($('#impnote').textContent), 'the CSV download imports back as the plan it was, and the notes say what it does not hold: ' + $('#impsum').textContent);
-      $('#impclose').click(); await settle()}}
+      $('#impclose').click(); await settle()}
+    // Damaged or wrong files (#652): a cut-off CSV says what it lost, a file that isn't text or isn't a plan file is
+    // refused in plain words, and a plan file with items that lost their place is repaired and says so.
+    {const pickFile = (t, n) => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};
+      const n0 = (await api('plans')).length;
+      $('#imp-file').click(); await settle(); pickFile(again('unclosed-quote.csv'), 'unclosed-quote.csv'); await settle();
+      ok($$('#imprev tbody tr[data-imk] .imkey').length && !/Broken row/.test($('#imprev').textContent) && /^The file ends inside a quoted cell that opens on line 3, so its last 4 lines could not be read/.test($('#impnote li').textContent), 'a CSV cut off inside a quoted cell keeps the rows above and says what was lost: ' + $('#impnote li').textContent);
+      pickFile(again('png-renamed.csv'), 'png-renamed.csv'); await settle();
+      ok($('#impmsg').textContent === 'Could not read that file: it is not a text file. Choose a CSV, an Excel (.xlsx) file or a plan file (.json).' && !$('#impsum') && $('#impgo').disabled, 'an image under a .csv name is refused: ' + $('#impmsg').textContent);
+      pickFile('{"title": broken', 'broken.json'); await settle();
+      ok($('#impmsg').textContent === 'Could not read that file: it is not a plan file from Relyk Chains.', 'a plan file that is not JSON gets a plain sentence: ' + $('#impmsg').textContent);
+      $('#impx').value = '{"title": broken'; $('#impparse').click(); await settle();
+      ok($('#impmsg').textContent === 'Could not read that text: it is not a plan file from Relyk Chains.', 'and so does pasted text: ' + $('#impmsg').textContent);
+      pickFile(again('plan-orphans.json'), 'plan-orphans.json'); await saved();
+      ok($('#impd') && /^Imported as a new plan, but the file needed repairs: 3 items had no place in the plan and are now under "Unplaced items"; 1 item shared an id/.test($('#impmsg').textContent) && (await api('plans')).length === n0 + 1 && $('#ttl').value === 'QA orphans' && $$('#grid .labels .lr.task').length === 4, 'a plan file with items that lost their place is repaired, shows them, and the dialog stays to say so: ' + $('#impmsg').textContent);
+      $('#impclose').click(); await settle();
+      $(`#plans [data-plan="${back}"]`).click(); await settle()}}
 
   // Undo and the L key reach the page when no field has focus
   {const before = $('#ttl').value; const t = $('#ttl'); t.focus(); setv(t, before + ' x'); t.blur(); await settle();
