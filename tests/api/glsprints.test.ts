@@ -102,5 +102,40 @@ describe("GitLabSprintsTest", () => {
       const [c3, r3] = await b.call("PUT", "/api/integrations/gitlab", { iterations: { [other]: "acme" } });
       expect([c3, r3.error]).toEqual([400, "This team's sprints come from a Jira board. Clear its board on the Jira card first."]);
     },
+
+    // #665: team "Data platform" has hand-made two-week sprints; the group's iteration "Other cadence" is the second
+    // week of Sprint 7 only (2026-11-30 to 2026-12-04).
+    async test_5_an_iteration_that_only_overlaps_a_hand_made_sprint_is_not_tied_to_it() {
+      git.glNoScope = false;
+      const dp = (await ok("admin", "POST", "/api/teams", { name: "Data platform" })).id;
+      const made: Json[] = [];
+      for (const [name, start, end] of [["Sprint 5", "2026-10-26", "2026-11-06"], ["Sprint 6", "2026-11-09", "2026-11-20"], ["Sprint 7", "2026-11-23", "2026-12-04"], ["Sprint 8", "2026-12-07", "2026-12-18"]]) {
+        made.push(await ok("admin", "POST", "/api/sprints", { team_id: dp, name, start, end }));
+      }
+      await setup({ iterations: { [dp]: "acme" } });
+      const run = () => ok("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: dp });
+      const rows = async () => (await sprints(dp)).map((s) => [s.name, s.start, s.end, s.ext_id]);
+      const before = await rows();
+      let st = await run();
+      // All four iterations overlap a sprint without being it: none is tied, nothing is offered, each is listed with why.
+      expect([await rows(), st.created, st.pending]).toEqual([before, 0, []]);
+      expect(st.skipped).toEqual([
+        { sprint: "2026-11-02 to 2026-11-13", why: "It overlaps Sprint 5, 2026-10-26 to 2026-11-06" },
+        { sprint: "Iteration 2b", why: "It overlaps Sprint 6, 2026-11-09 to 2026-11-20" },
+        { sprint: "Iteration 3", why: "It overlaps Sprint 7, 2026-11-23 to 2026-12-04" },
+        { sprint: "Other cadence", why: "It overlaps Sprint 7, 2026-11-23 to 2026-12-04" },
+      ]);
+      // The PM makes Sprint 7 that week exactly: now it is the same sprint, so it is tied, and only its name is offered.
+      const s7 = (await sprints(dp)).find((s) => s.name === "Sprint 7");
+      await ok("admin", "PATCH", `/api/sprints/${s7.id}`, { start: "2026-11-30", rev: s7.rev });
+      st = await run();
+      expect((await rows())[2]).toEqual(["Sprint 7", "2026-11-30", "2026-12-04", "gl:601"]);
+      expect(st.pending).toEqual([{ sprint_id: s7.id, sprint: "Sprint 7", field: "name", have: "Sprint 7", gitlab: "Other cadence" }]);
+      // A sprint already tied is left alone: Iteration 3 overlaps it and is still only listed.
+      expect(st.skipped.map((x: Json) => x.sprint)).toEqual(["2026-11-02 to 2026-11-13", "Iteration 2b", "Iteration 3"]);
+      expect(st.skipped[2].why).toBe("It overlaps Sprint 7, 2026-11-30 to 2026-12-04");
+      expect([(await run()).skipped.length, (await rows())[2]]).toEqual([3, ["Sprint 7", "2026-11-30", "2026-12-04", "gl:601"]]);
+      expect(git.writes()).toEqual([]);
+    },
   }, test);
 });

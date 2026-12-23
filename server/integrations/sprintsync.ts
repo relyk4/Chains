@@ -87,12 +87,15 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
     let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as (SprintRow & { synced: string | null }) | null;
     if (!s) {
       const hit = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start').all(team, j.end, j.start) as SprintRow[];
-      if (hit.length > 1 || (hit.length === 1 && hit[0]!.ext_id !== null)) {
+      // Only a sprint typed by hand for the same dates is the tracker's sprint (decision 88). One that merely overlaps
+      // is another sprint (a one-week iteration inside a two-week sprint, #665), and one already tied stays as it is.
+      const same = hit.length === 1 && hit[0]!.ext_id === null && hit[0]!.start === j.start && hit[0]!.end === j.end;
+      if (hit.length && !same) {
         out.skipped.push({ sprint: j.name, why: `It overlaps ${hit[0]!.name}, ${hit[0]!.start} to ${hit[0]!.end}` });
         continue;
       }
       let id: number;
-      if (hit.length) { // a sprint typed by hand for the same dates: link it, and let the PM accept any differences
+      if (hit.length) { // link it, and let the PM accept its name
         id = hit[0]!.id;
         // A repeating sprint linked to a tracker is the tracker's now: a cadence change must not replace it.
         ownSprint(con, hit[0]!, ts);
