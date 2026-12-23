@@ -651,6 +651,11 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   only while the plan's value is empty (notes) or still what the last pull
   brought: text you wrote or changed in the plan is never overwritten, and
   *Live sync* says "Description changed in Jira" when Jira changed it too.
+  That sentence, and "Kept your unsent …" for a mapped field, are in the toast
+  and stay listed in *Plan settings* > *Live sync*, with the tickets the last
+  pull didn't return and the mapping warnings, until you press *Dismiss* or
+  *Sync now* again; a sync that runs by itself never removes them. The list
+  is kept by the browser that applied the pull.
   Cloud's rich text and Data Center's wiki markup both arrive as plain text
   with light Markdown (headings, lists, code blocks and links). The plan keeps
   what Jira can't hold: steps, link types and lag, pins and where items sit. A

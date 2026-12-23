@@ -87,8 +87,9 @@ export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
  * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`.
  * Blocked set in the plan is the plan's own state (#667): it stays until the status is changed in the plan or the
- * tracker says Done, and `say` names the tasks. */
-export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & { say: string[] } {
+ * tracker says Done, and `say` names the tasks. `once` (#666) is the part of `say` that only this pull can tell: a
+ * change under a local edit is noticed by the pull that brings it, and the next pull finds nothing new. */
+export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & SyncNotes {
   const say: string[] = [], mapped = syncFields(P, st, say);
   const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
   const b = buildImport(syncRows(st, mapped, P.fields ?? [])), x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
@@ -130,11 +131,24 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r) owned(it, r, own); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
   if (held.length) say.push(`Blocked was set in this plan for ${few(held)} and stays, whatever ${st.label} says, until you change the status here or the issue is done.`);
-  if (desc.length) say.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
-  if (kept.length) say.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
+  const once: string[] = [];
+  if (desc.length) once.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
+  if (kept.length) once.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
+  say.push(...once);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
   const lp = b.loop + x.loop; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
-  return { ...x, say };
+  return { ...x, say, once };
+}
+/** What a pull had to say (#666). say: every sentence, as the toast gives them. once: those of them that the next
+ * pull will not repeat. */
+export interface SyncNotes { say: string[]; once: string[] }
+/** What Live sync keeps on show after a pull (#666), given what it showed before (prev). The sentences a pull repeats
+ * while they hold are the latest pull's. Those said once stay until the next pull the person asks for (`asked`: Sync
+ * now, or the pull after Send changes) or until dismissed: a pull applied in the background, with nobody looking,
+ * never takes one away. */
+export function syncKeep(prev: SyncNotes | null, x: SyncNotes, asked: boolean): SyncNotes {
+  const once = asked ? x.once : [...new Set([...prev?.once ?? [], ...x.once])];
+  return { say: [...once, ...x.say.filter(s => !x.once.includes(s))], once };
 }
 /** Items with a ticket key that the last pull didn't return: deleted, moved or outside the scope now. */
 export function syncGone(P: Plan, st: { records: SyncRec[] }) {

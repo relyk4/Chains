@@ -1318,6 +1318,33 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#impclose').click(); await settle();
       $(`#plans [data-plan="${back}"]`).click(); await settle()}}
 
+  // Trackers, group 7 of the QA work order (#697): one block. The smoke has no tracker behind it, so the server's answer
+  // to a pull is canned here; the pulls against the fake Jira are in tests/api.
+  {const back = $('#plans .rli:is(.on,.cur)').dataset.plan, realFetch = w.fetch;
+    // What a pull says once stays in Live sync after the toast has gone (#666): PLAT-12 has our own notes, and Jira's
+    // description says something else.
+    $('#imp-file').click(); await settle(); $('#impx').value = 'Summary,Issue key,Issue Type,Description\nProfile page,PLAT-12,Story,Our own notes\n'; $('#impparse').click(); await settle();
+    await pick($('#im-dest'), 'new'); $('#impgo').click(); await saved();
+    const pid = $('#plans .rli:is(.on,.cur)').dataset.plan, note = 'Description changed in Jira for PLAT-12; your notes were kept.', notes = () => $$('#dr [data-synote]').map(p => p.textContent);
+    let pulls = 0, desc = 'Jira says: the name and the team';
+    const pull = () => ({int: 'jira', scope: 'project = PLAT', label: 'Jira', ts: ++pulls, owns: ['name', 'status', 'owner', 'due'], records: [{key: 'PLAT-12', title: 'Profile page', type: 'Story', status: 'To Do', status_category: 'todo', assignee: '', due: '', start: '', done: '', parent_key: '', blocks: [], labels: [], release: '', url: '', notes: desc}]});
+    w.fetch = (u, o) => String(u).endsWith(`/api/plans/${pid}/sync`) ? Promise.resolve(new Response(JSON.stringify(pull()), {headers: {'Content-Type': 'application/json'}})) : realFetch(u, o);
+    const tick = async () => {const before = pulls; for (const t of w.ticks) t(); await until(() => pulls > before, 'the minute tick to fetch a newer pull'); await saved()};
+    await planSet(); await pick($('#c-sync'), 'jira'); await settle();
+    // Linking pulls by itself, as the minute tick does.
+    {const f = $('#c-scope'); typeTo(f, 'project = PLAT'); f.dispatchEvent(new w.Event('change', {bubbles: true})); f.blur(); await until(() => pulls > 0, 'the first pull'); await saved()}
+    ok($('#toast').textContent.includes(note) && notes().join() === note + ' Dismiss' && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').notes === 'Our own notes', 'a pull that finds Jira\'s description differs from our notes keeps ours, says so in the toast and lists it in Live sync: ' + notes().join());
+    await tick();
+    ok(notes().join() === note + ' Dismiss' && JSON.parse(w.localStorage.getItem('planner.syncsay.' + pid)).once.join() === note, 'a later pull applied by itself, with nothing to say, leaves the sentence listed');
+    $('#dr [data-synote] button').click(); await settle();
+    ok(!notes().length && w.localStorage.getItem('planner.syncsay.' + pid) === null, 'Dismiss takes it off the list');
+    desc = 'Jira says: the name, the team and a photo'; $('#dr [data-sa=now]').click(); await saved();
+    ok($('#toast').textContent.includes(note) && notes().join() === note + ' Dismiss', 'Jira\'s description changes again and Sync now lists it again');
+    $('#dr [data-sa=now]').click(); await saved();
+    ok($('#toast').textContent === 'Up to date with Jira.' && !notes().length, 'the next Sync now, with nothing to say, clears the list');
+    w.fetch = realFetch;
+    $('#dr [data-act=close]').click(); await settle(); $(`#plans [data-plan="${back}"]`).click(); await settle()}
+
   // Undo and the L key reach the page when no field has focus
   {const before = $('#ttl').value; const t = $('#ttl'); t.focus(); setv(t, before + ' x'); t.blur(); await settle();
     d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true})); await settle();

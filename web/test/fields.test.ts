@@ -4,7 +4,7 @@ import { norm, normViews } from '../src/model/core';
 import { recalc } from '../src/model/compute';
 import { csv, jiraCsv } from '../src/model/export';
 import { buildImport, guessMap, impApply, parseCSV } from '../src/model/import';
-import { syncApply, syncPending, type SyncField, type SyncRec } from '../src/model/sync';
+import { syncApply, syncKeep, syncPending, type SyncField, type SyncRec } from '../src/model/sync';
 import type { Plan, ViewCtx } from '../src/model/types';
 import { shortHash } from '../../shared/hash';
 
@@ -78,10 +78,31 @@ describe('live sync', () => {
     x = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
     expect([task(S).notes, task(S).custom![ac.id]]).toEqual(['Mine', 'Unsent']);
     expect(x.say).toEqual(['Description changed in Jira for PLAT-1; your notes were kept.', 'Kept your unsent Acceptance criteria on PLAT-1; Jira changed it too.']);
+    // Both are said by this pull only (#666): the next one finds nothing new, so Live sync has to keep them on show.
+    expect(x.once).toEqual(x.say);
+    const again = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
+    expect([again.say, again.once, task(S).notes]).toEqual([[], [], 'Mine']);
     // Emptied notes take the description again.
     task(S).notes = ''; syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
     expect(task(S).notes).toBe('D3');
     expect(norm(JSON.parse(JSON.stringify(S)))!.items.find(i => i.id === 't')!.synced).toEqual({ notes: shortHash('D3'), custom: { [ac.id]: shortHash('A3') } });
+  });
+  // #666: "Description changed in Jira for PLAT-12; your notes were kept" was in a toast only.
+  test('what a pull says once stays on show until the next pull that is asked for; a background pull never takes it away', () => {
+    const desc = 'Description changed in Jira for PLAT-12; your notes were kept.', kept = 'Kept your unsent Risk on PLAT-12; Jira changed it too.';
+    const held = 'Blocked was set in this plan for PLAT-13 and stays, whatever Jira says, until you change the status here or the issue is done.';
+    // The pull that notices it, asked for or not, puts it on show with what holds at every pull.
+    const a = syncKeep(null, { say: [held, desc], once: [desc] }, true);
+    expect(a).toEqual({ say: [desc, held], once: [desc] });
+    // Pulls applied in the background keep it, add their own and refresh the rest.
+    const b = syncKeep(a, { say: [held], once: [] }, false);
+    expect(b).toEqual({ say: [desc, held], once: [desc] });
+    const c = syncKeep(b, { say: [kept], once: [kept] }, false);
+    expect(c).toEqual({ say: [desc, kept], once: [desc, kept] });
+    expect(syncKeep(c, { say: [desc], once: [desc] }, false).once).toEqual([desc, kept]);
+    // Sync now: the list is what that pull says.
+    expect(syncKeep(c, { say: [held], once: [] }, true)).toEqual({ say: [held], once: [] });
+    expect(syncKeep(c, { say: [], once: [] }, true)).toEqual({ say: [], once: [] });
   });
   test('notes written before the first pull are kept', () => {
     const S = norm({ title: 'P', items: items() })!; task(S).notes = 'Planning notes';
