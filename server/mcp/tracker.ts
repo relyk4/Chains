@@ -2,7 +2,7 @@
 // merge requests, and import a team's sprints from a Jira board or GitLab iterations. A plan's pull is applied the way
 // the page applies it (model/sync.ts syncApply, then one save with the rev it read); what Send would write is the
 // page's syncPending. The routes do the fetching, the allow-lists and the writing rules; no tool sees a tracker token.
-import { syncApply, syncGone, syncPending, type SyncState } from "../../web/src/model/sync";
+import { heldSay, syncApply, syncGone, syncPending, type SyncState } from "../../web/src/model/sync";
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
 import { refusal, type Ctx, type Out, type Tool } from "./kit";
@@ -65,7 +65,8 @@ export const TRACKER_TOOLS: Tool[] = [
       const ints = await ctx.api("GET", "/api/integrations"), it = ints.status === 200 ? ((ints.body).items as JsonVal[]).find(x => x.kind === st.int) : undefined;
       if (!it?.can_write) return { summary: "This tracker is read only; an admin can allow writing in Settings > Integrations.", error: true };
       const pend = syncPending(now.S, st as Pulled, !!it.can_create);
-      if (!pend.say.length) return { summary: "Nothing to send: the tracker already matches this plan." };
+      const held = heldSay(pend.held, st.label);
+      if (!pend.say.length) return { summary: `Nothing to send: the tracker already matches this plan.${held && " " + held}` };
       const r = await ctx.api("POST", `/api/plans/${o.id}/push`, { changes: pend.changes, create: pend.create });
       if (r.status >= 400) return refusal(r);
       const b = r.body, made = b.created as { item_id: string; key: string; url?: string }[];

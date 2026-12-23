@@ -55,6 +55,30 @@ describe("McpTrackerTest", () => {
       expect((await tool("plan_push", { plan: pid })).summary).toBe("This tracker is read only; an admin can allow writing in Settings > Integrations.");
     },
 
+    // #667: Blocked set in a linked plan is the plan's own state. PLAT-12 is In Progress in the fake Jira.
+    async test_3b_blocked_set_in_the_plan_survives_a_sync() {
+      await b.setupJira({ can_write: true });
+      // The fake starts each test afresh: take its values and send the plan's link again before the status changes.
+      await tool("plan_sync", { plan: pid }); await tool("plan_push", { plan: pid });
+      const item = async () => (await ok("GET", `/api/plans/${pid}`)).data.items.find((i: Json) => i.key === "PLAT-12");
+      expect((await item()).status).toBe("doing");
+      await ok("POST", `/api/plans/${pid}/edits`, { base_rev: (await ok("GET", `/api/plans/${pid}`)).rev, edits: [{ op: "set", id: "t2", set: { status: "blocked" } }] });
+      // Nothing changed in Jira: the sync leaves Blocked and says why.
+      const r = await tool("plan_sync", { plan: pid });
+      expect([r.isError, r.summary, r.notes, (await item()).status]).toEqual([false, "Already up to date with the tracker.",
+        ["Blocked was set in this plan for PLAT-12 and stays, whatever Jira says, until you change the status here or the issue is done."], "blocked"]);
+      // Send writes nothing to Jira for it, and says so.
+      b.fake.reqs.length = 0;
+      expect((await tool("plan_push", { plan: pid })).summary).toBe("Nothing to send: the tracker already matches this plan. Blocked is not sent: it is this plan's own mark, and Jira keeps its status for PLAT-12.");
+      expect(b.fake.writes()).toEqual([]);
+      // Jira moves it to In Review (still in progress): Blocked stays. Jira says Done: the plan follows.
+      b.fake.issues["PLAT-12"]!.status = "In Review";
+      await tool("plan_sync", { plan: pid }); expect((await item()).status).toBe("blocked");
+      b.fake.issues["PLAT-12"]!.status = "Done";
+      const d = await tool("plan_sync", { plan: pid });
+      expect([d.notes, d.updated, (await item()).status]).toEqual([[], 1, "done"]);
+    },
+
     async test_4_a_team_s_sprints_from_its_board() {
       const team = (await ok("POST", "/api/teams", { name: "Platform" })).id;
       await b.call("PUT", "/api/integrations/jira", { boards: { [team]: "7" } });

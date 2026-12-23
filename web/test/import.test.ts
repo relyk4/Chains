@@ -254,7 +254,8 @@ describe('live sync matches sync.js', () => {
       st.records[1]!.assignee = ''; st.records[1]!.due = ''; st.records[1]!.title = 'Story 2'; Sy.syncApply(P, st); out.push(clone(P));
       out.push(Sy.syncGone(P, st).map((i: any) => i.key));
       P.items.find(i => i.key === 'SYN-3')!.status = 'doing'; P.items.find(i => i.key === 'SYN-2')!.owner = 'Lee';
-      out.push(Sy === sy ? sy.syncPending(P, st, true) : (put(old, 'S', P), old.Sync.syncPending(st, true)));
+      // held (#667) is new: the classic Send said nothing about Blocked.
+      out.push(Sy === sy ? { ...sy.syncPending(P, st, true), held: undefined } : (put(old, 'S', P), old.Sync.syncPending(st, true)));
       return { out, P };
     };
     const A = clone(S); put(old, 'S', A);
@@ -270,6 +271,50 @@ describe('live sync matches sync.js', () => {
     three.deps = []; two.deps = [core.link(three.id, 'FS')];
     const x = sy.syncApply(P, st);
     expect([three.deps, x.say]).toEqual([[], ['1 link from Jira would make a loop and was skipped.']]);
+  });
+  // #667, the ticket's case: PLAT-12 "Profile page" is In progress in Jira and is set to Blocked in the plan.
+  describe('Blocked set in the plan is the plan\'s own (#667)', () => {
+    const jira = (cat = 'doing', status = 'In Progress') => ({ ...pull(), int: 'jira', records: [rec('PLAT-10', 'Account portal', 'Epic', 'doing'), rec('PLAT-12', 'Profile page', 'Story', cat, { status, parent_key: 'PLAT-10' })] });
+    const linked = () => { const P: Plan = { ...core.blank(), items: [] }; sy.syncApply(P, jira()); return { P, t: P.items.find(i => i.key === 'PLAT-12')! } };
+    const held = 'Blocked was set in this plan for PLAT-12 and stays, whatever Jira says, until you change the status here or the issue is done.';
+    test('a pull with nothing changed in Jira keeps it, and says so', () => {
+      const { P, t } = linked(); expect(t.status).toBe('doing');
+      t.status = 'blocked'; t.startedOn = '2027-01-11';
+      const before = JSON.stringify(P), x = sy.syncApply(P, jira());
+      expect([t.status, x.say, JSON.stringify(P) === before]).toEqual(['blocked', [held], true]);
+      // Jira moving it between To Do and In Progress changes nothing either, the actual start included.
+      expect([sy.syncApply(P, jira('todo', 'To Do')).say, t.status, t.startedOn]).toEqual([[held], 'blocked', '2027-01-11']);
+    });
+    test('Send changes sends nothing for it and names it', () => {
+      const { P, t } = linked(); t.status = 'blocked';
+      const o = sy.syncPending(P, jira(), false);
+      expect([o.changes, o.say, o.held, sy.heldSay(o.held, 'Jira')]).toEqual([[], [], ['PLAT-12'], 'Blocked is not sent: it is this plan\'s own mark, and Jira keeps its status for PLAT-12.']);
+      t.status = 'doing'; expect([sy.syncPending(P, jira(), false).held, sy.heldSay([], 'Jira')]).toEqual([[], '']);
+    });
+    test('it goes when the status is changed in the plan, or when Jira says Done', () => {
+      const a = linked(); a.t.status = 'blocked'; sy.syncApply(a.P, jira());
+      a.t.status = 'todo';
+      expect([sy.syncApply(a.P, jira()).say, a.t.status]).toEqual([[], 'doing']);
+      const b = linked(); b.t.status = 'blocked';
+      expect([sy.syncApply(b.P, jira('done', 'Done')).say, b.t.status]).toEqual([[], 'done']);
+    });
+    test('a Blocked that Jira brought (a status named Blocked) still follows Jira', () => {
+      const { P, t } = linked();
+      expect([sy.syncApply(P, jira('doing', 'Blocked')).say, t.status, t.synced, sy.syncPending(P, jira('doing', 'Blocked'), false).held]).toEqual([[], 'blocked', { blocked: true }, []]);
+      // The mark survives a save and a reload, and goes with the status.
+      expect(core.norm(JSON.parse(JSON.stringify(P)))!.items.find(i => i.key === 'PLAT-12')!.synced).toEqual({ blocked: true });
+      expect([sy.syncApply(P, jira()).say, t.status, t.synced]).toEqual([[], 'doing', undefined]);
+      expect(core.norm({ ...JSON.parse(JSON.stringify(P)), items: P.items.map(i => i.key === 'PLAT-12' ? { ...i, synced: { blocked: true } } : i) })!.items.find(i => i.key === 'PLAT-12')!.synced).toBeUndefined();
+      // Jira blocks it, the plan agrees, Jira unblocks it: the plan follows.
+      t.status = 'blocked'; sy.syncApply(P, jira('doing', 'Blocked')); sy.syncApply(P, jira());
+      expect(t.status).toBe('doing');
+    });
+    test('a plan with its own statuses keeps the Blocked status it named', () => {
+      const { P, t } = linked();
+      P.statuses = [{ id: 'todo', name: 'Not started', cat: 'todo' }, { id: 'doing', name: 'In progress', cat: 'doing' }, { id: 'blocked', name: 'Blocked', cat: 'blocked' }, { id: 'legal', name: 'With legal', cat: 'blocked' }, { id: 'done', name: 'Done', cat: 'done' }];
+      t.status = 'blocked'; t.st = 'legal';
+      expect([sy.syncApply(P, jira()).say, t.status, t.st]).toEqual([[held], 'blocked', 'legal']);
+    });
   });
   test('an epic\'s Start and Due fill its feature, follow the tracker, and a changed one is sent (#557)', () => {
     const st = { ...pull(), owns: ['name', 'status', 'owner', 'due', 'startBy'] };

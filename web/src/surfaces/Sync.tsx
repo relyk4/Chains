@@ -3,7 +3,7 @@
 // The server pulls and caches issues; the page runs them through the import's matcher (model/sync.ts). Never deletes.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { okUrl, tkUrl } from '../model/core';
-import { syncApply, syncGone, syncPending, type Change, type SyncState } from '../model/sync';
+import { heldSay, syncApply, syncGone, syncPending, type Change, type SyncState } from '../model/sync';
 import type { Plan } from '../model/types';
 import { api, ApiError } from '../state/api';
 import { cell } from '../state/cell';
@@ -23,7 +23,7 @@ type Pulled = SyncState & { records: NonNullable<SyncState['records']> };
 /** GET api/integrations (null before it loads or when off), and the last pull for the open plan. */
 const intg = cell<Intg | null>(null), last = cell<SyncState | null>(null);
 /** Send changes: what goes out, while the dialog is open. */
-const out = cell<{ label: string; changes: Change[]; create: { item_id: string }[]; say: string[] } | null>(null);
+const out = cell<{ label: string; changes: Change[]; create: { item_id: string }[]; say: string[]; held: string[] } | null>(null);
 let openSettings = () => {};
 
 const tok = () => SS.get(K.intAdmin);
@@ -79,7 +79,7 @@ function pushOpen() {
   const p = intg.get()?.items.find(x => x.kind === st.int);
   if (!p?.can_write) { toast(`${st.label} is read only. An admin can allow writing in Settings > Integrations.`); return }
   const o = syncPending(store.get().plan.S, st as Pulled, p.can_create);
-  if (!o.say.length) { toast(`Nothing to send: ${st.label} already matches this plan.`); return }
+  if (!o.say.length) { toast(`Nothing to send: ${st.label} already matches this plan.${o.held.length ? ' ' + heldSay(o.held, st.label) : ''}`); return }
   out.set({ label: st.label, ...o });
 }
 async function send() {
@@ -100,7 +100,8 @@ function SendChanges() {
           {o ? <><h2 id="sydh">{'Send changes to ' + o.label}</h2><p id="syd-say">{`${o.say.length} ${o.say.length === 1 ? 'change goes' : 'changes go'} to ${o.label}, as you. Each one is added to History.`}</p>
             {/* A read-only summary of the changes to send, built once per opening. */}
             {/* eslint-disable-next-line @eslint-react/no-array-index-key */}
-            <ul id="syd-l" className="hint">{o.say.map((s, i) => <li key={i}>{s}</li>)}</ul></> : null}
+            <ul id="syd-l" className="hint">{o.say.map((s, i) => <li key={i}>{s}</li>)}</ul>
+            {o.held.length ? <p id="syd-held" className="hint">{heldSay(o.held, o.label)}</p> : null}</> : null}
           <div className="btns"><button className="btn pri" id="syd-go" onClick={send}>Send</button><button className="btn" id="syd-x" onClick={() => out.set(null)}>Cancel</button></div>
   </DialogShell>;
 }
@@ -140,7 +141,7 @@ export function LiveSync() {
     {g.length ? <p className="hint">{`${g.length} ${g.length === 1 ? 'item has a ticket' : 'items have tickets'} the last pull didn't return: ${g.slice(0, 6).map(i => i.key).join(', ')}${g.length > 6 ? '…' : ''}. They stay in the plan; delete them yourself if they are gone for good.`}</p> : null}
     {st?.warnings?.map(w => <p className="hint ferr" key={w}>{w}</p>)}
     <div className="btns"><button className="btn" data-sa="now" disabled={!ln.scope} onClick={syncNow}><Ico n="download" />Sync now</button><Tip tip={p.can_write ? '' : 'Read only. An admin can allow sending changes in Settings > Integrations'} wrap={!p.can_write}><button className="btn" data-sa="push" disabled={!p.can_write} onClick={pushOpen}><Ico n="upload" />Send changes</button></Tip></div>
-    <p className="hint">{`${p.label} decides names, status, assignee and dates (and adds Blocks links). It fills notes from the description and mapped custom fields, but never over your own edits. The plan keeps its steps, link types and lag, pins and where items sit. `}{p.can_write ? <><i>Send changes</i>{' writes this plan\'s status, assignee, due dates, Blocks links and writable custom fields back.'}</> : 'Read only: nothing is sent back to the tracker.'}</p>
+    <p className="hint">{`${p.label} decides names, status, assignee and dates (and adds Blocks links). Blocked is the plan's own: a task you mark Blocked here stays so until you change its status here or the issue is done. It fills notes from the description and mapped custom fields, but never over your own edits. The plan keeps its steps, link types and lag, pins and where items sit. `}{p.can_write ? <><i>Send changes</i>{' writes this plan\'s status, assignee, due dates, Blocks links and writable custom fields back.'}</> : 'Read only: nothing is sent back to the tracker.'}</p>
     <SendChanges />
   </>;
 }
