@@ -233,7 +233,9 @@ type Val = (r: string[], f: string) => string;
 /** Reading a field from a row: its columns (several for a field Jira repeats, such as Labels), their non-empty cells,
  * and those cells as one value. */
 function reader(m: FieldMap, head: string[]) {
-  const cols = (f: string) => m[f]! < 0 ? [] : IMULTI.has(f) ? head.map((h, i) => h === head[m[f]!] ? i : -1).filter(i => i >= 0) : [m[f]!];
+  // A field's columns are worked out once: every cell read asks for them (#655).
+  const known = new Map<string, number[]>(), find = (f: string) => m[f]! < 0 ? [] : IMULTI.has(f) ? head.map((h, i) => h === head[m[f]!] ? i : -1).filter(i => i >= 0) : [m[f]!];
+  const cols = (f: string) => { let c = known.get(f); if (!c) known.set(f, c = find(f)); return c };
   const vals = (r: string[], f: string) => cols(f).map(i => String(r[i] ?? '').trim()).filter(Boolean);
   const val: Val = (r, f) => vals(r, f).join(IMULTI.has(f) ? ',' : ' ');
   return { cols, vals, val };
@@ -405,12 +407,16 @@ const keyOf = (i: Item) => String(i.key || '').trim().toLowerCase();
 // there. A ctx item only places what's under it: matched, it isn't updated.
 function impMatch(P: Plan, b: Built): Matched {
   const idm: Record<string, string> = {}, upd: [Item, ImpItem][] = [], used = new Set<string>(), amb = new Set<string>(), clash = new Map<string, Item>(), k = keyOf, nm = (i: Item) => i.name.trim().toLowerCase(); let add: ImpItem[] = [];
+  // The plan's items by id, by key and by name, each list in plan order: the first that fits is the one a search of the
+  // whole plan would find, without searching the whole plan for every row (#655).
+  const byId = new Map<string, Item[]>(), byKey = new Map<string, Item[]>(), byName = new Map<string, Item[]>(), put = (m: Map<string, Item[]>, key: string, e: Item) => { const l = m.get(key); if (l) l.push(e); else m.set(key, [e]) };
+  for (const e of P.items) { put(byId, e.id, e); if (k(e)) put(byKey, k(e), e); put(byName, nm(e), e) }
   for (const it of b.items) {
-    const p = it.parent ? idm[it.parent] || it.parent : null, ok = (e: Item) => e.type === it.type && !used.has(e.id), named = (e: Item) => ok(e) && nm(e) === nm(it) && !(k(e) && k(it));
-    let e = (it.rid && P.items.find(e => ok(e) && e.id === it.rid)) || (k(it) && P.items.find(e => ok(e) && k(e) === k(it))) || P.items.find(e => named(e) && e.parent === p);
-    if (!e && (it.type === 'obj' || it.type === 'feat')) { const all = P.items.filter(named); if (all.length === 1) e = all[0]; else if (all.length) amb.add(it.id) }
+    const p = it.parent ? idm[it.parent] || it.parent : null, ok = (e: Item) => e.type === it.type && !used.has(e.id), named = (e: Item) => ok(e) && !(k(e) && k(it)), same = byName.get(nm(it)) ?? [];
+    let e = (it.rid && byId.get(it.rid)?.find(ok)) || (k(it) && byKey.get(k(it))?.find(ok)) || same.find(e => named(e) && e.parent === p);
+    if (!e && (it.type === 'obj' || it.type === 'feat')) { const all = same.filter(named); if (all.length === 1) e = all[0]; else if (all.length) amb.add(it.id) }
     if (e) { idm[it.id] = e.id; used.add(e.id); if (!it.ctx) upd.push([e, it]) } else add.push(it);
-    if (!e && !it.ctx && k(it)) { const o = P.items.find(e => e.type !== it.type && k(e) === k(it)); if (o) clash.set(it.id, o) }
+    if (!e && !it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
   }
   for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
   return { idm, upd, add, amb, clash };
@@ -445,9 +451,10 @@ export const impDry = (P: Plan, b: Built): Applied => impApply(JSON.parse(JSON.s
  * it is; add, the import adds it (neither: a group the import made up and has no use for); amb, its name is on more
  * than one item in P; clash, the kind of the plan's item that has its ticket key ('' for none). */
 export interface Result { e: string; same: boolean; add: boolean; amb: boolean; clash: ItemType | '' }
-/** What importing b into plan P does to each of b's items (the preview's Result column). P and b are left as they are. */
-export function impResults(P: Plan, b: Built) {
-  const x = impDry(P, b), added = new Set(x.add.map(i => i.id)), out = new Map<string, Result>();
+/** What importing b into plan P does to each of b's items (the preview's Result column). P and b are left as they are.
+ * x: impDry(P, b), when the caller has it. */
+export function impResults(P: Plan, b: Built, x = impDry(P, b)) {
+  const added = new Set(x.add.map(i => i.id)), out = new Map<string, Result>();
   for (const it of b.items) { const e = x.idm[it.id] ?? ''; out.set(it.id, { e, same: !!e && !x.ch.has(e), add: added.has(it.id), amb: x.amb.has(it.id), clash: x.clash.get(it.id)?.type ?? '' }) }
   return out;
 }
@@ -470,7 +477,8 @@ export function impApply(P: Plan, b: Built): Applied {
   // A task's status by the name its row gives, when the plan has its own statuses (#389) and one has that name.
   const L = P.statuses, named = (e: Item, it: ImpItem) => { const n = it.stn; delete it.stn; if (!L || e.type !== 'task' || !b.hasSt) return; const s = n ? stByName(L, n) : undefined; if (s?.cat === e.status) e.st = s.id; else delete e.st; tidySt(L, e) };
   // Jira puts the Fix Version on every issue; a task whose feature already has that release just inherits it.
-  const inh = (it: ImpItem, par: string | null) => { if (it.type === 'task' && it.rel && (P.items.find(i => i.id === par) || x.add.find(i => i.id === par))?.rel === it.rel) it.rel = '' };
+  const at = new Map<string, Item>(); for (const i of P.items) if (!at.has(i.id)) at.set(i.id, i); for (const i of x.add) if (!at.has(i.id)) at.set(i.id, i);
+  const inh = (it: ImpItem, par: string | null) => { if (it.type === 'task' && it.rel && par && at.get(par)?.rel === it.rel) it.rel = '' };
   for (const [e, it] of x.upd) {
     // A group the import made up from a name in the file only places rows: the plan's own keeps its name (#663).
     const made = it.auto; fix(it); if (made) continue;
@@ -525,6 +533,17 @@ export function impSummary(b: Built, P: Plan | null, left = 0, lbl: Readonly<Rec
   }
   if (left) s += ` ${pl(left, 'row')} not selected${b.cut ? `; ${pl(b.cut, 'link')} to or from them will be skipped` : ''}.`;
   return s;
+}
+/** How large a plan the import may make (#655). Measured in Chromium: a plan of 40,000 items opens (slowly), one of
+ * 50,000 does not open at all; from about 10,000 a plan takes long enough to open that it is said before Import. */
+export const MAX_PLAN = 40000, SLOW_PLAN = 10000;
+/** What the dialog says about making a plan of n items, before it tries: stop when it must not go ahead. null for a
+ * plan of ordinary size. */
+export function impSize(n: number): { stop: boolean; say: string } | null {
+  const num = (v: number) => v.toLocaleString('en'), how = 'untick rows you do not need (Hide done, a type, or Find and then Unselect shown)';
+  if (n > MAX_PLAN) return { stop: true, say: `This would make a plan of ${num(n)} items, and a plan cannot open with more than ${num(MAX_PLAN)}. To import, ${how} until fewer are selected.` };
+  if (n > SLOW_PLAN) return { stop: false, say: `This will make a plan of ${num(n)} items. A plan that large is slow to open and to work in. To bring in less, ${how}.` };
+  return null;
 }
 /** The preview's notes: what changed shape or was skipped, and why. x: into a plan, impDry()'s result, for the links
  * that would make a loop with the plan's own and the keys the plan has on another kind of item. */

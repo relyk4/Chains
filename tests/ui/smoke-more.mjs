@@ -1280,6 +1280,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const want = ['obj', 'feat', 'task', 'ms', 'ext'].map(t => n(p0, t));
       ok(/export from Relyk Chains/.test($('#impmap .hint').textContent) && $('#impsum').textContent === `Found ${want[0]} objective${want[0] === 1 ? '' : 's'}, ${want[1]} feature${want[1] === 1 ? '' : 's'}, ${want[2]} task${want[2] === 1 ? '' : 's'}${want[3] ? `, ${want[3]} milestone${want[3] === 1 ? '' : 's'}` : ''}${want[4] ? `, ${want[4]} external${want[4] === 1 ? '' : 's'}` : ''}, ${links(p0)} link${links(p0) === 1 ? '' : 's'} and ${p0.releases.length} release${p0.releases.length === 1 ? '' : 's'}.` && /own CSV download, a report\. It does not hold the whole plan/.test($('#impnote').textContent), 'the CSV download imports back as the plan it was, and the notes say what it does not hold: ' + $('#impsum').textContent);
       $('#impclose').click(); await settle()}
+    // A long file (#655): only the rows the list shows are drawn, every row still counts, and a row's list of parents
+    // is made when it is opened.
+    {const long = 'Summary,Issue key,Issue Type,Parent\nBig epic,BG-1,Epic,\nOther epic,BG-2,Epic,\n' + Array.from({length: 600}, (_, i) => `Story ${i},BG-${i + 3},Story,BG-1`).join('\n') + '\n';
+      await paste(long);
+      const drawn = $$('#imprev tbody tr[data-imk]').length;
+      ok(drawn < 100 && $('#imcount').textContent === '602 of 602 rows selected.' && /^Found 1 objective, 2 features, 600 tasks/.test($('#impsum').textContent), `a 602-row file draws only the rows in view (${drawn}) and counts them all: ` + $('#impsum').textContent);
+      const under = () => $('#imprev [aria-label="BG-3 Story 0 goes under"]');
+      ok(under().textContent === 'BG-1 Big epic' && !$('.sel-m'), 'a row shows where it goes without its list of parents being made');
+      await pick(under(), 'r:1');
+      // The row is now under the other epic, 600 rows down and not drawn: Find brings it into view.
+      typeTo($('#imq'), 'Story 0'); await settle();
+      ok(under()?.textContent === 'BG-2 Other epic', 'and the list opens and works when asked: ' + under()?.textContent);
+      typeTo($('#imq'), ''); await settle();
+      $('#imnone').click(); await settle();
+      ok($('#imcount').textContent === '0 of 602 rows selected.' && $('#impgo').disabled, 'Select none unticks the rows that are not drawn too');
+      $('#impclose').click(); await settle()}
     // Damaged or wrong files (#652): a cut-off CSV says what it lost, a file that isn't text or isn't a plan file is
     // refused in plain words, and a plan file with items that lost their place is repaired and says so.
     {const pickFile = (t, n) => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};

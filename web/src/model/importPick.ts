@@ -83,7 +83,8 @@ export function setTicks(nodes: readonly PNode[], T: Ticks, idx: readonly number
     if (purpose && x.end > i + 1) for (const r of x.rows) own.add(r);
     for (let j = x.par; j >= 0; j = nodes[j]!.par) if (need(j)) for (const r of nodes[j]!.rows) on.add(r);
   }
-  if (!v) for (const i of idx) settle(nodes, on, own, nodes[i]!.par);
+  // Each parent is looked at once: unticking every row of a long file would otherwise scan it once per row (#655).
+  if (!v) for (const p of new Set(idx.map(i => nodes[i]!.par))) settle(nodes, on, own, p);
   return { on, own };
 }
 
