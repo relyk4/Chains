@@ -8,7 +8,7 @@ import type { CField, Computed } from '../model/types';
 import { blank, norm, pl } from '../model/core';
 import { fromFile, type FileRead } from '../model/importTools';
 import { repairPlan } from '../model/importOwn';
-import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSize, impSummary, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -34,7 +34,7 @@ const ENC_SAY: Record<Enc, string> = {
   'Windows-1252': ', read as Windows-1252 (Western European), since it is not UTF-8. If letters with accents look wrong in the list, save the file as "CSV UTF-8" and choose it again',
 };
 const close = () => setView({ importOpen: false });
-const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
+const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.find(r => String(r[i] ?? '').trim())?.[i] ?? '').slice(0, 60);
 
 const NOT_PLAN = 'it is not a plan file from Relyk Chains';
 /** A plan file's or a backup's text read; text that isn't JSON is no file of ours, and says so in plain words (#652). */
@@ -144,11 +144,16 @@ function Loaded({ f }: { f: File_ }) {
   const { S, C } = usePlan(), sel = useView().sel, base = f.name.replace(/\.[^.]+$/, ''), [m, setM] = useState<FieldMap>(() => f.m);
   const [sp, setSp] = useState<Spots>(() => initSpots(C, sel, base)), [under, setUnder] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [dest, setDest] = useState('new'), [T, setT] = useState<Ticks>(() => ({ on: new Set(f.rows.map((_, i) => i)), own: new Set() })), cur = dest === 'cur';
-  const src = useSrc(f, m, sp, under, cur, C, S.fields);
+  // The names typed for a new feature or objective reach the preview a moment behind the field, so a long file doesn't
+  // rebuild on every letter (#655).
+  const src = useSrc(f, m, useDeferredValue(sp), under, cur, C, S.fields);
   const full = useMemo(() => buildImport(src), [src]);
-  // Into this plan: what the import does with each item of the file. A group it made up and then has no use for (what
-  // goes in it is in the plan already) is not listed, and when no row needs a "go in" choice it isn't offered (#663).
-  const done = useMemo(() => cur ? impResults(S, full) : null, [cur, S, full]);
+  // Into this plan: one trial run of the whole file on a copy of the plan, which the Result column, the "go in"
+  // choices and, while every row is ticked, the summary all read (#655).
+  const dry = useMemo(() => cur ? impDry(S, full) : null, [cur, S, full]);
+  // What the import does with each item of the file. A group it made up and then has no use for (what goes in it is in
+  // the plan already) is not listed, and when no row needs a "go in" choice it isn't offered (#663).
+  const done = useMemo(() => dry && impResults(S, full, dry), [dry, S, full]);
   const nodes = useMemo(() => impTree(full, src, done ? new Set(full.items.filter(i => { const x = done.get(i.id); return !!x && !x.e && !x.add }).map(i => i.id)) : undefined), [full, src, done]);
   const res = useMemo<Res[] | null>(() => done && nodes.map(n => {
     const x = n.type ? done.get(n.id) : undefined;
@@ -172,11 +177,14 @@ function Loaded({ f }: { f: File_ }) {
   // The summary follows the ticks a moment behind, so a box answers at once on a long file.
   const dT = useDeferredValue(TT);
   const prev = useMemo(() => {
-    const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = buildImport(left ? { ...src, pick: dT.on, ...(has ? { has } : {}) } : src);
-    const x = cur ? impDry(S, b) : null;
+    // With every row ticked this is the whole file's build and trial run again: they are not made twice (#655).
+    const left = nodes.reduce((s, n) => s + n.rows.filter(r => !dT.on.has(r)).length, 0), b = left ? buildImport({ ...src, pick: dT.on, ...(has ? { has } : {}) }) : full;
+    const x = !cur ? null : left ? impDry(S, b) : dry;
+    // A plan too large to open is not made, and one large enough to be slow is said first (#655).
+    const big = impSize(x ? S.items.length + x.add.length : b.items.length);
     // One of the app's own downloads into a new plan: what the file doesn't hold is said with the notes (#661).
-    return { b, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
-  }, [src, nodes, dT, cur, S, C, has, f.lost, f.warn]);
+    return { b, stop: !!big?.stop, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(big ? [big.say] : []), ...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+  }, [src, full, dry, nodes, dT, cur, S, C, has, f.lost, f.warn]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
     const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on, ...(has ? { has } : {}) } : src);
@@ -192,7 +200,7 @@ function Loaded({ f }: { f: File_ }) {
       <ImportPick nodes={nodes} T={TT} setT={setT} res={res} rowDeps={full.rowDeps} has={has} need={need} goes={goes} opts={opts.pick} under={under} pickUnder={pickUnder} />
       <p id="impsum" className="dsay">{prev.sum}</p><ul id="impnote" className="hint">{prev.notes.map(t => <li key={t}>{t}</li>)}</ul>
     </div>
-    <Foot off={prev.none || !(c.task || c.feat)} go={go} />
+    <Foot off={prev.none || prev.stop || !(c.task || c.feat)} go={go} />
   </>;
 }
 

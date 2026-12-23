@@ -151,6 +151,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .imcar:hover{color:var(--ink)}
 .imty>:is(.ico,.dot,.dia,.xq){margin:0 var(--s2) 0 0;vertical-align:-.15em;color:var(--mute)}
 .imgt tr.none td{color:var(--mute)}
+/* The rows of a long file that aren't drawn (#655): one empty row as tall as all of them (--h, set by useWindow). */
+.imgt tr.imsp td{height:var(--h);padding:0;border:0}
 .imgt tr.imw td{height:auto;max-width:none;padding:var(--s2) var(--s3);white-space:normal;color:var(--late);font-size:var(--t-sm)}
 .imw .ico{margin-right:var(--s2);vertical-align:-.15em}
 .imw .lnk{margin-left:var(--s3);color:var(--accent);font-weight:var(--w-medium)}
