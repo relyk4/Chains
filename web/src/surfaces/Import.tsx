@@ -8,7 +8,7 @@ import type { CField, Computed } from '../model/types';
 import { blank, norm, pl } from '../model/core';
 import { fromFile, type FileRead } from '../model/importTools';
 import { repairPlan } from '../model/importOwn';
-import { buildImport, FileError, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, isText, readCSV, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSummary, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -26,8 +26,13 @@ const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().ends
 
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
-/** warn: what of the file could not be read (#652), said with the notes. */
-type File_ = FileRead & { name: string; warn?: string };
+/** warn: what of the file could not be read (#652), said with the notes. enc: how a text file's bytes were read (#656). */
+type File_ = FileRead & { name: string; warn?: string; enc?: Enc };
+/** How the file was read, for the line above the column choices: a file that isn't UTF-8 is a guess the person can check. */
+const ENC_SAY: Record<Enc, string> = {
+  'UTF-8': ', read as UTF-8', 'UTF-16': ', read as UTF-16 (Unicode text)',
+  'Windows-1252': ', read as Windows-1252 (Western European), since it is not UTF-8. If letters with accents look wrong in the list, save the file as "CSV UTF-8" and choose it again',
+};
 const close = () => setView({ importOpen: false });
 const sample = (rows: Rows, i: number) => i < 0 ? '' : String(rows.map(r => r[i]).find(v => String(v ?? '').trim()) ?? '').slice(0, 60);
 
@@ -52,7 +57,7 @@ async function impPlan(j: unknown): Promise<string> {
 function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (m: FieldMap) => void; dest: string; setDest: (s: string) => void }) {
   const title = usePlan().S.title, cur = useStore(s => s.cur), edit = useCanEdit();
   return <>
-    <p className="hint">{`${pl(f.rows.length, 'row')} in ${f.name}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
+    <p className="hint">{`${pl(f.rows.length, 'row')} in ${f.name}${f.enc ? ENC_SAY[f.enc] : ''}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
     <div className="imt">{IFIELDS.map(([k, l, req]) => <Fragment key={k}>
       <label htmlFor={'im-' + k}>{l + (req ? ' *' : '')}</label>
       {/* Columns are positional: their headings may repeat or be blank, so a choice's value is its index. */}
@@ -220,14 +225,15 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     if (!b.plans.length) { setMsg('This backup holds no plans.'); return }
     setMsg(''); setBk(b); setFn(n => n + 1);
   };
-  const show = (rows: Rows, name: string, warn = '') => {
+  const show = (rows: Rows, name: string, warn = '', enc?: Enc) => {
     if (rows.length < 2) { setMsg(warn ? `That file has no data rows that can be read. ${warn}` : 'That file has no data rows.'); return }
-    setMsg(''); setF({ ...fromFile(rows), name, ...(warn ? { warn } : {}) }); setFn(n => n + 1);
+    setMsg(''); setF({ ...fromFile(rows), name, ...(warn ? { warn } : {}), ...(enc ? { enc } : {}) }); setFn(n => n + 1);
   };
-  /** A .csv, .tsv or .txt file's rows. A file that isn't text (an image under a .csv name) is refused (#652). */
-  const sheet = (t: string, name: string) => {
+  /** A .csv, .tsv or .txt file's rows, or pasted text's. A file that isn't text (an image under a .csv name) is
+   * refused (#652). enc: how a file's bytes were read (#656). */
+  const sheet = (t: string, name: string, enc?: Enc) => {
     if (!isText(t)) throw new FileError('it is not a text file. Choose a CSV, an Excel (.xlsx) file or a plan file (.json)');
-    const { rows, cut } = readCSV(t); show(rows, name, cut ? cutSay(cut) : '');
+    const { rows, cut } = readCSV(t); show(rows, name, cut ? cutSay(cut) : '', enc);
   };
   // A new file or text replaces what was loaded at once (#654): if it can't be read, nothing is left to import by mistake.
   const file = async (fl: File) => {
@@ -239,7 +245,7 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     try {
       if (/\.json$/i.test(fl.name)) await json(fromJson(await fl.text()));
       else if (/\.xlsx$/i.test(fl.name)) show(await readXlsx(await fl.arrayBuffer()), fl.name);
-      else sheet(await fl.text(), fl.name);
+      else { const { text, enc } = decodeText(new Uint8Array(await fl.arrayBuffer())); sheet(text, fl.name, enc) }
     } catch (e) { setMsg(`Could not read that file: ${why(e, /\.xlsx$/i.test(fl.name))}.`) }
   };
   const paste = async () => {

@@ -1292,6 +1292,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok($('#impmsg').textContent === 'Could not read that file: it is not a plan file from Relyk Chains.', 'a plan file that is not JSON gets a plain sentence: ' + $('#impmsg').textContent);
       $('#impx').value = '{"title": broken'; $('#impparse').click(); await settle();
       ok($('#impmsg').textContent === 'Could not read that text: it is not a plan file from Relyk Chains.', 'and so does pasted text: ' + $('#impmsg').textContent);
+      // A CSV as Excel saves plain "CSV" (Windows-1252, #656): the bytes are read as such, and the dialog says so.
+      {const bytes = readFileSync(join(ROOT, 'tests', 'imports', 'latin1.csv')), imp = $('#impf');
+        Object.defineProperty(imp, 'files', {configurable: true, value: [new w.File([bytes], 'latin1.csv')]}); imp.dispatchEvent(new w.Event('change', {bubbles: true})); await until(() => $('#impsum'), 'the Windows-1252 file\'s preview');
+        ok(/Café rénovation – phase 1/.test($('#imprev').textContent) && /Zoë/.test($('#imprev').textContent) && /^2 rows in latin1\.csv, read as Windows-1252 \(Western European\), since it is not UTF-8\./.test($('#impmap .hint').textContent), 'a Windows-1252 CSV keeps its accented letters, and the dialog says how it was read: ' + $('#impmap .hint').textContent.slice(0, 90));
+        pickFile(again('again-plan.csv'), 'again-plan.csv'); await until(() => /again-plan\.csv, read as UTF-8\./.test($('#impmap .hint')?.textContent), 'a UTF-8 file says it was read as UTF-8')}
       pickFile(again('plan-orphans.json'), 'plan-orphans.json'); await saved();
       ok($('#impd') && /^Imported as a new plan, but the file needed repairs: 3 items had no place in the plan and are now under "Unplaced items"; 1 item shared an id/.test($('#impmsg').textContent) && (await api('plans')).length === n0 + 1 && $('#ttl').value === 'QA orphans' && $$('#grid .labels .lr.task').length === 4, 'a plan file with items that lost their place is repaired, shows them, and the dialog stays to say so: ' + $('#impmsg').textContent);
       $('#impclose').click(); await settle();

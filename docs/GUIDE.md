@@ -762,6 +762,10 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   A status whose name matches one of the plan's own statuses keeps it. The row
   list's *Type* shows the file's own word (an Azure DevOps Epic is "Objective ·
   Epic"), and "Not imported" names only the columns the import doesn't read.
+- A CSV is read by what its bytes are, in every browser the same: UTF-8 (with or without a byte-order mark), UTF-16
+  (Excel's "Unicode Text") and, when the file is not UTF-8, Windows-1252, which is what Excel on Windows writes for
+  plain "CSV (Comma delimited)". So Zoë, José and Müller keep their letters. The line above the column choices says
+  how the file was read; if a Windows-1252 reading shows wrong letters, save the file as "CSV UTF-8" and choose it again.
 - A file that isn't what it says is refused in plain words, and nothing is imported: an image or other file that
   isn't text under a `.csv` name, an `.xlsx` that isn't a workbook, a `.json` that isn't a plan file. A CSV that ends
   inside a quoted cell (an export that was cut off) keeps the rows above it, and the notes say how many lines could

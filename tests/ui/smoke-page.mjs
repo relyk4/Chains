@@ -51,6 +51,10 @@ async function open(base, html, errors) {
     // Radix Select reads pointerType from its pointer events; jsdom has no PointerEvent.
     w.PointerEvent = class extends w.MouseEvent {constructor(t, o = {}) {super(t, o); this.pointerType = o.pointerType ?? 'mouse'; this.pointerId = o.pointerId ?? 1}};
     w.scrollTo = (x, y) => w.scrolls.push([x, y]); w.scrollBy = () => {};
+    // Import reads a text file's bytes and decodes them itself (#656); jsdom has neither Blob.arrayBuffer nor TextDecoder.
+    // Node's TextDecoder reads Windows-1252 and UTF-16 as browsers do (checked against Chromium and WebKit).
+    w.TextDecoder = TextDecoder;
+    w.Blob.prototype.arrayBuffer ??= function () {return new Promise((res, rej) => {const fr = new w.FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsArrayBuffer(this)})};
     w.fetch = pageFetch(base);
     w.localStorage.setItem('planner.user', 'Smoke test');
     w.sessionStorage.setItem('planner.intadmin', 'smoke-admin-token');

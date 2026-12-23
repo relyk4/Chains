@@ -5,10 +5,41 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compute } from '../src/model/compute';
 import { norm, sample } from '../src/model/core';
-import { isText, parseCSV, readCSV } from '../src/model/import';
+import { buildImport, decodeText, guessMap, isText, parseCSV, readCSV } from '../src/model/import';
 import { repairPlan } from '../src/model/importOwn';
 
 const file = (f: string) => readFileSync(join(import.meta.dir, '..', '..', 'tests', 'imports', f), 'utf8');
+const bytes = (f: string) => new Uint8Array(readFileSync(join(import.meta.dir, '..', '..', 'tests', 'imports', f)));
+
+// The fixtures hold the same two rows three ways: Windows-1252 (Excel's plain "CSV"), UTF-16 with a byte-order mark
+// (Excel's "Unicode Text", tab separated) and UTF-8 with one.
+describe('a text file is read by its bytes (#656)', () => {
+  const names = (f: string) => {
+    const { text, enc } = decodeText(bytes(f)), rows = parseCSV(text), b = buildImport({ head: rows[0]!, rows: rows.slice(1), m: guessMap(rows[0]!, rows.slice(1)), place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } });
+    return [enc, rows[0]![0], ...b.items.filter(i => i.type !== 'obj').map(i => `${i.name}/${i.owner}`)];
+  };
+  const want = ['Name', 'Crème brûlée/', 'Café rénovation – phase 1/Zoë', 'Señor Müller’s review/José'];
+  test('Excel\'s plain CSV (Windows-1252) keeps its accented letters and its dash', () => {
+    expect(names('latin1.csv')).toEqual(['Windows-1252', ...want]);
+    // Read as UTF-8, as file.text() does, every one of them is lost.
+    expect(file('latin1.csv')).toContain('Caf\ufffd r\ufffdnovation \ufffd phase 1');
+  });
+  test('a byte-order mark decides: UTF-16 as Excel\'s Unicode Text, and UTF-8', () => {
+    expect(names('utf16le.csv')).toEqual(['UTF-16', ...want]);
+    expect(names('utf8-bom.csv')).toEqual(['UTF-8', ...want]);
+  });
+  test('without a mark: UTF-8 when the bytes are UTF-8, UTF-16 when every other byte is zero, else Windows-1252', () => {
+    const enc = (b: number[]) => { const r = decodeText(new Uint8Array(b)); return [r.enc, r.text] };
+    expect(enc([...new TextEncoder().encode('Zoë – ok')])).toEqual(['UTF-8', 'Zoë – ok']);
+    expect(enc([0x5A, 0x6F, 0xEB])).toEqual(['Windows-1252', 'Zoë']);
+    expect(enc([0x5A, 0, 0x6F, 0, 0xEB, 0])).toEqual(['UTF-16', 'Zoë']);
+    expect(enc([0, 0x5A, 0, 0x6F, 0, 0xEB])).toEqual(['UTF-16', 'Zoë']);
+    expect(enc([0xFE, 0xFF, 0, 0x5A])).toEqual(['UTF-16', 'Z']);
+    expect(enc([])).toEqual(['UTF-8', '']);
+    // An image is not UTF-8, so it is read as Windows-1252, and what comes out is not text: still refused (#652).
+    expect([decodeText(bytes('png-renamed.csv')).enc, isText(decodeText(bytes('png-renamed.csv')).text)]).toEqual(['Windows-1252', false]);
+  });
+});
 
 describe('a damaged or wrong file (#652)', () => {
   test('a CSV that ends inside a quoted cell keeps the rows above it and says how many lines were lost', () => {
