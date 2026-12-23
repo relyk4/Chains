@@ -78,17 +78,31 @@ function owned(it: Item, r: SyncRec, own: Set<string>) {
   if (own.has('labels')) { const ls = normLabels((r.labels ?? []).filter(l => !/^relyk-(milestone|external)$/i.test(l))); if (ls.length) it.labels = ls; else delete it.labels }
   if (own.has('sp') && it.type === 'task' && okSp(r.sp)) it.sp = r.sp;
 }
+const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
+/** A task whose Blocked was set in the plan, not brought by the tracker (#667): a pull keeps it and Send leaves it out. */
+const ownBlocked = (it: Item) => it.type === 'task' && it.status === 'blocked' && !it.synced?.blocked;
+/** What Send changes says about the tasks it leaves Blocked in the plan only; '' when there is none. */
+export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked is not sent: it is this plan's own mark, and ${label} keeps its status for ${few(keys)}.` : '';
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
- * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`. */
+ * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`.
+ * Blocked set in the plan is the plan's own state (#667): it stays until the status is changed in the plan or the
+ * tracker says Done, and `say` names the tasks. */
 export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & { say: string[] } {
   const say: string[] = [], mapped = syncFields(P, st, say);
-  const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom } }]));
+  const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
   const b = buildImport(syncRows(st, mapped, P.fields ?? [])), x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
-  const desc: string[] = [], kept: string[] = [];
-  const follow = (e: Item, r: SyncRec) => {
+  const desc: string[] = [], kept: string[] = [], held: string[] = [];
+  /** tb: the tracker itself says Blocked (the import read its status so). */
+  const follow = (e: Item, r: SyncRec, tb: boolean) => {
     const w = was.get(e.id), base = e.synced ?? {}, next: NonNullable<Item['synced']> = {}, d = r.notes ?? '';
+    if (w?.own && !tb && e.status !== 'done') {
+      // The import cleared the actual dates of a task it took back to Not started; they are the Blocked task's still.
+      e.status = 'blocked'; e.startedOn ||= w.own.startedOn; e.doneOn ||= w.own.doneOn; if (w.own.st) e.st = w.own.st; else delete e.st;
+      held.push(r.key);
+    }
+    if (tb && e.type === 'task') next.blocked = true;
     if (w) { e.notes = w.notes; if (w.custom) e.custom = w.custom; else delete e.custom }
     if (!e.notes.trim() || hv(e.notes) === base.notes) e.notes = d;
     else if (hv(d) !== base.notes && d !== e.notes) desc.push(r.key);
@@ -98,13 +112,13 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
       if (hv(loc) === b) setCustom(e, f.id, jv); else if (h !== b && String(jv) !== String(loc ?? '')) kept.push(`${f.name} on ${r.key}`);
       if (h) (next.custom ??= {})[f.id] = h;
     }
-    if (next.notes !== undefined || next.custom) e.synced = next; else delete e.synced;
+    if (next.notes !== undefined || next.custom || next.blocked) e.synced = next; else delete e.synced;
   };
   for (const [e, it] of x.upd) { const r = rec(e); if (!r) continue; if (own.has('owner') && e.owner !== (it.owner || '')) { e.owner = it.owner || ''; delete e.ownerId } if (own.has('due')) e.due = it.due || ''; if (own.has('startBy')) e.startBy = it.startBy || ''
     // Back in the backlog: a blank sprint clears it (#336).
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
-    follow(e, r) }
-  for (const it of x.add) { const r = rec(it); if (r) follow(it, r) }
+    follow(e, r, it.status === 'blocked') }
+  for (const it of x.add) { const r = rec(it); if (r) follow(it, r, it.status === 'blocked') }
   // Objectives and features (#557): the import leaves their dates blank, so they come from the record. Like a task's,
   // they follow the tracker when it owns them; a new one takes what the tracker has.
   const added = new Set(x.add), gs = grpStart(st);
@@ -115,7 +129,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
     if (it.due && it.startBy && it.startBy > it.due) it.startBy = '';
   }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r) owned(it, r, own); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
-  const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
+  if (held.length) say.push(`Blocked was set in this plan for ${few(held)} and stays, whatever ${st.label} says, until you change the status here or the issue is done.`);
   if (desc.length) say.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
   if (kept.length) say.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
@@ -132,10 +146,11 @@ const SYST: Record<string, string> = { todo: 'Not started', doing: 'In progress'
 /** status_name (#389): the plan's own status name, which Jira moves to when it has a status of that name. */
 export interface Change { item_id: string; key: string; status?: string; status_name?: string; assignee?: string; due?: string; start?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
 /** What Send changes would write: status (not Blocked), owner, due, Blocks links and writable mapped fields per keyed
- * task; keyless tasks to create; and a keyed objective's or feature's Due (and Start where the tracker has one, #557). */
+ * task; keyless tasks to create; and a keyed objective's or feature's Due (and Start where the tracker has one, #557).
+ * held: the keys of the tasks Blocked in the plan only, which nothing is sent for (#667; heldSay() words it). */
 export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[]; owns?: string[]; int?: string }, canCreate: boolean) {
   const wf = (st.fields ?? []).filter(m => m.write).flatMap(m => { const f = planField(S, m); return f && f.type === m.type ? [[m, f] as const] : [] });
-  const by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), ch: Change[] = [], make: { item_id: string }[] = [], say: string[] = [];
+  const by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), ch: Change[] = [], make: { item_id: string }[] = [], say: string[] = [], held: string[] = [];
   const ownDue = (st.owns || []).includes('due'), gs = grpStart(st);
   for (const it of S.items) {
     if ((it.type === 'obj' || it.type === 'feat') && String(it.key || '').trim()) {
@@ -148,6 +163,7 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
     if (it.type !== 'task') continue; const k = String(it.key || '').trim();
     if (!k) { if (canCreate) { make.push({ item_id: it.id }); say.push(`New issue: ${it.name || 'Untitled'}`) } continue }
     const r = by.get(k.toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [];
+    if (ownBlocked(it) && r.status_category !== 'done') held.push(r.key);
     // With its own statuses (#389) a plan also sends a change of status within a category, by name.
     // Only when Jira's status is another of the plan's statuses: one the plan hasn't can't be matched, so it'd be sent forever.
     const ps = S.statuses ? stOf(S.statuses, it) : null, js = S.statuses && r.status ? stByName(S.statuses, r.status) : undefined, renamed = !!ps && !!js && js.id !== ps.id;
@@ -162,5 +178,5 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
     }
     if (w.length) { ch.push(c); say.push(`${r.key}: ${w.join('; ')}`) }
   }
-  return { changes: ch, create: make, say };
+  return { changes: ch, create: make, say, held };
 }

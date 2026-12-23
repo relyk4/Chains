@@ -656,8 +656,13 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   what Jira can't hold: steps, link types and lag, pins and where items sit. A
   sync never deletes anything: issues missing from the pull are listed in
   *Live sync* for you to deal with. Local edits to the fields Jira decides are
-  replaced at the next pull that changes something, so send them first when
-  writing is on.
+  replaced at the next pull, so send them first when writing is on. **Blocked
+  is the exception:** Jira has no such status category, so a task you mark
+  Blocked in the plan stays Blocked until you change its status in the plan or
+  the issue is Done in Jira. Blocked is never sent, and both *Sync now* and
+  *Send changes* name the tasks that are Blocked in the plan only. A Blocked
+  that Jira itself brought (a Jira status named like "Blocked") follows Jira,
+  as before. GitHub and GitLab are the same.
 - **Custom fields** (Jira card, *Custom fields*): each row maps a Jira field,
   by id (`customfield_10042`) or by the name Jira shows, to a plan custom field
   of the type picked (text, number, date or choice). A sync makes the field in
