@@ -9,8 +9,8 @@ import type { Plan } from '../src/model/types';
 import { bigCsv } from './bigCsv';
 
 const src = (n: number): ImportSrc => ({ ...fromFile(parseCSV(bigCsv(n))), place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } });
-/** The quickest of three runs, in ms: a busy machine slows a run down, never speeds one up. */
-const quickest = (f: () => unknown) => Math.min(...[0, 1, 2].map(() => { const t = performance.now(); f(); return performance.now() - t }));
+/** The quickest of three runs of what make() hands back, in ms: a busy machine slows a run down, never speeds one up. */
+const quickest = (make: () => () => unknown) => Math.min(...[0, 1, 2].map(() => { const f = make(), t = performance.now(); f(); return performance.now() - t }));
 
 describe('large files (#655)', () => {
   test('a file of 5,000 rows builds, imports and matches as a small one does', () => {
@@ -22,18 +22,22 @@ describe('large files (#655)', () => {
     const x = impDry(P, buildImport(s));
     expect([x.add.length, x.upd.length, x.ch.size, impSummary(buildImport(s), P)]).toEqual([0, 5000, 0, 'Nothing to add, nothing to update.']);
   });
-  test('four times the rows take about four times as long, not sixteen', () => {
+  test('eight times the rows take about eight times as long, not sixty-four', () => {
     const run = (n: number) => {
       const s = src(n), P: Plan = { ...blank(), items: [] }; impApply(P, buildImport(s));
-      const b = buildImport(s), nodes = impTree(b, s), rows = nodes.flatMap((x, i) => x.rows.length ? [i] : []), T = { on: new Set(s.rows.map((_, i) => i)), own: new Set<number>() };
+      const b = buildImport(s), nodes = impTree(b, s), rows = nodes.flatMap((x, i) => x.rows.length ? [i] : []);
       return {
-        'import into a new plan': quickest(() => impApply({ ...blank(), items: [] }, buildImport(s))),
-        'import into the plan that has it': quickest(() => impDry(P, b)),
-        'Select none': quickest(() => setTicks(nodes, T, rows, false, () => true)),
+        'import into a new plan': quickest(() => () => impApply({ ...blank(), items: [] }, buildImport(s))),
+        'import into the plan that has it': quickest(() => () => impDry(P, b)),
+        // Every row ticked anew each time: a second Select none would have nothing to do.
+        'Select none': quickest(() => { const T = { on: new Set(s.rows.map((_, i) => i)), own: new Set<number>() }; return () => setTicks(nodes, T, rows, false, () => true) }),
       };
     };
-    const small = run(5000), large = run(20000);
-    for (const k of Object.keys(small) as (keyof typeof small)[]) expect(`${k}: ${large[k] / small[k] < 10 ? 'grows with the file' : `${(large[k] / small[k]).toFixed(1)} times slower for 4 times the rows`}`).toBe(`${k}: grows with the file`);
+    const small = run(5000), large = run(40000);
+    // Eight times the rows: about 8 times as long when the work grows with the file, 64 when with its square. Under
+    // QUICK ms the clock is too coarse to compare, and nothing that quick at 40,000 rows is a problem.
+    const QUICK = 50, say = (k: keyof typeof small) => large[k] < QUICK || large[k] / small[k] < 24 ? 'grows with the file' : `${(large[k] / small[k]).toFixed(1)} times slower for 8 times the rows`;
+    expect(Object.fromEntries((Object.keys(small) as (keyof typeof small)[]).map(k => [k, say(k)]))).toEqual({ 'import into a new plan': 'grows with the file', 'import into the plan that has it': 'grows with the file', 'Select none': 'grows with the file' });
   }, 60000);
   test('a plan too large to open is stopped before Import, and a slow one is said first', () => {
     expect([impSize(SLOW_PLAN), impSize(SLOW_PLAN + 1)?.stop, impSize(MAX_PLAN)?.stop, impSize(MAX_PLAN + 1)?.stop]).toEqual([null, false, false, true]);
