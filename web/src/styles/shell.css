@@ -335,8 +335,10 @@
 .toolbar .tabs>button{min-height:var(--ctl-sm)}
 /* The view tabs take the room the tools leave; tabs past it go into More (Main.tsx, fitTabs), measured in a hidden
    copy of the row (.tabs-m), which keeps at least the chosen tab and More. The tools (.tools) are pinned right and never
-   clipped (#514); when even that doesn't leave them room (a phone's map), they take a second row, still at the right. */
-.tabw{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--s1);overflow:hidden;padding:var(--s1);margin:calc(-1*var(--s1))}
+   clipped (#514); when even that doesn't leave them room (a phone's map), they take a second row, still at the right.
+   The row clips rather than hides its overflow: the hidden copy is wider than the row, and a box that hides overflow
+   can still be scrolled (by focus, or anything brought into view), which slid the first tab out of sight (#572). */
+.tabw{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--s1);overflow:clip;padding:var(--s1);margin:calc(-1*var(--s1))}
 .tabw>.tabs{flex:none}
 .tabs-m{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none}
 .tools{flex:0 1 auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--s1);max-width:100%;margin-left:auto}

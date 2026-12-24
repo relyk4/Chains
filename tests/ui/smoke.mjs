@@ -528,6 +528,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const tb = [...$('.tools').children].map(e => e.id), at = id => tb.indexOf(id);
     ok(at('flt-btn') < at('vw-btn') && at('vw-btn') < at('add-btn') && at('add-btn') < at('undo'), 'the toolbar groups what you see (Filter, View) before what you change (Add, Undo), with Legend and Full screen last');
     ok(at('undo') === tb.length - 3, 'Undo keeps its place from the right end on every view (#514)');
+    {const c = w.getComputedStyle($('[role=tablist][aria-label=View]').parentElement);
+      ok(!/auto|scroll|hidden/.test(c.overflow + c.overflowX), 'the tab row is not a scroll box, so nothing can slide its first tab out of sight (#572)')}
     $('.tabs [data-view=gantt]').click(); await settle();
     ok($('#zm-grp').hidden && !$('#lgd-btn').hidden && !$('#ganttv').hidden && $('#board').hidden && $('#tab-gantt').getAttribute('aria-selected') === 'true' && $('#tab-gantt').tabIndex === 0 && $('#tab-map').tabIndex === -1, 'Gantt shows its panel; map zoom hides off the map; the legend stays');
     $('#tab-gantt').focus(); key('ArrowRight'); await settle();
