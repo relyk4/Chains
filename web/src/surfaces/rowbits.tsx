@@ -24,21 +24,22 @@ export const featDone = (C: Computed, f: Item) => { const ts = tasksUnder(C, f);
 export const featLate = (C: Computed, f: Item) => grpLate(C.gd[f.id]) || tasksUnder(C, f).some(t => C.df[t.id]?.od || C.df[t.id]?.ls);
 export const featRisk = (C: Computed, f: Item) => !featLate(C, f) && (grpRisk(C.gd[f.id]) || tasksUnder(C, f).some(t => C.df[t.id]?.rk));
 
-/** A row's accessible name: kind, ID, name and state, which the map and Gantt otherwise show only by colour and shape. */
-export function rowLbl(C: Computed, n: Item) {
+/** A row's accessible name: kind, ID, name and state, which the map and Gantt otherwise show only by colour and shape.
+ * broken: its follow link into another plan is (#621). */
+export function rowLbl(C: Computed, n: Item, broken = false) {
   const ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, f = C.df[n.id] || {};
   const gf = grpFlagT(C, C.gd[n.id]);
-  return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${ts.length} tasks done` : LBL[C.eff[n.id]!]}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${gf ? ', ' + gf.split(':')[0]!.toLowerCase() : ''}${!ts && held(C, n.id) ? ', held up by blocked work' : ''}`;
+  return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${ts.length} tasks done` : broken ? 'Broken link' : LBL[C.eff[n.id]!]}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${gf ? ', ' + gf.split(':')[0]!.toLowerCase() : ''}${!ts && held(C, n.id) ? ', held up by blocked work' : ''}`;
 }
 
 /** The status glyph of a task (dot), milestone (diamond) or external (square); nothing for objectives and features.
- *  rich (the map's Work breakdown) adds the held-up marks and a tooltip. */
-export function KindGlyph({ C, n, rich }: { C: Computed; n: Item; rich?: boolean }) {
+ *  rich (the map's Work breakdown) adds the held-up marks and a tooltip; broken: its follow link is, so it has no state. */
+export function KindGlyph({ C, n, rich, broken }: { C: Computed; n: Item; rich?: boolean; broken?: boolean }) {
   const g = GLYPH[n.type], ef = C.eff[n.id]!;
   if (!g) return null;
   if (!rich) return <span className={`${g} ${ef}`}></span>;
-  const lh = n.type === 'task' && lateHeld(C, n.id);
-  return <span data-tip={`${LBL[ef]}${lh ? ', held up by overdue work' : ''}`} role="img" aria-label={`${LBL[ef]}${lh ? ', held up by overdue work' : ''}`} className={`${g} ${ef}${lh ? ' lchain' : ''}${n.type !== 'ext' && held(C, n.id) ? ' chain' : ''}`}></span>;
+  const lh = n.type === 'task' && lateHeld(C, n.id), tip = broken ? 'Broken link' : LBL[ef]! + (lh ? ', held up by overdue work' : '');
+  return <span data-tip={tip} role="img" aria-label={tip} className={`${g} ${ef}${lh ? ' lchain' : ''}${n.type !== 'ext' && held(C, n.id) ? ' chain' : ''}`}></span>;
 }
 
 

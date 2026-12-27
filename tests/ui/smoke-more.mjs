@@ -595,7 +595,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         if (xref) x.xref = xref; else delete x.xref;
         await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})}); await check(); return x.id};
       const xid = await follow({plan: 'gone-plan', item: 'gone-item'}), row = () => $(`#grid .lr[data-id="${xid}"]`);
-      const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip);
+      const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip)
+          && /: Broken link/.test(row().getAttribute('aria-label')) && row().querySelector('[role=img]').getAttribute('aria-label') === 'Broken link';
       $('[data-view=grid]').click(); await settle();
       const gridSays = [...$$('#gridv tr')].find(r => r.textContent.includes('Schema registry access granted'))?.querySelector('td[data-k=status] .xbrk')?.textContent === 'Broken link';
       $('[data-view=map]').click(); await settle(); await follow(null);
@@ -1530,6 +1531,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(was.includes('Priya') && now.includes('Zed Newowner') && !now.includes('Priya'), 'changing an entry\'s owner updates the Owner filter: Zed Newowner offered, Priya gone');
       await pick($('#raid-fo'), 'Zed Newowner');
       ok($('#raid-ul .log-row.on'), 'filtering by the new owner shows the entry');
+      typeTo($('#raid-owner'), 'Priya'); d.activeElement.blur(); await settle();
+      ok($('#raid-fo').textContent.includes('Anyone') && $('#raid-ul .log-row.on'), 'when the owner filtered by has no entry left, the filter goes back to Anyone and the log shows its entries (#831)');
       await pick($('#raid-fo'), '')}
     d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));

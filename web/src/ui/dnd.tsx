@@ -48,6 +48,10 @@ const onlyY: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const onlyX: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
 interface Pos { container: Id | null; index: number; size: number }
+/** Scrolling while a card is held by the edge of what scrolls: close to it (a share of the box) and slow enough to aim
+ * (#831); the defaults are a fifth of the box and twice as fast. */
+const EDGE_SCROLL = { threshold: { x: 0.05, y: 0.1 }, acceleration: 5 };
+
 /** Where a draggable or droppable sits, from the sortable data @dnd-kit keeps on each one. */
 function posOf(data: { current?: Record<string, unknown> | undefined } | undefined): Pos | null {
   const s = data?.current?.['sortable'] as { containerId: UniqueIdentifier; index: number; items: unknown[] } | undefined;
@@ -168,7 +172,7 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, child
     const to = list.indexOf(id);
     if (c !== find(groups, id) || to !== groups[c]!.indexOf(id)) onMove(id, c, to);
   };
-  return <DndContext sensors={sensors} collisionDetection={groupCollision}
+  return <DndContext sensors={sensors} collisionDetection={groupCollision} autoScroll={EDGE_SCROLL}
     accessibility={{ announcements: announcements(name, groupName), screenReaderInstructions: INSTRUCTIONS }}
     onDragStart={({ active: a }) => { setMs(durMs()); setActive(sid(a.id)) }} onDragOver={over} onDragEnd={end}
     onDragCancel={() => { setActive(null); setLive(null) }}>

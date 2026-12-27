@@ -1,7 +1,7 @@
 // Suggest dates (#408), from the Gantt's header: a preview of target start and end dates for the open tasks
 // (model/schedule.ts). Nothing changes until Apply, which is one mutate(), so one Undo step.
 import { useMemo, useState } from 'react';
-import { fd, pl } from '../model/core';
+import { fdy, pl } from '../model/core';
 import type { OwnerOutData } from '../model/ownerout';
 import { applySchedule, suggestSchedule } from '../model/schedule';
 import type { Item } from '../model/types';
@@ -45,7 +45,7 @@ function ScheduleDlg({ onClose }: { onClose: () => void }) {
     toast(`New dates on ${pl(r.changes.length, 'task')}. Undo puts them back.`);
     onClose();
   };
-  const day = (s: string) => (s ? fd(dayNum(s)!) : '–');
+  const day = (s: string) => (s ? fdy(dayNum(s)!, C.T) : '–');
   const cell = ([a, b]: [string, string]) => (a === b ? <td>{day(b)}</td> : <td><s className="muted">{day(a)}</s>{' → '}<b>{day(b)}</b></td>);
   return <DialogShell open onClose={onClose} className="sched-dlg" id="sched-dlg" labelledBy="sched-h" dismiss="form" dirty={false}>
     <h2 id="sched-h">Suggest dates</h2>
@@ -55,7 +55,7 @@ function ScheduleDlg({ onClose }: { onClose: () => void }) {
       ? 'Days out are left out: this plan doesn\'t check whether owners are out (Plan settings).'
       : 'Days out aren\'t known here (they need a sign-in with the Calendar on), so only weekends and holidays are skipped.'}</p>}
     <p className="hint" id="sched-sum" role="status">{r.changes.length
-      ? `${pl(r.changes.length, 'task')} would get new dates. The last open task would finish ${r.finish === null ? '' : fd(r.finish)}${r.was === null ? '' : `; the latest target end now is ${fd(r.was)}`}.`
+      ? `${pl(r.changes.length, 'task')} would get new dates. The last open task would finish ${r.finish === null ? '' : fdy(r.finish, C.T)}${r.was === null ? '' : `; the latest target end now is ${fdy(r.was, C.T)}`}.`
       : 'Every open task already has these dates.'}{r.guessed ? ` ${pl(r.guessed, 'task')} without story points or dates ${r.guessed === 1 ? 'is' : 'are'} given one day.` : ''}</p>
     {r.changes.length ? <div className="sched-tw"><table className="relp-t sched-t" id="sched-t"><thead><tr><th>Code</th><th>Task</th><th>Owner</th><th>Target start</th><th>Target end</th></tr></thead><tbody>
       {r.changes.map(c => { const t = C.map[c.id]!; return <tr key={c.id}><td className="gcd">{C.lbl[c.id]}</td><td>{t.name}</td><td>{t.owner}</td>{cell(c.startBy)}{cell(c.due)}</tr> })}

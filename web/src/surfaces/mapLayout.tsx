@@ -208,11 +208,11 @@ function mapRows(K: Ctx, hid: HidLinks) {
     const dim = (leaf ? F && !F.has(it.id) : !grpIn(it)) ? ' dim' : '', on = (sel === it.id ? ' on' : '') + (v.msel.includes(it.id) ? ' msel' : '');
     const ef = C.eff[it.id]!, chn = leaf && held(C, it.id) ? ' chain' : '';
     const relN = it.type === 'task' ? S.releases.find(r => r.id === C.relOf[it.id])?.name : it.type === 'feat' ? S.releases.find(r => r.id === it.rel)?.name : '';
-    const icon = leaf ? <KindGlyph C={C} n={it} rich /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
+    const icon = leaf ? <KindGlyph C={C} n={it} rich broken={brokenOf(it.id)} /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
     const add = it.type === 'obj' || it.type === 'feat' ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
     const rk = PM && C.rank[it.id], fp = PM && it.type === 'task' ? map[it.parent!] : undefined, fc = fcol(C, it);
     const fpl = fp ? <i data-tip={`Feature: ${C.lbl[fp.id]} ${fp.name}`} className="fpl" style={fc ? { '--fpc': fc } as CSSProperties : undefined}><b>{C.lbl[fp.id]}</b><span>{fp.name || 'Untitled'}</span></i> : null;
-    L.push(<div key={it.id} className={`lr ${it.type}${PM ? ' pm' : ''}${on}${dim}${rdn(it.id)}`} data-id={it.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, it)} style={{ height: RH, paddingLeft: pad }}>
+    L.push(<div key={it.id} className={`lr ${it.type}${PM ? ' pm' : ''}${on}${dim}${rdn(it.id)}`} data-id={it.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, it, brokenOf(it.id))} style={{ height: RH, paddingLeft: pad }}>
       <Fcs C={C} n={it} />
       {PM && it.type !== 'task' ? null : <span data-tip={`Drag up or down to ${PM ? 'change its priority' : 'reorder'}. Or use Move up and Move down in its editor`} className="grip" style={{ left: pad - 13 * zf }} aria-hidden="true"><Ico n="grip" /></span>}
       {rk ? <span data-tip={`Priority ${rk}`} className="prk">{`${rk} ·`}</span> : null}

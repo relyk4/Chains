@@ -41,6 +41,8 @@ export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', '
 /** Weekday names, Monday first (shared/dates weekday() numbering). */
 export const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const fd = (n: number) => { const d = new Date(n * 864e5); return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() };
+/** fd(n), with its year when that isn't the year of `now` (#831). */
+export const fdy = (n: number, now: number) => { const y = dObj(n).getUTCFullYear(); return fd(n) + (y === dObj(now).getUTCFullYear() ? '' : ', ' + y) };
 export const fr = (a: number, b: number) => { const A = new Date(a * 864e5), B = new Date(b * 864e5); return a === b ? fd(a) : A.getUTCMonth() === B.getUTCMonth() ? `${fd(a)}–${B.getUTCDate()}` : `${fd(a)} – ${fd(b)}` };
 /** "1 day", "3 days"; `many` for irregular plurals. */
 export const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;

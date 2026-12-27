@@ -259,6 +259,13 @@ export function switchDemo(id: string) {
   if (!p) return;
   LS.set(K.demo, id); setDemoId(id); setSignin(p.name);
   set({ demo: { ...state.demo!, id }, signin: p.name, me: p.name });
+  // The plan list, and what the open plan follows in others, are the new person's (#831).
+  void (pollP ?? Promise.resolve()).then(poll).then(async () => {
+    const cur = state.cur;
+    if (!cur || !Object.keys(cur.xrefs ?? {}).length) return;
+    const p = await db.get(cur.id).catch(() => null);
+    if (p && state.demo?.id === id && state.cur?.id === p.id && p.rev >= state.cur.rev && !busy()) pullIn(p);
+  });
 }
 /** Your name as typed (both name fields stay in step); saveMe() stores it when the field commits. */
 export function typeMe(me: string) { if (state.signin === null) set({ me }) }
