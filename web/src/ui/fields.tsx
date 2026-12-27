@@ -30,7 +30,7 @@ export function Select({ value, defaultValue, options, onChange, className, disa
   const [own, setOwn] = useState(defaultValue ?? '');
   const v = value ?? own, cls = usePopClass('menu sel-m'), says = options.find(o => o.v === v)?.l ?? '';
   return <RS.Root value={enc(v)} onValueChange={x => { const n = dec(x); if (value === undefined) setOwn(n); onChange?.(n) }} disabled={disabled} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-    <RS.Trigger data-tip={says || undefined} data-tipcut="" {...rest} ref={ref} className={'sel' + (className ? ' ' + className : '')} value={v}>
+    <RS.Trigger data-tip={says || undefined} data-tipcut="child" {...rest} ref={ref} className={'sel' + (className ? ' ' + className : '')} value={v}>
       <RS.Value>{says}</RS.Value>
     </RS.Trigger>
     <RS.Portal>
