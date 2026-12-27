@@ -587,8 +587,9 @@ points (SP) per person: planned, days off, available and completed.
   has *Sync now*, and a value typed by hand stays until the PM uses the
   tracker's. A sprint you made by hand for the same dates becomes the
   tracker's sprint; a weekend at the end makes no difference, so yours to
-  Friday matches the tracker's to Sunday. It keeps its name and last day
-  until you use the tracker's. A tracker sprint that only overlaps one of
+  Friday matches the tracker's to Sunday or to the Monday after, unless
+  another of the tracker's has exactly your dates. It keeps its name and last
+  day until you use the tracker's. A tracker sprint that only overlaps one of
   yours, such as a one-week iteration inside your two-week sprint, is another
   sprint: it is left out and listed under *Not imported* with its dates and
   the sprint it overlaps, and yours is not touched. To take it, give your

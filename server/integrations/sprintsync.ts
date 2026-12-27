@@ -72,6 +72,10 @@ export const halves = (v: number) => Math.min(MAX_SP, Math.round(v * 2) / 2);
 /** The day number of the last weekday on or before `d`: a sprint to Friday and one to that Sunday end on the same one. */
 const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0, weekday(n) - 4) };
 
+/** A tracker sprint's last day of its own. One of whole weeks (Monday to Monday) ends the day the next one starts, also
+ * when it is the last in the list, with no next one to show it. */
+const lastDay = (j: ExtSprint) => { const a = dayNum(j.start)!, z = dayNum(j.end)!; return z > a && (z - a) % 7 === 0 ? isoDay(z - 1) : j.end };
+
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
 function apply(con: Database, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
   const ts = now(), out: Result = { created: 0, updated: 0, filled: 0, unmatched: [], skipped: [], trimmed: [], jira: [] };
@@ -92,8 +96,10 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
       const hit = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start').all(team, j.end, j.start) as SprintRow[];
       // Only a sprint typed by hand for the same working days is the tracker's sprint (decision 88): trackers often run
       // to Sunday, or to the Monday trimmed above, where a team's own ends on Friday. One that merely overlaps is another
-      // sprint (a one-week iteration inside a two-week sprint, #665), and one already tied stays as it is.
-      const same = hit.length === 1 && hit[0]!.ext_id === null && hit[0]!.start === j.start && lastWeekday(hit[0]!.end) === lastWeekday(j.end);
+      // sprint (a one-week iteration inside a two-week sprint, #665), and one already tied stays as it is. A tracker
+      // sprint on exactly the hand-made one's dates comes before one that differs by the weekend.
+      const last = lastDay(j), near = hit.filter(h => h.start <= last), own = near.length === 1 && near[0]!.ext_id === null && near[0]!.start === j.start ? near[0]! : null;
+      const same = own && (own.end === j.end || lastWeekday(own.end) === lastWeekday(last) && !list.some(k => k !== j && k.start === own.start && k.end === own.end));
       if (hit.length && !same) {
         out.skipped.push({ sprint: j.name, why: `${j.start} to ${j.end} overlaps ${hit[0]!.name}, ${hit[0]!.start} to ${hit[0]!.end}` });
         continue;

@@ -158,5 +158,28 @@ describe("GitLabSprintsTest", () => {
       // A working day's difference is another sprint.
       expect(st.skipped).toEqual([{ sprint: "To Thursday", why: "2026-11-30 to 2026-12-10 overlaps S3, 2026-11-30 to 2026-12-11" }]);
     },
+
+    // The running sprint is often the last one with dates, so nothing shows that its Monday is the next one's first day.
+    async test_7_the_last_sprint_may_end_on_the_monday_after() {
+      const t = (await ok("admin", "POST", "/api/teams", { name: "Mondays" })).id;
+      for (const [name, start, end] of [["S1", "2026-11-02", "2026-11-13"], ["S2", "2026-11-16", "2026-11-27"], ["S3", "2026-11-30", "2026-12-11"]]) {
+        await ok("admin", "POST", "/api/sprints", { team_id: t, name, start, end });
+      }
+      const at = git.glIters[0];
+      git.glIters = [{ ...at, id: 701, title: "One", start_date: "2026-11-02", due_date: "2026-11-16" }, { ...at, id: 702, title: "Two", start_date: "2026-11-16", due_date: "2026-11-30" }];
+      await setup({ iterations: { [t]: "acme" } });
+      const st = await ok("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: t });
+      expect([(await sprints(t)).map((s) => [s.name, s.end, s.ext_id]), st.skipped, st.created]).toEqual([[["S1", "2026-11-13", "gl:701"], ["S2", "2026-11-27", "gl:702"], ["S3", "2026-12-11", null]], [], 0]);
+    },
+
+    async test_8_exactly_the_same_dates_come_before_a_weekend_match() {
+      const t = (await ok("admin", "POST", "/api/teams", { name: "Twins" })).id;
+      await ok("admin", "POST", "/api/sprints", { team_id: t, name: "S1", start: "2026-11-02", end: "2026-11-13" });
+      const at = git.glIters[0];
+      git.glIters = [{ ...at, id: 801, title: "A", start_date: "2026-11-02", due_date: "2026-11-15" }, { ...at, id: 802, title: "B", start_date: "2026-11-02", due_date: "2026-11-13" }];
+      await setup({ iterations: { [t]: "acme" } });
+      const st = await ok("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: t });
+      expect([(await sprints(t)).map((s) => [s.name, s.ext_id]), st.skipped]).toEqual([[["S1", "gl:802"]], [{ sprint: "A", why: "2026-11-02 to 2026-11-15 overlaps S1, 2026-11-02 to 2026-11-13" }]]);
+    },
   }, test);
 });
