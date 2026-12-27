@@ -165,9 +165,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Whoever is signed in decides what loads: on boot, and on every demo switch.
 let seen: string | null = null;
+const switches: (() => void)[] = [];
+/** Runs f as someone else signs in here without a reload (demo sign-in), before their lists load: drop what the page
+ * holds of the last person's (their answers, votes, what they may do), so it is neither shown nor sent as the new one's.
+ * A poll by revision doesn't do it: the revision is the same for everyone, so it answers "unchanged" (#679). */
+export const onSwitch = (f: () => void) => { switches.push(f) };
 store.subscribe(() => {
   const s = store.get().signin;
   if (s === seen) return;
+  if (seen !== null) for (const f of switches) f();
   seen = s; since = null; clearTimeout(pollT);
   loadPeople().then(() => poll()).catch((e: Error) => { people.set(null); toast('Couldn\'t load people and teams: ' + e.message) });
 });

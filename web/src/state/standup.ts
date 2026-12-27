@@ -4,7 +4,7 @@
 import { api } from './api';
 import { cell } from './cell';
 import { flush, openPlan, setView, store, toast } from './store';
-import { moduleOn, people, type People } from './team';
+import { moduleOn, onSwitch, people, type People } from './team';
 
 /** The issue a blocker became: plan and plan_name null when it's in a plan you can't view; gone when it was deleted since. */
 export interface RaidRef { plan: string | null; plan_name: string | null; id: string; gone: boolean; status: string | null }
@@ -93,11 +93,13 @@ export const standupHistory = (person: number | null) =>
   api<{ from: string; entries: Entry[] }>('GET', '/api/standups/history?' + (person !== null ? 'person=' + person : new URLSearchParams(standupAt.get().team ? { team: standupAt.get().team } : {}).toString()));
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
+onSwitch(() => { clearTimeout(pollT); asked++; standupAt.set({ team: '', day: standupAt.get().day }); standupDay.set(null); standupErr.set('') });
 people.subscribe(() => {
   if (on()) {
     // Moved off the team shown, or no longer an admin: back to your own rather than one that can't open.
     const { team, day } = standupAt.get();
     if (team && !standupTeams(people.get()).some(t => t.v === team)) pickStandup('', day);
+    else if (!standupDay.get()) void poll(true);
     return;
   }
   clearTimeout(pollT); standupDay.set(null);

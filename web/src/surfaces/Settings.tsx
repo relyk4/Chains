@@ -176,7 +176,7 @@ export function Settings({ sec }: { sec: string }) {
     ...(signin ? [{ k: 'mod', title: 'Modules', scope: 'This server', body: <Modules /> }] : []),
     { k: 'int', title: 'Integrations', scope: 'This server', help: 'The server makes every call to the trackers and keeps the tokens. Each tracker starts as read only, and one that is turned off is never contacted.', body: <Integrations api={int} /> },
     ...(signin ? [{ k: 'team', title: 'People & teams', scope: 'This server', help: 'Who is on which team, their roles and capacity, and who is listed.', body: <PeopleRow /> }] : []),
-    ...(tokens ? [{ k: 'tok', title: 'Access tokens', scope: 'Yours', help: 'Secrets that let a script or an AI assistant use Relyk Chains as you. Each expires on the day you pick, or never, and stops at once when revoked.', body: <Tokens /> }] : []),
+    ...(tokens ? [{ k: 'tok', title: 'Access tokens', scope: 'Yours', help: 'Secrets that let a script or an AI assistant use Relyk Chains as you. Each expires on the day you pick, or never, and stops at once when revoked.', body: <Tokens key={ps?.me.id} /> }] : []),
     ...(admin ? [{ k: 'audit', title: 'Audit log', scope: 'This server', help: 'Who changed modules, integrations, roles, teams and plan access, and when. The server keeps the newest 5000 changes.', body: <AuditLog /> }] : []),
   ];
   const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);

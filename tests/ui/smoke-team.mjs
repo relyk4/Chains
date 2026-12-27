@@ -1452,7 +1452,7 @@ try {
   // Retrospectives (#329): Mo starts a board for his team, Sam (on it too) joins from the list; Sam's card is hidden from Mo until Mo reveals;
   // Mo turns Sam's action into a task on a plan, Undo takes it back out; a finished board is read-only
   {const pl = await api(MO, 'POST', 'plans', {name: 'Retro plan', data: {title: 'Retro plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}]}});
-    const P = await page(MO, html), Q = await page(SAM, html);
+    const P = await page(MO, html), Q = await page(SAM, html), N = await page(NIA, html);
     ok(P.$('#pk-btn').compareDocumentPosition(P.$('#rt-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Retrospectives button sits under Scrum poker\'s');
     P.$('#rt-btn').click(); await settle();
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
@@ -1463,7 +1463,7 @@ try {
     P.$('#rt-go').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
     // #671: the invite link says why it doesn't open for someone on no team
-    {const N = await page(NIA, html); N.w.location.hash = P.w.location.hash;
+    {N.w.location.hash = P.w.location.hash;
       await until(() => /^You can't open that retro: it's for a team you're not on, or it was deleted\. Ask its facilitator/.test(N.$('#toast')?.textContent ?? ''), 'Nia told why');
       ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); N.close()}
     await Q.refresh();
@@ -1480,6 +1480,10 @@ try {
     ok(Q.$$('[data-col="actions"] .rt-card').length === 1, 'pressing Enter twice in the card field posts the card once');
     await live(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
+    // #679: switching person drops the last one's board: Sam's hidden words aren't Mo's to see
+    await Q.as(MO); await live(() => Q.$('[data-col="actions"] .rt-card'), 'the board as Mo');
+    ok(Q.$('[data-col="actions"] .rt-card.hid') && !Q.$('#retro').textContent.includes('runbook'), 'after switching person on a retro, the last person\'s hidden card is hidden');
+    await Q.as(SAM); await live(() => Q.$('[data-col="actions"] .rt-card:not(.hid)'), 'the board as Sam again');
     P.$('#rt-reveal').click();
     await live(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
@@ -1527,6 +1531,10 @@ try {
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
+    // #679: another person on the same page gets their own check-in form, not the last one's words
+    await P.as(SAM); await until(() => P.$('#su-mine') && P.$('#su-entries'), 'Standup as Sam');
+    ok(P.$('#su-t').value === '' && P.$('#su-save').textContent === 'Check in', 'after switching person, the check-in form is empty for someone who hasn\'t checked in');
+    await P.as(MO); await until(() => P.$('#su-mine') && P.$('#su-t').value === 'Ship it', 'Standup as Mo again');
     // #672: on a team there's one standup to open, so no picker; an admin picks any team or No team; a failed load says so and leaves the placeholder.
     {const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
       for (const X of [A2, G]) {X.$('#su-btn').click(); await until(() => X.$('#su-mine'), 'the Standup page')}
@@ -1574,6 +1582,14 @@ try {
       const seen = [await api(PAT, 'GET', 'pulse'), await api(SAM, 'GET', 'pulse')];
       ok(seen.every(r => r.open.mine === null && !JSON.stringify(r).includes(MO) && !('person' in r.open)) && !(await api(PAT, 'GET', 'export')).team_data,
         'the PM and a teammate receive no one\'s answer or sign-in, and only an admin\'s backup holds them')}
+    // #679: the form follows your answer: one sent elsewhere shows up, and another person never gets the last one's
+    {const form = () => P.$$('#hc-open .hc-q').map(q => q.querySelector('[data-score][aria-pressed=true]')?.dataset.score ?? '').join('');
+      ok(await live(() => form() === '33333', 'Mo\'s answer on the page'), 'an answer sent from another tab shows in the form');
+      await P.as(SAM); await until(() => P.$('#hc-open'), 'the round as Sam');
+      ok(form() === '' && P.$('#hc-send').textContent === 'Send answer' && P.$('#hc-send').disabled, 'after switching person, the form is empty for someone who hasn\'t answered');
+      P.$('#hc-open [data-score="5"]').click(); await settle();
+      await P.as(MO); await until(() => P.$('#hc-open'), 'the round as Mo');
+      ok(form() === '33333', 'switching back shows your own answer, not what the other person had picked')}
     // #680: Close round asks first, saying how many of the team answered and that under 3 no averages show; a closed
     // round says why it has none, and reopens from the trend's table (Mo started it); the PM deletes a closed round.
     {const l = await api(MO, 'GET', 'pulse'), rid = l.open.id, scores = l.open.questions.map(() => 4);

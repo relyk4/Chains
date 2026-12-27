@@ -5,7 +5,7 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { POLL_MS, setView, store, toast } from './store';
-import { moduleOn, people } from './team';
+import { moduleOn, onSwitch, people } from './team';
 
 export interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
 export interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
@@ -142,13 +142,21 @@ export const setOptions = (o: Partial<Options>) => act('/options', o);
 // Who is signed in and which modules are on decide what polls. An invite link (#poker=<id>) joins its session once
 // poker is known to be on; poker turned off while open goes back to the plan.
 let invite = /^#poker=([\w-]{1,64})$/.exec(location.hash)?.[1] ?? null, opened = false;
+// Someone else signed in here: what was on screen was the last person's to see. The session open then opens again as them.
+let again: string | null = null;
+onSwitch(() => {
+  const cur = pokerSession.get();
+  clearTimeout(pollT); asked++; listAt = -Infinity; pokerList.set(null); pokerDecks.set(null);
+  if (cur) { again = store.get().v.poker ? cur.s.id : null; gone() }
+});
 people.subscribe(() => {
   if (!on()) {
-    clearTimeout(pollT); pokerList.set(null); pokerSession.set(null);
+    again = null; clearTimeout(pollT); pokerList.set(null); pokerSession.set(null);
     if (store.get().v.poker) { setView({ poker: false }); if (people.get()) toast('Scrum poker was turned off.') }
     return;
   }
   if (invite && !opened) { opened = true; void joinSession(invite); return }
+  if (again) { const id = again; again = null; void joinSession(id); return }
   void poll();
 });
 // The plan the page opens at start switches to the plan view; an invited session that has joined by then comes back.
