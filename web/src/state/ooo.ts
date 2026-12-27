@@ -168,6 +168,10 @@ export async function setFloatDefault(allowance: number) { await api('PUT', '/ap
 export async function setFloatOwn(person: number, allowance: number | null) { await api('PUT', '/api/floating/people/' + person, { allowance }); await loadOoo() }
 export async function setBanking(mode: Banking) { await api('PUT', '/api/floating/banking', { mode }); await loadOoo() }
 
+/** The federal holidays `person` worked, as far as `data` holds them (#208): working days for them. */
+export const workedBy = (data: CalData, person: number): Set<string> => new Set([...data.worked.filter(w => w.person_id === person).map(w => w.day),
+  ...(data.bank.people.find(b => b.person_id === person)?.federal.filter(h => h.worked).map(h => h.date) ?? [])]);
+
 /** Mark a federal holiday worked for `person` (#208), or take that back (it's booked as Holiday again). Errors reach
  * the caller; the calendar and capacity reload. */
 export const markWorked = (person: number, day: string, worked: boolean) =>

@@ -180,7 +180,8 @@ Jira. The [README](../README.md) has the short tour.
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
   *Replaced by* never offers a decision this one already replaces, directly or
-  through others, so replacements can't go round in a loop).
+  through others, so replacements can't go round in a loop; a plan saved with
+  one loses the link that closes it when it opens).
   Search the list, pick one to edit it, and link it to plan items; each item's
   editor lists its decisions under *Decisions*. Decisions are part of the plan,
   so Undo, versions, the change log, plan downloads and Search include them.

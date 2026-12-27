@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { addOoo, calendar, calPick, deleteOoo, editOoo, fedOf, oooCapNote, showCal, weekMonday, weekOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { addOoo, calendar, calPick, deleteOoo, editOoo, fedOf, oooCapNote, showCal, weekMonday, weekOf, workedBy, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { FedCell, Pips } from './HolidayBank';
 import { people } from '../state/team';
 import { HolidaysDialog } from './Holidays';
@@ -29,7 +29,7 @@ import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
 import { OooMonth, whoColor } from './OooMonth';
 import { OooYear } from './OooYear';
 import { OooWeek, useWeekDays } from './OooWeek';
-import { dayName, daysFrom, daysLabel, hours, TypeLegend, TypeSegs, TYPE_NAME, usesText } from './oooTypes';
+import { dayName, daysFrom, daysLabel, hours, NO_WORK, TypeLegend, TypeSegs, TYPE_NAME, usesText } from './oooTypes';
 import { planOf } from '../model/plan';
 import { planPick, showPlan } from '../state/plan';
 import { sprints } from '../state/sprints';
@@ -278,8 +278,7 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
   const who = ps.find(p => p.id === person)?.name ?? '', ov = overridesOf(holidayYears.use());
   const ok = !!start && !!end && end >= start && dayNum(end)! - dayNum(start)! < 366;
   // The person's own holidays (#208): a federal holiday they worked is a working day for them.
-  const mineWorked = new Set([...data.worked.filter(w => w.person_id === person).map(w => w.day),
-    ...(data.bank.people.find(b => b.person_id === person)?.federal.filter(h => h.worked).map(h => h.date) ?? [])]);
+  const mineWorked = workedBy(data, person);
   const hol = new Map(ok ? [...new Set([start.slice(0, 4), end.slice(0, 4)])].flatMap(y => holidays(+y, ov)).filter(h => h.date >= start && h.date <= end && !mineWorked.has(h.date)).map(h => [h.date, h.name]) : []);
   const fed = new Set(ok ? [...new Set([start.slice(0, 4), end.slice(0, 4)])].flatMap(y => observed(+y)).map(h => h.date) : []);
   // One before their start date isn't booked for them (#828).
@@ -330,7 +329,7 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
           })}</ul>
         </div> : null}
       <p className="hint ooo-uses" id="ooo-uses" aria-live="polite">{!ok ? 'Pick the first and the last day.'
-        : uses ? <>This uses {days.length ? usesChips(days) : null}</> : 'No working days: weekends and holidays don\'t count.'}</p>
+        : uses ? <>This uses {days.length ? usesChips(days) : null}</> : NO_WORK + '.'}</p>
       <BankNote data={data} person={person} days={days} entry={form.entry} />
       <PtoNote person={person} days={days} entry={form.entry} />
       <label className="field">Note (optional)<input id="ooo-note" maxLength={80} placeholder="Vacation, Training…" value={note} onChange={e => setNote(e.target.value)} /></label>
