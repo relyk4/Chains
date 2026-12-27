@@ -12,7 +12,7 @@ export interface LogRow { id: number; ts: number; item_id: string; item_type: st
 export interface ItemState { id: string; type: ItemType; name: string; status: string; sp?: number; sprint: string; team: string }
 
 const STATUS_KEY: Record<string, string> = Object.fromEntries(Object.entries(BCOL_NAME).map(([k, v]) => [v, k]));
-const TYPE_KEY: Record<string, ItemType> = { objective: 'obj', feature: 'feat', task: 'task', milestone: 'ms', external: 'ext' };
+export const TYPE_KEY: Record<string, ItemType> = { objective: 'obj', feature: 'feat', task: 'task', milestone: 'ms', external: 'ext' };
 
 const of = (n: Item): ItemState => ({ id: n.id, type: n.type, name: n.name, status: n.status, sp: n.sp, sprint: n.sprint ?? '', team: n.team });
 
