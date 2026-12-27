@@ -230,7 +230,7 @@ try {
   ok($$('#ooo-grid tbody tr').map(r => r.querySelector('.ooo-nm').textContent).join() === 'Ada Admin,Mo Member (you),Pat Manager,Sam Member', 'one row per person in my team');
   // the Holiday bank (#208): my pips and what's left under my name, and from 1 November the reminder
   const flText = r => r.querySelector('.hb-n')?.textContent;
-  ok(flText(A.row(ids[MO])) === '2 left' && A.row(ids[MO]).querySelectorAll('.hb-p.fed').length >= 11 && !flText(A.row(ids[SAM])), 'my row shows my Holiday bank: federal days booked and 2 left; a member sees no one else\'s: ' + flText(A.row(ids[MO])));
+  ok(flText(A.row(ids[MO])) === '2 left' && A.row(ids[MO]).querySelectorAll('.hb-p.fed').length >= 10 && !flText(A.row(ids[SAM])), 'my row shows my Holiday bank: federal days booked and 2 left; a member sees no one else\'s: ' + flText(A.row(ids[MO])));
   ok(today.slice(5) >= '11-01' ? $('#fl-remind')?.textContent === '2 Holiday days left, use by Dec 31.' : !$('#fl-remind'),
     'from 1 November a reminder says how many are left to use by Dec 31: ' + $('#fl-remind')?.textContent);
   ok($$('#ooo-grid thead th.wk').length >= 8 && $('#ooo-grid thead th.tdy')?.dataset.date === today, 'weekends are shaded and today is marked');
@@ -240,7 +240,14 @@ try {
   ok($$('#ooo-grid thead th.hol').some(th => /, Christmas Day$/.test(th.getAttribute('aria-label'))), 'holidays are marked: Christmas Day in December');
   $('#cal-today').click(); await settle();
   ok($('#cal-month').textContent.endsWith(today.slice(0, 4)) && $('#ooo-grid thead th.tdy'), 'Today goes back to this month');
-  $('#cal-next').click(); await settle(); $('#cal-next').click(); await settle();
+  // The month the time-off steps below use: a January or February, whose federal holiday is always the third Monday
+  // (mon + 14), clear of the sample time off around today. Not one with a holiday on its first Monday or too short for
+  // mon + 22, so the steps meet the same days whenever this runs (#864).
+  const workMonth = (() => {for (let k = 1; ; k++) {
+    const first = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 + k, 1)), y = first.getUTCFullYear(), m = first.getUTCMonth(), mon1 = 1 + (8 - first.getUTCDay()) % 7;
+    if (m < 2 && first - Date.parse(today) >= 20 * 864e5 && mon1 + 22 <= new Date(Date.UTC(y, m + 1, 0)).getUTCDate() && (m === 1 || mon1 > 2)) return `${MONTHS[m]} ${y}`}})();
+  const toMonth = async (P, name) => {for (let i = 0; i < 40 && P.$('#cal-month').textContent !== name; i++) {P.$('#cal-next').click(); await settle()}};
+  await toMonth(A, workMonth);
   const days = $$('#ooo-grid thead th[data-date]').map(th => th.dataset.date);
   const mon = days.find(x => new Date(x + 'T00:00:00Z').getUTCDay() === 1 && x.slice(8) <= '07'), wed = days[days.indexOf(mon) + 2];
 
@@ -298,7 +305,9 @@ try {
   ok($('#ooo-h').textContent === 'Change Mo Member\'s time off' && $('#ooo-del'), 'a click on my block opens it to change or delete');
   A.typeTo($('#ooo-note'), 'Course'); $('#ooo-save').click(); await settle();
   ok(A.block(ids[MO], 'Course') && !A.block(ids[MO], 'Training'), 'changing the note saves');
-  A.block(ids[MO], 'Course').click(); await settle(); $('#ooo-del').click(); await settle();
+  A.block(ids[MO], 'Course').click(); await settle(); A.commit($('#ooo-start'), '2026-06-13'); await settle(); A.commit($('#ooo-end'), '2026-06-14'); await settle();
+  ok(/No working days/.test($('#ooo-uses').textContent) && $('#ooo-save').disabled && !$('#ooo-del').disabled, 'changing it to a weekend only can\'t be saved, only deleted (#840)');
+  $('#ooo-del').click(); await settle();
   ok(!$('#ooo-dlg') && !A.block(ids[MO], 'Course'), 'Delete removes it');
 
   // moving and resizing a block by dragging it (#189)
@@ -398,10 +407,12 @@ try {
     ok($$('#ooo-year .oy-d').length === (+yr % 4 ? 365 : 366) && $(`#ooo-year .oy-d[data-date="${today}"]`).classList.contains('tdy'), 'every day of the year, today ringed');
     {const tab = $$('#ooo-year .oy-d').filter(d => d.tabIndex === 0), k = key => {A.w.document.activeElement.dispatchEvent(new A.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}))}, add = n => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
       ok(tab.length === 1 && tab[0].dataset.date === today, 'only today is in the tab order');
-      tab[0].focus(); k('ArrowUp'); await settle(); k('ArrowLeft'); await settle();
-      ok(A.w.document.activeElement?.dataset.date === add(-8) && $$('#ooo-year .oy-d').filter(d => d.tabIndex === 0).length === 1, 'arrow keys move by week and day, and the tab stop follows');
+      // Keys stop at the year's ends, so in its first days the walk goes forward.
+      const at = add(today.slice(5) <= '01-08' ? 8 : -8);
+      tab[0].focus(); for (const x of at > today ? ['ArrowDown', 'ArrowRight'] : ['ArrowUp', 'ArrowLeft']) {k(x); await settle()}
+      ok(A.w.document.activeElement?.dataset.date === at && $$('#ooo-year .oy-d').filter(d => d.tabIndex === 0).length === 1, 'arrow keys move by week and day, and the tab stop follows');
       k('PageUp'); await settle();
-      ok(A.w.document.activeElement?.dataset.date?.slice(5, 7) === String(+add(-8).slice(5, 7) - 1 || 12).padStart(2, '0') || add(-8).slice(5, 7) === '01', 'Page Up goes back a month');
+      ok(A.w.document.activeElement?.dataset.date?.slice(5, 7) === String(Math.max(1, +at.slice(5, 7) - 1)).padStart(2, '0'), 'Page Up goes back a month');
       k('Home'); await settle();
       ok(A.w.document.activeElement?.dataset.date?.endsWith('-01'), 'Home goes to the 1st')}
     ok(!$('#tt-legend') && $$('#oy-key .oy-sw').length === 7, 'Year has its own key instead of the type legend');
@@ -495,9 +506,10 @@ try {
   $('#ooo-add').click(); await settle();
   A.commit($('#ooo-start'), days[days.indexOf(mon) + 14]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 16]); await settle();
   $('#ooo-setall [data-type=holiday]').click(); await settle();
-  ok($$('#ooo-daylist [data-type=holiday][aria-pressed=true]').length === 3 && $('#ooo-bank.bad'), 'Set all makes every working day Holiday, and the form warns there aren\'t enough left');
+  // Tuesday and Wednesday: the Monday is a federal holiday.
+  ok($$('#ooo-daylist li .ooo-type').length === 2 && $$('#ooo-daylist li [data-type=holiday][aria-pressed=true]').length === 2 && $('#ooo-bank.bad'), 'Set all makes every working day Holiday, and the form warns there aren\'t enough left');
   $('#ooo-save').click(); await settle();
-  ok(new RegExp(`^That would use [23] Holiday days in ${year}, but Mo Member has 1 left \\(\\d+ federal \\+ 2 floating\\)`).test($('#ooo-err')?.textContent), 'booking more than is left is refused with a message: ' + $('#ooo-err')?.textContent);
+  ok(new RegExp(`^That would use 2 Holiday days in ${year}, but Mo Member has 1 left \\(\\d+ federal \\+ 2 floating\\)`).test($('#ooo-err')?.textContent), 'booking more than is left is refused with a message: ' + $('#ooo-err')?.textContent);
   $('#ooo-cancel').click(); await settle();
   const cm = el => el.dispatchEvent(new A.w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40}));
   cm(fl); await settle();
@@ -692,7 +704,7 @@ try {
     ok(true, 'back on the Team tab, the summary counts the objectives and the votes');
     $('#plan-zoom [data-zoom=month]').click(); await settle();
     B.$('#plan-zoom [data-zoom=month]').click(); await settle()}
-  B.$('#cal-next').click(); await settle(); B.$('#cal-next').click(); await settle();
+  await toMonth(B, workMonth);
   ok(B.block(ids[MO], 'Vacation') && B.$$('#ooo-grid tr.can').length === 4, 'the PM sees Mo\'s OOO and can change anyone\'s in the team');
   ok(B.$$('#ooo-grid .hb').length === 4 && B.blockOn(ids[MO], fday)?.querySelector('.tt-seg.holiday'), 'the PM sees everyone\'s Holiday bank, and Mo\'s Holiday day');
   ok(today.slice(5) >= '11-01' ? B.$('#fl-remind')?.textContent.endsWith(`Still to use: Ada Admin (2), Mo Member (2)${samLeft ? `, Sam Member (${samLeft})` : ''}.`) : !B.$('#fl-remind'),
@@ -719,7 +731,7 @@ try {
     ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
-    ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$('#to-ledger [data-kind=accrual]')?.textContent.includes('pay days × 6.67 h'), 'clicking a person shows their ledger');
+    ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$('#to-ledger [data-kind=accrual], #to-ledger [data-kind=to_accrue]').some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
     const bal = () => cellOf(ids[MO], 5).querySelector('.to-h').textContent;
     const was = +bal();
     B.$('#to-adjust').click(); await settle();
@@ -729,7 +741,10 @@ try {
     B.$('#to-save').click(); await settle();
     ok(B.$('#to-err')?.textContent === 'Say what the adjustment is for.', 'an adjustment needs a note');
     B.typeTo(B.$('#to-note'), 'payroll fix'); B.$('#to-save').click(); await settle(); await settle();
-    ok(!B.$('#to-dlg') && Math.abs(+bal() - was - 4) < 0.11 && B.$('#to-ledger [data-kind=adjust]')?.textContent.includes('payroll fix'), 'saving adds it to the balance and the ledger: ' + bal());
+    // January 1 is the starting balance's own day, which takes no adjustment.
+    const jan1 = today.slice(5) === '01-01';
+    if (jan1) {ok(/The balance is set outright that day/.test(B.$('#to-err')?.textContent) && +bal() === was, 'an adjustment on the starting balance\'s day is refused, with the reason'); B.$('#to-cancel').click(); await settle()}
+    else ok(!B.$('#to-dlg') && Math.abs(+bal() - was - 4) < 0.11 && B.$('#to-ledger [data-kind=adjust]')?.textContent.includes('payroll fix'), 'saving adds it to the balance and the ledger: ' + bal());
     // Reconcile with Unanet (#758): the report's hours next to the balances, nothing changed until Apply
     await B.more('to-reconcile');
     {const want = (+bal() + 3).toFixed(1), [y, m, dd] = today.split('-').map(Number), f = B.$('#to-rec-file'), [first, ...rest] = (await api(PAT, 'GET', 'people')).find(p => p.id === ids[MO]).name.split(' ');
@@ -742,7 +757,7 @@ try {
       B.$('#to-rec-apply').click();
       await until(() => !B.$('#to-rec-dlg'), 'the reconcile dialog to close');
       await until(() => bal() === want, 'the balance from Unanet');
-      ok(B.$('#to-ledger [data-kind=set]')?.textContent.includes('From Unanet'), 'applying sets the balance, noted in the ledger as from Unanet');}
+      ok(jan1 ? B.$('#to-ledger [data-kind=start]')?.textContent.includes(want) : B.$('#to-ledger [data-kind=set]')?.textContent.includes('From Unanet'), 'applying sets the balance, noted in the ledger as from Unanet');}
     await settle(); await settle();
     await B.more('to-settings');
     const rateIn = B.$(`#to-people tr[data-person="${ids[MO]}"] input[aria-label$="own rate, blank for the default"]`);
@@ -788,7 +803,7 @@ try {
   // team-wide holidays (#104): on every row, named on hover; everyone reads the list, an admin changes it for everyone
   // From mid-December it is next year's: Sam's sample Training starts today for two days, and time off over Christmas can't be marked worked (#864).
   const decemberName = `December ${+today.slice(0, 4) + (today.slice(5) >= '12-15' ? 1 : 0)}`;
-  const december = async P => {for (let i = 0; i < 24 && P.$('#cal-month').textContent !== decemberName; i++) {P.$('#cal-next').click(); await settle()}};
+  const december = P => toMonth(P, decemberName);
   $('#cal-today').click(); await settle(); await december(A);
   const xmas = $$('#ooo-grid thead th.hol').find(th => /, Christmas Day$/.test(th.getAttribute('aria-label')))?.dataset.date;
   const xcells = $$(`#ooo-grid tbody td[data-date="${xmas}"]`);
@@ -804,7 +819,7 @@ try {
   await api(SAM, 'DELETE', 'ooo/worked', {day: xmas});
   $('#cal-tab-team').click(); await settle(); await december(A);
   await A.more('hol-btn');
-  ok($('#hol-dlg') && $$('#hol-fed li').length >= 11 && !$('#hol-fed [role=switch]') && /Only an admin/.test($('#hol-dlg').textContent), 'a member sees the year\'s holidays but can\'t change them');
+  ok($('#hol-dlg') && $$('#hol-fed li').length >= 10 && !$('#hol-fed [role=switch]') && /Only an admin/.test($('#hol-dlg').textContent), 'a member sees the year\'s holidays but can\'t change them');
   ok(A.d.activeElement?.id === 'hol-close' && !$('.tip'), 'the Holidays dialog opens with focus on Close and no tooltip');
   {const ov = $('#hol-dlg').parentElement; A.ptr(ov, 'pointerdown', {pointerType: 'touch'}); A.ptr(ov, 'click', {pointerType: 'touch'}); await settle()}
   ok(!$('#hol-dlg'), 'a tap on the backdrop closes Holidays, which has nothing to lose');

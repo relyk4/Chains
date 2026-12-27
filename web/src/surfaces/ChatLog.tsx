@@ -30,6 +30,12 @@ export function ChatLog({ messages, n }: { messages: ChatMessage[]; n: number })
     seen.current = last;
     if (end.current) toEnd();
   }, [messages, last]);
+  // It stays there too as the panel or the box takes some of its height.
+  useLayoutEffect(() => {
+    const el = box.current!, ro = new ResizeObserver(() => { if (end.current) el.scrollTop = el.scrollHeight });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const scroll = () => { const el = box.current!; end.current = el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR; if (end.current) markRead() };
   const move = (e: KeyboardEvent<HTMLElement>) => {
     if (!(e.target as Element).matches('[data-msg]') || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;

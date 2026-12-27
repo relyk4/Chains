@@ -655,13 +655,27 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   only while the plan's value is empty (notes) or still what the last pull
   brought: text you wrote or changed in the plan is never overwritten, and
   *Live sync* says "Description changed in Jira" when Jira changed it too.
+  That sentence, and "Kept your unsent …" for a mapped field, are in the toast
+  and stay listed in *Plan settings* > *Live sync*, with the tickets the last
+  pull didn't return and the mapping warnings, until you press *Dismiss* or
+  *Sync now* again; a sync that runs by itself never removes them, only adds
+  its issues to the same sentence. What stays true at every sync, such as a
+  task that stays Blocked, is listed without *Dismiss* until it changes. The
+  list is kept by the browser that applied the pull, for the tracker and scope
+  the plan had then.
   Cloud's rich text and Data Center's wiki markup both arrive as plain text
   with light Markdown (headings, lists, code blocks and links). The plan keeps
   what Jira can't hold: steps, link types and lag, pins and where items sit. A
   sync never deletes anything: issues missing from the pull are listed in
   *Live sync* for you to deal with. Local edits to the fields Jira decides are
-  replaced at the next pull that changes something, so send them first when
-  writing is on.
+  replaced at the next pull, so send them first when writing is on. **Blocked
+  is the exception:** Jira has no such status category, so a task you mark
+  Blocked in the plan stays Blocked until you change its status in the plan or
+  the issue is Done in Jira, also when Jira has a Blocked status of its own
+  and the issue passes through it. Blocked is never sent, and both *Sync now* and
+  *Send changes* name the tasks that are Blocked in the plan only. A Blocked
+  that Jira itself brought (a Jira status named like "Blocked") follows Jira,
+  as before. GitHub and GitLab are the same.
 - **Custom fields** (Jira card, *Custom fields*): each row maps a Jira field,
   by id (`customfield_10042`) or by the name Jira shows, to a plan custom field
   of the type picked (text, number, date or choice). A sync makes the field in
