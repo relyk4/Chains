@@ -308,7 +308,7 @@ export function norm(s: any): Plan | null {
    const c = i.custom && normCustom(fid(i.custom), fields); if (c) i.custom = c; else delete i.custom;
    // Hashes of the last pull's values (#360), for fields the plan still has.
    const raw = i.synced as Record<string, unknown> | undefined; delete i.synced;
-   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if (raw.blocked === true && i.type === 'task' && i.status === 'blocked') o.blocked = true; if (o.notes !== undefined || o.custom || o.blocked) i.synced = o }
+   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if ((raw.blocked === true || raw.blocked === 'plan') && i.type === 'task' && i.status === 'blocked') o.blocked = raw.blocked; if (o.notes !== undefined || o.custom || o.blocked) i.synced = o }
  }
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];
@@ -316,13 +316,18 @@ export function norm(s: any): Plan | null {
  return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.starter === true ? { starter: true as const } : {}), ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(roadmap ? { roadmap } : {}), ...(rmView ? { rmView } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(story ? { story } : {}), ...(rules ? { rules } : {}), ...(statuses ? { statuses } : {}), ...(filters.length ? { filters } : {}), ...(score ? { score } : {}) };
 }
 
+/** Who set a task's Blocked (synced.blocked, #667): a status picked in the plan is the plan's, whatever a pull brought. */
+function markBlocked(it: Item) {
+  if (it.status === 'blocked' && it.key?.trim()) { (it.synced ??= {}).blocked = 'plan'; return }
+  if (it.synced) { delete it.synced.blocked; if (!Object.keys(it.synced).length) delete it.synced }
+}
 /** Sets an item's status and the dates it implies. A task's v is one of the plan's statuses (L, #389) or a category. td:
  * the day the dates take, today here; the server passes its own (#717). */
 export function stampStatus(it: Item, v: string, L: readonly PStatus[] = DEF_ST, td = today()) {
   const ps = it.type === 'task' ? L.find(s => s.id === v) : undefined; if (ps) v = ps.cat;
   if (it.xref) return;
   it.status = v; if (v === 'done') it.blocker = '';
-  if (it.type === 'task') { if (ps) it.st = ps.id; else delete it.st; tidySt(L, it) }
+  if (it.type === 'task') { if (ps) it.st = ps.id; else delete it.st; tidySt(L, it); markBlocked(it) }
   if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
   if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
 }
