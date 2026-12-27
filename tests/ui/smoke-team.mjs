@@ -305,7 +305,9 @@ try {
   ok($('#ooo-h').textContent === 'Change Mo Member\'s time off' && $('#ooo-del'), 'a click on my block opens it to change or delete');
   A.typeTo($('#ooo-note'), 'Course'); $('#ooo-save').click(); await settle();
   ok(A.block(ids[MO], 'Course') && !A.block(ids[MO], 'Training'), 'changing the note saves');
-  A.block(ids[MO], 'Course').click(); await settle(); $('#ooo-del').click(); await settle();
+  A.block(ids[MO], 'Course').click(); await settle(); A.commit($('#ooo-start'), '2026-06-13'); await settle(); A.commit($('#ooo-end'), '2026-06-14'); await settle();
+  ok(/No working days/.test($('#ooo-uses').textContent) && $('#ooo-save').disabled && !$('#ooo-del').disabled, 'changing it to a weekend only can\'t be saved, only deleted (#840)');
+  $('#ooo-del').click(); await settle();
   ok(!$('#ooo-dlg') && !A.block(ids[MO], 'Course'), 'Delete removes it');
 
   // moving and resizing a block by dragging it (#189)

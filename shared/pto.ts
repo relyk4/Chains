@@ -68,7 +68,10 @@ export function readAt(year: number, today: string): string {
 }
 
 type Ev = { day: string; ord: number; kind: LedgerKind | "accrual" | "pto"; hours: number; ref?: PtoTaken | LedgerEntry };
+/** The entries that set the balance outright, after anything else that day. */
 const ABS: ReadonlySet<string> = new Set(["start", "set", "carry"]);
+/** Whether an entry sets the balance outright on `day`, so an adjustment that day would change nothing (#573). */
+export const setOutright = (ledger: readonly LedgerEntry[], day: string) => ledger.some(l => l.day === day && ABS.has(l.kind));
 
 function events(inp: PtoInput, skip = 0): Ev[] {
   const y = String(inp.year), ev: Ev[] = [];
