@@ -22,7 +22,7 @@ export function LogPage({ pre, id, icon, title, n, noun, add, empty, q, setQ, fi
 }) {
   const plan = useStore(s => s.plan.S.title);
   return <main className={'main log ' + id + (sel ? ' has-sel' : '')} id={id}>
-    <PageHeader icon={icon} title={title} titleId={pre + '-h'} bar={<><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted">{plan}</span></>}
+    <PageHeader icon={icon} title={title} titleId={pre + '-h'} bar={<><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted" data-tip={plan} data-tipcut="">{plan}</span></>}
       end={add ? <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null} />
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
@@ -54,7 +54,7 @@ export function LogList({ pre, rows, sel, pick, none, data }: { pre: string; row
   return <ul className="log-ul" id={pre + '-ul'}>{rows.map(x => <li key={x.id}>
     <button className={'log-row' + (x.id === sel ? ' on' : '') + (x.archived ? ' arch' : '')} data-tone={x.tone} {...{ [data]: x.id }}
       aria-current={x.id === sel ? 'true' : undefined} onClick={() => pick(x.id)}>
-      <span className="log-rt">{x.name}</span>
+      <span className="log-rt" data-tip={x.name} data-tipcut="">{x.name}</span>
       <span className="log-rm">{x.meta}{x.archived ? <i className="chip log-arch">Archived</i> : null}</span>
     </button></li>)}</ul>;
 }

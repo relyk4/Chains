@@ -54,6 +54,14 @@ them.
 7. **Keep the visual meaning of states**: green dotted satisfied links, red
    blocked, orange late and held up by overdue work, yellow ready and critical
    path (decisions 5, 7, 26).
+8. **Everything that can be pressed takes a press over at least 24 by 24px**
+   (`--ctl-xs`, WCAG 2.5.8), alone or through a label or row of that size. A
+   control drawn smaller (a checkbox, a switch, a Gantt marker, a link tag, a
+   text link) gets a clear box over it instead of growing: add it to the hit
+   area rule in `components.css`, or put a `.hit` inside it, and keep two such
+   controls 24px apart. Where they can't be (Gantt markers sharing a closed
+   section's row, a link tag on a map zoomed out), each stops halfway to the
+   next, or shrinks with the drawing (#676).
 
 ## Tokens
 
@@ -62,7 +70,7 @@ them.
 | Ground | `--bg` page, `--chrome` toolbar and table heads, `--pane` light band, `--raised` ground of menus, the legend, dialogs and side panels (a step above the page in dark), `--raised2` a band inside them, `--conc` concrete fill | surfaces |
 | Lines | `--line` row rules and menu dividers, `--hair` borders of buttons and cards, `--rim` the border of menus, the legend, dialogs and side panels (3:1 against the dark page), `--edge` field and checkbox borders (3:1) | borders |
 | Text | `--ink`, `--mute`; `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 12 in both themes | body and secondary text |
-| Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
+| Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`, and `--press-solid` the tint while pressed, dark in both themes; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
 | States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft`, `--doing-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
 | Links | `--FS` ink, `--SS` teal, `--FF` violet, `--SF` plum | link type colours; none is blue, so a line never reads as in-progress work |
 | Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground, `--note` the sample-plan note's band, `--demo-ink` the demo banner's text | |
@@ -145,7 +153,7 @@ tokens follow it: 1-2 grounds, 3-5 component grounds and hover, 6-8 borders,
 | `--edge` (field borders, 3:1) | Slate | 9 | 9 |
 | `--mute` / `--ink` | Slate | 11 / 12 | 11 / 12 |
 | `--accent` / `--accent-soft` / `--accent-line` | Indigo | 11 / 3 / 6 | 11 / 3 / 6 |
-| `--solid` / `--solid-hover` (= `--brand` / `--brandhi`) | Indigo | 9 / 10 | 9 / 10 |
+| `--solid` / `--solid-hover` (= `--brand` / `--brandhi`) | Indigo | 9 / 10 | 9 / halfway to 10 (4.5:1 under white) |
 | `--red` / `--red-soft` blocked | Red | 11 / 3 | 11 / 3 |
 | `--late` overdue, late | Brown / Orange | Brown 11 | Orange 11 |
 | `--yel` / `--yel-soft` ready, critical | Yellow | 9 / 3 | 9 / 3 |
@@ -415,7 +423,8 @@ markers, `--accent-soft` behind rows), apart from the open item's `--mark`.
 
 ### Resize edge `.sep`
 A 12px strip on an edge that drags to resize (panel widths, the Work breakdown
-column, the Grid's Name column, steps, the timeline height). `sepHandle(cls,
+column, the Grid's Name column, steps, the timeline height); one that drags
+sideways takes a press 24px wide. `sepHandle(cls,
 'v'|'h', tip, {label, min, max, now})` (`PanelEdge.tsx` and the map's handles) writes it as a focusable `role="separator"` with
 its values; without the object it's a pointer-only twin (`aria-hidden`). Its
 own class places it; `.sep` draws the 4px accent line on hover, focus and drag.
@@ -440,6 +449,12 @@ for focus return; Tab stays inside the open dialog. Every dialog sets
 - `any`: any click outside. Quick find and Keyboard shortcuts.
 - `none`: only its buttons, not even Esc. The save conflict, which needs an
   answer.
+
+Every dialog but `none` and Quick find has a close button (`.dlg-x`) in its top right corner,
+drawn by `DialogShell`: it does what Esc does, and comes last in Tab order so
+the dialog's own first control takes the focus. A `.flush` dialog lays out its
+own header. A dialog's title is `--t-xl`, bold, in `--ink`, the shortcuts list's
+and the legend's too.
 
 Only the backdrop itself counts: a click in a menu or date picker opened from a
 dialog, or in a dialog stacked over it, never closes the dialog under it; while
@@ -614,7 +629,9 @@ name in `aria-label` (`IconButton`'s `label`, which is also its tip unless
 `tip` says more), and map bars, markers and progress bars carry the same text
 as `aria-label`. A tip that explains why a button is off uses `wrap`, since a
 disabled button gets no hover. Menu items (`Item`, `Check`) and `Segmented`
-choices take `tip`. The drawn views (map bars, markers and handles, Gantt
+choices take `tip`. A name cut off with … shows in full: `data-tip` with
+`data-tipcut` shows the hint only while the text is cut, and a focused button or
+link shows that of the cut part inside it. `data-tipcut="child"` measures the first child instead; a `Select` does this by itself. The drawn views (map bars, markers and handles, Gantt
 bars, Grid and release rows) have hundreds of hinted elements, so they carry
 `data-tip` instead and share the one tooltip of `<TipLayer>` (mounted once in
 `App`), which follows the pointer or keyboard focus to them with the same
