@@ -650,12 +650,18 @@ try {
         'Add objective refuses a planned BV of 99, 0, 11 and -1 with the message under the field, and saves nothing')}
     B.commit(B.$('#pio-planned'), '8'); await settle();
     B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
+    // #643: a plan's features, milestones and externals can be linked, not only its tasks
+    const lk = await api(PAT, 'POST', 'plans', {name: 'Links', data: {title: 'Links', items: [{id: 'o', type: 'obj', name: 'Goal'}, {id: 'f', type: 'feat', parent: 'o', name: 'Index'}, {id: 't', type: 'task', parent: 'f', name: 'Crawl'}, {id: 'm', type: 'ms', name: 'Beta'}, {id: 'x', type: 'ext', name: 'Vendor'}]}});
+    await B.refresh(); await B.pick(B.$('#pio-plan'), lk.id); await until(() => B.$('#pio-item'), 'the plan\'s items');
+    for (const v of ['f', 'm', 'x', 'o', 't']) await B.pick(B.$('#pio-item'), v);
+    ok(B.$$('#pio-items [data-item]').map(x => x.dataset.item + ':' + x.querySelector('.lnk').textContent).join() === 'f:Index,m:Beta,x:Vendor,o:Goal,t:Crawl', 'an objective links a feature, a milestone, an external and an objective of a plan as well as a task');
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
     ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
-    ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch, 'the PM adds a committed objective with its planned BV');
+    ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch && sec.objectives[0].items.map(i => i.type).join() === 'feat,ms,ext,obj,task', 'the PM adds a committed objective with its planned BV and its linked items');
+    await api(PAT, 'PATCH', 'plans/' + lk.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + lk.id);
     ok(B.$('#pio-pi').textContent.includes((await api(PAT, 'GET', 'pis')).pis[0].name) && B.$('#pio-pred b').textContent === '–' && B.$('#pio-vote #pio-vinfo-btn'),
       'the page names its PI, shows predictability as a stat card, and the vote has its own card with an info button');
     const inl = B.$('#pio-list [data-group=committed] .pio-in'); inl.focus(); B.typeTo(inl, '6'); inl.blur();

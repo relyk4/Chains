@@ -7,6 +7,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import { BV_MAX, BV_MIN, krPct, krProgress, MAX_KRS, type KeyResult } from '../../../shared/objectives';
 import { compute } from '../model/compute';
 import { norm, pl } from '../model/core';
+import { outline, outlineLabel } from '../model/outline';
 import { bvState, type BvState } from '../model/periods';
 import type { Level } from '../../../shared/objectives';
 import { db } from '../state/api';
@@ -160,13 +161,13 @@ export function VotePanel({ s }: { s: PiSection }) {
   </section>;
 }
 
-interface PlanItem { id: string; label: string }
+interface PlanItem { id: string; name: string; type: string; label: string }
 
-/** The tasks, features and other items of a plan, numbered as the plan shows them. */
+/** Every item of a plan: milestones, externals, objectives, features and tasks, with their IDs as the plan shows them. */
 function planItems(data: unknown): PlanItem[] {
   const S = norm(data); if (!S) throw new Error('that plan could not be read');
   const C = compute(S);
-  return C.order.map(it => ({ id: it.id, label: `${C.code[it.id] ? C.code[it.id] + ' ' : ''}${it.name || 'Untitled'}` }));
+  return outline(C).map(it => ({ id: it.id, name: it.name, type: it.type, label: outlineLabel(C, it) }));
 }
 
 /** A key result being edited: its numbers as typed, and a key for React. */
@@ -206,7 +207,7 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
   };
   const link = (item: string) => {
     const it = got?.find(x => x.id === item), plan = plans.find(p => p.id === pid);
-    if (it && !items.some(x => x.plan === pid && x.item === item)) setItems([...items, { plan: pid, item, plan_name: plan?.name ?? '', name: it.label, type: null }]);
+    if (it && !items.some(x => x.plan === pid && x.item === item)) setItems([...items, { plan: pid, item, plan_name: plan?.name ?? '', name: it.name, type: it.type }]);
   };
   const save = async () => {
     const p = numIn(planned, BV_MIN, BV_MAX), a = actual.trim() === '' ? null : numIn(actual, 0, BV_MAX);

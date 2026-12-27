@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { days, fd, TYPES, tag } from '../model/core';
 import { lateHeld, rkTxt, tasksUnder } from '../model/compute';
 import { GRP_WARN, spanTxt } from '../model/grpDates';
+import { outline } from '../model/outline';
 import { actualSay } from '../model/taskDates';
 import type { Computed, GrpDates, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
@@ -119,15 +120,11 @@ export function LinkedItems({ C, ids, pre, link, only, title = 'Linked items' }:
   </div>;
 }
 function Pick({ C, q, on, link, only }: { C: Computed; q: string; on: Set<string>; link: (item: string, on: boolean) => void; only?: (t: Item) => boolean }) {
-  const ql = q.trim().toLowerCase(), order = useOutline(C);
+  const ql = q.trim().toLowerCase(), order = useMemo(() => outline(C), [C]);
   const list = order.filter(t => (!only || only(t)) && (!ql || `${C.lbl[t.id]} ${t.name}`.toLowerCase().includes(ql))).slice(0, 200);
   if (!list.length) return <p className="empty">Nothing matches.</p>;
   return <>{list.map(t => <CheckRow key={t.id} cls="pk" data-dlink={t.id} checked={on.has(t.id)} onChange={v => link(t.id, v)}
     inner={<><span className="cd">{C.lbl[t.id]}</span><span className="nm">{t.name}</span></>} />)}</>;
-}
-/** Every item in outline order: milestones, externals, then the tree. */
-function useOutline(C: Computed): Item[] {
-  return useMemo(() => { const out: Item[] = [...C.mss, ...C.exts], seen = new Set(out.map(i => i.id)); const walk = (p: string) => (C.kids[p] || []).forEach(n => { if (!seen.has(n.id)) { seen.add(n.id); out.push(n) } walk(n.id) }); walk('root'); return out }, [C]);
 }
 
 /** An editor's fields, turned off as one while the plan is view only for you (#375); the header's Close stays outside. */
