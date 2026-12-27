@@ -1359,8 +1359,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#c-scope').value === 'project = OPS' && !notes().length, 'lines about an old link are not shown for the new one: ' + notes().join());
     // Jira's own Blocked on an issue with a description: after the plan is opened again, nothing new is "up to date" (#854 review).
     await open(back); await put(S => {S.sync.scope = 'project = PLAT'; S.items.find(i => i.key === 'PLAT-12').notes = ''}); status = 'Blocked'; await open(pid); await planSet(); $('#dr [data-sa=now]').click(); await saved();
-    await open(back); await open(pid); await planSet(); $('#dr [data-sa=now]').click(); await saved();
-    ok($('#toast').textContent === 'Up to date with Jira.' && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').synced.blocked === true, 'a Blocked that Jira brought is not an update at every sync: ' + $('#toast').textContent);
+    // Opening the plan pulls by itself; it would toast "1 updated" if it thought something changed.
+    const said = $('#toast').textContent; await open(back); {const n = pulls; await open(pid); await until(() => pulls > n, 'the pull on opening the plan'); await saved()}
+    ok(said === 'Up to date with Jira.' && !$('#toast').textContent.includes('updated') && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').synced.blocked === true, 'a Blocked that Jira brought is not an update at every sync: ' + [said, $('#toast').textContent].join(' | '));
     w.fetch = realFetch; await open(back)}
 
   // Undo and the L key reach the page when no field has focus
