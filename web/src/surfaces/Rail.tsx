@@ -150,7 +150,7 @@ function Account({ openSettings }: { openSettings: () => void }) {
   const n = me.trim(), ini = initials(n), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
   return <><Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
     trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true"><span className="avi" id="avi" aria-hidden="true">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><span className="vh">{n ? (si ? ', signed in. Change your theme or connection' : '. Change your name, theme or connection') : ' and choose a theme'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
-    <label className="field">Your name<NameInput id="me" placeholder="Shown next to your changes in History" /></label>
+    <label className="field">Your name<NameInput id="me" placeholder="e.g. Alex Kim" /></label>
     <MeHint id="me-h" />
     <p className="fh" id="thm-l">Theme</p>
     <ThemeSeg labelledBy="thm-l" theme={theme} onPick={setTheme} />
