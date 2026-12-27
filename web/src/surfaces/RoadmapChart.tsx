@@ -38,6 +38,8 @@ function says(p: RmPlaced, moves: boolean) {
   return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.sets ? '. Follows the plan; moving it changes its date there' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
+const NOW = 'Time now';
+
 export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: {
   v: RmShownAll; pick?: (id: string) => void; laneTools?: (l: RmLaneShown, i: number) => ReactNode; corner?: ReactNode; cap?: ReactNode; edit?: boolean;
 }) {
@@ -51,9 +53,10 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const cs = getComputedStyle(el), w = new Map<string, number>();
     g.font = `600 ${cs.fontSize} ${cs.fontFamily}`;
     for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.short, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
+    w.set(NOW, g.measureText(NOW).width);
     setTw(w);
   }, [v]);
-  const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH;
+  const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH, nowW = width0(NOW);
   // A lane's bottom edge dragged (#554): its height so far, drawn live; set on release.
   const [laneDrag, setLaneDrag] = useState<LaneDrag | null>(null);
   // An arrow dragged sideways (#554): the day its upright leg is on so far, drawn live; set on release.
@@ -257,7 +260,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
             top-row unit (a month, a year) starts on a column's edge, the line is heavier. */}
         <g className="rm-gridg" aria-hidden="true">{L.units.filter(c => c.a > v.lo).map(c => <line key={c.cls + c.n} className={'rm-grid ' + c.cls} x1={L.x(c.a)} x2={L.x(c.a)}
           y1={c.cls === 'up' || v.zoom === 'year' ? 0 : HEAD / 2} y2={c.cls === 'lo' || edges.has(c.a) ? L.H : HEAD / 2} />)}</g>
-        {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={L.tx} y={L.H + 16}>Time now</text></g>}
+        {L.tx === null ? null : <g className="rm-now"><line x1={L.tx} x2={L.tx} y1={HEAD / 2} y2={L.H} /><text x={Math.max(nowW / 2, Math.min(L.span - nowW / 2, L.tx))} y={L.H + 16}>{NOW}</text></g>}
         {layers.map(([, n]) => n)}
         {from && drag ? <line className="rm-linking" x1={isMark(from.e.kind) ? from.x + from.h / 2 : from.x + from.w} y1={from.y + from.h / 2} x2={drag.px} y2={drag.py} /> : null}
       </svg>
