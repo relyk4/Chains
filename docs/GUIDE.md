@@ -964,7 +964,9 @@ hold the whole plan either: statuses of your own and custom fields the plan you
 import into doesn't have, where milestones and externals sit under a feature,
 feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
-dialog's notes say so.
+dialog's notes say so. Imported into the plan it came from (*This plan*), it
+changes only what you changed in the sheet: a milestone or external under a
+feature is found by its name and stays where it is.
 
 ## Portfolio
 

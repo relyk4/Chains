@@ -1,10 +1,10 @@
 // The app's own downloads imported back (#661): the CSV into an empty plan gives the plan again, as far as a CSV holds
 // it, and the "For Jira" file into the plan it came from changes nothing.
 import { describe, expect, test } from 'bun:test';
-import { blank, link, norm, sample } from '../src/model/core';
+import { blank, link, mk, norm, sample } from '../src/model/core';
 import { recalc } from '../src/model/compute';
 import { csv, jiraCsv, JMARK } from '../src/model/export';
-import { buildImport, impApply, impResults, parseCSV, unguard } from '../src/model/import';
+import { buildImport, impApply, impDry, impResults, impSummary, parseCSV, unguard } from '../src/model/import';
 import { fromFile } from '../src/model/importTools';
 import type { Computed, Item, Plan, ViewCtx } from '../src/model/types';
 
@@ -64,6 +64,44 @@ describe('the CSV download imports back (#661)', () => {
     const P: Plan = { ...blank(), items: [] }; impApply(P, buildImport(src(old)));
     const want = shape(S, C); for (const i of want.items) i.key = '';
     expect(shape(P, calc(P))).toEqual(want);
+  });
+});
+
+describe('the CSV download into the plan it came from (#860)', () => {
+  /** plan() with a milestone and an external under a feature, as the sample has, and what else could come back changed:
+   * two milestones of one name, two objectives of one name, notes that link to an item, a label with a comma, spaces at
+   * the ends of a name, and a custom field. */
+  const full = () => {
+    const S = plan(), f = S.items.find(i => i.type === 'feat')!, t = S.items.filter(i => i.type === 'task'), o = S.items.find(i => i.type === 'obj')!;
+    S.fields = [{ id: 'cf1', name: 'Risk level', type: 'text' }];
+    t[2]!.custom = { cf1: 'High' }; t[2]!.notes = `See [[item:${t[0]!.id}]] first\n`; t[3]!.labels = ['a, b']; t[4]!.name += ' ';
+    S.items.push(mk('gate1', 'ms', f.id, 'Gate', { owner: 'Ana', due: '2027-05-01' }), mk('gate2', 'ms', null, 'Gate', { owner: 'Ben', due: '2027-06-01' }),
+      mk('obj2', 'obj', null, o.name, { owner: 'Someone else' }), mk('feat2', 'feat', 'obj2', f.name, { owner: 'Dee' }), mk('task2', 'task', 'feat2', 'Under the second', { deps: [link('gate1'), link('gate2')] }));
+    return S;
+  };
+  test('changes nothing: every row says No change, and there is no second copy', () => {
+    for (const S of [norm(sample())!, plan(), full(), { ...full(), itemIds: 'key' as const }]) {
+      expect(S.items.some(i => (i.type === 'ms' || i.type === 'ext') && i.parent)).toBe(true);
+      const was = clone(S), s = { ...src(csv(S, calc(S))), ...(S.fields ? { fields: S.fields } : {}) }, b = buildImport(s), r = impResults(S, b);
+      expect(b.items.filter(i => !r.get(i.id)!.same).map(i => i.name)).toEqual([]);
+      expect(impSummary(b, S)).toBe('Nothing to add, nothing to update.');
+      // With only the second Gate ticked, it is still the plan's second Gate.
+      const at = s.rows.findLastIndex(r => r[2] === 'Gate');
+      if (at >= 0) expect(impDry(S, buildImport({ ...s, pick: new Set([at]) })).upd.map(([e]) => e.id)).toEqual(['gate2']);
+      impApply(S, b);
+      expect(S).toEqual(was);
+    }
+  });
+  test('a date changed in the sheet lands on the milestone under the feature, which stays there', () => {
+    const S = full(), rows = parseCSV(csv(S, calc(S))), due = rows[0]!.indexOf('Target end');
+    rows.find(r => r[2] === 'Gate')![due] = '2027-05-15';
+    const x = impApply(S, buildImport({ ...fromFile(rows), place })), g = S.items.find(i => i.id === 'gate1')!;
+    expect([x.add.length, [...x.ch], g.due, g.parent, S.items.find(i => i.id === 'gate2')!.due]).toEqual([0, ['gate1'], '2027-05-15', S.items.find(i => i.type === 'feat')!.id, '2027-06-01']);
+  });
+  test('one row of a name the plan has twice under features matches neither, and says so', () => {
+    const S = full(); S.items.find(i => i.id === 'gate2')!.parent = 'feat2';
+    const rows = parseCSV(csv(S, calc(S))), b = buildImport({ ...fromFile(rows.filter(r => !(r[2] === 'Gate' && r[3] === 'Ben'))), place }), r = impResults(S, b).get(b.items.find(i => i.name === 'Gate')!.id)!;
+    expect([r.amb, r.e, r.add]).toEqual([true, '', true]);
   });
 });
 
