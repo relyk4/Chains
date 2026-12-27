@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { radixCss } from '../scripts/radix';
 import { PAL, PAL_OLD, palNow } from '../src/styles/palette';
+import { decl, ratio } from './colour';
 
 const RADIX = readFileSync(join(import.meta.dir, '..', 'src', 'styles', 'radix.css'), 'utf8');
 
@@ -33,4 +34,27 @@ test('tokens.css defines each token once in :root', () => {
     if (seen.has(name)) twice.push(name); else seen.add(name);
   }
   expect(twice).toEqual([]);
+});
+
+// Small text and the grounds it is drawn on, painted bottom first (#675).
+const bar = (state: string) => decl('map.css', '.b.' + state, 'background'), sp = decl('map.css', '.b:is(.doing,.done) .bsp', 'color');
+const PAIRS: [string, string, string[]][] = [
+  ['SP on a done bar', sp, ['var(--bg)', bar('done')]],
+  ['SP on a done bar over a band', sp, ['var(--pane)', bar('done')]],
+  ['SP on an in-progress bar', sp, [bar('doing')]],
+  ['SP on a waiting bar', decl('map.css', '.b .bsp', 'color'), [bar('waiting')]],
+  ['SP on a blocked bar', decl('map.css', '.b .bsp', 'color'), [bar('blocked')]],
+  ['FS tag on the page', 'var(--FS)', ['var(--bg)']],
+  ['FS tag in a panel', 'var(--FS)', ['var(--raised)']],
+  ['FS tag on a panel band', 'var(--FS)', ['var(--raised2)']],
+  ['Downstream chip', decl('components.css', '.chip.dir.fdn', 'color'), [decl('components.css', '.chip.dir.fdn', 'background')]],
+  ['holiday on its ground', 'var(--cal-holink)', ['var(--cal-hol)']],
+  ['holiday on the page', 'var(--cal-holink)', ['var(--bg)']],
+  ['holiday on a band', 'var(--cal-holink)', ['var(--pane)']],
+  ['primary button', 'var(--on-solid)', ['var(--solid)']],
+  ['primary button, hovered', 'var(--on-solid)', ['var(--solid-hover)']],
+  ['sidebar button, hovered', 'var(--railstrong)', ['var(--brandhi)']],
+];
+for (const theme of ['light', 'dark'] as const) test(`small text is at least 4.5:1 on its ground (${theme})`, () => {
+  expect(PAIRS.map(([what, fg, bg]) => ({ what, ratio: ratio(fg, bg, theme) })).filter(p => p.ratio < 4.5)).toEqual([]);
 });
