@@ -98,9 +98,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       cell('1.1.3', 'status').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       key('Tab'); await settle();
       ok(!$('.sel-m') && !$('#gridv td.editing') && $('#gridv td.gsel')?.dataset.k !== 'status' && d.activeElement?.closest('#gridv'), 'Tab in a Grid status list moves to the next cell');
+      // A month ahead: the sample's dates move with today, and the target end can't be before the target start.
+      const soon = new Date(Date.now() + 30 * 864e5), soonTxt = soon.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}), soonIn = soon.toLocaleDateString('en-US', {year: '2-digit', month: 'numeric', day: 'numeric'});
       const dd = cell('1.1.3', 'due'); dd.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
-      const di = dd.querySelector('input'); setVal(di, '12/5/26'); di.dispatchEvent(new w.Event('input', {bubbles: true})); di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'a Grid date cell takes 12/5/26 on Enter');
+      const di = dd.querySelector('input'); setVal(di, soonIn); di.dispatchEvent(new w.Event('input', {bubbles: true})); di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+      ok(cell('1.1.3', 'due').textContent === soonTxt && !$('#gridv td.editing'), 'a Grid date cell takes a date typed as 12/5/26 on Enter');
       cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       // Typed a key at a time, 2027-02-3 is Feb 3 on the way to 2027-02-31 (#578).
       const d2 = cell('1.1.3', 'due').querySelector('input');
@@ -109,18 +111,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const d3 = cell('1.1.3', 'due').querySelector('input');
       ok(d3?.value === '2027-02-31' && d3.getAttribute('aria-invalid') === 'true' && $('#toast').textContent.includes('There\'s no February 31, 2027: February 2027 has 28 days.'), 'a Grid date cell refuses 2027-02-31 on Enter: the text stays, marked, and a toast says February 2027 has 28 days (#578)');
       d3.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5' && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3');
+      ok(cell('1.1.3', 'due').textContent === soonTxt && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3');
       cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       const d4 = cell('1.1.3', 'due').querySelector('input'); setVal(d4, 'garbage'); d4.dispatchEvent(new w.Event('input', {bubbles: true})); d4.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
       ok(cell('1.1.3', 'due').querySelector('input[aria-invalid=true]')?.value === 'garbage' && $('#toast').textContent.startsWith('Not a date. Type one such as 2027-03-31') && $('#gridv td.gsel') === cell('1.1.3', 'due'),
         'text that is not a date is refused in a Grid cell with a toast saying how to write one, and the selection stays on the cell (#613)');
       cell('1.1.3', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').textContent === 'Dec 5', 'and the cell keeps its date');
+      ok(cell('1.1.3', 'due').textContent === soonTxt, 'and the cell keeps its date');
       // A task's dates keep their order and follow its status (#612).
       const typeRef = async (c, k, v) => {cell(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const i = cell(c, k).querySelector('input'); setVal(i, v); i.dispatchEvent(new w.Event('input', {bubbles: true})); i.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
         const ok1 = !!cell(c, k).querySelector('input[aria-invalid=true]'), msg = $('#toast').textContent; cell(c, k).querySelector('input')?.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle(); return ok1 && msg};
       const s123 = cell('1.2.3', 'startedOn').textContent;
-      ok(await typeRef('1.1.3', 'due', '1999-12-31') === 'Target end can\'t be before target start.' && cell('1.1.3', 'due').textContent === 'Dec 5', 'a task\'s target end before its target start is refused in the Grid, as on features (#612)');
+      ok(await typeRef('1.1.3', 'due', '1999-12-31') === 'Target end can\'t be before target start.' && cell('1.1.3', 'due').textContent === soonTxt, 'a task\'s target end before its target start is refused in the Grid, as on features (#612)');
       ok(await typeRef('1.2.3', 'startedOn', '2026-12-01') === 'A task that hasn\'t started has no actual start: set its status to In progress first.' && cell('1.2.3', 'startedOn').textContent === s123, 'an actual start on a task that has not started is refused, saying to set the status');
       ok((await typeRef('1.1.3', 'doneOn', '2199-01-01')).startsWith('An actual date can\'t be after today'), 'an actual end in the future is refused')}
     for (let i = 0; i < 5; i++) $('#undo').click(); await settle();
