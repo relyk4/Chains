@@ -134,24 +134,39 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r) owned(it, r, own); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
   if (held.length) say.push(`Blocked was set in this plan for ${few(held)} and stays, whatever ${st.label} says, until you change the status here or the issue is done.`);
-  const once: string[] = [];
-  if (desc.length) once.push(`Description changed in ${st.label} for ${few(desc)}; your notes were kept.`);
-  if (kept.length) once.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
-  say.push(...once);
+  const told = [onceSay('desc', desc, st.label), onceSay('kept', kept, st.label)].filter(Boolean);
+  say.push(...told);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
   const lp = b.loop + x.loop; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
-  return { ...x, say, once };
+  return { ...x, say, holds: say.filter(s => !told.includes(s)), once: { desc, kept } };
 }
-/** What a pull had to say (#666). say: every sentence, as the toast gives them. once: those of them that the next
- * pull will not repeat. */
-export interface SyncNotes { say: string[]; once: string[] }
-/** What Live sync keeps on show after a pull (#666), given what it showed before (prev). The sentences a pull repeats
- * while they hold are the latest pull's. Those said once stay until the next pull the person asks for (`asked`: Sync
- * now, or the pull after Send changes) or until dismissed: a pull applied in the background, with nobody looking,
- * never takes one away. */
-export function syncKeep(prev: SyncNotes | null, x: SyncNotes, asked: boolean): SyncNotes {
-  const once = asked ? x.once : [...new Set([...prev?.once ?? [], ...x.once])];
-  return { say: [...once, ...x.say.filter(s => !x.once.includes(s))], once };
+/** What only one pull can tell (#666), as keys: issues whose description changed under our notes, and mapped fields
+ * ("Risk on PLAT-12") changed under an unsent edit. Kept as keys, so later pulls merge into one sentence of each kind. */
+export interface SyncOnce { desc: string[]; kept: string[] }
+/** The sentence for one kind of SyncOnce; '' with no keys. */
+export function onceSay(kind: keyof SyncOnce, keys: string[], label: string) {
+  if (!keys.length) return '';
+  return kind === 'desc' ? `Description changed in ${label} for ${few(keys)}; your notes were kept.` : `Kept your unsent ${few(keys)}; ${label} changed it too.`;
+}
+/** What a pull had to say. say: every sentence, as the toast gives them. holds: those every pull repeats while they
+ * hold. once: what the next pull will not repeat. */
+export interface SyncNotes { say: string[]; holds: string[]; once: SyncOnce }
+/** What Live sync keeps on show after a pull, with the link it is about: another tracker or scope makes it moot. */
+export interface SyncKept extends SyncOnce { int: string; scope: string; holds: string[] }
+/** A stored SyncKept, or null when there is none for the plan's present link. */
+export function syncKept(raw: string | null, link: { int?: string; scope?: string } | null | undefined): SyncKept | null {
+  let v: Partial<Record<keyof SyncKept, unknown>> | null;
+  try { v = JSON.parse(raw || 'null') as typeof v } catch { return null /* not ours: nothing kept */ }
+  if (!v || !link || v.int !== (link.int ?? '') || v.scope !== (link.scope ?? '')) return null;
+  const strs = (a: unknown) => Array.isArray(a) ? a.filter((s): s is string => typeof s === 'string') : [];
+  return { int: v.int, scope: v.scope, holds: strs(v.holds), desc: strs(v.desc), kept: strs(v.kept) };
+}
+/** What stays on show after a pull, given what was there before (prev). What holds is the latest pull's. What was said
+ * once stays, the newest keys first, until the next pull the person asks for (`asked`: Sync now, or the pull after Send
+ * changes) or until dismissed: a pull applied in the background, with nobody looking, never takes it away. */
+export function syncKeep(prev: SyncKept | null, st: { int?: string; scope?: string }, x: SyncNotes, asked: boolean): SyncKept {
+  const all = (k: keyof SyncOnce) => asked ? x.once[k] : [...new Set([...x.once[k], ...prev?.[k] ?? []])];
+  return { int: st.int ?? '', scope: st.scope ?? '', holds: x.holds, desc: all('desc'), kept: all('kept') };
 }
 /** How many of the items in `was` a pull changed, for its "N updated". Key order is no change: a pull and norm() write an
  * item's keys in different orders. */
