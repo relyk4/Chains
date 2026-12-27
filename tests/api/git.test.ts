@@ -236,6 +236,19 @@ describe("GitTest", () => {
       expect(git.reqs.filter((r) => r.path.includes("..") || r.path.includes("/acme/web"))).toEqual([]);
     },
 
+    async test_an_allow_list_entry_that_can_match_nothing_is_refused_at_save() {
+      await setupGit("gitlab");
+      const put = async (kind: string, allow: string) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, { allow }); return [c, j.error ?? j.allow] };
+      expect(await put("gitlab", "acme, acme/shop?x")).toEqual([400, 'Projects plans may follow: "acme/shop?x" can\'t match anything. Use group/project entries, or a group to allow all its projects, separated by commas.']);
+      expect((await put("gitlab", "acme/../x"))[0]).toBe(400);
+      expect(await put("github", "acme/shop/x")).toEqual([400, 'Repositories plans may follow: "acme/shop/x" can\'t match anything. Use owner/repo entries, or an owner to allow all its repositories, separated by commas.']);
+      expect(await put("jira", "acme/shop")).toEqual([400, 'Projects plans may follow: "acme/shop" can\'t match anything. Use project keys, separated by commas.']);
+      // Nothing was saved, and good entries still are.
+      const [, all] = await b.call("GET", "/api/integrations");
+      expect(all.items.find((x: Json) => x.kind === "gitlab").allow).toBe("acme");
+      expect((await put("gitlab", "acme/tools/cli"))[0]).toBe(200);
+    },
+
     async test_gitlab_push_rechecks_the_current_allow_list() {
       await setupGit("gitlab", { can_write: true });
       const pid = await planFor("gitlab", "acme/shop");

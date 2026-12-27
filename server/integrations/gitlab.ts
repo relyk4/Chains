@@ -4,7 +4,7 @@
 // Keys are group/project#iid; epics are group&iid.
 import { get, isDict, or, quote, str, strip, truthy, urlencode, urlparse, type Dict, type JsonVal } from "../compat";
 import {
-  at, day, gitAllowed, gitCat, gitKeyOk, INT_MAX, iter, iterName, num, og, pages, rec, refKey, refScope, spOf, step,
+  at, day, gitAllowed, gitCat, gitEntry, gitKeyOk, INT_MAX, iter, iterName, num, og, pages, rec, refKey, refScope, spOf, step,
   type Provider, type Rec, type StepResult,
 } from "./common";
 import { db } from "../db";
@@ -106,6 +106,7 @@ export const GitLab: Provider = {
       throw e;
     }
   },
+  entry_ok: a => gitEntry(a),
   // Labels (#382, #396) and weight as story points (#538) follow GitLab on pull; neither is written back. The sprint
   // follows the issue's iteration only once a team takes its sprints from GitLab (#539), so Free never blanks them.
   owns: () => ["name", "status", "owner", "due", "labels", "sp", ...(iterLinked() ? ["sprint"] : [])],

@@ -215,7 +215,7 @@ export function Integrations({ api: a }: { api: IntApi }) {
   if (!up) body = <p className="hint">Integrations need the Relyk Chains server, and it cannot be reached.</p>;
   else if (a.err) body = <p className="hint" role="alert">{'Could not load the integrations: ' + a.err}</p>;
   else if (!g) body = <Skeleton label="Loading" />;
-  else if (!g.enabled) body = <p className="hint">Integrations are off on this server, so it doesn't contact any other system. To use Jira, GitHub or GitLab, an administrator starts the server with <code>--integrations</code> (or <code>PLANNER_INTEGRATIONS=1</code>) and an admin token.</p>;
+  else if (!g.enabled) body = <p className="hint">Integrations are off on this server, so it doesn't contact any other system. To use Jira, GitHub, GitLab, calendar sync or chat posts, an administrator starts the server with <code>--integrations</code> (or <code>PLANNER_INTEGRATIONS=1</code>) and an admin token.</p>;
   else {
     const locked = g.admin && !g.admin_ok;
     body = <>{g.admin ? <Lock locked={locked} a={a} /> : null}

@@ -86,6 +86,9 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
       else cfg[k] = v !== null && v !== undefined ? Array.from(strip(text(v, k) as string)).slice(0, 2000).join("") : "";
     }
   }
+  // An entry that can match nothing is refused here, where the admin can fix it, not at some PM's sync (#664).
+  const bad = Object.hasOwn(b, "allow") ? allow(cfg).find(a => !p.entry_ok(a)) : undefined;
+  if (bad !== undefined) throw new BadValue(`${p.hints.allow_label}: "${Array.from(bad).slice(0, 80).join("")}" can't match anything. Use ${p.hints.allow_say!.replace(/^Project/, "project")}`);
   cfg.allow = allow(cfg).join(" ");
   if (Object.hasOwn(b, "field_map")) {
     if (!p.fields.includes("field_map")) throw new BadValue(`${p.label} has no field mappings`);

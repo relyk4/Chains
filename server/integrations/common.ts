@@ -98,6 +98,12 @@ export function gitPath(p: string, what: [string, string]): string {
   return segs.join("/");
 }
 
+/** Whether an allow-list entry can match a path at all: an owner or group, or a path under one, of at most `max` segments. */
+export function gitEntry(a: string, max = Infinity): boolean {
+  const segs = stripChars(a, "/").split("/");
+  return segs.length <= max && segs.every(s => SEG_RE.test(s) && s !== "." && s !== "..");
+}
+
 /** The path is one of the admin's allowed owner/repo entries, or inside an allowed group prefix. */
 export function gitAllowed(cfg: Dict, path: string, label: string): string {
   needAllow(cfg, label);
@@ -168,6 +174,8 @@ export interface Provider {
   hints: Record<string, string>;
   effective?(c: IntCfg): void;
   key_ok(cfg: IntCfg, key: string): boolean;
+  /** Whether an entry of the admin's allow-list has the form hints.allow_say describes. */
+  entry_ok(entry: string): boolean;
   owns(cfg: IntCfg): string[];
   test(cfg: IntCfg): Promise<string>;
   /** The records, and what the pull skipped (#360) to say in Live sync. */
