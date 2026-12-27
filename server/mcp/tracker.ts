@@ -2,7 +2,8 @@
 // merge requests, and import a team's sprints from a Jira board or GitLab iterations. A plan's pull is applied the way
 // the page applies it (model/sync.ts syncApply, then one save with the rev it read); what Send would write is the
 // page's syncPending. The routes do the fetching, the allow-lists and the writing rules; no tool sees a tracker token.
-import { heldSay, syncApply, syncGone, syncPending, type SyncState } from "../../web/src/model/sync";
+import { eq } from "../../shared/eq";
+import { heldSay, syncApply, syncGone, syncPending, syncUpdated, type SyncState } from "../../web/src/model/sync";
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
 import { refusal, type Ctx, type Out, type Tool } from "./kit";
@@ -23,14 +24,13 @@ async function pull(ctx: Ctx, o: Opened): Promise<{ st: Pulled; added: number; u
   const st = r.body as SyncState;
   if (st.running) return { summary: "A sync of these issues is already running; ask again in a moment.", error: true };
   if (st.int !== link.int || st.scope !== link.scope || !st.records) return { summary: "The plan's link changed during the sync; ask again.", error: true };
-  const p = st as Pulled, T = structuredClone(o.S), before = JSON.stringify(T), x = syncApply(T, p), gone = syncGone(T, p).length;
+  const p = st as Pulled, T = structuredClone(o.S), x = syncApply(T, p), gone = syncGone(T, p).length;
   const say = [...x.say, ...p.warnings ?? []];
-  if (JSON.stringify(T) === before) return { st: p, added: 0, updated: 0, gone, say };
-  const old = new Map(o.S.items.map(i => [i.id, JSON.stringify(i)]));
+  if (eq(T, o.S)) return { st: p, added: 0, updated: 0, gone, say };
   const s = await ctx.api("PUT", `/api/plans/${o.id}`, { data: T, base_rev: o.rev });
   if (s.status === 409) return { summary: "Someone saved this plan during the sync, so nothing was applied; try again.", error: true };
   if (s.status >= 400) return refusal(s);
-  return { st: p, added: x.add.filter(i => i.key).length, updated: T.items.filter(i => old.has(i.id) && old.get(i.id) !== JSON.stringify(i)).length, gone, say };
+  return { st: p, added: x.add.filter(i => i.key).length, updated: syncUpdated(o.S.items, T.items), gone, say };
 }
 
 export const TRACKER_TOOLS: Tool[] = [
@@ -77,7 +77,7 @@ export const TRACKER_TOOLS: Tool[] = [
       }
       const again = await openPlan(ctx, { plan: o.id }); if (!isOut(again)) await pull(ctx, again);
       const bad = (b.results as JsonVal[]).filter(x => !x.ok);
-      return { summary: `Sent ${plural(b.sent as number, "change")}${made.length ? `; ${plural(made.length, "issue")} created` : ""}${bad.length ? `; ${bad.length} failed` : ""}.`,
+      return { summary: `Sent ${plural(b.sent as number, "change")}${made.length ? `; ${plural(made.length, "issue")} created` : ""}${bad.length ? `; ${bad.length} failed` : ""}.${held && " " + held}`,
         data: { sent: pend.say, created: made.map(c => c.key), failed: bad.map(x => ({ key: x.key ?? null, field: x.field, error: x.error })) } };
     },
   },
