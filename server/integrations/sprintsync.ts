@@ -15,7 +15,7 @@ import { tx } from "../db";
 import { display, personById } from "../people";
 import { capRow, overlap, ownSprint, setCap, sprintById, sprintRec, type SprintRow } from "../sprints";
 import { err, type Reply } from "../routes";
-import { dayNum, isoDay } from "../../shared/dates";
+import { dayNum, isoDay, weekday } from "../../shared/dates";
 import { MAX_SP } from "../../shared/plan";
 import { dumps, loads, lower, now, type Dict } from "../compat";
 import { IntError, type IntCfg } from "./http";
@@ -69,6 +69,9 @@ export function setTeamLink(con: Database, src: SprintSrc, team: number, link: s
 
 export const halves = (v: number) => Math.min(MAX_SP, Math.round(v * 2) / 2);
 
+/** The day number of the last weekday on or before `d`: a sprint to Friday and one to that Sunday end on the same one. */
+const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0, weekday(n) - 4) };
+
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
 function apply(con: Database, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
   const ts = now(), out: Result = { created: 0, updated: 0, filled: 0, unmatched: [], skipped: [], trimmed: [], jira: [] };
@@ -87,15 +90,16 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
     let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as (SprintRow & { synced: string | null }) | null;
     if (!s) {
       const hit = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start').all(team, j.end, j.start) as SprintRow[];
-      // Only a sprint typed by hand for the same dates is the tracker's sprint (decision 88). One that merely overlaps
-      // is another sprint (a one-week iteration inside a two-week sprint, #665), and one already tied stays as it is.
-      const same = hit.length === 1 && hit[0]!.ext_id === null && hit[0]!.start === j.start && hit[0]!.end === j.end;
+      // Only a sprint typed by hand for the same working days is the tracker's sprint (decision 88): trackers often run
+      // to Sunday, or to the Monday trimmed above, where a team's own ends on Friday. One that merely overlaps is another
+      // sprint (a one-week iteration inside a two-week sprint, #665), and one already tied stays as it is.
+      const same = hit.length === 1 && hit[0]!.ext_id === null && hit[0]!.start === j.start && lastWeekday(hit[0]!.end) === lastWeekday(j.end);
       if (hit.length && !same) {
-        out.skipped.push({ sprint: j.name, why: `It overlaps ${hit[0]!.name}, ${hit[0]!.start} to ${hit[0]!.end}` });
+        out.skipped.push({ sprint: j.name, why: `${j.start} to ${j.end} overlaps ${hit[0]!.name}, ${hit[0]!.start} to ${hit[0]!.end}` });
         continue;
       }
       let id: number;
-      if (hit.length) { // link it, and let the PM accept its name
+      if (hit.length) { // link it, and let the PM accept its name and last day
         id = hit[0]!.id;
         // A repeating sprint linked to a tracker is the tracker's now: a cadence change must not replace it.
         ownSprint(con, hit[0]!, ts);
