@@ -74,7 +74,7 @@ const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0
 
 /** A tracker sprint's last day of its own. One of whole weeks (Monday to Monday) ends the day the next one starts, also
  * when it is the last in the list, with no next one to show it. */
-const lastDay = (j: ExtSprint) => { const a = dayNum(j.start)!, z = dayNum(j.end)!; return z > a && (z - a) % 7 === 0 ? isoDay(z - 1) : j.end };
+const lastDay = (j: { start: string; end: string }) => { const a = dayNum(j.start)!, z = dayNum(j.end)!; return z > a && (z - a) % 7 === 0 ? isoDay(z - 1) : j.end };
 
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
 function apply(con: Database, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
@@ -219,7 +219,9 @@ function state(con: Database, src: SprintSrc, team: number, me: Person): Dict {
   for (const k of edit && res ? res.jira : []) {
     const s = sprintById(con, k.sprint_id);
     if (!s || s.team_id !== team || s.ext_id !== k.ext_id) continue;
-    for (const f of FIELDS) if (s[f] !== k[f]) pending.push({ sprint_id: s.id, sprint: s.name, field: f, have: s[f], [src.key]: k[f] });
+    // A whole-weeks sprint's end is the next one's first day: not offered over a last day that already matches it.
+    const ends = s.start === k.start && lastDay(k) !== k.end && lastWeekday(s.end) === lastWeekday(lastDay(k));
+    for (const f of FIELDS) if (s[f] !== k[f] && !(f === "end" && ends)) pending.push({ sprint_id: s.id, sprint: s.name, field: f, have: s[f], [src.key]: k[f] });
     for (const [pid, v] of Object.entries(k.sp ?? {})) {
       const p = personById(con, Number(pid)), have = capRow(con, s.id, Number(pid))?.completed_sp ?? null;
       if (p && have !== v) pending.push({ sprint_id: s.id, sprint: s.name, field: "completed_sp", person_id: p.id, name: display(p), have, [src.key]: v });

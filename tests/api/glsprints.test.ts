@@ -170,6 +170,13 @@ describe("GitLabSprintsTest", () => {
       await setup({ iterations: { [t]: "acme" } });
       const st = await ok("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: t });
       expect([(await sprints(t)).map((s) => [s.name, s.end, s.ext_id]), st.skipped, st.created]).toEqual([[["S1", "2026-11-13", "gl:701"], ["S2", "2026-11-27", "gl:702"], ["S3", "2026-12-11", null]], [], 0]);
+      // Two's Monday is S3's first day, so it is not offered; One's end, trimmed to the Sunday, is.
+      expect(st.pending.filter((p: Json) => p.field === "end").map((p: Json) => [p.sprint, p.gitlab])).toEqual([["S1", "2026-11-15"]]);
+      // A last day that differs by a working day still is.
+      const s2 = (await sprints(t))[1];
+      await ok("admin", "PATCH", `/api/sprints/${s2.id}`, { end: "2026-11-26", rev: s2.rev });
+      const after = await ok("admin", "GET", `/api/integrations/gitlab/sprints?team=${t}`);
+      expect(after.pending.filter((p: Json) => p.sprint === "S2" && p.field === "end").map((p: Json) => [p.have, p.gitlab])).toEqual([["2026-11-26", "2026-11-30"]]);
     },
 
     async test_8_exactly_the_same_dates_come_before_a_weekend_match() {
