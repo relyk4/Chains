@@ -53,6 +53,8 @@ const PAIRS: [string, string, string[]][] = [
   ['holiday on a band', 'var(--cal-holink)', ['var(--pane)']],
   ['primary button', 'var(--on-solid)', ['var(--solid)']],
   ['primary button, hovered', 'var(--on-solid)', ['var(--solid-hover)']],
+  ['primary button, held down', 'var(--on-solid)', ['var(--solid)', 'var(--press-solid)']],
+  ['primary button, hovered and held down', 'var(--on-solid)', ['var(--solid-hover)', 'var(--press-solid)']],
   ['sidebar button, hovered', 'var(--railstrong)', ['var(--brandhi)']],
 ];
 for (const theme of ['light', 'dark'] as const) test(`small text is at least 4.5:1 on its ground (${theme})`, () => {
@@ -62,7 +64,7 @@ for (const theme of ['light', 'dark'] as const) test(`small text is at least 4.5
 // Controls drawn smaller than 24px that a clear box or a taller lane makes easier to press (#676).
 test('small controls take a press over at least 24px', () => {
   const area = (sel: string) => decl('components.css', sel, 'inset');
-  expect(area(':is(.ck,.lnk:is(.bare,.inl),.pmx,.to-pick,.tk,.tmk,.lk)::after,.hit')).toBe('min(0px,calc(50% - var(--ctl-xs)/2))');
+  expect(area(':is(.ck,.lnk:is(.bare,.inl),.pmx,.to-pick,.tk,.tmk,.lk)::after,.hit')).toBe('min(0px,calc(50% - var(--hit,var(--ctl-xs))/2))');
   expect(area('.sep-v:not(.gcw)::before')).toBe('0 calc(50% - var(--ctl-xs)/2)');
   const px = (t: string) => +/^(\d+)px$/.exec(token(t))![1]!;
   expect(px('--ctl-xs')).toBeGreaterThanOrEqual(24);

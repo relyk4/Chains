@@ -6,6 +6,7 @@
 .btn:disabled{opacity:.4;cursor:not-allowed;background:var(--bg)}
 .btn.pri{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
 @media(hover:hover){.btn.pri:hover{background:var(--solid-hover)}}
+.btn.pri{--press:var(--press-solid)}
 .btn.quiet{border-color:transparent;background:none;padding:0 var(--s3)}
 @media(hover:hover){.btn.quiet:hover{background:var(--hover)}}
 .btn.quiet:disabled{background:none}
@@ -280,9 +281,9 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* A control drawn smaller than 24px takes a press over at least 24 by 24 (#676): a clear box over it, as big as the control
    or --ctl-xs, whichever is more, so nothing drawn moves or grows. It needs an overflow that shows and 24px of its own:
    space two such controls at least that far apart, centre to centre. .hit is the same box as an element, for a control
-   whose ::after is taken. */
+   whose ::after is taken. --hit makes it smaller where the drawing itself shrinks: a link tag on a map zoomed out. */
 :where(.ck,.lnk:is(.bare,.inl),.pmx,.to-pick){position:relative}
-:is(.ck,.lnk:is(.bare,.inl),.pmx,.to-pick,.tk,.tmk,.lk)::after,.hit{content:'';position:absolute;inset:min(0px,calc(50% - var(--ctl-xs)/2))}
+:is(.ck,.lnk:is(.bare,.inl),.pmx,.to-pick,.tk,.tmk,.lk)::after,.hit{content:'';position:absolute;inset:min(0px,calc(50% - var(--hit,var(--ctl-xs))/2))}
 /* File input: its button is a .btn; the file name beside it is muted. */
 :where(input[type=file]){max-width:100%;color:var(--mute);font-size:var(--t-sm)}
 :where(input[type=file])::file-selector-button{min-height:var(--ctl);margin-right:var(--s3);padding:0 var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--t-md);font-weight:var(--w-medium);cursor:pointer}

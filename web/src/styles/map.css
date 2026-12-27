@@ -26,7 +26,7 @@
 /* Drag handle on the Work breakdown column's right edge (one in the corner, one along the labels). */
 .lbw{position:absolute;top:0;bottom:0;right:-7px;width:var(--grab);z-index:3;cursor:col-resize;touch-action:none}
 /* Its 24px lean into the column, clear of the markers on the first gate. */
-.lbw::before{left:-11px;right:-1px}
+.lbw.sep-v:not(.gcw)::before{left:-11px;right:-1px}
 html.lbdrag,html.lbdrag *{cursor:col-resize!important;user-select:none}
 .stw{position:absolute;top:0;bottom:0;width:var(--grab);z-index:3;cursor:col-resize;touch-action:none}
 html.stdrag,html.stdrag *{cursor:col-resize!important;user-select:none}
@@ -212,7 +212,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .sp.feat.risk::after{background:color-mix(in srgb,var(--late) 45%,var(--bg))}
 .sp.obj.late{--planb:var(--late)}
 .sp.obj.risk{--planb:color-mix(in srgb,var(--late) 45%,var(--bg))}
-.lk{position:absolute;z-index:4;transform:translate(-50%,-50%);cursor:pointer;box-shadow:0 0 0 2px var(--bg);font-size:calc(var(--t-sm)*var(--z,1));line-height:calc(16px*var(--z,1));padding:0 calc(4px*var(--z,1))}
+.lk{--hit:calc(var(--ctl-xs)*min(1,var(--z,1)));position:absolute;z-index:4;transform:translate(-50%,-50%);cursor:pointer;box-shadow:0 0 0 2px var(--bg);font-size:calc(var(--t-sm)*var(--z,1));line-height:calc(16px*var(--z,1));padding:0 calc(4px*var(--z,1))}
 .lk.sat{color:var(--ok);border-style:dashed}
 .lk:hover{transform:translate(-50%,-50%) scale(1.12)}
 .dim{opacity:.22}
@@ -267,6 +267,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tmk .dia,.tmk .xq{display:block;margin:0;width:15px;height:15px}
 .tmk .dia{width:13px;height:13px;margin:1px}
 .tmk[data-tdrag]{cursor:grab;touch-action:none}
+/* In a closed section, marks a few days apart share the space between them (markReach). */
+.tl .tmk::after{left:min(0px,calc(50% - var(--hit-l,var(--ctl-xs)/2)));right:min(0px,calc(50% - var(--hit-r,var(--ctl-xs)/2)))}
 .tlp .xq.delivered{background:var(--ok);border-color:var(--ok)}
 .tmk.od .dia,.tmk.od .xq{background:var(--late);border-color:var(--late)}
 .tln{position:absolute;height:0;border-top:2px dotted var(--mute)}
