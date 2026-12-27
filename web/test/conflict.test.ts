@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { norm } from '../src/model/core';
+import { norm, stampStatus } from '../src/model/core';
 import { planDelta } from '../src/model/conflict';
 import type { Plan } from '../src/model/types';
 
@@ -17,6 +17,11 @@ describe('planDelta (#690)', () => {
       { id: 't2', name: 'Wire it up', field: 'Name', from: 'Wire it up', to: 'SamOnZ' },
       { id: 't2', name: 'Wire it up', field: 'Status', from: 'Not started', to: 'In progress' },
     ]);
+  });
+  test('a ticket\'s task marked Blocked is one change, its Status', () => {
+    const keyed = () => edit(S => { item(S, 't1').key = 'PLAT-12' }), next = keyed(); stampStatus(item(next, 't1'), 'blocked');
+    expect(item(next, 't1').synced).toEqual({ blocked: 'plan' });
+    expect(planDelta(keyed(), next)).toEqual([{ id: 't1', name: 'Build read model tables', field: 'Status', from: 'Not started', to: 'Blocked' }]);
   });
   test('names items added and deleted, plan-wide parts, and skips view state', () => {
     const next = edit(S => { S.items = S.items.filter(i => i.id !== 't2'); S.items.push({ ...item(S, 't1'), id: 't3', name: 'New one' }); S.title = 'Q'; S.releases = [{ id: 'r1', name: 'R1', target: '', status: 'planned', notes: '', due: '', gate: null }]; S.view = 'grid'; item(S, 't1').collapsed = true });
