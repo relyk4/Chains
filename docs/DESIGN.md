@@ -448,6 +448,12 @@ for focus return; Tab stays inside the open dialog. Every dialog sets
 - `none`: only its buttons, not even Esc. The save conflict, which needs an
   answer.
 
+Every dialog but `none` and Quick find has a close button (`.dlg-x`) in its top right corner,
+drawn by `DialogShell`: it does what Esc does, and comes last in Tab order so
+the dialog's own first control takes the focus. A `.flush` dialog lays out its
+own header. A dialog's title is `--t-xl`, bold, in `--ink`, the shortcuts list's
+and the legend's too.
+
 Only the backdrop itself counts: a click in a menu or date picker opened from a
 dialog, or in a dialog stacked over it, never closes the dialog under it; while
 such a pop-up is open, a backdrop click closes only the pop-up.
@@ -621,7 +627,9 @@ name in `aria-label` (`IconButton`'s `label`, which is also its tip unless
 `tip` says more), and map bars, markers and progress bars carry the same text
 as `aria-label`. A tip that explains why a button is off uses `wrap`, since a
 disabled button gets no hover. Menu items (`Item`, `Check`) and `Segmented`
-choices take `tip`. The drawn views (map bars, markers and handles, Gantt
+choices take `tip`. A name cut off with … shows in full: `data-tip` with
+`data-tipcut` shows the hint only while the text is cut, and a focused button or
+link shows that of the cut part inside it. `data-tipcut="child"` measures the first child instead; a `Select` does this by itself. The drawn views (map bars, markers and handles, Gantt
 bars, Grid and release rows) have hundreds of hinted elements, so they carry
 `data-tip` instead and share the one tooltip of `<TipLayer>` (mounted once in
 `App`), which follows the pointer or keyboard focus to them with the same

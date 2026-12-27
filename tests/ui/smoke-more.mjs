@@ -845,6 +845,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(d.activeElement === s && /In progress/.test($('#dr .info').textContent), 'changing the status re-renders the editor and focus stays on the status select')}
     $('#dr [data-act=pick]').click(); await settle();
     ok(d.activeElement === $('#f-pick') && !$('#f-q'), 'Close link search returns focus to its button');
+    $('#f-pick').click(); await settle(); key('Escape', {}, $('#f-q')); await settle();
+    ok(d.activeElement === $('#f-pick') && !$('#f-q') && $('#dr.open'), 'Esc in the link search closes only the search (#677)');
     {const t = $(`#dlo-${lid}`), body = () => $('#dlk-' + lid);
       ok(body().hidden && t.getAttribute('aria-expanded') === 'false', 'a link is one compact row until edited');
       t.click(); await settle();
@@ -910,6 +912,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#hp.open #hpl .hc') && /Smoke test/.test($('#hpl').textContent), 'the change log lists who changed what');
     $('#ver-btn').click(); await settle();
     ok($('#vdl') && d.activeElement === $('#vdn'), 'Save version opens its dialog with the name field focused');
+    $('.dlg-x').click(); await settle(); ok(!$('#vdl'), 'a dialog closes from the button in its corner (#677)');
+    $('#ver-btn').click(); await settle();
     {const f0 = w.fetch; w.fetch = (u, o) => o && o.method === 'POST' && String(u).endsWith('/versions') ? Promise.resolve(new Response(JSON.stringify({error: 'disk full'}), {status: 500, headers: {'Content-Type': 'application/json'}})) : f0(u, o);
       setv($('#vdn'), 'Smoke baseline'); $('#vd-save').click(); await saved(); w.fetch = f0;
       ok($('#vdl') && $('#vdn').value === 'Smoke baseline', 'a failed Save version keeps its dialog open with the name typed')}
