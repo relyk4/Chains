@@ -16,6 +16,7 @@ import { GRP_ORDER, grpOrderOk, isGrp, setGrpDate } from '../model/grpDates';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop, Sep } from '../ui/menus';
 import { Arm } from './edparts';
+import { putOwner, usePeopleList } from './ItemEditor';
 import { statuses } from '../model/statuses';
 import { Tip } from '../ui/Tip';
 
@@ -94,7 +95,7 @@ export function deleteAll(ids: string[]) {
 
 export function BulkBar() {
   const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7'), [sb, setSb] = useState(''), [due, setDue] = useState('');
-  const [asb, setAsb] = useState(''), [aend, setAend] = useState('');
+  const [asb, setAsb] = useState(''), [aend, setAend] = useState(''), people = usePeopleList('bulk-ow');
   const ids = msel.filter(id => C.map[id]), n = ids.length, edit = useCanEdit();
   if (!n || !edit) return null;
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
@@ -106,8 +107,8 @@ export function BulkBar() {
       {statuses(S).map(s => <MItem key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}>{s.name}</MItem>)}
     </Menu>
     <Pop id="bulk-ow" label="Set owner" trigger={<button className="btn sm" id="bulk-ow-btn">Owner<Ico n="chev-down" /></button>}>
-      <form className="bulk-f" onSubmit={e => { e.preventDefault(); const o = owner.trim(); each(ids, it => { it.owner = o; delete it.ownerId }) }}>
-        <label className="field">Owner<input id="bulk-ow-in" value={owner} placeholder="Leave blank to clear the owner" onChange={e => setOwner(e.target.value)} /></label>
+      <form className="bulk-f" onSubmit={e => { e.preventDefault(); const o = owner.trim(); each(ids, it => putOwner(it, o, people.ps)) }}>
+        <label className="field">Owner<input id="bulk-ow-in" value={owner} list={people.list} autoComplete="off" placeholder="Leave blank to clear the owner" onChange={e => setOwner(e.target.value)} /></label>{people.el}
         <button className="btn sm pri" id="bulk-ow-go">{`Set for ${n}`}</button></form>
     </Pop>
     <Menu id="bulk-rel" label="Move to release" trigger={<Tip tip={tasks ? undefined : 'Only tasks have a release'} wrap={!tasks}><button className="btn sm" id="bulk-rel-btn" disabled={!tasks}>Release<Ico n="chev-down" /></button></Tip>}>
