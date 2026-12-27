@@ -425,6 +425,13 @@ function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']
 /** Where a drop leaves an entry: its lane (absent: the one it is in), its place from that lane's top, the days its first
  * and last day moved. */
 export interface RmDropAt { lane?: string; y?: number; y2?: number; da?: number; db?: number }
+/** What a drop from y1 to y2 (pixels from the chart's top: a shape's top and foot, a line's two ends) lands in: the open
+ * lane its middle is in, else the nearest open one, and both places from that lane's top. */
+export function dropIn(lanes: readonly RmLaneLaid[], y1: number, y2: number): { lane?: string; y: number; y2: number } {
+  const open = lanes.filter(l => !l.lane.folded), m = (y1 + y2) / 2;
+  const l = open.find(x => m >= x.y && m < x.y + x.h) ?? (m < (open[0]?.y ?? 0) ? open[0] : open.at(-1));
+  return { lane: l?.lane.id, y: y1 - (l?.y ?? 0), y2: y2 - (l?.y ?? 0) };
+}
 /** The layer an entry needs to be seen where it is dropped (#601): one above the highest entry it then lies on that would
  * cover it. Only entries whose kind lies as low as its own or lower count, so a bar dropped on a marker stays behind it.
  * Undefined when nothing covers it, or it isn't placed by hand and so stacks clear of the others. */

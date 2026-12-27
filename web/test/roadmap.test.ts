@@ -6,7 +6,7 @@ import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, clipName, dropZ, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, barDrag, clipName, dropIn, dropZ, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -321,6 +321,16 @@ describe('rmLayout packs entries clear of each other', () => {
     // A marker already draws over bars, unless one was brought to the front.
     expect(z(v, 'm', { y: RMS.PAD, da: -55, db: -55 })).toBeUndefined();
     expect(z(one(ent('a', 'bar', 'abc', 0, 30, { z: 25 }), ent('m', 'ms', 'Go', 70)), 'm', { y: RMS.PAD, da: -55, db: -55 })).toBe(26);
+  });
+  test('a drop belongs to the open lane its middle is in, a line by both its ends (#602)', () => {
+    const L = layAll([], { lanes: ['a', 'b', 'c'].map(id => ({ id, name: id, color: 'blue', h: 100, folded: id === 'b', entries: [] })) }).lanes, [a, b, c] = L.map(l => l.y);
+    // A line of the last lane dragged up into the first, one end above its top.
+    expect(dropIn(L, a! - 10, a! + 50)).toEqual({ lane: 'a', y: -10, y2: 50 });
+    expect(dropIn(L, a! + 40, c! + 90)).toEqual({ lane: 'c', y: a! + 40 - c!, y2: 90 });
+    // Above the first lane, below the last or on a folded one: the nearest open lane.
+    expect(dropIn(L, 0, 4).lane).toBe('a');
+    expect(dropIn(L, 9000, 9010).lane).toBe('c');
+    expect(dropIn(L, b!, b! + 2).lane).toBe('c');
   });
   test('where b was, the row closes up, so what it lands on is worked out from the lane as it will be (#601)', () => {
     // b sits under a; c is under b and moves up once b leaves its row, so b dropped a row lower lies on nothing.
