@@ -743,7 +743,8 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   columns to fields: name, ticket key, type, epic/feature, owner, status, dates,
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
-  or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
+  or row numbers (Smartsheet "Predecessors"); *Blocks* and *Successors* give the
+  same links from the other end. A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
   start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
   column that holds dates. A field with no such column says *Not in file*.
@@ -777,6 +778,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   (Excel's "Unicode Text") and, when the file is not UTF-8, Windows-1252, which is what Excel on Windows writes for
   plain "CSV (Comma delimited)". So Zoë, José and Müller keep their letters. The line above the column choices says
   how the file was read; if a Windows-1252 reading shows wrong letters, save the file as "CSV UTF-8" and choose it again.
+  A UTF-8 file with a few damaged characters is still read as UTF-8: those show as � and the notes count them.
 - A file that isn't what it says is refused in plain words, and nothing is imported: an image or other file that
   isn't text under a `.csv` name, an `.xlsx` that isn't a workbook, a `.json` that isn't a plan file. A CSV that ends
   inside a quoted cell (an export that was cut off) keeps the rows above it, and the notes say how many lines could
@@ -864,7 +866,8 @@ items take the file's names, owners, dates, status and release, and gain any
 new links. They are not moved to another feature or objective, and items that
 are not in the file are left alone. A link that would make a loop with the
 links already in the plan (A waits on B, B on C, C on A) is left out, and the
-notes under the preview count it: "1 link would make a loop and will be skipped."
+notes under the preview name it: "1 link would make a loop and will be skipped:
+UDM-11 waits on UDM-22." So is a task that waits on itself.
 Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
 new* unticks and hides the rows already in the plan, so nothing there changes.
 A new row whose feature is already in the plan still goes under it, and a new
@@ -874,7 +877,7 @@ on* or *Blocks* that no row has is looked up in the plan. One that is in neither
 is skipped and counted. The summary and
 the message after Import count the items that change, not the ones that only
 match ("Nothing to add, nothing to update." when the plan already has the file
-as it is). A ticket key matched in another case (`udm-11` for UDM-11) stays as
+as it is; *Import* is then off). A ticket key matched in another case (`udm-11` for UDM-11) stays as
 the plan writes it. A task the file moves out of Done loses its actual end, and
 one moved back to not started its actual start too, as when you change the
 status yourself. A row whose ticket key is on another kind of item in the plan
@@ -950,7 +953,8 @@ finish-to-start links. It does not hold, and the dialog's notes say so: an
 external's state (committed, at risk, blocked), team and ticket; a milestone's
 target; where milestones and externals sit under a feature; each release's
 target, status, date and notes; link types other than finish-to-start, lag,
-link notes and blocked links; the External blocker text; feature colours, pins
+link notes and blocked links; the External blocker text; a space in a label
+(it comes back as a dash); feature colours, pins
 and the priority order; and statuses of your own and custom field values when
 the plan you import into doesn't have them. To copy a whole plan, use *More* >
 *Download* > *Plan file (JSON)*.

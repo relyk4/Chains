@@ -137,7 +137,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   if (kept.length) once.push(`Kept your unsent ${few(kept)}; ${st.label} changed it too.`);
   say.push(...once);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
-  const lp = b.loop + x.loop; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
+  const lp = b.loops.length + x.loops.length; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
   return { ...x, say, once };
 }
 /** What a pull had to say (#666). say: every sentence, as the toast gives them. once: those of them that the next

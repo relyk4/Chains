@@ -8,7 +8,7 @@ import type { CField, Computed } from '../model/types';
 import { blank, norm, pl } from '../model/core';
 import { fromFile, type FileRead } from '../model/importTools';
 import { repairPlan } from '../model/importOwn';
-import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impLoose, impNotes, impResults, impSize, impSummary, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impIdle, impLoose, impNotes, impResults, impSize, impSummary, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -41,6 +41,8 @@ const NOT_PLAN = 'it is not a plan file from Relyk Chains';
 function fromJson(t: string): unknown { try { return JSON.parse(t) } catch { throw new FileError(NOT_PLAN) } }
 /** Why a file or pasted text could not be read: the reader's own words, never an exception's (#652). */
 const why = (e: unknown, xlsx = false) => e instanceof FileError ? e.message : xlsx ? 'it is damaged, or is not an Excel (.xlsx) file. Save it again from the spreadsheet, as .xlsx or CSV' : 'it is damaged. Export it again';
+/** What of a UTF-8 file's text was not UTF-8 (decodeText's bad), for the notes (#861). */
+const badSay = (n: number) => `${pl(n, 'character')} in the file could not be read and ${n === 1 ? 'shows' : 'show'} as "\ufffd": look for ${n === 1 ? 'it' : 'them'} in the list and put ${n === 1 ? 'it' : 'them'} right in the file or after importing.`;
 /** What a file cut off inside a quoted cell lost (readCSV's cut), for the notes. */
 const cutSay = (c: { line: number; lines: number }) => `The file ends inside a quoted cell that opens on line ${c.line}, so ${c.lines === 1 ? 'that line' : `its last ${c.lines} lines`} could not be read and ${c.lines === 1 ? 'is' : 'are'} not in the list. The export was probably cut off: export it again.`;
 
@@ -183,7 +185,7 @@ function Loaded({ f }: { f: File_ }) {
     // A plan too large to open is not made, and one large enough to be slow is said first (#655).
     const big = impSize(x ? S.items.length + x.add.length : b.items.length);
     // One of the app's own downloads into a new plan: what the file doesn't hold is said with the notes (#661).
-    return { b, stop: !!big?.stop, sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(big ? [big.say] : []), ...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+    return { b, stop: !!big?.stop || !!x && impIdle(b, S, x), sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(big ? [big.say] : []), ...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
   }, [src, full, dry, nodes, dT, cur, S, C, has, f.lost, f.warn]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {
@@ -200,7 +202,7 @@ function Loaded({ f }: { f: File_ }) {
       <ImportPick nodes={nodes} T={TT} setT={setT} res={res} rowDeps={full.rowDeps} has={has} need={need} goes={goes} opts={opts.pick} under={under} pickUnder={pickUnder} />
       <p id="impsum" className="dsay">{prev.sum}</p><ul id="impnote" className="hint">{prev.notes.map(t => <li key={t}>{t}</li>)}</ul>
     </div>
-    <Foot off={prev.none || prev.stop || !(c.task || c.feat)} go={go} />
+    <Foot off={prev.none || prev.stop || (!cur && !(c.task || c.feat))} go={go} />
   </>;
 }
 
@@ -238,10 +240,10 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     setMsg(''); setF({ ...fromFile(rows), name, ...(warn ? { warn } : {}), ...(enc ? { enc } : {}) }); setFn(n => n + 1);
   };
   /** A .csv, .tsv or .txt file's rows, or pasted text's. A file that isn't text (an image under a .csv name) is
-   * refused (#652). enc: how a file's bytes were read (#656). */
-  const sheet = (t: string, name: string, enc?: Enc) => {
+   * refused (#652). enc: how a file's bytes were read (#656), bad: how many characters weren't (#861). */
+  const sheet = (t: string, name: string, enc?: Enc, bad = 0) => {
     if (!isText(t)) throw new FileError('it is not a text file. Choose a CSV, an Excel (.xlsx) file or a plan file (.json)');
-    const { rows, cut } = readCSV(t); show(rows, name, cut ? cutSay(cut) : '', enc);
+    const { rows, cut } = readCSV(t); show(rows, name, [cut ? cutSay(cut) : '', bad ? badSay(bad) : ''].filter(Boolean).join(' '), enc);
   };
   // A new file or text replaces what was loaded at once (#654): if it can't be read, nothing is left to import by mistake.
   const file = async (fl: File) => {
@@ -253,7 +255,7 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     try {
       if (/\.json$/i.test(fl.name)) await json(fromJson(await fl.text()));
       else if (/\.xlsx$/i.test(fl.name)) show(await readXlsx(await fl.arrayBuffer()), fl.name);
-      else { const { text, enc } = decodeText(new Uint8Array(await fl.arrayBuffer())); sheet(text, fl.name, enc) }
+      else { const { text, enc, bad } = decodeText(new Uint8Array(await fl.arrayBuffer())); sheet(text, fl.name, enc, bad) }
     } catch (e) { setMsg(`Could not read that file: ${why(e, /\.xlsx$/i.test(fl.name))}.`) }
   };
   const paste = async () => {
