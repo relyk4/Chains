@@ -300,7 +300,7 @@
 .om-dows,.om-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .om-dows{border-bottom:1px solid var(--line)}
 .om-dows span{padding:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);text-transform:uppercase}
-.om-week{grid-template-rows:var(--om-head) repeat(3,var(--om-bar)) minmax(var(--om-bar),1fr);row-gap:var(--s1);min-height:calc(var(--om-head) + 4*var(--om-bar) + 4*var(--s1) + var(--s3));border-bottom:1px solid var(--line)}
+.om-week{grid-template-rows:var(--om-head) repeat(3,var(--om-bar)) minmax(var(--om-bar),1fr);min-height:calc(var(--om-head) + 4*var(--om-bar) + var(--s3));border-bottom:1px solid var(--line)}
 .om-week:last-child{border-bottom:0}
 .om-day{grid-row:1/-1;display:flex;align-items:flex-start;gap:var(--s2);min-width:0;padding:var(--s2) var(--s3);border-left:1px solid var(--line);overflow:hidden}
 .om-day:first-child{border-left:0}
@@ -314,7 +314,8 @@
 .om-hn{flex:1;min-width:0;overflow:hidden;color:var(--cal-holink);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.8em;white-space:nowrap;text-overflow:ellipsis}
 /* A bar is a grid of its days in the week, coloured by type (#207); the pieces carry the colour. */
 .om-bar{position:relative;z-index:1;display:grid;min-width:0;height:var(--om-bar);margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium);text-align:left;cursor:pointer}
-.om-bar .tt-seg{margin:0 var(--s2)}
+.om-bar .tt-seg{height:auto;margin:var(--s1) var(--s2)}
+.om-bar .ooo-h{top:var(--s1);bottom:var(--s1)}
 .om-bar.cl .tt-seg:first-child{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
 .om-bar.cr .tt-seg:last-of-type{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
 .om-bar.ro{cursor:default}
@@ -325,7 +326,7 @@
 .om-bar.bad .tt-seg{border:1px solid var(--red);background:var(--red-soft);color:var(--red)}
 .om-bar.mv:hover .ooo-h,.om-bar.dragging .ooo-h{opacity:1}
 .adding .om-bar{pointer-events:none}
-.om-more{grid-row:5;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;z-index:1;align-self:start;justify-self:start;margin:0 var(--s2);padding:0 var(--s2);border:0;border-radius:var(--r-1);background:none;color:var(--mute);font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium);cursor:pointer}
+.om-more{grid-row:5;min-height:var(--ctl-xs);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;z-index:1;align-self:start;justify-self:start;margin:0 var(--s2);padding:0 var(--s2);border:0;border-radius:var(--r-1);background:none;color:var(--mute);font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium);cursor:pointer}
 .om-more:hover{background:var(--hover);color:var(--ink)}
 .om-pop{min-width:200px;padding:var(--s3) var(--s4)}
 .om-pop-h{margin:0 0 var(--s2);font-weight:var(--w-medium)}
@@ -342,7 +343,7 @@
 .om-pd{color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
 .om-shows{display:grid;gap:var(--s2)}
 .om-shows+.om-h{margin-top:var(--s5)}
-.om-show{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);cursor:pointer}
+.om-show{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);font-size:var(--t-sm);cursor:pointer}
 
 /* Narrow: the people become a row of chips above the grid, folded away until the toolbar's filter button opens them; on phones bars keep the first name only. */
 @media(max-width:900px){
@@ -408,7 +409,7 @@
 .wk-dw{font-size:var(--t-xs);font-weight:var(--w-medium);text-transform:uppercase}
 .wk-dn{display:grid;place-items:center;min-width:calc(var(--s6) + var(--s2));aspect-ratio:1;border-radius:var(--r-full);color:var(--ink);font-size:var(--t-lg)}
 .wk-dh.tdy .wk-dn{background:var(--accent);color:var(--onfill)}
-.wk-all{gap:var(--s1) 0;padding:var(--s1) 0;border-bottom:2px solid var(--line);min-height:calc(var(--s6) + var(--s2))}
+.wk-all{gap:0;padding:var(--s1) 0;border-bottom:2px solid var(--line);min-height:calc(var(--s6) + var(--s2))}
 .wk-allh{grid-column:1;padding:0 var(--s1);color:var(--mute);font-size:var(--t-xs);text-align:right}
 .wk-bar{margin:0 var(--s1)}
 .wk-fed{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0 var(--s1);min-width:0}

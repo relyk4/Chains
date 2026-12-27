@@ -68,10 +68,12 @@
     --hover and --press: see Interaction states below. */
  --plan:light-dark(var(--slate-4),var(--slate-5));--planb:var(--slate-9);
  /* Interaction states (#481), one set for every control: --hover a tint laid on hover (only where a pointer can hover),
-    --press the stronger tint while pressed, laid over any ground as a background-image so it works on .pri and the rail
+    --press the stronger tint while pressed, laid over any ground as a background-image so it works on the rail
     too; selected is --pick/--pick-line above; focus is --focus below. Dark takes a step stronger, where step 4 barely
     lifts off the page. Alpha steps, so they show on any ground. */
  --hover:light-dark(var(--slate-a4),var(--slate-a5));--press:light-dark(var(--slate-a6),var(--slate-a7));
+ /* On a primary button a press darkens in both themes: the light tint took its white label to 3.2:1 in dark (#676). */
+ --press-solid:light-dark(var(--slate-a6),rgb(0 0 0/.2));
  /* The sample-plan note: a soft indigo band in light, a plain band in dark. */
  --note:light-dark(var(--indigo-3),var(--slate-3));
  /* The Calendar (#103): weekends a step down, team holidays amber (#207, as in the mockups; violet is OOO's now) and
@@ -103,8 +105,9 @@
     themes so a person keeps their colour. */
  --who-1:var(--pal-1);--who-2:color-mix(in srgb,var(--pal-4) 90%,#000);--who-3:var(--pal-6);--who-4:#654dc4;--who-5:var(--pal-5);
  --who-6:var(--pal-2);--who-7:#a144af;--who-8:var(--pal-7);--who-9:var(--pal-9);
- /* The Month view's week rows: the day number line, a bar lane, and the lanes shown before "+N more". */
- --om-head:24px;--om-bar:20px;--om-side:200px;
+ /* The Month view's week rows: the day number line, a bar lane (24px to press, the bar
+    drawn 20px tall in it, #676), and the lanes shown before "+N more". */
+ --om-head:24px;--om-bar:24px;--om-side:200px;
  /* The floating-holiday balance's numbers: muted in light, ink in dark, where muted 12px text recedes (#158). */
  --fl-num:light-dark(var(--mute),var(--ink));
  --cal-who:180px;--cal-who-sm:120px;--cal-day:30px;

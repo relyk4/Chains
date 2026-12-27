@@ -15,7 +15,7 @@ import { usePlan, useStore } from '../state/hooks';
 import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
-import { isHead, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
+import { isHead, markReach, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
@@ -193,14 +193,19 @@ function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: num
   return null;
 }
 
-function Marks({ C, n, y, X, ppd }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number }) {
-  const f = C.df[n.id] || {};
-  const d = dn(n.due), dd = n.type === 'ext' && n.status === 'delivered' ? dn(n.doneOn) : null, cls = n.type === 'ms' ? 'dia' : 'xq';
+/** The days an item's marks stand on: due, and an external item's delivery. */
+const markDays = (n: Item): [due: number | null, delivered: number | null] => [dn(n.due), n.type === 'ext' && n.status === 'delivered' ? dn(n.doneOn) : null];
+const isDay = (d: number | null) => d !== null;
+
+/** row: the days of every mark on this row, its own included. */
+function Marks({ C, n, y, X, ppd, row }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; row: readonly number[] }) {
+  const f = C.df[n.id] || {}, [d, dd] = markDays(n), cls = n.type === 'ms' ? 'dia' : 'xq';
   const tip = `${C.lbl[n.id]} ${n.name}. ${LBL[C.eff[n.id]!]}. ${[tipD(n.type === 'ms' ? 'Due' : 'Expected', n.due), tipD('delivered', dd !== null ? n.doneOn : '')].filter(Boolean).join(', ')}${f.od ? `. ${days(f.od)} past due` : ''}`;
+  const at = (day: number) => { const { l, r } = markReach(day, row, ppd); return { left: px(X(day) + ppd / 2 - 8), top: px(y + 7), '--hit-l': l === undefined ? undefined : px(l), '--hit-r': r === undefined ? undefined : px(r) } as CSSProperties };
   return <>
     {d !== null && dd !== null && d !== dd ? <i className="tln" style={{ left: px(X(Math.min(d, dd)) + ppd / 2), width: px(Math.abs(dd - d) * ppd), top: px(y + 14) }}></i> : null}
-    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. Drag to change the date`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(d) + ppd / 2 - 8), top: px(y + 7) }}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
-    {dd !== null ? <span data-tip={tip} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(dd) + ppd / 2 - 8), top: px(y + 7) }}><span className={`${cls} delivered`}></span></span> : null}
+    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. Drag to change the date`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
+    {dd !== null ? <span data-tip={tip} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={at(dd)}><span className={`${cls} delivered`}></span></span> : null}
   </>;
 }
 
@@ -219,7 +224,7 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
     {risk ? <>{' · '}<span className="ltc">{`${risk}${ob ? (risk === 1 ? ' feature' : ' features') : ''} at risk`}</span></> : null}
     {past ? <>{' · '}<span className="ltc">{typeof past === 'number' ? `${past} ${past === 1 ? 'feature ends' : 'features end'} after release due` : `ends after ${past.name} due ${fd(dn(past.due)!)}`}</span></> : null}</>;
   const bar = (left: number, width: number, cls: string, tip: string, drag: boolean) => <div data-tip={tip} className={`tsum ${n.type}${cls}`} data-id={n.id} data-tdrag={drag ? n.id : undefined} role="button" aria-label={tip} tabIndex={0} style={{ left: px(left), width: px(width), top: px(y + (ob ? 8 : 10)) }}>
-    <i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
+    <span className="hit"></span><i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
   if (own) return <OwnSummary C={C} n={n} g={gd!} y={y} X={X} ppd={ppd} lateIn={!!(late || past)} label={label} tip={done} bar={bar} />;
   return <>
     {bar(x, wd, late || past ? ' late' : '', `${done}, ${fd(a)} to ${fd(b)}`, false)}
@@ -270,8 +275,8 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   const baseBar = (n: Item, y: number) => { const s = cmp?.[n.id]; if (!s) return null; const tip = `Baseline: ${s[0] === s[1] ? fd(s[0]) : fr(s[0], s[1])}`; return <i className="tbase" data-tip={tip} role="img" aria-label={`${C.lbl[n.id]} ${tip}`} style={{ left: px(X(s[0])), width: px(Math.max(4, (s[1] - s[0] + 1) * ppd)), top: px(y + L.RH2 - 6) }}></i> };
   const bars = list.map((n, i) => {
     const y = i * L.RH2;
-    if (isHead(n)) return <Fragment key={n.id}>{(n.hid || []).map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} />)}</Fragment>;
-    return <Fragment key={n.id}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
+    if (isHead(n)) { const hid = n.hid || [], row = hid.flatMap(markDays).filter(isDay); return <Fragment key={n.id}>{hid.map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} row={row} />)}</Fragment> }
+    return <Fragment key={n.id}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} row={markDays(n).filter(isDay)} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
   });
   const car = (id: string, open: boolean, what: string) => <button type="button" className="car" data-gtog={id} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${what}`} data-tip={open ? 'Collapse' : 'Expand'}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>;
   const lab = list.map(n => n.type === 'lane' ? <div key={n.id} className="tlrow"><div className="tll tlsec tllane" style={{ width: px(LW) }}><Ico n={S.tl.lanes === 'team' ? 'users' : 'user'} /><span className="nm">{n.name}</span></div></div>
