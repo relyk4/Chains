@@ -337,6 +337,12 @@ try {
     A.ptr(A.block(ids[MO], 'Vacation'), 'pointerup', {clientX: x(at(6))}); await settle();
     v = await mine();
     ok(v.start === at(2) && /stays where it was/.test($('#toast').textContent), 'and letting go there leaves it where it was');
+    // Friday only, dragged to Saturday: no working day in it, so it's refused as the dialog refuses it (#881).
+    await api(MO, 'PATCH', 'ooo/' + v.id, {rev: v.rev, start: at(4)}); await A.refresh();
+    await drag(A.block(ids[MO], 'Vacation'), at(4), at(5));
+    v = await mine();
+    ok(v.start === at(4) && v.days.length === 1 && /^No working days: .* stays where it was/.test($('#toast').textContent) && !$('#toast-act'), 'dragging it onto a weekend only is refused, and it stays: ' + $('#toast').textContent);
+    await api(MO, 'PATCH', 'ooo/' + v.id, {rev: v.rev, start: at(2)}); await A.refresh(); v = await mine();
     await drag(A.block(ids[MO], 'Vacation'), at(2), at(3), false);
     A.w.dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     ok(!$('#ooo-hint') && (await mine()).start === at(2), 'Esc cancels a drag');
