@@ -203,10 +203,10 @@ function ledger(con: Database, me: Person, b: Dict): Reply {
   const note = typeof b.note === "string" ? head(strip(b.note), 120) : "";
   if (kind === "adjust" && !note) return err(400, "Say what the adjustment is for");
   // A starting balance, carryover or HR balance sets the day's balance outright, after anything else that day (decision 79).
-  // A January 1 counts before its carryover is stored (#830): a year to come has it projected, and this year's is
-  // recorded first, as opening this year does.
+  // A January 1 counts before its carryover is stored (#830): a year to come has it projected, and an
+  // earlier one is recorded first, as opening this year does.
   if (kind === "adjust") {
-    if (day === `${today(CFG.timezone).slice(0, 4)}-01-01`) closeYears(con, person);
+    if (day.endsWith("-01-01") && day <= today(CFG.timezone)) closeYears(con, person);
     if (setOutright(inputFor(con, person, +day.slice(0, 4)).ledger, day)) return err(400, ADJUST_ON_SET);
   }
   const ts = now();
