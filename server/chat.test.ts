@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from "bun:test";
-import { clock, deleteMessage, endRoom, MESSAGES_MAX, postMessage, readRoom, rooms, ROOMS_MAX, sweep } from "./chat";
+import { clock, deleteMessage, endRoom, MESSAGES_MAX, postMessage, react, REACTIONS_MAX, readRoom, rooms, ROOMS_MAX, sweep } from "./chat";
 import type { Dict } from "./compat";
 
-type Msg = { id: number; text: string; deleted: boolean; mine: boolean; can_delete: boolean };
+type Msg = { id: number; text: string; deleted: boolean; mine: boolean; can_delete: boolean; reactions: { emoji: string; names: string[]; mine: boolean }[] };
 const mo = { id: 1, name: "Mo", lead: false }, nia = { id: 2, name: "Nia", lead: false }, pat = { id: 3, name: "Pat", lead: true };
 let t = 1_000_000;
 clock.now = () => t;
@@ -55,4 +55,21 @@ test("only the writer, whoever is in charge or an admin deletes a message", () =
   expect(deleteMessage("poker:a", id, nia, "the facilitator")).toEqual([{ error: "Only its writer, the facilitator or an admin can delete a message" }, 403]);
   expect(deleteMessage("poker:a", "nope", mo, "x")).toEqual([{ error: "Message not found" }, 404]);
   expect(deleteMessage("poker:a", id, pat, "x")[1]).toBe(200);
+});
+
+test("a reaction goes on once per person and comes off; a message holds 20 different ones and loses them with its words", () => {
+  const id = String(post("lunch?").messages[0]!.id);
+  const put = (emoji: unknown, on: unknown, who = mo) => react("poker:a", id, { emoji, on }, who) as [{ rev: number; messages: Msg[]; error?: string }, number];
+  const [a] = put("❤", true), [again] = put("❤️", true);
+  expect(again.rev).toBe(a.rev);
+  expect(put("❤️", true, nia)[0].messages[0]!.reactions).toEqual([{ emoji: "❤️", names: ["Mo", "Nia"], mine: true }]);
+  expect(put("❤️", false)[0].messages[0]!.reactions).toEqual([{ emoji: "❤️", names: ["Nia"], mine: false }]);
+  expect(put("❤️", false, nia)[0].messages[0]!.reactions).toEqual([]);
+  for (let i = 0; i < REACTIONS_MAX; i++) expect(put(String.fromCodePoint(0x1F600 + i), true)[1]).toBe(200);
+  expect(put("👍", true)).toEqual([{ error: "A message holds up to 20 different reactions" } as never, 409]);
+  // One that is there already still takes more people.
+  expect(put("😀", true, nia)[1]).toBe(200);
+  expect([put("ok", true)[1], put("👍👍", true)[1], put("👍", "yes")[1]]).toEqual([400, 400, 400]);
+  expect((deleteMessage("poker:a", id, mo, "x")[0] as { messages: Msg[] }).messages[0]!.reactions).toEqual([]);
+  expect(put("👍", true)).toEqual([{ error: "This message was deleted" } as never, 409]);
 });

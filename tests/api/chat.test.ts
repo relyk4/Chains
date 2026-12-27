@@ -19,7 +19,7 @@ describe("ChatTest", () => {
       expect(await as(NIA, "GET", room)).toEqual({ rev: 0, messages: [] });
       const [code, r] = await call(MO, "POST", room, { text: "  Hello\r\nall 👋 <b>x</b> " });
       expect(code).toBe(201);
-      expect(r).toEqual({ rev: expect.any(Number), messages: [{ id: expect.any(Number), at: expect.any(Number), by: expect.any(Number), by_name: "Mo Member", mine: true, text: "Hello\nall 👋 <b>x</b>", deleted: false, can_delete: true }] });
+      expect(r).toEqual({ rev: expect.any(Number), messages: [{ id: expect.any(Number), at: expect.any(Number), by: expect.any(Number), by_name: "Mo Member", mine: true, text: "Hello\nall 👋 <b>x</b>", deleted: false, can_delete: true, reactions: [] }] });
       ({ rev } = r); mid = r.messages[0].id;
       // Someone on no team is in the session too, and so in its chat: only reading, she can't delete what isn't hers.
       expect((await as(NIA, "GET", room)).messages[0]).toMatchObject({ mine: false, can_delete: false, by_name: "Mo Member" });
@@ -45,18 +45,34 @@ describe("ChatTest", () => {
       for (const p of ["/api/chat", "/api/chat/poker", "/api/chat/health:1", "/api/chat/constructor:1"]) expect(await call(ADA, "GET", p)).toEqual([404, { error: "Unknown endpoint" }]);
     },
 
-    async test_3_deleting() {
+    async test_3_reactions() {
+      const put = (who: string, b: Json) => call(who, "POST", `${room}/${mid}/reactions`, b);
+      expect((await put(MO, { emoji: "👍", on: true }))[0]).toBe(200);
+      expect((await put(NIA, { emoji: "👍", on: true }))[1].messages[0].reactions).toEqual([{ emoji: "👍", names: ["Mo Member", "Nia Newcomer"], mine: true }]);
+      expect((await as(ADA, "GET", room)).messages[0].reactions).toEqual([{ emoji: "👍", names: ["Mo Member", "Nia Newcomer"], mine: false }]);
+      expect((await put(MO, { emoji: "👍", on: false }))[1].messages[0].reactions).toEqual([{ emoji: "👍", names: ["Nia Newcomer"], mine: false }]);
+      for (const emoji of ["ok", "👍👍", "", undefined]) expect(await put(MO, { emoji, on: true })).toEqual([400, { error: "A reaction is one emoji" }]);
+      expect(await put(MO, { emoji: "👍", on: 1 })).toEqual([400, { error: "on must be true or false" }]);
+      expect(await call(MO, "POST", `${room}/1/reactions`, { emoji: "👍", on: true })).toEqual([404, { error: "Message not found" }]);
+      expect(await call(MO, "POST", "/api/chat/poker:nope/1/reactions", { emoji: "👍", on: true })).toEqual(await call(MO, "GET", "/api/poker/nope"));
+      const all = [..."🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🐤"];
+      for (const emoji of all) expect((await put(MO, { emoji, on: true }))[0]).toBe(200);
+      expect(await put(MO, { emoji: "🦆", on: true })).toEqual([409, { error: "A message holds up to 20 different reactions" }]);
+    },
+
+    async test_4_deleting() {
       const nias = (await as(NIA, "GET", room)).messages[1].id;
       expect(await call(NIA, "DELETE", `${room}/${mid}`, {})).toEqual([403, { error: "Only its writer, whoever started the session or an admin can delete a message" }]);
       expect(await call(PAT, "DELETE", `${room}/${mid}`, {})).toEqual([403, { error: "Only its writer, whoever started the session or an admin can delete a message" }]);
       // Mo started the session: he may delete Nia's; an admin anyone's; both leave the message's place.
       const r = await as(MO, "DELETE", `${room}/${nias}`, {});
       expect(r.messages[1]).toMatchObject({ id: nias, text: "", deleted: true, can_delete: false, by_name: "Nia Newcomer" });
-      expect((await as(ADA, "DELETE", `${room}/${mid}`, {})).messages.map((m: Json) => m.deleted)).toEqual([true, true]);
+      expect((await as(ADA, "DELETE", `${room}/${mid}`, {})).messages.map((m: Json) => [m.deleted, m.reactions])).toEqual([[true, []], [true, []]]);
+      expect(await call(MO, "POST", `${room}/${mid}/reactions`, { emoji: "👍", on: true })).toEqual([409, { error: "This message was deleted" }]);
       expect(await call(MO, "DELETE", `${room}/1`, {})).toEqual([404, { error: "Message not found" }]);
     },
 
-    async test_4_limits() {
+    async test_5_limits() {
       for (const text of ["", " \n ", 5, undefined]) expect(await call(ADA, "POST", room, { text })).toEqual([400, { error: "Type a message first" }]);
       expect(await call(ADA, "POST", room, { text: "x".repeat(501) })).toEqual([400, { error: "A message holds up to 500 characters" }]);
       expect((await call(ADA, "POST", room, { text: "👋".repeat(500) }))[0]).toBe(201);
@@ -65,7 +81,7 @@ describe("ChatTest", () => {
       expect(all.find(r => r[0] !== 201)).toEqual(SLOW as [number, Json]);
     },
 
-    async test_5_an_admin_turns_it_off_per_module() {
+    async test_6_an_admin_turns_it_off_per_module() {
       await as(ADA, "PATCH", "/api/modules/poker", { options: { chat: false } });
       for (const m of ["GET", "POST"]) expect(await call(MO, m, room, m === "GET" ? undefined : { text: "x" })).toEqual([404, { error: "Unknown endpoint" }]);
       expect((await call(MO, "GET", `/api/poker/${sid}`))[0]).toBe(200);
@@ -76,7 +92,7 @@ describe("ChatTest", () => {
       expect((await call(MO, "GET", room))[0]).toBe(200);
     },
 
-    async test_6_ending_the_session_removes_it() {
+    async test_7_ending_the_session_removes_it() {
       await as(MO, "POST", `/api/poker/${sid}/end`, {});
       expect(await call(MO, "GET", room)).toEqual([404, { error: "Session not found" }]);
       expect(await call(MO, "POST", room, { text: "anyone?" })).toEqual([404, { error: "Session not found" }]);

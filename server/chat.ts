@@ -6,13 +6,16 @@
 import { len, now, strip, type Dict } from "./compat";
 import { err, type Reply } from "./routes";
 import { CHAT_TEXT_MAX } from "../shared/chat";
+import { emojiOf } from "../shared/emoji";
 
-/** Most messages a room keeps (the newest), most rooms, and most messages from one person in RATE_S seconds. */
-export const MESSAGES_MAX = 200, ROOMS_MAX = 300, RATE_MAX = 5, RATE_S = 5;
+/** Most messages a room keeps (the newest), most rooms, most messages from one person in RATE_S seconds, and most
+ * different emoji on one message. */
+export const MESSAGES_MAX = 200, ROOMS_MAX = 300, RATE_MAX = 5, RATE_S = 5, REACTIONS_MAX = 20;
 /** Nobody asked for the room for 12 hours: it goes. */
 const IDLE_S = 12 * 3600;
 
-interface Message { id: number; at: number; by: number; by_name: string; text: string; deleted: boolean }
+/** reactions: who (person id and name) put each emoji, both in the order they came. */
+interface Message { id: number; at: number; by: number; by_name: string; text: string; deleted: boolean; reactions: Map<string, Map<number, string>> }
 interface Room { rev: number; seen: number; messages: Message[] }
 /** Who is asking. lead: in charge of the meeting, or an admin, so they may delete anyone's message. */
 export interface Asker { id: number; name: string; lead: boolean }
@@ -40,7 +43,8 @@ function view(room: Room | undefined, me: Asker): Dict {
   return {
     rev: room?.rev ?? 0,
     messages: (room?.messages ?? []).map(m => ({ id: m.id, at: m.at, by: m.by, by_name: m.by_name, mine: m.by === me.id, text: m.text, deleted: m.deleted,
-      can_delete: !m.deleted && (m.by === me.id || me.lead) })),
+      can_delete: !m.deleted && (m.by === me.id || me.lead),
+      reactions: [...m.reactions].map(([emoji, by]) => ({ emoji, names: [...by.values()], mine: by.has(me.id) })) })),
   };
 }
 
@@ -64,7 +68,7 @@ export function postMessage(key: string, v: unknown, me: Asker): Reply {
   sent.set(me.id, [...lately, t]);
   room.seen = t;
   room.rev = ++seq;
-  room.messages.push({ id: seq, at: t, by: me.id, by_name: me.name, text, deleted: false });
+  room.messages.push({ id: seq, at: t, by: me.id, by_name: me.name, text, deleted: false, reactions: new Map() });
   if (room.messages.length > MESSAGES_MAX) room.messages.shift();
   return [view(room, me), 201];
 }
@@ -75,6 +79,28 @@ export function deleteMessage(key: string, id: string, me: Asker, boss: string):
   if (!room || !m) return err(404, "Message not found");
   if (m.by !== me.id && !me.lead) return err(403, `Only its writer, ${boss} or an admin can delete a message`);
   room.seen = clock.now();
-  if (!m.deleted) { m.text = ""; m.deleted = true; room.rev = ++seq }
+  if (!m.deleted) { m.text = ""; m.deleted = true; m.reactions.clear(); room.rev = ++seq }
+  return [view(room, me), 200];
+}
+
+/** Put your reaction on a message, or take it back; saying it twice changes nothing. */
+export function react(key: string, id: string, v: Dict, me: Asker): Reply {
+  const room = rooms.get(key), m = room?.messages.find(x => String(x.id) === id);
+  if (!room || !m) return err(404, "Message not found");
+  const emoji = emojiOf(v.emoji);
+  if (!emoji) return err(400, "A reaction is one emoji");
+  if (typeof v.on !== "boolean") return err(400, "on must be true or false");
+  if (m.deleted) return err(409, "This message was deleted");
+  room.seen = clock.now();
+  const by = m.reactions.get(emoji);
+  if (v.on === !!by?.has(me.id)) return [view(room, me), 200];
+  if (v.on) {
+    if (!by && m.reactions.size >= REACTIONS_MAX) return err(409, `A message holds up to ${REACTIONS_MAX} different reactions`);
+    if (by) by.set(me.id, me.name); else m.reactions.set(emoji, new Map([[me.id, me.name]]));
+  } else {
+    by!.delete(me.id);
+    if (!by!.size) m.reactions.delete(emoji);
+  }
+  room.rev = ++seq;
   return [view(room, me), 200];
 }

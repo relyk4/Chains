@@ -118,6 +118,7 @@ is no identity, so access control is off and every plan is open.
 | GET | `/api/poker/{id}?rev=` | The session as you see it `{id, name, rev, here, revealed, current, lead, can_reveal, started_ago, ends_in, options, deck, deck_name, deck_sp, auto, stories, people}` (`deck_sp`: each card's story points in deck order, null for one worth none, #402) (and you're in it for 20 seconds); `ends_in` is the vote timer's or the countdown's (#819) seconds left by the server's clock, and one that ran out reveals on this request; before the reveal others' votes are only `voted: true`. `lead` (#781): who started the session while they're in it, else null; `can_reveal`: whether you may reveal by hand (them, an admin, or anyone while `lead` is null). With the current `rev`: `{rev, unchanged: true}`. 404 *Session not found* once it ended |
 | GET / POST | `/api/chat/{room}?rev=` | A live meeting's chat (#863), kept in memory only: `{room}` is `poker:{session}`; see [details](#meeting-chat) |
 | DELETE | `/api/chat/{room}/{message}` | Delete a message: yours, or anyone's for the person in charge of the meeting and admins; see [details](#meeting-chat) |
+| POST | `/api/chat/{room}/{message}/reactions` | Put your reaction on a message or take it back; see [details](#meeting-chat) |
 | GET / POST / PUT / DELETE | `/api/poker/decks` · `/api/poker/decks/{id}` | Team poker decks (#403): `{decks}`, each `{id, name, cards, sp, team_id, team}`, the ones for teams you can see and those with no team / add `{name, cards, sp?, team_id?}` (201; the team defaults to yours; 2 to 20 cards of 1 to 8 characters, each once, not `?` (400 *? is on every deck already*); `sp` one value or null per card, else a number card is worth its number and another none; 403 for a team you can't see; 409 past 50 per team) / change `{name?, cards?, sp?}` / delete (404 `Deck not found` for one you can't see). Pick one with `/options {deck: id}`; the session keeps a copy of its cards and names it in `deck_name` |
 | POST | `/api/poker/{id}/join` · `/leave` · `/watch {on}` · `/vote {card}` · `/reveal` · `/countdown` · `/revote` · `/skip` · `/save {sp}` · `/next` · `/undo` · `/options {timer, auto_reveal, deck, auto_point, size_points, reveal_at, clock}` · `/end` · `/current {story}` | Scrum poker session actions; see [details](#scrum-poker-session-actions) |
 | GET | `/api/poker/archive/{id}` | An ended session, read-only (decision 98): `{id, name, created, ended, stories}`. 404 *Session not found* once it fell off the last 50 or the server restarted |
@@ -434,7 +435,7 @@ Anyone signed in, any team. `card`: one of the session's `deck` or `null` (409 a
 
 ### Meeting chat
 
-GET / POST `/api/chat/{room}` · DELETE `/api/chat/{room}/{message}`
+GET / POST `/api/chat/{room}` · DELETE `/api/chat/{room}/{message}` · POST `/api/chat/{room}/{message}/reactions`
 
 Behind a sign-in, while the meeting's module and its *Chat in the meeting* option (`chat`) are on; otherwise 404 *Unknown endpoint*. A room opens to whoever may open its meeting at that moment, and answers anyone else exactly as the meeting does:
 
@@ -442,9 +443,10 @@ Behind a sign-in, while the meeting's module and its *Chat in the meeting* optio
 |---|---|---|---|
 | `poker:{session}` | a Scrum poker session | whoever started it | 404 *Session not found* |
 
-- GET: `{rev, messages}`, oldest first, the newest 200; each `{id, at, by, by_name, mine, text, deleted, can_delete}` (`at` Unix seconds, `by` a person id). With the current `rev`: `{rev, unchanged: true}`. `rev` is the chat's own, apart from the meeting's; a chat nobody has written in is `{rev: 0, messages: []}`.
+- GET: `{rev, messages}`, oldest first, the newest 200; each `{id, at, by, by_name, mine, text, deleted, can_delete, reactions}` (`at` Unix seconds, `by` a person id; `reactions` `[{emoji, names, mine}]` in the order they came). With the current `rev`: `{rev, unchanged: true}`. `rev` is the chat's own, apart from the meeting's; a chat nobody has written in is `{rev: 0, messages: []}`.
 - POST `{text}`: 201 with the room as GET answers it. The text is trimmed, plain and never read as markup. 400 *Type a message first*; 400 *A message holds up to 500 characters*; 429 *You're sending messages too fast; wait a few seconds* past 5 messages in 5 seconds, over all rooms; 409 *Too many meetings have a chat right now; try again later* past 300 rooms.
-- DELETE: 200 with the room. The message keeps its place with `text` empty and `deleted` true. 403 *Only its writer, whoever started the session or an admin can delete a message*; 404 *Message not found*.
+- DELETE: 200 with the room. The message keeps its place with `text` empty, `deleted` true and no reactions. 403 *Only its writer, whoever started the session or an admin can delete a message*; 404 *Message not found*.
+- POST `/reactions` `{emoji, on}`: 200 with the room; `on` true adds yours, false takes it back, and saying it twice changes nothing. `emoji` is any one emoji, listed in the picker or not. 400 *A reaction is one emoji*; 400 *on must be true or false*; 409 *A message holds up to 20 different reactions*; 409 *This message was deleted*; 404 *Message not found*.
 
 Rooms live in the server's memory: one goes when its meeting ends, after 12 hours with nobody in it, and when the server restarts. Nothing of a chat is in the database, a backup or an export, and its requests aren't in the server's log.
 

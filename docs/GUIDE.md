@@ -348,6 +348,11 @@ covers the meeting until you close it.
 - **Write** in the box at the foot: *Enter* sends, *Shift+Enter* starts a new
   line, up to 500 characters. Web addresses become links. A message shows for
   everyone within about a second.
+- **Emoji**: the smiley opens a picker with a search; it stays open while you
+  pick several. Or type a colon and the start of a name: `:thu` offers 👍, and
+  *Enter* or *Tab* takes it. A message of one to three emoji is drawn large.
+- **React** by pointing at a message and picking an emoji. Under the message,
+  press a reaction to add yours or take it back; its tip says who reacted.
 - **Closed**, the button counts the messages you haven't read. Scrolled up to
   read, the panel stays where you are and offers the new ones.
 - **Delete** your own message by pointing at it. Whoever started the session,

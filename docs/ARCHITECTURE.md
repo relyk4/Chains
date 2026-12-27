@@ -393,7 +393,8 @@ those semantics.
   `poker_archive` table and read back at start (decision 98).
 - **Meeting chat** (#863, decisions 242 and 243; `server/chat.ts` the rooms and
   their limits, `server/chatRoutes.ts` the routes and who may open a room,
-  `state/chat.ts`, `surfaces/Chat.tsx`): rooms are a `Map` in the server's
+  `shared/emoji.ts` the emoji list and what one emoji is, `state/chat.ts`,
+  `surfaces/Chat.tsx`, `ChatLog.tsx`, `ChatBox.tsx`, `EmojiPicker.tsx`): rooms are a `Map` in the server's
   memory, each with its own `rev`. A room's kind (`KINDS`) calls the meeting's
   own check (`openSession()` for poker), and the meeting calls `endRoom()` when
   it ends. The page has no timer for it: the meeting's poll calls `pollChat()`.

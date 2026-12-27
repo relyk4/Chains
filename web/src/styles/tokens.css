@@ -150,6 +150,8 @@
  --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
  /* Meeting chat (#863): the panel's width, and the most its box grows before it scrolls. */
  --chat-w:340px;--chat-in-h:132px;
+ /* Emoji (#863), drawn by the device: its font, a message of only emoji, the picker's width and its list's height. */
+ --font-emoji:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",var(--font);--emoji-lg:32px;--emo-w:304px;--emo-h:280px;
  /* Item comments (#376): the thread's height before it scrolls. */
  --icm-h:360px;
  /* Scrum poker (#157): a card of a phone's deck, a card of the deck to pick from on a wider page with its figure and
