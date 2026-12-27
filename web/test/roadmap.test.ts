@@ -6,7 +6,7 @@ import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan, rmItem } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, clipName, dropIn, dropZ, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, barDrag, chartScroll, clipName, dropIn, dropZ, fitName, frameSay, itemSpan, lineSpot, markDrag, nameRoom, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -310,6 +310,36 @@ describe('rmLayout packs entries clear of each other', () => {
     // Moved within a's width, it drops from a's bottom there.
     const M = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg: '1970-01-06' }] });
     expect(M.arrows[0]!.d).toBe(`M55,${P.a!.y + RMS.BAR} V${bcy} H392`);
+  });
+  test('an arrow\'s leg outside the time frame stands on the last day shown, so it can still be dragged (#605)', () => {
+    const at = (leg: string) => layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg }] }).arrows[0]!.d;
+    expect(at('1971-06-01')).toBe(at('1970-04-10'));
+    expect(at('1969-01-01')).toBe(at('1970-01-01'));
+  });
+  test('a new line lies under everything in its lane (#605)', () => {
+    const l = layAll([ent('a', 'bar', 'abc', 0, 30), ent('m', 'ms', 'Go', 20)]).lanes[0]!, foot = Math.max(...l.placed.map(p => p.y + p.h)) - l.y;
+    expect(lineSpot(l)).toBeGreaterThan(foot);
+    expect(lineSpot(layAll([]).lanes[0]!)).toBe(12);
+  });
+  test('a name longer than its bar, or than the chart\'s end, is cut with an ellipsis (#605)', () => {
+    expect(fitName('Validation layer', 160, 160)).toBe('Validation layer');
+    expect(fitName('Validation layer', 160, 80)).toBe('Validat…');
+    expect(fitName('Validation layer', 160, 12)).toBe('');
+    const b = { x: 900, w: 60, h: 24, shape: 'rect' as const };
+    // In the bar: after the RAG dot, before its end. Beside and above it: up to the chart's right end.
+    expect([nameRoom('in', b, 1000), nameRoom('right', b, 1000), nameRoom('above', b, 1000)]).toEqual([30, 34, 98]);
+  });
+  test('a chart wider than its box opens at Time now, and keeps the days in view when only its first day moves (#605)', () => {
+    const at = (lo: number, ppd = 3) => ({ lo, ppd });
+    expect(chartScroll(null, at(0), 0, 900, 12000)).toBe(11700);
+    expect(chartScroll(null, at(0), 0, 900, 600)).toBe(0);
+    expect(chartScroll(at(0), at(0, 24), 500, 900, null)).toBe(0);
+    expect(chartScroll(at(100), at(60), 500, 900, 700)).toBe(620);
+    expect(chartScroll(at(100), at(100), 500, 900, 5000)).toBeNull();
+  });
+  test('a time frame always says its year, both when it crosses one (#605)', () => {
+    expect(frameSay(dn('2026-12-17')!, dn('2027-12-17')!)).toBe('Dec 17, 2026 – Dec 17, 2027');
+    expect(frameSay(dn('2027-01-01')!, dn('2027-06-30')!)).toBe('Jan 1 – Jun 30, 2027');
   });
   test('arrows lie under every entry', () => {
     expect(ARROW_Z).toBeLessThan(Math.min(...(['bar', 'line', 'ms', 'sym', 'text'] as const).map(kind => zOf({ kind }))));

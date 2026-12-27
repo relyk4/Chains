@@ -45,8 +45,8 @@ export function Menu(p: Common) {
     </DM.Portal>
   </DM.Root>;
 }
-/** A menu item: a <button role=menuitem>. onSelect runs after the menu closes. */
-export function Item({ onSelect, disabled, tip, children, ...rest }: { onSelect?: () => void; disabled?: boolean; tip?: string; children: ReactNode } & Partial<Record<`data-${string}` | 'id' | 'className' | 'aria-label', string>>) {
+/** A menu item: a <button role=menuitem>. onSelect runs as the menu closes; its event's preventDefault keeps it open. */
+export function Item({ onSelect, disabled, tip, children, ...rest }: { onSelect?: (e: Event) => void; disabled?: boolean; tip?: string; children: ReactNode } & Partial<Record<`data-${string}` | 'id' | 'className' | 'aria-label', string>>) {
   return <Tip tip={tip} side="right"><DM.Item asChild disabled={disabled} onSelect={onSelect}><button {...rest} aria-disabled={disabled ? 'true' : undefined}>{children}</button></DM.Item></Tip>;
 }
 export function Check({ id, checked, onSelect, disabled, tip, children }: { id: string; checked: boolean; onSelect: () => void; disabled?: boolean; tip?: string; children: ReactNode }) {

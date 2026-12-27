@@ -1435,7 +1435,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#rm-undo').click(); await settle(); await saved();
       ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
-    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
+    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle();
+    $('#rm-dlg [data-dlink]').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok($('#rm-dlg') && !$('#rm-dlg [data-dlink]') && d.activeElement === $('#rm-link'), 'Esc in the Link items list closes the list and leaves the entry\'s editor open (#605)');
+    const px = async v => {typeTo($('#rm-px'), v); $('#rm-px').blur(); await settle(); return $('#rm-px').value};
+    ok([await px('-5'), await px('-5'), await px('')].join() === '12,12,12', 'the size box shows the size used after a number out of range, twice over, and after being emptied (#605)');
+    $('#rm-done').click(); await settle(); await saved();
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
     lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
     ok(!$('#rm-gd-dlg') && (await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a bar linked to items with no dates where the plan puts it');
@@ -1484,11 +1489,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-lanes-btn').click(); await settle(); await saved();
     const r0 = (await mplan()).data.roadmap;
     $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
-    const seen = !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
+    const asks = !!$(`[data-rm-lr="${lane.id}"]`) && $(`[data-rm-ldel="${lane.id}"]`).textContent === 'Click again to delete';
+    $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
+    const seen = asks && !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
     $('#toast-act').dispatchEvent(new w.MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); $('#toast-act').click(); await settle(); await saved();
     const r1 = (await mplan()).data.roadmap;
     ok(seen && $('#rm-lanes') && $(`[data-rm-lr="${lane.id}"]`) && r1.lanes.length === r0.lanes.length && r1.entries.length === r0.entries.length,
-      'deleting a lane in the Lanes dialog offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
+      'deleting a lane in the Lanes dialog asks for a second click (#605), then offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
     $('#rm-lanes-done').click(); await settle();
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
