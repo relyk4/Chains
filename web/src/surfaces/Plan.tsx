@@ -4,6 +4,7 @@
 // (the Capacity tab's tables, #106), only summed here; PMs and admins edit planned SP in place and handle flags.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
+import { activeSprint } from '../../../shared/sprintstate';
 import { DOW, pl, sameName } from '../model/core';
 import { bands, diff, load, piTotal, planDays, tally, type Plan } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
@@ -82,7 +83,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   const title = plan.pi ? `${plan.pi.name}${team ? ' · ' + team : ''} · ${monDay(plan.from)} – ${monDay(plan.to)}` : `${plan.sprints[0]!.name}${team ? ' · ' + team : ''}`;
   const totLabel = plan.zoom === 'pi' ? 'PI' : 'sprint';
   // On opening and on moving to another PI or sprint: today's sprint scrolls into view beside the names.
-  const scroller = useRef<HTMLDivElement>(null), nowId = plan.sprints.find(s => s.start <= data.today && s.end >= data.today)?.id;
+  const scroller = useRef<HTMLDivElement>(null), nowId = activeSprint(plan.sprints, data.today)?.id;
   useLayoutEffect(() => { if (nowId !== undefined) showToday(scroller.current, `.plan-band[data-sprint="${nowId}"]`) }, [key, nowId]);
   return <>
     <div className="plan-sum" id="plan-sum" role="group" aria-label="Summary">

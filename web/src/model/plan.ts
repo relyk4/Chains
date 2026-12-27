@@ -2,20 +2,16 @@
 // sprint bands, and the capacity totals per person, per sprint and for the PI. Pure, so the numbers are tested without
 // a page; every SP comes from the server's capacity tables (the Capacity tab's), only summed here.
 import { dayNum, isoDay, weekday } from '../../../shared/dates';
+import { currentSprint, type Stated } from '../../../shared/sprintstate';
 
 export type Zoom = 'pi' | 'sprint' | 'month';
-interface SprintLike { id: number; name: string; start: string; end: string; pi_id: number | null }
+interface SprintLike extends Stated { id: number; name: string; pi_id: number | null }
 interface PiLike { id: number; name: string; start: string | null; end: string | null; sprint_ids: number[]; ip_sprint_id: number | null }
 
 /** The PI to start on: the one today falls in, else the next one, else the last. Only PIs with sprints count. */
 export function defaultPi<P extends PiLike>(pis: readonly P[], today: string): P | null {
   const real = pis.filter(p => p.start && p.end);
   return real.find(p => p.end! >= today) ?? real[real.length - 1] ?? null;
-}
-
-/** The sprint to start on: the one today falls in, else the next one, else the last. */
-function defaultSprint<S extends SprintLike>(list: readonly S[], today: string): S | null {
-  return list.find(s => s.end >= today) ?? list[list.length - 1] ?? null;
 }
 
 export interface Plan<S, P> { zoom: 'pi' | 'sprint'; pi: P | null; sprints: S[]; from: string; to: string }
@@ -31,7 +27,7 @@ export function planOf<S extends SprintLike, P extends PiLike>(sprints: readonly
       return { zoom: 'pi', pi, sprints: ss, from: pi.start!, to: pi.end! };
     }
   }
-  const s = sprints.find(x => x.id === pick.sprint) ?? defaultSprint(sprints, today);
+  const s = sprints.find(x => x.id === pick.sprint) ?? currentSprint(sprints, today);
   if (!s) return null;
   return { zoom: 'sprint', pi: pis.find(p => p.id === s.pi_id) ?? null, sprints: [s], from: s.start, to: s.end };
 }

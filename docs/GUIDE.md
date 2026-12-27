@@ -522,7 +522,7 @@ Objectives, features, milestones and external items aren't cards.
 in priority order, for grooming. Ranked tasks come first, in the order of the
 plan's priority list (the one *Priority* rows show on the map), then the rest.
 
-- **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
+- **Sections**: one per sprint on the plan team's Calendar that isn't over,
   then any other sprint a task names, then *Backlog* for tasks not in a sprint.
   The current sprint shows its done tasks too, struck through, so it reads
   complete; done tasks elsewhere stay hidden.
@@ -542,6 +542,9 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
+- **Start and close**: when the team starts its sprints by hand (*Calendar* >
+  *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
+  *Reopen sprint* in the ⋯ of a closed one that still has tasks.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the
@@ -595,6 +598,16 @@ points (SP) per person: planned, days off, available and completed.
   flagged; they are just left out of the totals, the flagged count, velocity,
   *Suggest* and the Backlog's sprint limits. Ended sprints keep what they
   counted.
+- **Starting and closing sprints**: ⋯ > *Sprints start and close* is **By hand**
+  or **By dates**. By dates, a sprint is current from its first day to its last.
+  By hand (new teams), a PM presses *Start sprint* and *Close sprint*, here or on
+  the Backlog's sprint header. One sprint is active at a time, and it stays
+  active past its last day, marked *Past its end date*, until someone closes it.
+  Closed early, it ends that day and its available points follow; the next
+  sprint's dates don't move. *Reopen sprint* in the ⋯ menu puts it back. Sprints
+  that come from Jira or GitLab start and close as they do there; one changed
+  here is listed as a difference to accept, and Chains never closes the
+  tracker's sprint.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change.

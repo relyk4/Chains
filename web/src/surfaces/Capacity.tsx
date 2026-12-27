@@ -15,7 +15,7 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
 import { suggestSp, suggestWhy } from '../../../shared/capacity';
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor } from '../../../shared/cadence';
-import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Pi, type Sprint, type SprintCadence } from '../state/sprints';
+import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setByHand, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Pi, type Sprint, type SprintCadence } from '../state/sprints';
 import { ago, toast } from '../state/store';
 import { setCapCounted } from '../state/team';
 import { IconButton } from '../ui/controls';
@@ -23,12 +23,13 @@ import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Check, Item, Menu } from '../ui/menus';
+import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
 import { SprintBurn } from './Burndown';
+import { ReopenItem, SprintAsk, StateButton, StateChips } from './SprintActs';
 import { SprintReportView } from './SprintReport';
 import { WhosOut } from './WhosOut';
 import { pl, sameName } from '../model/core';
@@ -50,18 +51,24 @@ export function Capacity() {
   // team's sprints, so its "Sprint 9" isn't this one.
   const ours = planTeam === null || planTeam === team;
   const go = (k: number) => { const x = list.sprints[i + k]; if (x) capPick.set(x.id) };
-  const opts = list.sprints.map(x => ({ v: String(x.id), l: `${sprintTitle(x)} · ${dayRange(x.start, x.end)}${x.totals.flagged ? ` · ${pl(x.totals.flagged, 'person', 'people')} flagged` : ''}` }));
+  const ctx = { all: list.sprints, byHand: !!list.by_hand, canEdit: list.can_edit };
+  const opts = list.sprints.map(x => ({ v: String(x.id), l: `${sprintTitle(x)} · ${dayRange(x.start, x.end)}${x.state === 'active' && ctx.byHand ? ' · Active' : ''}${x.totals.flagged ? ` · ${pl(x.totals.flagged, 'person', 'people')} flagged` : ''}` }));
   return <section className="cap" aria-label="Capacity">
     <div className="cal-bar" role="toolbar" aria-label="Sprint">
       <IconButton icon="chev-left" className="quiet" id="cap-prev" label="Previous sprint" disabled={i <= 0} onClick={() => go(-1)} />
       {list.sprints.length ? <Select id="cap-sprint" className="cap-pick" aria-label="Sprint" value={String(s?.id ?? '')} onChange={v => capPick.set(+v)}
         title={opts.find(o => o.v === String(s?.id ?? ''))?.l} options={opts} /> : <Empty className="cap-none">No sprints yet</Empty>}
       <IconButton icon="chev-right" className="quiet" id="cap-next" label="Next sprint" disabled={i < 0 || i >= list.sprints.length - 1} onClick={() => go(1)} />
+      {s ? <><StateChips s={s} x={ctx} /><StateButton s={s} x={ctx} /></> : null}
       <span className="grow"></span>
       {list.can_edit ? <button className="btn pri" id="cap-add" aria-label="Add sprint" onClick={() => setForm({ sprint: null })}><Ico n="plus" /><span className="bl">Add sprint</span></button> : null}
       {list.can_edit && (s || team !== null) ? <CalMore tip="More: edit this sprint, repeat sprints">
         {s ? <Item id="cap-edit" data-m="edit" onSelect={() => setForm({ sprint: s })}><Ico n="pencil" />Edit sprint…</Item> : null}
         {team !== null ? <Item id="cap-repeat" data-m="repeat" onSelect={() => setRepeat(true)}><Ico n="calendar" />{list.cadence ? 'Cadence…' : 'Repeat sprints…'}</Item> : null}
+        {s ? <ReopenItem s={s} x={ctx} /> : null}
+        {team !== null ? <><Sep /><p className="fh" aria-hidden="true">Sprints start and close</p>
+          <Check id="cap-by-hand" checked={ctx.byHand} tip="A sprint is active from when you start it until you close it" onSelect={() => { if (!ctx.byHand) setByHand(team, true).catch(fail) }}>By hand</Check>
+          <Check id="cap-by-dates" checked={!ctx.byHand} tip="A sprint is active on the days between its first and last" onSelect={() => { if (ctx.byHand) setByHand(team, false).catch(fail) }}>By dates</Check></> : null}
       </CalMore> : null}
     </div>
     {jira && team !== null ? <JiraLine j={jira} team={team} /> : null}
@@ -71,17 +78,18 @@ export function Capacity() {
       : !list.sprints.length ? <p className="hint" id="cap-empty">{list.can_edit ? 'Add your team\'s first sprint to plan its story points.' : 'Your PM hasn\'t added any sprints yet.'}</p>
       : table ? <><Table key={table.sprint.id} t={table} first={i === 0} />
         {!ours ? <p className="cal-note" id="cap-other-plan"><Ico n="info" /><span>The open plan belongs to another team, so its tasks aren't counted in this team's sprints: no burndown or sprint report shows for it here.</span></p>
-          : <><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.start <= cal.today ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1)} today={cal.today} /> : null}</>}
+          : <><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.state !== 'planned' ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1).filter(x => x.state !== 'closed')} today={cal.today} /> : null}</>}
         <Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
     {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} ours={ours} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
+    <SprintAsk />
   </section>;
 }
 
 /** One pending tracker value, said plainly: "Sam Lee's completed SP in PLAT 1: 6 here, 3 in Jira". */
 function pendingText(p: JiraPending, from: string) {
-  const what = p.field === 'completed_sp' ? `${p.name ?? 'Someone'}'s completed SP in ${p.sprint}` : `${p.sprint}'s ${p.field === 'name' ? 'name' : p.field === 'start' ? 'first day' : 'last day'}`;
+  const what = p.field === 'completed_sp' ? `${p.name ?? 'Someone'}'s completed SP in ${p.sprint}` : `${p.sprint}'s ${p.field === 'name' ? 'name' : p.field === 'start' ? 'first day' : p.field === 'state' ? 'state' : 'last day'}`;
   return `${what}: ${p.have ?? 'none'} here, ${p.jira} in ${from}`;
 }
 
@@ -134,7 +142,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
     <div className="cap-hd">
       <div className="cap-ttl">
         <h3 id="cap-ttl">{sprintLabel(s)}</h3>
-        <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.totals.not_counted ? ` · ${t.totals.not_counted} not counted` : ''}{t.ended ? ' · Ended' : ''}</p>
+        <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.totals.not_counted ? ` · ${t.totals.not_counted} not counted` : ''}{t.ended ? s.closed === null ? ' · Ended' : ' · Closed' : ''}</p>
         {s.goal ? <p className="cap-goal" id="cap-goal"><Ico n="flag" /><span>{`Goal: ${s.goal}`}</span></p> : null}
       </div>
       {edit && !t.ended ? <Tip tip={rate == null ? 'No completed SP in recent sprints to suggest from' : 'Suggest planned SP from recent velocity, each person\'s days and capacity'} wrap={rate == null}>
@@ -370,7 +378,7 @@ function leavesPi(s: Sprint, pi: NonNullable<SprintTies['pi']>) {
 function sprintGoes(t: CapTable, x: SprintTies) {
   const s = t.sprint, sum = (k: 'planned_sp' | 'completed_sp') => t.rows.reduce((a, r) => a + (k === 'planned_sp' && r.planned_auto ? 0 : r[k] ?? 0), 0);
   const typed = t.rows.some(r => !r.planned_auto && r.planned_sp !== null), done = t.rows.some(r => r.completed_sp !== null), n = s.objectives;
-  if (!typed && !done && !n && s.pi_id === null && s.start > x.today && !x.tasks) return '';
+  if (!typed && !done && !n && s.pi_id === null && s.state === 'planned' && !x.tasks) return '';
   const gone = [typed && `${sum('planned_sp')} planned SP`, done && `${sum('completed_sp')} completed SP`, n && pl(n, 'objective')].filter(x => typeof x === 'string');
   const one = gone.length === 1 && !typed && !done && n === 1, many = x.tasks !== 1, auto = t.rows.reduce((a, r) => a + (r.planned_auto && r.counted ? r.planned_sp ?? 0 : 0), 0);
   const say = [gone.length ? `Its ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} ${one ? 'is' : 'are'} deleted with it.` : '',
@@ -413,7 +421,7 @@ function CadenceForm({ cadence, team, all, last, today, onClose }: { cadence: Sp
     if (firstN === null) { setNumErr(FIRST_N_SAY); return }
     // The sprints it makes may not take a name another sprint keeps (#588); the repeating ones that haven't started are
     // the ones it replaces, and one already on a slot's days is that slot.
-    const kept = all.filter(s => !(s.repeats && s.start > today));
+    const kept = all.filter(s => !(s.repeats && s.state === 'planned'));
     const clash = slotsFor({ ...f, first_n: firstN }, today).filter(x => kept.some(s => sameName(s.name, x.name) && !(s.start === x.start && s.end === x.end))).map(x => x.name);
     if (clash.length) { setNumErr(`${clash.join(', ')} ${clash.length === 1 ? 'is' : 'are'} already a sprint's name: start the numbers after ${clash.length === 1 ? 'it' : 'them'}.`); return }
     void run(() => setCadence(team, { ...f, pattern: f.pattern.trim(), first_n: firstN }, cadence));

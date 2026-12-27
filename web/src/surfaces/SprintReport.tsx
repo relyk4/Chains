@@ -9,6 +9,7 @@ import { completeSprint, sprintReport, type SprintRow } from '../model/sprintRep
 import type { Plan } from '../model/types';
 import { round1 } from '../model/velocity';
 import { dayNum, isoDay } from '../../../shared/dates';
+import { hasEnded } from '../../../shared/sprintstate';
 import { versionBefore } from '../state/burndown';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { sprintTitle, type Sprint } from '../state/sprints';
@@ -23,16 +24,17 @@ const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
 /** The report of `sprint` (started by `today`); later: the team's sprints after it, for Complete sprint. */
 export function SprintReportView({ sprint, later, today }: { sprint: Sprint; later: Sprint[]; today: string }) {
   const plan = useStore(s => s.cur?.id), { S, C } = usePlan(), edit = useCanEdit();
-  const ended = sprint.end < today, at = `${plan ?? ''}:${sprint.id}:`, key = at + (ended ? 'ended' : 'running');
+  // Its end: when someone closed it (#745), else the end of its last day.
+  const ended = hasEnded(sprint, today), over = !ended ? null : sprint.closed_by && sprint.closed ? sprint.closed : localStart(isoDay(dayNum(sprint.end)! + 1)), at = `${plan ?? ''}:${sprint.id}:`, key = at + String(over ?? 'running');
   const [got, setGot] = useState<{ key: string; B: Plan | null; E: Plan | null } | null>(null), [done, setDone] = useState(false);
   useEffect(() => {
     if (!plan) return;
     let live = true;
-    Promise.all([versionBefore(plan, localStart(sprint.start)), ended ? versionBefore(plan, localStart(isoDay(dayNum(sprint.end)! + 1))) : null])
+    Promise.all([versionBefore(plan, localStart(sprint.start)), over !== null ? versionBefore(plan, over) : null])
       .then(([B, E]) => { if (live) setGot({ key, B, E }) })
       .catch((e: Error) => { if (live) toast('Couldn\'t load the versions for the sprint report: ' + e.message) });
     return () => { live = false };
-  }, [plan, key, ended, sprint.start, sprint.end]);
+  }, [plan, key, over, sprint.start]);
   const fresh = got?.key.startsWith(at) ? got : null;
   // The versions don't change, so neither do their computed plans: only the plan now recomputes as it's edited.
   const fB = fresh?.B ?? null, fE = fresh?.E ?? null;

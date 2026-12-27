@@ -113,6 +113,21 @@ describe("TeamDataTest", () => {
       expect([s.summary, s.skipped]).toEqual(["Nothing new; 2 skipped", 2]);
     },
 
+    async test_3_1_sprints_started_and_closed_by_hand_come_back() {
+      const td = (sprint: Json, team: Json = {}) => ({ teams: [{ name: "Hands", ext_id: null, ...team }], sprints: [{ team: "Hands", name: "H1", start: "2031-05-05", end: "2031-05-16", ...sprint }] });
+      const back = async () => { const t = (await ok(onFresh(ROOT, "GET", "/api/teams"))).find((x: Json) => x.name === "Hands"), r = await ok(onFresh(ROOT, "GET", `/api/sprints?team=${t.id}`)); return [r.by_hand, r.sprints.map((s: Json) => [s.name, s.end, s.state, s.closed_by, s.planned_end])] };
+      // A file from before #745 says neither: by dates, as it was.
+      await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td({}) }));
+      expect(await back()).toEqual([false, [["H1", "2031-05-16", "planned", null, null]]]);
+      // One closed early in the file is the same sprint here, by the end it was planned to have.
+      const closed = { end: "2031-05-09", planned_end: "2031-05-16", started: 1935748800, started_by: ROOT, closed: 1936094400, closed_by: ROOT };
+      await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td(closed, { sprint_mode: "hand" }) }));
+      expect(await back()).toEqual([true, [["H1", "2031-05-09", "closed", expect.stringMatching(/^root/), "2031-05-16"]]]);
+      const out = (await ok(onFresh(ROOT, "GET", "/api/export"))).team_data;
+      expect(out.teams.find((t: Json) => t.name === "Hands").sprint_mode).toBe("hand");
+      expect(out.sprints.find((x: Json) => x.name === "H1")).toMatchObject(closed);
+    },
+
     async test_3a_an_older_file_keeps_types() {
       // A file from before #149 has no `kind` and one from before #207 no `days`: entries here keep theirs; new ones
       // are PTO (Out of office) or Holiday (Floating holiday) on each working day.

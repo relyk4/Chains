@@ -1253,6 +1253,38 @@ try {
     ok(!G.$('.lr [data-oo]') && (await api(MO, 'GET', 'plans/' + pl.id)).data.ownerOut === false, 'Plan settings turns it off for the plan');
     G.close()}
 
+  // Sprints started and closed by hand (#745): the PM switches the team on the Calendar, closes the current sprint and
+  // starts the next from the Backlog, and a member gets the state without the buttons.
+  {const team = (await api(PAT, 'GET', 'people')).find(p => p.login === PAT).team_id, list = async () => (await api(PAT, 'GET', 'sprints')).sprints;
+    const was = await list(), cur = was.find(s => s.state === 'active'), next = was[was.indexOf(cur) + 1];
+    const pl = await api(PAT, 'POST', 'plans', {name: 'By hand', data: {title: 'By hand', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Left over', sprint: cur.name}]}});
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team});
+    const G = await page(PAT, html), head = n => G.$(`.bk-sec[data-sprint="${n}"]`);
+    const backlog = async g => {g.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); await until(() => g.$('[data-view=backlog]') && g.$('#ttl')?.value === 'By hand', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-now'), 'its current sprint')};
+    await backlog(G);
+    ok(!G.$('[data-sprint-act]') && !G.$('[data-sprint-state]'), 'by dates, the Backlog has no Start or Close');
+    G.$('#cal-btn').click(); await until(() => G.$('#cal-tab-cap'), 'the Calendar'); G.$('#cal-tab-cap').click(); await until(() => G.$('#cal-more-btn'), 'its menu');
+    G.$('#cal-more-btn').click(); await settle();
+    ok(G.$('#cap-by-dates').getAttribute('aria-checked') === 'true', 'the Calendar says the team goes by dates');
+    G.$('#cap-by-hand').click(); await until(() => G.$('.cal-bar [data-sprint-act=close], #calendar [data-sprint-act=close]'), 'Close sprint beside the picker');
+    await backlog(G);
+    ok(head(next.name).querySelector('[data-sprint-act=start]').disabled && !head(cur.name).querySelector('[data-sprint-act=start]'), 'the next sprint can\'t start while one is active');
+    head(cur.name).querySelector('[data-sprint-act=close]').click(); await until(() => G.$('#spc-go'), 'the close dialog');
+    G.$('#spc-go').click(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
+    ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'closing it from the Backlog closes it for the team');
+    head(next.name).querySelector('[data-sprint-act=start]').click(); await until(() => G.$('#sps-go'), 'the start dialog');
+    G.$('#sps-go').click(); await until(() => head(next.name)?.querySelector('.bk-now'), 'the next sprint is current');
+    G.$('[data-view=board]').click(); await settle();
+    ok(G.$('#kn-sprint').textContent.includes(next.name), 'and the Board opens on it');
+    const M = await page(MO, html); await backlog(M);
+    ok(M.$(`.bk-sec[data-sprint="${cur.name}"] [data-sprint-state=closed]`) && !M.$('[data-sprint-act]'), 'a member sees the state but no Start or Close');
+    // As it was, for the checks below.
+    const id = s => `sprints/${s.id}`;
+    await api(PAT, 'POST', id(next) + '/close', {}); await api(PAT, 'PATCH', id(next), {start: next.start, end: next.end});
+    await api(PAT, 'POST', id(cur) + '/reopen', {}); await api(PAT, 'PUT', 'sprints/mode', {by_hand: false});
+    ok((await list()).map(s => [s.name, s.start, s.end, s.state].join()).join() === was.map(s => [s.name, s.start, s.end, s.state].join()).join(), 'reopened and by dates again, the sprints are as they were');
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
+    G.w.close?.(); M.w.close?.()}
   // PI and sprint (#336): in a team's plan, Sprint is a list of the team's Calendar sprints, and a pick saves.
   {const team = (await api(MO, 'GET', 'people')).find(p => p.login === MO).team_id, names = (await api(MO, 'GET', 'sprints?team=' + team)).sprints.map(s => s.name);
     const pl = await api(MO, 'POST', 'plans', {name: 'Sprint plan', data: {title: 'Sprint plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Pick a sprint'}]}});

@@ -40,7 +40,9 @@ export function exportTeamData(con: Database): Dict | null {
   const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance, p.cap_counted FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id")
     .map(p => ({ ...p, cap_counted: p.cap_counted === 1 }));
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
-  const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source, obj_level AS objectives_level FROM teams ORDER BY id");
+  // sprint_mode (#745) only for a team that starts and closes its sprints by hand.
+  const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source, obj_level AS objectives_level, sprint_mode FROM teams ORDER BY id")
+    .map(({ sprint_mode, ...t }) => (sprint_mode === null ? t : { ...t, sprint_mode }));
   if (!people.length && !teams.length) return null;
   return {
     format: FORMAT, teams, people, floating_default: defaultAllowance(con), holiday_banking: banking(con), half_day_pto: optionValue(con, "calendar", "half_day_pto"),
@@ -56,7 +58,7 @@ export function exportTeamData(con: Database): Dict | null {
     pto_people: all("SELECT p.login, x.joined FROM pto_people x JOIN people p ON p.id=x.person_id ORDER BY p.id"),
     pto_ledger: all("SELECT p.login, l.day, l.kind, l.hours, l.note FROM pto_ledger l JOIN people p ON p.id=l.person_id ORDER BY p.id, l.day, l.id"),
     // pi (#227): the PI's name; an older reader ignores it, an older file has none.
-    sprints: all('SELECT t.name team, s.name, s.label, s.goal, s.start, s."end", s.ext_id, s.board_id, p.name pi FROM sprints s JOIN teams t ON t.id=s.team_id LEFT JOIN pis p ON p.id=s.pi_id ORDER BY s.team_id, s.start'),
+    sprints: all('SELECT t.name team, s.name, s.label, s.goal, s.start, s."end", s.ext_id, s.board_id, p.name pi, s.started, s.closed, s.planned_end, sb.login started_by, cb.login closed_by FROM sprints s JOIN teams t ON t.id=s.team_id LEFT JOIN pis p ON p.id=s.pi_id LEFT JOIN people sb ON sb.id=s.started_by LEFT JOIN people cb ON cb.id=s.closed_by ORDER BY s.team_id, s.start'),
     pis: all(`SELECT t.name team, p.name, p.ext_id, s.start ip_start FROM pis p JOIN teams t ON t.id=p.team_id
       LEFT JOIN sprints s ON s.id=p.ip_sprint_id AND s.pi_id=p.id ORDER BY p.team_id, p.id`),
     // counted (#556): true or false, null following the person's default; an older reader ignores it.
@@ -167,6 +169,8 @@ function restoreTeams(ctx: Restore): void {
       if (con.query("UPDATE teams SET grp=?, pm_grp=?, source=?, rev=rev+1 WHERE name=? AND (grp IS NOT ? OR pm_grp IS NOT ? OR source IS NOT ?)")
         .run(g, pg, src, name, g, pg, src).changes && id !== null) bump("teams", false);
     }
+    // By hand (#745) is only in the file for a team set to it: one made from the file without it goes by dates.
+    if (t.sprint_mode === "hand" && con.query("UPDATE teams SET sprint_mode='hand' WHERE name=? AND sprint_mode IS NULL").run(name).changes && id !== null) bump("teams", false);
     // A file from before #370 has no level: the team keeps the one it has here.
     if (LEVELS.includes(t.objectives_level as Level)
       && con.query("UPDATE teams SET obj_level=?, rev=rev+1 WHERE name=? AND obj_level IS NOT ?").run(t.objectives_level as string, name, t.objectives_level as string).changes && id !== null) bump("teams", false);
@@ -312,7 +316,11 @@ function restoreSprints(ctx: Restore): void {
     const hasLabel = Object.hasOwn(s, "label"), label = text(s.label, 60);
     const hasGoal = Object.hasOwn(s, "goal"), goal = text(s.goal, 200);
     if (team === null || !start || !end || end < start || !name) { ctx.skip(); continue }
+    // One closed early in the file (#745) may still have its planned end here.
+    const pe = day(s.planned_end), early = sprintId(team, start, end) === null && pe !== null && pe > end ? sprintId(team, start, pe) : null;
+    if (early !== null) con.query('UPDATE sprints SET "end"=? WHERE id=?').run(end, early);
     const id = sprintId(team, start, end);
+    restoreState(ctx, s, id);
     if (id !== null) {
       const was = sprintById(con, id)!, lb = hasLabel ? label : was.label, gl = hasGoal ? goal : was.goal;
       if (con.query("UPDATE sprints SET name=?, label=?, goal=?, ext_id=?, board_id=?, updated=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR label IS NOT ? OR goal IS NOT ? OR ext_id IS NOT ? OR board_id IS NOT ?)")
@@ -322,7 +330,15 @@ function restoreSprints(ctx: Restore): void {
     if (con.query('SELECT 1 FROM sprints WHERE team_id=? AND start<=? AND "end">=?').get(team, end, start)) { ctx.skip(); continue }
     con.query('INSERT INTO sprints(team_id, name, label, goal, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(team, name, label, goal, start, end, opt(s.ext_id), opt(s.board_id), ts, ts);
     bump("sprints", true);
+    restoreState(ctx, s, sprintId(team, start, end));
   }
+}
+
+/** When a sprint was started and closed, and by whom (#745). A file from before has none: a sprint here keeps its own. */
+function restoreState(ctx: Restore, s: Dict, id: number | null): void {
+  if (id === null || !Object.hasOwn(s, "started")) return;
+  const at = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null), who = (v: unknown) => { const l = text(v, 200); return l === null ? null : ctx.personId(l) };
+  ctx.con.query("UPDATE sprints SET started=?, closed=?, planned_end=?, started_by=?, closed_by=? WHERE id=?").run(at(s.started), at(s.closed), day(s.planned_end), who(s.started_by), who(s.closed_by), id);
 }
 
 /** PIs, after the sprints they hold. */

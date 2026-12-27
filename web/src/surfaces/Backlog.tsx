@@ -24,6 +24,7 @@ import { QuickFilters } from './bkFilter';
 import { rowLabel } from './bkRow';
 import { SEC, Section, shut, tasksN } from './bkSection';
 import { EditorDock } from './Editor';
+import { SprintAsk } from './SprintActs';
 import { goCalendar } from './commands';
 
 export function Backlog() {
@@ -59,6 +60,7 @@ function Body() {
       </Empty>}</div>
       <EditorDock /></div>
     <MoveDoneAsk />
+    <SprintAsk />
   </>;
 }
 

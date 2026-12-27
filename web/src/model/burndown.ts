@@ -3,6 +3,7 @@
 // sprint planning, so the scope at its end is the baseline: what joins on day one isn't "added", and the ideal line
 // starts there. Pure, so the numbers are tested without a page.
 import { dayNum, isoDay, weekday } from '../../../shared/dates';
+import type { Stated } from '../../../shared/sprintstate';
 import { statesAt, type ItemState, type LogRow } from './history';
 import type { Item } from './types';
 
@@ -40,9 +41,10 @@ export const localStart = (day: string) => new Date(+day.slice(0, 4), +day.slice
 
 /** The burndown of the sprint `s` as of `today` (YYYY-MM-DD). rows: the change log back to at least the end of the
  * sprint's first day; base: the items of a version from before the sprint. dayStart: when a day starts (tests pass UTC). */
-export function burndown(s: { name: string; start: string; end: string }, items: readonly Item[], rows: readonly LogRow[], today: string,
+export function burndown(s: Stated & { name: string }, items: readonly Item[], rows: readonly LogRow[], today: string,
   unit: BurnUnit = 'sp', base: readonly Item[] = [], dayStart: (day: string) => number = localStart): Burn {
-  const days = workingDays(s.start, s.end), b: Burn = { sprint: s.name, start: s.start, end: s.end, unit, days, points: [], added: [] };
+  // Active past its end (#745), it burns on to today; its end and the ideal line stay where they were planned.
+  const days = workingDays(s.start, s.state === 'active' && today > s.end ? today : s.end), b: Burn = { sprint: s.name, start: s.start, end: s.end, unit, days, points: [], added: [] };
   if (!days.length || days[0]! > today) return b;
   const past = days.filter(d => d <= today);
   const states = statesAt(items, rows, past.map(d => dayStart(isoDay(dayNum(d)! + 1))), base);
@@ -62,8 +64,9 @@ export function burndown(s: { name: string; start: string; end: string }, items:
   return b;
 }
 
-/** The ideal remaining at the end of each working day: the first day's scope falling evenly to 0 on the last day. */
+/** The ideal remaining at the end of each working day: the first day's scope falling evenly to 0 on the sprint's last day,
+ * and 0 on any after it. */
 export function idealLine(b: Burn): number[] {
-  const from = b.points[0]?.scope ?? 0, n = b.days.length;
-  return b.days.map((_, i) => (n > 1 ? from * (1 - i / (n - 1)) : 0));
+  const from = b.points[0]?.scope ?? 0, n = b.days.filter(d => d <= b.end).length;
+  return b.days.map((_, i) => (n > 1 ? from * Math.max(0, 1 - i / (n - 1)) : 0));
 }

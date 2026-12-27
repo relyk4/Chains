@@ -8,6 +8,7 @@ import type { LogRow } from '../model/history';
 import type { Item } from '../model/types';
 import { round1 } from '../model/velocity';
 import { monDay } from '../../../shared/dates';
+import type { Stated } from '../../../shared/sprintstate';
 import { historySince, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { toast } from '../state/store';
@@ -19,7 +20,7 @@ import { Empty, SectionHead, Skeleton } from '../ui/parts';
 export type BurnMode = 'down' | 'up';
 const W = 640, F: Frame = { H: 200, LEFT: 36, BOTTOM: 28, TOP: 8, RIGHT: 8 }, { H, LEFT, RIGHT } = F;
 
-type SprintSpan = { name: string; start: string; end: string };
+type SprintSpan = Stated & { name: string };
 
 /** The open plan's burndown of `sprint` (null: none), loaded again whenever the plan is saved: undefined while the
  * history loads, null with no plan open or a sprint not started. */

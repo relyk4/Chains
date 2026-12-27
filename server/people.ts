@@ -232,7 +232,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     if (typeof name !== "string") return name;
     if (con.query("SELECT 1 FROM teams WHERE name=?").get(name)) return err(400, "A team with that name already exists");
     const ts = now();
-    const id = Number(con.query("INSERT INTO teams(name, created, ext_id) VALUES (?, ?, ?)").run(name, ts, null).lastInsertRowid);
+    const id = Number(con.query("INSERT INTO teams(name, created, ext_id, sprint_mode) VALUES (?, ?, ?, 'hand')").run(name, ts, null).lastInsertRowid);
     const t = teamById(con, id)!;
     logTeamChange(con, me, "team", id, id, null, teamRec(t), ts);
     audit(con, me, "team_add", name, "", name);
