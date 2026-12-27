@@ -99,11 +99,17 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt .fcs{left:0}
 .gt tr.lane.np td{background:var(--pane);color:var(--mute);height:var(--ctl-sm)}
 /* Grid views (#187): sortable headers, column edges (.gcw) and header drags, group headings and compact rows; the toolbar's view controls and the filter chips under it. */
-.gt th .gsb{display:inline-flex;align-items:center;gap:var(--s1);color:inherit;font:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.gt th .gsb{display:inline-flex;align-items:center;gap:var(--s1);min-width:var(--ctl-xs);min-height:var(--ctl-xs);margin:-3px 0;color:inherit;font:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .gt th .gsb:hover{color:var(--ink)}
 .gt th .gsb sup{font-size:var(--t-xs)}
 .gt th[aria-sort] .gsb{color:var(--ink)}
-.gcw{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none;z-index:1}
+.gcw{position:absolute;top:0;bottom:0;right:0;width:var(--grab);cursor:col-resize;touch-action:none;z-index:1}
+/* 24px to press (#676): half in this header, half (.nx) in the next, which would cover anything reaching over from here.
+   The last column has no next one. */
+.gcw.nx{left:0;right:auto}
+.gt th:last-child .gcw:not(.nx){width:var(--ctl-xs)}
+.gt th:last-child .gcw:not(.nx)::after{left:auto;right:4px}
+@media(hover:hover){.gt th:has(+th>.gcw.nx:hover)>.gcw:not(.nx)::after{background:var(--accent)}}
 html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .gt tr.gh td{height:var(--s7)}
 .gt tr.gh .ghb{display:inline-flex;align-items:center;color:var(--ink);font:inherit}
@@ -173,7 +179,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-o mark{background:var(--yel);color:var(--onyel);border-radius:var(--r-1)}
 .qf-none{justify-content:flex-start;padding:var(--s3) var(--s5);font-size:var(--t-sm)}
 .qf-chips{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
-.qf-chip{cursor:pointer;color:var(--mute);border-color:var(--hair)}
+.qf-chip{line-height:calc(var(--ctl-xs) - 2px);cursor:pointer;color:var(--mute);border-color:var(--hair)}
 .qf-chip:hover{color:var(--ink);border-color:var(--mute)}
 .qf-chip.on{display:inline-flex;align-items:center;gap:var(--s1);color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
 .qf-gh{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:var(--s2) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
@@ -183,7 +189,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-more{color:var(--accent);font-size:var(--t-sm)}
 .qf-foot{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
 .qf-kg{overflow:auto;padding:0 var(--s4) var(--s4)}
-.qf-kg:focus-visible{outline-offset:-2px}
+/* It has focus the whole time the dialog is open, only so the arrow keys scroll it: a ring would say nothing (#677). */
+.qf-kg:focus-visible{outline:none}
 .qf-kh{margin:var(--s4) 0 var(--s2);font-size:var(--t-sm);font-weight:var(--w-medium);color:var(--mute)}
 .qf-kl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--s3) var(--s5);font-size:var(--t-md)}
 .qf-kl dt{white-space:nowrap}
@@ -329,6 +336,9 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-row>:is(.drag-handle,.bk-pick,.bk-mv){opacity:0;transition:opacity var(--dur)}
 .bk-row:is(:hover,:focus-within)>:is(.drag-handle,.bk-pick,.bk-mv),.bk-mv[data-state=open],.bk-row.picked>.bk-pick,.bkv:has(.bk-row.picked) .bk-pick{opacity:1}
 @media(hover:none){.bk-row>:is(.drag-handle,.bk-pick,.bk-mv){opacity:1}}
+/* Room for 24px each, from the row's edge to the glyph (#676). */
+.bk-row>.drag-handle{margin-left:var(--s1)}
+.bk-row>.bk-pick{margin-left:var(--s2)}
 .btn.icon.bk-mv{width:var(--ctl-xs);height:var(--ctl-xs);min-height:0}
 .bk-row>.dot{margin:0 var(--s1)}
 /* The grip, checkbox and status shape sit on the row's first line, by the name. */
