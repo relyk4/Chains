@@ -1665,6 +1665,19 @@ try {
     ok(offers && P2.length === 2 && P2.every(i => i.owner === 'Pat Manager' && i.ownerId === ids[PAT]), 'the selection bar\'s Owner box offers the people and links every selected task to the one typed (#825): ' + JSON.stringify(P2.map(i => i.ownerId)));
     E.close()}
 
+  // #848: a sprint the team's Calendar doesn't have (deleted there) is marked in the Backlog and the Board's Sprint picker
+  {const team = (await api(MO, 'GET', 'people')).find(p => p.id === ids[MO]).team_id, real = (await api(MO, 'GET', 'sprints')).sprints.at(-1).name;
+    const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', sprint: 'Gone 7'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', sprint: real}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Sprint marks', data: {title: 'Sprint marks', items}});
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team});
+    const E = await page(MO, html), sec = s => E.$$('#bkv .bk-sec').find(x => x.dataset.sprint === s)?.querySelector('.bk-st')?.textContent;
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=backlog]').click(); await until(() => sec('Gone 7'), 'the Backlog'); await settle();
+    ok(sec('Gone 7') === 'Gone 7 (not on the Calendar)' && !/not on the Calendar/.test(sec(real)), 'the Backlog marks a sprint the Calendar no longer has, and only that one (#848): ' + sec(real));
+    E.$('[data-view=board]').click(); await settle(); E.$('#kn-sprint').click(); await settle();
+    const opt = v => [...E.d.querySelectorAll('.sel-m [role=option]')].find(o => o.dataset.v === v)?.textContent;
+    ok(opt('Gone 7') === 'Gone 7 (not on the Calendar)' && opt(real) && !/not on the Calendar/.test(opt(real)), 'so does the Board\'s Sprint picker');
+    E.close()}
+
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
   {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05'}];
     const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items}});
