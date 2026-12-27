@@ -1527,6 +1527,17 @@ try {
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
+    // #672: on a team there's one standup to open, so no picker; an admin picks any team or No team; a failed load says so and leaves the placeholder.
+    {const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
+      for (const X of [A2, G]) {X.$('#su-btn').click(); await until(() => X.$('#su-mine'), 'the Standup page')}
+      ok([P, G].every(X => !X.$('#su-team') && X.$('#su-team-name')?.textContent === 'Data platform') && A2.$('#su-team'), 'a member and a PM see their team\'s name and aren\'t offered No team; an admin has the Team picker');
+      await A2.pick(A2.$('#su-team'), 'none'); await until(() => A2.$('#su-none'), 'No team\'s day');
+      ok(A2.$('#su-team').value === 'none' && !A2.$('#su-err'), 'an admin opens No team');
+      const f = G.w.fetch; G.w.fetch = (u, o) => String(u).startsWith('/api/standups') ? Promise.reject(new Error('no network')) : f(u, o);
+      G.$('#su-prev').click(); await until(() => G.$('#su-err'), 'the failed load');
+      ok(G.$('#su-err').textContent.startsWith('Couldn\'t load the standup') && !G.$('#standup [role=status]'), 'a standup that can\'t load says so instead of loading for ever');
+      G.w.fetch = f; G.$('#su-retry').click(); ok(await until(() => !G.$('#su-err') && G.$('#su-mine'), 'the day after Try again'), 'Try again loads it');
+      A2.close(); G.close()}
     P.close(); Q.close()}
 
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
