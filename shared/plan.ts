@@ -6,6 +6,8 @@ export const VIEW_KEYS = ["view", "relOpen", "msCollapsed", "extCollapsed", "rel
 
 /** The longest plan name (#641): the plan list keeps this much, so the name typed in the app bar stops there too. */
 export const PLAN_NAME_MAX = 200;
+/** Longest name the server records a change under, without a sign-in. */
+export const USER_NAME_MAX = 80;
 
 /** The most story points a task or sprint capacity takes (#157); values go in halves from 0. */
 export const MAX_SP = 999;

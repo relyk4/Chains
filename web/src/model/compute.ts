@@ -218,7 +218,8 @@ export function planOwners(C: Pick<Computed, 'order'>, extra: readonly string[] 
   for (const n of [...C.order.map(t => t.owner), ...extra]) { const k = ownKey(n); if (k && !m.has(k)) m.set(k, n.trim()) }
   return [...m.values()].sort((a, b) => a.localeCompare(b));
 }
-export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
+/** The first letter or digit of the first two words that have one; a name with none gives none. */
+export const initials = (s: string) => s.split(/[\s@._-]+/).flatMap(w => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? []).slice(0, 2).join('').toUpperCase();
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
  return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : ownKey(it.owner) === ownKey(mine);
 }

@@ -43,7 +43,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#app-set').click(); await settle();
   ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
-  ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan', 'New sample plan closes Settings and opens a second sample');
+  ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan 2', 'New sample plan closes Settings and opens a second sample, numbered');
   {const sid = $('#plans .rli.on').closest('[data-plan]').dataset.plan;
     $('[data-view=grid]').click(); await saved(); $('[data-view=map]').click(); await saved();
     ok(sid && (await api('plans/' + sid)).rev === 1, 'switching views on a new sample plan saves no new version (#300)');}
@@ -541,6 +541,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#app').classList.contains('fullmap') && $('#fs-btn').getAttribute('aria-pressed') === 'true', 'Full screen hides the sidebar and header');
   $('#fs-btn').click(); await settle();
   ok(!$('#app').classList.contains('fullmap'), 'and the button brings them back');
+  $('#fs-btn').click(); await settle(); $('#app-set').click(); await settle();
+  ok($('#apd') && !$('#app').classList.contains('fullmap'), 'going to Settings ends full screen, so its title and Back show (#687)');
+  $('#ap-x').click(); await until(() => $('#fs-btn'), 'the plan to show again');
   $('#lgd-btn').click(); await settle();
   ok($('#lgd') && $('#lgd').dataset.view === 'map' && $('#lgd-on').textContent === 'Dependency map' && $$('#lgd section').length > 5, 'Legend opens for the map view');
   $('#lgd-x').click(); await settle();
@@ -818,7 +821,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#qe #q-name') && $('#qe-min').getAttribute('aria-expanded') === 'true', 'expanding quick edit brings its fields back');
     // The autosave after the two Undos re-renders the map; let it land before reading focus.
     await saved(); press('Escape', $('#q-name')); await settle();
-    ok(!qe() && !$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit and focus goes back to the item');
+    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and focus goes back to it');
+    press('Escape', rowOf('2.1.3')); await settle();
+    ok(!$('#grid .b.on') && !isOpen(), 'Esc again clears the selection');
+    press('ArrowUp', rowOf('2.1.3')); await settle();
+    ok(d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected (#687)');
+    press('Escape', rowOf('2.1.2')); await settle(); press('Escape', rowOf('2.1.2')); await settle();
     pc(barOf('2.1.3')); await settle(); pc(barOf('2.1.3')); await settle();
     ok(!qe() && !isOpen(), 'clicking the open item again closes quick edit');
     pc(barOf('2.1.3')); await settle(); pc($('#tal')); await settle();
@@ -1089,5 +1097,5 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   row('Mark me done').click(); await settle();
   ok($('#dr').classList.contains('open') && $('#dr [data-sec=notes]').open && $('#f-notes').value.startsWith('Click me and set Status to Done.'), 'a lesson\'s how-to is in its Notes, which the starter plan shows open');
   $('#app-set').click(); await settle(); $('#ap-starter').click(); await until(() => $$('#plans [data-plan]').length === 2, 'a second starter plan'); await saved();
-  ok($('#ttl').value === 'Starter plan' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
+  ok($('#ttl').value === 'Starter plan 2' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
 });

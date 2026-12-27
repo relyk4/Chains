@@ -175,7 +175,8 @@ Jira. The [README](../README.md) has the short tour.
   download, and never cause a conflict. The server's daily backups keep them.
   Comments on a deleted item stay hidden, and come back if you undo the delete.
 - **Names**: set *Your name* in the account menu (the round button at the foot
-  of the sidebar) or in *Settings*. It is sent with each save and shown in history.
+  of the sidebar) or in *Settings*. It is sent with each save and shown in history
+  (up to 80 characters).
 - **Decision log**: under the releases in the sidebar, each plan's decisions:
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
