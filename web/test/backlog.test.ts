@@ -1,6 +1,6 @@
 // The Backlog view (#377): which tasks it lists, its sections, and where a move puts a task (model/backlog.ts).
 import { describe, expect, test } from 'bun:test';
-import { backlogPlace, backlogSame, backlogSections, backlogTasks, rankPlace, UNPLANNED } from '../src/model/backlog';
+import { backlogAdd, backlogPlace, backlogSame, backlogSections, backlogTasks, rankPlace, UNPLANNED } from '../src/model/backlog';
 import { recalc } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import type { Plan, ViewCtx } from '../src/model/types';
@@ -28,6 +28,34 @@ describe('backlogSections', () => {
   test('without a Calendar: the sprints tasks name, then Unplanned', () => {
     expect(backlogSections(backlogTasks(C(plan())), null).map(x => x.sprint)).toEqual(['S1', 'Old', UNPLANNED]);
   });
+});
+
+describe('the current sprint (#742)', () => {
+  const S = norm({ prio: ['d'], items: [
+    { id: 'o', type: 'obj', parent: null, name: 'O' }, { id: 'f', type: 'feat', parent: 'o', name: 'F' },
+    it('a', { sprint: 'S1', sp: 3 }), it('b', { sprint: 'S1', sp: 2, status: 'doing' }), it('c', { sprint: 'S1', sp: 5, status: 'blocked' }),
+    it('d', { sprint: 'S1', sp: 8, status: 'done' }), it('e', { sprint: 'S1' }), it('g', { sprint: 'S2', sp: 1, status: 'done' }), it('h', { status: 'done' }),
+  ] })!, c = C(S);
+  test('its done tasks are listed, those of other sprints and of none are not', () => {
+    expect(ids(backlogTasks(c, 'S1'))).toEqual(['d', 'a', 'b', 'c', 'e']);
+    expect(ids(backlogTasks(c, null))).toEqual(['a', 'b', 'c', 'e']);
+  });
+  test('points by status, blocked within in progress, and how many are not estimated', () => {
+    const s = backlogSections(backlogTasks(c, 'S1'), { upcoming: ['S1', 'S2'], avail: {} });
+    expect(s[0]).toMatchObject({ sp: 18, by: { todo: 3, doing: 7, blocked: 5, done: 8 }, unest: 1 });
+    expect(s[1]).toMatchObject({ sp: 0, unest: 0, tasks: [] });
+  });
+});
+
+describe('backlogAdd', () => {
+  const add = (to: string) => { const S = plan(), c = C(S), n = norm({ items: [it('n')] })!.items[0]!; n.parent = 'f'; backlogAdd(S, c, backlogTasks(c), n, to); return S };
+  test('a new task joins the section, ranked last in it', () => {
+    const S = add('S1');
+    expect(S.items.find(i => i.id === 'n')!.sprint).toBe('S1');
+    expect(S.prio).toEqual(['c', 'a', 'n']);
+    expect(ids(backlogSections(backlogTasks(C(S)), null)[0]!.tasks)).toEqual(['c', 'a', 'n']);
+  });
+  test('in the Backlog it has no sprint', () => { expect(add(UNPLANNED).items.find(i => i.id === 'n')!.sprint).toBeUndefined() });
 });
 
 describe('backlogPlace', () => {

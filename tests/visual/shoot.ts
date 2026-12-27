@@ -84,6 +84,13 @@ const poker = (revealed: boolean): Prep => async c => {
 };
 /** Signed in as Pat, the team's PM. */
 const asPat: Prep = c => { c.init['planner.demo'] = PAT; return Promise.resolve() };
+/** Pat on the team's sample plan, put in the team while the state runs, so its Backlog has the Calendar's sprints. */
+const teamPlan: Prep = async c => {
+  const id = await teamSample(c.url), team = (await api<{ login: string; team_id: number | null }[]>(c.url, 'people', 'GET', undefined, PAT)).find(p => p.login === PAT)!.team_id;
+  await api(c.url, 'plans/' + id, 'PATCH', { team }, PAT);
+  c.undo.push(() => api(c.url, 'plans/' + id, 'PATCH', { team: null }, PAT));
+  c.init['planner.demo'] = PAT; c.init['planner.last'] = id;
+};
 const openPeople = async (p: Page) => { await p.evaluate(() => { location.hash = '#settings/people' }); await p.waitForSelector('#pt-tab-teams') };
 const openTeam = async (p: Page) => { await openPeople(p); await press('#pt-tab-teams')(p); await press('#pt-teams [data-team] .pt-mo')(p); await p.waitForSelector('#pt-mem-list') };
 
@@ -159,6 +166,9 @@ const STATES: State[] = [
   { name: 'grid-steps-pinned', run: async p => { await view('grid')(p); for (const i of [0, 2]) { const td = p.locator('#gridv tbody tr.task td[data-k=step]').nth(i), n = +(await td.innerText()); await td.dispatchEvent('dblclick'); const inp = p.locator('#gridv td.editing input'); await inp.fill(String(n + 2)); await inp.press('Enter'); await p.keyboard.press('Escape') } await p.waitForSelector('#gridv .gpin'); await p.waitForTimeout(200) } },
   { name: 'gantt', run: view('gantt') },
   { name: 'rel-list', run: view('rel') },
+  // The Backlog (#742): the current sprint, the ones after it (one empty) and the Backlog section.
+  { name: 'backlog', run: view('backlog') },
+  { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
