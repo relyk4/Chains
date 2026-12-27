@@ -19,9 +19,9 @@ const live = (fn, label) => until(fn, label, undefined, 3000);
 const api = async (who, method, p, body) => (await fetch(origin + 'api/' + p, {method, headers: {'Content-Type': 'application/json', 'X-Demo-User': who}, body: body && JSON.stringify(body)})).json();
 
 /** A page signed in as `who` (the demo switcher's last choice in this browser). */
-async function page(who, html) {
+async function page(who, html, at = '') {
   let loaded;
-  const dom = new JSDOM(html, {url: origin, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
+  const dom = new JSDOM(html, {url: origin + at, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {}; w.scrollTo = () => {}; w.scrollBy = () => {};
     w.Element.prototype.hasPointerCapture = () => false; w.Element.prototype.releasePointerCapture = () => {};
@@ -1444,6 +1444,10 @@ try {
     Q.$(`[data-archived="${sid}"]`).click(); await live(() => Q.$('#pk-av'), 'the archived session');
     ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8,13', 'an archived session opens read-only with its final estimates');
     P.close(); Q.close()}
+
+  // #671: a page opened on an invite link that isn't yours still says why once your plan is up behind it
+  {const N = await page(NIA, html, '#retro=not-hers');
+    ok(/^You can't open that retro/.test(N.$('#toast')?.textContent ?? '') && N.$('#ttl')?.value, 'an invite link that doesn\'t open says why, and your plan opening doesn\'t take the message away'); N.close()}
 
   // Retrospectives (#329): Mo starts a board for his team, Sam (on it too) joins from the list; Sam's card is hidden from Mo until Mo reveals;
   // Mo turns Sam's action into a task on a plan, Undo takes it back out; a finished board is read-only
