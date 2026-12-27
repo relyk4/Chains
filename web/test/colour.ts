@@ -1,5 +1,5 @@
 // Works out a token's colour in one theme from the stylesheets, and the WCAG contrast of two, so a test can pin the
-// pairs that carry text. Reads the forms tokens.css uses: hex, var(), light-dark(), color-mix() in srgb or oklab.
+// pairs that carry text. Reads the forms tokens.css uses: hex, rgb(), var(), light-dark(), color-mix() in srgb or oklab.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -47,6 +47,7 @@ export function colour(css: string, theme: Theme): Rgba {
   }
   if (!fn) throw new Error('not a colour: ' + s);
   const a = args(fn[2]!);
+  if (fn[1] === 'rgb') { const [r, g, b, al] = fn[2]!.split(/[\s/]+/).map(Number); return [r! / 255, g! / 255, b! / 255, al ?? 1] }
   if (fn[1] === 'var') return colour(token(a[0]!), theme);
   if (fn[1] === 'light-dark') return colour(a[theme === 'light' ? 0 : 1]!, theme);
   if (fn[1] !== 'color-mix') throw new Error('not a colour: ' + s);

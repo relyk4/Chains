@@ -58,7 +58,9 @@ them.
    control drawn smaller (a checkbox, a switch, a Gantt marker, a link tag, a
    text link) gets a clear box over it instead of growing: add it to the hit
    area rule in `components.css`, or put a `.hit` inside it, and keep two such
-   controls 24px apart (#676).
+   controls 24px apart. Where they can't be (Gantt markers sharing a closed
+   section's row, a link tag on a map zoomed out), each stops halfway to the
+   next, or shrinks with the drawing (#676).
 
 ## Tokens
 
@@ -67,7 +69,7 @@ them.
 | Ground | `--bg` page, `--chrome` toolbar and table heads, `--pane` light band, `--raised` ground of menus, the legend, dialogs and side panels (a step above the page in dark), `--raised2` a band inside them, `--conc` concrete fill | surfaces |
 | Lines | `--line` row rules and menu dividers, `--hair` borders of buttons and cards, `--rim` the border of menus, the legend, dialogs and side panels (3:1 against the dark page), `--edge` field and checkbox borders (3:1) | borders |
 | Text | `--ink`, `--mute`; `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 12 in both themes | body and secondary text |
-| Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
+| Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`, and `--press-solid` the tint while pressed, dark in both themes; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
 | States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft`, `--doing-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
 | Links | `--FS` ink, `--SS` teal, `--FF` violet, `--SF` plum | link type colours; none is blue, so a line never reads as in-progress work |
 | Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground, `--note` the sample-plan note's band, `--demo-ink` the demo banner's text | |

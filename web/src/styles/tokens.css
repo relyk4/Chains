@@ -68,10 +68,12 @@
     --hover and --press: see Interaction states below. */
  --plan:light-dark(var(--slate-4),var(--slate-5));--planb:var(--slate-9);
  /* Interaction states (#481), one set for every control: --hover a tint laid on hover (only where a pointer can hover),
-    --press the stronger tint while pressed, laid over any ground as a background-image so it works on .pri and the rail
+    --press the stronger tint while pressed, laid over any ground as a background-image so it works on the rail
     too; selected is --pick/--pick-line above; focus is --focus below. Dark takes a step stronger, where step 4 barely
     lifts off the page. Alpha steps, so they show on any ground. */
  --hover:light-dark(var(--slate-a4),var(--slate-a5));--press:light-dark(var(--slate-a6),var(--slate-a7));
+ /* On a primary button a press darkens in both themes: the light tint took its white label to 3.2:1 in dark (#676). */
+ --press-solid:light-dark(var(--slate-a6),rgb(0 0 0/.2));
  /* The sample-plan note: a soft indigo band in light, a plain band in dark. */
  --note:light-dark(var(--indigo-3),var(--slate-3));
  /* The Calendar (#103): weekends a step down, team holidays amber (#207, as in the mockups; violet is OOO's now) and
