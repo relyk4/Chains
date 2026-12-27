@@ -63,7 +63,7 @@ export function ObjectivesPage() {
   return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide bar={<>
       {teams.length > 1 && team !== null ? <Select id="pio-team" aria-label="Team" value={String(team)} options={teams.map(x => ({ v: String(x.id), l: x.name }))}
         onChange={v => objPick.set({ team: Number(v), period: null })} /> : null}
-      {d?.level.can_edit ? <Tip tip="The time level this team sets its objectives at"><Select id="pio-level" aria-label="Level" value={level}
+      {d?.level.can_edit ? <Tip tip="The time level this team sets its objectives at"><Select id="pio-level" data-tip={undefined} aria-label="Level" value={level}
         options={LEVELS.map(v => ({ v, l: `Per ${v === 'pi' ? 'PI' : v}` }))} onChange={v => setLevel(v as Level)} /></Tip> : null}
       {list?.length && period ? <Select id="pio-pi" aria-label={LEVEL_NAME[level]} value={period.key} options={list.map(x => ({ v: x.key, l: x.name }))}
         onChange={v => objPick.set({ team, period: v })} /> : null}

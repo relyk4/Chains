@@ -20,7 +20,8 @@ const PLAN: Record<string, string> = {
   title: 'Plan name', releases: 'Releases', prio: 'Priority order', decisions: 'Decision log', raid: 'Risks & issues', roadmap: 'High-level roadmap',
   fields: 'Custom fields', statuses: 'Statuses', filters: 'Saved filters', gridViews: 'Grid views', rules: 'Automation rules',
 };
-const SKIP = new Set<string>(['items', 'collapsed', ...VIEW_KEYS]);
+/** Not told: view state, and what live sync keeps for itself on an item (synced). */
+const SKIP = new Set<string>(['items', 'collapsed', 'synced', ...VIEW_KEYS]);
 const MAX = 60;
 
 /** A value as a short line of text. */
