@@ -10,6 +10,8 @@ describe("TimeOffTest", () => {
   const id: Record<string, number> = {};
   const { call, as } = demoServer();
   const Y = +today().slice(0, 4), P = Y - 1;
+  // January 1 is the starting balance's own day: it takes no adjustment, and a balance set then shows as the starting one.
+  const onStart = today() === `${Y}-01-01`;
   const row = async (who: string, login: string, year: number) => (await as(who, "GET", `/api/timeoff?year=${year}`)).rows.find((r: Json) => r.person_id === id[login]);
   const refused = async (who: string, method: string, path: string, body: Json, code: number) => {
     const [c, r] = await call(who, method, path, body);
@@ -102,13 +104,18 @@ describe("TimeOffTest", () => {
       expect(await refused(MO, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day, hours: 4, note: "x" }, 403)).toContain("PM");
       expect(await refused(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day, hours: 4 }, 400)).toContain("what the adjustment is for");
       await refused(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day, hours: 4.333, note: "x" }, 400);
-      const r = await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day, hours: 4, note: "payroll fix" });
-      expect([r.balance, r.adjusted]).toEqual([Math.round((before + 4) * 100) / 100, 4]);
+      const fix = { person_id: id[MO], kind: "adjust", day, hours: 4, note: "payroll fix" };
+      if (onStart) expect(await refused(PAT, "POST", "/api/timeoff/ledger", fix, 400)).toContain("set outright that day");
+      else {
+        const r = await as(PAT, "POST", "/api/timeoff/ledger", fix);
+        expect([r.balance, r.adjusted]).toEqual([Math.round((before + 4) * 100) / 100, 4]);
+      }
       const set = await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "set", day, hours: 50, note: "HR export" });
       expect(set.balance).toBe(50);
-      expect(set.lines.find((l: Json) => l.kind === "set")).toMatchObject({ label: "Balance set from HR", hours: 50, note: "HR export" });
+      if (onStart) expect(set.lines[0]).toMatchObject({ kind: "start", hours: 50 });
+      else expect(set.lines.find((l: Json) => l.kind === "set")).toMatchObject({ label: "Balance set from HR", hours: 50, note: "HR export" });
       const hist = (await as(ADA, "GET", "/api/team/history?limit=5")).map((c: Json) => c.summary);
-      expect(hist.some((s: string) => /adjusted Mo .*'s PTO by \+4 h \(payroll fix\)$/.test(s))).toBe(true);
+      expect(hist.some((s: string) => /adjusted Mo .*'s PTO by \+4 h \(payroll fix\)$/.test(s))).toBe(!onStart);
       expect(hist.some((s: string) => /set Mo .*'s PTO balance to 50 h as of /.test(s))).toBe(true);
     },
 
@@ -139,7 +146,7 @@ describe("TimeOffTest", () => {
       // Applying sets the ones that differ, with where the number came from.
       expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv, apply: true })).applied).toBe(true);
       const mo = await row(PAT, MO, Y);
-      expect([mo.balance, mo.lines.find((l: Json) => l.kind === "set").note, (await row(PAT, SAM, Y)).lines.some((l: Json) => l.kind === "set")]).toEqual([61.25, `From Unanet, report of ${day}`, false]);
+      expect([mo.balance, onStart ? mo.lines[0].hours : mo.lines.find((l: Json) => l.kind === "set").note, (await row(PAT, SAM, Y)).lines.some((l: Json) => l.kind === "set")]).toEqual([61.25, onStart ? 61.25 : `From Unanet, report of ${day}`, false]);
       expect((await as(PAT, "POST", "/api/timeoff/reconcile", { csv })).changes).toBe(0);
       expect((await as(ADA, "GET", "/api/team/history?limit=5")).some((c: Json) => /set Mo .*'s PTO balance to 61.25 h as of /.test(c.summary))).toBe(true);
     },
@@ -181,7 +188,7 @@ describe("TimeOffTest", () => {
     async test_6_pto_travels_in_the_export_file() {
       const td = (await as(ADA, "GET", "/api/export")).team_data;
       expect(td.pto_ledger.filter((l: Json) => l.login === NIA).map((l: Json) => l.kind)).toEqual(expect.arrayContaining(["start", "payout", "carry", "adjust"]));
-      expect(td.pto_ledger.filter((l: Json) => l.login === MO).map((l: Json) => l.kind)).toEqual(expect.arrayContaining(["start", "adjust", "set"]));
+      expect(td.pto_ledger.filter((l: Json) => l.login === MO).map((l: Json) => l.kind)).toEqual(expect.arrayContaining(onStart ? ["start", "set"] : ["start", "adjust", "set"]));
       expect(td.pto_settings.find((s: Json) => s.team === "")).toMatchObject({ start: `${P - 1}-01-01`, carry: 80 });
     },
 
