@@ -26,18 +26,18 @@ function redo(to: Plan, a: Plan, b: Plan): Plan {
   return to;
 }
 
-/** The plan as it is now without the edits `locks` refuse. `steps`: the plan as last saved, before each edit since, and
- * now. An edit is put back whole, with what it set off (a done date, a rule's action, the next copy of a repeating task).
- * When what is left can't stand without it (an item moved under a feature that was put back), every unsaved edit goes.
- * The steps are used up. */
-export function withoutLocked(steps: readonly Plan[], locks: readonly string[]): Plan {
-  const saved = JSON.stringify(steps[0]);
-  let out = steps[0]!, whole = true;
+const read = (s: string) => JSON.parse(s) as Plan;
+/** The plan as it is now without the edits `locks` refuse. `steps`: the plan's JSON as last saved, before each edit since,
+ * and now. An edit is put back whole, with what it set off (a done date, a rule's action, the next copy of a repeating
+ * task). When what is left can't stand without it (an item moved under a feature that was put back), every unsaved
+ * edit goes. */
+export function withoutLocked(steps: readonly string[], locks: readonly string[]): Plan {
+  let out = read(steps[0]!), whole = true;
   for (let n = 1; n < steps.length; n++) {
-    const a = steps[n - 1]!, b = steps[n]!;
-    if (lockedChange(a, b, locks)) { if (whole) { out = structuredClone(a); whole = false } } else out = whole ? b : redo(out, a, structuredClone(b));
+    const a = read(steps[n - 1]!), b = read(steps[n]!);
+    if (lockedChange(a, b, locks)) whole = false; else out = whole ? b : redo(out, a, b);
   }
-  const base = JSON.parse(saved) as Plan, ids = new Set(out.items.map(i => i.id));
+  const base = read(steps[0]!), ids = new Set(out.items.map(i => i.id));
   for (const i of out.items) i.deps = i.deps.filter(l => ids.has(l.id));
   const left = out.items.every(i => !i.parent || ids.has(i.parent)) ? norm(out) : null;
   return left && !lockedChange(base, left, locks) ? left : base;

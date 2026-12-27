@@ -372,9 +372,9 @@ async function lockArrived(id: string): Promise<boolean> {
   if (!p) return false;
   setAccess(p);
   if (!canEdit(state)) return true;
-  const locks = locksOn(state), base = JSON.parse(lastSaved) as Plan, n = locks && lockedChange(base, state.plan.S, locks);
+  const locks = locksOn(state), n = locks && lockedChange(JSON.parse(lastSaved), state.plan.S, locks);
   if (!n) return false;
-  const S = withoutLocked([base, ...hist.slice(histSaved).map(h => JSON.parse(h) as Plan), structuredClone(state.plan.S)], locks);
+  const S = withoutLocked([lastSaved, ...hist.slice(histSaved), JSON.stringify(state.plan.S)], locks);
   histClear(); if (pend) pend = JSON.stringify(S);
   set({ save: savedSay({ ...p, updated: state.cur.updated ?? 0 }) });
   commit(S); toast(lockedSay(n) + ', so that change was put back.');
