@@ -867,7 +867,10 @@ notes under the preview count it: "1 link would make a loop and will be skipped.
 Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
 new* unticks and hides the rows already in the plan, so nothing there changes.
 A new row whose feature is already in the plan still goes under it, and a new
-task that waits on a task already in the plan keeps that link. The summary and
+task that waits on a task already in the plan keeps that link, whether that task
+is another row of the file or not in the file at all: a ticket key in *Depends
+on* or *Blocks* that no row has is looked up in the plan. One that is in neither
+is skipped and counted. The summary and
 the message after Import count the items that change, not the ones that only
 match ("Nothing to add, nothing to update." when the plan already has the file
 as it is). A ticket key matched in another case (`udm-11` for UDM-11) stays as

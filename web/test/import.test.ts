@@ -37,7 +37,7 @@ const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: row
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
 // import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
-const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, at: undefined, dup: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -180,6 +180,21 @@ describe('importing again into this plan (#663)', () => {
     const t = 'Summary,Issue key,Inward issue link (Blocks)\nGraphQL layer,UDM-22,UDM-30\nNew,UDM-30,\n', rows = im.parseCSV(t), s2 = { head: rows[0]!, rows: rows.slice(1), m: im.guessMap(rows[0]!), place: { ...made, feat: { id: by(P, 'UDM-20').id } } };
     const b2 = im.buildImport({ ...s2, pick: new Set([1]), has: new Map([[0, by(P, 'UDM-22').id]]) });
     expect([b2.nl, b2.cut]).toEqual([0, 1]);
+  });
+  test('a file of new rows only: Depends on and Blocks find the plan\'s items by ticket key (#862)', () => {
+    const P = plan(), top = (t: string) => { const r = im.parseCSV(t); return im.buildImport({ head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!, r.slice(1)), place: made }) };
+    const make = () => top('Name,Key,Type,Feature,Depends on\nCache layer,UDM-60,Story,Query API,udm-22\nCache rules,UDM-61,Story,Query API,"UDM-60, UDM-21SS, UDM-99"\n');
+    const b = make();
+    expect([im.impSummary(b, P), im.impNotes(b, im.impDry(P, b))]).toEqual(['Will add 2 tasks to Query API and 3 links. No objectives or features created.', ['1 dependency entry names no item in the file or in this plan and will be skipped.']]);
+    expect(im.impNotes(b)).toEqual(['3 dependency entries name no item in the file and will be skipped.']);
+    im.impApply(P, b);
+    const waits = (k: string) => by(P, k).deps.map(l => [P.items.find(i => i.id === l.id)!.key, l.type]);
+    expect([waits('UDM-60'), waits('UDM-61')]).toEqual([[['UDM-22', 'FS']], [['UDM-60', 'FS'], ['UDM-21', 'SS']]]);
+    // Again: the links are there, so nothing changes and nothing is said to be missing but the unknown key.
+    expect([im.impSummary(make(), P), im.impDry(P, make()).found]).toEqual(['Nothing to add, nothing to update.', 2]);
+    // Blocks gives the plan's own task the link, which is a change to it; one that would close a loop is left out.
+    const c = top('Name,Key,Type,Feature,Depends on,Outward issue link (Blocks)\nSchema v2,UDM-70,Story,Query API,,UDM-12\nLoop,UDM-71,Story,Query API,UDM-22,UDM-21\n'), x = im.impApply(P, c);
+    expect([waits('UDM-12'), waits('UDM-71'), waits('UDM-21'), x.loop, x.ch.size]).toEqual([[['UDM-70', 'FS']], [['UDM-22', 'FS']], [['UDM-11', 'FS']], 1, 1]);
   });
   test('a key twice in the file is one item: the second row is skipped and named', () => {
     const P = plan(), s = file('again-edge.csv'), b = im.buildImport(s);
