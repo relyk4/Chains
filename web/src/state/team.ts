@@ -11,6 +11,8 @@ export type Role = 'admin' | 'pm' | 'member';
 export interface Person { id: number; login: string; name: string; team_id: number | null; role: Role; rev: number; can: ('name' | 'team' | 'role' | 'capacity' | 'password')[];
   /** Built-in sign-in (#395): they can sign in with a password. */
   has_password?: boolean;
+  /** The only admin who can sign in, so their password can't be turned off (#691); on the people page's rows. */
+  only_admin?: boolean;
   /** Default capacity in percent (#204); only for the team's PM and admins (with 'capacity' in can). */
   capacity_pct?: number;
   /** Counted toward the team's capacity totals (#556); likewise only with 'capacity' in can. */

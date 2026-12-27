@@ -31,6 +31,7 @@
 .log-row.arch{background:var(--pane);color:var(--mute)}
 .log-rt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-md);font-weight:var(--w-medium)}
 .log-rm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
+.log-rm>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
 
 /* RAID types: the row edge, the chip and the pressed choice in the form. */
 [data-tone=risk]{--tone:var(--raid-risk);--tone-ink:var(--raid-risk-ink);--tone-soft:var(--raid-risk-soft)}

@@ -19,11 +19,15 @@ let localOn = false;
 export const setLocal = (on: boolean) => { localOn = on };
 export const user = () => signinWho ?? ((LS.get(K.user) || '').trim() || 'me');
 
+/** A request that got no answer. The browser's own words ("Failed to fetch") say nothing to a reader (#772); one the page
+ * called off keeps its message. */
+const noAnswer = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'the server cannot be reached', 0, {});
+
 export async function api<T = Record<string, unknown>>(method: string, url: string, body?: unknown, hdr?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   let r: Response;
   try {
     r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}), ...hdr }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal });
-  } catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  } catch (e) { throw noAnswer(e) }
   let j: Record<string, unknown> = {};
   try { j = await r.json() as Record<string, unknown> } catch { /* empty or non-JSON body */ }
   // The session ended, or a temporary password must be changed first: reload to the sign-in surface, nothing to toast.
@@ -76,7 +80,7 @@ export const auth = {
 export async function apiBlob(url: string): Promise<Blob> {
   let r: Response;
   try { r = await fetch(url, { headers: { 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}) }, cache: 'no-store' }) }
-  catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  catch (e) { throw noAnswer(e) }
   if (!r.ok) { let j: Record<string, unknown> = {}; try { j = await r.json() as Record<string, unknown> } catch { /* not JSON */ } throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j) }
   return await r.blob();
 }
