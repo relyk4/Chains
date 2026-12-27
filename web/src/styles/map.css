@@ -297,6 +297,7 @@ html.tlcn .tlno{cursor:not-allowed!important}
 .tlpk .panel-hd h2{padding:var(--s2) 0;white-space:normal;text-wrap:balance}
 .tlpk-s{display:flex;gap:var(--s3);margin:var(--s3) 0;color:var(--mute);font-size:var(--t-sm)}
 .tlpk-s .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlpk #tlpk-why{margin:0 0 var(--s3)}
 .tlpk .pick{border:0;margin:var(--s2) calc(-1*var(--s3)) 0;max-height:min(46vh,320px)}
 .tlpk-r{display:flex;align-items:center;gap:var(--s2);padding-right:var(--s2)}
 .tlpk-r .pk{flex:1;min-width:0;border:0;padding:var(--s2) var(--s3);font-size:var(--t-sm)}

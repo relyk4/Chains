@@ -39,7 +39,7 @@ export function TimelinePick() {
     <PO.Anchor virtualRef={vref} />
     <PO.Portal>
       {m ? <PO.Content key={m.id} id="tlpk" className="menu qe tlpk" aria-labelledby="tlpk-h" tabIndex={-1} side="bottom" align="start" sideOffset={6} collisionPadding={POP_PAD} sticky="always" style={inFlow('popover')}
-        onOpenAutoFocus={e => { e.preventDefault(); const b = e.currentTarget as HTMLElement; b.focus(); showFirst(b.querySelector('.pick')!) }}
+        onOpenAutoFocus={e => { e.preventDefault(); const b = e.currentTarget as HTMLElement; b.focus(); requestAnimationFrame(() => showFirst(b.querySelector('.pick')!)) }}
         // A press on its own marker is that marker's click, which closes it.
         onPointerDownOutside={e => { if ((e.target as Element).closest<HTMLElement>('.tmk')?.dataset.id === m.id) e.preventDefault() }}
         onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body) markEl(m.id)?.focus({ preventScroll: true }) }}>
