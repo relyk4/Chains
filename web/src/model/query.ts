@@ -1,6 +1,7 @@
 // The query language on the open plan (#387): an item's searchable fields, as search (model/search.ts) and every view's
 // filter (compute.ts fltSet, gridView.ts) match them with the shared rule (shared/search.ts).
 import { hasWords, matches, parseQuery, type Fields } from '../../../shared/search';
+import { taskState } from './compute';
 import { KIND, LBL, tkKey } from './core';
 import { grpRisk, isLate } from './grpDates';
 import { statuses, stOf } from './statuses';
@@ -27,7 +28,7 @@ export function normFilters(v: unknown, sid: (x: unknown) => string): SFilter[] 
 export function fieldsOf(S: Plan, C: Computed, withNotes = true) {
   const relName = new Map(S.releases.map(r => [r.id, r.name || ''])), L = S.statuses ? statuses(S) : null, pn = (S.title || '').toLowerCase();
   return (n: Item): { f: Fields; notes: string } => {
-    const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, eff = C.eff[n.id] || '';
+    const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, eff = n.type === 'task' ? taskState(C, n) : C.eff[n.id] || '';
     const rel = relName.get(C.relOf[n.id] || n.rel) ?? '', df = C.df[n.id] || {}, labels = n.labels ?? [], g = C.gd?.[n.id];
     const own = L && n.type === 'task' ? stOf(L, n).name.toLowerCase() : '';
     const hay = [n.name, lbl, code, tkKey(n), n.owner, n.team, KIND[n.type], LBL[eff], own, rel, ...labels].join('\n').toLowerCase(), notes = withNotes ? linksText(n.notes || '', S, C) : '';

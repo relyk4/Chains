@@ -10,7 +10,7 @@ import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Toke
 import { Field, FormError, Text, useSend, val } from '../ui/authForm';
 import { Segmented } from '../ui/controls';
 import { DateField } from '../ui/DateField';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
 
@@ -91,12 +91,12 @@ function Revoke({ t, onClose, onDone }: { t: Token | OwnedToken; onClose: () => 
     setBusy(true); setErr('');
     revokeToken(t.id).then(() => { onClose(); onDone(); toast(`Revoked "${t.name}".`) }, (e: Error) => { setBusy(false); setErr(e.message) });
   };
-  return <DialogShell open onClose={onClose} className="pt-dlg" id="tok-rev-dlg" labelledBy="tok-rev-h" dismiss="backdrop">
+  return <DialogShell open onClose={onClose} className="pt-dlg" id="tok-rev-dlg" labelledBy="tok-rev-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
     <h2 id="tok-rev-h">{`Revoke "${t.name}"?`}</h2>
     <p>{`${owner ? `${owner}'s programs` : 'Programs'} using this token stop working at once. This can't be undone.`}</p>
     <FormError err={err} />
     <div className="btns"><span className="grow"></span><button className="btn" onClick={onClose}>Cancel</button>
-      <button className="btn danger" id="tok-rev-yes" autoFocus disabled={busy} onClick={go}><Ico n="trash" />Revoke</button></div>
+      <button className="btn danger" id="tok-rev-yes" disabled={busy} onClick={go}><Ico n="trash" />Revoke</button></div>
   </DialogShell>;
 }
 

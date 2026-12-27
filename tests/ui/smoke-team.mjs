@@ -666,6 +666,7 @@ try {
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
     ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
+    ok($('#pio-who')?.textContent === 'Everyone on the team sees your vote with your name.', 'before anyone votes, the card says the vote is seen with your name (#816)');
     $('#pio-fist [data-fist="4"]').click(); B.$('#pio-fist [data-fist="2"]').click();
     await live(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
@@ -860,10 +861,11 @@ try {
       C.$('#pt-team-close').click(); await C.refresh();
       (await until(() => C.$(`#pt-teams [data-team="${tmp.id}"] .pt-mo`), 'the new team')).click(); await settle();
       C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-dlg'), 'the Delete team question');
-      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. This can\'t be undone.',
+      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. Nobody can open its health checks, retrospectives, standup notes and poker decks afterwards. This can\'t be undone.',
         'a team with one sprint and nobody on it says just that');
+      ok(C.d.activeElement?.textContent === 'Cancel', 'the question opens with Cancel focused, so Enter doesn\'t delete (#816)');
       C.$('#pt-del-dlg [data-del]').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
-      ok(!C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
+      ok(C.$('#toast').textContent === 'Team "QA tmp" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
         'Delete team in the question deletes the team with its sprint, then both dialogs close');
       [...C.$$('#pt-teams [data-team]')].find(r => r.dataset.team === String(t0.id)).querySelector('.pt-mo').click(); await settle()}
     // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.

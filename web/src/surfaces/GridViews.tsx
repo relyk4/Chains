@@ -11,7 +11,7 @@ import { planLabels } from '../model/labels';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { setFlt } from '../state/store';
-import { FST, fltN } from '../model/compute';
+import { FST, fltN, taskState } from '../model/compute';
 import { WhoFilter } from './WhoFilter';
 import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
 import { CheckRow, Count, IconButton } from '../ui/controls';
@@ -80,7 +80,7 @@ const F_NAMES: Record<ArrK, string> = { status: 'Status', st: 'Task status', typ
 /** Default's status section: the toolbar's status filter (the same state the map, Gantt and Releases use). */
 function StatusFilter() {
   const { C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), c: Record<string, number> = {};
-  C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
+  C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
   const hide = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(x => x[0]).filter(x => h.has(x)) }) };
   return <>
     <p className="fh">Show tasks that are</p>

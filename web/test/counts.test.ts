@@ -27,6 +27,13 @@ describe('plan counts (#595)', () => {
     expect(r.blocked).toBe(c.blocked);
   });
 
+  test('the Filter panel\'s Blocked and the query status:blocked are those tasks too (#816)', () => {
+    const blocked = C.order.filter(t => t.status === 'blocked').map(t => t.id), others = ['ready', 'waiting', 'doing', 'done'];
+    const shown = (flt: ViewCtx['flt']) => { const D = recalc(S, { ...VC, view: 'map', flt }).C; return D.order.filter(t => D.fs!.has(t.id)).map(t => t.id) };
+    expect(shown({ hide: others, compact: true })).toEqual(blocked);
+    expect(shown({ hide: [], compact: true, q: 'status:blocked' })).toEqual(blocked);
+  });
+
   test('a task behind a blocked link is held up, not blocked', () => {
     const behind = C.order.filter(t => t.status !== 'blocked' && !C.done(t.id) && C.links(t).some(l => l.st === 'blocked')).map(t => t.id);
     expect(behind.length).toBeGreaterThan(0);

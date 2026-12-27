@@ -318,8 +318,8 @@ Jira. The [README](../README.md) has the short tour.
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
   slipped (a later step, target start or target end), what was added or removed,
-  milestones and externals that are late or at risk (the map's Late and At
-  risk flags), and, while those modules are on, open risks and issues (new and
+  milestones and externals that are late, at risk (the map's Late and At
+  risk flags) or held up by late work, and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
   type. A report not saved yet stays as you left it while the browser tab is open, so you can leave the page (to

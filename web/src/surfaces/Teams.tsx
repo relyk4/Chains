@@ -7,7 +7,7 @@ import { api } from '../state/api';
 import { toast } from '../state/store';
 import { addTeam, deleteTeam, listedPeople, mapTeam, renameTeam, type People as P, type Person, type Team } from '../state/team';
 import { IconButton, Segmented } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { CommitInput } from './edparts';
 import { AddPeople, Members } from './TeamMembers';
@@ -45,7 +45,7 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
   };
   const del = (x: Team) => {
     setBusy(true);
-    void deleteTeam(x).then(onClose, (e: Error) => { setBusy(false); toast(e.message) });
+    void deleteTeam(x).then(() => { onClose(); toast(`Team "${x.name}" deleted.`) }, (e: Error) => { setBusy(false); toast(e.message) });
   };
   const leave = () => { setAdding(false); setPicked(false); setBack(true) };
   return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-team-dlg" labelledBy={adding ? 'pt-pick-h' : 'pt-team-h'} dismiss={adding ? 'form' : 'backdrop'} dirty={adding && picked}
@@ -61,7 +61,7 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
       {canDelete ? <button className="btn quiet danger" id="pt-del-ask" disabled={busy} onClick={ask}><Ico n="trash" />Delete team…</button> : null}
       <span className="grow"></span><button className="btn pri" id="pt-team-close" onClick={onClose}>Done</button>
     </div></>}
-    <DialogShell open={!!asking} onClose={() => setAsking(null)} dismiss="backdrop" labelledBy="pt-del-h" id="pt-del-dlg" className="sm">
+    <DialogShell open={!!asking} onClose={() => setAsking(null)} dismiss="backdrop" labelledBy="pt-del-h" onOpenAutoFocus={focusCancel} id="pt-del-dlg" className="sm">
       {asking ? <><h2 id="pt-del-h">{`Delete ${asking.name}?`}</h2>
         <p>{teamGoes(asking)}</p>
         <div className="btns"><button className="btn danger" data-del={t.id} aria-label={`Delete team ${t.name}`} disabled={busy} onClick={() => del(asking)}><Ico n="trash" />Delete team</button>
@@ -71,7 +71,8 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
 }
 
 /** What deleting a team deletes and what it leaves with no team (#581): the sprints (their capacity, so the velocity
- * built from it), PIs and objectives go, with the cadence, retro templates and dashboard; people and plans stay. */
+ * built from it), PIs and objectives go, with the cadence, retro templates and dashboard; people and plans stay. What
+ * the team wrote elsewhere stays stored, but only its team could see it. */
 function teamGoes(t: Team) {
   const h = t.holds ?? { sprints: 0, pis: 0, objectives: 0, plans: 0 }, and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
   // "is" for one thing alone ("Its 1 PI is deleted"), "are" for more.
@@ -81,6 +82,7 @@ function teamGoes(t: Team) {
   const left = [t.size && pl(t.size, 'person', 'people'), h.plans && pl(h.plans, 'plan')].filter(x => typeof x === 'string');
   return (gone.length ? `Its ${and(gone)} ${verb([h.sprints, h.pis, h.objectives])} deleted, along with any sprint cadence, retro templates and dashboard it has.`
     : 'Any sprint cadence, retro templates and dashboard it has are deleted.')
+    + ' Nobody can open its health checks, retrospectives, standup notes and poker decks afterwards.'
     + (left.length ? ` Its ${and(left)} ${verb([t.size, h.plans])} left with no team.` : '') + ' This can\'t be undone.';
 }
 
