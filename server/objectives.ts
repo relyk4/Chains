@@ -267,7 +267,7 @@ export function itemRefs(con: Database, v: unknown, kept: ItemRef[] = [], me: Pe
 
 /** The set `me` asked for and may see, from ?pi= / pi_id (the original PI path) or ?team= & ?period= / team_id &
  * period; keyed: asked by period. Or a reply. */
-function setArg(con: Database, me: Person, pi: unknown, team: unknown, period: unknown): { set: ObjSet; keyed: boolean } | Reply {
+export function setArg(con: Database, me: Person, pi: unknown, team: unknown, period: unknown): { set: ObjSet; keyed: boolean } | Reply {
   if ((pi === undefined || pi === null) && team !== undefined) {
     const t = typeof team === "string" && /^\d+$/.test(team) ? Number(team) : team;
     if (!Number.isInteger(t)) return err(400, "team must be a team id");

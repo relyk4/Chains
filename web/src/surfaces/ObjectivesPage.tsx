@@ -18,6 +18,7 @@ import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { Empty, ErrorRetry, Skeleton } from '../ui/parts';
 import { ObjectiveDialog, ObjectiveList, predPct, VotePanel } from './PiObjectives';
+import { ChatButton, ChatPanel } from './Chat';
 import { ToolPage } from './ToolPage';
 
 /** The sidebar's Objectives button, under the Calendar's, while both modules are on. */
@@ -60,7 +61,7 @@ export function ObjectivesPage() {
       toast(`Objectives are now set per ${v === 'pi' ? 'PI' : v}. Objectives at other levels are kept.`);
     }, (e: Error) => toast('Couldn\'t change the level: ' + e.message));
   };
-  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide bar={<>
+  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide end={<ChatButton module="objectives" room={team !== null && period ? `objectives:${team}:${period.key}` : null} />} bar={<>
       {teams.length > 1 && team !== null ? <Select id="pio-team" aria-label="Team" value={String(team)} options={teams.map(x => ({ v: String(x.id), l: x.name }))}
         onChange={v => objPick.set({ team: Number(v), period: null })} /> : null}
       {d?.level.can_edit ? <Tip tip="The time level this team sets its objectives at"><Select id="pio-level" aria-label="Level" value={level}
@@ -75,6 +76,7 @@ export function ObjectivesPage() {
         : !d ? <Skeleton label="Loading objectives" />
         : !period ? <PioEmpty title={level === 'pi' ? 'No PIs yet' : 'No sprints yet'} text={`This team has no ${level === 'pi' ? 'PIs' : 'sprints'}. A PM or admin adds them on the Calendar's Team tab, with Edit sprints${d.level.can_edit ? ', or sets objectives per quarter or year instead' : ''}.`} />
         : <SetPage key={team + ' ' + period.key} team={team} period={period} />}
+      <ChatPanel />
   </ToolPage>;
 }
 

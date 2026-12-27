@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { clock, deleteMessage, endRoom, MESSAGES_MAX, postMessage, react, REACTIONS_MAX, readRoom, rooms, ROOMS_MAX, sweep } from "./chat";
+import { clock, deleteMessage, endOtherDays, endRoom, MESSAGES_MAX, postMessage, react, REACTIONS_MAX, readRoom, rooms, ROOMS_MAX, sweep } from "./chat";
 import type { Dict } from "./compat";
 
 type Msg = { id: number; text: string; deleted: boolean; mine: boolean; can_delete: boolean; reactions: { emoji: string; names: string[]; mine: boolean }[] };
@@ -72,4 +72,10 @@ test("a reaction goes on once per person and comes off; a message holds 20 diffe
   expect([put("ok", true)[1], put("👍👍", true)[1], put("👍", "yes")[1]]).toEqual([400, 400, 400]);
   expect((deleteMessage("poker:a", id, mo, "x")[0] as { messages: Msg[] }).messages[0]!.reactions).toEqual([]);
   expect(put("👍", true)).toEqual([{ error: "This message was deleted" } as never, 409]);
+});
+
+test("a standup's room is for its day: a new day ends every team's rooms from the days before", () => {
+  for (const k of ["standup:1:2026-03-02", "standup:none:2026-03-02", "standup:1:2026-03-03", "retro:a"]) post("x", mo, k);
+  endOtherDays("standup", "2026-03-03");
+  expect([...rooms.keys()]).toEqual(["standup:1:2026-03-03", "retro:a"]);
 });

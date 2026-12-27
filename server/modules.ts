@@ -57,11 +57,11 @@ export const MODULES: Module[] = [
   { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
     paths: ["poker"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   { id: "retros", name: "Retrospectives", description: "Live retro boards per team and sprint; actions become plan tasks and finished retros are kept.",
-    paths: ["retros"], kinds: [], options: [], levels: ["all", "pm"] },
+    paths: ["retros"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   // Its changes were always the team's PM's and admins' (objectives.ts), so `view` is how it always was: members read
   // and cast their confidence votes, the team's own. No `all`: members editing objectives was never allowed.
   { id: "objectives", name: "Objectives", description: "Each team's objectives for a PI, sprint, quarter or year, with business value and predictability, and a live confidence vote.",
-    paths: ["objectives"], kinds: ["objective", "objective_vote", "objective_level"], options: [], needs: "calendar",
+    paths: ["objectives"], kinds: ["objective", "objective_vote", "objective_level"], options: [CHAT], needs: "calendar",
     levels: ["view", "pm"], guarded: true },
   // Plan data (#330): no paths of its own. Off, the page hides the log and Search leaves decisions out; plans keep them.
   // pm hides it from members in the page and Search, but the plan JSON still carries it, so `view` isn't offered.
@@ -77,7 +77,7 @@ export const MODULES: Module[] = [
   { id: "roadmap", name: "High-level roadmap", description: "Each plan's roadmap for stakeholders: swimlanes of phase bars and markers on a time axis, linked to the plan or typed in.",
     paths: [], kinds: [], options: [], levels: ["all", "pm"] },
   { id: "standup", name: "Standup", description: "A daily check-in per person: yesterday, today, blockers and mood, seen by the team; blockers can become issues.",
-    paths: ["standups"], kinds: [], options: [], levels: ["all", "pm"] },
+    paths: ["standups"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   // Off until an admin turns it on (#405): a survey of how people feel is the team's choice to make.
   { id: "health", name: "Health check", description: "A recurring pulse survey per team, a few questions scored 1 to 5, with the trend per sprint.",
     paths: ["pulse"], kinds: [], options: [], off: true, levels: ["all", "pm"] },

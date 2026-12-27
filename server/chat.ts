@@ -31,6 +31,8 @@ export const clock = { now };
 let seq = Math.floor(now() * 1000);
 
 export const endRoom = (key: string) => { rooms.delete(key) };
+/** End a kind's rooms for other days than `day`: a standup's chat is for its day, the last part of its key. */
+export const endOtherDays = (kind: string, day: string) => { for (const k of rooms.keys()) if (k.startsWith(kind + ":") && !k.endsWith(":" + day)) rooms.delete(k) };
 
 /** Drop the rooms nobody has asked for in IDLE_S, and people who haven't sent lately. Runs on every chat request. */
 export function sweep(t = clock.now()) {
