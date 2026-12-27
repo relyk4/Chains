@@ -14,6 +14,7 @@ import { isFile } from "../static";
 import { now, BadValue, type Dict } from "../compat";
 import { err, type Reply } from "../routes";
 import type { Person } from "../access";
+import { recentSay } from "./common";
 import { httpText, IntError, webUrl, type IntCfg } from "./http";
 
 const KEY = "calendar_sync";
@@ -48,31 +49,31 @@ export function putCalAdmin(con: Database, b: Dict): Dict {
     if (!raw) throw new BadValue("hosts must be a list of host names");
     const hosts = [...new Set(raw.map(h => (typeof h === "string" ? h.trim().toLowerCase().replace(/\.$/, "") : "")).filter(h => h))];
     const bad = hosts.find(h => !HOST_RE.test(h));
-    if (bad !== undefined) throw new BadValue(`"${bad.slice(0, 80)}" isn't a host name, like calendar.google.com`);
-    if (hosts.length > 50) throw new BadValue("At most 50 calendar hosts");
+    if (bad !== undefined) throw new BadValue(`"${bad.slice(0, 80)}" isn't a host name, like calendar.google.com`, "hosts");
+    if (hosts.length > 50) throw new BadValue("At most 50 calendar hosts", "hosts");
     next.hosts = hosts;
   }
   if (Object.hasOwn(b, "ca_file")) {
     const f = typeof b.ca_file === "string" ? b.ca_file.trim() : "";
-    if (f && !isFile(f)) throw new BadValue("No CA bundle at that path on the server");
+    if (f && !isFile(f)) throw new BadValue("No CA bundle at that path on the server", "ca_file");
     next.ca_file = f;
   }
   if (Object.hasOwn(b, "allow_http")) next.allow_http = b.allow_http === true;
   // Without `enabled`, the hosts decide as they did before the switch: listing the first turns sync on, none turns it off.
   if (Object.hasOwn(b, "enabled")) next.enabled = b.enabled === true;
   else if (!next.hosts.length || !old.hosts.length) next.enabled = next.hosts.length > 0;
-  if (next.enabled && !next.hosts.length) throw new BadValue("List at least one calendar host to turn calendar sync on");
+  if (next.enabled && !next.hosts.length) throw new BadValue("List at least one calendar host to turn calendar sync on", "hosts");
   // An IP address skips the name an admin can read and check; it's for test setups, like plain http.
   const ip = next.hosts.find(h => IP_RE.test(h));
-  if (ip !== undefined && !next.allow_http) throw new BadValue(`${ip} is an IP address; list calendar hosts by name (IP addresses only with plain http allowed, in a test setup)`);
+  if (ip !== undefined && !next.allow_http) throw new BadValue(`${ip} is an IP address; list calendar hosts by name (IP addresses only with plain http allowed, in a test setup)`, "hosts");
   con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1").run(KEY, JSON.stringify(next));
   return calAdminPublic(con);
 }
 
 /** Why `url` can't be used under `a`, or "" when it can. */
 function urlProblem(url: string, a: CalAdmin): string {
-  if (!a.hosts.length) return "Calendar sync is off: the server's admin hasn't allowed any calendar hosts yet (Settings > Modules & Integrations)";
-  if (!a.enabled) return "Calendar sync is off on this server: the server's admin can turn it on in Settings > Modules & Integrations";
+  if (!a.hosts.length) return "Calendar sync is off: the server's admin hasn't allowed any calendar hosts yet (Settings > Integrations)";
+  if (!a.enabled) return "Calendar sync is off on this server: the server's admin can turn it on in Settings > Integrations";
   // webUrl is the parser fetch() uses: a backslash, user name or password can't make it check one host and call another.
   const u = webUrl(url);
   if (!u || !(u.protocol === "https:" || a.allow_http)) return "Paste your calendar's secret address, starting with https://";
@@ -138,7 +139,10 @@ function savePerson(con: Database, me: Person, b: Dict): Reply {
   if (moved) con.query("UPDATE cal_feeds SET events=NULL, ts=NULL, error=NULL, error_ts=NULL, warnings=NULL WHERE person_id=?").run(me.id);
   applyCal(con, me.id);
   // Last, after the database work, so a failed save leaves the old address in place.
-  if (moved) setSecretCalendar(me.id, url!);
+  if (moved) {
+    setSecretCalendar(me.id, url!);
+    MANUAL.delete(me.id); // the gap is between two reads of one address: a corrected one may sync at once
+  }
   return [personState(con, me), 200];
 }
 
@@ -207,7 +211,7 @@ export async function routeCalendar(method: string, p: string[], b: Dict, me: Pe
     }
     const st = tx(con => personState(con, me));
     if (how === "running") return [{ ...st, running: true }, 202];
-    if (how === "recent") return [{ ...st, error: "Synced moments ago. Try again in half a minute." }, 429];
+    if (how === "recent") return [{ ...st, error: recentSay() }, 429];
     return [st, 200];
   }
   return err(404, "Unknown endpoint");

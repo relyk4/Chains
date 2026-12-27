@@ -83,6 +83,25 @@ const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and
 /** A task whose Blocked was set in the plan, not brought by the tracker (#667): a pull keeps it and Send leaves it out. */
 const ownBlocked = (it: Item) => it.type === 'task' && it.status === 'blocked' && it.synced?.blocked !== true;
 /** What Send changes says about the tasks it leaves Blocked in the plan only; '' when there is none. */
+const OWN: [string, string][] = [['name', 'names'], ['status', 'status'], ['owner', 'assignee'], ['due', 'due dates'], ['startBy', 'start dates'], ['labels', 'labels'], ['sp', 'story points'], ['sprint', 'sprints']];
+const list = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+/** Live sync's paragraph for one tracker (kind), from the fields its pulls own: what it decides here, and what Send changes writes. */
+export function ownsSay(kind: string, label: string, owns: readonly string[]): { pull: string; send: string } {
+  const jira = kind === 'jira', gh = kind === 'github';
+  return {
+    pull: `${label} decides ${list(OWN.filter(([k]) => owns.includes(k)).map(([, w]) => w))}${gh ? '; its issues have no dates or Blocks links, so those are the plan\'s own' : ' (and adds Blocks links)'}. `
+      + "Blocked is the plan's own: a task you mark Blocked here stays so until you change its status here or the issue is done. "
+      + (jira ? 'It fills notes from the description and mapped custom fields, but never over your own edits. ' : '')
+      + 'The plan keeps its steps, link types and lag, pins and where items sit. ',
+    send: gh ? "whether this plan's tasks are done (closed) or not (open), and their assignee" : `this plan's status, assignee, due dates${jira ? ', Blocks links and writable custom fields' : ' and Blocks links'}`,
+  };
+}
+/** The toast after Send changes, in issues like the dialog that sent them: one with any field refused counts as failed. */
+export function sentSay(label: string, total: number, results: readonly { ok: boolean; item_id?: unknown; key?: string; field: string; error: string }[]): string {
+  const bad = results.filter(x => !x.ok), n = new Set(bad.map(x => x.item_id ?? x.key)).size;
+  if (!n) return `Sent ${total} ${total === 1 ? 'change' : 'changes'} to ${label}.`;
+  return `Sent ${total - n} of ${total} to ${label}. ${n} failed: ${bad.slice(0, 2).map(x => `${x.key || 'new issue'} ${x.field}: ${x.error}`).join('; ')}`;
+}
 export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked is not sent: it is this plan's own mark, and ${label} keeps its status for ${few(keys)}.` : '';
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought

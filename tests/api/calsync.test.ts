@@ -52,11 +52,11 @@ describe("CalSyncTest", () => {
       // Before any host is allowed, nobody can add an address.
       expect(await call("PUT", "/api/integrations/calendar/me", { url: url() })).toEqual([400, expect.objectContaining({ error: expect.stringContaining("hasn't allowed any calendar hosts") })]);
       expect((await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }))[0]).toBe(403);
-      expect(await call("PUT", "/api/integrations/calendar", { hosts: "bad host!" }, true)).toEqual([400, { error: expect.stringContaining("isn't a host name") }]);
+      expect(await call("PUT", "/api/integrations/calendar", { hosts: "bad host!" }, true)).toEqual([400, { error: expect.stringContaining("isn't a host name"), field: "hosts" }]);
       // An IP address only with plain http allowed (a test setup).
-      expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }, true)).toEqual([400, { error: expect.stringContaining("is an IP address") }]);
+      expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1" }, true)).toEqual([400, { error: expect.stringContaining("is an IP address"), field: "hosts" }]);
       // The switch needs a host to turn on; listing the first host turns it on, as before the switch.
-      expect(await call("PUT", "/api/integrations/calendar", { enabled: true }, true)).toEqual([400, { error: expect.stringContaining("at least one calendar host") }]);
+      expect(await call("PUT", "/api/integrations/calendar", { enabled: true }, true)).toEqual([400, { error: expect.stringContaining("at least one calendar host"), field: "hosts" }]);
       expect(await call("PUT", "/api/integrations/calendar", { hosts: "127.0.0.1, Calendar.Google.com", allow_http: true }, true))
         .toEqual([200, { enabled: true, hosts: ["127.0.0.1", "calendar.google.com"], ca_file: "", allow_http: true }]);
     },
@@ -73,7 +73,7 @@ describe("CalSyncTest", () => {
       expect((await call("PUT", "/api/integrations/calendar/me", { url: "https://CALENDAR.Google.COM./calendar/ical/x/basic.ics" }))[1].url).toBe("https://calendar.google.com./…");
       // The trackers' base URL takes the same parser.
       expect(await call("PUT", "/api/integrations/jira", { deployment: "server", base_url: "https://u:p@jira.example" }, true))
-        .toEqual([400, { error: expect.stringContaining("base URL") }]);
+        .toEqual([400, { error: expect.stringContaining("base URL"), field: "base_url" }]);
       const [code, r] = await call("PUT", "/api/integrations/calendar/me", { url: url() });
       expect([code, r.has_url, r.url, r.filters.keywords]).toEqual([200, true, `http://127.0.0.1:${fake.port}/…`, "OOO, PTO, vacation, out of office, leave"]);
       // Saving doesn't fetch; Sync now does.
@@ -131,6 +131,25 @@ describe("CalSyncTest", () => {
       ics = "<html>Sign in</html>";
       expect((await call("POST", "/api/integrations/calendar/me/sync", {}))[1].error).toContain("didn't send a calendar");
       expect(raw.some(t => t.includes(SECRET))).toBe(false);
+    },
+
+    async test_6b_a_corrected_address_syncs_at_once_after_a_failed_try() {
+      const was = ics, dir = tempDir("planner-calgap-"), gap = await startServer(dir, ["--demo-users", ...ARGS, "--integrations-sync-gap", "60"]);
+      try {
+        const as = async (method: string, path: string, body: Json) => { const r = await http(gap.port, method, "/api/integrations/calendar" + path, { body: JSON.stringify(body), timeout: 20_000, headers: { "Content-Type": "application/json", "X-Demo-User": MO, "X-Admin-Token": ADM } }); return [r.status, JSON.parse(new TextDecoder().decode(r.raw))] as [number, Json] };
+        await as("PUT", "", { hosts: "127.0.0.1", allow_http: true });
+        await as("PUT", "/me", { url: url() }); status = 404;
+        expect((await as("POST", "/me/sync", {}))[0]).toBe(502);
+        status = 200; ics = feed();
+        const [again, st] = await as("POST", "/me/sync", {});
+        expect([again, st.error]).toEqual([429, "Synced moments ago. Try again in a minute."]);
+        await as("PUT", "/me", { url: url() + "?v=2" });
+        expect((await as("POST", "/me/sync", {}))[0]).toBe(200);
+      } finally {
+        status = 200; ics = was;
+        await stopServer(gap);
+        removeDir(dir);
+      }
     },
 
     async test_7_switching_sync_off_keeps_the_settings() {

@@ -36,7 +36,7 @@ import { LabelsField } from './Labels';
 import { statuses, stOf } from '../model/statuses';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
-import { ItemMrs } from './ItemMrs';
+import { ItemMrs, useMrPlan } from './ItemMrs';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
@@ -57,6 +57,12 @@ function EdBox({ k, title, say, n, unit, first, children }: { k: string; title: 
   return <details className="more" data-sec={k} id={k === 'more' ? 'ed-more' : undefined} open={open} onToggle={toggle}>
     <summary><Ico n="chev-right" c="cv" /><span className="edl">{title}</span>{n ? <Count n={n} label={`${n} ${unit}${n === 1 ? '' : 's'}`} /> : null}{say ? <>{' '}<span className="muted">{'· ' + say}</span></> : null}</summary>{children}
   </details>;
+}
+
+/** A GitLab issue's merge requests (#542), open until folded: they load with the item, so the heading can count them. */
+function Mrs({ itemKey }: { itemKey: string }) {
+  const pid = useMrPlan(itemKey), [n, setN] = useState(0), key = itemKey.trim();
+  return pid ? <EdBox k="mrs" title="Merge requests" n={n} unit="merge request" first><ItemMrs key={pid + ':' + key} pid={pid} k={key} onCount={setN} /></EdBox> : null;
 }
 
 /** Item change history (history.js): loads when opened. */
@@ -383,7 +389,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
-      <ItemMrs itemKey={String(it.key || '')} />
+      <Mrs itemKey={String(it.key || '')} />
       <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>

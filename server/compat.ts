@@ -4,7 +4,10 @@
 import { MON } from "../shared/dates";
 
 /** A rejected input value: the request handler turns it into a 400 with this message. */
-export class BadValue extends Error {}
+export class BadValue extends Error {
+  /** field: the body's key the value is under, where a form can mark it (sent as `field` beside the 400's error). */
+  constructor(message?: string, readonly field?: string) { super(message) }
+}
 
 export type Dict = Record<string, unknown>;
 // A value read out of parsed JSON whose shape is checked at runtime, where it is used (or fails with

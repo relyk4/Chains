@@ -110,7 +110,7 @@ describe("GitTest", () => {
       expect([code, j]).toEqual([200, { mrs: [
         { ref: "acme/shop!11", title: "MR 11", state: "opened", url: `${git.url}/acme/shop/-/merge_requests/11`, merged_at: null },
         { ref: "acme/shop!12", title: "MR 12", state: "merged", url: `${git.url}/acme/shop/-/merge_requests/12`, merged_at: "2027-03-04T10:00:00Z" },
-      ] }]);
+      ], more: 0 }]);
       for (const k of ["acme/other#7", "acme/shop#99", "acme&2"]) expect((await b.call("GET", url(k)))[0]).toBe(404);
       const other = await planFor("gitlab", "acme/shop milestone:M1"); // its pull returns #7 only
       expect((await b.call("POST", `/api/plans/${other}/sync`))[0]).toBe(200);
@@ -234,6 +234,40 @@ describe("GitTest", () => {
       await setupGit("github", { allow: "acm" });
       expect((await b.call("POST", `/api/plans/${await planFor("github", "acme/shop")}/sync`))[0]).not.toBe(200);
       expect(git.reqs.filter((r) => r.path.includes("..") || r.path.includes("/acme/web"))).toEqual([]);
+    },
+
+    async test_merge_requests_past_the_limit_are_counted() {
+      await setupGit("gitlab", { base_url: git.url + "/" }); // its own cache entry, apart from the test above
+      const pid = await planFor("gitlab", "acme/shop milestone:M1");
+      await b.call("POST", `/api/plans/${pid}/sync`);
+      git.glMany = 120;
+      const [, j] = await b.call("GET", `/api/plans/${pid}/sync/mrs?key=${encodeURIComponent("ACME/shop#7")}`);
+      expect([j.mrs.length, j.more]).toEqual([50, 72]);
+    },
+
+    async test_a_mistyped_project_is_named_not_the_base_url() {
+      for (const [kind, want] of [["gitlab", "GitLab has no project acme/nope, or its token can't see it. Check the path."], ["github", "GitHub has no repository acme/nope, or its token can't see it. Check the path."]] as const) {
+        await setupGit(kind);
+        expect((await b.call("POST", `/api/plans/${await planFor(kind, "acme/nope")}/sync`))[1].error).toBe(want);
+      }
+    },
+
+    async test_settings_are_checked_and_the_field_named() {
+      await setupGit("gitlab");
+      const bad = async (kind: string, body: Json) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, body); return [c, j.field, j.error] };
+      const write = { can_write: true, can_create: true };
+      expect(await bad("gitlab", { ...write, project: "" })).toEqual([400, "project", "Say where new GitLab issues go, like group/project, before allowing them to be created"]);
+      expect(await bad("gitlab", { ...write, project: "acme" })).toEqual([400, "project", "New GitLab issues need a full path, like group/project"]);
+      expect(await bad("gitlab", { ...write, project: "other/x" })).toEqual([400, "project", "New issues can't go to other/x: it isn't among the projects plans may follow"]);
+      expect(await bad("github", { allow: "acme", project: "acme/a/b" })).toEqual([400, "project", "New GitHub issues need a full path, like owner/repo"]);
+      expect((await bad("gitlab", { allow: "a?b" }))[1]).toBe("allow");
+      for (const [url, why] of [["https://gl.example/?a=1", "can't have a ? part"], ["https://gl.example/#x", "can't have a # part"], ["https://me:pw@gl.example", "can't have a user name or password in it"], ["gl.example", "must be a full https:// address"]] as const) {
+        expect(await bad("gitlab", { base_url: url })).toEqual([400, "base_url", `The base URL ${why}. Enter it like https://gitlab.example.mil.`]);
+      }
+      // Each entry once, separated the way the field says.
+      const [code, j] = await b.call("PUT", "/api/integrations/gitlab", { allow: "acme/shop acme/shop,  other ACME/shop", can_write: true, can_create: true, project: "/acme/shop/" });
+      expect([code, j.allow, j.project, j.can_create]).toEqual([200, "acme/shop, other", "acme/shop", true]);
+      await setupGit("gitlab", { can_write: false });
     },
 
     async test_an_allow_list_entry_that_can_match_nothing_is_refused_at_save() {

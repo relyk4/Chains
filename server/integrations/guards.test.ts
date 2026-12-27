@@ -48,7 +48,7 @@ describe("git paths and keys stay inside the allow-list", () => {
   test("an allowed entry is an exact repository or a whole owner, case-insensitive, never a name prefix", () => {
     expect(gitAllowed(cfg("ACME"), "acme/shop", "GitHub")).toBe("acme/shop");
     expect(gitAllowed(cfg("acme/shop/"), "acme/shop", "GitHub")).toBe("acme/shop");
-    expect(() => gitAllowed(cfg("acm"), "acme/shop", "GitHub")).toThrow("is not in the projects an admin allowed");
+    expect(() => gitAllowed(cfg("acm"), "acme/shop", "GitHub")).toThrow("is not in the repositories an admin allowed");
     expect(() => gitAllowed(cfg("acme/web"), "acme/shop", "GitHub")).toThrow(IntError);
   });
 

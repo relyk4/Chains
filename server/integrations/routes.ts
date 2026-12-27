@@ -12,7 +12,7 @@ import { ADMIN_WINDOW, adminCheck } from "../security";
 import { capitalize, dumps, get, hkey, isDict, loads, now, or, str, strip, truthy, BadValue, type Dict, type JsonVal } from "../compat";
 import type { Person } from "../access";
 import { needLevel } from "../planaccess";
-import { refKey, type Provider } from "./common";
+import { recentSay, refKey, type Provider } from "./common";
 import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
 import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
@@ -99,9 +99,20 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
           throw new BadValue(`Check every must be one of ${INT_INTERVALS.join(", ")} minutes`);
         }
         const eff = intEffective(kind, cfg);
-        if (on && !truthy(eff.base_url)) throw new BadValue(`Enter the base URL before turning ${prov.label} on`);
+        // Where new issues go, checked when it is set or creating is turned on, so a bad one isn't found by a PM's Send.
+        const proj = String(eff.project ?? "").replace(/^\/+|\/+$/g, "");
+        if (canC && !proj && (Object.hasOwn(b, "project") || truthy(b.can_create))) {
+          throw new BadValue(`Say where new ${prov.label} issues go, like ${prov.hints.project}, before allowing them to be created`, "project");
+        }
+        if (proj && Object.hasOwn(b, "project")) {
+          const git = kind !== "jira";
+          if (!prov.entry_ok(proj) || git && !proj.includes("/")) throw new BadValue(`New ${prov.label} issues need ${git ? `a full path, like ${prov.hints.project}` : `a project key, like ${prov.hints.project}`}`, "project");
+          if (!prov.key_ok(cfg, git ? `${proj}#1` : `${proj}-1`)) throw new BadValue(`New issues can't go to ${proj}: it isn't among the ${kind === "github" ? "repositories" : "projects"} plans may follow`, "project");
+          cfg.project = proj;
+        }
+        if (on && !truthy(eff.base_url)) throw new BadValue(`Enter the base URL before turning ${prov.label} on`, "base_url");
         if (on && kind === "jira" && eff.deployment === "cloud" && !truthy(eff.email)) {
-          throw new BadValue("Enter the email of the Jira Cloud account the API token belongs to");
+          throw new BadValue("Enter the email of the Jira Cloud account the API token belongs to", "email");
         }
         con.query("INSERT OR REPLACE INTO integrations(id,enabled,can_write,can_create,interval,cfg,token,updated,updated_by,tested) "
           + "VALUES(?,?,?,?,?,?,?,?,?,?)")
@@ -182,7 +193,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
     }
     const st = tx(con => intState(con, kind, scope));
     if (how === "running") return [{ ...st, running: true }, 202];
-    if (how === "recent") return [{ ...st, error: "Synced moments ago. Try again in half a minute." }, 429];
+    if (how === "recent") return [{ ...st, error: recentSay() }, 429];
     return [st, 200];
   }
   if (p[2] === "push" && method === "POST") return push(prov, kind, pid, scope, r, b, user);
@@ -192,7 +203,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
 /** A linked issue's merge requests (#542): only for a key this plan's own last pull returned, in an allowed project. */
 async function mrs(scope: string, key: string): Promise<Reply> {
   const row = tx(con => intRow(con, "gitlab"));
-  if (!row || !row.enabled) return err(409, "GitLab is turned off in Settings > Modules & Integrations");
+  if (!row || !row.enabled) return err(409, "GitLab is turned off in Settings > Integrations");
   const cached = tx(con => intState(con, "gitlab", scope)).records as Dict[] | null;
   const low = strip(key).toLowerCase();
   const rec = (cached ?? []).find(x => str(get(x, "key", "")).toLowerCase() === low);
@@ -201,7 +212,7 @@ async function mrs(scope: string, key: string): Promise<Reply> {
   if (!rec || !refKey(rec.key) || !GitLab.key_ok(cfg, rec.key as string)) return err(404, "Not an issue this plan's last sync returned");
   cfg._deadline = now() + 30;
   try {
-    return [{ mrs: await gitlabMrs(cfg, rec.key as string) }, 200];
+    return [{ ...await gitlabMrs(cfg, rec.key as string) }, 200];
   } catch (e) {
     if (!(e instanceof IntError)) throw e;
     return err(502, e.message);
@@ -212,12 +223,12 @@ const WAS: Record<string, string> = { status: "status", assignee: "assignee", du
 
 async function push(prov: Provider, kind: string, pid: string, scope: string, r: { data: string; rev: number }, b: Dict, user: string): Promise<Reply> {
   const row = tx(con => intRow(con, kind));
-  if (!row || !row.enabled) return err(409, `${prov.label} is turned off in Settings > Modules & Integrations`);
-  if (!row.can_write) return err(403, `${prov.label} is read only. An admin can allow writing in Settings > Modules & Integrations.`);
+  if (!row || !row.enabled) return err(409, `${prov.label} is turned off in Settings > Integrations`);
+  if (!row.can_write) return err(403, `${prov.label} is read only. An admin can allow writing in Settings > Integrations.`);
   const changes = or(get(b, "changes"), []), create = or(get(b, "create"), []);
   if (!Array.isArray(changes) || !Array.isArray(create)) throw new BadValue("changes and create must be lists");
   if (create.length && !row.can_create) {
-    return err(403, `Creating ${prov.label} issues is off. An admin can allow it in Settings > Modules & Integrations.`);
+    return err(403, `Creating ${prov.label} issues is off. An admin can allow it in Settings > Integrations.`);
   }
   const cfg = intCfg(row);
   cfg._deadline = now() + CFG.pull_timeout;
