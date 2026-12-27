@@ -326,7 +326,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .kpi.bad b{color:var(--red)}
 
 /* Toast: a short message at the bottom, gone after a few seconds. */
-.toast{position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
+/* An open dialog turns the pointer off for the page under it; a toast lies over the dialog, so its Undo stays clickable (#599). */
+.toast{pointer-events:auto;position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
 .toast[hidden]{display:none}
 .toast-act{margin-left:var(--s3)}
 /* Saving failed (#618): a lasting toast at the top, over the panels that cover the save dot. */
