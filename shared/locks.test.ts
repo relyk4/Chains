@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lockedChange, normLocks } from "./locks";
+import { lockedChange, lockedSay, normLocks } from "./locks";
 
 const plan = (items: Record<string, unknown>[]) => ({ items });
 const t = (o: Record<string, unknown> = {}) => ({ id: "t1", type: "task", parent: "f1", name: "T", status: "todo", due: "", deps: [], ...o });
@@ -33,6 +33,14 @@ describe("field locks (#421)", () => {
     expect(lockedChange(a, plan([t(), t({ id: "t2", deps: [{ id: "t1" }] })]), d)).toBe("Dependencies");
     expect(lockedChange(a, plan([t({ deps: [{ id: "t0" }] })]), d)).toBe("Dependencies");
     expect(lockedChange(plan([t({ deps: [{ id: "t0" }] })]), plan([t()]), d)).toBe("Dependencies");
+  });
+  test("a deleted or moved item is named as that, not by the links and dates it takes along (#630)", () => {
+    const all = ["dates", "links", "structure"], a = plan([t(), t({ id: "t2", due: "2030-01-01", deps: [{ id: "t1" }] })]);
+    expect(lockedChange(a, plan([t({ id: "t2", due: "2030-01-01" })]), all)).toBe("Adding, removing and moving items");
+    expect(lockedChange(plan([t()]), plan([t({ parent: "f2", due: "2030-01-01" })]), all)).toBe("Adding, removing and moving items");
+    expect(["Planned dates", "Status", "Adding, removing and moving items"].map(lockedSay)).toEqual([
+      "Planned dates are locked on this plan: only its managers can change them", "Status is locked on this plan: only its managers can change it",
+      "Adding, removing and moving items are locked on this plan: only its managers can do that"]);
   });
   // The five stored shapes of the ticket, and the old short form (just the id): the page fills every one in to FULL.
   const FULL = { id: "t0", type: "FS", lag: 0, st: "auto", note: "" };
