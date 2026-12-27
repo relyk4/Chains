@@ -1675,6 +1675,19 @@ try {
     await typeIn(cell('1.1.2', 'name'), 'Guide v2'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
     await until(() => /^Owner is locked on this plan.*put back/.test(say()), 'the refused change to be put back'); await saved();
     ok(cell('1.1.1', 'owner').textContent === 'Jo' && (await stored('t1')).owner === 'Jo' && (await stored('t2')).name === 'Guide v2' && !/Not saved/.test(E.$('#save')?.textContent ?? ''), 'a save refused for a lock just ticked puts that change back and saves the others');
+    // Leaving for another plan right after: the edit kept saves first, and the message shows over the plan opened.
+    await lock([]); await E.refresh(); await lock(['owner']);
+    await typeIn(cell('1.1.2', 'name'), 'Guide v3'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$$('#plans [data-plan]').find(b => b.dataset.plan !== pl.id).click(); await until(() => /^Locked later: /.test(say()), 'the message over the other plan');
+    ok(/^Locked later: Owner is locked on this plan.*that change was put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v3' && (await stored('t1')).owner === 'Jo', 'switching plans right after keeps what the lock allows, and says what went back: ' + say());
+    // A manager's save and a lock together: one conflict dialog, and Keep mine saves the rest over theirs at once.
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid again');
+    await lock([]); await E.refresh(); await lock(['owner']);
+    {const cur = await api(MO, 'GET', 'plans/' + pl.id); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: cur.rev, data: {...cur.data, items: cur.data.items.map(i => i.id === 'f1' ? {...i, notes: 'Theirs'} : i)}})}
+    await typeIn(cell('1.1.2', 'name'), 'Guide v4'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    await until(() => E.$('#cf-keep'), 'the conflict dialog'); E.$('#cf-keep').click();
+    await until(async () => (await stored('t2')).name === 'Guide v4', 'Keep mine to save'); await saved();
+    ok(!E.$('#cfd') && (await stored('t1')).owner === 'Jo' && cell('1.1.1', 'owner').textContent === 'Jo', 'a lock and a conflict together ask once, and the rest is saved');
     await lock(['owner', 'status']); await E.refresh();
     E.$('[data-view=board]').click(); const card = () => E.$('#kanv .kn-card[data-id="t1"]'); await until(card, 'the Board'); const col = card().dataset.col;
     card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();
