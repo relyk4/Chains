@@ -4,7 +4,7 @@ import { norm, normViews } from '../src/model/core';
 import { recalc } from '../src/model/compute';
 import { csv, jiraCsv } from '../src/model/export';
 import { buildImport, guessMap, impApply, parseCSV } from '../src/model/import';
-import { syncApply, syncKeep, syncPending, type SyncField, type SyncRec } from '../src/model/sync';
+import { onceSay, syncApply, syncKeep, syncKept, syncPending, type SyncField, type SyncRec } from '../src/model/sync';
 import type { Plan, ViewCtx } from '../src/model/types';
 import { shortHash } from '../../shared/hash';
 
@@ -79,30 +79,42 @@ describe('live sync', () => {
     expect([task(S).notes, task(S).custom![ac.id]]).toEqual(['Mine', 'Unsent']);
     expect(x.say).toEqual(['Description changed in Jira for PLAT-1; your notes were kept.', 'Kept your unsent Acceptance criteria on PLAT-1; Jira changed it too.']);
     // Both are said by this pull only (#666): the next one finds nothing new, so Live sync has to keep them on show.
-    expect(x.once).toEqual(x.say);
+    expect([x.once, x.holds]).toEqual([{ desc: ['PLAT-1'], kept: ['Acceptance criteria on PLAT-1'] }, []]);
     const again = syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
-    expect([again.say, again.once, task(S).notes]).toEqual([[], [], 'Mine']);
+    expect([again.say, again.once, task(S).notes]).toEqual([[], { desc: [], kept: [] }, 'Mine']);
     // Emptied notes take the description again.
     task(S).notes = ''; syncApply(S, { label: 'Jira', fields, records: [rec({ 'Acceptance criteria': 'A3' }, 'D3')] });
     expect(task(S).notes).toBe('D3');
     expect(norm(JSON.parse(JSON.stringify(S)))!.items.find(i => i.id === 't')!.synced).toEqual({ notes: shortHash('D3'), custom: { [ac.id]: shortHash('A3') } });
   });
   // #666: "Description changed in Jira for PLAT-12; your notes were kept" was in a toast only.
-  test('what a pull says once stays on show until the next pull that is asked for; a background pull never takes it away', () => {
-    const desc = 'Description changed in Jira for PLAT-12; your notes were kept.', kept = 'Kept your unsent Risk on PLAT-12; Jira changed it too.';
+  describe('what Live sync keeps on show', () => {
+    const link = { int: 'jira', scope: 'project = PLAT' }, none = { say: [], holds: [], once: { desc: [], kept: [] } };
     const held = 'Blocked was set in this plan for PLAT-13 and stays, whatever Jira says, until you change the status here or the issue is done.';
-    // The pull that notices it, asked for or not, puts it on show with what holds at every pull.
-    const a = syncKeep(null, { say: [held, desc], once: [desc] }, true);
-    expect(a).toEqual({ say: [desc, held], once: [desc] });
-    // Pulls applied in the background keep it, add their own and refresh the rest.
-    const b = syncKeep(a, { say: [held], once: [] }, false);
-    expect(b).toEqual({ say: [desc, held], once: [desc] });
-    const c = syncKeep(b, { say: [kept], once: [kept] }, false);
-    expect(c).toEqual({ say: [desc, kept], once: [desc, kept] });
-    expect(syncKeep(c, { say: [desc], once: [desc] }, false).once).toEqual([desc, kept]);
-    // Sync now: the list is what that pull says.
-    expect(syncKeep(c, { say: [held], once: [] }, true)).toEqual({ say: [held], once: [] });
-    expect(syncKeep(c, { say: [], once: [] }, true)).toEqual({ say: [], once: [] });
+    const told = (desc: string[], kept: string[] = [], holds: string[] = []) => ({ say: [], holds, once: { desc, kept } });
+    test('what is said once stays until the next pull that is asked for; a background pull never takes it away', () => {
+      const a = syncKeep(null, link, told(['PLAT-12'], [], [held]), true);
+      expect(a).toEqual({ ...link, holds: [held], desc: ['PLAT-12'], kept: [] });
+      // Pulls applied in the background keep it, add their own and refresh what holds.
+      expect(syncKeep(a, link, none, false)).toEqual({ ...link, holds: [], desc: ['PLAT-12'], kept: [] });
+      const c = syncKeep(a, link, told([], ['Risk on PLAT-12'], [held]), false);
+      expect(c).toEqual({ ...link, holds: [held], desc: ['PLAT-12'], kept: ['Risk on PLAT-12'] });
+      // Sync now: the list is what that pull says.
+      expect(syncKeep(c, link, told([], [], [held]), true)).toEqual({ ...link, holds: [held], desc: [], kept: [] });
+    });
+    test('200 background pulls make one sentence of each kind, naming each issue once', () => {
+      let k = null as ReturnType<typeof syncKept>;
+      for (let n = 0; n < 200; n++) k = syncKeep(k, link, told([['PLAT-12'], ['PLAT-12', 'PLAT-13'], ['PLAT-13']][n % 3]!), false);
+      expect([k!.desc.toSorted(), k!.holds, k!.kept]).toEqual([['PLAT-12', 'PLAT-13'], [], []]);
+      expect(onceSay('desc', ['PLAT-12', 'PLAT-13'], 'Jira')).toBe('Description changed in Jira for PLAT-12, PLAT-13; your notes were kept.');
+      expect(onceSay('kept', [], 'Jira')).toBe('');
+    });
+    test('a list saved for another tracker or scope is not this link\'s', () => {
+      const k = syncKeep(null, link, told(['PLAT-12']), true), raw = JSON.stringify(k);
+      expect(syncKept(raw, { ...link })).toEqual(k);
+      for (const l of [{ ...link, int: 'github' }, { ...link, scope: 'project = OPS' }, null]) expect(syncKept(raw, l)).toBeNull();
+      expect([syncKept('{oops', link), syncKept(null, link)]).toEqual([null, null]);
+    });
   });
   test('notes written before the first pull are kept', () => {
     const S = norm({ title: 'P', items: items() })!; task(S).notes = 'Planning notes';
