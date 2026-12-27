@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { addOoo, calendar, calPick, deleteOoo, editOoo, oooCapNote, showCal, weekMonday, weekOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { addOoo, calendar, calPick, deleteOoo, editOoo, fedOf, oooCapNote, showCal, weekMonday, weekOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { FedCell, Pips } from './HolidayBank';
 import { people } from '../state/team';
 import { HolidaysDialog } from './Holidays';
@@ -196,7 +196,7 @@ function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month
         })}
         <Tip tip="Days off this month: PTO, Holiday, and federal holidays not worked"><th scope="col" className="ooo-off" aria-label="Days off this month">Off</th></Tip>
       </tr></thead>
-      <tbody>{data.people.map(p => <Row key={p.id} p={p} you={p.id === meId} bank={data.bank.people.find(b => b.person_id === p.id)} days={days} cls={cls} hol={hol} fed={fed} worked={new Set(data.worked.filter(w => w.person_id === p.id).map(w => w.day))} ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
+      <tbody>{data.people.map(p => <Row key={p.id} p={p} you={p.id === meId} bank={data.bank.people.find(b => b.person_id === p.id)} days={days} cls={cls} hol={hol} fed={fedOf(data, p.id, fed)} worked={new Set(data.worked.filter(w => w.person_id === p.id).map(w => w.day))} ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
     </table>
   </div>;
 }
@@ -282,6 +282,8 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
     ...(data.bank.people.find(b => b.person_id === person)?.federal.filter(h => h.worked).map(h => h.date) ?? [])]);
   const hol = new Map(ok ? [...new Set([start.slice(0, 4), end.slice(0, 4)])].flatMap(y => holidays(+y, ov)).filter(h => h.date >= start && h.date <= end && !mineWorked.has(h.date)).map(h => [h.date, h.name]) : []);
   const fed = new Set(ok ? [...new Set([start.slice(0, 4), end.slice(0, 4)])].flatMap(y => observed(+y)).map(h => h.date) : []);
+  // One before their start date isn't booked for them (#828).
+  const booked = fedOf(data, person, fed), fedWhy = (d: string) => booked.has(d) ? 'federal, booked as Holiday automatically' : `federal, before ${who}'s start date`;
   const work = ok ? workingDays(start, end, new Set(hol.keys())) : [];
   const days: DaySpec[] = work.map(day => specs[day] ?? (all === 'ooo' ? { day, type: 'ooo', from: OOO_FROM, to: OOO_TO } : { day, type: all }));
   const setDay = (d: DaySpec) => setSpecs({ ...specs, [d.day]: d });
@@ -323,7 +325,7 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
           <ul>{daysFrom(start, end).map(day => {
             const spec = days.find(d => d.day === day), name = hol.get(day), label = dayName(day);
             if (spec) return <li key={day} data-day={day}><span className="ooo-dl">{label}</span><div className="ooo-dr">{row(spec, label)}</div></li>;
-            const why = name ? `${name} · ${fed.has(day) ? 'federal, booked as Holiday automatically' : 'day off for everyone, not counted'}` : 'Weekend · not counted';
+            const why = name ? `${name} · ${fed.has(day) ? fedWhy(day) : 'day off for everyone, not counted'}` : 'Weekend · not counted';
             return <li key={day} data-day={day} className={name ? 'hol' : 'wk'}><span className="ooo-dl">{label}</span><span className="ooo-why">{why}</span></li>;
           })}</ul>
         </div> : null}

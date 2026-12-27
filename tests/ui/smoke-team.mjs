@@ -240,6 +240,18 @@ try {
   ok($$('#ooo-grid thead th.hol').some(th => /, Christmas Day$/.test(th.getAttribute('aria-label'))), 'holidays are marked: Christmas Day in December');
   $('#cal-today').click(); await settle();
   ok($('#cal-month').textContent.endsWith(today.slice(0, 4)) && $('#ooo-grid thead th.tdy'), 'Today goes back to this month');
+  // Sam started on Mar 1 (#828): February's federal holiday is booked on the others' rows, not on his
+  for (let i = 0; i < 12 && !$('#cal-month').textContent.startsWith('February'); i++) {$('#cal-prev').click(); await settle()}
+  {const fedOn = who => A.row(ids[who]).querySelectorAll('td[data-fed]').length;
+    ok(['ada@demo.example', MO, PAT].some(fedOn) && !fedOn(SAM), 'a federal holiday before someone\'s start date isn\'t booked on their row')
+    // nor does the form say it is, when Sam's own time off covers it
+    const fed = $('#ooo-grid thead th.hol').dataset.date, F = await page(SAM, html);
+    F.$('#cal-btn').click(); await settle(); F.$('#plan-zoom [data-zoom=month]')?.click(); await settle();
+    for (let i = 0; i < 12 && !F.$('#cal-month').textContent.startsWith('February'); i++) {F.$('#cal-prev').click(); await settle()}
+    F.$('#ooo-add').click(); await settle(); F.commit(F.$('#ooo-start'), fed); await settle(); F.commit(F.$('#ooo-end'), new Date(Date.parse(fed) + 864e5).toISOString().slice(0, 10)); await settle();
+    ok(/ · federal, before Sam Member's start date$/.test(F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent), 'the form says a federal holiday before the start date isn\'t booked: ' + F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent);
+    F.close()}
+  $('#cal-today').click(); await settle();
   // The month the time-off steps below use: a January or February, whose federal holiday is always the third Monday
   // (mon + 14), clear of the sample time off around today. Not one with a holiday on its first Monday or too short for
   // mon + 22, so the steps meet the same days whenever this runs (#864).
