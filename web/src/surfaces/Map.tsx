@@ -1,7 +1,7 @@
 // The dependency map view: #board > #grid (map.js renderBoard, drawn by layoutMap), its interactions (mapDrag.ts),
 // sideways scrolling, zoom anchoring, and redrawing when the board's width or the window's height changes.
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsFit, hsGet, hsSet, useHScroll } from '../state/hscroll';
 import { tlBody, useSizes } from '../state/sizes';
 import { setView, store } from '../state/store';
@@ -33,7 +33,7 @@ export function MapView({ hidden }: { hidden: boolean }) {
   const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
   const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
   // The baseline comparison (#335) and RAID flags are layers on top of the stage: they never rerun routing.
-  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr }, cmp), [stage, critOn, msel, rf, xr, cmp]);
+  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), ro = !useCanEdit(), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr, ro }, cmp), [stage, critOn, msel, rf, xr, ro, cmp]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.

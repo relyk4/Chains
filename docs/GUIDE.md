@@ -24,7 +24,8 @@ Jira. The [README](../README.md) has the short tour.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
-  dragged, and nothing they do is saved. Plans you can't open don't show in
+  dragged, and nothing they do is saved. The buttons, handles and search
+  actions for that aren't shown; *Download* and *Compare* in History are. Plans you can't open don't show in
   your list or in search. A copy (*More > Duplicate plan*) of a restricted plan
   is restricted to the same people, with the same field locks; whoever copies
   it owns the copy, and the original's owner can manage it too. Without a

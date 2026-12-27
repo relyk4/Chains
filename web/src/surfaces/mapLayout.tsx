@@ -29,8 +29,9 @@ import { cmpLayer } from './mapCompare';
 /** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
 type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
-/** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328) and the follow links (#621). */
-type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo>; xr?: Record<string, XrefInfo> };
+/** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328), the follow links (#621)
+ * and ro, a plan you can only view: no add buttons, grips or drag tips (#631). */
+type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo>; xr?: Record<string, XrefInfo>; ro?: boolean };
 type MapV = LinkV & StyleV;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
@@ -163,10 +164,11 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
   const cdir = (id: string) => !SC || SC.base.has(id) ? '' : SC.up.has(id) ? 'fup' : SC.down.has(id) ? 'fdn' : '', dirTip = (id: string) => cdir(id) ? `. ${cdir(id) === 'fup' ? 'Upstream' : 'Downstream'} of ${C.lbl[sel!]}` : '';
   const dirPill = (id: string) => { const c = cdir(id); return c ? <i data-tip={c === 'fup' ? `Upstream: ${C.lbl[sel!]} waits on this` : `Downstream: this waits on ${C.lbl[sel!]}`} className={`chip dir ${c}`}>{(c === 'fup' ? 'Up' : 'Down') + (LW0 < 300 ? '' : 'stream')}</i> : null };
   const brokenOf = (id: string) => v.xr?.[id]?.state === 'unavailable';
+  const mv = v.ro ? '' : '. Drag to move';
   const pt: Record<string, PtGeo> = {}, ptM = (id: string, i: number) => { const x = bx(step(id)); pt[id] = { l: x - 16 * zf, r: x + 16 * zf, y: cy(i), h: 20 * zf, row: i } };
   const msMark = (m: Item, i: number, key: string) => {
     ptM(m.id, i); const g = step(m.id), ef = C.eff[m.id]!, cls = [ef, lateHeld(C, m.id) ? 'lchain' : '', held(C, m.id) ? 'chain' : '', C.df[m.id]?.od ? 'late' : C.df[m.id]?.rk ? 'risk' : '', v.critOn && C.crit.has(m.id) ? 'crit' : '', sel === m.id ? 'on' : '', v.msel.includes(m.id) ? 'msel' : '', cdir(m.id), F && !F.has(m.id) ? 'dim' : ''].join(' ');
-    return <div key={key} data-tip={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}. Drag to move`} aria-label={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}. Drag to move`} role="img" className={`mk ${cls}`} data-id={m.id} style={{ left: bx(g) - 7.5 * zf, top: cy(i) - 7.5 * zf }}></div>;
+    return <div key={key} data-tip={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}${mv}`} aria-label={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}${mv}`} role="img" className={`mk ${cls}`} data-id={m.id} style={{ left: bx(g) - 7.5 * zf, top: cy(i) - 7.5 * zf }}></div>;
   };
   /** A milestone's, external's, objective's or feature's date after its marker or span; late and dim default to its own date flag and the focus. */
   const dueTag = (n: Item, i: number, x: number, late = !!C.df[n.id]?.od, dim = !!F && !F.has(n.id)) => { const dl = n.type === 'ext' && n.status === 'delivered' ? (n.doneOn ? 'Delivered ' + fd(dn(n.doneOn)!) : '') : n.due ? (n.type === 'ext' ? 'Expected ' : n.type === 'ms' ? 'Due ' : 'Target end ') + fd(dn(n.due)!) : ''; return dl ? <span key={'xd' + n.id} className={`xd${late ? ' late' : ''}${dim ? ' dim' : ''}`} style={{ left: x, top: cy(i) - 9 * zf }}>{dl}</span> : null };
@@ -174,7 +176,7 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
     ptM(x.id, i); const g = step(x.id), ef = C.eff[x.id]!, f = C.df[x.id] || {}, dm = F && !F.has(x.id) ? ' dim' : '', brk = brokenOf(x.id), cls = [ef, brk ? 'brk' : '', lateHeld(C, x.id) ? 'lchain' : '', f.od ? 'late' : '', v.critOn && C.crit.has(x.id) ? 'crit' : '', sel === x.id ? 'on' : '', v.msel.includes(x.id) ? 'msel' : '', cdir(x.id)].join(' ');
     const tip = `${C.lbl[x.id]} ${x.name}${x.team ? ' (' + x.team + ')' : ''}: ${brk ? 'Broken link' : LBL[ef]}${x.due ? ', expected ' + fd(dn(x.due)!) : ''}${dirTip(x.id)}${preTip(x.id)}`;
     return [bar && g > 0 ? <div key={key + 'b'} data-tip={tip} role="img" aria-label={tip} className={`xb ${ef}${dm}`} data-id={x.id} style={{ left: 0, width: Math.max(0, bx(g) - 12 * zf), top: cy(i) - 4 * zf }}></div> : null,
-      <div key={key} data-tip={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}. Drag to move`} aria-label={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}. Drag to move`} role="img" className={`xk ${cls}${dm}`} data-id={x.id} style={{ left: bx(g) - 7 * zf, top: cy(i) - 7 * zf }}></div>];
+      <div key={key} data-tip={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}${mv}`} aria-label={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}${mv}`} role="img" className={`xk ${cls}${dm}`} data-id={x.id} style={{ left: bx(g) - 7 * zf, top: cy(i) - 7 * zf }}></div>];
   };
   return { pt, rxP, rdn, preTip, prePill, cdir, dirTip, dirPill, msMark, dueTag, xMark, brokenOf };
 }
@@ -195,7 +197,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
     }
     if (row.type === 'nph') {
       BG.push(<div key={'bg' + row.id} className="rbg nph" style={{ top: y, height: RH }}></div>); const n = C.order.filter(t => !C.rank[t.id]).length;
-      L.push(<div key={row.id} data-tip="Tasks with no priority yet, in outline order. Drag a task here to take it off the priority list" className="lr nph" style={padSt(RH)}><span className="nm">Not prioritized</span><span className="ow">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span></div>); return;
+      L.push(<div key={row.id} data-tip={'Tasks with no priority yet, in outline order' + (v.ro ? '' : '. Drag a task here to take it off the priority list')} className="lr nph" style={padSt(RH)}><span className="nm">Not prioritized</span><span className="ow">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span></div>); return;
     }
     BG.push(<div key={'bg' + row.id} className={`rbg ${row.type}`} style={{ top: y, height: RH }}></div>);
     if (row.type === 'msh') {
@@ -209,12 +211,12 @@ function mapRows(K: Ctx, hid: HidLinks) {
     const ef = C.eff[it.id]!, chn = leaf && held(C, it.id) ? ' chain' : '';
     const relN = it.type === 'task' ? S.releases.find(r => r.id === C.relOf[it.id])?.name : it.type === 'feat' ? S.releases.find(r => r.id === it.rel)?.name : '';
     const icon = leaf ? <KindGlyph C={C} n={it} rich /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
-    const add = it.type === 'obj' || it.type === 'feat' ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
+    const add = !v.ro && (it.type === 'obj' || it.type === 'feat') ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
     const rk = PM && C.rank[it.id], fp = PM && it.type === 'task' ? map[it.parent!] : undefined, fc = fcol(C, it);
     const fpl = fp ? <i data-tip={`Feature: ${C.lbl[fp.id]} ${fp.name}`} className="fpl" style={fc ? { '--fpc': fc } as CSSProperties : undefined}><b>{C.lbl[fp.id]}</b><span>{fp.name || 'Untitled'}</span></i> : null;
     L.push(<div key={it.id} className={`lr ${it.type}${PM ? ' pm' : ''}${on}${dim}${rdn(it.id)}`} data-id={it.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, it)} style={{ height: RH, paddingLeft: pad }}>
       <Fcs C={C} n={it} />
-      {PM && it.type !== 'task' ? null : <span data-tip={`Drag up or down to ${PM ? 'change its priority' : 'reorder'}. Or use Move up and Move down in its editor`} className="grip" style={{ left: pad - 13 * zf }} aria-hidden="true"><Ico n="grip" /></span>}
+      {v.ro || PM && it.type !== 'task' ? null : <span data-tip={`Drag up or down to ${PM ? 'change its priority' : 'reorder'}. Or use Move up and Move down in its editor`} className="grip" style={{ left: pad - 13 * zf }} aria-hidden="true"><Ico n="grip" /></span>}
       {rk ? <span data-tip={`Priority ${rk}`} className="prk">{`${rk} ·`}</span> : null}
       {icon}
       {idk(C, it.id) ? <Tk S={S} it={it} cls="cd idk">{cd}</Tk> : <span className="cd">{cd}</span>}

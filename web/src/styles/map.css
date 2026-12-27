@@ -327,6 +327,9 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .ghost.bad span{color:var(--red)}
 .grid .mk,.grid .xk,.grid .rmk{cursor:grab;touch-action:none}
 .mk.drag,.xk.drag,.rmk.drag{z-index:8;cursor:grabbing;transition:none}
+/* A plan you can only view (#631): what a click still opens shows a pointer, and the resize and nudge handles go. */
+[data-ro] :is(.b,.mk,.xk,.rmk,.tk,.tsum,.tmk){cursor:pointer}
+[data-ro] :is(.th,.lnh,.stw){display:none}
 .ghost.gl{width:0;border-width:0 0 0 2px;background:none}
 .ghost.gl span{right:auto;left:8px;white-space:nowrap}
 .lkh{position:absolute;z-index:6;width:calc(12px*var(--z,1));height:calc(12px*var(--z,1));transform:translate(-50%,-50%);border-radius:var(--r-full);border:2px solid var(--accent);background:var(--bg);box-shadow:0 0 0 2px var(--bg);cursor:crosshair;touch-action:none}

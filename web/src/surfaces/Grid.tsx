@@ -442,13 +442,13 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, r
   return rows.map(r => {
     if ('add' in r) { const lab = { task: 'Add task', feat: 'Add feature', obj: 'Add objective' }[r.add as 'task']; return <tr key={`a${r.add}:${r.parent || ''}`} className="addr"><td className="rn"></td><td className="nmc" data-add={r.add} data-p={r.parent || ''} style={{ paddingLeft: gridPad(r.lvl, true) + 'px' }}><Ico n="plus" />{' ' + lab}</td>{blank(1)}</tr> }
     if ('gh' in r) { const open = !shut.has(r.gh); return <tr key={'g:' + r.gh} className="lane gh"><td className="rn"></td><td className="nmc"><button className="lnk bare ghb" data-gh={r.gh} aria-expanded={open}><span className="gcar"><Ico n={open ? 'chev-down' : 'chev-right'} /></span>{r.label}</button><span className="ghn">{String(r.n)}</span></td>{blank(1)}</tr> }
-    if (r.type === 'msh' || r.type === 'exth') { const ms = r.type === 'msh', off = cols[1]?.k === CHG.k ? 1 : 0; return <tr key={r.id} className="lane"><td className="rn"></td><td className="nmc" data-tog={r.id}><span className="gcar"><Ico n={(ms ? S.msCollapsed : S.extCollapsed) ? 'chev-right' : 'chev-down'} /></span>{ms ? 'Milestones' : 'External dependencies'}</td>{off ? <td></td> : null}<td colSpan={2}><button className="lnk bare accent" data-gadd={ms ? 'ms' : 'ext'}><Ico n="plus" />{`Add ${ms ? 'milestone' : 'external dependency'}`}</button></td>{blank(3 + off)}</tr> }
+    if (r.type === 'msh' || r.type === 'exth') { const ms = r.type === 'msh', off = cols[1]?.k === CHG.k ? 1 : 0; return <tr key={r.id} className="lane"><td className="rn"></td><td className="nmc" data-tog={r.id}><span className="gcar"><Ico n={(ms ? S.msCollapsed : S.extCollapsed) ? 'chev-right' : 'chev-down'} /></span>{ms ? 'Milestones' : 'External dependencies'}</td>{off ? <td></td> : null}<td colSpan={2}>{ro ? null : <button className="lnk bare accent" data-gadd={ms ? 'ms' : 'ext'}><Ico n="plus" />{`Add ${ms ? 'milestone' : 'external dependency'}`}</button>}</td>{blank(3 + off)}</tr> }
     if (r.type === 'nph') return <tr key={r.id} className="lane np"><td className="rn"></td><td className="nmc"><span className="gcar"></span>Not prioritized</td>{blank(1)}</tr>;
     n++; const it = r as Item, lvl = flat ? 0 : lvlOf(C, it);
     return <tr key={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip="Open in editor" className="rn" data-open={it.id}>{n}</td>{cols.map((c, ci) => {
       const can = cellEditable(it, c.k, ro), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
-      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" data-tip={editing ? undefined : it.name} data-tipcut="" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
+      if (ci === 0) return <td key={c.k} className={'nmc' + (ro ? '' : ' ed') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" data-tip={editing ? undefined : it.name} data-tipcut="" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span><CommentBadge id={it.id} />{it.name || <span className="muted">Untitled</span>}</>}</td>;
       return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : c.k === 'kind' ? kindTxt(it) : undefined} data-tipcut={c.k === 'notes' || c.k === 'kind' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
     })}</tr>;
@@ -475,7 +475,7 @@ export function Grid() {
   if (on !== wasOn) { setWasOn(on); if (!on) { setGsel(null); setEd(null) } }
   // P, not S: S changes in place, and P is new after every edit (typing included).
   const cal = calNames.use(), vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut, cal) : null, [on, P, V, base, shut, cal]);
-  const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
+  const rows = useMemo(() => vr ? gridRows(P.C, vr).filter(r => !(ro && 'add' in r)) : [], [P, vr, ro]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
   const { move, tab } = useGridMove(items, cols, gsel, setGsel);
@@ -483,6 +483,7 @@ export function Grid() {
   const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
   const add = (type: ItemType, parent?: string) => {
     const it = addRow(type, parent);
+    if (!store.get().plan.C.map[it.id]) return; // refused (view only, or a field lock), and said so
     // A view's filters or grouping may hide the new row: say so, with a way to show it.
     const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut, calNames.get()).rows.some(r => 'id' in r && r.id === it.id);
     if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); editGridView(v => { v.filt = {} }) } }); return }

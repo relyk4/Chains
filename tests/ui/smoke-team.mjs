@@ -1645,6 +1645,38 @@ try {
       W.close()}
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
+  // #631: on a plan you can only view, nothing offers a change the server would refuse
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', startBy: '2027-03-01', due: '2027-03-05'}, {id: 'm1', type: 'ms', name: 'Beta', due: '2027-03-09'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Look only', data: {title: 'Look only', items}}), at = 'plans/' + pl.id;
+    for (const note of ['One', 'Two']) await api(MO, 'POST', at + '/versions', {note, base_rev: (await api(MO, 'GET', at)).rev});
+    await api(MO, 'PUT', at + '/access', {restricted: true, grants: [{person: ids[SAM], level: 'view'}]});
+    const V = await page(SAM, html), say = () => V.$('#toast')?.textContent ?? '', key = (el, k, o = {}) => el.dispatchEvent(new V.w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
+    V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge') && V.$('#grid .lr[data-id="f1"]'), 'the viewer\'s map');
+    ok(!V.$('#grid .lra') && !V.$('#grid .grip') && V.$('#views[data-ro] #grid .b[data-id="t1"]') && !/Drag to/.test(V.$('#grid .mk').dataset.tip), 'a viewer\'s map has no add buttons, no reorder grips and nothing that says to drag it');
+    V.$('#srch-box').click(); await until(() => V.$('#qf-q'), 'Search');
+    const find = async q => {V.typeTo(V.$('#qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
+    ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');
+    key(V.$('#qf-q'), 'Escape'); await settle();
+    V.$('[data-view=grid]').click(); await until(() => V.$('#gridv td[data-k=name]'), 'the viewer\'s Grid');
+    ok(!V.$('#gridv [data-add]') && !V.$('#gridv [data-gadd]') && /Beta/.test(V.$('#gridv').textContent), 'a viewer\'s Grid has no Add rows or links');
+    V.$('#gridv [data-open="t1"]').dispatchEvent(new V.w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(() => V.$('#f-name'), 'the item\'s editor');
+    key(V.d.body, 'Delete'); await settle();
+    ok(!V.$('#del-dlg') && /^You can only view this plan/.test(say()), 'Delete tells a viewer they can only view the plan, without asking to confirm first');
+    V.$('[data-view=board]').click(); await until(() => V.$('#kanv [data-colm]'), 'the viewer\'s Board'); const col = V.$('#kanv [data-colm]').dataset.colm;
+    V.$('#kanv [data-colm]').click(); await settle(); V.$(`#kn-cm-${col} [data-act=settings]`).click(); await until(() => V.$('#kn-dlg'), 'Column settings');
+    ok(!V.$('#kn-dlg-save') && ['#kn-dlg-name', '#kn-dlg-cat', '#kn-dlg-wip', '.sw2'].every(s => V.$('#kn-dlg ' + s).matches(':disabled')), 'a viewer reads Column settings: every field is off and there is no Save');
+    key(V.$('#kn-dlg'), 'Escape'); await settle();
+    V.$('#hist-btn').click(); await until(() => V.$('#hp [data-ht="versions"]'), 'History'); V.$('#hp [data-ht="versions"]').click(); await until(() => V.$('#hp [data-cmp]'), 'the versions');
+    ok(!V.$('#ver-btn') && !V.$('#hp [data-restore]') && V.$('#hp [data-vdl]'), 'History offers a viewer Download and Compare, not Save version or Restore');
+    V.close();
+    // the same Grid link for an editor when the plan's structure is locked: the lock's message, not "Added"
+    await api(MO, 'PUT', at + '/access', {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]}); await api(MO, 'PUT', at + '/locks', {locks: ['structure']});
+    const E = await page(SAM, html);
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => E.$('#grid .lr[data-id="f1"]'), 'the plan'); E.$('[data-view=grid]').click(); await until(() => E.$('#gridv [data-gadd="ms"]'), 'the Add milestone link');
+    E.$('#gridv [data-gadd="ms"]').click(); await settle();
+    ok(!/^Added/.test(E.$('#toast')?.textContent ?? '') && / locked on this plan/.test(E.$('#toast')?.textContent ?? ''), 'an Add the Structure lock refuses says the lock, not that the item was added: ' + E.$('#toast')?.textContent);
+    E.close()}
+
   // per-plan access (#375): a viewer gets the plan read-only; someone not granted it doesn't see it
   {const pl = await api(MO, 'POST', 'plans', {name: 'Locked plan'});
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'view'}]});

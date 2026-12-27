@@ -11,7 +11,7 @@ import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import { offBy, offTxt } from '../model/taskDates';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
 import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
@@ -199,12 +199,12 @@ const isDay = (d: number | null) => d !== null;
 
 /** row: the days of every mark on this row, its own included. */
 function Marks({ C, n, y, X, ppd, row }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; row: readonly number[] }) {
-  const f = C.df[n.id] || {}, [d, dd] = markDays(n), cls = n.type === 'ms' ? 'dia' : 'xq';
+  const f = C.df[n.id] || {}, [d, dd] = markDays(n), edit = useCanEdit(), cls = n.type === 'ms' ? 'dia' : 'xq';
   const tip = `${C.lbl[n.id]} ${n.name}. ${LBL[C.eff[n.id]!]}. ${[tipD(n.type === 'ms' ? 'Due' : 'Expected', n.due), tipD('delivered', dd !== null ? n.doneOn : '')].filter(Boolean).join(', ')}${f.od ? `. ${days(f.od)} past due` : ''}`;
   const at = (day: number) => { const { l, r } = markReach(day, row, ppd); return { left: px(X(day) + ppd / 2 - 8), top: px(y + 7), '--hit-l': l === undefined ? undefined : px(l), '--hit-r': r === undefined ? undefined : px(r) } as CSSProperties };
   return <>
     {d !== null && dd !== null && d !== dd ? <i className="tln" style={{ left: px(X(Math.min(d, dd)) + ppd / 2), width: px(Math.abs(dd - d) * ppd), top: px(y + 14) }}></i> : null}
-    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. Drag to change the date`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
+    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : edit ? `${tip}. Drag to change the date` : tip} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
     {dd !== null ? <span data-tip={tip} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={at(dd)}><span className={`${cls} delivered`}></span></span> : null}
   </>;
 }

@@ -318,7 +318,7 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
-  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams, edit = useCanEdit();
   const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
@@ -331,8 +331,8 @@ export function Main() {
       <ScenarioBar />
       <BaselineBar />
       {view === 'grid' ? <GridViewBar /> : null}
-      {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
-      <div id="views" tabIndex={-1}>
+      {/* data-ro: a plan you can only view, so nothing looks draggable (map.css, #631). The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
+      <div id="views" tabIndex={-1} data-ro={edit ? undefined : ''}>
         <MapView hidden={view !== 'map'} />
         <Grid />
         <Gantt />
