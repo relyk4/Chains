@@ -60,13 +60,11 @@ export function tickState(nodes: readonly PNode[], on: ReadonlySet<number>): num
   return got.map((g, i) => g === 0 ? 0 : g === tot[i] ? 2 : 1);
 }
 
-/** Unticks the parents from j up that have nothing ticked under them, unless ticked on purpose. */
+/** Unticks parent j when nothing is ticked under it, unless it was ticked on purpose. */
 function settle(nodes: readonly PNode[], on: Set<number>, own: ReadonlySet<number>, j: number) {
-  for (; j >= 0; j = nodes[j]!.par) {
-    const x = nodes[j]!; if (x.rows.some(r => own.has(r))) return;
-    for (let q = j + 1; q < x.end; q++) if (nodes[q]!.rows.some(r => on.has(r))) return;
-    for (const r of x.rows) on.delete(r);
-  }
+  const x = nodes[j]!; if (x.rows.some(r => own.has(r))) return;
+  for (let q = j + 1; q < x.end; q++) if (nodes[q]!.rows.some(r => on.has(r))) return;
+  for (const r of x.rows) on.delete(r);
 }
 
 /**
@@ -83,8 +81,13 @@ export function setTicks(nodes: readonly PNode[], T: Ticks, idx: readonly number
     if (purpose && x.end > i + 1) for (const r of x.rows) own.add(r);
     for (let j = x.par; j >= 0; j = nodes[j]!.par) if (need(j)) for (const r of nodes[j]!.rows) on.add(r);
   }
-  // Each parent is looked at once: unticking every row of a long file would otherwise scan it once per row (#655).
-  if (!v) for (const p of new Set(idx.map(i => nodes[i]!.par))) settle(nodes, on, own, p);
+  if (!v) {
+    // Every parent above is looked at once, the deepest first (a parent comes before its children in the list):
+    // unticking every row of a long file would otherwise scan the file once per row or per feature (#655).
+    const ps = new Set<number>();
+    for (const i of idx) for (let j = nodes[i]!.par; j >= 0 && !ps.has(j); j = nodes[j]!.par) ps.add(j);
+    for (const j of [...ps].sort((a, b) => b - a)) settle(nodes, on, own, j);
+  }
   return { on, own };
 }
 
