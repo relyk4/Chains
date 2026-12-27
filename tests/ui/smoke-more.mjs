@@ -1540,6 +1540,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#raids') && $('#raid-empty #raid-add1') && !$('#raid-filt'), 'the Risks & issues log opens in the main area, empty: a centered New risk or issue');
     $('#raid-add1').click(); await settle();
     ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
+    ok($('#raid-btn .cnt')?.textContent.startsWith('1'), 'the sidebar counts the new entry at once, not when it is saved (#638)');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
     commit($('#raid-due'), '13/45/2026'); await settle();

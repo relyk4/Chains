@@ -44,13 +44,19 @@
 .rpt-pct{font-size:var(--t-xl);font-variant-numeric:tabular-nums}
 .rpt-bar{flex:1}
 .rpt-skel{width:100%;max-width:var(--rpt-doc)}
-.rpt-tbl{width:100%;border-collapse:collapse;font-size:var(--t-md)}
+.rpt-tbl{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--t-md)}
 .rpt-tbl th{padding:var(--s1) var(--s3) var(--s1) 0;color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);text-align:left;text-transform:uppercase;letter-spacing:.04em}
 .rpt-tbl td{padding:var(--s2) var(--s3) var(--s2) 0;border-top:1px solid var(--line);vertical-align:baseline}
 .rpt-tbl tr{break-inside:avoid}
-.rpt-lbl{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* One set of columns for every table, so names and owners line up down the page; long words wrap in theirs. */
+.rpt-tbl th:nth-child(1){width:var(--rpt-id)}
+.rpt-tbl th:nth-child(3){width:var(--rpt-own)}
+.rpt-tbl th:nth-child(4){width:var(--rpt-note)}
+.rpt-dh,.rpt-sum,.rpt-tbl{overflow-wrap:anywhere}
+.rpt-lbl{color:var(--mute);font-variant-numeric:tabular-nums}
 .rpt-nm{font-weight:var(--w-medium)}
 .rpt-own,.rpt-note{color:var(--mute);font-size:var(--t-sm)}
+#rpt-dec .rpt-note{white-space:pre-wrap}
 #rpt-slipped .rpt-note{color:var(--late)}
 
 /* Screen only: printed at any width, the tables keep their headers. */
