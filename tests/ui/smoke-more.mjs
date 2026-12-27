@@ -106,6 +106,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       cell('1.1.3', 'status').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       key('Tab'); await settle();
       ok(!$('.sel-m') && !$('#gridv td.editing') && $('#gridv td.gsel')?.dataset.k !== 'status' && d.activeElement?.closest('#gridv'), 'Tab in a Grid status list moves to the next cell');
+      // #565: fields the plan keeps for a kind are editable in its Grid row, and read back in its editor.
+      {const pick = async (c, k, l) => {cell(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); $$('.sel-m [role=option]').find(o => o.textContent === l).click(); await settle()};
+        const panel = async c => {cell(c, 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle()}, shut = async () => {$('#dr [data-act=close]').click(); await settle()};
+        const rel = (await mplan()).data.releases[1], relShown = () => $('#dr #f-rel')?.value === rel.id;
+        for (const c of ['1', 'M1', 'X1']) {await pick(c, 'rel', rel.name); const g = cell(c, 'rel').textContent; await panel(c); ok(g === rel.name && relShown(), `a release picked in the Grid for ${c} shows there and in its editor (#565)`); await shut(); $('#undo').click(); await settle()}
+        await typeIn(cell('M1', 'key'), 'UDM-77'); await panel('M1'); ok(cell('M1', 'key').textContent === 'UDM-77' && $('#dr #f-key').value === 'UDM-77', 'a ticket typed on a milestone\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
+        await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === 'Mar 2' && $('#dr #f-startBy').value === '2020-03-02', 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
+        const na = cell('M1', 'startBy').querySelector('.gna'); cell('M1', 'startBy').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+        ok(na?.dataset.tip === 'Milestones have one date: Target end' && !$('#gridv td.editing'), 'a cell that doesn\'t apply to its kind says why and doesn\'t open (#565)')}
       // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
       cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}
@@ -1086,8 +1095,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(rowIds() === 'a,c,b,nph', 'one Undo puts it back');
     $('#dr [data-act=close]').click(); await settle();
     $('.tabs [data-view=grid]').click(); await settle();
-    const gp = () => $$('#gridv td[data-k=prio]').map(td => td.textContent).join();
-    ok(gp() === ',,1,3,2', 'the Grid has a Priority column');
+    const gp = () => $$('#gridv tr.task td[data-k=prio]').map(td => td.textContent).join();
+    ok(gp() === '1,3,2', 'the Grid has a Priority column');
     $('#gridv [data-sort=prio]').click(); await settle();
     ok(gp() === '1,2,3' && $$('#gridv td[data-k=name]').map(td => td.dataset.id).join() === 'a,c,b', 'clicking its header sorts the Grid by priority');
     $('#gridv [data-sort=prio]').click(); await settle(); $('#gridv [data-sort=prio]').click(); await settle();

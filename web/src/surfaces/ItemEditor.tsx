@@ -260,10 +260,15 @@ export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S
 export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id)?.name;
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));
 
+/** The release of an objective, milestone or external (#565): its own only; the work under or before it keeps its own. */
+function RelF({ S, it }: { S: Plan; it: Item }) {
+  return <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, it.id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label>;
+}
+
 /** What every kind's body is drawn from: the item and the fields its editor shares across kinds. */
 type Parts = {
   S: Plan; C: Computed; it: Item; id: string; owner: ReactNode; key: ReactNode; kk: string; crit: ReactNode[];
-  status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'doneOn', label: string) => ReactNode;
+  status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'startBy' | 'doneOn', label: string) => ReactNode;
 };
 function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
@@ -300,7 +305,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [Reac
       <TimeFields it={it} /><p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p></EdBox>);
   return [body, side];
 }
-function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
+function msParts({ S, C, it, id, owner, key, kk, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const ls = C.links(it), dd = ls.filter(C.sat).length, ef = C.eff[id];
     const body = <>
@@ -310,10 +315,11 @@ function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, Re
       {psRow(it)}
       <DepBlock C={C} it={it} title="Requires" />
     </>;
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>);
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
 }
-function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactNode, ReactNode[]] {
+function extParts({ S, C, it, id, owner, status, due, date, crit }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
     const body = <>
@@ -324,7 +330,8 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
       <div className="two"><TeamF it={it} placeholder="e.g. Platform team" />{owner}</div>
       <DepBlock C={C} it={it} title="Needs from us first" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, relName(S, it.rel), it.startBy && 'starts ' + fd(dn(it.startBy)!), it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label><RelF S={S} it={it} /></div>
+      <div className="two">{date('startBy', 'Target start')}{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
     side.push(<EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>);
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
@@ -348,7 +355,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     side.push(<EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
   return [body, side];
 }
-function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
+function objParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const fs = featsOf(C, it), fdn = fs.filter(f => featDone(C, f)).length, fl = fs.filter(f => featLate(C, f)).length, frk = fs.filter(f => featRisk(C, f)).length;
     const body = <>
@@ -357,7 +364,7 @@ function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]
       <h3>{'Features '}<span>{fs.length}</span></h3><div className="ilist">{fs.length ? fs.map(f => { const t = tasksUnder(C, f); return <ItemChip key={f.id} C={C} d={f.id} pre={<FeatDot C={C} f={f} />} meta={<span className="muted">{`${t.filter(x => x.status === 'done').length}/${t.length} tasks`}</span>} /> }) : <p className="muted">No features yet.</p>}</div>
       <div className="btns"><button className="btn sm" data-act="add-feat" onClick={() => addItem('feat', id)}><Ico n="plus" />Add feature</button></div>
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={kk}>{key}</EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>);
   return [body, side];
 }
 
@@ -371,7 +378,7 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
   const key = <label className="field">Ticket key<F it={it} f="key" id="f-key" placeholder="e.g. UDM-1031" /></label>, kk = String(it.key || '').trim();
   const status = (label: string, opts: [string, string][], val = it.status) => <label className="field">{label}<Select id="f-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>;
   const due = (label: string) => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} />;
-  const date = (f: 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />;
+  const date = (f: 'startBy' | 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />;
   const crit = C.crit.has(id) ? [<br />, 'On the critical path.'] : [];
   const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)({ S, C, it, id, owner, key, kk, status, due, date, crit });
   const nt = linksText(String(it.notes || ''), S, C).trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;

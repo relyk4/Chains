@@ -399,6 +399,20 @@ can type in.
   back.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Grid
+
+The Grid shows the plan as a spreadsheet, and every cell does one of three
+things:
+
+- **A field the item keeps** is changed in the cell: press Enter, double-click
+  or start typing. Objectives, milestones and external dependencies can have a
+  *Release* of their own, a milestone a *Ticket*, and an external a *Target
+  start*; their editors show the same fields. A release on an objective is for
+  the objective only: a task takes its release from itself or its feature.
+- **A value worked out from other items**, such as a feature's hours, is muted.
+- **A field that kind of item doesn't have** shows a dash. Point at it to see
+  why ("Milestones have one date: Target end").
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
