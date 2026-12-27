@@ -240,6 +240,11 @@ try {
   ok($$('#ooo-grid thead th.hol').some(th => /, Christmas Day$/.test(th.getAttribute('aria-label'))), 'holidays are marked: Christmas Day in December');
   $('#cal-today').click(); await settle();
   ok($('#cal-month').textContent.endsWith(today.slice(0, 4)) && $('#ooo-grid thead th.tdy'), 'Today goes back to this month');
+  // Sam started on Mar 1 (#828): February's federal holiday is booked on the others' rows, not on his
+  for (let i = 0; i < 12 && !$('#cal-month').textContent.startsWith('February'); i++) {$('#cal-prev').click(); await settle()}
+  {const fedOn = who => A.row(ids[who]).querySelectorAll('td[data-fed]').length;
+    ok(['ada@demo.example', MO, PAT].some(fedOn) && !fedOn(SAM), 'a federal holiday before someone\'s start date isn\'t booked on their row')}
+  $('#cal-today').click(); await settle();
   $('#cal-next').click(); await settle(); $('#cal-next').click(); await settle();
   const days = $$('#ooo-grid thead th[data-date]').map(th => th.dataset.date);
   const mon = days.find(x => new Date(x + 'T00:00:00Z').getUTCDay() === 1 && x.slice(8) <= '07'), wed = days[days.indexOf(mon) + 2];
