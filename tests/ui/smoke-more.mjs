@@ -453,6 +453,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const sec = $('#bkv .bk-sec'); sec.querySelector('.bk-tog').click(); await settle();
     ok(sec.querySelector('.bk-tog').getAttribute('aria-expanded') === 'false' && !sec.querySelector('.bk-row'), 'a Backlog section folds from its header');
     sec.querySelector('.bk-tog').click(); await settle()}
+  // its details panel (#743): a row opens beside the list, Down moves both, its Status and Sprint edit the task, Esc closes it back on the row
+  {const names = () => $$('#bkv .bk-name'), on = () => $('#bkv .bk-row.sel')?.dataset.id, rowOf = id => $(`#bkv .bk-row[data-id="${id}"]`);
+    names()[0].focus(); names()[0].click(); await settle();
+    const first = on();
+    ok($('.bk-dock #dr.open #f-sprint') && !$('#qe') && first === names()[0].closest('.bk-row').dataset.id, 'a Backlog row opens its details beside the list, no popover');
+    d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle();
+    const id = on();
+    ok(id !== first && $('#f-name').value === rowOf(id).querySelector('.bk-tt').textContent && d.activeElement.closest('.bk-row') === rowOf(id), 'Down moves the selection, and the panel follows');
+    const was = rowOf(id).closest('.bk-sec').dataset.sprint, st0 = $('#f-status').value, st = st0 === 'doing' ? 'todo' : 'doing';
+    await pick($('#f-status'), st); commit($('#f-sprint'), 'Sprint Y'); await settle();
+    ok(rowOf(id).closest('.bk-sec').dataset.sprint === 'Sprint Y' && $('#f-name'), 'the panel\'s Sprint moves the row, and the panel stays open');
+    $('.bk-sec .bk-tog').click(); await settle(); $('.bk-sec .bk-tog').click(); await settle();
+    ok($('.bk-dock #dr.open'), 'using the list leaves the panel open');
+    $('#f-name').focus(); d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(!$('#dr.open') && d.activeElement === rowOf(id).querySelector('.bk-name'), 'Esc closes it and focus goes back to the row');
+    rowOf(id).querySelector('.bk-name').click(); await settle(); $('#bk-full').click(); await settle();
+    ok($('#dr.open') && !$('.bk-dock #dr'), 'Full editor opens the drawer');
+    $('#dr [data-act=close]').click(); await settle();
+    $('[data-view=grid]').click(); await settle();
+    ok($(`#gridv td[data-id="${id}"][data-k=status]`).textContent.includes(st === 'doing' ? 'In progress' : 'Not started'), 'the Grid shows the status set in the panel');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle(); $('[data-view=backlog]').click(); await settle();
+    ok(rowOf(id).closest('.bk-sec').dataset.sprint === was, 'each field is one Undo step')}
   // the Story map (#406): features across, releases down; Shift+Down moves a card to the next release, one Undo puts it back
   $('[data-view=story]').click(); await settle();
   {const c = $('#smv .sm-card'), id = c.dataset.id, rel = () => $(`#smv .sm-card[data-id="${id}"]`).closest('.sm-cell').dataset.rel, was = rel();

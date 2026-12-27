@@ -18,9 +18,10 @@ const asking = cell<Move | null>(null);
 const focusRow = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus());
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it unless told not to. */
 export function bkMove(id: string, to: string, before: string | null, focus = true) {
-  const list = listed(), t = list.find(x => x.id === id);
-  if (!t || backlogSame(list, id, to, before)) return;
-  if (t.status === 'done' && (t.sprint || UNPLANNED) !== to) { asking.set({ id, to, before }); return }
+  // A task the list leaves out (done in another sprint, or filtered) can still be open in the panel, and moves too.
+  const list = listed(), shown = list.some(x => x.id === id), t = store.get().plan.C.map[id];
+  if (!t || (shown ? backlogSame(list, id, to, before) : (t.sprint || UNPLANNED) === to)) return;
+  if (shown && t.status === 'done' && (t.sprint || UNPLANNED) !== to) { asking.set({ id, to, before }); return }
   mutate((S, C) => backlogPlace(S, C, list, id, to, before));
   if (focus) focusRow(id);
 }

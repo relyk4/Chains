@@ -168,6 +168,8 @@ const STATES: State[] = [
   { name: 'rel-list', run: view('rel') },
   // The Backlog (#742): the current sprint, the ones after it (one empty) and the Backlog section.
   { name: 'backlog', run: view('backlog') },
+  // Its details panel beside the list (#743); at the phone width the drawer.
+  { name: 'backlog-panel', run: async p => { await view('backlog')(p); await press('#bkv .bk-row .bk-name')(p); await p.waitForSelector('#dr.open') } },
   { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.

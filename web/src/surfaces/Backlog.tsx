@@ -3,7 +3,7 @@
 // The current sprint shows its done tasks too, struck through. A row (bkRow.tsx) is dragged by its grip, with the mouse,
 // touch or keys (ui/dnd.tsx), moved with Shift+Up and Down, or given another Sprint, to rank it and, across sections, to
 // set its sprint (bkMove.tsx); each move is one plan edit, one Undo step. The row checkboxes pick tasks for the bulk bar
-// (Bulk.tsx).
+// (Bulk.tsx). A row opens in the item editor docked beside the list (EditorDock, #743).
 import { useMemo, useState, type FormEvent } from 'react';
 import { backlogSections, backlogTasks, type BkSection } from '../model/backlog';
 import { planOwners } from '../model/compute';
@@ -22,6 +22,7 @@ import { addTask } from './bkAdd';
 import { bkMove, MoveDoneAsk, secName } from './bkMove';
 import { rowLabel } from './bkRow';
 import { SEC, Section, shut } from './bkSection';
+import { EditorDock } from './Editor';
 import { goCalendar } from './commands';
 
 export function Backlog() {
@@ -45,7 +46,7 @@ function Body() {
       <span className="muted bk-n">{`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${sp} SP`}</span>
       <BarMenu secs={secs} />
     </Toolbar>
-    {tasks.length || secs.length > 1
+    <div className="bk-split"><div className="bk-col">{tasks.length || secs.length > 1
       ? <SortableGroups groups={groups} onMove={move} name={id => { const t = C.map[id]; return t ? rowLabel(C, t) : '' }}
         groupName={c => secName(c.slice(SEC.length), cal)}
         overlay={id => { const t = C.map[id]; return t ? <div className="drag-card"><Ico n="grip" />{rowLabel(C, t)}</div> : null }}>
@@ -53,7 +54,8 @@ function Body() {
       </SortableGroups>
       : <Empty icon="rank" framed title={C.fs ? 'No unfinished tasks match the filter' : 'Every task is done, or there are none yet'}>
         {edit ? 'Add a task above. The backlog lists the tasks not done yet, ranked, by sprint.' : 'The backlog lists the tasks not done yet, ranked, by sprint.'}
-      </Empty>}
+      </Empty>}</div>
+      <EditorDock /></div>
     <MoveDoneAsk />
   </>;
 }
