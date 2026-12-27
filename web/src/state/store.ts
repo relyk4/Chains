@@ -11,6 +11,7 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import { planDelta, type Delta } from '../model/conflict';
+import { withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
@@ -174,8 +175,10 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePla
 
 // ------------------------------------------------------------------ edits
 // Undo's steps, oldest first, and Redo's (#571): what Undo took back, until the next edit.
-let hist: string[] = [], fut: string[] = [];
-function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist.shift(); fut = [] }
+// histSaved: how many of hist's steps came before the last save, so a refused save knows each edit since (#829).
+let hist: string[] = [], fut: string[] = [], histSaved = 0;
+function histPush(snap: string) { hist.push(snap); while (hist.length > 80) { hist.shift(); histSaved = Math.max(0, histSaved - 1) } fut = [] }
+function histClear() { hist = []; fut = []; histSaved = 0 }
 /** Whether this page may change the open plan: everything but a viewer (#375). Every edit control reads it through
  * useCanEdit(); mutate() and soft() refuse without it, so a control missed still can't change the plan. */
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
@@ -210,10 +213,19 @@ export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   commit(S);
   return r;
 }
-export function undo() { const h = hist.pop(); if (!h) return; fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan) }
+export function undo() {
+  const h = hist.at(-1); if (!h || stepLocked(h)) return;
+  hist.pop(); histSaved = Math.min(histSaved, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan);
+}
+/** Whether going to this step of Undo or Redo would change a field locked since (#829); says so. */
+function stepLocked(snap: string): boolean {
+  const locks = locksOn(state), n = locks && lockedChange(state.plan.S, JSON.parse(snap), locks);
+  if (n) toast(lockedSay(n) + '.');
+  return !!n;
+}
 export const canUndo = () => hist.length > 0;
 /** Puts back the edit Undo last took away; a new edit ends what can be redone. */
-export function redo() { const f = fut.pop(); if (!f) return; hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan) }
+export function redo() { const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan) }
 export const canRedo = () => fut.length > 0;
 
 // Typing: beginEdit() on a field's focus remembers the plan; the first soft() edit pushes it to Undo, so one visit to a
@@ -329,13 +341,13 @@ export async function flush(force?: boolean) {
   try { await savingP } finally { savingP = null }
 }
 async function saveNow(s: string, force: boolean) {
-  setSave('Saving…', 'saving'); const id = state.cur!.id; let again = true;
+  setSave('Saving…', 'saving'); const id = state.cur!.id, steps = hist.length; let again = true;
   try {
     const r = await db.save(id, JSON.parse(s) as Plan, state.cur!.rev, force), ts = r.updated || Date.now() / 1000;
     reach(true);
     let plans = state.plans.map(p => p.id === id ? { ...p, updated: ts, updated_by: user() } : p);
     if (state.cur && state.cur.id === id) {
-      lastSaved = s; plans = plans.map(p => p.id === id ? { ...p, name: state.plan.S.title } : p);
+      lastSaved = s; histSaved = Math.min(steps, hist.length); plans = plans.map(p => p.id === id ? { ...p, name: state.plan.S.title } : p);
       // A save with nothing new gets back the time of the last real change, which may be another day.
       const when = new Date(ts * 1000).toDateString() === new Date().toDateString() ? tmFmt(ts) : dtFmt(ts);
       set({ cur: { ...state.cur, rev: r.rev, updated: ts }, conflict: null, save: { text: 'Saved ' + when, cls: 'ok', tip: 'Saved ' + dtFmt(ts) } });
@@ -348,8 +360,25 @@ async function saveNow(s: string, force: boolean) {
     if (e.status === 409) { if (!edited()) setTimeout(poll); else if (!conflicted) { conflicted = true; conflict(e.body) } }
     else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
     else if (!e.status || e.status >= 500) { set({ save: { text: 'Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', cls: 'err', tip: '', retry: true } }); saveT = setTimeout(flush, 5000) }
-    else setSave('Not saved: ' + e.message, 'err');
+    else if (e.status !== 403 || !await lockArrived(id)) setSave('Not saved: ' + e.message, 'err');
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
+}
+/** A save was refused (403): when that is for a field lock this page hadn't heard of (#829), takes the lock in and puts the
+ * edits it refuses back, keeping the others, so what is left saves. Undo starts over, so it can't bring them back. false:
+ * it was refused for something else. */
+async function lockArrived(id: string): Promise<boolean> {
+  const p = await db.get(id).catch(() => null);
+  if (state.cur?.id !== id) return true;
+  if (!p) return false;
+  setAccess(p);
+  if (!canEdit(state)) return true;
+  const locks = locksOn(state), base = JSON.parse(lastSaved) as Plan, n = locks && lockedChange(base, state.plan.S, locks);
+  if (!n) return false;
+  const S = withoutLocked([base, ...hist.slice(histSaved).map(h => JSON.parse(h) as Plan), structuredClone(state.plan.S)], locks);
+  histClear(); if (pend) pend = JSON.stringify(S);
+  set({ save: savedSay({ ...p, updated: state.cur.updated ?? 0 }) });
+  commit(S); toast(lockedSay(n) + ', so that change was put back.');
+  return true;
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
 let clash: Record<string, unknown> = {};
@@ -405,7 +434,7 @@ export async function setPlanTeam(team: number | null) {
 /** History > Restore: the server's restored plan replaces S, and the plan before it stays in Undo. */
 export function restored(data: unknown, rev: number) {
   histPush(JSON.stringify(state.plan.S));
-  const S = norm(data) || state.plan.S; lastSaved = JSON.stringify(S);
+  const S = norm(data) || state.plan.S; lastSaved = JSON.stringify(S); histSaved = hist.length;
   if (state.cur) set({ cur: { ...state.cur, rev } });
   commit(S);
 }
@@ -448,7 +477,7 @@ async function openBehind(id: string | undefined) {
  * the page says they have no plans, with New plan and Import. */
 async function lastGone() {
   if (state.signin === null) { await newPlan(blank(), 'Untitled plan'); return }
-  conflicted = false; hist = []; fut = []; behind = false; lastSaved = '';
+  conflicted = false; histClear(); behind = false; lastSaved = '';
   set({ cur: null, noPlans: true, conflict: null, save: { text: '', cls: '', tip: '' } });
   // What showed the plan that is gone closes with it; a team page stays.
   commit(blank(), { ...state.v, sel: null, selRel: null, relPage: null, calOpen: false, histOpen: false, focus: null, msel: [], qe: null, flt: { hide: [], compact: true }, gCol: [], bdSprint: null,
@@ -479,7 +508,7 @@ export const isConflicted = () => conflicted;
 export async function openPlan(id: string) {
   if (state.cur) await flush();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
-  conflicted = false; hist = []; fut = []; behind = false; toastClear();
+  conflicted = false; histClear(); behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
@@ -548,8 +577,8 @@ async function pollRun() {
     if (gone && still()) await planLost(id, true);
     return;
   }
-  // Access changed since (#375): the page follows at once, without waiting for a new rev.
-  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) setAccess(r);
+  // Access or the field locks (#829) changed since (#375): the page follows at once, without waiting for a new rev.
+  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage || String(r.locks) !== String(state.cur!.locks))) setAccess(r);
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;
   if (busy()) { behind = true; return }
   const p = await db.get(id);
@@ -569,7 +598,7 @@ function pullIn(p: PlanDoc) {
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
-  lastSaved = theirs; hist = []; fut = []; behind = false;
+  lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
