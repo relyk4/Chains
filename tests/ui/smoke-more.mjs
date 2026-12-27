@@ -326,10 +326,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const before = !!$('#met-team');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     const has = !!$('#f-team');
-    if (has) {typeTo($('#f-team'), 'Data platform'); await saved()}
+    if (has) {typeTo($('#f-team'), 'Data platform  '); $('#f-team').blur(); await saved()}
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
-    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved and brings up the Metrics Team picker (#608)');
+    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
