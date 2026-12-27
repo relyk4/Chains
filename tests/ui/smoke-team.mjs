@@ -1453,9 +1453,15 @@ try {
     P.$('#rt-btn').click(); await settle();
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
     P.$('#rt-new').click(); await settle();
+    // #671: the start dialog says who the invite link works for
+    ok(P.$('#rt-team-hint')?.textContent === 'Its invite link works only for Data platform and admins. To invite someone else, pick Anyone signed in.', 'Start a retro says a team\'s retro is for the team and admins');
     P.typeTo(P.$('#rt-start #rt-name'), 'Sprint 15 retro');
     P.$('#rt-go').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
+    // #671: the invite link says why it doesn't open for someone on no team
+    {const N = await page(NIA, html); N.w.location.hash = P.w.location.hash;
+      await until(() => /^You can't open that retro: it's for a team you're not on, or it was deleted\. Ask its facilitator/.test(N.$('#toast')?.textContent ?? ''), 'Nia told why');
+      ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); N.close()}
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     {const w = Q.$('#rt-boards .rt-sec .rt-w'); // #394: the board is a widget in Sam's team's section, the first one

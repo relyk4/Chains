@@ -1,4 +1,5 @@
-// Retrospectives (#329): a live board per team and sprint anyone signed in can join, like Scrum poker (decision 100).
+// Retrospectives (#329): a live board per team and sprint, for whoever can see the team (one with no team: anyone signed
+// in), like Scrum poker (decision 100).
 // Unlike poker sessions, retros are records: each board is a row in the retros table, written on every change, so a
 // board survives a restart and a finished one is kept, read-only. Who is here lives only in this process's memory.
 // Live updates are polling (decision 92): GET /api/retros/<id>?rev=N answers {rev, unchanged: true} until something
