@@ -4,7 +4,9 @@
 // the PM types one (#493); a typed plan that no longer fits is flagged (#106): the PM accepts (back to auto), edits it,
 // or keeps it anyway. PMs and admins add, change and delete sprints, set SP (in halves)
 // and copy the planned SP from the sprint before; members see the same table read only. The server decides who may
-// change what (`can_edit`) and checks it.
+// change what (`can_edit`) and checks it. Under the table, the open plan's burndown and sprint report: a plan keeps a
+// sprint as a name on each task, and two teams' sprints share names, so they show only for a plan of this team or of
+// none (#849).
 import { useState } from 'react';
 import { dayNum, holidayDates, isoDay, monDay, weekday, workdays } from '../../../shared/dates';
 import { api } from '../state/api';
@@ -41,8 +43,12 @@ export const sp = (v: number | null) => (v === null ? '–' : String(v));
 export function Capacity() {
   const list = sprints.use(), table = capTable.use(), cal = calendar.use(), jira = jiraSync.use();
   const [form, setForm] = useState<{ sprint: Sprint | null } | null>(null), [repeat, setRepeat] = useState(false);
+  const planTeam = useStore(st => st.plans.find(p => p.id === st.cur?.id)?.team ?? null);
   if (!list || !cal) return <p className="muted">Loading the sprints…</p>;
   const s = table?.sprint, i = s ? list.sprints.findIndex(x => x.id === s.id) : -1, team = list.team_id;
+  // ours: the open plan's tasks may be matched to this team's sprints by name. Another team's plan names its own
+  // team's sprints, so its "Sprint 9" isn't this one.
+  const ours = planTeam === null || planTeam === team;
   const go = (k: number) => { const x = list.sprints[i + k]; if (x) capPick.set(x.id) };
   const opts = list.sprints.map(x => ({ v: String(x.id), l: `${sprintTitle(x)} · ${dayRange(x.start, x.end)}${x.totals.flagged ? ` · ${pl(x.totals.flagged, 'person', 'people')} flagged` : ''}` }));
   return <section className="cap" aria-label="Capacity">
@@ -63,10 +69,13 @@ export function Capacity() {
     <WhosOut o={cal.out_soon} today={cal.today} />
     {team === null ? <p className="hint" id="cap-noteam">You are not on a team yet, so there are no sprints to show. Ask your PM to add you to a team.</p>
       : !list.sprints.length ? <p className="hint" id="cap-empty">{list.can_edit ? 'Add your team\'s first sprint to plan its story points.' : 'Your PM hasn\'t added any sprints yet.'}</p>
-      : table ? <><Table key={table.sprint.id} t={table} first={i === 0} /><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.start <= cal.today ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1)} today={cal.today} /> : null}<Velocity list={list} today={cal.today} /></> : null}
+      : table ? <><Table key={table.sprint.id} t={table} first={i === 0} />
+        {!ours ? <p className="cal-note" id="cap-other-plan"><Ico n="info" /><span>The open plan belongs to another team, so its tasks aren't counted in this team's sprints: no burndown or sprint report shows for it here.</span></p>
+          : <><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.start <= cal.today ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1)} today={cal.today} /> : null}</>}
+        <Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
-    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
+    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} ours={ours} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
   </section>;
 }
 
@@ -264,7 +273,7 @@ const addDays = (d: string, k: number) => isoDay(dayNum(d)! + k);
 /** The Monday on or after `d`. */
 const monday = (d: string) => { const n = dayNum(d)!; return isoDay(n + (7 - weekday(n)) % 7) };
 
-function SprintForm({ sprint, team, all, pis, last, today, onClose }: { sprint: Sprint | null; team: number; all: readonly Sprint[]; pis: readonly Pi[]; last: Sprint | undefined; today: string; onClose: () => void }) {
+function SprintForm({ sprint, team, all, pis, ours, last, today, onClose }: { sprint: Sprint | null; team: number; all: readonly Sprint[]; pis: readonly Pi[]; ours: boolean; last: Sprint | undefined; today: string; onClose: () => void }) {
   // A new sprint follows the last one: the next number, from the Monday after it, two weeks long.
   const n = last && /(\d+)\s*$/.exec(last.name), start0 = last ? monday(addDays(last.end, 1)) : monday(today);
   const [name, setName] = useState(sprint?.name ?? (n ? last.name.replace(/\d+\s*$/, String(+n[1]! + 1)) : 'Sprint 1'));
@@ -283,8 +292,9 @@ function SprintForm({ sprint, team, all, pis, last, today, onClose }: { sprint: 
   // is gone, and a failure shows in it. Only a sprint in no PI that hasn't started, with no SP entered, no objectives
   // and no task of the open plan in it, goes without a question (#814).
   const [asking, setAsking] = useState<CapTable | null>(null);
-  // Plans keep a sprint as a name on each task, so the server can't count them: the page counts the plan it has open.
-  const plan = useStore(s => (s.cur ? s.plan.S : null));
+  // Plans keep a sprint as a name on each task, so the server can't count them: the page counts the plan it has open,
+  // unless that is another team's plan (ours, #849).
+  const plan = useStore(s => (ours && s.cur ? s.plan.S : null));
   const ties = (s: Sprint): SprintTies => {
     const pi = pis.find(p => p.id === s.pi_id), rest = all.filter(x => x.pi_id === s.pi_id && x.id !== s.id);
     const left = rest.length ? { start: rest.reduce((m, x) => (x.start < m ? x.start : m), rest[0]!.start), end: rest.reduce((m, x) => (x.end > m ? x.end : m), rest[0]!.end) } : null;
