@@ -1308,7 +1308,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok($('#ix-name').textContent === 'Choose a column' && /^Choose the column that holds each item's name/.test($('#impsum').textContent) && $('#imcount').textContent === "0 of 2 rows selected, 2 can't be imported." && $('#impgo').disabled, 'with no Name column the dialog says so: ' + $('#impsum').textContent);
       await pick($('#im-name'), '0');
       // A double click makes one plan (#662).
-      const n0 = (await api('plans')).length; $('#impgo').click(); $('#impgo')?.click(); await saved();
+      const n0 = (await api('plans')).length; $('#impgo').click(); $('#impgo')?.click(); await until(() => !$('#impgo'), 'the import to finish'); await saved();
       ok((await api('plans')).length === n0 + 1, 'a double click on Import makes one plan')}
     // Damaged or wrong files (#652): a cut-off CSV says what it lost, a file that isn't text or isn't a plan file is
     // refused in plain words, and a plan file with items that lost their place is repaired and says so.

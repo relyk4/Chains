@@ -196,12 +196,14 @@ function Loaded({ f }: { f: File_ }) {
   }, [src, full, dry, nodes, dT, cur, S, C, has, f.lost, f.warn]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   // One click, one plan (#662): the button is off while the new plan is made, which a long file makes a wait.
-  const [busy, setBusy] = useState(false);
+  // The ref holds off a second click that comes before the button is drawn as off.
+  const [busy, setBusy] = useState(false), making = useRef(false);
   const go = async () => {
+    if (making.current) return;
     const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on, ...(has ? { has } : {}) } : src);
     if (cur) { const x = mutate(S => impApply(S, b)); if (!x) return; close(); toast(`Imported into this plan: ${x.add.length} added, ${x.ch.size} updated.`) }
-    else { const d = blank(); d.items = []; impApply(d, b); d.title = base || 'Imported plan'; setBusy(true);
-      try { if (await newPlan(d, d.title)) { close(); toast(`Imported ${pl(b.counts.task, 'task')} into a new plan.`) } } finally { setBusy(false) }
+    else { const d = blank(); d.items = []; impApply(d, b); d.title = base || 'Imported plan'; making.current = true; setBusy(true);
+      try { if (await newPlan(d, d.title)) { close(); toast(`Imported ${pl(b.counts.task, 'task')} into a new plan.`) } } finally { making.current = false; setBusy(false) }
     }
   };
   const c = prev.b.counts, set = (p: Partial<Spots>) => setSp(s => ({ ...s, ...p }));
