@@ -1294,6 +1294,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#imnone').click(); await settle();
       ok($('#imcount').textContent === '0 of 602 rows selected.' && $('#impgo').disabled, 'Select none unticks the rows that are not drawn too');
       $('#impclose').click(); await settle()}
+    // A workbook of several sheets (#662): the first with rows is read, and any other can be picked.
+    {const bytes = readFileSync(join(ROOT, 'tests', 'imports', 'three-sheets.xlsx')), imp = $('#impf'); $('#imp-file').click(); await settle();
+      const imp2 = $('#impf') ?? imp; Object.defineProperty(imp2, 'files', {configurable: true, value: [Object.assign(new w.File(['x'], 'three-sheets.xlsx'), {arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)})]}); imp2.dispatchEvent(new w.Event('change', {bubbles: true}));
+      await until(() => $('#im-sheet'), 'the sheet list');
+      ok($('#im-sheet').textContent === 'Notes' && /^1 row in sheet "Notes" of three-sheets\.xlsx\./.test($('#impmap .hint').textContent), 'a workbook says which sheet was read: ' + $('#impmap .hint').textContent.slice(0, 60));
+      await pick($('#im-sheet'), '2'); await until(() => /sheet "Plan"/.test($('#impmap .hint').textContent), 'the Plan sheet');
+      ok(/Design/.test($('#imprev').textContent) && $('#imcount').textContent === '2 of 2 rows selected.', 'and reads another one when picked');
+      await pick($('#im-sheet'), '0'); await until(() => $('#impmsg').textContent, 'the message');
+      ok($('#impmsg').textContent === 'Sheet "Cover" has no data rows.' && $('#im-sheet').textContent === 'Plan', 'a sheet with no rows says so and leaves the one on show');
+      // Name on no column: the dialog says what is missing, beside the field and over the button.
+      await pick($('#im-name'), '-1');
+      ok($('#ix-name').textContent === 'Choose a column' && /^Choose the column that holds each item's name/.test($('#impsum').textContent) && $('#imcount').textContent === "0 of 2 rows selected, 2 can't be imported." && $('#impgo').disabled, 'with no Name column the dialog says so: ' + $('#impsum').textContent);
+      await pick($('#im-name'), '0');
+      // A double click makes one plan (#662).
+      const n0 = (await api('plans')).length; $('#impgo').click(); $('#impgo')?.click(); await saved();
+      ok((await api('plans')).length === n0 + 1, 'a double click on Import makes one plan')}
     // Damaged or wrong files (#652): a cut-off CSV says what it lost, a file that isn't text or isn't a plan file is
     // refused in plain words, and a plan file with items that lost their place is repaired and says so.
     {const pickFile = (t, n) => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};

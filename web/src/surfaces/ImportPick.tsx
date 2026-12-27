@@ -49,7 +49,7 @@ const Row = memo(function Row({ n, i, at, st, open, res, warn, wn, act, g, opts,
         {open === null ? <span className="gcar"></span>
           : <button type="button" className="gcar imcar" aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${n.name}`} data-tip={open ? 'Collapse' : 'Expand'} onClick={() => act.fold(n.k)}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>}
         {n.type ? n.name : <span className="muted">{WHY[n.why || 'name'][0]}</span>}</td>
-      <td className="imty"><Mark n={n} />{n.type ? KIND[n.type] : ''}{n.ftype ? <span className="muted">{` · ${n.ftype}`}</span> : null}</td>
+      <td className="imty"><Mark n={n} />{n.type ? KIND[n.type] : ''}{n.ftype ? <span className="muted">{n.type ? ` · ${n.ftype}` : n.ftype}</span> : null}</td>
       <td className="imun">{!(opts && g.v) ? g.l : live
         ? <Select aria-label={`${what} goes under`} value={g.v} defaultOpen onChange={v => { if (v !== g.v) act.under(n.rows[0]!, v) }}
           options={[...over ? [{ v: '', l: 'Back to default' }] : [], ...opts.some(o => o.v === g.v) ? [] : [g], ...opts]} />
@@ -104,6 +104,8 @@ export function ImportPick({ nodes, T, setT, res, rowDeps, has, need, goes, opts
   const pickDone = (v: boolean) => { setHideDone(v); if (v) setT(T => setTicks(nodes, T, nodes.flatMap((n, i) => n.done && doneOnly(i) ? [i] : []), false, need)) };
   const pickNew = (v: boolean) => { setOnlyNew(v); if (v && res) setT(T => untickOnly(nodes, T, nodes.flatMap((n, i) => n.rows.length && res[i]!.k !== 'new' ? [i] : []))) };
   const tot = nodes.reduce((s, n) => s + n.rows.length, 0), sel = nodes.reduce((s, n) => s + n.rows.filter(r => T.on.has(r)).length, 0);
+  // The rows of the file that make nothing (no name, a repeated key) are counted too, so the total is the file's (#662).
+  const dead = nodes.reduce((s, n) => s + (n.type ? 0 : 1), 0);
   const label = (d: number) => { const x = nodes[rowNode[d]!]!; return x.key || x.name };
   // Of a long file only the rows the box shows are drawn (#655), between spacer rows as tall as the rest, and the row that
   // has the focus (kept by its k), so scrolling never takes the focus away from the list (#859).
@@ -120,10 +122,10 @@ export function ImportPick({ nodes, T, setT, res, rowDeps, has, need, goes, opts
       <button type="button" className="btn" id="imall" onClick={() => all(true)}><Ico n="check" />{filt ? 'Select shown' : 'Select all'}</button>
       <button type="button" className="btn" id="imnone" onClick={() => all(false)}><Ico n="x" />{filt ? 'Unselect shown' : 'Select none'}</button>
     </div>
-    <p className="hint" id="imcount" role="status">{`${sel} of ${tot} rows selected${filt ? `, ${hits.length} match` : ''}.`}</p>
+    <p className="hint" id="imcount" role="status">{`${sel} of ${tot + dead} rows selected${dead ? `, ${dead} can't be imported` : ''}${filt ? `, ${hits.length} match` : ''}.`}</p>
     <div className="imv" ref={box} role="group" aria-label="Rows of the file" tabIndex={-1} onFocus={focused} onBlur={left} onKeyDown={e => { if (win.on) rowKeys(e, e.currentTarget, ROW) }}>
       <table className="gt imgt" id="imprev" aria-rowcount={shown.length + 1}>
-        <thead><tr aria-rowindex={1}><th className="imck"><span className="vh">Import</span></th><th>Key</th><th>Name</th><th>Type</th><th>Goes under</th><th>Status</th><th>Owner</th><th>Due</th>{res ? <th>Result</th> : null}</tr></thead>
+        <thead><tr aria-rowindex={1}><th className="imck"><span className="vh">Import</span></th><th>Key</th><th>Name</th><th>Type</th><th>Goes under</th><th>Status</th><th>Owner</th><th>Due</th>{res ? <th className="imres">Result</th> : null}</tr></thead>
         <tbody>{win.parts.map(p => {
           if ('gap' in p) return <tr key={p.k} className="imsp" aria-hidden="true"><td colSpan={res ? 9 : 8} style={{ '--h': `${p.gap * win.rh}px` } as CSSProperties}></td></tr>;
           const i = shown[p.row]!, n = nodes[i]!, w = st[i] ? waits(n, T.on, rowDeps, has) : [], r = n.rows[0];

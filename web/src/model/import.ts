@@ -49,7 +49,7 @@ export const IFIELDS: [string, string, boolean, string[]][] = [
   ['rid', 'Relyk Chains id', false, ['relyk chains id']],
   ['notes', 'Notes', false, ['description', 'notes', 'comments', 'comment']]];
 // Jira repeats a column header once per value (links, versions, labels): every column with the mapped header is read.
-const IMULTI = new Set(['deps', 'blocks', 'rel', 'labels', 'sprint']);
+export const IMULTI: ReadonlySet<string> = new Set(['deps', 'blocks', 'rel', 'labels', 'sprint']);
 /** Field → column index, -1 when not in the file. */
 export type FieldMap = Record<string, number>;
 export type Rows = string[][];
@@ -159,6 +159,8 @@ function hasWord(h: string, a: string) {
 /** A heading as lower-case words: split at a change of case and at _ . and -, so "TaskName", "ParentID" and "start_date"
  * read as "Task Name", "Parent ID" and "start date" do (#858). */
 const words = (h: string) => h.replace(/([a-z0-9])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$2 ').replace(/[\s_.-]+/g, ' ').trim().toLowerCase();
+/** Cells a Type column holds. One found only by a word in its heading must have some, so "Risk level" isn't one (#662). */
+const TYPE_WORD = /^\s*(epic|feature|capability|initiative|objective|theme|(user )?story|(sub-?)?task|bug|issue|incident|spike|milestone|external)/i;
 /** Headings of a key or id that is another item's, not the row's own: its parent's always; one of these when it repeats. */
 const OF_PARENT = /\bparent\b/, OF_GROUP = /\b(epic|feature|initiative|objective|sprint|project|release|owner|assignee)\b/;
 /**
@@ -172,6 +174,7 @@ export function guessMap(head: string[], rows?: Rows): FieldMap {
   const hs = head.map(h => String(h).trim()), lh = hs.map(h => h.toLowerCase()), ws = hs.map(words), run = (s: string) => s.replace(/[\s_.-]+/g, ''), flat = lh.map(run), m: FieldMap = {};
   const vals = (i: number) => (rows ?? []).map(r => String(r[i] ?? '').trim()).filter(Boolean);
   const dated = (i: number) => { const v = vals(i); return !v.length || v.some(x => pdate(x)) };
+  const typed = (i: number) => { const v = vals(i); return !v.length || v.some(x => TYPE_WORD.test(x)) };
   const others = (i: number) => { if (OF_PARENT.test(ws[i]!)) return true; if (!OF_GROUP.test(ws[i]!)) return false; const v = vals(i); return new Set(v).size < v.length };
   const first = (alts: string[], hit: (a: string, c: number) => boolean) => { for (const a of alts) { const i = lh.findIndex((_, c) => hit(a, c)); if (i >= 0) return i } return -1 };
   const is = (a: string, c: number) => lh[c] === a, isRun = (a: string, c: number) => flat[c] === run(a), holds = (a: string, c: number) => hasWord(lh[c]!, a) || hasWord(ws[c]!, a);
@@ -180,7 +183,7 @@ export function guessMap(head: string[], rows?: Rows): FieldMap {
   for (const [f, , , alts] of rest) {
     // "Blocks" inside a longer heading may be either end of a link ("Inward issue link (Blocks deploy)"), so that
     // field is guessed only from a heading that is its name, or holds Jira's in full.
-    const ok = (c: number) => DATE_F.includes(f) ? dated(c) : f === 'blocks' ? hasWord(lh[c]!, alts[0]!) : f !== 'key' || !others(c);
+    const ok = (c: number) => DATE_F.includes(f) ? dated(c) : f === 'type' ? typed(c) : f === 'blocks' ? hasWord(lh[c]!, alts[0]!) : f !== 'key' || !others(c);
     let i = first(alts, is); if (i < 0) i = first(alts, (a, c) => isRun(a, c) && ok(c)); if (i < 0) i = first(alts, (a, c) => holds(a, c) && ok(c));
     m[f] = i;
   }
@@ -239,6 +242,9 @@ export interface Built {
   /** Picked rows' dates that couldn't be read for sure and were left empty, and items whose start came after its end
    * (#653), the start left empty. */
   unread: number; endFirst: number;
+  /** Picked rows' lags ("2FS +2d"), which a plan can't hold, as the file writes them, and per custom field its values
+   * that don't fit it, left out (#662). */
+  lags: string[]; cfBad: { name: string; num: boolean; vals: string[] }[];
   counts: Record<'obj' | 'feat' | 'task' | 'ms' | 'ext', number>;
   /** Row → the id of the item it makes ('' for none), and → the rows it waits on (links from the file, picked or not). */
   rowItem: string[]; rowDeps: number[][];
@@ -285,17 +291,19 @@ const gates = (items: readonly Item[], parent: (i: Item) => string | null): Edge
 };
 /** A link left out for making a loop, as the notes name it (#861): by ticket key, else by name. */
 const loopSay = (to: Item, from: Item) => `${to.key || to.name} waits on ${to === from ? 'itself' : from.key || from.name}`;
+/** What follows a dependency's row and type in a project tool's file: "+2d", "-1 week", "+50%". */
+const LAG = /^\s*[+\u2212-]\s*(?=[\d.]*[1-9])[\d.]+\s*(e?(d|w|h|m|mo)|days?|wks?|weeks?|hrs?|hours?|mins?|mons?|months?|%)?\s*$/i;
 /** The file's links between the kept items: each row's Depends on and Blocks entries. keyed: the file has ticket keys,
  * so a bare number that is no row of it may be one. */
 function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem[], rowBy: Map<string, number>, on: (ri: number) => boolean, val: Val, keyed: boolean, has?: ReadonlyMap<number, string>, given?: readonly RowLink[]) {
-  let nl = 0, miss = 0, cut = 0; const refs: Ref[] = [], loops = new Set<string>();
+  let nl = 0, miss = 0, cut = 0; const refs: Ref[] = [], loops = new Set<string>(), lags: string[] = [];
   // The links between picked rows, once each, in the file's order; which of them make a loop is known when all are read.
   const cand: { to: ImpItem; l: Link; from?: ImpItem }[] = [], named = new Set<string>(), once = (to: Item, id: string) => { const k = `${to.id} ${id}`; return !named.has(k) && !!named.add(k) };
   // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too.
   const find = (s: string) => {
     const w = s.trim().toLowerCase(); if (rowBy.has(w)) return { ri: rowBy.get(w)!, ty: 'FS' as const, keys: [w] };
     const mm = s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i); if (!mm) return { ri: -1, ty: 'FS' as const, keys: [w] };
-    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) ? +k - 1 : -1; return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: [w, k] };
+    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) ? +k - 1 : -1; return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: [w, k], lag: (mm[2] || /[a-z%]$/.test(w)) && LAG.test(s.slice(s.indexOf(mm[0]) + mm[0].length)) ? s : '' };
   };
   // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
   // though Jira names a link on both its rows).
@@ -318,15 +326,15 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
   const lost = (ri: number, keys: string[], blocks: boolean, l: Link) => { if (!on(ri)) return; miss++; const ks = keys.filter(k => k && (keyed || !/^\d+$/.test(k))); if (ks.length) refs.push({ item: rowItem[ri]!.id, keys: ks, blocks, link: l }) };
   rows.forEach((r, ri) => {
     if (!rowItem[ri]) return; const mine = on(ri);
-    for (const s of toks(r, 'deps')) { const h = find(s); if (rowItem[h.ri]) add(ri, h.ri, h.ty, mine); else lost(ri, h.keys, false, link('', h.ty)) }
+    for (const s of toks(r, 'deps')) { const h = find(s); if (mine && h.lag) lags.push(h.lag); if (rowItem[h.ri]) add(ri, h.ri, h.ty, mine); else lost(ri, h.keys, false, link('', h.ty)) }
     // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
-    for (const s of toks(r, 'blocks')) { const h = find(s); if (rowItem[h.ri]) add(h.ri, ri, h.ty, mine); else lost(ri, h.keys, true, link('', h.ty)) }
+    for (const s of toks(r, 'blocks')) { const h = find(s); if (mine && h.lag) lags.push(h.lag); if (rowItem[h.ri]) add(h.ri, ri, h.ty, mine); else lost(ri, h.keys, true, link('', h.ty)) }
   });
   for (const l of given ?? []) if (rowItem[l.to]) { if (rowItem[l.from]) add(l.to, l.from, l.type, on(l.to), l); else lost(l.to, [l.key ?? ''], false, link('', l.type, l.lag, l.st, l.note)) }
   const base = gates(kept, i => i.parent), guard = loopGuard([...base, ...cand.flatMap(c => c.from ? [[c.from.id, c.to.id] as const] : [])]);
   for (const [a, b] of base) guard.add(a, b);
   for (const { to, l, from } of cand) if (from && !guard.add(from.id, to.id)) loops.add(loopSay(to, from)); else { to.deps.push(l); nl++ }
-  return { nl, miss, cut, loops: [...loops], rowDeps, refs };
+  return { nl, miss, cut, loops: [...loops], lags, rowDeps, refs };
 }
 
 /**
@@ -418,6 +426,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   for (const d of relsIn ?? []) { const k = d.name.toLowerCase(); let rl = relBy.get(k); if (!rl) { rl = { id: nid(), name: d.name, target: '', status: 'planned', notes: '' }; relBy.set(k, rl); rels.push(rl) } Object.assign(rl, d) }
   // Custom field columns: a date in any form Due takes; a value that doesn't fit its field is left out.
   const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
+  const cfBad = cfc.map(([f]) => ({ name: f.name, num: f.type === 'number', vals: [] as string[] }));
   const cdf = cfc.map(([, c]) => dayFirst(rows.map(r => String(r[c] ?? '').trim())));
   rows.forEach((r, ri) => {
     const it = rowItem[ri]; if (!it) return;
@@ -425,20 +434,20 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
     cfc.forEach(([f, c], k) => {
       const raw = String(r[c] ?? '').trim(), d = f.type === 'date' ? pdate(raw, cdf[k]) : '';
       if (f.type === 'date' && raw && !d && on(ri)) unread++;
-      const x = cfParse(f, f.type === 'date' ? d : raw); if (x !== '' && x !== null) setCustom(it, f.id, x);
+      const x = cfParse(f, f.type === 'date' ? d : raw); if (x === null) { if (on(ri)) cfBad[k]!.vals.push(raw) } else if (x !== '') setCustom(it, f.id, x);
     });
   });
   // Every row's item is made, so a picked row lands where it would in a whole import; then only the picked rows' items,
   // the items above them and the releases they use are kept.
   const kept = pick ? keepPicked(items, rowItem, on) : items;
   const rl = pick ? rels.filter(r => kept.some(i => i.rel === r.id)) : rels;
-  const { nl, miss, cut, loops, rowDeps, refs } = importLinks(rows, rowItem, kept, rowBy, on, val, m.key! >= 0, pick && has, links);
+  const { nl, miss, cut, loops, lags, rowDeps, refs } = importLinks(rows, rowItem, kept, rowBy, on, val, m.key! >= 0, pick && has, links);
   // A column read into one a tool's reader added is read too.
   const used = new Set([...builtin, ...cfc.map(([, c]) => c)]); for (const c of [...used]) for (const o of from?.get(c) ?? []) used.add(o);
   const skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
-  return { items: kept, rels: rl, nl, miss, cut, loops, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, refs, loose, at, dup };
+  return { items: kept, rels: rl, nl, miss, cut, loops, sub, multiRel, skip, hasSt, unread, endFirst, lags, cfBad: cfBad.filter(f => f.vals.length), counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, refs, loose, at, dup };
 }
 
 /** amb: the imported objectives and features left unmatched because more than one in the plan has their name. clash:
@@ -640,6 +649,9 @@ export function impNotes(b: Built, x: Pick<Applied, 'loops' | 'found' | 'clash'>
   if (lp) nt.push(`${pl(lp, 'link')} would make a loop and will be skipped: ${few(loops)}.`);
   if (b.multiRel) nt.push(`${pl(b.multiRel, 'issue')} with more than one Fix Version will go in the first one: an item has one release.`);
   if (b.unread) nt.push(`${pl(b.unread, 'date')} could not be read for sure and will be left empty. Dates read best as 2027-03-31.`);
+  const ln = b.lags.length;
+  if (ln) nt.push(`${pl(ln, 'lag')} will be left out (${few(b.lags)}): the ${ln === 1 ? 'link comes' : 'links come'} in without ${ln === 1 ? 'it' : 'them'}, since a plan counts lag in steps, not in days.`);
+  for (const f of b.cfBad) { const n = f.vals.length, a = n === 1 ? 'is' : 'are'; nt.push(`${pl(n, `"${f.name}" value`)} ${f.num ? (n === 1 ? 'is not a number' : 'are not numbers') : `${a} not among that field's choices`} and will be left out: ${few([...new Set(f.vals)])}.`) }
   if (b.endFirst) nt.push(`${pl(b.endFirst, 'item')} ${b.endFirst === 1 ? 'has an end before its start' : 'have an end before their start'}; the start will be left empty.`);
   if (b.skip.length) nt.push(`Not imported, no matching plan field: ${b.skip.slice(0, 8).join(', ')}${b.skip.length > 8 ? ` and ${b.skip.length - 8} more` : ''}.`);
   return nt;

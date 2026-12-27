@@ -248,7 +248,7 @@ describe('downloads match actions.js', () => {
     const S = clone(plan), C = cm.recalc(S, { ...base, relPage: null }).C;
     // PI and Sprint (#336), Labels (#382) and Ticket key (#661) are columns the classic CSV doesn't have; the first three
     // are empty in these plans. The date columns' headers were renamed (#562); their cells are as before.
-    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
+    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target text or team,', ',Target,').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
     // The Jira download gained five columns at the end (#661: the status's own name, sprint, PI, the actual dates), and
     // a description with no notes starts with a line break where the classic one got the formula guard's apostrophe.
     const more = new RegExp(`(,${ex.JIRA_MORE.join(',')}|(,[^,"\\r\\n]*){${ex.JIRA_MORE.length}})(?=\\r\\n|$)`, 'g');

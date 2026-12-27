@@ -2,7 +2,8 @@
 // open plan, restore and download a version, and name the current point. div#hp is always there; it has content only
 // while v.histOpen, when App wraps it and its width handle in the History landmark.
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError, download, fileSafe } from '../state/api';
+import { api, ApiError, download } from '../state/api';
+import { fileSafe } from '../model/fileName';
 import { cell } from '../state/cell';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { conflict, dtFmt, flush, restored, setView, store, toast, versionSaved } from '../state/store';

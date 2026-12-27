@@ -747,7 +747,12 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   same links from the other end. A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
   start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
-  column that holds dates. A field with no such column says *Not in file*.
+  column that holds dates. A field with no such column says *Not in file*; only
+  *Name* must have one. A heading the file has more than once says which one is
+  read ("Labels (1 of 3)") or that all are.
+- An Excel workbook of several sheets opens on the first one that has rows, and *Sheet* picks another.
+- What a plan can't hold is left out and the notes say so: a dependency's lag in days (`2FS +2d`; a plan counts lag in
+  steps), a value that isn't one of a custom field's choices, and a number field's value that isn't a number.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with
   dots (`05.03.2027`) are always day first. A date the import can't be sure of
@@ -794,7 +799,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   `relyk-chains-backup-YYYY-MM-DD.json`. Importing that file lists its plans first, each with a box: plans already in
   your list start unticked (restoring one makes a second copy), and plans that can't be read are greyed out. *Restore*
   brings back the ticked ones as new plans and says how many came back and which couldn't be read. Plan exports (*Download plan (JSON)*,
-  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
+  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`, with the name's letters in any alphabet.
 - *Settings* (Plan settings, shared by everyone) > *Item IDs* switches features and tasks from outline
   numbers (`1.2.3`) to their ticket keys (`UDM-123`) everywhere, CSV export
   included. Items without a key keep their number.
@@ -971,7 +976,9 @@ feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
 dialog's notes say so. Imported into the plan it came from (*This plan*), it
 changes only what you changed in the sheet: a milestone or external under a
-feature is found by its name and stays where it is.
+feature is found by its name and stays where it is. *Target text or team* is a
+milestone's or release's own words for when, or an external's team; a CSV from
+before, where that column is headed *Target*, still reads.
 
 ## Portfolio
 

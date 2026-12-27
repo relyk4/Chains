@@ -3,7 +3,8 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
-import { download, fileSafe } from './state/api';
+import { download } from './state/api';
+import { fileSafe } from './model/fileName';
 import { exportText } from './model/export';
 import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';

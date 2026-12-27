@@ -126,8 +126,9 @@
  --pf-name:340px;--pf-name-sm:220px;--pf-num:88px;--pf-flag:128px;--pf-meter:40px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:940px;--pf-min-sm:820px;
  /* The Settings page (#250): its column, its label column, the most a text field there grows, its help's measure, and the section index's width. */
  --set-col:680px;--set-wide:960px;--set-lbl:200px;--set-field:320px;--set-idx:200px;
- /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, and the paste box's height. */
- --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
+ /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, the paste box's height, and the dialog's
+    width once a file's rows are listed, so that every column fits. */
+ --imp-w:1240px;--imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
  /* The logs (Decision log #330, Risks & issues #328, one layout #355; the Status report's list too): the list's width, a
     text box's least height, the details panel's most width, a list filter's least width, and the empty state's icon and column. */
  --log-list:320px;--log-text-h:96px;--log-pane:1040px;--rm-kc:280px;--rm-kday:96px;--rm-tips:420px;--log-filt:140px;--log-wash:96px;
