@@ -18,7 +18,9 @@ export function Checklist({ it }: { it: Item }) {
   return <div className="ckl">
     {cs.length ? <ul>{cs.map((c, i) => <li key={c.id} className={c.done ? 'done' : undefined}>
       <Checkbox checked={!!c.done} aria-label={`Done: ${c.t || 'untitled step'}`} data-ck={c.id} onChange={v => edit(it.id, l => { const x = l.find(y => y.id === c.id); if (!x) return; if (v) x.done = true; else delete x.done })} />
-      <input value={c.t} maxLength={CHECK_LEN} aria-label={`Checklist step ${i + 1}`} onFocus={beginEdit} onChange={e => { const v = e.target.value; edit(it.id, l => { const x = l.find(y => y.id === c.id); if (x) x.t = v }, true) }} />
+      <input value={c.t} maxLength={CHECK_LEN} aria-label={`Checklist step ${i + 1}`} onFocus={beginEdit} onChange={e => { const v = e.target.value; edit(it.id, l => { const x = l.find(y => y.id === c.id); if (x) x.t = v }, true) }}
+        // A step left with no words goes, as adding one without words does nothing (#616).
+        onBlur={e => { if (!e.target.value.trim()) edit(it.id, l => { const x = l.findIndex(y => y.id === c.id); if (x >= 0) l.splice(x, 1) }) }} />
       <IconButton icon="trash" label="Remove step" className="sm" onClick={() => edit(it.id, l => { const x = l.findIndex(y => y.id === c.id); if (x >= 0) l.splice(x, 1) })} />
     </li>)}</ul> : null}
     <div className="ckl-add"><input id="f-ckadd" value={txt} maxLength={CHECK_LEN} disabled={full} placeholder={full ? `At most ${CHECK_MAX} steps` : 'Add a step and press Enter'} aria-label="New checklist step"

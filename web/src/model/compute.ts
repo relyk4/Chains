@@ -1,7 +1,7 @@
 // compute(), relStats(), calc(), recalc(), the status filter, rowsVisible(), selChain() and focusSet().
 // Ported from the classic core.js (kept in web/test/classic/). The classic page read globals (S, C, map, kids, sel, …); here each function takes the
 // plan, the computed results and the view state it needs. test/golden.test.ts checks them against core.js.
-import { dn, fd, days } from './core';
+import { dn, fd, days, KIND, LBL } from './core';
 import { today } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
 import { hasLabel, labKey } from './labels';
@@ -254,6 +254,16 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  for (const f of S.items) if (f.type === 'feat') { const ts = tasksUnder(C, f); if (!ts.length || f.id === sel || ts.some(t => s.has(t.id)) || anyIn(f)) s.add(f.id) }
  for (const o of S.items) if (o.type === 'obj') { const fs = (C.kids[o.id] || []).filter(f => f.type === 'feat'); if (!fs.length || o.id === sel || fs.some(f => s.has(f.id)) || anyIn(o)) s.add(o.id) }
  return s;
+}
+/** Why the filter hides n, for its ghost on the map (#552, #616): a word or two and the same for a tip, both '' when the
+ * reason has no short name. Only a task the Sprint filter hides names its sprint. */
+export function whyHidden(C: Computed, flt: Flt, n: Item): { word: string; tip: string } {
+ if (n.type === 'feat' || n.type === 'obj') return { word: KIND[n.type].toLowerCase(), tip: 'none of its tasks show' };
+ if (n.type === 'task' && flt.sprints?.length && !flt.sprints.includes(n.sprint || '')) return { word: n.sprint || 'no sprint', tip: n.sprint ? 'in ' + n.sprint : 'no sprint' };
+ const st = n.type === 'task' ? C.eff[n.id]! : 'done';
+ if (n.type === 'task' ? flt.hide.includes(st) : flt.hide.includes('done') && C.done(n.id)) { const w = (n.type === 'ext' ? 'Delivered' : n.type === 'ms' ? 'Reached' : LBL[st]!.split(',')[0]!).toLowerCase(); return { word: w, tip: w } }
+ if (n.type === 'task' && (flt.owners?.length || flt.teams?.length || flt.mine !== undefined)) return { word: n.owner.trim() || 'no owner', tip: n.owner.trim() ? 'owned by ' + n.owner.trim() : 'no owner' };
+ return { word: '', tip: '' };
 }
 /** The steps the map shows: all, or with the filter's "Close up empty steps" only those holding a shown task. */
 export function stepsShown(C: Computed, flt: Flt) {

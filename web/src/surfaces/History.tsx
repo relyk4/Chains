@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { KIND } from '../model/core';
 import { TYPE_KEY } from '../model/history';
+import { linksText } from '../model/textLinks';
 import { api, ApiError, download, fileSafe } from '../state/api';
 import { cell } from '../state/cell';
 import { usePlan, useStore, useView } from '../state/hooks';
@@ -32,8 +33,9 @@ const bare = ['Created', 'Deleted', 'Plan created'];
 
 /** One change's "field old → new", shared with the item history. */
 function Delta({ c }: { c: Change }) {
+  const { S, C } = usePlan(), say = (t: string) => linksText(t, S, C) || 'empty';
   const arrow = (c.old || c.new) && !bare.includes(c.field);
-  return <>{c.field + (arrow ? ' ' : '')}{arrow ? <><span className="hold">{c.old || 'empty'}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{c.new || 'empty'}</span></> : null}</>;
+  return <>{c.field + (arrow ? ' ' : '')}{arrow ? <><span className="hold">{say(c.old)}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{say(c.new)}</span></> : null}</>;
 }
 
 function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {

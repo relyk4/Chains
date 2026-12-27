@@ -379,7 +379,7 @@ can type in.
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
   feature's. On the map, a link to work the filter hides ends in a small
-  ghost naming it and its sprint (click it to open that item), and shown work
+  ghost naming it and why it's hidden, its sprint or its status, say (click it to open that item), and shown work
   that waits on other shown work only through hidden tasks gets a dashed
   *via* line; its tip lists what's in between.
 - Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
@@ -798,7 +798,8 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   task bars (they fill their step by default), and *Task box shows* >
   *Ticket key only* shows just each task's ticket key on them. Drag a step's
   right edge on the map to resize just that step (Shift+drag resizes them
-  all); step widths are saved with the plan, so a wide step leaves room for
+  all; with the edge focused, the arrow keys do it, Shift for bigger steps, Alt
+  for all of them); step widths are saved with the plan, so a wide step leaves room for
   dependency lines after fixed-width bars.
 - The account menu's *Theme* picks System (follow your computer), Light or
   Dark. It is saved in your browser, not in the plan.

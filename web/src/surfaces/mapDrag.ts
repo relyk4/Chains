@@ -504,8 +504,9 @@ function sizing(kx: K) {
       e.preventDefault(); lbSet(G.LW0 + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10));
       x.post(() => q(grid(), '.lbw[tabindex]')?.focus({ preventScroll: true }));
     } else if (t.matches('.stw') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      e.preventDefault(); const ci = +t.dataset.ci!, dw = e.key === 'ArrowLeft' ? -10 : 10, sl = hsGet('map');
-      if (e.shiftKey) stSet(G.CW0 + dw, sl > 0 ? G.cu(sl - G.X0) : null, G.LW); else stPut(String(G.vs[ci]), Math.max(stMin(st().S.taskW), G.w0[ci]! + dw));
+      e.preventDefault(); const ci = +t.dataset.ci!, dw = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10), sl = hsGet('map');
+      // Shift is a bigger step, as on every other edge; Alt resizes every step, as Shift+drag does (#616).
+      if (e.altKey) stSet(G.CW0 + dw, sl > 0 ? G.cu(sl - G.X0) : null, G.LW); else stPut(String(G.vs[ci]), Math.max(stMin(st().S.taskW), G.w0[ci]! + dw));
       x.post(() => q(grid(), `.stw[data-ci="${ci}"]`)?.focus({ preventScroll: true }));
     } else if (t.matches('.tlrz') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault(); setTlH(tlNow() + (e.key === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 50 : 10));
