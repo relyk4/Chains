@@ -200,7 +200,8 @@ Jira. The [README](../README.md) has the short tour.
   to the plan, and follows it (a bar can span several features; its status
   turns red when the work is late or blocked, amber when at risk, unless you
   set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
-  *Add to plan* turns a roadmap-only entry into a real item. *Add* also draws
+  *Add to plan* turns a roadmap-only entry into a real item with its dates (a
+  bar becomes an objective with a target start and end). *Add* also draws
   on the roadmap only: a *Symbol* (diamond, circle, square, triangle, star,
   arrow up or down), *Text* for a note, and a *Line*.
   - **Start from the plan.** An empty roadmap offers *Build from the plan*:
