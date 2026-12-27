@@ -745,7 +745,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
-  start"), never from letters inside another word; a date field also needs a
+  start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
   column that holds dates. A field with no such column says *Not in file*.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with
