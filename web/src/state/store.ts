@@ -11,12 +11,12 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import { planDelta, type Delta } from '../model/conflict';
-import { putBackSay, withoutLocked } from '../model/putBack';
+import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
-import { lockedChange, lockedSay } from '../../../shared/locks';
+import { lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
@@ -259,9 +259,10 @@ export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state
 
 // ------------------------------------------------------------------ toasts
 let toastT: Timer;
+const TOAST_MS = 4200;
 export interface ToastAct { label: string; run: () => void }
 /** Show a message; with `act`, a button too, and the toast stays a little longer so it can be reached. */
-export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : 4200) }
+export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : TOAST_MS) }
 /** Hides the toast now (a cancelled drag takes back the toast it was updating). */
 /** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
 export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }
@@ -370,30 +371,39 @@ async function saveNow(s: string, force: boolean): Promise<boolean> {
     else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
     else if (!e.status || e.status >= 500) { set({ save: { text: 'Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', cls: 'err', tip: '', retry: true } }); saveT = setTimeout(flush, 5000) }
     else {
-      const r = e.status === 403 ? await lockArrived(id) : 'other';
+      const r = e.status === 403 ? await lockArrived(id, force) : 'other';
       if (r === 'other') setSave('Not saved: ' + e.message, 'err');
       return r === 'put back';
     }
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
   return false;
 }
-// What the last put-back said, for openPlan() to say again once another plan is open.
-let backSaid = '';
+// What the last put-back said, of which plan, until it has had its time on screen: another plan opening, or an action's
+// own message, would take it away sooner, so they say it again.
+let backSaid: { id: string; text: string; until: number } | null = null;
+const backLeft = () => (backSaid && Date.now() < backSaid.until ? backSaid : null);
+/** An action's own message, with what a put-back just before it said. */
+export function toastWithBack(msg: string) { const b = backLeft(); toast(b ? `${msg} ${b.text}` : msg) }
 /** A save was refused (403): when that is for a field lock this page hadn't heard of (#829), takes the lock in and puts the
  * edits it refuses back, keeping the others, so what is left saves. Undo starts over, so it can't bring them back. 'other':
- * it was refused for something else. */
-async function lockArrived(id: string): Promise<'put back' | 'done' | 'other'> {
+ * it was refused for something else. keep: this was Keep mine, saving over someone else's copy. What the locks cover is
+ * then taken from their copy, or a locked field they changed too would have every try refused. */
+async function lockArrived(id: string, keep: boolean): Promise<'put back' | 'done' | 'other'> {
   const p = await db.get(id).catch(() => null);
   if (state.cur?.id !== id) return 'done';
   if (!p) return 'other';
   setAccess(p);
   if (!canEdit(state)) return 'done';
-  const locks = locksOn(state);
-  if (!locks || !lockedChange(JSON.parse(lastSaved), state.plan.S, locks)) return 'other';
-  const r = withoutLocked([lastSaved, ...hist.slice(histSaved), JSON.stringify(state.plan.S)], locks);
-  histClear(); if (pend) pend = JSON.stringify(r.S);
+  const locks = locksOn(state); if (!locks) return 'other';
+  const now = JSON.stringify(state.plan.S), title = state.plan.S.title;
+  const r = lockedChange(JSON.parse(lastSaved), state.plan.S, locks) ? withoutLocked([lastSaved, ...hist.slice(histSaved), now], locks) : null;
+  let S = r?.S ?? state.plan.S, say = r && putBackSay(r);
+  const theirs = keep && unview(S) !== unview(JSON.parse(lastSaved) as Plan) ? norm(p.data) : null, over = theirs && lockedChanges(theirs, S, locks);
+  if (over?.length) { S = takeLocked(S, theirs!, locks) ?? S; say ??= `${lockedSay(...over)}, so the saved copy's was kept.` }
+  if (!say || JSON.stringify(S) === now) return 'other';
+  histClear(); if (pend) pend = JSON.stringify(S);
   set({ save: savedSay({ ...p, updated: state.cur.updated ?? 0 }) });
-  commit(r.S); backSaid = putBackSay(r); toast(backSaid);
+  commit(S); toast(say); backSaid = { id, text: `${title}: ${say}`, until: Date.now() + TOAST_MS };
   return 'put back';
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
@@ -522,9 +532,8 @@ export const isConflicted = () => conflicted;
 
 // ------------------------------------------------------------------ plans
 export async function openPlan(id: string) {
-  backSaid = '';
-  const from = state.plan.S.title; if (state.cur) await flush();
-  const said = backSaid;
+  if (state.cur) await flush();
+  const said = backLeft();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
   conflicted = false; histClear(); behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
@@ -536,7 +545,7 @@ export async function openPlan(id: string) {
   });
   commit(S, { ...v, railOpen: false });
   // Edits of the plan just left were put back (#829): said here, as its own toast went with it.
-  if (said) toast(`${from}: ${said}`);
+  if (said && said.id !== p.id) toast(said.text);
   return true;
 }
 /** The save line for a version loaded from the server: when it was saved, and by whom in its tooltip. */
@@ -640,14 +649,14 @@ export async function newPlan(data: Plan | null, name?: string) {
 }
 export async function duplicatePlan() {
   await flush();
-  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toast('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
+  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
 }
 export async function archivePlan() {
   await flush();
   try {
     await db.patch(state.cur!.id, { archived: true }); const rest = state.plans.filter(p => p.id !== state.cur!.id); set({ plans: rest, cur: null });
     if (rest.length) await openPlan(rest[0]!.id); else await lastGone();
-    toast('Plan archived. Find it with the archive button next to Plans in the sidebar.');
+    toastWithBack('Plan archived. Find it with the archive button next to Plans in the sidebar.');
   } catch (e) { toast((e as Error).message) }
 }
 export async function restorePlan(id: string) {

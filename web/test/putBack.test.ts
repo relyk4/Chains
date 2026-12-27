@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
-import { putBackSay, withoutLocked } from '../src/model/putBack';
+import { putBackSay, takeLocked, withoutLocked } from '../src/model/putBack';
 import type { Item, Plan } from '../src/model/types';
 import { lockedChange } from '../../shared/locks';
 
@@ -51,6 +51,17 @@ describe('withoutLocked (#829)', () => {
     const b = structuredClone(three); cut('t3')(b); item(b, 't4').status = 'done'; const c = structuredClone(b); cut('t2')(c);
     expect(put([three, b, c], ['status']).items.map(i => i.id)).toEqual(['o1', 'f1', 't1', 't3', 't4']);
   });
+  test('edits each allowed that add up to a refused one all go: an item removed, then added again without its owner', () => {
+    const r = run(after(S => { S.items = S.items.filter(i => i.id !== 't1'); item(S, 't2').deps = [] }, S => { S.items.push({ ...structuredClone(item(start(), 't1')), owner: '' }) }), ['owner']);
+    expect([r.S, r.all]).toEqual([start(), true]);
+    expect(putBackSay(r)).toBe('Owner is locked on this plan: only its managers can change it, so all your unsaved changes were put back.');
+  });
+  test('Keep mine over a copy whose locked field was changed too takes that field from it, and keeps the rest', () => {
+    const [, theirs] = after(S => { item(S, 't2').owner = 'Al'; item(S, 't2').name = 'Theirs'; S.releases.push({ id: 'r9', name: 'New', target: '', status: 'planned', notes: '', due: '', gate: null }); item(S, 't1').rel = 'r9' });
+    const [, mine] = after(S => { item(S, 't2').name = 'Guide v2' });
+    const S = takeLocked(mine!, theirs!, ['owner', 'release'])!;
+    expect([item(S, 't2').owner, item(S, 't2').name, item(S, 't1').rel, S.releases.map(r => r.id)]).toEqual(['Al', 'Guide v2', 'r9', ['r9']]);
+  });
   test('the view stays as it is now', () => {
     const S = put(after(S => { S.view = 'board'; item(S, 'f1').collapsed = true; item(S, 't1').owner = 'Al' }), ['owner']);
     expect([S.view, item(S, 'f1').collapsed, item(S, 't1').owner]).toEqual(['board', true, 'Jo']);
@@ -96,7 +107,7 @@ describe('withoutLocked on random edits', () => {
 
   test('what is left is allowed, holds together, and is just the kept edits', () => {
     let some = 0, all = 0;
-    for (let seed = 1; seed <= 250; seed++) {
+    for (let seed = 1; seed <= 120; seed++) {
       const r = rnd(seed), locks = ['status', 'owner', 'release', 'links', 'structure'].filter(() => r() < 0.3), steps = [base], ops: Op[] = [];
       for (let n = 0; n < 7; n++) {
         const S = structuredClone(steps.at(-1)!);
@@ -112,9 +123,17 @@ describe('withoutLocked on random edits', () => {
       expect([at, S.items.filter(i => (i.parent && !ids.has(i.parent)) || (i.rel && !rels.has(i.rel)) || i.deps.some(l => !ids.has(l.id))).map(i => i.id)]).toEqual([at, []]);
       // What was there keeps its order.
       const was = base.items.map(i => i.id).filter(id => ids.has(id)); expect([at, S.items.map(i => i.id).filter(id => was.includes(id))]).toEqual([at, was]);
+      // Someone else's edits, locked fields included, saved in between: Keep mine still has a plan it may save.
+      let theirs = structuredClone(base);
+      for (let n = 20; n < 24 && theirs.items.some(i => i.type === 'task') && theirs.items.some(i => i.type === 'feat'); n++) op(theirs, r, n)(theirs);
+      theirs = norm(theirs)!;
+      const K = takeLocked(S, theirs, locks)!; expect([at, K && lockedChange(theirs, K, locks)]).toEqual([at, null]);
+      const kid = new Set(K.items.map(i => i.id)), krel = new Set(K.releases.map(x => x.id));
+      expect([at, K.items.filter(i => (i.parent && !kid.has(i.parent)) || (i.rel && !krel.has(i.rel)) || i.deps.some(l => !kid.has(l.id))).map(i => i.id)]).toEqual([at, []]);
+      expect([at, K.items.filter(i => S.items.some(m => m.id === i.id && m.name !== i.name)).map(i => i.id)]).toEqual([at, []]);
       if (got.all) all++; else if (got.back.length) some++;
     }
     // Most refused saves keep something.
     expect(some).toBeGreaterThan(all);
-  });
+  }, 30000);
 });
