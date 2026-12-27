@@ -780,7 +780,9 @@ try {
   B.close();
 
   // team-wide holidays (#104): on every row, named on hover; everyone reads the list, an admin changes it for everyone
-  const december = async P => {for (let i = 0; i < 24 && !P.$('#cal-month').textContent.startsWith('December'); i++) {P.$('#cal-next').click(); await settle()}};
+  // From mid-December it is next year's: Sam's sample Training starts today for two days, and time off over Christmas can't be marked worked (#864).
+  const decemberName = `December ${+today.slice(0, 4) + (today.slice(5) >= '12-15' ? 1 : 0)}`;
+  const december = async P => {for (let i = 0; i < 24 && P.$('#cal-month').textContent !== decemberName; i++) {P.$('#cal-next').click(); await settle()}};
   $('#cal-today').click(); await settle(); await december(A);
   const xmas = $$('#ooo-grid thead th.hol').find(th => /, Christmas Day$/.test(th.getAttribute('aria-label')))?.dataset.date;
   const xcells = $$(`#ooo-grid tbody td[data-date="${xmas}"]`);
