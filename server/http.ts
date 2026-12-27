@@ -167,7 +167,8 @@ function target(url: string): string {
 }
 
 export function makeHandler(files: StaticFiles) {
-  /** Replies the log skips: Scrum poker, Retrospectives, Standup, Health check and Ideas polls with nothing new. */
+  /** Replies the log skips: Scrum poker, Retrospectives, Standup, Health check and Ideas polls with nothing new, and
+   * meeting chat (#863), which leaves no trace of who talked when. */
   const quiet = new WeakSet<Response>();
 
   return async function handle(req: Request, server: Server<unknown>): Promise<Response> {
@@ -335,6 +336,7 @@ export function makeHandler(files: StaticFiles) {
     const out = sendJson(res[0], res[1]);
     if (setCookie) out.headers.append("Set-Cookie", setCookie);
     if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros" || parts[1] === "standups" || parts[1] === "pulse" || parts[1] === "ideas") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
+    if (parts[1] === "chat" && res[1] < 500) quiet.add(out);
     return out;
   }
 }

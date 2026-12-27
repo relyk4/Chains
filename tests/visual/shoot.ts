@@ -83,6 +83,12 @@ const poker = (revealed: boolean): Prep => async c => {
   c.hash = '#poker=' + id;
 };
 /** Signed in as Pat, the team's PM. */
+/** Three chat messages (one each, under the send limit when states follow each other) in the meeting `prep` opened; `room` names it. */
+const chatty = (prep: Prep, room: (c: Ctx) => string): Prep => async c => {
+  await prep(c);
+  for (const [who, text] of [[PAT, 'Morning all. Notes for the first one: https://example.com/wiki/extract'], [SAM, 'Is the validation part of it?'], [MO, 'No, that is the next story.\nThis one only loads the feed.']] as const) await api(c.url, 'chat/' + room(c), 'POST', { text }, who);
+};
+const openChat = async (p: Page) => { await p.click('#chat-btn'); await p.waitForSelector('.chat-m'); await p.waitForTimeout(300) };
 const asPat: Prep = c => { c.init['planner.demo'] = PAT; return Promise.resolve() };
 const openPeople = async (p: Page) => { await p.evaluate(() => { location.hash = '#settings/people' }); await p.waitForSelector('#pt-tab-teams') };
 const openTeam = async (p: Page) => { await openPeople(p); await press('#pt-tab-teams')(p); await press('#pt-teams [data-team] .pt-mo')(p); await p.waitForSelector('#pt-mem-list') };
@@ -215,6 +221,8 @@ const STATES: State[] = [
     if (!fed) await press('#to-mo-fed')(p);
     await p.evaluate(() => document.getElementById('to-months')!.scrollIntoView()); await p.waitForTimeout(300) } }))),
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  // The chat beside a round (#863), with a message from three people and a link.
+  { name: 'poker-chat', team: true, prep: chatty(poker(false), c => 'poker:' + c.hash.split('=')[1]), run: openChat },
   { name: 'retro-lobby', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.waitForTimeout(150) } },
   // Before #394 the lobby has no list view: the reference page shows its lobby as is.
   { name: 'retro-lobby-list', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.evaluate(() => document.querySelector<HTMLElement>('[data-rtview="list"]')?.click()); await p.waitForTimeout(150) } },

@@ -44,6 +44,10 @@ export const K = {
   /** Per signed-in person and team (#486): this browser's copy of their dashboard layout (the server keeps it, #517),
    * JSON {widgets: [{id, kind, plan, w, tall, …}], synced}; absent: the team's default pins. */
   dash: (p: number, team: number) => `planner.dashboard.${p}.${team}`,
+  /** Per signed-in person (#863): '1' keeps the chat panel open beside a meeting. */
+  chatOpen: (p: number) => 'planner.chat.' + p,
+  /** Session only, per signed-in person and meeting (#863): the id of the newest chat message seen. */
+  chatRead: (p: number, room: string) => `planner.chatread.${p}.${room}`,
 } as const;
 
 export const LS = {

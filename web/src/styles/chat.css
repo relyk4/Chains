@@ -1,0 +1,52 @@
+/* ======================================================================= Meeting chat (#863)
+   A .panel docked under the meeting's bar on the right; the meeting's page ends at its edge. Under 900px it is a sheet
+   over the meeting. Messages (.chat-m) in a log that scrolls, several in a row from one person under one name
+   (.chat-by); a message's buttons (.chat-acts) show over its corner while it is pointed at or focused. */
+.chat-b .cnt{margin-left:0}
+/* The bar is full by a laptop's width: the icon, with the count when there is one, and the deck's name (it is in the
+   options too) gives the session's name its room. On a phone the count sits on the button's corner, and how many are here
+   is left to the table. */
+@media(max-width:1280px){
+ .appbar>.btn.chat-b:has(.bl){width:auto;min-width:var(--ctl-sm);padding:0 var(--s3)}
+ .chat-b .bl,.pk-bar:has(.chat-b) .pk-deckpill{display:none}
+}
+@media(max-width:480px){
+ .appbar>.btn.chat-b:has(.bl){position:relative;width:var(--ctl-sm);padding:0}
+ .chat-b .cnt{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2))}
+ .pk-bar:has(.chat-b) .pk-head{min-width:5em}
+ .pk-bar:has(.chat-b) .pk-pill{display:none}
+}
+.panel.chat{--pw:var(--chat-w);top:var(--ab,0px);display:flex;flex-direction:column;padding:0;box-shadow:none;overflow:hidden}
+.chat>.panel-hd{position:static;flex:none;margin:0}
+.chat-log{position:relative;flex:1;min-height:0;padding:0 0 var(--s3);overflow-y:auto;overscroll-behavior:contain}
+.chat-log>.empty-state{margin:var(--s4) var(--s5)}
+.chat-m{position:relative;padding:var(--s1) var(--s5)}
+.chat-m.first{margin-top:var(--s4)}
+.chat-m:first-child{margin-top:var(--s3)}
+@media(hover:hover){.chat-m:hover{background:var(--hover)}}
+.chat-m:focus-visible{outline-offset:calc(-1*var(--focus-w))}
+.chat-by{display:flex;align-items:baseline;gap:var(--s3);margin:0;font-size:var(--t-sm)}
+.chat-by b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-medium)}
+.chat-by .muted{font-size:inherit;font-weight:var(--w-regular)}
+.chat-m time{flex:none;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.chat-t{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-t a{color:var(--accent)}
+.chat-t.gone{color:var(--mute);font-style:italic}
+.chat-acts{position:absolute;top:calc(-1*var(--s4));right:var(--s4);z-index:1;display:flex;border:1px solid var(--rim);border-radius:var(--r-2);background:var(--bg);box-shadow:var(--e1)}
+.chat-m:first-child .chat-acts{top:0}
+.chat-new{align-self:center;flex:none;margin:var(--s2) 0}
+.chat-box{flex:none;padding:var(--s3) var(--s4) var(--s4);border-top:1px solid var(--line)}
+.chat-box p{margin:0 0 var(--s2)}
+.chat-row{display:flex;align-items:flex-end;gap:var(--s2)}
+.chat-row textarea{flex:1;min-width:0;min-height:var(--ctl);height:auto;max-height:var(--chat-in-h);field-sizing:content;resize:none}
+.chat-row .btn{flex:none}
+@media(min-width:901px){
+ .main:has(>.chat,>.content>.chat){padding-right:var(--chat-w)}
+ .main:has(>.chat,>.content>.chat)>.appbar{margin-right:calc(-1*var(--chat-w))}
+}
+/* Up to a laptop's width the poker round needs the room, so the story list steps aside, as for a task's panel (#809). */
+@media(min-width:901px) and (max-width:1280px){
+ .poker:has(>.chat) .pk-body{grid-template-columns:minmax(0,1fr)}
+ .poker:has(>.chat) .pk-stories{display:none}
+}
+@media(max-width:900px){.panel.chat{--pw:100%;top:0;border-left:0}}

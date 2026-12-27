@@ -12,6 +12,9 @@ import { setting } from "./groups";
 import type { Person } from "./access";
 import { err, type Reply } from "./routes";
 
+/** Meeting chat (#863): on each module that holds a meeting, on until an admin turns it off. */
+const CHAT = { id: "chat", name: "Chat in the meeting", on: true };
+
 /** Who may use a module (#429). all: everyone; view: everyone sees it, only PMs and admins change it; pm: only PMs
  * and admins see it. */
 export type Access = "all" | "view" | "pm";
@@ -52,7 +55,7 @@ export const MODULES: Module[] = [
     // Fixed (#429): members see the Team, Week, Month and Year tabs; Time off and velocity refuse them per endpoint.
     levels: ["all"] },
   { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
-    paths: ["poker"], kinds: [], options: [], levels: ["all", "pm"] },
+    paths: ["poker"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   { id: "retros", name: "Retrospectives", description: "Live retro boards per team and sprint; actions become plan tasks and finished retros are kept.",
     paths: ["retros"], kinds: [], options: [], levels: ["all", "pm"] },
   // Its changes were always the team's PM's and admins' (objectives.ts), so `view` is how it always was: members read

@@ -126,6 +126,7 @@ those semantics.
 | `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
 | `comments.ts` | comments on plan items (#376): the `item_comments` table and `/api/plans/<id>/comments`, `/api/plans/<id>/items/<item>/comments` |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
+| `chat.ts`, `chatRoutes.ts` | meeting chat (#863): the rooms in memory, `/api/chat/<room>` |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
 ### How the server works
@@ -390,6 +391,14 @@ those semantics.
   what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
   session moves it to `archive`, the last 50, also written to the
   `poker_archive` table and read back at start (decision 98).
+- **Meeting chat** (#863, decisions 242 and 243; `server/chat.ts` the rooms and
+  their limits, `server/chatRoutes.ts` the routes and who may open a room,
+  `state/chat.ts`, `surfaces/Chat.tsx`): rooms are a `Map` in the server's
+  memory, each with its own `rev`. A room's kind (`KINDS`) calls the meeting's
+  own check (`openSession()` for poker), and the meeting calls `endRoom()` when
+  it ends. The page has no timer for it: the meeting's poll calls `pollChat()`.
+  A new meeting needs one entry in `KINDS`, the `chat` option on its module,
+  `pollChat()` in its poll and `ChatButton` and `ChatPanel` on its page.
 - **Decision log** (#330, decision 102; `state/decisions.ts`,
   `surfaces/Decisions.tsx`, `normDecisions()` in `model/core.ts`): plan data,
   not a team tool. Decisions are the plan's optional `decisions`, edited with

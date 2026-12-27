@@ -1378,6 +1378,32 @@ try {
     press(P, '8', P.$('#pk-title-in')); press(P, 't', P.$('#pk-title-in')); await settle();
     ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing and starts no countdown');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+    // Chat in the meeting (#863): Mo writes, Nia's closed Chat button counts it, she opens it and answers; keys typed there never reach the round.
+    {const msgs = X => X.$$('#chat-log .chat-t').map(x => x.textContent);
+      ok(P.$('#chat-btn') && !P.$('#chat'), 'a poker session has a Chat button, closed at first');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the empty chat');
+      ok(P.$('#chat-none').textContent === 'No messages yet. Say hello.' && P.$('#chat-send').disabled, 'an empty chat says hello');
+      P.typeTo(P.$('#chat-in'), 'Is this one a 5?'); press(P, '5', P.$('#chat-in')); press(P, 't', P.$('#chat-in')); await settle();
+      ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'typing 5 in the chat picks no card, and T starts no countdown');
+      press(P, 'Enter', P.$('#chat-in')); await live(() => msgs(P)[0] === 'Is this one a 5?' && P.$('#chat-in').value === '', 'Mo\'s message, sent by Enter');
+      ok(P.$('.chat-by b').textContent.endsWith(' (you)'), 'your own messages are marked (you)');
+      await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count');
+      ok(Q.$('#chat-btn').getAttribute('aria-label') === 'Chat, 1 unread' && !Q.$('#chat'), 'the closed Chat button counts the message she hasn\'t read');
+      Q.$('#chat-btn').click(); await live(() => msgs(Q).length === 1, 'the message on Nia\'s page');
+      ok(!Q.$('#chat-btn .cnt') && !Q.$('.chat-by b').textContent.includes('(you)'), 'opening the chat shows it and clears the count');
+      Q.typeTo(Q.$('#chat-in'), 'See https://example.com/a_(b).\n<b>Yes</b>'); Q.$('#chat-send').click(); await live(() => msgs(P).length === 2, 'Nia\'s answer on Mo\'s page');
+      ok(msgs(P)[1] === 'See https://example.com/a_(b).\n<b>Yes</b>' && P.$('.chat-t a').getAttribute('href') === 'https://example.com/a_(b)' && !P.$('.chat-t b'), 'an address is a link, and markup stays text');
+      Q.$('[data-msg]').focus(); await settle();
+      ok(!Q.$('[data-rmmsg]'), 'someone not in charge has no delete on another\'s message');
+      P.$$('[data-msg]')[1].focus(); await settle(); P.$('[data-rmmsg]').click(); await live(() => msgs(Q)[1] === 'Message deleted', 'the delete on Nia\'s page');
+      ok(msgs(P)[1] === 'Message deleted', 'who started the session deletes anyone\'s message, and its place stays');
+      Q.$('#chat [aria-label="Close the chat"]').click(); await settle();
+      ok(!Q.$('#chat'), 'the panel closes to its button');
+      P.$('#pk-task').click(); await live(() => P.$('#dr.open'), 'the task\'s panel');
+      ok(!P.$('#chat'), 'opening the task\'s panel closes the chat (#809)');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat'), 'the chat again');
+      ok(!P.$('#dr.open'), 'and opening the chat closes the task\'s panel');
+      P.$('#chat-btn').click(); await settle()}
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo

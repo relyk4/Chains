@@ -1,0 +1,116 @@
+// ChatTest: meeting chat (#863) with demo sign-in's sample people. A room opens to whoever may open its meeting and
+// answers anyone else as the meeting does; its limits' statuses and texts; it goes with its meeting; an admin turns it off
+// per module; and nothing said in it is on disk, in a backup or in the log.
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ADA, demoServer, http, inOrder, MO, NIA, PAT, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
+
+const SLOW = [429, { error: "You're sending messages too fast; wait a few seconds" }];
+
+describe("ChatTest", () => {
+  const d = demoServer(), { call, as } = d;
+  let sid = "", room = "", mid = 0, rev = 0;
+
+  inOrder({
+    async test_1_a_poker_session_has_a_room() {
+      sid = (await as(MO, "POST", "/api/poker", { name: "Refinement" })).id;
+      room = `/api/chat/poker:${sid}`;
+      expect(await as(NIA, "GET", room)).toEqual({ rev: 0, messages: [] });
+      const [code, r] = await call(MO, "POST", room, { text: "  Hello\r\nall 👋 <b>x</b> " });
+      expect(code).toBe(201);
+      expect(r).toEqual({ rev: expect.any(Number), messages: [{ id: expect.any(Number), at: expect.any(Number), by: expect.any(Number), by_name: "Mo Member", mine: true, text: "Hello\nall 👋 <b>x</b>", deleted: false, can_delete: true }] });
+      ({ rev } = r); mid = r.messages[0].id;
+      // Someone on no team is in the session too, and so in its chat: only reading, she can't delete what isn't hers.
+      expect((await as(NIA, "GET", room)).messages[0]).toMatchObject({ mine: false, can_delete: false, by_name: "Mo Member" });
+      expect(await as(NIA, "GET", `${room}?rev=${rev}`)).toEqual({ rev, unchanged: true });
+      // The chat's revision is its own: a message doesn't resend the session.
+      const s = await as(MO, "GET", `/api/poker/${sid}`);
+      await as(NIA, "POST", room, { text: "Hi Mo" });
+      expect(await as(MO, "GET", `/api/poker/${sid}?rev=${s.rev}`)).toEqual({ rev: s.rev, unchanged: true });
+    },
+
+    async test_2_someone_outside_gets_the_meetings_answer() {
+      const gone = await call(MO, "GET", "/api/poker/nope");
+      expect(gone[0]).toBe(404);
+      for (const [m, path, b] of [["GET", "/api/chat/poker:nope", undefined], ["POST", "/api/chat/poker:nope", { text: "x" }], ["DELETE", "/api/chat/poker:nope/1", {}]] as const) expect(await call(MO, m, path, b)).toEqual(gone);
+      await as(ADA, "PATCH", "/api/modules/poker", { access: "pm" });
+      expect(await call(MO, "GET", room)).toEqual(await call(MO, "GET", `/api/poker/${sid}`));
+      expect(await call(MO, "POST", room, { text: "x" })).toEqual([403, { error: "Only PMs and admins can use Scrum poker" }]);
+      await as(ADA, "PATCH", "/api/modules/poker", { access: "all" });
+      const signedOut = await request(d.port, "GET", `/api/poker/${sid}`);
+      expect(signedOut[0]).toBe(401);
+      expect(await request(d.port, "GET", room)).toEqual(signedOut);
+      expect(await request(d.port, "POST", room, { text: "x" })).toEqual(signedOut);
+      for (const p of ["/api/chat", "/api/chat/poker", "/api/chat/health:1", "/api/chat/constructor:1"]) expect(await call(ADA, "GET", p)).toEqual([404, { error: "Unknown endpoint" }]);
+    },
+
+    async test_3_deleting() {
+      const nias = (await as(NIA, "GET", room)).messages[1].id;
+      expect(await call(NIA, "DELETE", `${room}/${mid}`, {})).toEqual([403, { error: "Only its writer, whoever started the session or an admin can delete a message" }]);
+      expect(await call(PAT, "DELETE", `${room}/${mid}`, {})).toEqual([403, { error: "Only its writer, whoever started the session or an admin can delete a message" }]);
+      // Mo started the session: he may delete Nia's; an admin anyone's; both leave the message's place.
+      const r = await as(MO, "DELETE", `${room}/${nias}`, {});
+      expect(r.messages[1]).toMatchObject({ id: nias, text: "", deleted: true, can_delete: false, by_name: "Nia Newcomer" });
+      expect((await as(ADA, "DELETE", `${room}/${mid}`, {})).messages.map((m: Json) => m.deleted)).toEqual([true, true]);
+      expect(await call(MO, "DELETE", `${room}/1`, {})).toEqual([404, { error: "Message not found" }]);
+    },
+
+    async test_4_limits() {
+      for (const text of ["", " \n ", 5, undefined]) expect(await call(ADA, "POST", room, { text })).toEqual([400, { error: "Type a message first" }]);
+      expect(await call(ADA, "POST", room, { text: "x".repeat(501) })).toEqual([400, { error: "A message holds up to 500 characters" }]);
+      expect((await call(ADA, "POST", room, { text: "👋".repeat(500) }))[0]).toBe(201);
+      const all = await Promise.all(Array.from({ length: 5 }, () => call(ADA, "POST", room, { text: "again" })));
+      expect(all.filter(r => r[0] === 201).length).toBe(4);
+      expect(all.find(r => r[0] !== 201)).toEqual(SLOW as [number, Json]);
+    },
+
+    async test_5_an_admin_turns_it_off_per_module() {
+      await as(ADA, "PATCH", "/api/modules/poker", { options: { chat: false } });
+      for (const m of ["GET", "POST"]) expect(await call(MO, m, room, m === "GET" ? undefined : { text: "x" })).toEqual([404, { error: "Unknown endpoint" }]);
+      expect((await call(MO, "GET", `/api/poker/${sid}`))[0]).toBe(200);
+      await as(ADA, "PATCH", "/api/modules/poker", { options: { chat: true } });
+      await as(ADA, "PATCH", "/api/modules/poker", { on: false });
+      expect(await call(MO, "GET", room)).toEqual([404, { error: "Unknown endpoint" }]);
+      await as(ADA, "PATCH", "/api/modules/poker", { on: true });
+      expect((await call(MO, "GET", room))[0]).toBe(200);
+    },
+
+    async test_6_ending_the_session_removes_it() {
+      await as(MO, "POST", `/api/poker/${sid}/end`, {});
+      expect(await call(MO, "GET", room)).toEqual([404, { error: "Session not found" }]);
+      expect(await call(MO, "POST", room, { text: "anyone?" })).toEqual([404, { error: "Session not found" }]);
+    },
+  }, test);
+});
+
+test("nothing said in a chat reaches the data folder, a backup, an export or the log, and a restart forgets it", async () => {
+  const dir = tempDir(), who = { "X-Demo-User": MO }, admin = { "X-Demo-User": ADA }, secret = "zebra-crossing-863";
+  const has = () => (readdirSync(dir, { recursive: true, withFileTypes: true })).filter(f => f.isFile() && readFileSync(join(f.parentPath, f.name)).includes(secret)).map(f => f.name);
+  const srv = await startServer(dir, ["--demo-users", "--backups", "0"], { PLANNER_QUIET: "" });
+  const errOut = new Response(srv.proc.stderr).text();
+  const id = (await request(srv.port, "POST", "/api/poker", { name: "S" }, who))[1].id as string, room = `/api/chat/poker:${id}`;
+  // A story, and a round left open for days, are what poker does write down.
+  const story = (await request(srv.port, "POST", `/api/poker/${id}/stories`, { stories: [{ title: "Story in the archive" }] }, who))[1].current as string;
+  expect((await request(srv.port, "POST", room, { text: secret }, who))[0]).toBe(201);
+  await request(srv.port, "POST", `/api/poker/${id}/options`, { reveal_at: Math.floor(Date.now() / 1000) + 86400 }, who);
+  await request(srv.port, "POST", `/api/poker/${id}/vote`, { card: "3", story }, who);
+  expect((await request(srv.port, "GET", room, undefined, who))[1].messages[0].text).toBe(secret);
+  const dump = await http(srv.port, "GET", "/api/export", { headers: admin });
+  expect([dump.status, new TextDecoder().decode(dump.raw).includes(secret)]).toEqual([200, false]);
+  expect(has()).toEqual([]);
+  await stopServer(srv);
+  const log = await errOut;
+  expect(log).toContain(`"POST /api/poker/${id}/vote`);
+  expect([log.includes(secret), log.includes("/api/chat/")]).toEqual([false, false]);
+  // This start makes the day's backup, from the database as the chat left it.
+  const again = await startServer(dir, ["--demo-users"]);
+  // The open round brings the session back; what was said in it is gone.
+  expect((await request(again.port, "GET", `/api/poker/${id}`, undefined, who))[0]).toBe(200);
+  expect((await request(again.port, "GET", room, undefined, who))[1]).toEqual({ rev: 0, messages: [] });
+  await request(again.port, "POST", `/api/poker/${id}/end`, {}, who);
+  await stopServer(again);
+  expect(readdirSync(join(dir, "backups")).length).toBe(1);
+  expect(has()).toEqual([]);
+  removeDir(dir);
+});

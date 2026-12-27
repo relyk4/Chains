@@ -11,6 +11,7 @@
 // their final points in the poker_archive table, the last ARCHIVE_MAX only, to look back at read-only. It is read once at start.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
+import { endRoom } from "./chat";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { lockedChange, normLocks } from "../shared/locks";
 import { signinOn } from "./config";
@@ -124,8 +125,11 @@ export function loadPokerArchive(con: Database) {
 export const clock = { now };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
+/** The session is over: it goes, and its chat (#863) with it. */
+function drop(s: Session) { sessions.delete(s.id); endRoom(`poker:${s.id}`) }
+
 function close(con: Database, s: Session, t: number) {
-  sessions.delete(s.id);
+  drop(s);
   archive.unshift({ id: s.id, name: s.name, created: s.created, ended: t, stories: s.stories });
   archive.length = Math.min(archive.length, ARCHIVE_MAX);
   con.transaction(() => {
@@ -150,7 +154,7 @@ function sweep(con: Database, t: number) {
       keep(con, s);
     }
     if (t - Math.max(s.seen, s.opts.reveal_at ?? 0) <= IDLE_S) continue;
-    if (s.stories.length) close(con, s, s.seen); else sessions.delete(s.id);
+    if (s.stories.length) close(con, s, s.seen); else drop(s);
     keep(con, s);
   }
 }
@@ -459,6 +463,12 @@ function optionsArg(con: Database, me: Person, b: Dict, o: Options, custom: Cust
   return { o: n, custom };
 }
 
+/** The live session `id`, or the answer for one that isn't there: the session's own routes and its chat (#863) ask here. */
+export function openSession(con: Database, id: string): Session | Reply {
+  sweep(con, clock.now());
+  return sessions.get(id) ?? err(404, "Session not found");
+}
+
 /** /api/poker…: null for other paths. The caller has checked the module is on. */
 export function routePoker(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (p[0] !== "poker") return null;
@@ -481,8 +491,8 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     const a = archive.find(x => x.id === p[2]);
     return a ? [{ ...a, stories: storiesFor(con, me, a.stories) }, 200] : err(404, "Session not found");
   }
-  const s = sessions.get(p[1] ?? "");
-  if (!s) return err(404, "Session not found");
+  const s = openSession(con, p[1] ?? "");
+  if (Array.isArray(s)) return s;
   const rev = s.rev, open = s.opts.reveal_at !== null;
   const out = sessionAct(method, p, q, b, con, me, user, s, t);
   if (open || s.opts.reveal_at !== null) { if (s.rev !== rev || !sessions.has(s.id)) keep(con, s) }
@@ -509,7 +519,7 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   if (act === "end" && method === "POST") {
     // An empty session has nothing to look back at: it isn't archived.
     if (s.stories.length) close(con, s, t);
-    else sessions.delete(s.id);
+    else drop(s);
     return [{ ended: s.id }, 200];
   }
   touch(s, me, t);
