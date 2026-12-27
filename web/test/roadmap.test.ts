@@ -6,7 +6,7 @@ import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, clipName, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, barDrag, clipName, dropZ, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -306,6 +306,28 @@ describe('rmLayout packs entries clear of each other', () => {
   });
   test('arrows lie under every entry', () => {
     expect(ARROW_Z).toBeLessThan(Math.min(...(['bar', 'line', 'ms', 'sym', 'text'] as const).map(kind => zOf({ kind }))));
+  });
+  test('an entry dropped on others lies on top of them, a bar never over a marker (#601)', () => {
+    const one = (...entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries }, { id: 'l2', name: 'M', color: 'blue', folded: false, entries: [ent('far', 'bar', 'abc', 0, 60, { y: 10, z: 17 })] }],
+      rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
+    const z = (v: RmShownAll, id: string, to: Parameters<typeof dropZ>[2]) => dropZ(v, id, to, RMS.LW + 1000, s => s.length * 10);
+    const v = one(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 25), ent('m', 'ms', 'Go', 70, 70, { y: 200 }));
+    expect(z(v, 'b', { y: RMS.PAD })).toBe(zOf({ kind: 'bar' }) + 1);
+    expect(z(v, 'b', { lane: 'l2', y: 12 })).toBe(18);
+    // Clear of the others, or over a marker only, it keeps its layer; so does one that stays stacked.
+    expect(z(v, 'b', { y: 100 })).toBeUndefined();
+    expect(z(v, 'b', { y: 200, da: 50, db: 50 })).toBeUndefined();
+    expect(z(v, 'b', { da: 3, db: 3 })).toBeUndefined();
+    // A marker already draws over bars, unless one was brought to the front.
+    expect(z(v, 'm', { y: RMS.PAD, da: -55, db: -55 })).toBeUndefined();
+    expect(z(one(ent('a', 'bar', 'abc', 0, 30, { z: 25 }), ent('m', 'ms', 'Go', 70)), 'm', { y: RMS.PAD, da: -55, db: -55 })).toBe(26);
+  });
+  test('where b was, the row closes up, so what it lands on is worked out from the lane as it will be (#601)', () => {
+    // b sits under a; c is under b and moves up once b leaves its row, so b dropped a row lower lies on nothing.
+    const v: RmShownAll = { lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries: [ent('b', 'bar', 'abc', 0, 30), ent('c', 'bar', 'abc', 5, 30)] }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' };
+    const low = RMS.PAD + RMS.BAR + RMS.GAP;
+    expect(dropZ(v, 'b', { y: low }, RMS.LW + 1000, s => s.length * 10)).toBeUndefined();
+    expect(dropZ(v, 'b', { y: RMS.PAD + 4 }, RMS.LW + 1000, s => s.length * 10)).toBe(zOf({ kind: 'bar' }) + 1);
   });
   test('a lane set taller by hand is that tall, and still grows past it to hold its entries', () => {
     const v = (h: number | undefined, entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', h, folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });

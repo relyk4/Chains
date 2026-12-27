@@ -422,6 +422,32 @@ function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']
   return X < ql ? { d: d + ` H${r1(ql - 6)}`, head: arrowHead(ql, qcy, 0) } : { d: d + ` H${r1(qr + 6)}`, head: arrowHead(qr, qcy, Math.PI) };
 }
 
+/** Where a drop leaves an entry: its lane (absent: the one it is in), its place from that lane's top, the days its first
+ * and last day moved. */
+export interface RmDropAt { lane?: string; y?: number; y2?: number; da?: number; db?: number }
+/** The layer an entry needs to be seen where it is dropped (#601): one above the highest entry it then lies on that would
+ * cover it. Only entries whose kind lies as low as its own or lower count, so a bar dropped on a marker stays behind it.
+ * Undefined when nothing covers it, or it isn't placed by hand and so stacks clear of the others. */
+export function dropZ(v: RmShownAll, id: string, to: RmDropAt, width: number, tw?: (s: string) => number): number | undefined {
+  const from = v.lanes.find(l => l.entries.some(e => e.id === id)), e0 = from?.entries.find(e => e.id === id);
+  if (!from || !e0 || e0.a === null) return undefined;
+  const e = { ...e0, a: e0.a + (to.da ?? 0), b: (e0.b ?? e0.a) + (to.db ?? 0), y: to.y ?? e0.y, y2: to.y2 ?? e0.y2 }, lane = to.lane ?? from.id;
+  if (e.y === undefined) return undefined;
+  // Laid out as it will be: the entries it left behind may close up.
+  const lanes = v.lanes.map(l => ({ ...l, entries: [...l.entries.filter(x => x !== e0), ...(l.id === lane ? [e] : [])] }));
+  const all = rmLayout({ ...v, lanes, arrows: undefined }, width, tw).lanes.flatMap(l => l.placed), me = all.find(p => p.e === e);
+  if (!me) return undefined;
+  const at = shapeOf(me), base = zOf({ kind: e.kind });
+  const zs = all.filter(p => p !== me && zOf({ kind: p.e.kind }) <= base && zOf(p.e) >= zOf(e) && meet(at, shapeOf(p))).map(p => zOf(p.e));
+  return zs.length ? Math.max(...zs) + 1 : undefined;
+}
+/** The room an entry's shape takes, without its label: left, top, right, bottom. */
+function shapeOf(p: RmPlaced): [number, number, number, number] {
+  if (p.x2 !== undefined) { const y2 = p.y2 ?? p.y; return [Math.min(p.x, p.x2), Math.min(p.y, y2), Math.max(p.x, p.x2), Math.max(p.y, y2) + p.h] }
+  return isMark(p.e.kind) ? [p.x - p.h / 2, p.y, p.x + p.h / 2, p.y + p.h] : [p.x, p.y, p.x + p.w, p.y + p.h];
+}
+const meet = (a: readonly number[], b: readonly number[]) => a[0]! < b[2]! && b[0]! < a[2]! && a[1]! < b[3]! && b[1]! < a[3]!;
+
 /** The arrows whose ends are both drawn (not folded, out of range or lines); a leg moved by hand stands mid-day on its
  * day. */
 function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[], c: Pick<Ctx, 'x' | 'ppd'>): RmArrowLaid[] {
