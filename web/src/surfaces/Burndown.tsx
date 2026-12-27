@@ -7,7 +7,7 @@ import { burndown, idealLine, localStart, UNIT_NAME, type Burn, type BurnUnit } 
 import type { LogRow } from '../model/history';
 import type { Item } from '../model/types';
 import { round1 } from '../model/velocity';
-import { monDay } from '../../../shared/dates';
+import { labelRoom, monDay } from '../../../shared/dates';
 import { historySince, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import { toast } from '../state/store';
@@ -76,7 +76,7 @@ function BurnChart({ b, mode, id }: { b: Burn; mode: BurnMode; id: string }) {
   const n = b.days.length, { ticks, y } = scale(Math.max(...b.points.map(p => p.scope)), F);
   const x = (k: number) => LEFT + (w - LEFT - RIGHT) * (n > 1 ? k / (n - 1) : 0.5);
   const line = (vs: number[]) => vs.map((v, k) => `${k ? 'L' : 'M'}${x(k)},${y(v)}`).join('');
-  const every = Math.max(1, Math.ceil(56 / ((w - LEFT - RIGHT) / Math.max(1, n - 1)))), u = UNIT_NAME[b.unit];
+  const every = Math.max(1, Math.ceil(labelRoom(56, ...b.days) / ((w - LEFT - RIGHT) / Math.max(1, n - 1)))), u = UNIT_NAME[b.unit];
   const series = mode === 'down'
     ? [{ c: 'burn-ideal', l: 'Ideal', d: line(idealLine(b)) }, { c: 'burn-left', l: 'Remaining', d: line(b.points.map(p => p.remaining)) }]
     : [{ c: 'burn-scope', l: 'Scope', d: line(b.points.map(p => p.scope)) }, { c: 'burn-done', l: 'Done', d: line(b.points.map(p => p.done)) }];

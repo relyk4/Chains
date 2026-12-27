@@ -1,5 +1,5 @@
 // The Status report (#332): buildReport() over a small plan, one change at a time, and the default "since" version.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { mk, norm } from '../src/model/core';
 import { buildReport, defaultSince } from '../src/model/report';
 import type { Item, Plan } from '../src/model/types';
@@ -19,6 +19,8 @@ const clone = (S: Plan) => norm(JSON.parse(JSON.stringify(S)))!;
 const it = (S: Plan, id: string) => S.items.find(i => i.id === id)!;
 const OFF = { raid: false, dec: false };
 
+// The plans here are of 2030, so in that year their dates are written without it (#611).
+beforeAll(() => { setSystemTime(new Date(2030, 0, 2, 12)) }); afterAll(() => { setSystemTime() });
 describe('buildReport (#332)', () => {
   test('progress counts tasks, milestones and externals; nothing changed lists nothing', () => {
     const S = plan(), r = buildReport(S, clone(S), OFF);

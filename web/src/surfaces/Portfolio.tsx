@@ -4,7 +4,7 @@
 // the server leaves out any plan you can't view (#375).
 import { useEffect, useMemo, useState } from 'react';
 import { MON, today } from '../../../shared/dates';
-import { dn, fd, norm, pl } from '../model/core';
+import { dn, fd, fdPair, norm, pl } from '../model/core';
 import { portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
 import { openRel } from '../state/actions';
 import { api } from '../state/api';
@@ -131,7 +131,7 @@ const ownSay = (o: PfOwn) => [o.sb !== null ? 'Start ' + fd(o.sb) : '', o.due !=
 
 function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) => string; now: string }) {
   const what = r.kind === 'rel' ? 'Release' : r.kind === 'obj' ? 'Objective' : 'Feature', o = r.own;
-  const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : `${fd(r.a)} – ${fd(r.b)}`;
+  const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : fdPair(r.a, r.b).join(' – ');
   const ownTip = o ? [ownSay(o), o.flag].filter(Boolean).join('. ') : '';
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">

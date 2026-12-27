@@ -6,7 +6,7 @@
 // since. Present (#571) hides the sidebar, the header and everything for editing. Print shows only the sheet, on white
 // (roadmap.css).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isoDay } from '../../../shared/dates';
+import { bareDay, isoDay } from '../../../shared/dates';
 import { dn, dObj, fd, fr, uNext, uStart } from '../model/core';
 import { ragChip, RAGS, type Rag } from '../model/report';
 import type { RmBars } from '../model/roadmapPlan';
@@ -140,7 +140,7 @@ export function Roadmap() {
         <RoadmapChart v={v} edit={edit && !full} pick={id => rmEdit.set(id)} laneTools={full ? undefined : (l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />}
           corner={edit && !full ? <span className="rm-tools rm-act"><IconButton icon="undo" className="sm quiet" id="rm-undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} />
             <IconButton icon="redo" className="sm quiet" id="rm-redo" label="Redo" tip={withKey('Redo', 'redo')} disabled={!canRedo()} onClick={redo} /></span> : undefined}
-          cap={<><b>{S.title}</b><span>{`High-level roadmap as of ${fd(C.T)}, ${dObj(C.T).getUTCFullYear()}`}</span><span className={ragChip(v.rag)}>{`Overall: ${RAGS[v.rag]}`}</span></>} />
+          cap={<><b>{S.title}</b><span>{`High-level roadmap as of ${bareDay(isoDay(C.T))}, ${dObj(C.T).getUTCFullYear()}`}</span><span className={ragChip(v.rag)}>{`Overall: ${RAGS[v.rag]}`}</span></>} />
         {full ? <button className="btn sm rm-exit rm-act" id="rm-exit" onClick={() => setFull(false)}><Ico n="minimize" />Exit</button>
           : <p className="hint rm-hint rm-act">{edit ? 'Double-click a lane to add a bar. Click an entry to edit it; drag it to move it.' : 'Click an entry to see it.'}
             {edit ? <Pop id="rm-tips" label="Tips" className="menu rm-tips" trigger={<button className="btn sm quiet" id="rm-tips-btn"><Ico n="help" />More tips</button>}>

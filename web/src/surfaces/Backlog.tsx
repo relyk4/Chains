@@ -5,7 +5,7 @@
 // (bkPickers.tsx); a new task is added at the top. Each sprint's SP total is held to the team's available SP from
 // Capacity. The row checkboxes pick tasks for the bulk bar (Bulk.tsx).
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { monDay } from '../../../shared/dates';
+import { dayPair } from '../../../shared/dates';
 import { backlogPlace, backlogSame, backlogSections, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
 import { newItem } from '../model/addAt';
 import { planOwners } from '../model/compute';
@@ -125,7 +125,7 @@ function Section({ s, secs, C, cal, edit, open, owners }: SecP) {
         </button>
         {now ? <span className="chip bk-now">Current</span> : null}
         <span className="bk-cnt">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span>
-        {span ? <span className="bk-dt">{`${monDay(span.start)} – ${monDay(span.end)}`}</span> : null}
+        {span ? <span className="bk-dt">{dayPair(span.start, span.end).join(' – ')}</span> : null}
         {s.cap !== null
           ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
           : <span className="bk-cap">{`${s.sp} SP`}</span>}

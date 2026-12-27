@@ -2,11 +2,11 @@
 // absentees first, and the team's holidays. A panel at the top of Capacity and lines in the sidebar Calendar button's
 // tooltip; both read the calendar the server sends, so they update with it.
 import { monDay } from '../../../shared/dates';
-import { pl } from '../model/core';
+import { dn, fr, pl } from '../model/core';
 import type { OutSoon } from '../state/ooo';
 
 /** "Dec 8", "Dec 8–10", "Dec 30 – Jan 2". */
-const span = (a: string, b: string) => (a === b ? monDay(a) : a.slice(0, 7) === b.slice(0, 7) ? `${monDay(a)}–${+b.slice(8)}` : `${monDay(a)} – ${monDay(b)}`);
+const span = (a: string, b: string) => fr(dn(a)!, dn(b)!);
 
 export const EMPTY = 'Everyone\'s in for the next two weeks.';
 

@@ -7,8 +7,19 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Short month names, January first. */
 export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** A YYYY-MM-DD day as "Mar 7". */
-export const monDay = (d: string): string => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+/** A YYYY-MM-DD day as "Mar 7", with no year: only where the year stands beside it, as in a calendar's cells. */
+export const bareDay = (d: string): string => `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8)}`;
+const withYear = (d: string) => `${bareDay(d)}, ${d.slice(0, 4)}`;
+/** A YYYY-MM-DD day as every date is written (#611): "Mar 7" in the current year, "Mar 7, 2028" in any other. */
+export const monDay = (d: string): string => (+d.slice(0, 4) === new Date().getFullYear() ? bareDay(d) : withYear(d));
+/** The two ends of a range, to join with a dash or "to": one year is said once, at the end, and only when it isn't the
+ * current one; a range over New Year has both. */
+export const dayPair = (a: string, b: string): [string, string] => (a.slice(0, 4) === b.slice(0, 4) ? [bareDay(a), monDay(b)] : [withYear(a), withYear(b)]);
+/** The same rule for an instant (seconds) that toLocaleString() writes: the option that adds its year, or none. */
+export const yearOpt = (sec: number): { year?: "numeric" } => (new Date(sec * 1000).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" });
+/** The room a chart leaves per date label on an axis that has `px` for "Mar 7": over twice that
+ * with years, so the last label, which ends at the edge, stays clear of the one before it. */
+export const labelRoom = (px: number, ...ds: string[]): number => (ds.some(d => monDay(d).length > 6) ? px * 2.2 : px);
 
 /** A YYYY-MM-DD day as its day number, or null when it isn't one (Feb 31 and month 13 included). */
 export function dayNum(s: string): number | null {
