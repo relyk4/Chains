@@ -28,9 +28,10 @@
  /* --mark: ink as a shape (glyph fills and outlines, the plain link line). */
  --mark:var(--slate-12);
  /* --mark-quiet: --mark for the map's context marks (Upstream/Downstream/Needed chips, externals' squares, plain FS link
-    and release lines). The same in light; a step down in dark so selected, blocked and late work outshine them (#515).
+    and release lines). The same in light; in dark just over halfway down to step 10, so selected, blocked and late work outshine
+    them (#515) while the words drawn in it keep 4.5:1, on raised grounds too (#675).
     --today-line: the today line, late's colour, toned down the same way in dark. */
- --mark-quiet:light-dark(var(--slate-12),var(--slate-10));
+ --mark-quiet:light-dark(var(--slate-12),color-mix(in oklab,var(--slate-10) 60%,var(--slate-11)));
  --today-line:light-dark(var(--late),color-mix(in oklab,var(--late) 65%,var(--bg)));
  /* Row and column rules: a step stronger in dark, where step 6 and 7 all but vanish on the page (#158). */
  --line:light-dark(var(--slate-6),var(--slate-7));--hair:light-dark(var(--slate-7),var(--slate-8));
@@ -39,7 +40,8 @@
  /* --pick/--pick-line: the ground and border of a picked segment or pressed toggle. Light keeps the soft accent; dark
     takes a neutral raised ground (with accent text) so the indigo fills stay for the primary action (#158). */
  --pick:light-dark(var(--accent-soft),var(--raised2));--pick-line:light-dark(var(--accent-line),var(--hair));
- --solid:var(--indigo-9);--solid-hover:var(--indigo-10);--on-solid:#fff;
+ /* --solid-hover in dark stops halfway to step 10, which is lighter there and drops white text to 4.3:1 (#675). */
+ --solid:var(--indigo-9);--solid-hover:light-dark(var(--indigo-10),color-mix(in oklab,var(--indigo-9) 50%,var(--indigo-10)));--on-solid:#fff;
  /* --paper: the page a printed or exported roadmap (#397) sits on, white in both themes. */
  --paper:#fff;
  /* --onyel is light Slate 12 in both themes (safety yellow doesn't change), so it is written out. */
@@ -66,17 +68,20 @@
     --hover and --press: see Interaction states below. */
  --plan:light-dark(var(--slate-4),var(--slate-5));--planb:var(--slate-9);
  /* Interaction states (#481), one set for every control: --hover a tint laid on hover (only where a pointer can hover),
-    --press the stronger tint while pressed, laid over any ground as a background-image so it works on .pri and the rail
+    --press the stronger tint while pressed, laid over any ground as a background-image so it works on the rail
     too; selected is --pick/--pick-line above; focus is --focus below. Dark takes a step stronger, where step 4 barely
     lifts off the page. Alpha steps, so they show on any ground. */
  --hover:light-dark(var(--slate-a4),var(--slate-a5));--press:light-dark(var(--slate-a6),var(--slate-a7));
+ /* On a primary button a press darkens in both themes: the light tint took its white label to 3.2:1 in dark (#676). */
+ --press-solid:light-dark(var(--slate-a6),rgb(0 0 0/.2));
  /* The sample-plan note: a soft indigo band in light, a plain band in dark. */
  --note:light-dark(var(--indigo-3),var(--slate-3));
  /* The Calendar (#103): weekends a step down, team holidays amber (#207, as in the mockups; violet is OOO's now) and
     hatched, so they differ from weekends by more than hue. Dark takes stronger steps for both, which barely show on the
     dark page otherwise (#158). --cal-tdy: the lines either side of today's column, 3:1 in dark (the accent's border
-    step, --accent-line, is under 2:1 there). */
- --cal-wk:light-dark(var(--slate-3),var(--slate-5));--cal-hol:light-dark(var(--amber-3),var(--amber-4));--cal-holink:var(--amber-11);
+    step, --accent-line, is under 2:1 there). --cal-holink in light leans a fifth toward step 12, for 4.5:1 on
+    --cal-hol and its hatching (#675). */
+ --cal-wk:light-dark(var(--slate-3),var(--slate-5));--cal-hol:light-dark(var(--amber-3),var(--amber-4));--cal-holink:light-dark(color-mix(in oklab,var(--amber-11) 80%,var(--amber-12)),var(--amber-11));
  --cal-hatch:light-dark(color-mix(in srgb,var(--amber-11) 22%,transparent),color-mix(in srgb,var(--amber-11) 40%,transparent));
  --cal-tdy:light-dark(var(--indigo-6),var(--indigo-9));
  /* --cal-now: the ground of this month's column in Time off's Days off by month (#567). */
@@ -100,8 +105,9 @@
     themes so a person keeps their colour. */
  --who-1:var(--pal-1);--who-2:color-mix(in srgb,var(--pal-4) 90%,#000);--who-3:var(--pal-6);--who-4:#654dc4;--who-5:var(--pal-5);
  --who-6:var(--pal-2);--who-7:#a144af;--who-8:var(--pal-7);--who-9:var(--pal-9);
- /* The Month view's week rows: the day number line, a bar lane, and the lanes shown before "+N more". */
- --om-head:24px;--om-bar:20px;--om-side:200px;
+ /* The Month view's week rows: the day number line, a bar lane (24px to press, the bar
+    drawn 20px tall in it, #676), and the lanes shown before "+N more". */
+ --om-head:24px;--om-bar:24px;--om-side:200px;
  /* The floating-holiday balance's numbers: muted in light, ink in dark, where muted 12px text recedes (#158). */
  --fl-num:light-dark(var(--mute),var(--ink));
  --cal-who:180px;--cal-who-sm:120px;--cal-day:30px;
@@ -123,7 +129,7 @@
  /* Product discovery (#422): the least width of a board column. */
  --id-col:180px;
  /* The Portfolio (#379): its name column, a row, a bar, a release marker, the chart's least width. */
- --pf-name:340px;--pf-name-sm:220px;--pf-num:88px;--pf-flag:128px;--pf-meter:40px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:940px;--pf-min-sm:820px;
+ --pf-name:340px;--pf-name-sm:220px;--pf-name-xs:160px;--pf-num:88px;--pf-flag:128px;--pf-meter:40px;--pf-row:30px;--pf-bar:12px;--pf-rel:10px;--pf-min:940px;--pf-min-sm:820px;
  /* The Settings page (#250): its column, its label column, the most a text field there grows, its help's measure, and the section index's width. */
  --set-col:680px;--set-wide:960px;--set-lbl:200px;--set-field:320px;--set-idx:200px;
  /* Import's preview (#186): the most its table grows before it scrolls, the indent of each level of the tree, and the paste box's height. */
@@ -169,7 +175,7 @@
     grounds (2-4) under Slate's borders and text. --brand is Indigo 9 (also the logo), --railacc the accent. */
  --rail:var(--indigo-2);--railedge:transparent;--railhi:var(--indigo-3);--railon:var(--indigo-4);--railline:var(--slate-9);
  --railmute:var(--slate-11);--railink:var(--slate-12);--railfield:var(--slate-1);
- --railstrong:#fff;--railacc:var(--indigo-11);--brand:var(--indigo-9);--brandhi:var(--indigo-10);
+ --railstrong:#fff;--railacc:var(--indigo-11);--brand:var(--indigo-9);--brandhi:var(--solid-hover);
  /* The logo's ground (also the favicon's, written out in index.html). */
  --logo:#1864cb;
  /* Feature palette: the values of PAL (styles/palette.ts, stored on items). Rows and bars paint a palette colour through

@@ -434,10 +434,11 @@ export function dropIn(lanes: readonly RmLaneLaid[], y1: number, y2: number): { 
 }
 /** The layer an entry needs to be seen where it is dropped (#601): one above the highest entry it then lies on that would
  * cover it. Only entries whose kind lies as low as its own or lower count, so a bar dropped on a marker stays behind it.
- * Undefined when nothing covers it, or it isn't placed by hand and so stacks clear of the others. */
+ * Undefined when nothing covers it, when it was sent to the back and so means to lie under, or when it isn't placed by hand
+ * and so stacks clear of the others. */
 export function dropZ(v: RmShownAll, id: string, to: RmDropAt, width: number, tw?: (s: string) => number): number | undefined {
   const from = v.lanes.find(l => l.entries.some(e => e.id === id)), e0 = from?.entries.find(e => e.id === id);
-  if (!from || !e0 || e0.a === null) return undefined;
+  if (!from || !e0 || e0.a === null || zOf(e0) < zOf({ kind: e0.kind })) return undefined;
   const e = { ...e0, a: e0.a + (to.da ?? 0), b: (e0.b ?? e0.a) + (to.db ?? 0), y: to.y ?? e0.y, y2: to.y2 ?? e0.y2 }, lane = to.lane ?? from.id;
   if (e.y === undefined) return undefined;
   // Laid out as it will be: the entries it left behind may close up.

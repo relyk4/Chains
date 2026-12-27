@@ -114,6 +114,31 @@ describe("EditsTest", () => {
       expect((await get()).data.roadmap).toEqual({ lanes: [], entries: [] });
     },
 
+    async test_6c_a_decision_replaced_by_another() {
+      const edits = (es: Json[]) => call(PAT, "POST", `/api/plans/${pid}/edits`, { edits: es }), set = (iid: string, f: Json) => ({ op: "set", kind: "decision", id: iid, set: f });
+      const dec = async (iid: string) => (await get()).data.decisions.find((d: Json) => d.id === iid);
+      const ok = async (es: Json[]) => { const r = await edits(es); expect(r[0], JSON.stringify(r[1])).toBe(200) };
+      await ok([{ op: "add", kind: "decision", id: "decF", set: { title: "F", status: "decided" } }, { op: "add", kind: "decision", id: "decG", set: { title: "G", status: "decided" } }]);
+      // #827: naming the replacement alone marks the decision superseded, as the page does; so does adding one with it.
+      await ok([set("decG", { supersededBy: "decF" })]);
+      expect(await dec("decG")).toMatchObject({ status: "superseded", supersededBy: "decF" });
+      await ok([{ op: "add", kind: "decision", id: "decH", set: { title: "H", status: "superseded", supersededBy: "decG" } }]);
+      expect(await dec("decH")).toMatchObject({ status: "superseded", supersededBy: "decG" });
+      // Another field leaves it alone.
+      await ok([set("decG", { title: "G2" })]);
+      expect(await dec("decG")).toMatchObject({ title: "G2", supersededBy: "decF" });
+      const why = async (e: Json) => { const [c, r] = await edits([e]); expect(c).toBe(400); return r.error };
+      for (const by of ["decG", "decH"]) expect(await why(set("decF", { supersededBy: by }))).toContain("would make a loop");
+      expect(await why(set("decF", { supersededBy: "decF" }))).toBe("Edit 1: A decision can't be replaced by itself");
+      expect(await why(set("decF", { supersededBy: "nope" }))).toBe('Edit 1: There\'s no decision "nope" in this plan');
+      expect(await why(set("decG", { status: "decided", supersededBy: "decF" }))).toBe("Edit 1: supersededBy goes only with the status superseded");
+      // Cleared, or in force again: the name goes, and the way round is free.
+      await ok([set("decH", { supersededBy: "" }), set("decG", { status: "decided" }), set("decF", { supersededBy: "decG" })]);
+      expect((await dec("decH")).status).toBe("superseded");
+      for (const d of ["decG", "decH"]) expect(await dec(d)).not.toHaveProperty("supersededBy");
+      expect((await dec("decF")).supersededBy).toBe("decG");
+    },
+
     async test_7_access_and_field_locks() {
       await as(PAT, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [{ person: id[MO], level: "edit" }, { person: id[SAM], level: "view" }] });
       await as(PAT, "PUT", `/api/plans/${pid}/locks`, { locks: ["status"] });

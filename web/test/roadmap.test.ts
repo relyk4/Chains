@@ -321,6 +321,8 @@ describe('rmLayout packs entries clear of each other', () => {
     // A marker already draws over bars, unless one was brought to the front.
     expect(z(v, 'm', { y: RMS.PAD, da: -55, db: -55 })).toBeUndefined();
     expect(z(one(ent('a', 'bar', 'abc', 0, 30, { z: 25 }), ent('m', 'ms', 'Go', 70)), 'm', { y: RMS.PAD, da: -55, db: -55 })).toBe(26);
+    // One sent to the back stays there wherever it is moved: a backdrop under the bars on it.
+    expect(z(one(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 25, { z: 9, y: 40 })), 'b', { y: RMS.PAD })).toBeUndefined();
   });
   test('a drop belongs to the open lane its middle is in, a line by both its ends (#602)', () => {
     const L = layAll([], { lanes: ['a', 'b', 'c'].map(id => ({ id, name: id, color: 'blue', h: 100, folded: id === 'b', entries: [] })) }).lanes, [a, b, c] = L.map(l => l.y);

@@ -57,8 +57,9 @@ export function TipLayer() {
   const [t, setT] = useState<Shown | null>(null);
   useEffect(() => {
     let timer = 0, cur: Element | null = null, last = 0;
-    // A [data-tipcut] element (a Grid note) shows its hint only when its text is on several lines or cut off.
-    const show = (el: Element) => { if (el.hasAttribute('data-tipcut') && !el.getAttribute('data-tip')!.includes('\n') && el.scrollWidth <= el.clientWidth) return; const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
+    // A [data-tipcut] element (a Grid note) shows its hint only when its text is on several lines or cut off; "child"
+    // says its first child is the part that's cut (a Select's words).
+    const show = (el: Element) => { const cut = el.getAttribute('data-tipcut'), box = cut === 'child' ? el.firstElementChild ?? el : el; if (cut !== null && !el.getAttribute('data-tip')!.includes('\n') && box.scrollWidth <= box.clientWidth) return; const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
     const hide = () => { clearTimeout(timer); if (cur) last = performance.now(); cur = null; setT(null) };
     const over = (e: PointerEvent) => {
       if (e.buttons) { hide(); return } // a drag is under way: no tip over what it passes
@@ -67,7 +68,13 @@ export function TipLayer() {
       hide(); if (!el) return;
       cur = el; timer = window.setTimeout(() => show(el), performance.now() - last < SKIP ? 0 : DELAY);
     };
-    const focus = (e: FocusEvent) => { const el = (e.target as Element).closest?.('[data-tip]'); if (el && el === e.target && tabbed && el.matches(':focus-visible')) { hide(); cur = el; show(el) } };
+    const focus = (e: FocusEvent) => {
+      const t = e.target as Element;
+      if (!tabbed || !t.matches?.(':focus-visible')) return;
+      // A button whose cut-off words are in a part of it (a log's row) shows that part's hint.
+      const el = t.matches('[data-tip]') ? t : t.matches('button,a') ? t.querySelector('[data-tipcut]') : null;
+      if (el) { hide(); cur = el; show(el) }
+    };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && cur) flushSync(hide) };
     document.addEventListener('pointerover', over); document.addEventListener('pointerdown', hide, true); document.addEventListener('focusin', focus);
     document.addEventListener('focusout', hide); document.addEventListener('scroll', hide, true); window.addEventListener('keydown', esc, true);
