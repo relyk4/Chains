@@ -9,8 +9,10 @@ import type { Plan } from '../src/model/types';
 import { bigCsv } from './bigCsv';
 
 const src = (n: number): ImportSrc => ({ ...fromFile(parseCSV(bigCsv(n))), place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } });
-/** The quickest of three runs of what make() hands back, in ms: a busy machine slows a run down, never speeds one up. */
-const quickest = (make: () => () => unknown) => Math.min(...[0, 1, 2].map(() => { const f = make(), t = performance.now(); f(); return performance.now() - t }));
+/** The least processor time of three runs of what make() hands back, in ms. Processor time, not the clock: a run on a
+ *  busy machine waits its turn for much longer than it works. */
+const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const quickest = (make: () => () => unknown) => Math.min(...[0, 1, 2].map(() => { const f = make(), t = cpu(); f(); return cpu() - t; }));
 
 describe('large files (#655)', () => {
   test('a file of 5,000 rows builds, imports and matches as a small one does', () => {
@@ -35,10 +37,10 @@ describe('large files (#655)', () => {
     };
     const small = run(5000), large = run(40000);
     // Eight times the rows: about 8 times as long when the work grows with the file, 64 when with its square. Under
-    // QUICK ms the clock is too coarse to compare, and nothing that quick at 40,000 rows is a problem.
+    // QUICK ms the reading is too coarse to compare, and nothing that quick at 40,000 rows is a problem.
     const QUICK = 50, say = (k: keyof typeof small) => large[k] < QUICK || large[k] / small[k] < 24 ? 'grows with the file' : `${(large[k] / small[k]).toFixed(1)} times slower for 8 times the rows`;
     expect(Object.fromEntries((Object.keys(small) as (keyof typeof small)[]).map(k => [k, say(k)]))).toEqual({ 'import into a new plan': 'grows with the file', 'import into the plan that has it': 'grows with the file', 'Select none': 'grows with the file' });
-  }, 60000);
+  }, 180000);
   test('one chain of 40,000 tasks, each waiting on the one before or after, takes no longer than its rows (#861)', () => {
     const chain = (n: number, dep: (i: number) => number, last = '') => { const f = fromFile(parseCSV('Name,Key,Depends on\n' + Array.from({ length: n }, (_, i) => `T${i},K-${i},${i === 0 && last ? last : dep(i) >= 0 && dep(i) < n ? `K-${dep(i)}` : ''}`).join('\n'))); return { ...f, place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } } };
     const n = 40000, t = performance.now();
