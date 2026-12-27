@@ -37,19 +37,6 @@ export function truthy(v: unknown): boolean {
 /** `a` when truthy, else `b` (truthiness as truthy() defines it). */
 export const or = (a: unknown, b: unknown): JsonVal => (truthy(a) ? a : b);
 
-/** Equality for JSON values: dicts ignore key order, and True == 1. */
-export function eq(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  const sa = typeof a, sb = typeof b;
-  if ((sa === "number" || sa === "boolean") && (sb === "number" || sb === "boolean")) return Number(a) === Number(b);
-  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => eq(x, b[i]));
-  if (isDict(a) && isDict(b)) {
-    const ka = Object.keys(a);
-    return ka.length === Object.keys(b).length && ka.every(k => Object.hasOwn(b, k) && eq(a[k], b[k]));
-  }
-  return false;
-}
-
 // ------------------------------------------------------------------ strings
 
 // str.isspace() characters: what str.strip(), str.split() and \s in a str pattern use.

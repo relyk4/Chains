@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dn, norm, uStart, ZO } from '../src/model/core';
 import { recalc, rowsVisible } from '../src/model/compute';
-import { ganttLanes, tlGeometry, tlItemDates, tlUnits } from '../src/model/timeline';
+import { ganttLanes, markReach, tlGeometry, tlItemDates, tlUnits } from '../src/model/timeline';
 import type { Plan, ViewCtx } from '../src/model/types';
 
 const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'gantt', relHide: null, relPage: null };
@@ -88,4 +88,12 @@ describe('ganttLanes (#399)', () => {
     expect(ids('owner')).toEqual(['__ms', 'm', '[Ann]', 'c', '[Ann]', 'e', '[Zoe]', 'a', 'd', '[No owner]', 'b']);
     expect(ids('team')).toEqual(['__ms', 'm', '[Data]', 'b', '[Web]', 'a', 'c', 'd', '[No team]', 'e']);
   });
+});
+
+test('marks closer than 24px on one row share the space between them (#676)', () => {
+  const at = (d: number, days: number[]) => markReach(d, days, 2.5);
+  expect(at(10, [10])).toEqual({ l: undefined, r: undefined });
+  expect(at(10, [10, 17])).toEqual({ l: undefined, r: 8.75 });
+  expect(at(17, [10, 17, 19])).toEqual({ l: 8.75, r: 2.5 });
+  expect(at(10, [10, 10, 40])).toEqual({ l: undefined, r: undefined });
 });
