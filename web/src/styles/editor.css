@@ -10,11 +10,11 @@
 .ilist+.btns,.ilist+.hint+.ilist+.btns{margin-top:var(--s2)}
 /* The editor's sections (decision 40): one ruled list of collapsed rows under the primary fields, each naming what is set. */
 .edsecs{margin-top:var(--s5);border-bottom:1px solid var(--line)}
-.edsecs>.more{margin-top:0;padding:var(--s1) 0}
-.edsecs>.more[open]{padding-bottom:var(--s4)}
-.edsecs>.more>summary .muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.edsecs>.more>summary>.edl{flex:none;white-space:nowrap}
-.edsecs>.more>.btns:first-of-type,.edsecs>.more>:is(.field,.two):nth-child(2){margin-top:var(--s2)}
+:is(.edsecs,.edfs)>.more{margin-top:0;padding:var(--s1) 0}
+:is(.edsecs,.edfs)>.more[open]{padding-bottom:var(--s4)}
+:is(.edsecs,.edfs)>.more>summary .muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.edsecs,.edfs)>.more>summary>.edl{flex:none;white-space:nowrap}
+:is(.edsecs,.edfs)>.more>.btns:first-of-type,:is(.edsecs,.edfs)>.more>:is(.field,.two):nth-child(2){margin-top:var(--s2)}
 .dep.bk{border-color:var(--red);background:var(--red-soft)}
 .dep.flash{animation:fl var(--dur-flash)}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--yel)}100%{box-shadow:none}}

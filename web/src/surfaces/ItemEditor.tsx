@@ -379,17 +379,20 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
     <LabelsField key={it.id} S={S} it={it} />
     {body}
-    <div className="edsecs">{S.starter ? notes : null}{side}
+    </EditOnly>
+    <div className="edsecs"><EditOnly>{S.starter ? notes : null}{side}
       <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>
       {S.starter ? null : notes}
       <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
-      {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}</EditOnly>
+      {/* Outside the gate: whoever can view the plan may comment, watch and download its files (decision 120, #627). */}
       <ItemMrs itemKey={String(it.key || '')} />
       <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
+    <EditOnly>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
       <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>

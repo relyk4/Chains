@@ -1662,6 +1662,12 @@ try {
     V.$('#gridv [data-open="t1"]').dispatchEvent(new V.w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(() => V.$('#f-name'), 'the item\'s editor');
     key(V.d.body, 'Delete'); await settle();
     ok(!V.$('#del-dlg') && /^You can only view this plan/.test(say()), 'Delete tells a viewer they can only view the plan, without asking to confirm first');
+    // #627: a viewer may watch and comment; every field of the item stays off
+    V.$('[data-sec=comments]').open = true; await until(() => V.$('#watch-item') && V.$('[data-comment-add="t1"]'), 'the comments section');
+    V.$('#watch-item').click(); V.typeTo(V.$('[data-comment-add="t1"]'), 'Looks right to me'); await settle(); V.$('.icm-add [data-act=comment]').click();
+    await until(() => V.$('[data-icm=t1] [data-comment]') && V.$('#watch-item').getAttribute('aria-pressed') === 'true', 'the comment and the watch');
+    const th = (await api(MO, 'GET', at + '/items/t1/comments')).comments;
+    ok(!V.$('#watch-item').matches(':disabled') && !V.$('[data-comment-add="t1"]').matches(':disabled') && th.length === 1 && th[0].by_name === 'Sam Member' && ['#f-name', '#f-status', '#f-notes', '.acts [data-act=up]'].every(s => V.$('#dr ' + s).matches(':disabled')), 'a viewer watches an item and comments on it, with every field still read-only');
     V.$('[data-view=board]').click(); await until(() => V.$('#kanv [data-colm]'), 'the viewer\'s Board'); const col = V.$('#kanv [data-colm]').dataset.colm;
     V.$('#kanv [data-colm]').click(); await settle(); V.$(`#kn-cm-${col} [data-act=settings]`).click(); await until(() => V.$('#kn-dlg'), 'Column settings');
     ok(!V.$('#kn-dlg-save') && ['#kn-dlg-name', '#kn-dlg-cat', '#kn-dlg-wip', '.sw2'].every(s => V.$('#kn-dlg ' + s).matches(':disabled')), 'a viewer reads Column settings: every field is off and there is no Save');
