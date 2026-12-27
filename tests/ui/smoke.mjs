@@ -567,7 +567,24 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // milestone and external lines (#564), drawn with nothing selected and before the bars, so those cover them
   {const row = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c).dataset.id, line = (m, t) => $(`#ganttv .tlln[data-m="${row(m)}"][data-task="${row(t)}"]`);
     ok(line('M2', '1.1.1') && line('M2', '1.1.3') && line('X3', '1.3.2')?.classList.contains('late') && !line('X1', '1.2.2').classList.contains('late'), 'the Gantt draws each milestone\'s and external\'s lines, a conflict in the late colour');
-    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines')}
+    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines');
+    // Clicking a marker picks its tasks: each tick or switch is the real link, one Undo step, its line drawn at once.
+    const mark = c => $(`#ganttv .tmk[data-id="${row(c)}"][data-tdrag]`), box = c => $(`#tlpk [data-ptask="${row(c)}"]`), undo = async () => {$('#undo').click(); await settle()};
+    const deps = async c => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === row(c)).deps);
+    mark('M3').click(); await until(() => $('#tlpk'), 'the milestone\'s picker');
+    ok($('#tlpk h2').textContent === 'Achieved when these tasks are done' && $('#tlpk-n').textContent === '0 of 1 done' && box('1.3.3').getAttribute('aria-checked') === 'true' && !line('M3', '1.2.2'), 'clicking a milestone on the Gantt lists the plan\'s tasks, the ones it requires ticked');
+    box('1.2.2').click(); await settle();
+    ok(line('M3', '1.2.2') && $('#tlpk-n').textContent === '0 of 2 done' && (await deps('M3')).some(l => l.id === row('1.2.2') && l.type === 'FS'), 'ticking a task adds the link and draws its line');
+    await undo();
+    ok(!line('M3', '1.2.2') && box('1.2.2').getAttribute('aria-checked') === 'false', 'one Undo takes it back');
+    $('#tlpk-x').click(); await settle(); mark('X3').click(); await until(() => $('#tlpk h2')?.textContent.startsWith('Tasks held up'), 'the external\'s picker');
+    const bar = $(`#ganttv .tk[data-id="${row('1.3.2')}"]`), end = () => +line('X3', '1.3.2').getAttribute('d').split('H').at(-1), left = Math.round(parseFloat(bar.style.left)), right = Math.round(parseFloat(bar.style.left) + parseFloat(bar.style.width)), was = end();
+    box('1.3.2').closest('.tlpk-r').querySelector('[data-pend=FF]').click(); await settle();
+    ok(was === left && end() === right && (await deps('1.3.2')).find(l => l.id === row('X3')).type === 'FF', 'switching an external\'s task to Finish moves its line to the bar\'s end and changes the link');
+    await undo();
+    ok(end() === left && (await deps('1.3.2')).find(l => l.id === row('X3')).type === 'FS', 'and Undo puts both back');
+    $('#tlpk-x').click(); await settle();
+    ok(!$('#tlpk'), 'the picker closes')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);

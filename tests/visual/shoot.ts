@@ -161,6 +161,8 @@ const STATES: State[] = [
   // #564: the connection lines on the map's timeline, and on the Gantt with two features collapsed (their tasks' ends as labels).
   { name: 'map-timeline', run: async p => { await press('#grid .tlh [data-tl=toggle]')(p); await p.waitForSelector('#grid .tlb') } },
   { name: 'gantt-hidden-ends', run: async p => { await view('gantt')(p); for (const c of ['1.1', '2.2']) await p.evaluate(x => [...document.querySelectorAll('#ganttv .tll')].find(r => r.querySelector('.cd')?.textContent === x)!.querySelector<HTMLElement>('.car')!.click(), c); await p.waitForTimeout(150) } },
+  // The task pickers (#564): a milestone's, and an external's with its Start and Finish.
+  ...[['ms', 'dia'], ['ext', 'xq.atrisk']].map(([k, c]) => ({ name: 'gantt-pick-' + k, run: async (p: Page) => { await view('gantt')(p); await p.evaluate(s => [...document.querySelectorAll<HTMLElement>(`#ganttv .tmk .${s}`)].at(-1)!.click(), c!); await p.waitForTimeout(250) } })),
   { name: 'rel-list', run: view('rel') },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.

@@ -1061,7 +1061,10 @@ shape the golden tests pin against the classic model, which has no such dates.
   Milestone and external connection lines (#564): `tlLines()`
   (`model/tlLines.ts`, pure, memoized with `tlLayout` on the plan) gives paths,
   labels for ends that aren't drawn, conflicts and tooltips;
-  `TimelineLines.tsx` draws them first in `.tlp`, so bars cover them.
+  `TimelineLines.tsx` draws them first in `.tlp`, so bars cover them. A click on
+  a marker opens `TimelinePick.tsx`; `tlConnect.ts` drags from a `.tlgrip`. Both
+  write through `model/tlPick.ts` (`setMark()`, `setLink()`, which the editor's
+  link picker uses too, and why a task can't be connected).
 - **Releases** (`Releases.tsx`): the list, or a release page when `relPage` is
   set. *Edit release* opens the drawer (`selRel`); *Show on map* switches to
   the map with it selected. The rail lists them too (`Rail.tsx`).

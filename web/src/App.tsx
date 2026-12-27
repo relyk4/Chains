@@ -22,6 +22,7 @@ import { Dashboard } from './surfaces/Dashboard';
 import { ObjectivesPage } from './surfaces/ObjectivesPage';
 import { Portfolio } from './surfaces/Portfolio';
 import { Editor } from './surfaces/Editor';
+import { TimelinePick } from './surfaces/TimelinePick';
 import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
 import { ContextMenus } from './surfaces/ContextMenus';
@@ -157,6 +158,7 @@ export function App() {
     </div>
     <Editor openSettings={() => openSettings()} />
     <QuickEdit />
+    <TimelinePick />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
     {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
     <div role={histOpen ? 'complementary' : undefined} aria-label={histOpen ? 'History' : undefined}>

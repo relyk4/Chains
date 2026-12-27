@@ -120,6 +120,19 @@ Jira. The [README](../README.md) has the short tour.
   end has no dates, or a filter or collapsed row hides it, a short line ends in
   its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
   drawn here; the map shows them.
+- **Choosing the tasks on the timeline**: click a milestone's diamond there for
+  a list of the plan's tasks, by feature, and tick the ones it is achieved by.
+  Click an external for the tasks it holds up; each ticked one says whether it
+  can't *Start* or can't *Finish* until the external is delivered. Or drag:
+  point at a task's bar and drag the round handle at its end onto a milestone,
+  or drag the handle under an external onto a bar (its first half for *Start*,
+  its second for *Finish*); Esc cancels. These are the same links as *Requires*
+  and *Depends on* in the editor, one Undo step each, and a task that would
+  make a loop can't be picked. A link set on a feature is changed on the
+  feature. An external that follows another plan's item shows its tasks but
+  can't be changed here. The diamond's or square's own fields are one click
+  away: *Open in the side panel* in the list, Ctrl+click (⌘ on a Mac), or its
+  row's name.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends), the roadmap (dragging a linked bar asks first) or for

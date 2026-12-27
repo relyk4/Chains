@@ -274,6 +274,28 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlls marker path{fill:var(--mute)}
 .tlls marker .late{fill:var(--late)}
 .tllh{stroke:transparent;stroke-width:9;pointer-events:stroke}
+/* A line being dragged, in the accent, and what it is over: outlined when it can connect there. */
+.tldrag{z-index:6}
+.tldrag path{fill:none;stroke:var(--accent);stroke-width:2}
+.tlto{outline:2px solid var(--accent);outline-offset:2px}
+html.tlcn,html.tlcn *{cursor:crosshair!important;user-select:none}
+html.tlcn .tlno{cursor:not-allowed!important}
+/* The handle: just past a bar's end, or under an external, where its line leaves. ::before widens the press and joins it
+   to the bar, so the pointer never leaves the bar on the way to it. */
+.tlgrip{position:absolute;z-index:2;display:none;left:calc(100% + 7px);top:3px;width:10px;height:10px;border:2px solid var(--accent);border-radius:var(--r-full);background:var(--bg);cursor:crosshair;touch-action:none}
+.tlgrip::before{content:'';position:absolute;inset:-8px -8px -8px -4px}
+.tmk .tlgrip{left:3px;top:calc(100% + 3px)}
+.tmk .tlgrip::before{inset:-5px -8px -8px}
+@media(hover:hover){html:not(.tlcn) :is(.tk,.tmk):not(.tdrag):hover>.tlgrip{display:block}}
+/* The task picker (TimelinePick.tsx). */
+.tlpk .panel-hd{cursor:default}
+.tlpk .panel-hd h2{padding:var(--s2) 0;white-space:normal;text-wrap:balance}
+.tlpk-s{display:flex;gap:var(--s3);margin:var(--s3) 0;color:var(--mute);font-size:var(--t-sm)}
+.tlpk-s .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlpk .pick{border:0;margin:var(--s2) calc(-1*var(--s3)) 0;max-height:min(46vh,320px)}
+.tlpk-r{display:flex;align-items:center;gap:var(--s2);padding-right:var(--s2)}
+.tlpk-r .pk{flex:1;min-width:0;border:0;padding:var(--s2) var(--s3);font-size:var(--t-sm)}
+.tlpk-r>em{flex:none;font-size:var(--t-sm);font-style:normal;color:var(--mute)}
 .tln{position:absolute;height:0;border-top:2px dotted var(--mute)}
 .fcs{position:absolute;left:0;top:0;bottom:0;width:4px}
 .fcs.feat{width:8px}

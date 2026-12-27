@@ -73,7 +73,7 @@ web/
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
-                        qePlace), Timeline (+ TimelineLines), Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog, Editor (+ ItemEditor,
+                        qePlace), Timeline (+ TimelineLines, TimelinePick, tlConnect), Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog, Editor (+ ItemEditor,
                         ReleaseEditor, PlanSettings, edparts), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
