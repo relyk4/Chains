@@ -1485,6 +1485,15 @@ try {
     await live(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
     P.$(`[data-comments="${cid}"]`).click(); await settle();
     ok(P.$(`[data-thread="${cid}"] .rt-cma`)?.textContent.startsWith('Sam') && P.$(`[data-thread="${cid}"] [data-rmcomment]`), 'a comment arrives live with its author, and the facilitator can delete it');
+    // #670: any card dragged onto a column moves there, not only the board's first; a grouped one leaves its group.
+    {const card = t => P.$$('.rt-card').find(c => c.querySelector('.rt-ct').textContent === t), at = t => card(t)?.closest('.rt-col').dataset.col, grouped = t => !!card(t)?.closest('.rt-group');
+      const fire = (el, type) => {const e = new P.w.Event(type, {bubbles: true, cancelable: true}); e.dataTransfer = {}; el.dispatchEvent(e)};
+      const drag = (t, to) => {const el = card(t); fire(el, 'dragstart'); fire(to, 'dragover'); fire(to, 'drop'); fire(el, 'dragend')};
+      for (const t of ['Second', 'Third']) {P.typeTo(P.$('[data-add="well"]'), t); P.$('[data-col="well"] .rt-add').requestSubmit(); await live(() => card(t) && !P.$('[data-add="well"]').value, t)}
+      drag('Second', P.$('[data-col="improve"]')); await until(() => at('Second') === 'improve', 'Second moved');
+      drag('Third', card('Second')); await until(() => grouped('Third') && at('Third') === 'improve', 'Third grouped');
+      drag('Third', P.$('[data-col="improve"]')); await until(() => card('Third') && !grouped('Third'), 'Third out of the group');
+      ok(at('Second') === 'improve' && at('Third') === 'improve', 'a card that isn\'t the board\'s first moves to the column it is dropped on, and a grouped one dropped on its column leaves the group')}
     P.$(`[data-card="${cid}"] .rt-cmb`).click(); await settle();
     P.$(`[data-mktask="${cid}"]`).click(); await settle();
     await P.pick(P.$('#rt-tk-plan'), pl.id); await live(() => P.$('#rt-tk-feat') && !P.$('#rt-tk-feat').disabled, 'the plan\'s features');
