@@ -61,6 +61,9 @@
  .grid.lbn .lr:has([data-oo]) .nm{min-width:0}
  .rr{grid-template-columns:repeat(2,minmax(0,1fr))}.rr .rf{white-space:normal}
  .smry .asof{display:inline}
+ /* The Gantt's own controls in two rows (#677): its tab names it, its axis says the dates, and two buttons lose a word. */
+ .tlh.full{gap:var(--s2);padding:var(--s2)}.tlh.full>:is(b,.muted,.tlsp){display:none}
+ .tl-w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .pb{flex:1 1 90px;width:auto;max-width:200px}
  .toolbar .tabs>button:not([aria-selected=true]) .tbl,.tabw>.btn.quiet .tbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .toolbar .tabs>button:not([aria-selected=true]),.toolbar .btn.quiet:has(.tbl){width:var(--ctl-sm);justify-content:center;padding:0}

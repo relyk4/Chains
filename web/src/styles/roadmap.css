@@ -54,11 +54,12 @@
 /* Folded, a lane is as tall as one line of its name over how many entries it hides (#598; RMS.FOLD). */
 .rm-lh.folded{padding-block:var(--s2);background:var(--pane)}
 .rm-lh.folded .rm-lnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and focus. */
-.rm-lrz{position:absolute;left:0;right:0;bottom:0;height:var(--grab);cursor:row-resize;touch-action:none}
+/* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and
+   focus. It is 24px to press (#676), under the lane's buttons, which a short lane brings down to it. */
+.rm-lrz{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-xs);cursor:row-resize;touch-action:none}
 .rm-lrz:is(:hover,:focus-visible){outline:none;background:linear-gradient(var(--accent),var(--accent)) bottom/100% 2px no-repeat}
 .rm-ln{flex:1;min-width:0;font-size:var(--t-sm);font-weight:var(--w-medium);overflow-wrap:break-word}
-.rm-tools{display:inline-flex;flex:none;gap:var(--s1)}
+.rm-tools{position:relative;z-index:1;display:inline-flex;flex:none;gap:var(--s1)}
 .rm-lnm,.rm-off{display:block}
 .rm-off{color:var(--mute);font-size:var(--t-xs)}
 .rm-in.narrow .rm-ln{flex-basis:100%;order:2}

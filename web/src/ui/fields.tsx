@@ -28,10 +28,10 @@ export function Select({ value, defaultValue, options, onChange, className, disa
   onFocus?: FocusEventHandler<HTMLButtonElement>; onBlur?: FocusEventHandler<HTMLButtonElement>; onKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
 } & Data) {
   const [own, setOwn] = useState(defaultValue ?? '');
-  const v = value ?? own, cls = usePopClass('menu sel-m');
+  const v = value ?? own, cls = usePopClass('menu sel-m'), says = options.find(o => o.v === v)?.l ?? '';
   return <RS.Root value={enc(v)} onValueChange={x => { const n = dec(x); if (value === undefined) setOwn(n); onChange?.(n) }} disabled={disabled} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-    <RS.Trigger {...rest} ref={ref} className={'sel' + (className ? ' ' + className : '')} value={v}>
-      <RS.Value>{options.find(o => o.v === v)?.l ?? ''}</RS.Value>
+    <RS.Trigger data-tip={says || undefined} data-tipcut="child" {...rest} ref={ref} className={'sel' + (className ? ' ' + className : '')} value={v}>
+      <RS.Value>{says}</RS.Value>
     </RS.Trigger>
     <RS.Portal>
       <RS.Content className={cls} position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('select')}

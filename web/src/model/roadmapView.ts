@@ -433,15 +433,31 @@ export interface RmDropAt { lane?: string; y?: number; y2?: number; da?: number;
  * lane its middle is in, else the nearest open one, and both places from that lane's top. */
 export function dropIn(lanes: readonly RmLaneLaid[], y1: number, y2: number): { lane?: string; y: number; y2: number } {
   const open = lanes.filter(l => !l.lane.folded), m = (y1 + y2) / 2;
-  const l = open.find(x => m >= x.y && m < x.y + x.h) ?? (m < (open[0]?.y ?? 0) ? open[0] : open.at(-1));
+  const off = (x: RmLaneLaid) => Math.max(x.y - m, m - x.y - x.h, 0);
+  const l = open.length ? open.reduce((a, b) => off(b) < off(a) ? b : a) : undefined;
   return { lane: l?.lane.id, y: y1 - (l?.y ?? 0), y2: y2 - (l?.y ?? 0) };
+}
+/** Where the arrow keys take an entry `by` pixels down (up when negative): as a drop there, into the lane its middle comes
+ * to. The lane's own height is taken without the entry's place by hand, since a lane grows to hold what is pushed past
+ * its foot and would never be left. */
+export function nudgeIn(v: RmShownAll, id: string, by: number, width: number, tw?: (s: string) => number): { lane?: string; y: number; y2: number } | undefined {
+  const lay = (x: RmShownAll) => rmLayout({ ...x, arrows: undefined }, width, tw).lanes;
+  const now = lay(v), i = now.findIndex(l => l.placed.some(p => p.e.id === id)), own = now[i], p = own?.placed.find(p => p.e.id === id);
+  if (!own || !p) return undefined;
+  const auto = (e: RmShown) => { const x = { ...e }; delete x.y; delete x.y2; return x };
+  const line = p.x2 !== undefined, y1 = p.y + by, y2 = line ? (p.y2 ?? p.y) + by : y1 + p.h;
+  const free = lay({ ...v, lanes: v.lanes.map((l, j) => j === i ? { ...l, entries: l.entries.map(e => e.id === id ? auto(e) : e) } : l) });
+  const to = dropIn(free, y1, y2), k = free.findIndex(l => l.lane.id === to.lane);
+  // Only the way it is going: one already past its lane's foot isn't sent on by a press of Up.
+  return (by < 0 ? k < i : k > i) ? to : { y: y1 - own.y, y2: y2 - own.y };
 }
 /** The layer an entry needs to be seen where it is dropped (#601): one above the highest entry it then lies on that would
  * cover it. Only entries whose kind lies as low as its own or lower count, so a bar dropped on a marker stays behind it.
- * Undefined when nothing covers it, or it isn't placed by hand and so stacks clear of the others. */
+ * Undefined when nothing covers it, when it was sent to the back and so means to lie under, or when it isn't placed by hand
+ * and so stacks clear of the others. */
 export function dropZ(v: RmShownAll, id: string, to: RmDropAt, width: number, tw?: (s: string) => number): number | undefined {
   const from = v.lanes.find(l => l.entries.some(e => e.id === id)), e0 = from?.entries.find(e => e.id === id);
-  if (!from || !e0 || e0.a === null) return undefined;
+  if (!from || !e0 || e0.a === null || zOf(e0) < zOf({ kind: e0.kind })) return undefined;
   const e = { ...e0, a: e0.a + (to.da ?? 0), b: (e0.b ?? e0.a) + (to.db ?? 0), y: to.y ?? e0.y, y2: to.y2 ?? e0.y2 }, lane = to.lane ?? from.id;
   if (e.y === undefined) return undefined;
   // Laid out as it will be: the entries it left behind may close up.
