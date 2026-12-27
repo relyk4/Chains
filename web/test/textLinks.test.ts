@@ -1,9 +1,24 @@
 // Links typed into text (#353): the token, the picker's trigger and its ranking (model/textLinks.ts).
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
-import { freezeLinks, linkedItems, linksText, linkToken, linkTrigger, parseLinks, rankLinks, withTextLinks, type LinkHit } from '../src/model/textLinks';
+import { freezeLinks, linkedItems, linksText, linkToken, linkTrigger, mentionTrigger, missedMentions, parseLinks, rankLinks, splitMentions, withTextLinks, type LinkHit } from '../src/model/textLinks';
 import { csv } from '../src/model/export';
 import { planCalc } from '../src/model/compute';
+
+describe('mentions', () => {
+  test('@ at the start of a word asks for people, with no space in the search', () => {
+    expect(mentionTrigger('ask @mo', 7)).toEqual({ start: 4, q: 'mo' });
+    expect(mentionTrigger('@', 1)).toEqual({ start: 0, q: '' });
+    expect([mentionTrigger('a@mo', 4), mentionTrigger('@mo m', 5)]).toEqual([null, null]);
+  });
+  test('the people reached are marked, longest name first, and the other @words named', () => {
+    const s = 'Hi @Mo Member, @Mo and @Zed. me@mo.io', names = ['mo', 'mo member'];
+    expect(splitMentions(s, names).filter(x => x.hit).map(x => x.s)).toEqual(['@Mo Member', '@Mo']);
+    expect(splitMentions(s, names).map(x => x.s).join('')).toBe(s);
+    expect(missedMentions(s, names)).toEqual(['@Zed']);
+    expect(missedMentions('@Mona', ['mo'])).toEqual(['@Mona']);
+  });
+});
 
 describe('the token', () => {
   test('round-trips through parse, between text', () => {

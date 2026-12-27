@@ -4,7 +4,7 @@
 import * as Form from '@radix-ui/react-form';
 import * as OTP from '@radix-ui/react-one-time-password-field';
 import * as PTF from '@radix-ui/react-password-toggle-field';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Ico } from './Icon';
 
 /** Server errors: by field name, plus `form` for one that names no field. */
@@ -41,13 +41,13 @@ export function useSend() {
   return { busy, errs, setErrs, send, clear };
 }
 
-/** A labelled field: the server's error for it, then its own checks' messages. */
-export function Field({ name, label, err, hint, children }: { name: string; label: string; err?: string; hint?: string; children: ReactNode }) {
+/** A labelled field; empty: what to say when a required one is left blank. The server's error for it, then its own checks' messages. */
+export function Field({ name, label, empty = 'Fill this in', err, hint, children }: { name: string; label: string; empty?: string; err?: string; hint?: string; children: ReactNode }) {
   return <Form.Field name={name} className="field" serverInvalid={!!err}>
     <Form.Label>{label}</Form.Label>
     {children}
     {hint ? <span className="fmsg hint">{hint}</span> : null}
-    <Form.Message match="valueMissing" className="fmsg ferr">{`Enter ${label.toLowerCase()}`}</Form.Message>
+    <Form.Message match="valueMissing" className="fmsg ferr">{empty}</Form.Message>
     {err ? <Form.Message forceMatch className="fmsg ferr">{err}</Form.Message> : null}
   </Form.Field>;
 }
@@ -80,10 +80,26 @@ export function SameMessage() {
 }
 
 /** The setup code: 8 letters and digits in two groups of 4, pasted with or without its dash. */
+export const CODE_LEN = 8;
 export function SetupCode({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
-  const cell = (i: number) => <OTP.Input key={i} index={i} />;
-  return <OTP.Root className="otp" aria-labelledby="au-code-l" value={value} onValueChange={onChange} autoFocus={autoFocus} type="text" validationType="alphanumeric"
-    sanitizeValue={v => v.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 8)}>
+  const root = useRef<HTMLDivElement>(null);
+  // The box a Backspace emptied, while focus stays in it: the next character goes in there. Radix moves to the box
+  // before instead, where that character would overwrite one nobody touched (#693).
+  const gap = useRef(-1);
+  const at = (i: number) => root.current?.querySelector<HTMLInputElement>(`[data-radix-index="${i}"]`);
+  const key = (i: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Backspace' && value[i]) { e.preventDefault(); gap.current = i; onChange(value.slice(0, i) + value.slice(i + 1)); return }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); at(Math.min(i + (e.key === 'ArrowLeft' ? -1 : 1), value.length))?.focus(); return }
+    if (gap.current === i && /^[a-z0-9]$/i.test(e.key)) {
+      e.preventDefault(); gap.current = -1;
+      onChange((value.slice(0, i) + e.key + value.slice(i)).toUpperCase());
+      setTimeout(() => at(Math.min(i + 1, CODE_LEN - 1))?.focus());
+    }
+  };
+  const cell = (i: number) => <OTP.Input key={i} index={i} onKeyDown={key(i)} onBlur={() => { gap.current = -1 }} />;
+  return <OTP.Root ref={root} className="otp" aria-labelledby="au-code-l" value={value} onValueChange={v => { gap.current = -1; onChange(v) }} autoFocus={autoFocus} type="text" validationType="alphanumeric"
+    sanitizeValue={v => v.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, CODE_LEN)}>
     {[0, 1, 2, 3].map(cell)}<span className="otp-sep" aria-hidden="true"><Ico n="minus" /></span>{[4, 5, 6, 7].map(cell)}
     <OTP.HiddenInput name="code" />
   </OTP.Root>;

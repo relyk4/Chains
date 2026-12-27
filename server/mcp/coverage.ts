@@ -22,6 +22,7 @@ export const LEFT_OUT: Record<string, string> = {
   "GET /api/team/changes": "The page's live-update poll; a team's history has the changes in words",
   "GET /api/ooo/out": "The page's owner-out flags; calendar_whos_out says who is out",
   "POST /api/timeoff/redo": "Recording a year's end again repairs HR data; left to a PM in the page",
+  "GET /api/plans/{id}/mentions": "Fills the page's @ list; a tool's comment names people itself",
   "GET / PUT /api/dashboard/layout": "Your own dashboard layout in the page",
   "GET / DELETE /api/plans/{id}/files/{fid}": "Downloading files, and uploading them, are left out (epic decision 12)",
   "POST /api/poker/{id}/join": "Live meeting actions are for the people in the room (epic decision 12)",

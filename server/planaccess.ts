@@ -135,13 +135,23 @@ export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict
   };
 }
 
-/** PUT /api/plans/<id>/access {restricted, grants}. Returns an error reply, or the new stored value and a line for the
- * change log. */
-export function accessArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { access: string | null; summary: string } {
+const CAN: Record<Grant["level"], string> = { view: "can view", edit: "can edit", manage: "can manage" };
+/** Who can open the plan, in the Access dialog's words, for the audit log and the plan's History (#693): "Everyone", or
+ * "Only those listed: Mo Member (can view), Data platform (can edit)", the first 10 by name. */
+function accessSay(con: Database, r: AccessRow): string {
+  if (r.access === null) return "Everyone";
+  const gs = grantsOf(r) ?? [], more = gs.length - 10;
+  const who = gs.slice(0, 10).map(g => `${nameOf(con, g.person !== undefined ? "people" : "teams", (g.person ?? g.team)!) ?? "(removed)"} (${CAN[g.level]})`);
+  return `Only those listed: ${who.join(", ") || "nobody"}${more > 0 ? ` and ${more} more` : ""}`;
+}
+
+/** PUT /api/plans/<id>/access {restricted, grants}. Returns an error reply, or the new stored value and what it was and
+ * is now, for the change log. */
+export function accessArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { access: string | null; was: string; summary: string } {
   if (!signinOn() || !me) return err(400, "Plan access needs a sign-in proxy (--trust-user-header)");
   if (!canChangeAccess(me, r)) return err(403, "Only the plan's managers can change who has access");
   if (typeof b.restricted !== "boolean") return err(400, "restricted must be true or false");
-  if (!b.restricted) return { access: null, summary: "Open to everyone" };
+  if (!b.restricted) return { access: null, was: accessSay(con, r), summary: accessSay(con, { ...r, access: null }) };
   const raw = b.grants ?? [];
   if (!Array.isArray(raw)) return err(400, "grants must be a list");
   if (raw.length > MAX_GRANTS) return err(400, `A plan holds up to ${MAX_GRANTS} grants`);
@@ -168,5 +178,5 @@ export function accessArg(con: Database, me: Person | null, r: AccessRow, b: Dic
     next.access = JSON.stringify(out);
   }
   if (planLevel(me, next) !== "manage") return err(400, "You can't take away your own manage access");
-  return { access: next.access, summary: `Restricted to ${out.length} grant${out.length === 1 ? "" : "s"}` };
+  return { access: next.access, was: accessSay(con, r), summary: accessSay(con, next) };
 }

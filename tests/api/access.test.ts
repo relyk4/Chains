@@ -44,7 +44,7 @@ describe("PlanAccessTest", () => {
       expect(r).toMatchObject({ restricted: true, my_access: "manage", can_change: true,
         grants: [{ person: id[SAM], name: "Sam Member", level: "view" }, { person: id[PAT], name: "Pat Manager", level: "edit" }] });
       const log = await as(MO, "GET", `/api/plans/${pid}/changes`);
-      expect([log[0].field, log[0].old, log[0].new]).toEqual(["Access", "Open to everyone", "Restricted to 2 grants"]);
+      expect([log[0].field, log[0].old, log[0].new]).toEqual(["Access", "Everyone", "Only those listed: Sam Member (can view), Pat Manager (can edit)"]);
     },
 
     async test_3_a_plan_you_cant_view_is_not_found_anywhere() {

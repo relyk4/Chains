@@ -165,7 +165,8 @@ Jira. The [README](../README.md) has the short tour.
   http:// or https://; anything else stays text. The Grid and downloads keep the
   text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
-  a thread with the newest at the end. Type `#` to link an item, as in Notes.
+  a thread with the newest at the end. Type `#` to link an item, as in Notes, or
+  `@` to mention someone: a list offers the people who can open the plan, by name.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
   copied plan starts with no comments. A
   comment holds up to 2000 characters, an item up to 500 comments. The Grid
@@ -348,7 +349,9 @@ to work you follow, with a count of what you haven't read:
   *Watch* above its comments. When someone saves a change to it, you get an
   entry; a run of saves by one person is one entry until you read it.
 - **Comments** on what you watch, and any comment that **@mentions** you by
-  name or sign-in id, wherever it is.
+  name or sign-in id, wherever it is. A mention added when a comment is edited
+  counts too. In the comment, people it reached are highlighted; if an `@name`
+  reached nobody, the page says so when you post.
 - **Assignments**: a task whose owner is set to you (your name picked from the
   people list or typed, in the item's Owner box or the Grid's Owner cell).
 

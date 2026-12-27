@@ -20,7 +20,7 @@ import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
-import { GONE, LINK_RE } from "../shared/links";
+import { linkWords } from "./linktext";
 import { COUNTDOWN_S, FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure. */
@@ -292,24 +292,10 @@ const listJson = (t: number) => {
   };
 };
 
-/** A task's Notes as its story's description (#809): each `[[…]]` link as the words the page shows for it (an item's
- * key and name, a decision's or RAID entry's type and title), since a round has no plan to look a link up in. */
-function notesText(notes: unknown, data: unknown, byId: Map<unknown, Dict>): string {
-  if (typeof notes !== "string") return "";
-  const entry = (list: unknown, id: string) => (Array.isArray(list) ? list : []).filter(isDict).find(x => x.id === id);
-  return notes.replace(LINK_RE, (_, kind: "item" | "dec" | "raid", id: string) => {
-    if (kind === "item") {
-      const it = byId.get(id);
-      if (!it) return `(${GONE.item})`;
-      const key = txt(it.type === "ext" ? it.ref : it.key, 40).trim(), name = txt(it.name, 200) || "Untitled";
-      return key ? `${key} ${name}` : name;
-    }
-    const e = entry(get(data, kind === "dec" ? "decisions" : "raid", []), id);
-    if (!e) return `(${GONE[kind]})`;
-    const type = kind === "dec" ? "Decision" : txt(e.type, 20).replace(/^./, c => c.toUpperCase());
-    return `${type}: ${txt(e.title, 200) || (kind === "dec" ? "Untitled decision" : "Untitled")}`;
-  });
-}
+/** A task's Notes as its story's description (#809): each `[[…]]` link as the words the page shows for it, since a round
+ * has no plan to look a link up in. */
+const notesText = (notes: unknown, data: unknown, byId: Map<unknown, Dict>) =>
+  typeof notes === "string" ? linkWords(notes, data, id => byId.get(id)) : "";
 
 /** A stored plan read once, for the stories copied from it. */
 interface PlanItems { name: string; data: unknown; byId: Map<unknown, Dict> }

@@ -5,7 +5,10 @@
 // the person can no longer view are left out (and of a deleted plan, gone with it).
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
-import { isDict, loads, now, type Dict } from "./compat";
+import { isDict, loads, lower, now, type Dict } from "./compat";
+import { listedFilter } from "./groups";
+import { linkWords } from "./linktext";
+import { BY_NAME, display } from "./people";
 import { planLevel, type AccessRow } from "./planaccess";
 import { err, type Reply } from "./routes";
 
@@ -95,22 +98,49 @@ export function notifySave(con: Database, plan: PlanAcc, changed: string[], othe
   }
 }
 
-/** After a comment: who is @mentioned (by name or sign-in id) hears of it as a mention, other watchers as a comment. */
-export function notifyComment(con: Database, plan: PlanAcc, item: string, comment: number, body: string, me: Person, byName: string) {
-  const mentioned = new Set<number>();
-  if (body.includes("@")) {
+/** Finds the people a text @mentions, by the name shown for them or their sign-in id (#693), among those who can view
+ * the plan: each with the words that matched, in lower case. The people are read once, on the first text with an @. */
+export function mentionsOf(con: Database, plan: AccessRow): (body: string) => { p: Person; n: string }[] {
+  let all: { p: Person; n: string }[] | null = null;
+  return body => {
+    if (!body.includes("@")) return [];
     // Longest name first, each match used up, so "@Pat Manager" doesn't also mention a "Pat".
-    const all = (con.query("SELECT * FROM people").all() as Person[]).flatMap(p => [p.login, p.name].filter(Boolean).map(n => ({ p, n: n.toLowerCase() })));
+    all ??= (con.query("SELECT * FROM people").all() as Person[]).flatMap(p => [...new Set([p.login, display(p)].map(n => n.toLowerCase()))].map(n => ({ p, n }))).sort((a, b) => b.n.length - a.n.length);
     let low = body.toLowerCase();
-    for (const { p, n } of all.sort((a, b) => b.n.length - a.n.length)) {
-      const re = new RegExp(`(^|[^\\w@])@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`);
-      const m = re.exec(low);
+    const out: { p: Person; n: string }[] = [];
+    for (const { p, n } of all) {
+      if (!low.includes("@" + n)) continue;
+      const m = new RegExp(`(^|[^\\w@])@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`).exec(low);
       if (!m) continue;
       low = low.slice(0, m.index) + " ".repeat(m[0].length) + low.slice(m.index + m[0].length);
-      if (p.id === me.id || mentioned.has(p.id) || !canView(p, plan)) continue;
-      mentioned.add(p.id); put(con, p.id, "mention", plan.id, [item], byName, comment);
+      if (canView(p, plan)) out.push({ p, n });
     }
-  }
+    return out;
+  };
+}
+
+/** GET /api/plans/<pid>/mentions?q=: up to 8 listed people who can view the plan and whose shown name has q in it, names
+ * starting with it first. `mention` is what to type after the @: the name, or the sign-in id when two share the name. */
+export function mentionable(con: Database, plan: AccessRow, me: Person, q: string): Dict[] {
+  const s = lower(q.trim()), listed = listedFilter(con, me);
+  const all = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(p => listed(p) && canView(p, plan)).map(p => ({ p, name: display(p) }));
+  const n = new Map<string, number>();
+  for (const x of all) n.set(lower(x.name), (n.get(lower(x.name)) ?? 0) + 1);
+  const rank = (name: string) => (lower(name).startsWith(s) ? 0 : 1);
+  return all.filter(x => lower(x.name).includes(s)).sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 8)
+    .map(({ p, name }) => ({ id: p.id, name, mention: n.get(lower(name))! > 1 ? p.login : name }));
+}
+
+/** An edit that adds a mention tells who it names, once; everyone else has heard of the comment already. */
+export function notifyEdit(con: Database, plan: PlanAcc, item: string, comment: number, was: string, body: string, me: Person, byName: string) {
+  const find = mentionsOf(con, plan), before = new Set(find(was).map(x => x.p.id));
+  for (const id of new Set(find(body).map(x => x.p.id))) if (id !== me.id && !before.has(id)) put(con, id, "mention", plan.id, [item], byName, comment);
+}
+
+/** After a comment: who is @mentioned (by name or sign-in id) hears of it as a mention, other watchers as a comment. */
+export function notifyComment(con: Database, plan: PlanAcc, item: string, comment: number, body: string, me: Person, byName: string) {
+  const mentioned = new Set(mentionsOf(con, plan)(body).map(x => x.p.id).filter(id => id !== me.id));
+  for (const id of mentioned) put(con, id, "mention", plan.id, [item], byName, comment);
   const w = watchers(con, plan.id, [item], me.id), ps = new Map(people(con, w.keys()).map(p => [p.id, p]));
   for (const id of w.keys()) { const p = ps.get(id); if (p && !mentioned.has(id) && canView(p, plan)) put(con, id, "comment", plan.id, [item], byName, comment) }
 }
@@ -170,21 +200,24 @@ export function routeInbox(method: string, p: string[], q: Map<string, string>, 
   const limit = Math.min(INBOX_MAX, Math.max(1, Number.parseInt(q.get("limit") ?? "50", 10) || 50));
   const all = con.query("SELECT * FROM inbox WHERE person_id=? ORDER BY id DESC").all(me.id) as Row[];
   const { rows, plans } = visible(con, me, all);
-  const names = new Map<string, Map<string, string>>();
-  const nameOf = (pid: string, id: string) => {
-    let m = names.get(pid);
+  // Each plan read once: its data, and its items by id.
+  const read = new Map<string, { d: Dict; items: Map<string, Dict> }>();
+  const planOf = (pid: string) => {
+    let m = read.get(pid);
     if (!m) {
       const d = loads((con.query("SELECT data FROM plans WHERE id=?").get(pid) as { data: string }).data) as Dict;
-      m = new Map((Array.isArray(d.items) ? d.items : []).filter(isDict).map(i => [String(i.id), typeof i.name === "string" ? i.name : ""]));
-      names.set(pid, m);
+      read.set(pid, m = { d, items: new Map((Array.isArray(d.items) ? d.items : []).filter(isDict).map(i => [String(i.id), i])) });
     }
-    return m.get(id);
+    return m;
   };
+  const nameOf = (pid: string, id: string) => { const i = planOf(pid).items.get(id); return i && (typeof i.name === "string" ? i.name : "") };
+  // A link in the comment reads as what it points at, and is written out before the cut, which could split it.
+  const excerpt = (pid: string, body: string) => linkWords(body, planOf(pid).d, id => planOf(pid).items.get(id)).slice(0, 200);
   const entries = rows.slice(0, limit).map(r => {
     const c = r.comment_id === null ? null : con.query("SELECT body FROM item_comments WHERE id=? AND deleted IS NULL").get(r.comment_id) as { body: string } | null;
     return { id: r.id, at: r.at, kind: r.kind, by: r.by_name, read: r.read !== null, plan: { id: r.plan_id, name: plans.get(r.plan_id)!.name },
       items: (loads(r.items) as string[]).map(id => ({ id, name: nameOf(r.plan_id, id) ?? null })), n: r.n,
-      ...(c ? { comment: c.body.slice(0, 200) } : {}) };
+      ...(c ? { comment: excerpt(r.plan_id, c.body) } : {}) };
   });
   return [{ entries, unread: rows.filter(r => r.read === null).length }, 200];
 }

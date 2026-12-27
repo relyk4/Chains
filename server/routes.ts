@@ -189,7 +189,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           if (t.team !== r.team_id) {
             const old = r.team_id === null ? "" : (con.query("SELECT name FROM teams WHERE id=?").get(r.team_id) as { name: string } | null)?.name ?? "";
             con.query("UPDATE plans SET team_id=? WHERE id=?").run(t.team, pid);
-            audit(con, me ?? user, "plan_team", r.name, old, t.name, pid);
+            audit(con, me ?? user, "plan_team", r.name, old || "No team", t.name || "No team", pid);
             logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Team", old, t.name]);
           }
         }
@@ -237,8 +237,8 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const a = accessArg(con, me, r, b);
         if (Array.isArray(a)) return a;
         con.query("UPDATE plans SET access=? WHERE id=?").run(a.access, pid);
-        audit(con, me, "plan_access", r.name, r.access === null ? "Open to everyone" : "Restricted", a.summary, pid);
-        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
+        audit(con, me, "plan_access", r.name, a.was, a.summary, pid);
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", a.was, a.summary]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
     }

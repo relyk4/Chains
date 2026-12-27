@@ -75,7 +75,7 @@ describe("ModulesTest", () => {
       await as(ADA, "PUT", `/api/plans/${pid}/access`, { restricted: true, grants: [] });
       const a = await as(ADA, "GET", "/api/audit?limit=3");
       expect(a.entries.map((e: Json) => [e.who, e.action, e.target, e.before, e.after, e.plan?.id ?? null])).toEqual([
-        ["Ada Admin", "plan_access", "Audited", "Open to everyone", "Restricted to 0 grants", pid],
+        ["Ada Admin", "plan_access", "Audited", "Everyone", "Only those listed: nobody", pid],
         ["Ada Admin", "module", "Calendar", "Off", "On", null],
         ["Ada Admin", "module", "Calendar", "On", "Off", null]]);
       expect([a.total, a.offset, a.limit]).toEqual([3, 0, 3]);
