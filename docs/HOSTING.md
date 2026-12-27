@@ -659,7 +659,8 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   replaced at the next pull, so send them first when writing is on. **Blocked
   is the exception:** Jira has no such status category, so a task you mark
   Blocked in the plan stays Blocked until you change its status in the plan or
-  the issue is Done in Jira. Blocked is never sent, and both *Sync now* and
+  the issue is Done in Jira, also when Jira has a Blocked status of its own
+  and the issue passes through it. Blocked is never sent, and both *Sync now* and
   *Send changes* name the tasks that are Blocked in the plan only. A Blocked
   that Jira itself brought (a Jira status named like "Blocked") follows Jira,
   as before. GitHub and GitLab are the same.

@@ -10,6 +10,7 @@ import * as ex from '../src/model/export';
 import * as im from '../src/model/import';
 import * as ip from '../src/model/importPick';
 import * as sy from '../src/model/sync';
+import { eq } from '../../shared/eq';
 import type { Plan } from '../src/model/types';
 
 const ROOT = join(import.meta.dir, '..', '..'), JS = join(import.meta.dir, 'classic');
@@ -279,7 +280,7 @@ describe('live sync matches sync.js', () => {
     const held = 'Blocked was set in this plan for PLAT-12 and stays, whatever Jira says, until you change the status here or the issue is done.';
     test('a pull with nothing changed in Jira keeps it, and says so', () => {
       const { P, t } = linked(); expect(t.status).toBe('doing');
-      t.status = 'blocked'; t.startedOn = '2027-01-11';
+      core.stampStatus(t, 'blocked'); t.startedOn = '2027-01-11';
       const before = JSON.stringify(P), x = sy.syncApply(P, jira());
       expect([t.status, x.say, JSON.stringify(P) === before]).toEqual(['blocked', [held], true]);
       // Jira moving it between To Do and In Progress changes nothing either, the actual start included.
@@ -305,9 +306,40 @@ describe('live sync matches sync.js', () => {
       expect(core.norm(JSON.parse(JSON.stringify(P)))!.items.find(i => i.key === 'PLAT-12')!.synced).toEqual({ blocked: true });
       expect([sy.syncApply(P, jira()).say, t.status, t.synced]).toEqual([[], 'doing', undefined]);
       expect(core.norm({ ...JSON.parse(JSON.stringify(P)), items: P.items.map(i => i.key === 'PLAT-12' ? { ...i, synced: { blocked: true } } : i) })!.items.find(i => i.key === 'PLAT-12')!.synced).toBeUndefined();
-      // Jira blocks it, the plan agrees, Jira unblocks it: the plan follows.
-      t.status = 'blocked'; sy.syncApply(P, jira('doing', 'Blocked')); sy.syncApply(P, jira());
+    });
+    test('set in the plan, it outlives Jira\'s own Blocked', () => {
+      const { P, t } = linked(); core.stampStatus(t, 'blocked');
+      expect([sy.syncApply(P, jira('doing', 'Blocked')).say, t.status]).toEqual([[], 'blocked']);
+      // The mark survives a save and a reload.
+      const R = core.norm(clone(P))!, r = R.items.find(i => i.key === 'PLAT-12')!;
+      expect([r.synced, sy.syncApply(R, jira()).say, r.status]).toEqual([{ blocked: 'plan' }, [held], 'blocked']);
+      // One held by a pull is the plan's from then on, however it was set.
+      const o = linked(); o.t.status = 'blocked'; sy.syncApply(o.P, jira()); sy.syncApply(o.P, jira('doing', 'Blocked')); sy.syncApply(o.P, jira());
+      expect(o.t.status).toBe('blocked');
+      // Done in Jira still wins.
+      expect([sy.syncApply(R, jira('done', 'Done')).say, r.status, r.synced]).toEqual([[], 'done', undefined]);
+    });
+    test('an unmarked Blocked from before the mark follows Jira when Jira says Blocked too', () => {
+      const { P, t } = linked(); t.status = 'blocked'; sy.syncApply(P, jira('doing', 'Blocked')); sy.syncApply(P, jira());
       expect(t.status).toBe('doing');
+    });
+    test('a status picked in the plan ends the tracker\'s hold on Blocked', () => {
+      const { P, t } = linked(); sy.syncApply(P, jira('doing', 'Blocked'));
+      core.stampStatus(t, 'doing'); expect(t.synced).toBeUndefined();
+      core.stampStatus(t, 'blocked');
+      expect([sy.syncApply(P, jira()).say, t.status]).toEqual([[held], 'blocked']);
+    });
+    test('a pull that changes nothing after a reload counts nothing as updated', () => {
+      const legal = [{ id: 'todo', name: 'Not started', cat: 'todo' as const }, { id: 'doing', name: 'In progress', cat: 'doing' as const }, { id: 'blocked', name: 'Blocked', cat: 'blocked' as const }, { id: 'legal', name: 'With legal', cat: 'blocked' as const }, { id: 'done', name: 'Done', cat: 'done' as const }];
+      const again = (P: Plan, st: ReturnType<typeof jira>) => { const R = core.norm(clone(P))!, was = clone(R); sy.syncApply(R, st); return [eq(R, was), sy.syncUpdated(was.items, R.items)] };
+      const noted = (st: ReturnType<typeof jira>) => { st.records[1]!.notes = 'What the page shows'; return st };
+      // Jira's own Blocked on an issue with a description, then the plan's own by a status of its own.
+      const a = linked(), blocked = noted(jira('doing', 'Blocked')); sy.syncApply(a.P, blocked);
+      expect([a.t.synced?.blocked, again(a.P, blocked)]).toEqual([true, [true, 0]]);
+      const b = linked(), doing = noted(jira()); b.P.statuses = legal; sy.syncApply(b.P, doing); core.stampStatus(b.t, 'legal', legal);
+      expect([again(b.P, doing), again(b.P, blocked)]).toEqual([[true, 0], [true, 0]]);
+      // A real change still counts.
+      expect(again(a.P, noted(jira()))).toEqual([false, 1]);
     });
     test('a plan with its own statuses keeps the Blocked status it named', () => {
       const { P, t } = linked();
