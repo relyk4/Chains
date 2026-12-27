@@ -7,7 +7,7 @@ import { dumps, http, removeDir, startServer, stopServer, tempDir, today, TLS_DI
 
 export const TOKEN = "s3cret-token-never-echoed";
 export const ADM = "adm-test-token-0123";
-const CAT: Record<string, string> = { "To Do": "new", "In Progress": "indeterminate", "In Review": "indeterminate", "Done": "done" };
+const CAT: Record<string, string> = { "To Do": "new", "In Progress": "indeterminate", "In Review": "indeterminate", "Done": "done", Blocked: "indeterminate" };
 
 interface Req { method: string; path: string; headers: Headers; body: Json }
 
