@@ -2,8 +2,9 @@
 // dialog (#syd), and SyncRunner (mounted by App), which takes a newer cached pull on opening a plan and every minute.
 // The server pulls and caches issues; the page runs them through the import's matcher (model/sync.ts). Never deletes.
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { eq } from '../../../shared/eq';
 import { okUrl, tkUrl } from '../model/core';
-import { heldSay, syncApply, syncGone, syncKeep, syncPending, type Change, type SyncNotes, type SyncState } from '../model/sync';
+import { heldSay, syncApply, syncGone, syncKeep, syncPending, syncUpdated, type Change, type SyncNotes, type SyncState } from '../model/sync';
 import type { Plan } from '../model/types';
 import { api, ApiError } from '../state/api';
 import { cell } from '../state/cell';
@@ -61,11 +62,11 @@ function syncRun(st: SyncState, manual: boolean) {
   keep(pid, syncKeep(kept.get()?.pid === pid ? kept.get() : keptLoad(pid), told, manual));
   const gone = syncGone(T, p), gs = gone.length ? ` ${gone.length} ${gone.length === 1 ? 'item\'s ticket was' : 'items\' tickets were'} not in the pull (${gone.slice(0, 4).map(i => i.key).join(', ')}${gone.length > 4 ? '…' : ''}); ${gone.length === 1 ? 'it stays' : 'they stay'} in the plan.` : '';
   LS.set(K.syncseen(pid), String(st.ts));
-  if (JSON.stringify(T) === before) { if (manual) toast(`Up to date with ${st.label}.${gs}${say}`); return }
+  if (eq(T, S)) { if (manual) toast(`Up to date with ${st.label}.${gs}${say}`); return }
   const old = new Map(S.items.map(i => [i.id, JSON.stringify(i)]));
   const x = mutate(S => syncApply(S, p));
   if (!x) return;
-  const now = store.get().plan.S, upd = now.items.filter(i => old.has(i.id) && old.get(i.id) !== JSON.stringify(i)).length, add = x.add.filter(i => i.key).length;
+  const upd = syncUpdated((JSON.parse(before) as Plan).items, store.get().plan.S.items), add = x.add.filter(i => i.key).length;
   toast(`From ${st.label}: ${add} added, ${upd} updated. Undo puts it back.${gs}${say}`);
 }
 async function syncCheck() {

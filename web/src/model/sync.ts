@@ -4,6 +4,7 @@ import { stByName, stOf } from './statuses';
 import { hasPs, nid, okSp, okUrl, pl, tkUrl } from './core';
 import { normLabels } from './labels';
 import { cfNamed, cfOpts, cfParse, cfText, setCustom } from './fields';
+import { eq } from '../../../shared/eq';
 import { shortHash } from '../../../shared/hash';
 import { buildImport, IFIELDS, impApply, type FieldMap, type ImportSrc, type Matched } from './import';
 import type { CField, CFieldType, CValue, Item, Plan } from './types';
@@ -80,30 +81,32 @@ function owned(it: Item, r: SyncRec, own: Set<string>) {
 }
 const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
 /** A task whose Blocked was set in the plan, not brought by the tracker (#667): a pull keeps it and Send leaves it out. */
-const ownBlocked = (it: Item) => it.type === 'task' && it.status === 'blocked' && !it.synced?.blocked;
+const ownBlocked = (it: Item) => it.type === 'task' && it.status === 'blocked' && it.synced?.blocked !== true;
 /** What Send changes says about the tasks it leaves Blocked in the plan only; '' when there is none. */
 export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked is not sent: it is this plan's own mark, and ${label} keeps its status for ${few(keys)}.` : '';
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
  * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`.
  * Blocked set in the plan is the plan's own state (#667): it stays until the status is changed in the plan or the
- * tracker says Done, and `say` names the tasks. `once` (#666) is the part of `say` that only this pull can tell: a
- * change under a local edit is noticed by the pull that brings it, and the next pull finds nothing new. */
+ * tracker says Done, also while the tracker says Blocked too, and `say` names the tasks. `once` (#666) is the part of
+ * `say` that only this pull can tell: a change under a local edit is noticed by the pull that brings it, and the next
+ * pull finds nothing new. */
 export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & SyncNotes {
   const say: string[] = [], mapped = syncFields(P, st, say);
-  const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
+  const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { said: i.synced?.blocked === 'plan', st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
   const b = buildImport(syncRows(st, mapped, P.fields ?? [])), x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
   const desc: string[] = [], kept: string[] = [], held: string[] = [];
   /** tb: the tracker itself says Blocked (the import read its status so). */
   const follow = (e: Item, r: SyncRec, tb: boolean) => {
     const w = was.get(e.id), base = e.synced ?? {}, next: NonNullable<Item['synced']> = {}, d = r.notes ?? '';
-    if (w?.own && !tb && e.status !== 'done') {
+    // An unmarked Blocked is from before the mark, so while the tracker says Blocked too it is taken as the tracker's.
+    const mine = w?.own && (!tb || w.own.said) && e.status !== 'done' ? w.own : null;
+    if (mine) {
       // The import cleared the actual dates of a task it took back to Not started; they are the Blocked task's still.
-      e.status = 'blocked'; e.startedOn ||= w.own.startedOn; e.doneOn ||= w.own.doneOn; if (w.own.st) e.st = w.own.st; else delete e.st;
-      held.push(r.key);
-    }
-    if (tb && e.type === 'task') next.blocked = true;
+      e.status = 'blocked'; e.startedOn ||= mine.startedOn; e.doneOn ||= mine.doneOn; if (mine.st) e.st = mine.st; else delete e.st;
+      next.blocked = 'plan'; if (!tb) held.push(r.key);
+    } else if (tb && e.type === 'task') next.blocked = true;
     if (w) { e.notes = w.notes; if (w.custom) e.custom = w.custom; else delete e.custom }
     if (!e.notes.trim() || hv(e.notes) === base.notes) e.notes = d;
     else if (hv(d) !== base.notes && d !== e.notes) desc.push(r.key);
@@ -149,6 +152,12 @@ export interface SyncNotes { say: string[]; once: string[] }
 export function syncKeep(prev: SyncNotes | null, x: SyncNotes, asked: boolean): SyncNotes {
   const once = asked ? x.once : [...new Set([...prev?.once ?? [], ...x.once])];
   return { say: [...once, ...x.say.filter(s => !x.once.includes(s))], once };
+}
+/** How many of the items in `was` a pull changed, for its "N updated". Key order is no change: a pull and norm() write an
+ * item's keys in different orders. */
+export function syncUpdated(was: readonly Item[], now: readonly Item[]) {
+  const old = new Map(was.map(i => [i.id, i]));
+  return now.filter(i => { const o = old.get(i.id); return o && !eq(o, i) }).length;
 }
 /** Items with a ticket key that the last pull didn't return: deleted, moved or outside the scope now. */
 export function syncGone(P: Plan, st: { records: SyncRec[] }) {
