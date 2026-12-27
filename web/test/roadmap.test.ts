@@ -321,6 +321,8 @@ describe('rmLayout packs entries clear of each other', () => {
     // A marker already draws over bars, unless one was brought to the front.
     expect(z(v, 'm', { y: RMS.PAD, da: -55, db: -55 })).toBeUndefined();
     expect(z(one(ent('a', 'bar', 'abc', 0, 30, { z: 25 }), ent('m', 'ms', 'Go', 70)), 'm', { y: RMS.PAD, da: -55, db: -55 })).toBe(26);
+    // One sent to the back stays there wherever it is moved: a backdrop under the bars on it.
+    expect(z(one(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 25, { z: 9, y: 40 })), 'b', { y: RMS.PAD })).toBeUndefined();
   });
   test('where b was, the row closes up, so what it lands on is worked out from the lane as it will be (#601)', () => {
     // b sits under a; c is under b and moves up once b leaves its row, so b dropped a row lower lies on nothing.
