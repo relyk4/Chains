@@ -275,7 +275,7 @@ try {
   ok(!$('#ooo-save').disabled, 'with a working day in it, Add is on again');
   $('#ooo-cancel').click(); await settle();
   $('#ooo-add').click(); await settle();
-  A.commit($('#ooo-start'), mon); A.commit($('#ooo-end'), wed); A.typeTo($('#ooo-note'), 'Vacation'); await settle();
+  A.commit($('#ooo-start'), mon); await settle(); A.commit($('#ooo-end'), wed); A.typeTo($('#ooo-note'), 'Vacation'); await settle();
   await clickBackdrop();
   ok($('#ooo-dlg.nudge') && $('.dlg-nudge')?.textContent === 'You have unsaved changes: Save or Cancel' && $('#ooo-note').value === 'Vacation', 'a click on the backdrop keeps a changed form open and says why');
   ok($('#ooo-uses').textContent === 'This uses 3 PTO days' && $$('#ooo-daylist li').length === 3 && $('#ooo-setall [data-type=pto][aria-pressed=true]'), 'the form lists each day, PTO by default, and counts them: ' + $('#ooo-uses').textContent);
@@ -486,7 +486,7 @@ try {
   // marking a Holiday day, a floating holiday (#149, #207), with the form and with a right-click
   const year = days[0].slice(0, 4), fday = days[days.indexOf(mon) + 9];
   $('#ooo-add').click(); await settle();
-  A.commit($('#ooo-start'), fday); A.commit($('#ooo-end'), fday); await settle();
+  A.commit($('#ooo-start'), fday); await settle(); A.commit($('#ooo-end'), fday); await settle();
   ok($('#ooo-one [data-type=pto][aria-pressed=true]') && !$('#ooo-daylist') && !$('#ooo-setall'), 'one day shows just its type, PTO to start with');
   $('#ooo-one [data-type=holiday]').click(); await settle();
   ok($('#ooo-bank')?.textContent === `Uses 1 of Mo's Holiday days: 2 left → 1 left in ${year}.`, 'choosing Holiday says what it does to the bank: ' + $('#ooo-bank')?.textContent);
@@ -495,7 +495,7 @@ try {
   ok(fl?.querySelector('.tt-seg.holiday .tt-tag')?.textContent === 'HOL' && /1 Holiday/.test(fl.getAttribute('aria-label')), 'a Holiday day shows in its colour with a HOL tag and says so');
   ok(flText(A.row(ids[MO])) === '1 left' && A.row(ids[MO]).querySelectorAll('.hb-p.other').length === 1, 'and the bank goes down, a pink pip for it: ' + flText(A.row(ids[MO])));
   $('#ooo-add').click(); await settle();
-  A.commit($('#ooo-start'), days[days.indexOf(mon) + 14]); A.commit($('#ooo-end'), days[days.indexOf(mon) + 16]); await settle();
+  A.commit($('#ooo-start'), days[days.indexOf(mon) + 14]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 16]); await settle();
   $('#ooo-setall [data-type=holiday]').click(); await settle();
   ok($$('#ooo-daylist [data-type=holiday][aria-pressed=true]').length === 3 && $('#ooo-bank.bad'), 'Set all makes every working day Holiday, and the form warns there aren\'t enough left');
   $('#ooo-save').click(); await settle();
@@ -518,7 +518,7 @@ try {
     $('#hb-act').click(); await settle();
     ok(+A.row(ids[MO]).querySelector('td.ooo-off').dataset.off === offBefore - 1, 'a worked federal day is one day off less this month');
     ok(fc()?.dataset.fed === 'worked' && fc().querySelector('.hb-c.worked') && !fc().classList.contains('hol') && flText(A.row(ids[MO])) === '2 left', 'Worked makes it a plain working day for me, back in my bank');
-    $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), fd); A.commit($('#ooo-end'), fd); await settle();
+    $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), fd); await settle(); A.commit($('#ooo-end'), fd); await settle();
     ok($('#ooo-one'), 'a worked federal day can be booked like any working day'); $('#ooo-cancel').click(); await settle();
     fc().querySelector('button').click(); await settle();
     ok($('#hb-act')?.textContent === 'Took this day off after all', 'its pop-up offers to take it off after all'); $('#hb-act').click(); await settle();
@@ -532,11 +532,11 @@ try {
     await api('ada@demo.example', 'PUT', 'floating/banking', {mode: 'any'}); await A.refresh();
     // Half-day PTO (#202): hidden until an admin allows it; then a morning shows as a half block and counts half a day.
     {const hd = days[days.indexOf(mon) + 15], offOf = () => +A.row(ids[MO]).querySelector('td.ooo-off').dataset.off;
-      $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), hd); A.commit($('#ooo-end'), hd); await settle();
+      $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), hd); await settle(); A.commit($('#ooo-end'), hd); await settle();
       ok($('#ooo-one') && !$('#ooo-one [data-half]'), 'with half days off, a PTO day has no Morning or Afternoon'); $('#ooo-cancel').click(); await settle();
       await api('ada@demo.example', 'PATCH', 'modules/calendar', {options: {half_day_pto: true}}); await A.refresh();
       const was = offOf();
-      $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), hd); A.commit($('#ooo-end'), hd); await settle();
+      $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), hd); await settle(); A.commit($('#ooo-end'), hd); await settle();
       $('#ooo-one [data-half=am]').click(); await settle();
       ok(/ − 4 h → /.test($('#ooo-pto')?.textContent ?? ''), 'a morning uses 4 h of PTO: ' + $('#ooo-pto')?.textContent);
       $('#ooo-save').click(); await settle();
@@ -549,7 +549,7 @@ try {
       await api('ada@demo.example', 'PATCH', 'modules/calendar', {options: {half_day_pto: false}}); await A.refresh()}
     // An empty bank: the form says so before saving.
     await api(PAT, 'PUT', 'floating/people/' + ids[MO], {allowance: 0}); await A.refresh();
-    $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), days[days.indexOf(mon) + 15]); A.commit($('#ooo-end'), days[days.indexOf(mon) + 15]); await settle();
+    $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), days[days.indexOf(mon) + 15]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 15]); await settle();
     $('#ooo-one [data-type=holiday]').click(); await settle();
     ok($('#ooo-bank.bad')?.textContent.startsWith(`Mo Member has no Holiday days left in ${year} (`), 'with the bank empty, choosing Holiday says so: ' + $('#ooo-bank')?.textContent);
     $('#ooo-save').click(); await settle();
@@ -560,7 +560,7 @@ try {
   // a type for each day (#207): PTO, part-day OOO with its times, and Holiday in one entry, across a weekend
   {const at = k => days[days.indexOf(mon) + k], [f, sa, su, m, t] = [18, 19, 20, 21, 22].map(at), li = x => $(`#ooo-daylist li[data-day="${x}"]`);
     $('#ooo-add').click(); await settle();
-    A.commit($('#ooo-start'), f); A.commit($('#ooo-end'), t); A.typeTo($('#ooo-note'), 'Family visit'); await settle();
+    A.commit($('#ooo-start'), f); await settle(); A.commit($('#ooo-end'), t); A.typeTo($('#ooo-note'), 'Family visit'); await settle();
     ok($$('#ooo-daylist li').length === 5 && [sa, su].every(x => li(x).classList.contains('wk') && li(x).textContent.endsWith('Weekend · not counted')) && !li(sa).querySelector('button'), 'every day is listed; weekends are greyed out and not counted');
     li(f).querySelector('[data-type=ooo]').click(); await settle();
     ok(li(f).querySelector('[data-t=from]')?.getAttribute('aria-label') === `${A.$('#ooo-daylist li .ooo-dl').textContent}, away from` && li(f).querySelector('.ooo-hrs').textContent === '2 h', 'choosing OOO shows labelled from and to times');
@@ -701,7 +701,7 @@ try {
   await A.refresh();
   ok(A.block(ids[MO], 'Out sick'), 'the PM\'s change shows on Mo\'s page without a reload');
   $('#ooo-add').click(); await settle();
-  A.commit($('#ooo-start'), days[days.indexOf(mon) + 7]); A.commit($('#ooo-end'), days[days.indexOf(mon) + 7]); A.typeTo($('#ooo-note'), 'Dentist'); $('#ooo-save').click(); await settle();
+  A.commit($('#ooo-start'), days[days.indexOf(mon) + 7]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 7]); A.typeTo($('#ooo-note'), 'Dentist'); $('#ooo-save').click(); await settle();
   await B.refresh();
   ok(B.block(ids[MO], 'Dentist'), 'Mo\'s new OOO shows on the PM\'s page without a reload');
   await api(PAT, 'PATCH', 'people/' + ids[MO], {name: 'Mo M'});
@@ -776,13 +776,15 @@ try {
   // Time off and Capacity are the PM's and admins' (#429): a member gets four tabs; booking PTO shows the balance on that day
   {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year,Workload' && B.$$('.cal-tabs [role=tab]').length === 7, 'a member gets every tab but Time off and Capacity; the PM all seven');
     $('#ooo-add').click(); await settle();
-    const d = days[days.indexOf(mon) + 15]; A.commit($('#ooo-start'), d); A.commit($('#ooo-end'), d); await settle(); await settle();
+    const d = days[days.indexOf(mon) + 15]; A.commit($('#ooo-start'), d); await settle(); A.commit($('#ooo-end'), d); await settle(); await settle();
     ok(/^\S+ on \w+ \d+: [\d.]+ h − 8 h → -?[\d.]+ h \d+% left/.test($('#ooo-pto')?.textContent), 'booking PTO shows the projected balance on that day: ' + $('#ooo-pto')?.textContent);
     $('#ooo-cancel').click(); await settle()}
   B.close();
 
   // team-wide holidays (#104): on every row, named on hover; everyone reads the list, an admin changes it for everyone
-  const december = async P => {for (let i = 0; i < 24 && !P.$('#cal-month').textContent.startsWith('December'); i++) {P.$('#cal-next').click(); await settle()}};
+  // From mid-December it is next year's: Sam's sample Training starts today for two days, and time off over Christmas can't be marked worked (#864).
+  const decemberName = `December ${+today.slice(0, 4) + (today.slice(5) >= '12-15' ? 1 : 0)}`;
+  const december = async P => {for (let i = 0; i < 24 && P.$('#cal-month').textContent !== decemberName; i++) {P.$('#cal-next').click(); await settle()}};
   $('#cal-today').click(); await settle(); await december(A);
   const xmas = $$('#ooo-grid thead th.hol').find(th => /, Christmas Day$/.test(th.getAttribute('aria-label')))?.dataset.date;
   const xcells = $$(`#ooo-grid tbody td[data-date="${xmas}"]`);
@@ -902,7 +904,7 @@ try {
     E.$(`#pt-mem-list [data-rm="${ids[PAT]}"]`).click(); await settle();
     ok(/You'll lose PM access to Data platform/.test(E.$('.pt-ask')?.textContent ?? '') && E.$(`#pt-mem-list [data-member="${ids[PAT]}"]`), 'a PM taking themselves off asks first');
     E.close()}
-  C.$('#cal-btn').click(); await settle(); await december(C);
+  C.$('#cal-btn').click(); await settle(); C.$('#plan-zoom [data-zoom=month]').click(); await settle(); await december(C);
   await C.more('hol-btn');
   const sw = () => C.$(`#hol-fed li[data-date="${xmas}"] [role=switch]`);
   ok(sw()?.getAttribute('aria-checked') === 'true', 'an admin gets a switch per holiday');
@@ -967,7 +969,7 @@ try {
     .find(x => later.some(z => z.start <= x && z.end >= x) && new Date(x + 'T00:00:00Z').getUTCDay() % 6 && !hols.has(x) && !taken.some(o => o.start <= x && o.end >= x) && !busy.some(o => o.start <= x && o.end >= x));
   const inSpr = later.find(z => z.start <= free && z.end >= free);
   $('#cal-tab-team').click(); await settle();
-  $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), free); A.commit($('#ooo-end'), free); await settle(); $('#ooo-save').click(); await until(() => !$('#ooo-dlg') && $('#ooo-capnote'), 'the capacity note');
+  $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), free); await settle(); A.commit($('#ooo-end'), free); await settle(); $('#ooo-save').click(); await until(() => !$('#ooo-dlg') && $('#ooo-capnote'), 'the capacity note');
   const note = $('#ooo-capnote')?.textContent ?? '';
   ok(note.startsWith(`This reduces your ${inSpr.name} capacity from `) && note.endsWith(' SP.'), 'adding OOO in a planned sprint says what it does to capacity: ' + note);
   // Part-day OOO isn't a day off (#207): turning that day into OOO for an hour gives the SP back.
