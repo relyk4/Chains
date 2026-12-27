@@ -10,6 +10,12 @@ type Rgba = [number, number, number, number];
 const read = (f: string) => readFileSync(join(import.meta.dir, '..', 'src', 'styles', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const TOKENS = new Map([...(read('radix.css') + read('tokens.css')).matchAll(/(?<=[{;\s])(--[\w-]+):([^;}]+)/g)].map(m => [m[1]!, m[2]!.trim()] as const).reverse());
 
+/** A token's value as written. */
+export function token(name: string) {
+  const v = TOKENS.get(name);
+  if (!v) throw new Error('no token ' + name);
+  return v;
+}
 /** The arguments of a CSS function, split at its own commas only. */
 function args(s: string) {
   const out: string[] = [];
@@ -41,11 +47,7 @@ export function colour(css: string, theme: Theme): Rgba {
   }
   if (!fn) throw new Error('not a colour: ' + s);
   const a = args(fn[2]!);
-  if (fn[1] === 'var') {
-    const v = TOKENS.get(a[0]!);
-    if (!v) throw new Error('no token ' + a[0]);
-    return colour(v, theme);
-  }
+  if (fn[1] === 'var') return colour(token(a[0]!), theme);
   if (fn[1] === 'light-dark') return colour(a[theme === 'light' ? 0 : 1]!, theme);
   if (fn[1] !== 'color-mix') throw new Error('not a colour: ' + s);
   const part = (p: string) => { const m = /^(.*?)(?:\s+([\d.]+)%)?$/s.exec(p)!; return { c: colour(m[1]!, theme), w: m[2] ? +m[2] / 100 : null } };

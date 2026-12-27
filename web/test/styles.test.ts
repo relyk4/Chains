@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { radixCss } from '../scripts/radix';
 import { PAL, PAL_OLD, palNow } from '../src/styles/palette';
-import { decl, ratio } from './colour';
+import { decl, ratio, token } from './colour';
 
 const RADIX = readFileSync(join(import.meta.dir, '..', 'src', 'styles', 'radix.css'), 'utf8');
 
@@ -57,4 +57,15 @@ const PAIRS: [string, string, string[]][] = [
 ];
 for (const theme of ['light', 'dark'] as const) test(`small text is at least 4.5:1 on its ground (${theme})`, () => {
   expect(PAIRS.map(([what, fg, bg]) => ({ what, ratio: ratio(fg, bg, theme) })).filter(p => p.ratio < 4.5)).toEqual([]);
+});
+
+// Controls drawn smaller than 24px that a clear box or a taller lane makes easier to press (#676).
+test('small controls take a press over at least 24px', () => {
+  const area = (sel: string) => decl('components.css', sel, 'inset');
+  expect(area(':is(.ck,.lnk:is(.bare,.inl),.pmx,.to-pick,.tk,.tmk,.lk)::after,.hit')).toBe('min(0px,calc(50% - var(--ctl-xs)/2))');
+  expect(area('.sep-v:not(.gcw)::before')).toBe('0 calc(50% - var(--ctl-xs)/2)');
+  const px = (t: string) => +/^(\d+)px$/.exec(token(t))![1]!;
+  expect(px('--ctl-xs')).toBeGreaterThanOrEqual(24);
+  expect(px('--om-bar')).toBeGreaterThanOrEqual(24);
+  expect(2 * px('--grab')).toBeGreaterThanOrEqual(24);
 });

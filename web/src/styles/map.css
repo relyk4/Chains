@@ -25,6 +25,8 @@
 }
 /* Drag handle on the Work breakdown column's right edge (one in the corner, one along the labels). */
 .lbw{position:absolute;top:0;bottom:0;right:-7px;width:var(--grab);z-index:3;cursor:col-resize;touch-action:none}
+/* Its 24px lean into the column, clear of the markers on the first gate. */
+.lbw::before{left:-11px;right:-1px}
 html.lbdrag,html.lbdrag *{cursor:col-resize!important;user-select:none}
 .stw{position:absolute;top:0;bottom:0;width:var(--grab);z-index:3;cursor:col-resize;touch-action:none}
 html.stdrag,html.stdrag *{cursor:col-resize!important;user-select:none}
@@ -173,9 +175,9 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .hrl{position:relative;border-top:1px solid var(--line)}
 .lr.rlh{z-index:4;height:100%;border-bottom:0}
 .rlg{position:absolute;top:0;bottom:0}
-/* The triangle is 18 by 15 (at 100%); padding grows the button to a 24px-tall target (21px wide, so neighbours don't
-   overlap) and the negative margin keeps the triangle where it was. */
-.rmk{--rpx:calc(1.5px*var(--z,1));--rpy:calc(4.5px*var(--z,1));position:absolute;z-index:2;display:inline-block;box-sizing:content-box;width:calc(18px*var(--z,1));height:calc(15px*var(--z,1));padding:var(--rpy) var(--rpx);margin:calc(-1*var(--rpy)) calc(-1*var(--rpx));border:0;background:none;cursor:pointer;--rs:var(--mark);--rf:var(--bg)}
+/* The triangle is 18 by 15 (at 100%); padding grows the button to at least 24 by 24 at any zoom (#676; mapLayout.tsx
+   spaces neighbours to match) and the negative margin keeps the triangle where it was. */
+.rmk{--rpx:max(3px*var(--z,1),12px - 9px*var(--z,1));--rpy:max(4.5px*var(--z,1),12px - 7.5px*var(--z,1));position:absolute;z-index:2;display:inline-block;box-sizing:content-box;width:calc(18px*var(--z,1));height:calc(15px*var(--z,1));padding:var(--rpy) var(--rpx);margin:calc(-1*var(--rpy)) calc(-1*var(--rpx));border:0;background:none;cursor:pointer;--rs:var(--mark);--rf:var(--bg)}
 .rmk::before,.rmk::after{content:'';position:absolute;clip-path:polygon(0 0,100% 0,50% 100%)}
 .rmk::before{inset:var(--rpy) var(--rpx);background:var(--rs)}
 .rmk::after{inset:calc(var(--rpy) + 2px*var(--z,1)) calc(var(--rpx) + 3.5px*var(--z,1)) calc(var(--rpy) + 3.9px*var(--z,1));background:var(--rf)}

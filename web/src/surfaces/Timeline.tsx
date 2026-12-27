@@ -219,7 +219,7 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
     {risk ? <>{' · '}<span className="ltc">{`${risk}${ob ? (risk === 1 ? ' feature' : ' features') : ''} at risk`}</span></> : null}
     {past ? <>{' · '}<span className="ltc">{typeof past === 'number' ? `${past} ${past === 1 ? 'feature ends' : 'features end'} after release due` : `ends after ${past.name} due ${fd(dn(past.due)!)}`}</span></> : null}</>;
   const bar = (left: number, width: number, cls: string, tip: string, drag: boolean) => <div data-tip={tip} className={`tsum ${n.type}${cls}`} data-id={n.id} data-tdrag={drag ? n.id : undefined} role="button" aria-label={tip} tabIndex={0} style={{ left: px(left), width: px(width), top: px(y + (ob ? 8 : 10)) }}>
-    <i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
+    <span className="hit"></span><i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
   if (own) return <OwnSummary C={C} n={n} g={gd!} y={y} X={X} ppd={ppd} lateIn={!!(late || past)} label={label} tip={done} bar={bar} />;
   return <>
     {bar(x, wd, late || past ? ' late' : '', `${done}, ${fd(a)} to ${fd(b)}`, false)}

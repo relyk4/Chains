@@ -53,6 +53,12 @@ them.
 7. **Keep the visual meaning of states**: green dotted satisfied links, red
    blocked, orange late and held up by overdue work, yellow ready and critical
    path (decisions 5, 7, 26).
+8. **Everything that can be pressed takes a press over at least 24 by 24px**
+   (`--ctl-xs`, WCAG 2.5.8), alone or through a label or row of that size. A
+   control drawn smaller (a checkbox, a switch, a Gantt marker, a link tag, a
+   text link) gets a clear box over it instead of growing: add it to the hit
+   area rule in `components.css`, or put a `.hit` inside it, and keep two such
+   controls 24px apart (#676).
 
 ## Tokens
 
@@ -413,7 +419,8 @@ markers, `--accent-soft` behind rows), apart from the open item's `--mark`.
 
 ### Resize edge `.sep`
 A 12px strip on an edge that drags to resize (panel widths, the Work breakdown
-column, the Grid's Name column, steps, the timeline height). `sepHandle(cls,
+column, the Grid's Name column, steps, the timeline height); one that drags
+sideways takes a press 24px wide. `sepHandle(cls,
 'v'|'h', tip, {label, min, max, now})` (`PanelEdge.tsx` and the map's handles) writes it as a focusable `role="separator"` with
 its values; without the object it's a pointer-only twin (`aria-hidden`). Its
 own class places it; `.sep` draws the 4px accent line on hover, focus and drag.

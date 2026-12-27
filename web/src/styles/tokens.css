@@ -103,8 +103,9 @@
     themes so a person keeps their colour. */
  --who-1:var(--pal-1);--who-2:color-mix(in srgb,var(--pal-4) 90%,#000);--who-3:var(--pal-6);--who-4:#654dc4;--who-5:var(--pal-5);
  --who-6:var(--pal-2);--who-7:#a144af;--who-8:var(--pal-7);--who-9:var(--pal-9);
- /* The Month view's week rows: the day number line, a bar lane, and the lanes shown before "+N more". */
- --om-head:24px;--om-bar:20px;--om-side:200px;
+ /* The Month view's week rows: the day number line, a bar lane (24px to press, the bar
+    drawn 20px tall in it, #676), and the lanes shown before "+N more". */
+ --om-head:24px;--om-bar:24px;--om-side:200px;
  /* The floating-holiday balance's numbers: muted in light, ink in dark, where muted 12px text recedes (#158). */
  --fl-num:light-dark(var(--mute),var(--ink));
  --cal-who:180px;--cal-who-sm:120px;--cal-day:30px;
