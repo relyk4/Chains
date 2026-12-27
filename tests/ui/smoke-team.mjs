@@ -1696,11 +1696,17 @@ try {
     // A manager's save and a lock together: one conflict dialog, and Keep mine saves the rest over theirs at once.
     E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid again');
     await lock([]); await E.refresh(); await lock(['owner']);
-    {const cur = await api(MO, 'GET', 'plans/' + pl.id); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: cur.rev, data: {...cur.data, items: cur.data.items.map(i => i.id === 'f1' ? {...i, notes: 'Theirs'} : i)}})}
+    {const cur = await api(MO, 'GET', 'plans/' + pl.id); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: cur.rev, data: {...cur.data, items: cur.data.items.map(i => i.id === 'f1' ? {...i, notes: 'Theirs'} : i.id === 't2' ? {...i, owner: 'Al'} : i)}})}
     await typeIn(cell('1.1.2', 'name'), 'Guide v4'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
     await until(() => E.$('#cf-keep'), 'the conflict dialog'); E.$('#cf-keep').click();
     await until(async () => (await stored('t2')).name === 'Guide v4', 'Keep mine to save'); await saved();
-    ok(!E.$('#cfd') && (await stored('t1')).owner === 'Jo' && cell('1.1.1', 'owner').textContent === 'Jo', 'a lock and a conflict together ask once, and the rest is saved');
+    ok(!E.$('#cfd') && (await stored('t1')).owner === 'Jo' && (await stored('t2')).owner === 'Al' && cell('1.1.1', 'owner').textContent === 'Jo' && cell('1.1.2', 'owner').textContent === 'Al',
+      'a lock and a conflict together ask once; the locked field someone else changed too is theirs, and the rest is mine');
+    // Duplicate right after: its own message, and what went back.
+    await lock([]); await E.refresh(); await lock(['owner']); await typeIn(cell('1.1.2', 'name'), 'Guide v5'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$('#more-btn').click(); await settle(); E.$('#more [data-m=dup]').click(); await until(() => /^Copied\./.test(say()), 'the copy'); await saved();
+    ok(/^Copied\..*Locked later: Owner is locked.*put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v5', 'Duplicate right after says both: ' + say());
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle();
     await lock(['owner', 'status']); await E.refresh();
     E.$('[data-view=board]').click(); const card = () => E.$('#kanv .kn-card[data-id="t1"]'); await until(card, 'the Board'); const col = card().dataset.col;
     card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();

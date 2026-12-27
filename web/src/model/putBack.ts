@@ -8,7 +8,7 @@
 import { LOCKS, lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { norm, pl } from './core';
-import type { Plan } from './types';
+import type { Item, Plan } from './types';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -108,12 +108,39 @@ export function withoutLocked(steps: readonly string[], locks: readonly string[]
   const named = () => LOCKS.map(l => l[1]).filter(n => names.has(n));
   const collapsed = new Map(last.items.map(i => [i.id, i.collapsed]));
   const viewed = (p: Plan) => norm({ ...p, ...Object.fromEntries(VIEW_KEYS.map(k => [k, last[k]])), items: p.items.map(i => ({ ...i, collapsed: collapsed.get(i.id) ?? i.collapsed })) });
-  if (!back.length) return { S: last, locks: [], back, built, all: false };
+  if (!back.length && !lockedChange(base, last, locks)) return { S: last, locks: [], back, built, all: false };
   const S = viewed(out);
   // Edits that are each allowed can add up to one that isn't: an item removed, then added again without its locked owner.
   if (S && !lockedChange(base, S, locks)) return { S, locks: named(), back, built, all: edits > 1 && back.length === edits };
   for (const h of lockedChanges(base, out, locks)) names.add(h);
   return { S: viewed(base) ?? base, locks: named(), back: steps.slice(1).map((_, n) => n + 1), built: 0, all: true };
+}
+
+/** `mine`, to be saved over `theirs` (Keep mine), with the fields `locks` cover as `theirs` has them: someone else may have
+ * changed those too, and only they could (#829). What those fields name comes along when `mine` lacks it: a release, an
+ * item. An item only `mine` has with a locked field set was deleted there, so it goes, with what is under it. null: it
+ * still wouldn't be allowed. */
+export function takeLocked(mine: Plan, theirs: Plan, locks: readonly string[]): Plan | null {
+  const keys: readonly string[] = LOCKS.filter(l => locks.includes(l[0])).flatMap(l => l[2]), whole = locks.includes('structure');
+  // What goes with a status: its dates and the plan's own status.
+  const more = ['st', 'startedOn', 'doneOn', 'blocker'], their = new Map(theirs.items.map(i => [i.id, i])), own = new Map(mine.items.map(i => [i.id, i]));
+  const items = new Map<string, Item>();
+  for (const i of whole ? theirs.items : mine.items) {
+    const m = own.get(i.id), t = their.get(i.id);
+    if (!m || !t) { if (t || !lockedChange({ items: [] }, { items: [m] }, locks)) items.set(i.id, i); continue }
+    const o = { ...m } as unknown as Obj, from = t as unknown as Obj;
+    for (const k of keys.includes('status') && m.status !== t.status ? [...keys, ...more] : keys) if (from[k] === undefined) Reflect.deleteProperty(o, k); else o[k] = from[k];
+    items.set(i.id, o as unknown as Item);
+  }
+  // Until nothing more comes along or goes: their items that are named, then what is left without its parent.
+  for (let n = -1; n !== items.size;) {
+    n = items.size;
+    for (const i of [...items.values()]) for (const id of [i.parent, ...i.deps.map(l => l.id)]) { const t = id && !items.has(id) && !own.has(id) && their.get(id); if (t) items.set(t.id, t) }
+  }
+  for (let n = -1; n !== items.size;) { n = items.size; for (const i of [...items.values()]) if (i.parent && !items.has(i.parent)) items.delete(i.id) }
+  const list = [...items.values()].map(i => ({ ...i, deps: i.deps.filter(l => items.has(l.id)) })), rels = new Set(mine.releases.map(r => r.id)), used = new Set(list.map(i => i.rel));
+  const S = norm({ ...mine, items: list, releases: [...mine.releases, ...theirs.releases.filter(r => !rels.has(r.id) && used.has(r.id))] });
+  return S && !lockedChange(theirs, S, locks) ? S : null;
 }
 
 /** What the page says after it. */
