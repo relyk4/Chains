@@ -285,4 +285,12 @@ describe("TimeOffYearEndTest", () => {
     expect([code, r.error]).toEqual([400, expect.stringContaining("set outright")]);
     expect((await adjust(`${Y}-01-02`))[0]).toBe(200);
   });
+
+  test("so is one on an earlier January 1 whose year end isn't recorded yet (#830)", async () => {
+    const sam = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === "sam@demo.example");
+    await as(ADA, "PUT", "/api/timeoff/settings", { team: sam.team_id, start: `${P - 1}-01-01` });
+    await as(ADA, "PUT", `/api/timeoff/people/${sam.id}`, { start_balance: 24, year: P - 1 });
+    const [code, r] = await call(ADA, "POST", "/api/timeoff/ledger", { person_id: sam.id, kind: "adjust", day: `${P}-01-01`, hours: 8, note: "comp time" });
+    expect([code, r.error]).toEqual([400, expect.stringContaining("set outright")]);
+  });
 });

@@ -25,14 +25,15 @@ const names = (o: Opened, ids: readonly string[]) => ids.map(id => o.C.lbl[id] ?
 function setOf(o: Opened, a: Dict, keys: readonly string[]): Dict | Out {
   const set: Dict = Object.fromEntries(keys.filter(k => a[k] !== undefined).map(k => [k, a[k]]));
   if (a.items !== undefined) { const ids = itemIds(o, a.items); if (isOut(ids)) return ids; set.items = ids }
-  if (a.replaced_by !== undefined) { const by = entryOf(o.S.decisions, a.replaced_by, "decision"); if (isOut(by)) return by; set.supersededBy = by.id }
+  if (typeof a.replaced_by === "string" && !a.replaced_by.trim()) set.supersededBy = "";
+  else if (a.replaced_by !== undefined) { const by = entryOf(o.S.decisions, a.replaced_by, "decision"); if (isOut(by)) return by; set.supersededBy = by.id }
   return set;
 }
 
 const DEC_KEYS = ["title", "date", "by", "decision", "why", "options", "status", "archived"];
 const DEC = { title: { type: "string" }, decision: { type: "string", description: "what was decided" }, why: { type: "string" }, options: { type: "string", description: "the options considered" },
   status: { type: "string", enum: ["proposed", "decided", "superseded"] }, by: { type: "string", description: "who decided" }, date: DAY, items: ITEMS,
-  replaced_by: { type: "string", description: "the decision that replaced it, by title (or part of it) or id; marks this one superseded" }, archived: { type: "boolean" } };
+  replaced_by: { type: "string", description: "the decision that replaced it, by title (or part of it) or id; marks this one superseded; \"\" clears it" }, archived: { type: "boolean" } };
 const RAID_KEYS = ["type", "title", "owner", "due", "impact", "likelihood", "status", "roam", "notes", "archived"];
 const RAID = { type: { type: "string", enum: ["risk", "assumption", "issue", "dependency"] }, title: { type: "string" }, owner: { type: "string" }, due: DAY,
   impact: { type: "string", enum: ["low", "medium", "high"] }, likelihood: { type: "string", enum: ["low", "medium", "high"] }, status: { type: "string", enum: ["open", "closed"] },
