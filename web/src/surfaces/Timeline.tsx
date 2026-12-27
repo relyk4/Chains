@@ -76,7 +76,7 @@ function tdMove(e: PointerEvent) {
   toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
 }
 /** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
-const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} Target start ${fd(s)}, Target end ${fd(en)}` : `${c} ${f === 'due' ? 'Target end' : 'Target start'} ${fd(s)}`;
+const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} target start ${fd(s)}, target end ${fd(en)}` : `${c} ${f === 'due' ? 'target end' : 'target start'} ${fd(s)}`;
 /** Sets an objective's or feature's own dates in one mutate() (one Undo step): Start s and Due en (s <= en) for both,
  * else the one it has to s. Both move in the order that keeps Due on or after Start at every step. A change a field
  * lock refuses (#421) leaves the lock's message as the only word (#629). */
@@ -122,6 +122,8 @@ function tdStart(e: RPointerEvent) {
     const g = C.gd[n.id];
     if (g && isGrp(n)) {
       if (g.sb !== null && g.due !== null) at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(g.sb, g.due), e0: Math.max(g.sb, g.due), grp: 'both' });
+      // Without dates of its own the bar is its tasks' span (#594): dragged, it sets both from there.
+      else if (!grpSet(g)) { const ds = tlDates(C, n); if (ds.length) at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(...ds), e0: Math.max(...ds), grp: 'both' }) }
       else { const d0 = g.due ?? g.sb; if (d0 !== null) at(h, { id: n.id, mode: 'd', s0: d0, e0: d0, grp: g.due !== null ? 'due' : 'startBy' }) }
       return;
     }
@@ -131,10 +133,10 @@ function tdStart(e: RPointerEvent) {
   }
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko')) return;
   const g = drawn.geo, r = p.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / g.RH2), n = C.map[g.ids[i]!];
-  if (!n || n.type !== 'task' || n.startBy || n.due) return;
+  if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due) return;
   const d0 = g.lo + Math.floor((e.clientX - r.left) / g.ppd), el = document.createElement('div');
   el.className = 'tk draw'; el.style.cssText = `left:${(d0 - g.lo) * g.ppd}px;width:${Math.max(6, g.ppd)}px;top:${i * g.RH2 + 3}px`; p.appendChild(el);
-  at(el, { id: n.id, mode: 'n', s0: d0, e0: d0 });
+  at(el, { id: n.id, mode: 'n', s0: d0, e0: d0, ...(isGrp(n) ? { grp: 'both' as const } : {}) });
 }
 
 // ---------------------------------------------------------------- clicks and keys (handlers.js)
@@ -227,7 +229,7 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
     <span className="hit"></span><i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
   if (own) return <OwnSummary C={C} n={n} g={gd!} y={y} X={X} ppd={ppd} lateIn={!!(late || past)} label={label} tip={done} bar={bar} />;
   return <>
-    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fd(a)} to ${fd(b)}`, false)}
+    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fd(a)} to ${fd(b)} by its tasks. Drag to set its own target start and end`, true)}
     <span className="tsl" style={{ left: px(x + wd + 10), top: px(y + 6) }}>{label}</span>
   </>;
 }
