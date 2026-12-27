@@ -61,6 +61,8 @@ export const db = {
   create: (name: string | null, data: Plan | null, copyFrom?: string) => api<PlanDoc>('POST', '/api/plans', { name, data, copy_from: copyFrom }),
   save: (id: string, data: Plan, rev: number, force: boolean) => api<Saved>('PUT', '/api/plans/' + encodeURIComponent(id), { data, base_rev: rev, force }),
   patch: (id: string, b: { archived?: boolean; team?: number | null }) => api<PlanMeta>('PATCH', '/api/plans/' + encodeURIComponent(id), b),
+  /** An archived plan, for good. */
+  del: (id: string) => api('DELETE', '/api/plans/' + encodeURIComponent(id)),
   exportAll: () => api('GET', '/api/export'),
 };
 

@@ -10,6 +10,7 @@ import { auth, type PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { ago, newPlan, openPlan, restorePlan, setTheme, setView, switchDemo, toast, toggleArchived } from '../state/store';
+import { planDelAsk } from './DeletePlan';
 import { Select } from '../ui/fields';
 import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -106,23 +107,27 @@ function NoTeam() {
 function Plans({ page }: { page: Page }) {
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null), loading = useStore(s => s.loading);
   const myTeam = people.use()?.me.team_id ?? null, view = useStore(s => s.v.view);
-  const open = (p: PlanMeta) => !!cur && p.id === cur.id && page === 'plan';
+  // The open plan is the page, or (quieter) what the page is about: its releases, its log, its report (#535, #642).
+  const isCur = (p: PlanMeta) => p.id === cur?.id, own = page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
   const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false }) };
+  // A folded list would hide what the search finds (#642).
+  const showList = () => { const l = document.getElementById('rail-plans') as HTMLDetailsElement | null; if (l && !l.open) l.open = true };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
-  const row = (p: PlanMeta) => <RailRow key={p.id} on={open(p) && view !== 'rel'} cur={open(p) && view === 'rel'} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
+  const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && page === 'plan' && view !== 'rel'} cur={isCur(p) && (own || page === 'plan' && view === 'rel')} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(p.id) } }}
-    extra={showArch ? <button className="btn sm pa" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button> : null} />;
+    extra={showArch ? <span className="pa"><button className="btn sm" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button>
+      {!p.my_access || p.my_access === 'manage' ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
   return <>
-    <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></label>
+    <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); showList() }} /></label>
     <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>
       <div id="plans" className="plans" role="group" aria-label="Plan list">
         {mine.length ? <><p className="rgh" id="plans-mine">My team's plans</p>{mine.map(row)}{rest.length ? <p className="rgh">Other plans</p> : null}</> : null}
         {list.length ? rest.map(row) : loading ? <Skeleton label="Loading plans" />
-          : <p className="pe">{unloaded ? 'Plans not loaded.' : showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
+          : <p className="pe">{unloaded ? 'Plans not loaded.' : qv ? 'No plans match.' : showArch ? 'No archived plans.' : 'No plans yet.'}</p>}
       </div>
     </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
   </>;

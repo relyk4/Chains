@@ -537,6 +537,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#plans [data-unarch]') && /restored/.test($('#toast').textContent) && !still, 'Enter on a focused Restore puts the plan back (#640)')}
   $('#show-arch').click(); await settle();
   ok($$('#plans [data-plan]').length === nPlans + 1, 'and Back to plans lists it again');
+  // An archived plan open says so, and can be restored or deleted for good, after a question (#642).
+  {const x = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Throwaway', data: {title: 'Throwaway', items: []}})});
+    await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
+    $('#rail-plans').open = false; await settle();
+    $('#show-arch').click(); await until(() => $(`#plans [data-plan="${x.id}"]`), 'the archived list');
+    typeTo($('#plan-q'), 'zzz'); await until(() => $('#plans .pe'), 'no match');
+    ok($('#rail-plans').open && $('#plans .pe').textContent === 'No plans match.', 'a search opens the folded list and says when nothing matches');
+    typeTo($('#plan-q'), ''); await settle();
+    $(`#plans [data-plan="${x.id}"]`).click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
+    $('#more-btn').click(); await settle();
+    ok($('#arch-badge') && $('#more [data-m=unarch]') && !$('#more [data-m=arch]'), 'an archived plan open is marked, with Restore in More');
+    $('#more [data-m=del]').click(); await until(() => $('#pdel-yes'), 'the question');
+    $('#pdel-yes').click(); await until(() => !$('#pdel-yes') && $('#ttl').value !== 'Throwaway', 'the plan to go');
+    ok(!(await api('plans?archived=1')).some(p => p.id === x.id) && !$('#arch-badge') && !$(`#plans [data-plan="${x.id}"]`), 'Delete for good removes it, and another plan opens');
+    $('#show-arch').click(); await settle()}
   $(`#plans [data-plan="${id}"]`).click(); await settle();
   ok($('#plans .rli:is(.on,.cur)').dataset.plan === id && w.localStorage.getItem('planner.last') === id, 'clicking a plan opens it and remembers it');
 
@@ -1112,7 +1127,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!isOpen() && d.activeElement?.dataset.id === id, 'closing the editor puts focus back on its row')}
 
   // the app is named Relyk Chains (#63): title, sidebar and download names
-  ok(d.title === 'Relyk Chains' && $('.brand h1').textContent === 'Relyk Chains', 'tab title and sidebar heading say Relyk Chains');
+  ok(d.title.endsWith(' · Relyk Chains') && $('.brand h1').textContent === 'Relyk Chains', 'tab title and sidebar heading say Relyk Chains');
   {const got = [], click = w.HTMLAnchorElement.prototype.click, co = w.URL.createObjectURL;
     w.URL.createObjectURL = () => 'blob:smoke'; w.URL.revokeObjectURL = () => {};
     w.HTMLAnchorElement.prototype.click = function () {if (this.download) got.push(this.download); else click.call(this)};

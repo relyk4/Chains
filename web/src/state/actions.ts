@@ -67,7 +67,8 @@ export function unnudge() {
   toast(`${ls.length === 1 ? '1 line is' : ls.length + ' lines are'} back on automatic routing. Undo brings ${ls.length === 1 ? 'it' : 'them'} back.`);
 }
 /** A summary chip or bar part: highlight its items, or clear the highlight when it's already on. */
-export function toggleFocus(k: string) { const v = store.get().v; setView({ focus: v.focus === k ? null : k, sel: null, selRel: null }) }
+/** Highlights a kind of item on the map, or stops. Only the map can show it, so another view gives way to it. */
+export function toggleFocus(k: string) { const v = store.get().v; setView({ focus: v.focus === k && v.view === 'map' ? null : k, sel: null, selRel: null, view: 'map' }) }
 export function zoomBy(dir: 1 | -1) {
   const z = store.get().v.mapZ, next = dir > 0 ? ZSTEPS.find(s => s > z + .005) ?? ZMAX : [...ZSTEPS].reverse().find(s => s < z - .005) ?? ZMIN;
   zoomTo(next);

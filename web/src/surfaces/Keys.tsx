@@ -28,6 +28,7 @@ function esc() {
   if (v.msel.length && !v.sel) { mselClear(); return }
   if (v.sel && v.qe !== v.sel && v.drShut !== v.sel && !v.selRel && !v.calOpen) { shutEditor(); return }
   if (v.sel || v.selRel || v.calOpen) setView({ sel: null, selRel: null, calOpen: false });
+  else if (v.focus && v.view === 'map') setView({ focus: null });
   else if (v.full) { if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}); setView({ full: false }) }
 }
 /** With nothing selected, an item key pressed on a focused map row starts from that row (#687). */
