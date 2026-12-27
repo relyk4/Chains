@@ -67,7 +67,13 @@ export function TipLayer() {
       hide(); if (!el) return;
       cur = el; timer = window.setTimeout(() => show(el), performance.now() - last < SKIP ? 0 : DELAY);
     };
-    const focus = (e: FocusEvent) => { const el = (e.target as Element).closest?.('[data-tip]'); if (el && el === e.target && tabbed && el.matches(':focus-visible')) { hide(); cur = el; show(el) } };
+    const focus = (e: FocusEvent) => {
+      const t = e.target as Element;
+      if (!tabbed || !t.matches?.(':focus-visible')) return;
+      // A button whose cut-off words are in a part of it (a log's row) shows that part's hint.
+      const el = t.matches('[data-tip]') ? t : t.matches('button,a') ? t.querySelector('[data-tipcut]') : null;
+      if (el) { hide(); cur = el; show(el) }
+    };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && cur) flushSync(hide) };
     document.addEventListener('pointerover', over); document.addEventListener('pointerdown', hide, true); document.addEventListener('focusin', focus);
     document.addEventListener('focusout', hide); document.addEventListener('scroll', hide, true); window.addEventListener('keydown', esc, true);

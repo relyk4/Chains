@@ -29,7 +29,7 @@ export function SuggestDates() {
   const [open, setOpen] = useState(false);
   if (!useCanEdit()) return null;
   return <>
-    <button type="button" className="btn sm" id="sched-open" onClick={() => setOpen(true)}><Ico n="calendar" />Suggest dates</button>
+    <button type="button" className="btn sm" id="sched-open" onClick={() => setOpen(true)}><Ico n="calendar" />Suggest<span className="tl-w">{' dates'}</span></button>
     {open ? <ScheduleDlg onClose={() => setOpen(false)} /> : null}
   </>;
 }

@@ -170,10 +170,10 @@ function onKey(e: KeyboardEvent) {
 // ---------------------------------------------------------------- drawing
 function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string; open: boolean }) {
   const t = S.tl;
-  return <div className="tlh">
+  return <div className={full ? 'tlh full' : 'tlh'}>
     {full ? null : <button className="car" data-tl="toggle" aria-expanded={t.open} aria-label={`${t.open ? 'Collapse' : 'Expand'} timeline`} data-tip={t.open ? 'Collapse the timeline' : 'Expand the timeline'}><Ico n={t.open ? 'chev-down' : 'chev-right'} /></button>}
     <b>{full ? 'Gantt' : 'Timeline'}</b><span className="muted">{range}</span>
-    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated items only</button>
+    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated<span className="tl-w">{' items only'}</span></button>
       {full ? <Segmented aria-label="Swimlanes" id="tl-lanes" attr="data-tl" data={k => 'l-' + k} value={t.lanes ?? 'none'} choices={LANES} /> : null}{full ? <SuggestDates /> : null}</> : null}
   </div>;
 }

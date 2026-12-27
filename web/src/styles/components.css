@@ -122,10 +122,15 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .dlg{width:min(680px,100%);max-height:90vh;overflow:auto;padding:var(--s5) var(--s6) var(--s6);background:var(--bg);color:var(--ink);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e3)}
 .dlg.wide{width:min(860px,100%)}
 .dlg.flush{display:flex;flex-direction:column;padding:0;overflow:hidden}
-.dlg>h2{margin:0 0 var(--s2);font-size:var(--t-xl)}
+.dlg>h2,.dlg>form>h2{margin:0 0 var(--s2);font-size:var(--t-xl)}
+/* Every dialog that can be closed has its close button in the same corner (#677). */
+.dlg{position:relative}
+.btn.dlg-x{position:absolute;top:var(--s3);right:var(--s3)}
+.dlg:has(>.dlg-x) :is(:not(.hol-hd)>h2:first-child,.hol-hd){padding-right:var(--ctl)}
 .dlg>p{margin:0 0 var(--s3);color:var(--mute)}
 .dlg textarea{height:min(46vh,360px);font:var(--t-sm)/1.4 var(--mono);background:var(--pane)}
 .dlg .panel-hd{position:static;margin:0;padding-left:var(--s5)}
+.dlg .panel-hd h2{color:var(--ink);font-size:var(--t-xl);font-weight:var(--w-bold)}
 /* A changed form refused a backdrop click (#211): its Save and Cancel get the focus ring and a short shake (one of two
    twin animations per click, so each click replays it), and .dlg-nudge says why. */
 .dlg.nudge .btns .btn:not(.danger){box-shadow:var(--ring-on)}
