@@ -712,6 +712,12 @@ try {
   A.commit($('#ooo-start'), days[days.indexOf(mon) + 7]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 7]); A.typeTo($('#ooo-note'), 'Dentist'); $('#ooo-save').click(); await settle();
   await B.refresh();
   ok(B.block(ids[MO], 'Dentist'), 'Mo\'s new OOO shows on the PM\'s page without a reload');
+  // #826: a Last day refused for coming before First day is read again once First day changes
+  {$('#ooo-add').click(); await settle(); const d = i => days[days.indexOf(mon) + 7 + i], put = async (id, v) => {A.commit($(id), v); await settle()};
+    await put('#ooo-start', d(4)); await put('#ooo-end', d(2)); const no = $('#ooo-end').getAttribute('aria-invalid') === 'true';
+    await put('#ooo-start', d(3)); ok(no && $('#ooo-end').validationMessage.includes(d(3)), 'a refused Last day\'s message follows First day (#826)');
+    await put('#ooo-start', d(1)); ok($('#ooo-end').getAttribute('aria-invalid') !== 'true' && $('#ooo-end').validity.valid && $('#ooo-end').value === d(2), 'and it is taken once First day is before it (#826)');
+    ok($('#ooo-dlg').textContent.includes('This uses 2 PTO days'), 'so the dialog counts both days (#826)'); [...$('#ooo-dlg').querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); await settle()}
   await api(PAT, 'PATCH', 'people/' + ids[MO], {name: 'Mo M'});
   await A.refresh();
   ok(A.row(ids[MO]).querySelector('.ooo-nm').textContent === 'Mo M (you)', 'a name the PM changed shows on Mo\'s calendar without a reload');
@@ -723,7 +729,7 @@ try {
     ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
-    ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$('#to-ledger [data-kind=accrual], #to-ledger [data-kind=to_accrue]').some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
+    ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$(`#to-ledger [data-kind=${today.slice(5) < '01-15' ? 'to_accrue' : 'accrual'}]`).some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
     const bal = () => cellOf(ids[MO], 5).querySelector('.to-h').textContent;
     const was = +bal();
     B.$('#to-adjust').click(); await settle();
@@ -1218,6 +1224,8 @@ try {
     await until(() => T.$('#tok-none'), 'Ada\'s empty token list');
     T.$('#tok-new').click(); await settle();
     ok(T.$('#tok-can').textContent.includes('everything you can do in Relyk Chains as an admin') && T.$('#tok-day').value, 'a new token says what it can do and starts with an expiry day');
+    {const day = T.$('#tok-day').value; T.commit(T.$('#tok-day'), 'junk'); await settle(); T.typeTo(T.$('#tok-form [name=name]'), 'x'); await settle();
+      ok(T.$('#tok-form .ferr')?.textContent.includes('date'), 'a refused expiry day keeps its message while the name is typed (#826)'); T.commit(T.$('#tok-day'), day); await settle()}
     T.$('#tok-exp [data-exp=never]').click(); await settle();
     T.typeTo(T.$('#tok-dlg input[name=name]'), 'Claude'); T.$('#tok-make').click(); await settle();
     await until(() => T.$('#tok-secret'), 'the new secret');
