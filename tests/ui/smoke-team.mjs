@@ -240,6 +240,18 @@ try {
   ok($$('#ooo-grid thead th.hol').some(th => /, Christmas Day$/.test(th.getAttribute('aria-label'))), 'holidays are marked: Christmas Day in December');
   $('#cal-today').click(); await settle();
   ok($('#cal-month').textContent.endsWith(today.slice(0, 4)) && $('#ooo-grid thead th.tdy'), 'Today goes back to this month');
+  // Sam started on Mar 1 (#828): February's federal holiday is booked on the others' rows, not on his
+  for (let i = 0; i < 12 && !$('#cal-month').textContent.startsWith('February'); i++) {$('#cal-prev').click(); await settle()}
+  {const fedOn = who => A.row(ids[who]).querySelectorAll('td[data-fed]').length;
+    ok(['ada@demo.example', MO, PAT].some(fedOn) && !fedOn(SAM), 'a federal holiday before someone\'s start date isn\'t booked on their row')
+    // nor does the form say it is, when Sam's own time off covers it
+    const fed = $('#ooo-grid thead th.hol').dataset.date, F = await page(SAM, html);
+    F.$('#cal-btn').click(); await settle(); F.$('#plan-zoom [data-zoom=month]')?.click(); await settle();
+    for (let i = 0; i < 12 && !F.$('#cal-month').textContent.startsWith('February'); i++) {F.$('#cal-prev').click(); await settle()}
+    F.$('#ooo-add').click(); await settle(); F.commit(F.$('#ooo-start'), fed); await settle(); F.commit(F.$('#ooo-end'), new Date(Date.parse(fed) + 864e5).toISOString().slice(0, 10)); await settle();
+    ok(/ · federal, before Sam Member's start date$/.test(F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent), 'the form says a federal holiday before the start date isn\'t booked: ' + F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent);
+    F.close()}
+  $('#cal-today').click(); await settle();
   // The month the time-off steps below use: a January or February, whose federal holiday is always the third Monday
   // (mon + 14), clear of the sample time off around today. Not one with a holiday on its first Monday or too short for
   // mon + 22, so the steps meet the same days whenever this runs (#864).
@@ -305,7 +317,9 @@ try {
   ok($('#ooo-h').textContent === 'Change Mo Member\'s time off' && $('#ooo-del'), 'a click on my block opens it to change or delete');
   A.typeTo($('#ooo-note'), 'Course'); $('#ooo-save').click(); await settle();
   ok(A.block(ids[MO], 'Course') && !A.block(ids[MO], 'Training'), 'changing the note saves');
-  A.block(ids[MO], 'Course').click(); await settle(); $('#ooo-del').click(); await settle();
+  A.block(ids[MO], 'Course').click(); await settle(); A.commit($('#ooo-start'), '2026-06-13'); await settle(); A.commit($('#ooo-end'), '2026-06-14'); await settle();
+  ok(/No working days/.test($('#ooo-uses').textContent) && $('#ooo-save').disabled && !$('#ooo-del').disabled, 'changing it to a weekend only can\'t be saved, only deleted (#840)');
+  $('#ooo-del').click(); await settle();
   ok(!$('#ooo-dlg') && !A.block(ids[MO], 'Course'), 'Delete removes it');
 
   // moving and resizing a block by dragging it (#189)
@@ -337,6 +351,12 @@ try {
     A.ptr(A.block(ids[MO], 'Vacation'), 'pointerup', {clientX: x(at(6))}); await settle();
     v = await mine();
     ok(v.start === at(2) && /stays where it was/.test($('#toast').textContent), 'and letting go there leaves it where it was');
+    // Friday only, dragged to Saturday: no working day in it, so it's refused as the dialog refuses it (#881).
+    await api(MO, 'PATCH', 'ooo/' + v.id, {rev: v.rev, start: at(4)}); await A.refresh();
+    await drag(A.block(ids[MO], 'Vacation'), at(4), at(5));
+    v = await mine();
+    ok(v.start === at(4) && v.days.length === 1 && /^No working days: .* stays where it was/.test($('#toast').textContent) && !$('#toast-act'), 'dragging it onto a weekend only is refused, and it stays: ' + $('#toast').textContent);
+    await api(MO, 'PATCH', 'ooo/' + v.id, {rev: v.rev, start: at(2)}); await A.refresh(); v = await mine();
     await drag(A.block(ids[MO], 'Vacation'), at(2), at(3), false);
     A.w.dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     ok(!$('#ooo-hint') && (await mine()).start === at(2), 'Esc cancels a drag');
@@ -1692,6 +1712,44 @@ try {
     E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
     ok(/^Planned dates is locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    E.close()}
+
+  // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made
+  // before that is put back when its save is refused, and what else was changed saves
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', owner: 'Jo'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', owner: 'Jo'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Locked later', data: {title: 'Locked later', items}}), lock = l => api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: l});
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
+    const E = await page(SAM, html), say = () => E.$('#toast')?.textContent ?? '', cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const typeIn = async (td, v) => {td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); E.typeTo(inp, v); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
+    const stored = async id => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === id);
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid'); await saved();
+    await lock(['owner']);
+    await typeIn(cell('1.1.2', 'name'), 'Guide v2'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    await until(() => /^Owner is locked on this plan.*put back/.test(say()), 'the refused change to be put back'); await saved();
+    ok(cell('1.1.1', 'owner').textContent === 'Jo' && (await stored('t1')).owner === 'Jo' && (await stored('t2')).name === 'Guide v2' && !/Not saved/.test(E.$('#save')?.textContent ?? ''), 'a save refused for a lock just ticked puts that change back and saves the others');
+    // Leaving for another plan right after: the edit kept saves first, and the message shows over the plan opened.
+    await lock([]); await E.refresh(); await lock(['owner']);
+    await typeIn(cell('1.1.2', 'name'), 'Guide v3'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$$('#plans [data-plan]').find(b => b.dataset.plan !== pl.id).click(); await until(() => /^Locked later: /.test(say()), 'the message over the other plan');
+    ok(/^Locked later: Owner is locked on this plan.*that change was put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v3' && (await stored('t1')).owner === 'Jo', 'switching plans right after keeps what the lock allows, and says what went back: ' + say());
+    // A manager's save and a lock together: one conflict dialog, and Keep mine saves the rest over theirs at once.
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid again');
+    await lock([]); await E.refresh(); await lock(['owner']);
+    {const cur = await api(MO, 'GET', 'plans/' + pl.id); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: cur.rev, data: {...cur.data, items: cur.data.items.map(i => i.id === 'f1' ? {...i, notes: 'Theirs'} : i.id === 't2' ? {...i, owner: 'Al'} : i)}})}
+    await typeIn(cell('1.1.2', 'name'), 'Guide v4'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    await until(() => E.$('#cf-keep'), 'the conflict dialog'); E.$('#cf-keep').click();
+    await until(async () => (await stored('t2')).name === 'Guide v4', 'Keep mine to save'); await saved();
+    ok(!E.$('#cfd') && (await stored('t1')).owner === 'Jo' && (await stored('t2')).owner === 'Al' && cell('1.1.1', 'owner').textContent === 'Jo' && cell('1.1.2', 'owner').textContent === 'Al',
+      'a lock and a conflict together ask once; the locked field someone else changed too is theirs, and the rest is mine');
+    // Duplicate right after: its own message, and what went back.
+    await lock([]); await E.refresh(); await lock(['owner']); await typeIn(cell('1.1.2', 'name'), 'Guide v5'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$('#more-btn').click(); await settle(); E.$('#more [data-m=dup]').click(); await until(() => /^Copied\./.test(say()), 'the copy'); await saved();
+    ok(/^Copied\..*Locked later: Owner is locked.*put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v5', 'Duplicate right after says both: ' + say());
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle();
+    await lock(['owner', 'status']); await E.refresh();
+    E.$('[data-view=board]').click(); const card = () => E.$('#kanv .kn-card[data-id="t1"]'); await until(card, 'the Board'); const col = card().dataset.col;
+    card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(/^Status is locked on this plan/.test(say()) && !/put back|moved to/.test(say()) && card().dataset.col === col, 'a lock ticked while the plan is open is known after the next check, and the move is refused: ' + say());
     E.close()}
 
   // picking a plan switches back
