@@ -216,6 +216,8 @@
 .cap-whoi{display:flex;align-items:center;justify-content:space-between;gap:var(--s1)}
 /* The sprint line, its copy action and the table share one width, so the action sits at the table's edge. */
 .cap-box{width:fit-content;max-width:100%}
+/* A note right under the table (another team's plan is open, #849) keeps clear of its frame. */
+.cap-box+.cal-note{margin-top:var(--s3)}
 .cap-t td.cap-av:has(.cap-flag){width:auto}
 .cap-flag{display:flex;align-items:center;justify-content:flex-end;gap:var(--s3)}
 .cap-flag-t{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;white-space:nowrap}
