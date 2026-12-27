@@ -1622,7 +1622,13 @@ try {
       ok((await api(MO, 'GET', 'pulse')).open?.answers === 2, 'Reopen round opens it again with its answers');
       await api(MO, 'POST', `pulse/${rid}/close`, {});
       const W = await page(PAT, html);
-      W.$('#hc-btn').click(); await until(() => W.$('#hc-new'), 'Pat\'s Health check'); W.$('[data-hc-as=table]').click(); await settle();
+      W.$('#hc-btn').click(); await until(() => W.$('#hc-new'), 'Pat\'s Health check');
+      // #681: a question already on the list is refused under its field
+      {const had = (await api(PAT, 'GET', 'pulse')).questions, last = () => W.$(`#hc-qs-dlg [data-q="${had.length}"]`);
+        W.$('#hc-qs').click(); await settle(); W.$('#hc-add-q').click(); await settle(); W.typeTo(last(), had[0].toUpperCase()); W.$('#hc-qs-ok').click(); await settle();
+        ok(last()?.getAttribute('aria-invalid') === 'true' && W.$('#hc-q-err').textContent === 'That question is already on the list.' && (await api(PAT, 'GET', 'pulse')).questions.length === had.length, 'the Questions editor refuses the same question twice');
+        W.$$('#hc-qs-dlg button').find(b => b.textContent === 'Cancel').click(); await settle()}
+      W.$('[data-hc-as=table]').click(); await settle();
       W.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle(); W.$(`[data-delround="${rid}"]`).click(); await settle();
       ok(W.$('#hc-del-h')?.textContent === `Delete ${l.open.name}?` && W.$('#hc-del-dlg p').textContent === 'Its answers go with it, and it leaves the trend. This can\'t be undone.', 'the PM deletes a closed round after a question');
       W.$$('#hc-del-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
