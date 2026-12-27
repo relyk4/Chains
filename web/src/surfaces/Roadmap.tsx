@@ -89,16 +89,16 @@ function RangePop({ range, T }: { range: { from: string; to: string } | null; T:
   // Under 900px the toolbar's buttons show only their icons, so each carries its name and a tooltip.
   const face = range ? fr(dn(range.from)!, dn(range.to)!) : 'Fit to entries';
   return <Pop id="rm-range" label="Time frame" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={`Time frame: ${face}`} data-tip={`Time frame: ${face}`}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
-    <div className="rm-rangef">
+    <form className="rm-rangef" onSubmit={e => { e.preventDefault(); setRange({ from, to }) }}>
       <div className="rm-quick" role="group" aria-label="Quick picks">{quick(T).map(([k, l, a, b]) => {
         const on = range?.from === isoDay(a) && range.to === isoDay(b);
         return <button key={k} type="button" className="btn sm" data-rm-tf={k} aria-pressed={on} onClick={() => show(isoDay(a), isoDay(b))}>{l}</button> })}</div>
       <DateField label="From" id="rm-from" value={from} onChange={setFrom} />
       <DateField label="To" id="rm-to" value={to} onChange={setTo} />
       {say ? <p className="hint" role="alert" id="rm-range-say">{say}</p> : null}
-      <div className="btns"><button className="btn sm" id="rm-fit" disabled={!range} onClick={() => { setRange(null); setFrom(''); setTo('') }}>Fit to entries</button>
-        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok} onClick={() => setRange({ from, to })}>Show these dates</button></div>
-    </div>
+      <div className="btns"><button type="button" className="btn sm" id="rm-fit" disabled={!range} onClick={() => { setRange(null); setFrom(''); setTo('') }}>Fit to entries</button>
+        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok}>Show these dates</button></div>
+    </form>
   </Pop>;
 }
 

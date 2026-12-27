@@ -732,7 +732,12 @@ try {
     ok(B.$('#to-dlg.nudge'), 'a changed adjustment stays open on a backdrop click');
     B.$('#to-save').click(); await settle();
     ok(B.$('#to-err')?.textContent === 'Say what the adjustment is for.', 'an adjustment needs a note');
-    B.typeTo(B.$('#to-note'), 'payroll fix'); B.$('#to-save').click(); await settle(); await settle();
+    B.typeTo(B.$('#to-note'), 'payroll fix');
+    // #826: Save doesn't use the date from before while the Day box holds text it refused; it puts focus there
+    {const day0 = B.$('#to-day').value; B.commit(B.$('#to-day'), 'next tuesday'); await settle(); B.$('#to-note').focus(); B.$('#to-save').click(); await settle();
+      ok(B.$('#to-dlg') && B.d.activeElement?.id === 'to-day' && B.$('#to-day').value === 'next tuesday' && !B.$('#to-ledger [data-kind=adjust]'), 'Save refuses while the Day box says "Not a date", and goes to that box (#826)');
+      B.commit(B.$('#to-day'), day0); await settle()}
+    B.$('#to-save').click(); await settle(); await settle();
     // January 1 is the starting balance's own day, which takes no adjustment.
     const jan1 = today.slice(5) === '01-01';
     if (jan1) {ok(/The balance is set outright that day/.test(B.$('#to-err')?.textContent) && +bal() === was, 'an adjustment on the starting balance\'s day is refused, with the reason'); B.$('#to-cancel').click(); await settle()}
