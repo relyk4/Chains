@@ -1526,6 +1526,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
     $('#rm-exit').click(); await settle();
     ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
+    // The arrow keys take a bar into the next lane, as dragging does (#602)
+    {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle();
+      for (let i = 0; i < 30; i++) {$(`.rm-bar[data-rm="${bar.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle()}
+      await saved();
+      const r = (await mplan()).data.roadmap, to = r.entries.find(e => e.id === bar.id).lane;
+      ok(r.lanes.at(-1).id !== lane.id && to === r.lanes.at(-1).id, 'the down arrow takes a bar out of its lane into the next one, and it belongs there')}
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
