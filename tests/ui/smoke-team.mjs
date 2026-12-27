@@ -1129,7 +1129,21 @@ try {
     await open(old); await until(() => D.$('#sp-del-dlg'), 'the question for the 2020 sprint');
     ok(/This can't be undone\.$/.test(D.$('#sp-del-dlg p').textContent) && await has(old.id), 'a sprint that has started asks, even in no PI and with nothing typed: ' + D.$('#sp-del-dlg p').textContent);
     [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle(); D.$('#sp-cancel').click(); await settle();
-    await api(PAT, 'DELETE', 'sprints/' + old.id, {})}
+    await api(PAT, 'DELETE', 'sprints/' + old.id, {});
+    // #849: once the open plan belongs to another team (Web), this team's Capacity counts none of its tasks: no burndown
+    // or sprint report under the running sprint, and Delete's question for Sprint 10 names no tasks. Back as it was, they return.
+    const ADA = 'ada@demo.example', web = (await api(ADA, 'GET', 'teams')).find(t => t.name === 'Web').id, team0 = (await api(PAT, 'GET', 'plans/' + planId)).team ?? null;
+    const l1 = await api(PAT, 'GET', 'sprints'), cur = l1.sprints.find(s => s.start <= today && today <= s.end), pickCur = async () => { await D.pick(D.$('#cap-sprint'), String(cur.id)); await until(() => D.$('#cap-ttl')?.textContent.startsWith(cur.name + ' · '), 'the running sprint') };
+    await pickCur(); await until(() => D.$('#burn-h') && D.$('#sprep-h'), 'the running sprint\'s burndown and report');
+    await api(ADA, 'PATCH', 'plans/' + planId, {team: web}); await D.refresh(); await live(() => D.$('#cap-other-plan'), 'the note about another team\'s plan');
+    ok(team0 !== web && !D.$('#burn-h') && !D.$('#sprep-h') && !D.$('#sprep-complete') && D.$('#cap-other-plan').textContent.startsWith('The open plan belongs to another team') && D.$('#vel-avg'),
+      'with another team\'s plan open, Capacity shows no burndown, sprint report or Complete sprint for it, and says why: ' + D.$('#cap-other-plan').textContent);
+    await open(l1.sprints.find(s => s.name === 'Sprint 10')); await until(() => D.$('#sp-del-dlg'), 'the question with another team\'s plan open');
+    ok(D.$('#sp-del-dlg p').textContent.includes(' It leaves ') && !/ tasks? in /.test(D.$('#sp-del-dlg p').textContent), 'and Delete\'s question counts none of that plan\'s tasks: ' + D.$('#sp-del-dlg p').textContent);
+    [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle(); D.$('#sp-cancel').click(); await settle();
+    await api(ADA, 'PATCH', 'plans/' + planId, {team: team0}); await D.refresh(); await live(() => !D.$('#cap-other-plan'), 'the plan back in its team');
+    await pickCur(); await until(() => D.$('#burn-h') && D.$('#sprep-h'), 'the burndown and report back');
+    ok(true, 'back in its own team (or none), the plan\'s burndown and sprint report show again')}
   D.close();
   $('#cal-tab-team').click(); await settle();
 
