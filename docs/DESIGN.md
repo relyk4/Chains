@@ -143,7 +143,7 @@ tokens follow it: 1-2 grounds, 3-5 component grounds and hover, 6-8 borders,
 | `--edge` (field borders, 3:1) | Slate | 9 | 9 |
 | `--mute` / `--ink` | Slate | 11 / 12 | 11 / 12 |
 | `--accent` / `--accent-soft` / `--accent-line` | Indigo | 11 / 3 / 6 | 11 / 3 / 6 |
-| `--solid` / `--solid-hover` (= `--brand` / `--brandhi`) | Indigo | 9 / 10 | 9 / 10 |
+| `--solid` / `--solid-hover` (= `--brand` / `--brandhi`) | Indigo | 9 / 10 | 9 / halfway to 10 (4.5:1 under white) |
 | `--red` / `--red-soft` blocked | Red | 11 / 3 | 11 / 3 |
 | `--late` overdue, late | Brown / Orange | Brown 11 | Orange 11 |
 | `--yel` / `--yel-soft` ready, critical | Yellow | 9 / 3 | 9 / 3 |
