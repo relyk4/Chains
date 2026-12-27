@@ -13,7 +13,7 @@ import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, besideGap, chartName, dropIn, dropZ, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, besideGap, chartName, dropIn, dropZ, nudgeIn, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askDates, deleteEntry, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
@@ -145,10 +145,12 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     ev.preventDefault();
     const n = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 1;
     if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      const by = n * (ev.shiftKey ? 1 : 8), ly = p.y - l.y;
+      const by = n * (ev.shiftKey ? 1 : 8);
       if (ev.altKey) dropEntry(p.e.id, { h: p.h - by });
-      else if (p.e.kind === 'line') land(p, { y: ly + by, y2: (p.y2 ?? p.y) - l.y + by });
-      else land(p, { y: ly + by });
+      else {
+        const to = nudgeIn(v, p.e.id, by, width, width0);
+        if (to) land(p, p.e.kind === 'line' ? to : { lane: to.lane, y: to.y });
+      }
       return;
     }
     if (!canDate(p)) return;

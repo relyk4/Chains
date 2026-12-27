@@ -47,8 +47,11 @@ export interface Item {
   custom?: Record<string, CValue>;
   /** Hashes (shared/hash.ts) of what the last live sync pulled (#360): the description and mapped values by field id.
    * A local value whose hash still matches follows the tracker; one that differs is a local edit and is kept. Hashes,
-   * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank. */
-  synced?: { notes?: string; custom?: Record<string, string> };
+   * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank.
+   * blocked (#667), only on a Blocked task: true, a pull brought it (a tracker status of that name), so it goes when the
+   * tracker's does; 'plan', it was set in the plan and a pull keeps it. Absent, on a task from before the mark: the first
+   * pull settles it, the tracker's if the tracker says Blocked, else the plan's. */
+  synced?: { notes?: string; custom?: Record<string, string>; blocked?: true | 'plan' };
   /** Externals only (#380): the item in another plan this one follows; its date and status come from there. */
   xref?: Xref;
   /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */
