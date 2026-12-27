@@ -71,12 +71,19 @@ describe("McpTrackerTest", () => {
       b.fake.reqs.length = 0;
       expect((await tool("plan_push", { plan: pid })).summary).toBe("Nothing to send: the tracker already matches this plan. Blocked is not sent: it is this plan's own mark, and Jira keeps its status for PLAT-12.");
       expect(b.fake.writes()).toEqual([]);
+      // Sent with another change, the answer still names it.
+      await ok("POST", `/api/plans/${pid}/edits`, { base_rev: (await ok("GET", `/api/plans/${pid}`)).rev, edits: [{ op: "set", id: "t3", set: { due: "2027-06-07" } }] });
+      expect((await tool("plan_push", { plan: pid })).summary).toBe("Sent 1 change. Blocked is not sent: it is this plan's own mark, and Jira keeps its status for PLAT-12.");
       // Jira moves it to In Review (still in progress): Blocked stays. Jira says Done: the plan follows.
       b.fake.issues["PLAT-12"]!.status = "In Review";
       await tool("plan_sync", { plan: pid }); expect((await item()).status).toBe("blocked");
       b.fake.issues["PLAT-12"]!.status = "Done";
       const d = await tool("plan_sync", { plan: pid });
       expect([d.notes, d.updated, (await item()).status]).toEqual([[], 1, "done"]);
+      // A Blocked that Jira brought, on an issue with a description, is not an update at every sync.
+      Object.assign(b.fake.issues["PLAT-12"]!, { status: "Blocked", desc: "What the page shows" });
+      await tool("plan_sync", { plan: pid });
+      expect([(await item()).synced, (await tool("plan_sync", { plan: pid })).summary]).toEqual([{ notes: expect.any(String), blocked: true }, "Already up to date with the tracker."]);
     },
 
     async test_4_a_team_s_sprints_from_its_board() {
