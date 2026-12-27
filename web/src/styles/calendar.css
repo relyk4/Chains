@@ -795,7 +795,7 @@ button.plan-cb:hover{background:var(--hover)}
 .pf-mark{position:absolute;top:50%;width:var(--pf-rel);height:var(--pf-rel);transform:translate(-50%,-50%) rotate(45deg);background:var(--accent)}
 .pf-mark.bad{background:var(--late)}
 /* An objective's or feature's own Due (#557): a chip by its name and a dashed tick on its track, late in red. */
-.pf-due:focus-visible{outline:var(--focus);outline-offset:var(--focus-w)}
+:is(.pf-due,.pf-bar,.pf-mark):focus-visible{outline:var(--focus);outline-offset:var(--focus-w)}
 .pf-dl{position:absolute;top:var(--s1);bottom:var(--s1);border-left:2px dashed var(--mark)}
 .pf-dl.bad{border-left-color:var(--late)}
 @media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(calc(var(--pf-n)*var(--pf-month)),1fr)}.pf-chart{min-width:max(100%,var(--pf-min-sm))}.pf-content{--pf-edge:var(--s4)}}
