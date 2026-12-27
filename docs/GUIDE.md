@@ -109,6 +109,17 @@ Jira. The [README](../README.md) has the short tour.
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
   Milestones keep *Due*, and externals *Expected* and *Delivered*.
+- **Milestone and external lines**: the Gantt and the map's timeline always
+  draw what each milestone and external dependency is connected to. Lines run
+  from the end of every task a milestone requires up into its diamond, and
+  from an external down to the tasks it holds up: into a task's start when it
+  can't start until the external is delivered, into its end when it can't
+  finish until then. A line in the late colour is a conflict: a task planned
+  to start (or finish) before its external is expected, or to finish after its
+  milestone is due. Point at a line and it says so in words. When the other
+  end has no dates, or a filter or collapsed row hides it, a short line ends in
+  its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
+  drawn here; the map shows them.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends), the roadmap (dragging a linked bar asks first) or for
