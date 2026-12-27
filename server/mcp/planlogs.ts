@@ -21,16 +21,18 @@ function itemIds(o: Opened, refs: unknown): string[] | Out {
   return out;
 }
 const names = (o: Opened, ids: readonly string[]) => ids.map(id => o.C.lbl[id] ? `${o.C.lbl[id]} ${o.C.map[id]!.name}` : id);
-/** The fields of `a` among `keys`, as the edit sets them; items resolved. */
+/** The fields of `a` among `keys`, as the edit sets them; items and the decision that replaced it resolved. */
 function setOf(o: Opened, a: Dict, keys: readonly string[]): Dict | Out {
   const set: Dict = Object.fromEntries(keys.filter(k => a[k] !== undefined).map(k => [k, a[k]]));
   if (a.items !== undefined) { const ids = itemIds(o, a.items); if (isOut(ids)) return ids; set.items = ids }
+  if (a.replaced_by !== undefined) { const by = entryOf(o.S.decisions, a.replaced_by, "decision"); if (isOut(by)) return by; set.supersededBy = by.id }
   return set;
 }
 
 const DEC_KEYS = ["title", "date", "by", "decision", "why", "options", "status", "archived"];
 const DEC = { title: { type: "string" }, decision: { type: "string", description: "what was decided" }, why: { type: "string" }, options: { type: "string", description: "the options considered" },
-  status: { type: "string", enum: ["proposed", "decided", "superseded"] }, by: { type: "string", description: "who decided" }, date: DAY, items: ITEMS, archived: { type: "boolean" } };
+  status: { type: "string", enum: ["proposed", "decided", "superseded"] }, by: { type: "string", description: "who decided" }, date: DAY, items: ITEMS,
+  replaced_by: { type: "string", description: "the decision that replaced it, by title (or part of it) or id; marks this one superseded" }, archived: { type: "boolean" } };
 const RAID_KEYS = ["type", "title", "owner", "due", "impact", "likelihood", "status", "roam", "notes", "archived"];
 const RAID = { type: { type: "string", enum: ["risk", "assumption", "issue", "dependency"] }, title: { type: "string" }, owner: { type: "string" }, due: DAY,
   impact: { type: "string", enum: ["low", "medium", "high"] }, likelihood: { type: "string", enum: ["low", "medium", "high"] }, status: { type: "string", enum: ["open", "closed"] },
@@ -40,7 +42,7 @@ const ENTRY = { label: { type: "string", description: "its name" }, kind: { type
   links: { type: "string", description: "plan items or releases it follows, by number or name, comma-separated" }, rag: { type: "string", enum: ["red", "amber", "green"] } };
 
 const decOut = (o: Opened, d: JsonVal) => ({ id: d.id, title: d.title, status: d.status, ...(d.date ? { date: d.date } : {}), ...(d.by ? { by: d.by } : {}), ...(d.decision ? { decision: d.decision } : {}),
-  ...(d.why ? { why: d.why } : {}), items: names(o, d.items as string[]), ...(d.archived ? { archived: true } : {}) });
+  ...(d.why ? { why: d.why } : {}), items: names(o, d.items as string[]), ...(d.supersededBy ? { replaced_by: d.supersededBy } : {}), ...(d.archived ? { archived: true } : {}) });
 const raidOut = (o: Opened, r: JsonVal) => ({ id: r.id, type: r.type, title: r.title, status: r.status, ...(r.owner ? { owner: r.owner } : {}), ...(r.due ? { due: r.due } : {}),
   ...(r.impact ? { impact: r.impact } : {}), ...(r.likelihood ? { likelihood: r.likelihood } : {}), ...(r.roam ? { roam: r.roam } : {}), ...(r.notes ? { notes: r.notes } : {}),
   items: names(o, r.items as string[]), ...(r.archived ? { archived: true } : {}) });

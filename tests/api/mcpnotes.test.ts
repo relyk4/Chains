@@ -53,9 +53,15 @@ describe("McpNotesTest", () => {
       const dec = await tool(PAT, "plan_add_decision", { plan: "Q1", title: "Drop the legacy importer", status: "decided", why: "Unmaintained", items: "1.1.1" });
       expect(dec.isError).toBe(false);
       expect((await data()).decisions).toEqual([expect.objectContaining({ title: "Drop the legacy importer", status: "decided", items: ["t1"] })]);
+      // One replaced by another (#827).
+      await tool(PAT, "plan_add_decision", { plan: "Q1", title: "Rewrite it", status: "decided" });
+      expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "legacy", replaced_by: "Rewrite" })).isError).toBe(false);
+      const [old, by] = (await tool(SAM, "plan_decisions", { plan: "Q1" })).decisions;
+      expect([old.status, old.replaced_by]).toEqual(["superseded", by.id]);
+      expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "Rewrite it", archived: true })).isError).toBe(false);
       expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "legacy", archived: true })).isError).toBe(false);
       expect((await tool(SAM, "plan_decisions", { plan: "Q1" })).decisions).toEqual([]);
-      expect((await tool(SAM, "plan_decisions", { plan: "Q1", archived: true })).decisions.map((x: Json) => x.title)).toEqual(["Drop the legacy importer"]);
+      expect((await tool(SAM, "plan_decisions", { plan: "Q1", archived: true })).decisions.map((x: Json) => x.title)).toEqual(["Drop the legacy importer", "Rewrite it"]);
       await tool(PAT, "plan_add_risk", { plan: "Q1", type: "risk", title: "Vendor slips", impact: "high", likelihood: "medium", items: "t1" });
       const ch = await tool(PAT, "plan_change_risk", { plan: "Q1", entry: "vendor", owner: "Mo", due: "2031-01-01", status: "closed" });
       expect(ch.isError).toBe(false);
