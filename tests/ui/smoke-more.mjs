@@ -847,6 +847,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(d.activeElement === s && /In progress/.test($('#dr .info').textContent), 'changing the status re-renders the editor and focus stays on the status select')}
     $('#dr [data-act=pick]').click(); await settle();
     ok(d.activeElement === $('#f-pick') && !$('#f-q'), 'Close link search returns focus to its button');
+    $('#f-pick').click(); await settle(); key('Escape', {}, $('#f-q')); await settle();
+    ok(d.activeElement === $('#f-pick') && !$('#f-q') && $('#dr.open'), 'Esc in the link search closes only the search (#677)');
     {const t = $(`#dlo-${lid}`), body = () => $('#dlk-' + lid);
       ok(body().hidden && t.getAttribute('aria-expanded') === 'false', 'a link is one compact row until edited');
       t.click(); await settle();
@@ -912,6 +914,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#hp.open #hpl .hc') && /Smoke test/.test($('#hpl').textContent), 'the change log lists who changed what');
     $('#ver-btn').click(); await settle();
     ok($('#vdl') && d.activeElement === $('#vdn'), 'Save version opens its dialog with the name field focused');
+    $('.dlg-x').click(); await settle(); ok(!$('#vdl'), 'a dialog closes from the button in its corner (#677)');
+    $('#ver-btn').click(); await settle();
     {const f0 = w.fetch; w.fetch = (u, o) => o && o.method === 'POST' && String(u).endsWith('/versions') ? Promise.resolve(new Response(JSON.stringify({error: 'disk full'}), {status: 500, headers: {'Content-Type': 'application/json'}})) : f0(u, o);
       setv($('#vdn'), 'Smoke baseline'); $('#vd-save').click(); await saved(); w.fetch = f0;
       ok($('#vdl') && $('#vdn').value === 'Smoke baseline', 'a failed Save version keeps its dialog open with the name typed')}
@@ -1319,6 +1323,52 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok($('#impd') && /^Imported as a new plan, but the file needed repairs: 3 items had no place in the plan and are now under "Unplaced items"; 1 item shared an id/.test($('#impmsg').textContent) && (await api('plans')).length === n0 + 1 && $('#ttl').value === 'QA orphans' && $$('#grid .labels .lr.task').length === 4, 'a plan file with items that lost their place is repaired, shows them, and the dialog stays to say so: ' + $('#impmsg').textContent);
       $('#impclose').click(); await settle();
       $(`#plans [data-plan="${back}"]`).click(); await settle()}}
+
+  // Trackers, group 7 of the QA work order (#697): one block. The smoke has no tracker behind it, so the server's answer
+  // to a pull is canned here; the pulls against the fake Jira are in tests/api.
+  {const back = $('#plans .rli:is(.on,.cur)').dataset.plan, realFetch = w.fetch;
+    // What a pull says once stays in Live sync after the toast has gone (#666): PLAT-12 has our own notes, and Jira's
+    // description says something else.
+    $('#imp-file').click(); await settle(); $('#impx').value = 'Summary,Issue key,Issue Type,Description\nProfile page,PLAT-12,Story,Our own notes\n'; $('#impparse').click(); await settle();
+    await pick($('#im-dest'), 'new'); $('#impgo').click(); await saved();
+    const pid = $('#plans .rli:is(.on,.cur)').dataset.plan, note = 'Description changed in Jira for PLAT-12; your notes were kept.', notes = () => $$('#dr [data-synote]').map(p => p.textContent);
+    let pulls = 0, desc = 'Jira says: the name and the team', status = 'To Do';
+    const pull = () => ({int: 'jira', scope: 'project = PLAT', label: 'Jira', ts: ++pulls, owns: ['name', 'status', 'owner', 'due'], records: [{key: 'PLAT-12', title: 'Profile page', type: 'Story', status, status_category: status === 'To Do' ? 'todo' : 'doing', assignee: '', due: '', start: '', done: '', parent_key: '', blocks: [], labels: [], release: '', url: '', notes: desc}]});
+    w.fetch = (u, o) => String(u).endsWith(`/api/plans/${pid}/sync`) ? Promise.resolve(new Response(JSON.stringify(pull()), {headers: {'Content-Type': 'application/json'}})) : realFetch(u, o);
+    const tick = async () => {const before = pulls; for (const t of w.ticks) t(); await until(() => pulls > before, 'the minute tick to fetch a newer pull'); await saved()};
+    await planSet(); await pick($('#c-sync'), 'jira'); await settle();
+    // Linking pulls by itself, as the minute tick does.
+    {const f = $('#c-scope'); typeTo(f, 'project = PLAT'); f.dispatchEvent(new w.Event('change', {bubbles: true})); f.blur(); await until(() => pulls > 0, 'the first pull'); await saved()}
+    ok($('#toast').textContent.includes(note) && notes().join() === note + ' Dismiss' && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').notes === 'Our own notes', 'a pull that finds Jira\'s description differs from our notes keeps ours, says so in the toast and lists it in Live sync: ' + notes().join());
+    await tick();
+    ok(notes().join() === note + ' Dismiss' && JSON.parse(w.localStorage.getItem('planner.syncsay.' + pid)).desc.join() === 'PLAT-12', 'a later pull applied by itself, with nothing to say, leaves the sentence listed');
+    $('#dr [data-synote] button').click(); await settle();
+    ok(!notes().length && w.localStorage.getItem('planner.syncsay.' + pid) === null, 'Dismiss takes it off the list');
+    desc = 'Jira says: the name, the team and a photo'; $('#dr [data-sa=now]').click(); await saved();
+    ok($('#toast').textContent.includes(note) && notes().join() === note + ' Dismiss', 'Jira\'s description changes again and Sync now lists it again');
+    $('#dr [data-sa=now]').click(); await saved();
+    ok($('#toast').textContent === 'Up to date with Jira.' && !notes().length, 'the next Sync now, with nothing to say, clears the list');
+    // Another tab's list (#856 review): what it saved since is kept by this tab's next pull and by Dismiss here.
+    const sayKey = 'planner.syncsay.' + pid, saved2 = o => w.localStorage.setItem(sayKey, JSON.stringify({int: 'jira', scope: 'project = PLAT', holds: [], desc: [], kept: [], ...o}));
+    desc = 'Jira says: a photo'; await tick(); saved2({desc: ['PLAT-12', 'PLAT-77']});
+    $('#dr [data-synote=desc] button').click(); await settle();
+    ok(notes().join() === note.replace('PLAT-12', 'PLAT-77') + ' Dismiss', 'Dismiss leaves an issue another tab has listed since: ' + notes().join());
+    saved2({desc: ['PLAT-88']}); await tick();
+    ok(notes().join() === note.replace('PLAT-12', 'PLAT-88') + ' Dismiss', 'a pull starts from the saved list, not this tab\'s old copy: ' + notes().join());
+    // What every pull repeats has no Dismiss. The plan's own Blocked is such a line.
+    const open = async p => {if ($('#dr [data-act=close]')) $('#dr [data-act=close]').click(); await settle(); $(`#plans [data-plan="${p}"]`).click(); await settle()};
+    const put = async f => {const p = await api('plans/' + pid); f(p.data); const r = await fetch(origin + 'api/plans/' + pid, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({data: p.data, base_rev: p.rev})}); if (!r.ok) throw Error('PUT the plan: ' + r.status)};
+    await open(back); await put(S => {S.items.find(i => i.key === 'PLAT-12').status = 'blocked'}); await open(pid); await planSet(); $('#dr [data-sa=now]').click(); await saved();
+    ok(/^Blocked was set in this plan for PLAT-12 .*done\.$/.test(notes().join()) && !$('#dr [data-synote] button'), 'a line that holds until something changes is listed without Dismiss: ' + notes().join());
+    // Someone else points the plan at another scope: the old link's lines are not shown for it.
+    saved2({desc: ['PLAT-12']}); await open(back); await put(S => {S.sync.scope = 'project = OPS'; S.items.find(i => i.key === 'PLAT-12').status = 'todo'}); await open(pid); await planSet();
+    ok($('#c-scope').value === 'project = OPS' && !notes().length, 'lines about an old link are not shown for the new one: ' + notes().join());
+    // Jira's own Blocked on an issue with a description: after the plan is opened again, nothing new is "up to date" (#854 review).
+    await open(back); await put(S => {S.sync.scope = 'project = PLAT'; S.items.find(i => i.key === 'PLAT-12').notes = ''}); status = 'Blocked'; await open(pid); await planSet(); $('#dr [data-sa=now]').click(); await saved();
+    // Opening the plan pulls by itself; it would toast "1 updated" if it thought something changed.
+    const said = $('#toast').textContent; await open(back); {const n = pulls; await open(pid); await until(() => pulls > n, 'the pull on opening the plan'); await saved()}
+    ok(said === 'Up to date with Jira.' && !$('#toast').textContent.includes('updated') && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').synced.blocked === true, 'a Blocked that Jira brought is not an update at every sync: ' + [said, $('#toast').textContent].join(' | '));
+    w.fetch = realFetch; await open(back)}
 
   // Undo and the L key reach the page when no field has focus
   {const before = $('#ttl').value; const t = $('#ttl'); t.focus(); setv(t, before + ' x'); t.blur(); await settle();
