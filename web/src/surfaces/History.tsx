@@ -2,8 +2,10 @@
 // open plan, restore and download a version, and name the current point. div#hp is always there; it has content only
 // while v.histOpen, when App wraps it and its width handle in the History landmark.
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiError, download } from '../state/api';
+import { KIND } from '../model/core';
 import { fileSafe } from '../model/fileName';
+import { TYPE_KEY } from '../model/history';
+import { api, ApiError, download } from '../state/api';
 import { cell } from '../state/cell';
 import { usePlan, useStore, useView } from '../state/hooks';
 import { conflict, dtFmt, flush, restored, setView, store, toast, versionSaved } from '../state/store';
@@ -59,12 +61,14 @@ function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
   </div>)}</>;
 }
 
+/** A change's kind as the page names it: "External dependency" for external, "Roadmap lane" for roadmap lane. */
+const typeSay = (t: string) => Object.hasOwn(TYPE_KEY, t) ? KIND[TYPE_KEY[t]!] : t.charAt(0).toUpperCase() + t.slice(1);
 function Changes({ cs, more, older }: { cs: Change[]; more: boolean; older: () => void }) {
   const { C } = usePlan();
   if (!cs.length) return <p className="muted">No changes recorded yet.</p>;
   return <>{cs.map(c => <div key={c.id} className="hc">
     <div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
-    <div>{c.item_type && c.item_type !== 'plan' ? <><span className="muted">{c.item_type}</span>{' '}</> : null}{C.map[c.item_id] ? <button className="lnk inl" data-go={c.item_id} onClick={() => go(c.item_id)}>{c.item_name}</button> : <b>{c.item_name}</b>}{': '}<Delta c={c} /></div>
+    <div>{c.item_type && c.item_type !== 'plan' ? <><span className="muted">{typeSay(c.item_type)}</span>{' · '}</> : null}{C.map[c.item_id] ? <button className="lnk inl" data-go={c.item_id} onClick={() => go(c.item_id)}>{c.item_name}</button> : <b>{c.item_name}</b>}{': '}<Delta c={c} /></div>
   </div>)}{more ? <button className="btn hmore" data-hmore={cs[cs.length - 1]!.id} onClick={older}><Ico n="history" />Load older changes</button> : null}</>;
 }
 
