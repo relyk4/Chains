@@ -222,7 +222,7 @@ Jira. The [README](../README.md) has the short tour.
     The whole name stays in the list under the chart and in the tooltip.
     Hover for its date and details, or tick *Show its date and details under
     the name* in its *Look*, where *Name* also puts it above, below or in the
-    symbol. Under the chart, a legend names the symbols in use, and the
+    symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
