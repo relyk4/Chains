@@ -8,7 +8,7 @@
 // manage their team, admins any team; a member sees only their own row.
 import type { Database } from "bun:sqlite";
 import { dayNum, isoDay, payDays, today } from "../shared/dates";
-import { balanceAt, DEFAULT_CARRY, DEFAULT_RATE, fmtH, ptoCheck, ptoYear, type LedgerEntry, type LedgerKind, type PtoInput, type RateFrom } from "../shared/pto";
+import { balanceAt, DEFAULT_CARRY, DEFAULT_RATE, fmtH, ptoCheck, ptoYear, setOutright, type LedgerEntry, type LedgerKind, type PtoInput, type RateFrom } from "../shared/pto";
 import { can, canSee, type Person } from "./access";
 import { bank, joinedOf } from "./bank";
 import { logTeamChange } from "./changes";
@@ -203,7 +203,12 @@ function ledger(con: Database, me: Person, b: Dict): Reply {
   const note = typeof b.note === "string" ? head(strip(b.note), 120) : "";
   if (kind === "adjust" && !note) return err(400, "Say what the adjustment is for");
   // A starting balance, carryover or HR balance sets the day's balance outright, after anything else that day (decision 79).
-  if (kind === "adjust" && con.query("SELECT 1 FROM pto_ledger WHERE person_id=? AND day=? AND kind IN ('start', 'set', 'carry')").get(person.id, day)) return err(400, ADJUST_ON_SET);
+  // A January 1 counts before its carryover is stored (#830): a year to come has it projected, and this year's is
+  // recorded first, as opening this year does.
+  if (kind === "adjust") {
+    if (day === `${today(CFG.timezone).slice(0, 4)}-01-01`) closeYears(con, person);
+    if (setOutright(inputFor(con, person, +day.slice(0, 4)).ledger, day)) return err(400, ADJUST_ON_SET);
+  }
   const ts = now();
   let id: number;
   if (kind === "set") {

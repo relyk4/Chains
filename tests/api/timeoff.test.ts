@@ -240,6 +240,16 @@ describe("TimeOffTest", () => {
       await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day: "2026-01-02", hours: 8, note: "comp time" });
     },
 
+    async test_8b_nor_on_a_january_1_whose_carryover_is_still_projected() {
+      // #830: next year's carryover is stored only at year end, but its January 1 is already spoken for.
+      const next = await row(PAT, PAT, Y + 1), adjust = (day: string) => ({ person_id: id[PAT], kind: "adjust", day, hours: 8, note: "comp time" });
+      expect(next.lines[0]).toMatchObject({ day: `${Y + 1}-01-01`, kind: "carry", note: "projected" });
+      expect(await refused(ADA, "POST", "/api/timeoff/ledger", adjust(`${Y + 1}-01-01`), 400)).toContain("set outright");
+      expect((await as(ADA, "GET", "/api/export")).team_data.pto_ledger.filter((l: Json) => l.login === PAT && l.day === `${Y + 1}-01-01`)).toEqual([]);
+      // The day after counts.
+      expect((await as(ADA, "POST", "/api/timeoff/ledger", adjust(`${Y + 1}-01-02`))).projected).toBe(Math.round((next.projected + 8) * 100) / 100);
+    },
+
     async test_9_no_federal_holidays_before_the_start_date() {
       // Sam started on 2026-03-01 (#585): New Year's Day, MLK Day and Presidents' Day that year aren't his, nor any before.
       await as(PAT, "PUT", `/api/timeoff/people/${id[SAM]}`, { joined: "2026-03-01" });
@@ -255,4 +265,18 @@ describe("TimeOffTest", () => {
       expect([before.months.every((x: Json) => x.federal === 0 && !x.days.length), before.holiday.federal]).toEqual([true, []]);
     },
   }, test);
+});
+
+describe("TimeOffYearEndTest", () => {
+  const { call, as } = demoServer(), Y = +today().slice(0, 4), P = Y - 1;
+  test("an adjustment on this January 1 is refused before last year's end is recorded (#830)", async () => {
+    // Nia is tracked since last year, and nobody has opened Time off this year: the carryover isn't stored yet.
+    const nia = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === NIA).id;
+    await as(ADA, "PUT", "/api/timeoff/settings", { team: null, start: `${P}-01-01` });
+    await as(ADA, "PUT", `/api/timeoff/people/${nia}`, { start_balance: 24, year: P });
+    const adjust = (day: string) => call(ADA, "POST", "/api/timeoff/ledger", { person_id: nia, kind: "adjust", day, hours: 8, note: "comp time" });
+    const [code, r] = await adjust(`${Y}-01-01`);
+    expect([code, r.error]).toEqual([400, expect.stringContaining("set outright")]);
+    expect((await adjust(`${Y}-01-02`))[0]).toBe(200);
+  });
 });
