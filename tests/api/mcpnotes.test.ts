@@ -58,6 +58,13 @@ describe("McpNotesTest", () => {
       expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "legacy", replaced_by: "Rewrite" })).isError).toBe(false);
       const [old, by] = (await tool(SAM, "plan_decisions", { plan: "Q1" })).decisions;
       expect([old.status, old.replaced_by]).toEqual(["superseded", by.id]);
+      // An empty name matches no decision: it clears what replaced one, and adding with it names none.
+      expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "legacy", replaced_by: "" })).isError).toBe(false);
+      expect((await data()).decisions[0]).not.toHaveProperty("supersededBy");
+      const pid2 = (await as(PAT, "POST", "/api/plans", { name: "Solo log", data: plan() })).id;
+      await tool(PAT, "plan_add_decision", { plan: "Solo log", title: "First" });
+      await tool(PAT, "plan_add_decision", { plan: "Solo log", title: "Second", replaced_by: "" });
+      expect((await as(PAT, "GET", `/api/plans/${pid2}`)).data.decisions.map((d: Json) => [d.title, d.status, d.supersededBy])).toEqual([["First", "proposed", undefined], ["Second", "proposed", undefined]]);
       expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "Rewrite it", archived: true })).isError).toBe(false);
       expect((await tool(PAT, "plan_change_decision", { plan: "Q1", decision_ref: "legacy", archived: true })).isError).toBe(false);
       expect((await tool(SAM, "plan_decisions", { plan: "Q1" })).decisions).toEqual([]);
