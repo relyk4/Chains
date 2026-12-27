@@ -71,6 +71,14 @@ export function tlUnits(L: { z: { top: string; bot: string }; lo: number; hi: nu
   return out;
 }
 
+/** How far a mark on day d takes a press to its left and right, in px, when others stand on its row: half the way to the
+ * nearest on another day, up to half of `box`; undefined when it has the whole box. */
+export function markReach(d: number, days: readonly number[], ppd: number, box = 24): { l?: number; r?: number } {
+  let l = box / 2, r = box / 2;
+  for (const o of days) if (o < d) l = Math.min(l, (d - o) * ppd / 2); else if (o > d) r = Math.min(r, (o - d) * ppd / 2);
+  return { l: l < box / 2 ? l : undefined, r: r < box / 2 ? r : undefined };
+}
+
 /** Gantt swimlanes (#399), display only: the milestone and external sections as they are, then a heading per owner (or
  * Team field) A to Z, the unassigned last, each over its tasks in plan order. rows: rowsVisible() with every group
  * open, so collapsing a feature doesn't hide its tasks from their lane. */

@@ -596,7 +596,15 @@ points (SP) per person: planned, days off, available and completed.
   iteration with no title is named by its dates (`2026-11-02 to
   2026-11-13`). A strip above the table says when it last synced; the PM
   has *Sync now*, and a value typed by hand stays until the PM uses the
-  tracker's. GitLab iterations need Premium or Ultimate: on GitLab Free the
+  tracker's. A sprint you made by hand for the same dates becomes the
+  tracker's sprint; a weekend at the end makes no difference, so yours to
+  Friday matches the tracker's to Sunday or to the Monday after, unless
+  another of the tracker's has exactly your dates. It keeps its name and last
+  day until you use the tracker's. A tracker sprint that only overlaps one of
+  yours, such as a one-week iteration inside your two-week sprint, is another
+  sprint: it is left out and listed under *Not imported* with its dates and
+  the sprint it overlaps, and yours is not touched. To take it, give your
+  sprint the dates listed or delete it, then *Sync now*. GitLab iterations need Premium or Ultimate: on GitLab Free the
   strip says there are none, and nothing else happens. A team's own sprint
   cadence makes no sprints while either is set, and a team takes one or the
   other, not both. Once a team takes its sprints from GitLab, a GitLab-linked
