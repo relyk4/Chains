@@ -43,6 +43,23 @@ describe('sprint filter', () => {
   });
 });
 
+describe('release and feature filters (#744)', () => {
+  test('a feature keeps its own tasks; one gone from the plan filters nothing', () => {
+    expect(shown({ feats: ['f1'] })).toEqual(['a', 'b', 'd']);
+    expect(shown({ feats: ['f1'], owners: [''], hide: ['done'] })).toEqual([]);
+    expect(shown({ feats: ['gone'] })).toEqual(['a', 'b', 'd', 'c']);
+  });
+  test('a release keeps its features\' tasks, but not one that says no release; none finds the rest', () => {
+    const s = S(); s.releases = [{ id: 'r', name: 'R1', target: '', status: 'planned', notes: '' }];
+    s.items.find(i => i.id === 'f1')!.rel = 'r'; s.items.find(i => i.id === 'b')!.rel = '-';
+    const of = (rels: string[]) => { const C = recalc(s, { sel: null, selRel: null, focus: null, view: 'map', relHide: null, relPage: null, flt: { hide: [], compact: true, rels }, who: null }).C; return C.order.filter(t => C.fs!.has(t.id)).map(t => t.id) };
+    expect(of(['r'])).toEqual(['a', 'd']);
+    expect(of([''])).toEqual(['b', 'c']);
+    expect(of(['r', ''])).toEqual(['a', 'b', 'd', 'c']);
+  });
+  test('each counts as one part of the filter', () => { expect(fltN({ hide: [], compact: true, rels: ['r', ''], feats: ['f1'] })).toBe(2) });
+});
+
 describe('via pairs', () => {
   const via = (succ: Record<string, string[]>, hidden: string) => viaPairs(succ, Object.keys(succ), id => !hidden.split(' ').includes(id));
   test('A → B → C with B hidden: A to C via B', () => {

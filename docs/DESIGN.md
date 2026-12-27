@@ -691,6 +691,8 @@ and status shape on the first line, the ID and name as a button, then the releas
 and feature chips, the owner's avatar and the points pill; under them the Status
 and Sprint pickers (`.bk-pk`, quiet until hovered) and the target end. A done
 row's name is struck through. The foot (`.bk-ft`) has *Create task* and the sums.
+Quick filters (`.bk-qf`, #744) are `button.chip.bk-qc` with `aria-pressed`; a
+pressed one takes the accent, as the toolbar's pressed buttons do.
 In a list narrower than 720px (a container query) the row wraps: the whole name
 first, then the pickers, then the chips. The item editor docks beside the list
 (`.bk-split`: `.bk-col` and `.bk-dock`, #743): the drawer's own `.panel` with

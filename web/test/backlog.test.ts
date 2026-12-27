@@ -47,6 +47,14 @@ describe('the current sprint (#742)', () => {
   });
 });
 
+describe('sections under a filter (#744)', () => {
+  const s = () => backlogSections(backlogTasks(C(plan()), null, true), { upcoming: ['S1', 'S2'], avail: { S1: 6 } }, new Set(['a']));
+  test('show the filter\'s tasks but keep the whole sprint\'s points, so it still reads over capacity', () => {
+    expect(s().map(x => [x.sprint, ids(x.tasks), x.n, x.shownSp, x.sp])).toEqual([['S1', ['a'], 2, 3, 8], ['S2', [], 0, 0, 0], ['Old', [], 1, 0, 0], [UNPLANNED, [], 1, 0, 2]]);
+    expect(s()[0]!.sp > s()[0]!.cap!).toBe(true);
+  });
+});
+
 describe('backlogAdd', () => {
   const add = (to: string) => { const S = plan(), c = C(S), n = norm({ items: [it('n')] })!.items[0]!; n.parent = 'f'; backlogAdd(S, c, backlogTasks(c), n, to); return S };
   test('a new task joins the section, ranked last in it', () => {

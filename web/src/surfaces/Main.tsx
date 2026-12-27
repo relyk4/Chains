@@ -306,7 +306,7 @@ function FullScreen({ on }: { on: boolean }) {
 
 // ------------------------------------------------------------------ main
 /** The people part of "Showing X of Y tasks" (#333): whose work, which owners, which teams. */
-function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
+function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   const p: string[] = [];
   if (flt.mine === true && who) p.push(`${who.me.name}'s work`); else if (typeof flt.mine === 'string') p.push(`${flt.mine}'s work`);
   if (flt.owners?.length) p.push('owned by ' + flt.owners.map(o => o || 'no one').join(', '));
@@ -315,6 +315,8 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   if (flt.q?.trim()) p.push(`matching ${flt.q.trim()}`);
   if (flt.labels?.length) p.push('labelled ' + flt.labels.map(l => l || 'nothing').join(', '));
   if (flt.sprints?.length) p.push('in ' + flt.sprints.map(s => s || 'no sprint').join(', '));
+  if (flt.rels?.length) p.push('in ' + flt.rels.map(id => id ? S.releases.find(r => r.id === id)?.name : 'no release').filter(Boolean).join(', '));
+  if (flt.feats?.length) p.push('in ' + flt.feats.map(id => C.map[id]?.name).filter(Boolean).join(', '));
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
@@ -327,7 +329,7 @@ export function Main() {
       <div className="note" id="note" hidden={!(S.sample || S.starter) || noteX}><Ico n="info" c="nti" /><p>{S.starter ? 'This is your starter plan: each task is a short lesson. Click a task, then the panel button at the top of the box that opens: its Notes say what to try.'
         : 'This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.'}</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
-      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
+      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(S, C, flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
       <ScenarioBar />
       <BaselineBar />
       {view === 'grid' ? <GridViewBar /> : null}

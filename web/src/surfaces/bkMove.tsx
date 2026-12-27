@@ -1,10 +1,11 @@
 // Moving a Backlog row (#377, #742): one move for a drag, Shift+Up and Down, the row's Move menu and its Sprint field, as
 // one plan edit, one Undo step. A done task shows only in the current sprint, so taking one out of it asks first.
 import { backlogPlace, backlogSame, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
+import type { Item } from '../model/types';
 import { cell } from '../state/cell';
 import { usePlan } from '../state/hooks';
 import { calNames, type CalNames } from '../state/planCal';
-import { mutate, store } from '../state/store';
+import { mutate, store, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 
 export const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Backlog' : cal?.titles[s] ?? s;
@@ -16,13 +17,19 @@ interface Move { id: string; to: string; before: string | null }
 const asking = cell<Move | null>(null);
 
 const focusRow = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus());
+/** The move as one plan edit; a row that was shown and that the filter hides where it went says so (#744). */
+function put({ id, to, before }: Move, list: Item[], shown: boolean) {
+  mutate((S, C) => backlogPlace(S, C, list, id, to, before));
+  const { C } = store.get().plan, t = C.map[id];
+  if (shown && t && C.fs && !C.fs.has(id)) toast(`${C.lbl[id] ?? ''} ${t.name || 'Untitled'} moved to ${secName(to, calNames.get())}, but the filter hides it. Clear the filter to see it.`);
+}
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it unless told not to. */
 export function bkMove(id: string, to: string, before: string | null, focus = true) {
   // A task the list leaves out (done in another sprint, or filtered) can still be open in the panel, and moves too.
   const list = listed(), shown = list.some(x => x.id === id), t = store.get().plan.C.map[id];
   if (!t || (shown ? backlogSame(list, id, to, before) : (t.sprint || UNPLANNED) === to)) return;
   if (shown && t.status === 'done' && (t.sprint || UNPLANNED) !== to) { asking.set({ id, to, before }); return }
-  mutate((S, C) => backlogPlace(S, C, list, id, to, before));
+  put({ id, to, before }, list, shown);
   if (focus) focusRow(id);
 }
 
@@ -39,7 +46,7 @@ export function MoveDoneAsk() {
   const m = asking.use(), { C } = usePlan(), cal = calNames.use(), t = m && C.map[m.id];
   if (!m || !t) return null;
   const close = () => { asking.set(null); focusRow(m.id) };
-  const go = () => { const list = listed(); mutate((S, C) => backlogPlace(S, C, list, m.id, m.to, m.before)); close() };
+  const go = () => { const list = listed(); put(m, list, true); close() };
   return <DialogShell open onClose={close} id="bk-done-dlg" labelledBy="bk-done-h" className="sm" dismiss="backdrop">
     <h2 id="bk-done-h">Move a finished task?</h2>
     <p>{`${C.lbl[t.id] ?? ''} ${t.name || 'Untitled'} is done in ${secName(t.sprint ?? UNPLANNED, cal)}. Moving it to ${secName(m.to, cal)} takes its points out of that sprint, and it leaves this list, which shows finished tasks in the current sprint only.`}</p>

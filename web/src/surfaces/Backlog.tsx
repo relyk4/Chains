@@ -20,8 +20,9 @@ import { Empty, RowMenu, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { addTask } from './bkAdd';
 import { bkMove, MoveDoneAsk, secName } from './bkMove';
+import { QuickFilters } from './bkFilter';
 import { rowLabel } from './bkRow';
-import { SEC, Section, shut } from './bkSection';
+import { SEC, Section, shut, tasksN } from './bkSection';
 import { EditorDock } from './Editor';
 import { goCalendar } from './commands';
 
@@ -33,26 +34,27 @@ export function Backlog() {
 function Body() {
   const { S, C } = usePlan(), cal = calNames.use(), edit = useCanEdit(), closed = shut.use();
   const ps = useStore(s => s.ownerOut?.people);
-  const tasks = useMemo(() => backlogTasks(C, cal?.now), [C, cal]);
-  const secs = useMemo(() => backlogSections(tasks, cal), [tasks, cal]);
+  const all = useMemo(() => backlogTasks(C, cal?.now, true), [C, cal]);
+  const secs = useMemo(() => backlogSections(all, cal, C.fs), [all, cal, C]);
   // Who a task can go to: every owner the plan names and the people the user may see.
   const owners = useMemo(() => planOwners(C, ps?.map(p => p.name)), [ps, C]);
   const groups = useMemo(() => Object.fromEntries(secs.map(s => [SEC + s.sprint, closed.has(s.sprint) ? [] : s.tasks.map(t => t.id)])), [secs, closed]);
-  const sp = secs.reduce((n, s) => n + s.sp, 0);
+  const sum = (k: 'sp' | 'shownSp') => secs.reduce((n, s) => n + s[k], 0), shown = secs.reduce((n, s) => n + s.tasks.length, 0);
   const move = (id: string, c: string, at: number) => { const rest = groups[c]!.filter(x => x !== id); bkMove(id, c.slice(SEC.length), rest[at] ?? null) };
   return <>
     <Toolbar label="Backlog">
       {edit ? <QuickAdd C={C} /> : null}
-      <span className="muted bk-n">{`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${sp} SP`}</span>
+      <span className="muted bk-n">{C.fs ? `${shown} of ${tasksN(all.length)} · ${sum('shownSp')} of ${sum('sp')} SP` : `${tasksN(all.length)} · ${sum('sp')} SP`}</span>
       <BarMenu secs={secs} />
     </Toolbar>
-    <div className="bk-split"><div className="bk-col">{tasks.length || secs.length > 1
+    <QuickFilters S={S} C={C} all={all} />
+    <div className="bk-split"><div className="bk-col">{all.length || secs.length > 1
       ? <SortableGroups groups={groups} onMove={move} name={id => { const t = C.map[id]; return t ? rowLabel(C, t) : '' }}
         groupName={c => secName(c.slice(SEC.length), cal)}
         overlay={id => { const t = C.map[id]; return t ? <div className="drag-card"><Ico n="grip" />{rowLabel(C, t)}</div> : null }}>
         {secs.map(s => <Section key={s.sprint} s={s} secs={secs} S={S} C={C} cal={cal} edit={edit} open={!closed.has(s.sprint)} owners={owners} />)}
       </SortableGroups>
-      : <Empty icon="rank" framed title={C.fs ? 'No unfinished tasks match the filter' : 'Every task is done, or there are none yet'}>
+      : <Empty icon="rank" framed title="Every task is done, or there are none yet">
         {edit ? 'Add a task above. The backlog lists the tasks not done yet, ranked, by sprint.' : 'The backlog lists the tasks not done yet, ranked, by sprint.'}
       </Empty>}</div>
       <EditorDock /></div>
