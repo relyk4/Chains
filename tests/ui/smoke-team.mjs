@@ -243,7 +243,14 @@ try {
   // Sam started on Mar 1 (#828): February's federal holiday is booked on the others' rows, not on his
   for (let i = 0; i < 12 && !$('#cal-month').textContent.startsWith('February'); i++) {$('#cal-prev').click(); await settle()}
   {const fedOn = who => A.row(ids[who]).querySelectorAll('td[data-fed]').length;
-    ok(['ada@demo.example', MO, PAT].some(fedOn) && !fedOn(SAM), 'a federal holiday before someone\'s start date isn\'t booked on their row')}
+    ok(['ada@demo.example', MO, PAT].some(fedOn) && !fedOn(SAM), 'a federal holiday before someone\'s start date isn\'t booked on their row')
+    // nor does the form say it is, when Sam's own time off covers it
+    const fed = $('#ooo-grid thead th.hol').dataset.date, F = await page(SAM, html);
+    F.$('#cal-btn').click(); await settle(); F.$('#plan-zoom [data-zoom=month]')?.click(); await settle();
+    for (let i = 0; i < 12 && !F.$('#cal-month').textContent.startsWith('February'); i++) {F.$('#cal-prev').click(); await settle()}
+    F.$('#ooo-add').click(); await settle(); F.commit(F.$('#ooo-start'), fed); await settle(); F.commit(F.$('#ooo-end'), new Date(Date.parse(fed) + 864e5).toISOString().slice(0, 10)); await settle();
+    ok(/ · federal, before Sam Member's start date$/.test(F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent), 'the form says a federal holiday before the start date isn\'t booked: ' + F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent);
+    F.close()}
   $('#cal-today').click(); await settle();
   $('#cal-next').click(); await settle(); $('#cal-next').click(); await settle();
   const days = $$('#ooo-grid thead th[data-date]').map(th => th.dataset.date);
@@ -1674,6 +1681,19 @@ try {
     await typeIn(cell('1.1.2', 'name'), 'Guide v2'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
     await until(() => /^Owner is locked on this plan.*put back/.test(say()), 'the refused change to be put back'); await saved();
     ok(cell('1.1.1', 'owner').textContent === 'Jo' && (await stored('t1')).owner === 'Jo' && (await stored('t2')).name === 'Guide v2' && !/Not saved/.test(E.$('#save')?.textContent ?? ''), 'a save refused for a lock just ticked puts that change back and saves the others');
+    // Leaving for another plan right after: the edit kept saves first, and the message shows over the plan opened.
+    await lock([]); await E.refresh(); await lock(['owner']);
+    await typeIn(cell('1.1.2', 'name'), 'Guide v3'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$$('#plans [data-plan]').find(b => b.dataset.plan !== pl.id).click(); await until(() => /^Locked later: /.test(say()), 'the message over the other plan');
+    ok(/^Locked later: Owner is locked on this plan.*that change was put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v3' && (await stored('t1')).owner === 'Jo', 'switching plans right after keeps what the lock allows, and says what went back: ' + say());
+    // A manager's save and a lock together: one conflict dialog, and Keep mine saves the rest over theirs at once.
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid again');
+    await lock([]); await E.refresh(); await lock(['owner']);
+    {const cur = await api(MO, 'GET', 'plans/' + pl.id); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: cur.rev, data: {...cur.data, items: cur.data.items.map(i => i.id === 'f1' ? {...i, notes: 'Theirs'} : i)}})}
+    await typeIn(cell('1.1.2', 'name'), 'Guide v4'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    await until(() => E.$('#cf-keep'), 'the conflict dialog'); E.$('#cf-keep').click();
+    await until(async () => (await stored('t2')).name === 'Guide v4', 'Keep mine to save'); await saved();
+    ok(!E.$('#cfd') && (await stored('t1')).owner === 'Jo' && cell('1.1.1', 'owner').textContent === 'Jo', 'a lock and a conflict together ask once, and the rest is saved');
     await lock(['owner', 'status']); await E.refresh();
     E.$('[data-view=board]').click(); const card = () => E.$('#kanv .kn-card[data-id="t1"]'); await until(card, 'the Board'); const col = card().dataset.col;
     card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();

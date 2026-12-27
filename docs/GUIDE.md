@@ -47,7 +47,8 @@ Jira. The [README](../README.md) has the short tour.
   moving items). People who can edit still change everything else; an edit to
   a locked field is refused with a message, in the page and by the server. A page
   already open picks up a new lock at its regular check; a change made just
-  before that is put back when it can't be saved, and the rest is kept.
+  before that is put back when it can't be saved, with any later change that
+  builds on it, and the rest is kept.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
