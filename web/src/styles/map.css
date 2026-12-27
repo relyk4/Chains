@@ -315,7 +315,8 @@ html.tlcn .tlno{cursor:not-allowed!important}
 .tlu.lo{top:21px}
 .tlu.now{color:var(--ink);font-weight:var(--w-bold);background:var(--hover)}
 .tlrow{display:flex;height:30px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer}
+/* The shadow is the row's line again, solid: the row's own lets the pane's lines show through beside the names. */
+.tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer;box-shadow:0 1px 0 color-mix(in srgb,var(--line) 70%,var(--bg))}
 .tll.obj{background:var(--pane);font-weight:var(--w-medium)}
 .tll.feat{font-weight:var(--w-medium)}
 .tll.tlsec{background:var(--pane);font-weight:var(--w-medium);cursor:default}
