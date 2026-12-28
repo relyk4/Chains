@@ -238,7 +238,8 @@ scroll box of its own uses `useWindow.ts`.
   which draws a row at once wherever the page is, and `place(id)`, where it is in the window. Only then look its element up.
 - **Pin what is in use** (the selected cell, an open editor, a popover's anchor): a pinned row stays drawn wherever the page
   scrolls. The row with the focus and the rows Tab goes to next are pinned by the hook.
-- Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together.
+- Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together. `place` is
+  the same for all of them, `part` names each, and `still` is on during a drag.
   A list whose rows are dragged pins `useDraggedId()`.
 - **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
   it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
