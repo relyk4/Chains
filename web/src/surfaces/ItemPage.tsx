@@ -131,7 +131,7 @@ function Buttons({ S, C, it, signedIn, edit }: { S: Plan; C: Computed; it: PlanI
     </Menu> : null}
     <span className="grow"></span>
     <button className="btn quiet" id="itp-copy" onClick={() => void copyLink(location.href, 'Link copied.', 'Couldn\'t copy the link. Copy it from the address bar:')}><Ico n="copy" />Copy link</button>
-    <button className="btn quiet" id="itp-map" onClick={() => showIn('map', id)}><Ico n="map" />Show on map</button>
+    <button className="btn quiet" id="itp-onmap" onClick={() => showIn('map', id)}><Ico n="map" />Show on map</button>
     <button className="btn quiet" id="itp-panel" onClick={() => leaveItemPage(true, () => openItem(id, { full: store.get().v.view !== 'backlog', key: true }))}><Ico n="panel" />Open in side panel</button>
   </div>;
 }

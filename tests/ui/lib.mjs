@@ -214,6 +214,22 @@ async function step(upTo) {
   return !fastForward(upTo);
 }
 
+/** Reports, once each, the ids two elements on a page share: a label, aria-controls or a click may then mean the wrong one.
+ *  Every wait ends with it, so it sees whatever the smokes open. It goes to console.error, which each smoke fails on. */
+function sameIds() {
+  for (const w of live) {
+    const b = w.__busy; if (b.seen === b.muts || !w.document?.body) continue;
+    b.seen = b.muts;
+    const by = new Map();
+    for (const e of w.document.querySelectorAll('[id]')) {
+      const was = by.get(e.id); if (!was) {by.set(e.id, e); continue}
+      if ((b.twice ??= new Set()).has(e.id)) continue;
+      const say = x => `${x.tagName.toLowerCase()}${x.className && typeof x.className === 'string' ? '.' + x.className.trim().split(/\s+/).join('.') : ''} in ${x.parentElement?.closest('[id]')?.id ?? 'the page'}`;
+      b.twice.add(e.id); w.console.error(`two elements have the id ${e.id}: ${say(was)}; ${say(e)}`);
+    }
+  }
+}
+
 async function quiet(label, upTo, timeout) {
   const t0 = Date.now(), busy = () => pages().map(b => pending(b, upTo)).filter(Boolean).join('; ');
   lastMuts = -1;
@@ -221,6 +237,7 @@ async function quiet(label, upTo, timeout) {
     n = await step(upTo) ? n + 1 : 0;
     if (Date.now() - t0 > timeout) throw new Error(`waited ${timeout} ms for ${label}; still pending: ${busy() || 'DOM changes'}`);
   }
+  sameIds();
 }
 
 /** Resolves once no open page has pending requests, short timeouts or frames, and their DOM is still for three turns. */
