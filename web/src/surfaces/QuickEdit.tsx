@@ -111,8 +111,8 @@ export function QuickEdit() {
 }
 
 /**
- * Picks the side once per opening. It sits inside the content, so it runs once the portal has drawn the popover (a
- * commit after the one that drew the item's chain), before paint.
+ * Picks the side once per opening. Its layout effect runs when the popover and the item's chain are both drawn (one
+ * commit), before paint.
  */
 function Placer({ id, set }: { id: string; set: (p: { id: string; side: Side }) => void }) {
   useLayoutEffect(() => {

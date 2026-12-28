@@ -99,8 +99,8 @@ export function SetupCode({ value, onChange, autoFocus }: { value: string; onCha
       setTimeout(() => at(Math.min(i + 1, CODE_LEN - 1))?.focus());
     }
   };
-  const cell = (i: number) => <OTP.Input key={i} index={i} onKeyDown={key(i)} onBlur={() => { gap.current = -1 }} />;
-  return <OTP.Root ref={root} className="otp" aria-labelledby="au-code-l" value={value} onValueChange={v => { gap.current = -1; onChange(v) }} autoFocus={autoFocus} type="text" validationType="alphanumeric"
+  const cell = (i: number) => <OTP.Input key={i} index={i} autoFocus={autoFocus && i === 0} onKeyDown={key(i)} onBlur={() => { gap.current = -1 }} />;
+  return <OTP.Root ref={root} className="otp" aria-labelledby="au-code-l" value={value} onValueChange={v => { gap.current = -1; onChange(v) }} type="text" validationType="alphanumeric"
     sanitizeValue={v => v.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, CODE_LEN)}>
     {[0, 1, 2, 3].map(cell)}<span className="otp-sep" aria-hidden="true"><Ico n="minus" /></span>{[4, 5, 6, 7].map(cell)}
     <OTP.HiddenInput name="code" />
