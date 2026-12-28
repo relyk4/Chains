@@ -4,7 +4,6 @@
 // top, and a day with more than fit shows "+N more", listing everyone out that day. The people panel gives each
 // person's colour and days off this month, and hides or shows their bars; holidays and each type can be turned off. Editing is the Team view's: click or Enter opens a bar, right-click its menu, dragging across days
 // adds OOO, and dragging a bar or its ends moves or resizes it (oooDrag.ts). Fed by the same `calendar` data.
-import * as PO from '@radix-ui/react-popover';
 import { Fragment, useEffect, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { bareDay, dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../../shared/dates';
 import { offCount, type DayType } from '../../../shared/timeoff';
@@ -14,7 +13,7 @@ import { calPick, fedCount, monthWeeks, weekMonday, weekOrder, type CalData, typ
 import { people } from '../state/team';
 import { K, LS } from '../state/prefs';
 import { CheckRow } from '../ui/controls';
-import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
+import { DayPop, PopClose } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 import { addMonth, dayRange, type Form } from './Ooo';
 import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
@@ -87,7 +86,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   });
   const pv = oooDrag.use(), ov = overridesOf(holidayYears.use());
   const mon = weekMonday(people.use()), [from, to] = monthWeeks(month, mon), lo = dayNum(from)!, hi = dayNum(to)!, m1 = month + '-01';
-  const mEnd = isoDay(dayNum(addMonth(month, 1) + '-01')! - 1), popCls = usePopClass('menu om-pop');
+  const mEnd = isoDay(dayNum(addMonth(month, 1) + '-01')! - 1);
   const years = [...new Set([from.slice(0, 4), to.slice(0, 4)])];
   const hol = new Map(years.flatMap(y => holidays(+y, ov)).map(h => [h.date, h.name]));
   // Federal holidays (#208, #209) say how many of the people shown have them as Holiday, and who worked them.
@@ -154,17 +153,15 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   }
 
   function moreDay(d: string, col: number, n: number, out: OooEntry[]) {
-    return <PO.Root>
-      <PO.Trigger asChild><button className="om-more" style={{ gridColumn: col }} data-more={d} aria-label={`${n} more out on ${dayRange(d, d)}. Show everyone`}>+{n}<span className="om-more-w"> more</span></button></PO.Trigger>
-      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`Out on ${dayRange(d, d)}`} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
-        <p className="om-pop-h">{`Out on ${dayRange(d, d)}`}</p>
-        <ul className="om-pop-l">{out.map(o => {
-          const p = byId.get(o.person_id)!;
-          return <li key={o.id}><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}{o.note ? ` · ${o.note}` : ''}
-            {p.can_edit ? <PO.Close asChild><button className="lnk" data-ooo-open={o.id} onClick={() => open({ person: p.id, start: o.start, end: o.end, entry: data.ooo.find(x => x.id === o.id)! })}>Open</button></PO.Close> : null}</li>;
-        })}</ul>
-      </PO.Content></PO.Portal>
-    </PO.Root>;
+    return <DayPop className="menu om-pop" label={`Out on ${dayRange(d, d)}`}
+      trigger={<button className="om-more" style={{ gridColumn: col }} data-more={d} aria-label={`${n} more out on ${dayRange(d, d)}. Show everyone`}>+{n}<span className="om-more-w"> more</span></button>}>
+      <p className="om-pop-h">{`Out on ${dayRange(d, d)}`}</p>
+      <ul className="om-pop-l">{out.map(o => {
+        const p = byId.get(o.person_id)!;
+        return <li key={o.id}><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}{o.note ? ` · ${o.note}` : ''}
+          {p.can_edit ? <PopClose><button className="lnk" data-ooo-open={o.id} onClick={() => open({ person: p.id, start: o.start, end: o.end, entry: data.ooo.find(x => x.id === o.id)! })}>Open</button></PopClose> : null}</li>;
+      })}</ul>
+    </DayPop>;
   }
 
   function bar(seg: Seg, w: number) {

@@ -222,9 +222,9 @@ Shared React pieces live in `web/src/ui/`: `controls.tsx` (`IconButton`,
 `Checkbox`, `NumberField`, `SwatchPicker`), `DateField.tsx` (`DateField`, and
 `readDate` its parser), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
 `Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `back.ts` (`useBack`, focus back to a dialog's opener),
-`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`; `CtxItem`, `CtxSep`, `CtxSub` for
-right-click menus; `InDialog`, `usePopClass` and `inFlow` for pop-ups opened from a
-dialog and placed by Radix) and `Icon.tsx` (`Ico`). Row and editor bits shared
+`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`, `DayPop`, `PopAt`, `PopClose`; `CtxMenu`, `CtxItem`,
+`CtxPick`, `CtxSep`, `CtxSub` for right-click menus; `PopBody`, `InDialog`, `usePopClass` and `inFlow` for
+new pop-ups in `ui/`), `authForm.tsx` (`Form`, `Field`, `Text`, `Password`, `SetupCode`, `Submit`) and `Icon.tsx` (`Ico`). Row and editor bits shared
 by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
 `Tk`, `rowLbl`, `fcol`, `featDone`/`featLate`/`featRisk`) and `edparts.tsx` (`J`,
 `ItemChip`, `FeatDot`, `DateSay`, `RelSay`, `CommitInput`, `DateIn`, `Arm`,

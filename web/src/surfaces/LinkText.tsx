@@ -4,7 +4,6 @@
 // from the field, text holding links shows as LinkText, whose chips are the next Tab stops, and a click on its text (not
 // a chip) goes back to typing.
 // Inside a <label>, name the field with aria-label, or its name takes in the text of the view.
-import * as PO from '@radix-ui/react-popover';
 import { flushSync } from 'react-dom';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { hasMd, parseMd, type Inline } from '../model/markdown';
@@ -13,7 +12,7 @@ import { chipText, hasLinks, linkPool, linkToken, linkTrigger, mentionTrigger, p
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { showRaid, useRaidOn } from '../state/raid';
-import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
+import { PopAt } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 import { useOpenItem } from './itemLink';
 
@@ -63,7 +62,7 @@ type Area = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChang
  * (`${id}-lt`) and its options (`${id}-lt-<n>`). */
 /** md: draws markdown (#416) away from the field, as notes do. who: looks people up by name, so `@` offers them (#693). */
 export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md, who, ...rest }: Area & { value: string; onType: (v: string) => void; id: string; md?: boolean; who?: (q: string) => Promise<WhoHit[]> }) {
-  const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1), cls = usePopClass('menu lt-pop');
+  const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1);
   const [trig, setTrig] = useState<{ start: number; q: string; who?: boolean } | null>(null), [at, setAt] = useState(0), [moved, setMoved] = useState(false), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig, askWho = trig?.who ? trig.q : null;
   // The people found and the search they answer. Until the next answer, those of them whose name has what is typed now
@@ -131,27 +130,22 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
   }, [trig, value]);
 
   const view = !editing && (hasLinks(value) || (!!md && hasMd(value)));
-  return <PO.Root open={on} onOpenChange={o => { if (!o) close() }}>
-    <span className="lt">
-      <PO.Anchor asChild><span className="lt-at" style={{ left: pos.x, top: pos.y }} /></PO.Anchor>
-      <textarea {...rest} ref={ta} id={id} className={(className ? className + ' ' : '') + (view ? 'vh' : '')} value={value} role="combobox" aria-multiline="true" aria-autocomplete="list"
-        aria-expanded={on} aria-controls={on ? lid : undefined} aria-activedescendant={on && hits.length ? `${lid}-${sel}` : undefined}
-        onChange={e => { onType(e.target.value); if (!(e.nativeEvent as InputEvent).isComposing) look(e.target) }} onCompositionEnd={e => look(e.currentTarget)}
-        onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
-        onClick={e => look(e.currentTarget)} onFocus={e => { setEditing(true); onFocus?.(e) }} onBlur={e => { setEditing(false); setTrig(null); onBlur?.(e) }} />
-      {view ? <span className="lt-view" data-ltview={id} onMouseDown={e => { if (!(e.target as Element).closest('button,a')) { e.preventDefault(); ta.current?.focus() } }}>{md ? <MdText text={value} /> : <LinkText text={value} />}</span> : null}
-    </span>
-    <PO.Portal>
-      <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}
-        onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => e.preventDefault()}
-        onInteractOutside={e => { if (e.target === ta.current) e.preventDefault() }}>
-        <div id={lid} role="listbox" aria-label={trig?.who ? 'Mention' : 'Link to'} onMouseDown={e => e.preventDefault()}>
-          {hits.length ? hits.map((h, i) => <div key={h.token} id={`${lid}-${i}`} role="option" aria-selected={i === sel} className={'lt-o' + (i === sel ? ' on' : '')}
-            data-lto={h.key} onMouseEnter={() => setAt(i)} onClick={() => insert(h)}>
-            {h.label}<span className="lt-nm">{h.name}</span>
-          </div>) : <p className="lt-none">{!trig?.who ? 'Nothing matches.' : !asking ? 'Nobody who can open this plan matches.' : 'Looking…'}</p>}
-        </div>
-      </PO.Content>
-    </PO.Portal>
-  </PO.Root>;
+  return <span className="lt">
+    <PopAt at={<span className="lt-at" style={{ left: pos.x, top: pos.y }} />} open={on} onClose={close} className="menu lt-pop" sideOffset={4}
+      onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => e.preventDefault()}
+      onInteractOutside={e => { if (e.target === ta.current) e.preventDefault() }}>
+      <div id={lid} role="listbox" aria-label={trig?.who ? 'Mention' : 'Link to'} onMouseDown={e => e.preventDefault()}>
+        {hits.length ? hits.map((h, i) => <div key={h.token} id={`${lid}-${i}`} role="option" aria-selected={i === sel} className={'lt-o' + (i === sel ? ' on' : '')}
+          data-lto={h.key} onMouseEnter={() => setAt(i)} onClick={() => insert(h)}>
+          {h.label}<span className="lt-nm">{h.name}</span>
+        </div>) : <p className="lt-none">{!trig?.who ? 'Nothing matches.' : !asking ? 'Nobody who can open this plan matches.' : 'Looking…'}</p>}
+      </div>
+    </PopAt>
+    <textarea {...rest} ref={ta} id={id} className={(className ? className + ' ' : '') + (view ? 'vh' : '')} value={value} role="combobox" aria-multiline="true" aria-autocomplete="list"
+      aria-expanded={on} aria-controls={on ? lid : undefined} aria-activedescendant={on && hits.length ? `${lid}-${sel}` : undefined}
+      onChange={e => { onType(e.target.value); if (!(e.nativeEvent as InputEvent).isComposing) look(e.target) }} onCompositionEnd={e => look(e.currentTarget)}
+      onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
+      onClick={e => look(e.currentTarget)} onFocus={e => { setEditing(true); onFocus?.(e) }} onBlur={e => { setEditing(false); setTrig(null); onBlur?.(e) }} />
+    {view ? <span className="lt-view" data-ltview={id} onMouseDown={e => { if (!(e.target as Element).closest('button,a')) { e.preventDefault(); ta.current?.focus() } }}>{md ? <MdText text={value} /> : <LinkText text={value} />}</span> : null}
+  </span>;
 }
