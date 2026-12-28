@@ -17,7 +17,7 @@ const unsafeOff = {
 };
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'web/test/classic/**', 'tests/ui/**', 'data/**', '.data-*/**', '*.mjs'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'web/test/classic/**', 'tests/ui/**', 'data/**', '.data-*/**', '_issues/**', '.shots/**', '*.mjs'] },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

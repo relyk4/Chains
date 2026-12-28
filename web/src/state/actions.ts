@@ -1,7 +1,7 @@
 // Plan actions shared by several surfaces (actions.js and handlers.js). Each goes through mutate() or editView().
 // Surfaces that are only one control's handler keep it in the component instead.
 import { nextRelName, nid } from '../model/core';
-import { compute, FST, featsOf } from '../model/compute';
+import { compute, FST, featsOf, taskState } from '../model/compute';
 import { newItem, type AddPut } from '../model/addAt';
 import type { Computed, Item, ItemType, Release } from '../model/types';
 import { editView, gReveal, mutate, setGCol, setView, store, toast, ZMAX, ZMIN, ZSTEPS } from './store';
@@ -36,7 +36,7 @@ export function addAt(type: ItemType, put: AddPut) {
 }
 // The status filter keeps the selected item visible; say so, or the new task seems to vanish once it's closed.
 function fltNote(it: Item) {
-  const { C } = store.get().plan, flt = store.get().v.flt, fh = it.type === 'task' && C.fs && FST.find(f => f[0] === C.eff[it.id] && flt.hide.includes(f[0]));
+  const { C } = store.get().plan, flt = store.get().v.flt, fh = it.type === 'task' && C.fs && FST.find(f => f[0] === taskState(C, it) && flt.hide.includes(f[0]));
   if (fh) toast(`The filter hides "${fh[1]}" tasks, so ${C.lbl[it.id]} shows only while it's open. Clear the filter to keep it in view.`);
 }
 /** A new item or release opens with its name selected, ready to type over. */

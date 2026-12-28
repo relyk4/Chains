@@ -1,10 +1,10 @@
 // The open plan's side of search (#242): every item, release, decision and RAID entry with what the shared rule (shared/search.ts) matches,
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
 import { matches, snippet, type Fields, type Query } from '../../../shared/search';
-import { DST, live, LBL, RAIDS, RAIDT, ROAM, RST, raidLate } from './core';
+import { DST, live, RAIDS, RAIDT, ROAM, RST, raidLate } from './core';
 import { fieldsOf } from './query';
 import { linksText } from './textLinks';
-import { rowsVisible, tasksUnder } from './compute';
+import { itemState, rowsVisible, stateSay, tasksUnder } from './compute';
 import { tlItemDates } from './timeline';
 import { DEFAULT_ID } from './gridCols';
 import { viewKeeps, viewTree } from './gridView';
@@ -19,8 +19,8 @@ export function planPool(S: Plan, C: Computed, decOn = false, raidOn = false, da
   const walk = (p: string) => (C.kids[p] || []).forEach(n => { ord[n.id] = i++; walk(n.id) }); walk('root');
   const of = fieldsOf(S, C);
   for (const n of [...S.items].sort((a, b) => (ord[a.id] ?? 1e9) - (ord[b.id] ?? 1e9))) {
-    const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, eff = C.eff[n.id] || '';
-    const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : LBL[eff] || '', { f, notes } = of(n);
+    const code = C.code[n.id] || '', lbl = C.lbl[n.id] || code, ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, eff = itemState(C, n) || '';
+    const st = ts ? `${ts.filter(t => t.status === 'done').length}/${ts.length} done` : stateSay(C, n), { f, notes } = of(n);
     out.push({ kind: 'item', id: n.id, type: n.type, eff, code: lbl, name: n.name || '', owner: n.owner || '', st, notes, f });
   }
   for (const r of S.releases) {

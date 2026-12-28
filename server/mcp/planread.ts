@@ -3,8 +3,8 @@
 // as a reader sees it. Every computed answer comes from the page's model (server/planmodel.ts); nothing is worked out
 // again here. The raw plan document never goes out: items carry their number and name as the page shows them, short
 // field names and no view state.
-import { flagT, groupRows, held, lateHeld, tasksUnder } from "../../web/src/model/compute";
-import { KIND, LBL, tkKey } from "../../web/src/model/core";
+import { flagT, groupRows, heldUp, itemState, lateHeld, stateSay, tasksUnder } from "../../web/src/model/compute";
+import { KIND, tkKey } from "../../web/src/model/core";
 import { grpFlagT, isGrp } from "../../web/src/model/grpDates";
 import { statuses, stOf } from "../../web/src/model/statuses";
 import type { Computed, Item, Plan } from "../../web/src/model/types";
@@ -116,15 +116,15 @@ export function row(o: Opened, n: Item): Dict {
     const rel = S.releases.find(r => r.id === n.rel); if (rel) out.release = rel.name;
     return out;
   }
-  const eff = C.eff[n.id] ?? n.status;
-  out.status = LBL[eff] ?? eff;
+  const eff = itemState(C, n);
+  out.status = stateSay(C, n);
   if (n.type === "task" && S.statuses) { const own = stOf(statuses(S), n).name; if (own !== out.status) out.plan_status = own }
   if (n.owner) out.owner = n.owner;
   if (C.step[n.id] !== undefined) out.step = C.step[n.id];
   for (const [k, f] of [["start", "startBy"], ["due", "due"], ["started", "startedOn"], ["done_on", "doneOn"]] as const) if (n[f]) out[k] = n[f];
   const rel = S.releases.find(r => r.id === C.relOf[n.id]); if (rel) out.release = rel.name;
   const flag = C.done(n.id) ? "" : flagT(C, C.df[n.id] ?? {}); if (flag) out.flag = flag;
-  if (held(C, n.id) && eff !== "blocked") out.held_up = true;
+  if (heldUp(C, n) && eff !== "blocked") out.held_up = true;
   if (lateHeld(C, n.id)) out.held_up_by_overdue = true;
   if (C.warn[n.id]) out.link_conflict = true;
   if (n.sp !== undefined) out.sp = n.sp;

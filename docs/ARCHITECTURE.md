@@ -789,7 +789,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
     name, key, owner, status, notes, collapsed,
     deps: [{ id, type: 'FS'|'SS'|'FF'|'SF', lag, st: 'auto'|'blocked', note,
              nudge }],           // nudge: hand offsets of the map line {x,a,b,y,s,e}, px at 100% zoom
-    blocker,                     // free text; non-empty makes a task Blocked
+    blocker,                     // free text; non-empty holds a task up
     earliest,                    // task pinned to a step (null = auto)
     gate,                        // milestone/external pinned to a gate (null = auto)
     rel,                         // release id; '' = inherit from feature; '-' = none
@@ -830,7 +830,10 @@ selectors) and rewrites every reference to it.
 - **Satisfied**: predecessor side `S` needs it started; `F` needs it done.
 - **Effective state** (`C.eff`): tasks `done` > `blocked` (status, blocker
   text or blocked link) > `doing` > `waiting` (unsatisfied `?S` link) >
-  `ready`; milestones `reached`/`open`; externals their status.
+  `ready`; milestones `reached`/`open`; externals their status. What the page,
+  search, downloads and AI tools show is `taskState()`: Blocked only for the
+  Blocked status; a task held back by a blocked link or its blocker text stays
+  in progress or waiting, and is held up (`heldUp()`, `stateSay()` for words).
 - **Warnings** (`C.warn`): status contradicts a link (started before an `?S`
   link was satisfied, done before an `?F` one).
 - **Chains**: `C.chain` = held up by a blocker upstream (red outline);
