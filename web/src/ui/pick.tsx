@@ -4,7 +4,7 @@
 //   which answers every Enter, Home and arrow under it and marks its first row by itself.
 // - PickList: the search box and list inside a popover, for a button that opens one, on cmdk (cmd.tsx). The value now is
 //   marked first.
-import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Cmd, CmdInput, CmdItem, CmdList } from './cmd';
 import { Ico } from './Icon';
 import { PopAt } from './menus';
@@ -15,11 +15,11 @@ export interface Suggestion { v: string; note?: string }
 const MAX = 50;
 
 /** onText: what is typed. onPick: a row taken, by key or by pointer; without it a pick is typed text. */
-export function SuggestInput({ value, onText, options, onPick, onKeyDown, onBlur, ...rest }: {
-  value: string; onText: (v: string) => void; options: readonly Suggestion[]; onPick?: (v: string, byKey: boolean) => void;
-} & Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'onClick' | 'list' | 'type'>) {
+export function SuggestInput({ value, onText, options, onPick, onKeyDown, onBlur, ref, ...rest }: {
+  ref?: RefObject<HTMLInputElement | null>; value: string; onText: (v: string) => void; options: readonly Suggestion[]; onPick?: (v: string, byKey: boolean) => void;
+} & Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'onClick' | 'list' | 'type' | 'ref'>) {
   // typed: the list narrows to what is typed; opened by a click or an arrow it offers everything. at: the marked row, -1 for none.
-  const [list, setList] = useState<{ typed: boolean; at: number } | null>(null), id = useId(), box = useRef<HTMLDivElement>(null);
+  const [list, setList] = useState<{ typed: boolean; at: number } | null>(null), id = useId(), box = useRef<HTMLDivElement>(null), mine = useRef<HTMLInputElement>(null), input = ref ?? mine;
   const q = list?.typed ? value.trim().toLowerCase() : '';
   // Those whose own text has it come first: "mo" is also in every demo.example login.
   const own = (o: Suggestion) => o.v.toLowerCase().includes(q), hits = !list ? [] : !q ? options.slice(0, MAX) : [...options.filter(own), ...options.filter(o => !own(o) && o.note?.toLowerCase().includes(q))].slice(0, MAX);
@@ -38,18 +38,22 @@ export function SuggestInput({ value, onText, options, onPick, onKeyDown, onBlur
     if (e.key === 'Enter') setList(null);
     return false;
   };
-  return <PopAt open={open} onClose={() => setList(null)} className="menu sug-m" sideOffset={4} role="presentation"
-    at={<input {...rest} type="text" value={value} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={at < 0 ? undefined : `${id}-${at}`}
-      onChange={e => { onText(e.target.value); setList({ typed: true, at: -1 }) }} onClick={() => { if (!open) setList({ typed: false, at: -1 }) }}
-      onKeyDown={e => { if (used(e)) { e.preventDefault(); e.stopPropagation() } else onKeyDown?.(e) }} onBlur={e => { setList(null); onBlur?.(e) }} />}
+  // Beside the popover, not inside it as its anchor: Radix draws an anchor again on its own, which could put the old
+  // text back under a key just typed.
+  return <><input {...rest} ref={input} type="text" value={value} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open ? id : undefined} aria-activedescendant={at < 0 ? undefined : `${id}-${at}`}
+    onChange={e => { onText(e.target.value); setList({ typed: true, at: -1 }) }} onClick={() => { if (!open) setList({ typed: false, at: -1 }) }}
+    onKeyDown={e => { if (used(e)) { e.preventDefault(); e.stopPropagation() } else onKeyDown?.(e) }} onBlur={e => { setList(null); onBlur?.(e) }} />
+  <PopAt open={open} onClose={() => setList(null)} className="menu sug-m" sideOffset={4} role="presentation" at={input as RefObject<HTMLInputElement>}
     onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => e.preventDefault()}
     onInteractOutside={e => { if (e.target === document.activeElement) e.preventDefault() }}
     // A press on a row keeps focus in the box: leaving it would save the text first.
     onMouseDown={e => e.preventDefault()}>
     <div ref={box} id={id} role="listbox" aria-label="Suggestions">
+      {/* Two can be alike, and a row holds no state of its own. */}
+      {/* eslint-disable-next-line @eslint-react/no-array-index-key */}
       {hits.map((o, i) => <div key={i} id={`${id}-${i}`} role="option" aria-selected={i === at} className="pick-o" onClick={() => pick(o.v, false)}>{o.v}{o.note ? <span className="pick-note">{o.note}</span> : null}</div>)}
     </div>
-  </PopAt>;
+  </PopAt></>;
 }
 
 export interface Choice { v: string; l: string; icon?: ReactNode }

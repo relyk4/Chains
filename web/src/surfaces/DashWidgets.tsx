@@ -1,17 +1,18 @@
 // The dashboard's widget bodies (#410, #486): each chart computed by the page from the plan or the team's sprints, as
 // where it comes from (Capacity, Metrics, the plan summary), with one loading, empty and error look for all of them.
 import { activeSprint, stateOf } from '../../../shared/sprintstate';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { today as todayOf } from '../../../shared/dates';
 import { lateCount, planCalc, taskCounts } from '../model/compute';
 import { norm, pl } from '../model/core';
 import type { Item, Plan } from '../model/types';
 import { api } from '../state/api';
 import type { Kind, Widget } from '../state/dashboard';
-import type { Sprints } from '../state/sprints';
+import { useTeamSprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
+import { useLoad } from '../state/useLoad';
 import { Ico } from '../ui/Icon';
-import { Empty, ErrorRetry, Skeleton } from '../ui/parts';
+import { Empty, LoadState } from '../ui/parts';
 import { BurnView, useBurn } from './Burndown';
 import { PinnedFlow } from './Metrics';
 import { Velocity } from './Velocity';
@@ -28,19 +29,6 @@ export const SPRINTY: readonly Kind[] = ['velocity', 'burndown'];
 
 export const titleOf = (w: Widget) => w.title ?? KIND[w.kind].name;
 
-/** A team's sprints, for velocity and for which sprint a burndown shows. */
-function useSprints(team: number) {
-  const [got, setGot] = useState<{ team: number; l: Sprints | null; err: string | null } | null>(null), [n, setN] = useState(0);
-  useEffect(() => {
-    let live = true;
-    api<Sprints>('GET', '/api/sprints?team=' + team)
-      .then(l => { if (live) setGot({ team, l, err: null }) }, (e: Error) => { if (live) setGot({ team, l: null, err: e.message }) });
-    return () => { live = false };
-  }, [team, n]);
-  const g = got?.team === team ? got : null;
-  return { l: g?.l ?? null, err: g?.err ?? null, retry: () => { setGot(null); setN(x => x + 1) } };
-}
-
 /** The body of one widget. `fix` opens its settings, offered when its plan has gone (undefined: nothing can be changed yet). */
 export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number; planName: string | null; fix: (() => void) | undefined }) {
   const calOn = moduleOn(people.use(), 'calendar');
@@ -52,37 +40,32 @@ export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number
 }
 
 function TeamVelocity({ team }: { team: number }) {
-  const s = useSprints(team);
-  if (s.err) return <ErrorRetry onRetry={s.retry}>{`Couldn't load the team's sprints: ${s.err}`}</ErrorRetry>;
-  return s.l ? <Velocity list={s.l} today={todayOf()} /> : <Skeleton size="fill" label="Loading the team's sprints" />;
+  const s = useTeamSprints(team);
+  return s.data ? <Velocity list={s.data} today={todayOf()} /> : <LoadState of={s} what="the team's sprints" size="fill" />;
 }
 
 function PlanChart({ w, team, name }: { w: Widget; team: number; name: string }) {
-  const pid = w.plan!, [got, setGot] = useState<{ id: string; rev: number; S: Plan | null; err: string | null } | null>(null), [n, setN] = useState(0);
-  useEffect(() => {
-    let live = true;
-    api<{ rev: number; data: unknown }>('GET', '/api/plans/' + encodeURIComponent(pid)).then(r => {
-      if (live) setGot({ id: pid, rev: r.rev, S: norm(r.data), err: null });
-    }, (e: Error) => { if (live) setGot({ id: pid, rev: 0, S: null, err: e.message }) });
-    return () => { live = false };
-  }, [pid, n]);
-  const g = got?.id === pid ? got : null;
-  if (g?.err || (g && !g.S)) return <ErrorRetry onRetry={() => { setGot(null); setN(x => x + 1) }}>{`Couldn't load ${name}${g.err ? ': ' + g.err : '.'}`}</ErrorRetry>;
-  if (!g?.S) return <Skeleton size="fill" label={`Loading ${name}`} />;
-  if (w.kind === 'flow') return <PinnedFlow of={{ id: pid, rev: g.rev }} items={g.S.items} weeks={w.weeks ?? 4} />;
-  if (w.kind === 'burndown') return <Burn id={pid} name={name} rev={g.rev} items={g.S.items} team={team} unit={w.unit ?? 'sp'} />;
-  return <Progress S={g.S} />;
+  const pid = w.plan!, g = useLoad(pid, async () => {
+    const r = await api<{ rev: number; data: unknown }>('GET', '/api/plans/' + encodeURIComponent(pid)), S = norm(r.data);
+    if (!S) throw new Error('that plan could not be read');
+    return { rev: r.rev, S };
+  }), S = g.data?.S;
+  if (!g.data || !S) return <LoadState of={g} what={name} size="fill" />;
+  if (w.kind === 'flow') return <PinnedFlow of={{ id: pid, rev: g.data.rev }} items={S.items} weeks={w.weeks ?? 4} />;
+  if (w.kind === 'burndown') return <Burn id={pid} name={name} rev={g.data.rev} items={S.items} team={team} unit={w.unit ?? 'sp'} />;
+  return <Progress S={S} />;
 }
 
 /** The team's active sprint (else its last started one), burned down in this plan. */
 function Burn({ id, name, rev, items, team, unit }: { id: string; name: string; rev: number; items: Item[]; team: number; unit: 'sp' | 'count' }) {
-  const sp = useSprints(team), l = sp.l, day = todayOf();
+  const sp = useTeamSprints(team), l = sp.data, day = todayOf();
   const s = l ? activeSprint(l.sprints, day) ?? l.sprints.filter(x => stateOf(x, day) !== 'planned').at(-1) ?? null : null;
   const ref = useMemo(() => ({ id, rev, items }), [id, rev, items]);
-  const b = useBurn(s, day, unit, ref);
-  if (sp.err) return <ErrorRetry onRetry={sp.retry}>{`Couldn't load the team's sprints: ${sp.err}`}</ErrorRetry>;
-  if (l && !s) return <Empty icon="calendar">The team has no sprint that has started yet. Plan one in the Calendar.</Empty>;
-  return b ? <BurnView b={b} mode="down" plan={name} /> : b === null ? <Empty icon="calendar">The burndown starts on the sprint's first day.</Empty> : <Skeleton size="fill" label="Loading the sprint" />;
+  const { b, log } = useBurn(s, day, unit, ref);
+  if (!l) return <LoadState of={sp} what="the team's sprints" size="fill" />;
+  if (!s) return <Empty icon="calendar">The team has no sprint that has started yet. Plan one in the Calendar.</Empty>;
+  return b === null ? <Empty icon="calendar">The burndown starts on the sprint's first day.</Empty>
+    : <><LoadState of={log} what="the plan's history" size="fill" />{b ? <BurnView b={b} mode="down" plan={name} /> : null}</>;
 }
 
 /** The plan's tasks by status, as the plan summary's bar, with what's done, blocked and late. */

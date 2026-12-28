@@ -65,7 +65,7 @@ async function page(who, html, at = '') {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {}; w.scrollTo = () => {}; w.scrollBy = () => {};
     w.Element.prototype.hasPointerCapture = () => false; w.Element.prototype.releasePointerCapture = () => {};
-    w.PointerEvent = class extends w.MouseEvent {constructor(t, o = {}) {super(t, o); this.pointerType = o.pointerType ?? 'mouse'; this.pointerId = o.pointerId ?? 1}};
+    w.PointerEvent = class extends w.MouseEvent {constructor(t, o = {}) {super(t, {buttons: t === 'pointermove' ? 1 : 0, ...o}); this.pointerType = o.pointerType ?? 'mouse'; this.pointerId = o.pointerId ?? 1}};
     // jsdom lays nothing out: the Team grid's day columns get boxes 30 px wide from x = 100, so a drag can find its day.
     const gbr = w.Element.prototype.getBoundingClientRect;
     w.Element.prototype.getBoundingClientRect = function () {
@@ -394,9 +394,13 @@ try {
   // adding by dragging
   const fri = days[days.indexOf(mon) + 4], thu = days[days.indexOf(mon) + 3], cell = x => A.row(ids[MO]).querySelector(`td[data-date="${x}"]`);
   // React applies the drag's start in a microtask, as a browser's next pointer event would come after it.
-  A.ptr(cell(thu), 'pointerdown'); await settle(); A.ptr(cell(thu), 'pointerout', {relatedTarget: cell(fri)}); A.ptr(cell(fri), 'pointerover', {relatedTarget: cell(thu)}); await settle();
+  const xAt = day => ({clientX: 100 + days.indexOf(day) * 30 + 15, clientY: 30});
+  A.ptr(cell(thu), 'pointerdown', xAt(thu)); await settle(); A.ptr(cell(fri), 'pointermove', xAt(fri)); await settle(); esc(A); await settle();
+  A.ptr(cell(fri), 'pointerup', xAt(fri)); await settle();
+  ok(!cell(fri).classList.contains('drag') && !$('#ooo-dlg'), 'Esc while marking days takes the marks away, and letting go opens nothing (#1023)');
+  A.ptr(cell(thu), 'pointerdown', xAt(thu)); await settle(); A.ptr(cell(fri), 'pointermove', xAt(fri)); await settle();
   ok(cell(fri).classList.contains('drag') && cell(thu).classList.contains('drag'), 'dragging across my row marks the days');
-  A.ptr(cell(fri), 'pointerup'); await settle();
+  A.ptr(cell(fri), 'pointerup', xAt(fri)); await settle();
   ok($('#ooo-start')?.value === boxTxt(thu) && $('#ooo-end')?.value === boxTxt(fri), 'letting go opens the form with those days');
   A.typeTo($('#ooo-note'), 'Training'); $('#ooo-save').click(); await settle();
   ok(A.block(ids[MO], 'Training'), 'and saving adds them');
@@ -479,9 +483,9 @@ try {
     ok($('#ooo-month .om-dows span').textContent === 'Mon', 'with the admin\'s week-start option, Month\'s weeks start on Monday (#530)');
     await api('ada@demo.example', 'PATCH', 'modules/calendar', {options: {week_monday: false}}); await A.refresh();
     await until(() => new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 0, 'Sunday-first weeks again');
-    A.ptr(box(at(11)), 'pointerdown'); await settle(); A.ptr(box(at(12)), 'pointerover'); await settle();
+    A.ptr(box(at(11)), 'pointerdown', pt(at(11))); await settle(); A.ptr(box(at(12)), 'pointermove', pt(at(12))); await settle();
     ok(box(at(11)).classList.contains('drag') && box(at(12)).classList.contains('drag'), 'dragging across days marks them');
-    A.ptr(box(at(12)), 'pointerup'); await settle();
+    A.ptr(box(at(12)), 'pointerup', pt(at(12))); await settle();
     ok($('#ooo-start')?.value === boxTxt(at(11)) && $('#ooo-end')?.value === boxTxt(at(12)), 'letting go opens Add with those days');
     A.typeTo($('#ooo-note'), 'Workshop'); $('#ooo-save').click(); await settle();
     ok(bar('Mo · Workshop'), 'and saving adds a bar');
@@ -573,6 +577,21 @@ try {
     ok(e?.days[0].from === '10:00' && e.days[0].to === '12:00', 'and saving keeps those hours');
     const blk = () => $(`#ooo-week .wk-b[data-ooo="${e.id}"]`);
     ok(blk()?.textContent.startsWith('Mo10a–12p') && $(`#wk-people [data-person="${ids[MO]}"] .om-pd`)?.textContent.includes('2h'), 'its block sits at its hours, and the people panel counts it: ' + blk()?.textContent);
+    // Esc, and the system taking the pointer (#1023), leave the block and the form alone.
+    for (const [how, stop] of [['Esc', () => esc(A)], ['a cancelled pointer', () => wptr('pointercancel', {})], ['a window that loses focus', () => A.w.dispatchEvent(new A.w.Event('blur'))]]) {
+      A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
+      const lifted = blk().classList.contains('dragging'); stop(); await settle();
+      const back = blk().textContent.startsWith('Mo10a–12p') && !blk().classList.contains('dragging');
+      wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle();
+      ok(lifted && back && (await st()).rev === e.rev, `${how} puts a dragged block back, and letting go saves nothing`);
+      A.ptr(col(wed), 'pointerdown', {clientX: cx(), clientY: y(14)}); wptr('pointermove', {clientX: cx(), clientY: y(16)}); await settle();
+      const marked = !!$('#ooo-week .wk-add'); stop(); wptr('pointerup', {clientX: cx(), clientY: y(16)}); await settle();
+      ok(marked && !$('#ooo-week .wk-add') && !$('#ooo-dlg'), `and ${how} while marking hours opens no form`)}
+    // So does leaving the view with the button still down: letting go on another one saves nothing.
+    A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
+    $('#cal-tab-month').click(); await settle(); wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle(); const left = (await st()).rev === e.rev;
+    $('#cal-tab-week').click(); await settle();
+    ok(left && blk()?.textContent.startsWith('Mo10a–12p'), 'leaving the Week view while dragging a block saves nothing');
     // Three from the steps above are up, and the next would wait for a place.
     for (const x of $$('.toast-x')) x.click();
     A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
@@ -971,6 +990,15 @@ try {
       ok(B.$('#cal-tab-month')?.getAttribute('aria-selected') === 'true' && B.$('#cal-month')?.textContent.startsWith('January'), 'clicking a cell opens that month in the Month view');
       B.$('#cal-tab-timeoff').click(); await settle()}
     B.$('#cal-tab-team').click(); await settle()}
+  // What a page loads for itself (#1041): a failure says why and offers another try, and a failed refresh keeps what was there.
+  {const down = () => {fake = u => String(u).startsWith('/api/workload') ? Promise.reject(new Error('no network')) : undefined}, shows = () => !!B.$('#wl-err button') + ',' + !!B.$('#wl-note, #wl-none, #wl-noplans');
+    down(); B.$('#cal-tab-work').click(); await until(() => B.$('#wl-err'), 'the failure'); const first = shows();
+    fake = null; const again = B.$('#wl-err button'); again?.focus(); again?.click(); await Promise.resolve(); await Promise.resolve(); const held = again?.getAttribute('aria-disabled') === 'true' && B.d.activeElement === again;
+    await until(() => !B.$('#wl-err') && shows() === 'false,true', 'the workload').catch(() => {}); await settle(); const at = B.d.activeElement;
+    ok(held && /^H[1-3]$/.test(at?.tagName), `Try again keeps the focus while it waits, then its heading has it (#1041): ${held}, ${at?.tagName}`);
+    down(); const o = await api(MO, 'POST', 'ooo', {start: days.at(-1), end: days.at(-1), note: 'Refresh'}); await B.refresh(); await until(() => B.$('#wl-err'), 'the failed refresh').catch(() => {});
+    ok(first === 'true,false' && shows() === 'true,true', `the Workload tab offers Try again when it can't load, and a failed refresh leaves it on screen (#1041): ${first} then ${shows()}`);
+    fake = null; await api(MO, 'DELETE', 'ooo/' + o.id); await B.refresh(); B.$('#cal-tab-team').click(); await settle()}
   // Time off and Capacity are the PM's and admins' (#429): a member gets four tabs; booking PTO shows the balance on that day
   {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year,Workload' && B.$$('.cal-tabs [role=tab]').length === 7, 'a member gets every tab but Time off and Capacity; the PM all seven');
     $('#ooo-add').click(); await settle();
@@ -1048,6 +1076,10 @@ try {
       [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle()}
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
+    {C.$('#pt-tab-people').click(); await settle(); fake = u => /^\/api\/(team\/history|people)\b/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;
+      C.typeTo(C.$('#pt-q'), 'a'); await until(() => C.$('#pt-panel .err, .pt-panel .err'), 'the failed search').catch(() => {}); const kept = !!C.$('.pt-panel .err button') && !!C.$('#pt-people');
+      C.$('#pt-tab-activity').click(); await until(() => C.$('#pt-recent .err'), 'the failed changes').catch(() => {}); const why = C.$('#pt-recent .err p')?.textContent; fake = null; C.$('#pt-recent .err button')?.click();
+      ok(kept && /^Couldn't load recent changes: ./.test(why) && await until(() => C.$('#pt-log') && !C.$('#pt-recent .err'), 'the changes').then(() => true, () => false), `a search that fails keeps the people listed, and Recent changes offers Try again, which loads them (#1041): ${kept}, ${why}`)}
     C.$('#pt-tab-teams').click(); await settle();
     ok(C.$('#pt-new-open') && C.$$('#pt-teams [data-team] .pt-mo').length === C.$$('#pt-teams [data-team]').length, 'an admin can add a team and open every team');
     C.$('#pt-teams [data-team] .pt-mo').click(); await settle();
@@ -2045,6 +2077,15 @@ try {
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('[data-colmenu=improve]').click(); await settle(); P.$('[data-rmcol=improve]').click(); await settle(); await asks(P, 'rt-rmcol', 'Remove column');
     P.$('#rt-rmcol-ok').click(); await until(() => !P.$('[data-col=improve]') && !P.$('#rt-rmcol-ok'), 'the column gone'); await kept(P, 'Removing a column');
+    // The facilitator moves a column by its grip with the keys (#1027); Sam, who isn't, has none
+    {const {w} = P, cols = X => X.$$('.rt-col[data-col]').map(c => c.dataset.col).join(), grip = () => P.$('.rt-col[data-col=well] .drag-handle'), was = cols(P);
+      const key = async code => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true})); await settle()};
+      grip().focus(); await key('Space'); await key('ArrowRight'); const said = P.$$('.vh[aria-live=assertive]').map(e => e.textContent).join(''); await key('Escape');
+      ok(said === `Went well moved to position 2 of ${was.split(',').length}.` && cols(P) === was, 'a retro column carried by the keyboard says where it is, and Esc puts it back: ' + said);
+      grip().focus(); await key('Space'); await key('ArrowRight'); await key('Space');
+      const now = was.split(','); now.splice(0, 2, now[1], now[0]);
+      ok(cols(P) === now.join() && await until(() => cols(Q) === now.join(), 'the move on Sam\'s page') && w.document.activeElement === grip(), 'Space drops it there, for everyone, and the focus stays on its grip');
+      ok(!Q.$('.rt-ch .drag-handle'), 'someone who isn\'t the facilitator has no grip')}
     {const at = 'retros/' + (await api(MO, 'GET', 'retros')).boards[0].id; await api(MO, 'POST', at + '/columns', {name: 'Spare'}); const col = await until(() => P.$$('.rt-col').find(c => c.querySelector('h3')?.textContent === 'Spare')?.dataset.col, 'the empty column');
       P.$(`[data-colmenu="${col}"]`).click(); await settle(); P.$(`[data-rmcol="${col}"]`).click(); await until(() => !P.$(`[data-col="${col}"]`), 'the empty column gone'); await kept(P, 'Removing an empty column')} // #1030
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); await asks(P, 'rt-end', 'Finish retro'); P.$('#rt-end-ok').click();

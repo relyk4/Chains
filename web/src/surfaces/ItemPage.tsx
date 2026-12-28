@@ -16,6 +16,7 @@ import { actTab, closedSecs, openSec } from '../state/itemPage';
 import { cameFrom, leaveItemPage, leavingItem, useItemRoute } from '../state/itemRoute';
 import { useRaidOn } from '../state/raid';
 import { beginEdit, dtFmt, openPlan, setView, soft, store } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, Skeleton } from '../ui/parts';
@@ -58,7 +59,9 @@ export function ItemPage() {
 }
 
 function Body({ S, C, it, pid, rev }: { S: Plan; C: Computed; it: PlanItem; pid: string; rev: number }) {
-  const h = useRef<HTMLHeadingElement>(null), id = it.id, edit = useCanEdit(), signedIn = useStore(s => s.signin !== null), changes = useChanges(pid, id, rev);
+  const h = useRef<HTMLHeadingElement>(null), id = it.id, edit = useCanEdit(), signedIn = useStore(s => s.signin !== null);
+  // Read again after each save (rev).
+  const changes = useLoad(`${pid}:${id}`, () => loadChanges(pid, id), rev);
   const decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null, raid = useRaidOn() ? live(S.raid).filter(r => r.items.includes(id)) : null;
   // The page opens at its top with its heading focused, so a screen reader starts at the item's name.
   useLayoutEffect(() => { scrollTo(0, 0); h.current?.focus({ preventScroll: true }) }, []);
@@ -75,23 +78,12 @@ function Body({ S, C, it, pid, rev }: { S: Plan; C: Computed; it: PlanItem; pid:
       <StatusLine S={S} C={C} it={it} />
       <div className="itp-cols">
         <div className="itp-top"><Sec s={first!} p={p} /></div>
-        <div className="itp-side"><People S={S} C={C} it={it} signedIn={signedIn} /><Dates S={S} C={C} it={it} changes={changes} /><Planning C={C} it={it} /></div>
+        <div className="itp-side"><People S={S} C={C} it={it} signedIn={signedIn} /><Dates S={S} C={C} it={it} changes={changes.data} /><Planning C={C} it={it} /></div>
         <div className="itp-rest">{rest.map(s => <Sec key={s.id} s={s} p={p} />)}</div>
       </div>
     </div>
     <FieldsHost S={S} />
   </main>;
-}
-
-/** The item's recorded changes, read again after each save (rev). null until they load, a message when they can't. */
-function useChanges(pid: string, id: string, rev: number): Change[] | string | null {
-  const [cs, setCs] = useState<Change[] | string | null>(null);
-  useEffect(() => {
-    let gone = false;
-    loadChanges(pid, id).then(l => { if (!gone) setCs(l) }, (e: Error) => { if (!gone) setCs(e.message) });
-    return () => { gone = true };
-  }, [pid, id, rev]);
-  return cs;
 }
 
 /** One section: its heading opens and closes it, remembered per viewer. */

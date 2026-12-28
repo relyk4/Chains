@@ -111,15 +111,16 @@
 /* A button drawn as a row of a list, like a menu's items; each has its own size and hover. */
 .om-p,.chat-sug>button,.sm-card,.inbox-e,.aprow.aprow-go{border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 
-/* Resize edge (.sep, sepHandle() in core.js): a 12px grab strip, placed by its own class, whose middle 4px lights up on
+/* Resize edge (.sep, ui/Resizer.tsx): a 12px grab strip, placed by its own class, whose middle 4px lights up on
    hover, keyboard focus or while it's dragged. .sep-v drags sideways. */
 .sep::after{content:'';position:absolute}
 .sep-v::after{top:0;bottom:0;left:4px;width:4px}
 /* The strip takes a press 24px wide (#676). The Grid's column edges (.gcw) size their own. */
 .sep-v:not(.gcw)::before{content:'';position:absolute;inset:0 calc(50% - var(--ctl-xs)/2)}
 .sep:focus{outline:none}
-.sep:focus-visible::after,html.drdrag .drh::after,html.lbdrag .lbw::after,html.stdrag .stw::after,html.tzdrag .tlrz::after,html.gndrag .gnw::after{background:var(--accent)}@media(hover:hover){.sep:hover::after,.grid:has(.lbw:hover) .lbw::after{background:var(--accent)}}
-html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
+.sep:focus-visible::after,.sep.on::after,html.lbdrag .lbw::after,html.stdrag .stw::after,html.tzdrag .tlrz::after,html.gndrag .gnw::after{background:var(--accent)}@media(hover:hover){.sep:hover::after,.grid:has(.lbw:hover) .lbw::after{background:var(--accent)}}
+html.sizing-x,html.sizing-x *{cursor:col-resize!important;user-select:none}
+html.sizing-y,html.sizing-y *{cursor:row-resize!important;user-select:none}
 /* Under 629px (440 / 70%) there's no room to widen a panel, so no edge. */
 @media(max-width:629px){.panel.open+.drh{display:none}}
 

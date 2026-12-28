@@ -1,15 +1,16 @@
 // The Calendar's Workload tab (#411): for the team's sprints from the running one on, each person's story points
 // assigned in the team's plans (the tasks whose sprint and owner are theirs) against the SP they have available after
 // OOO, the Capacity tab's number. Read only; the server counts only plans you may view (GET /api/workload).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { pl } from '../model/core';
 import { round1 } from '../model/velocity';
 import { api } from '../state/api';
 import { calPick } from '../state/ooo';
 import { sprints } from '../state/sprints';
+import { useLoad } from '../state/useLoad';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
-import { Empty, Meter } from '../ui/parts';
+import { Empty, LoadState, Meter } from '../ui/parts';
 import { cx } from '../ui/cx';
 import { dayRange } from './Ooo';
 
@@ -22,25 +23,15 @@ interface Load {
   unassigned: Omit<Cell, 'available_sp' | 'planned_sp' | 'counted'>[];
 }
 
-/** The team's workload, asked again whenever the sprints change (their SP or OOO moved; the change counter, #135). */
-function useLoad(): Load | string | null {
+export function Workload() {
+  // Asked again whenever the sprints change (their SP or OOO moved; the change counter, #135).
   const team = calPick.use().team, list = sprints.use();
-  const [got, setGot] = useState<{ key: string; load: Load | string } | null>(null), key = `${team ?? ''}:${list?.team_id ?? ''}`;
-  useEffect(() => {
-    if (!list) return;
-    let live = true;
-    api<Load>('GET', '/api/workload' + (team === undefined || team === null ? '' : '?team=' + team))
-      .then(load => { if (live) setGot({ key, load }) })
-      .catch((e: Error) => { if (live) setGot({ key, load: 'Couldn\'t load the workload: ' + e.message }) });
-    return () => { live = false };
-  }, [key, team, list]);
-  return got?.key === key ? got.load : null;
+  const got = useLoad(list && `${team ?? ''}:${list.team_id ?? ''}`, () => api<Load>('GET', '/api/workload' + (team === undefined || team === null ? '' : '?team=' + team)), list);
+  return <><LoadState of={got} what="the workload" id="wl-err" />{got.data ? <Assigned w={got.data} /> : null}</>;
 }
 
-export function Workload() {
-  const w = useLoad(), [how, setHow] = useState(false);
-  if (!w) return <p className="muted">Loading the workload…</p>;
-  if (typeof w === 'string') return <p className="ferr" id="wl-err" role="alert">{w}</p>;
+function Assigned({ w }: { w: Load }) {
+  const [how, setHow] = useState(false);
   if (w.team_id === null) return <p className="hint">You are not on a team yet, so there is no workload to show.</p>;
   if (!w.sprints.length) return <p className="hint" id="wl-none">The team has no sprints from today on. Add them on the Capacity tab.</p>;
   if (!w.plans) return <Empty icon="info" title="No plans to count" id="wl-noplans" framed>

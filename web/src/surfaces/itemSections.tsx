@@ -7,6 +7,7 @@ import { linksText } from '../model/textLinks';
 import type { Computed, Decision, Item, ItemType, Plan, Raid } from '../model/types';
 import { addRow } from '../state/items';
 import { linkOpens } from '../state/itemPage';
+import type { Loaded } from '../state/useLoad';
 import { statuses, stOf } from '../model/statuses';
 import { Ico } from '../ui/Icon';
 import { Checklist } from './Checklist';
@@ -28,8 +29,8 @@ export interface PageItem {
   signedIn: boolean;
   /** This item's decisions and risks & issues; null while their module is off. */
   decs: Decision[] | null; raid: Raid[] | null;
-  /** Its recorded changes, newest first; null while they load, or a message when they can't. */
-  changes: Change[] | string | null;
+  /** Its recorded changes, newest first. */
+  changes: Loaded<Change[]>;
 }
 export interface ItemSection {
   id: string; title: string;
