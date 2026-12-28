@@ -21,12 +21,14 @@ export function LabelsField({ S, it }: { S: Plan; it: Item }) {
   const add = () => { const t = txt.trim(); setTxt(''); if (t) put([...ls, ...t.split(',')]) };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() }
+    // Esc drops the typed label; the next one closes the editor (#616).
+    else if (e.key === 'Escape' && txt) { e.preventDefault(); setTxt('') }
     else if (e.key === 'Backspace' && !txt && ls.length) put(ls.slice(0, -1));
   };
   const mine = new Set(ls.map(labKey)), others = planLabels(S.items).filter(x => !mine.has(labKey(x.l)));
   return <div className="field">Labels
     <div className="labed">
-      {ls.map(l => <span key={labKey(l)} className="chip lab" style={lc(l)}>{l}<button className="lnk bare" data-rmlab={l} aria-label={`Remove label ${l}`} onClick={() => put(ls.filter(x => x !== l))}><Ico n="x" /></button></span>)}
+      {ls.map(l => <span key={labKey(l)} className="chip lab" style={lc(l)}><span data-tip={l} data-tipcut="">{l}</span><button className="lnk bare" data-rmlab={l} aria-label={`Remove label ${l}`} onClick={() => put(ls.filter(x => x !== l))}><Ico n="x" /></button></span>)}
       {ls.length < MAX_LABELS ? <input id="f-labels" data-f="labels" value={txt} list={list} maxLength={MAX_LABEL} placeholder={ls.length ? 'Add' : 'e.g. backend'} autoComplete="off" aria-label="Add a label"
         onChange={e => setTxt(e.target.value)} onKeyDown={key} onBlur={add} /> : null}
       <datalist id={list}>{others.map(x => <option key={labKey(x.l)} value={x.l} />)}</datalist>

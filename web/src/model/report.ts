@@ -101,10 +101,14 @@ export function buildReport(B: Plan, N: Plan, on: { raid: boolean; dec: boolean 
   if (on.dec) {
     const was = new Map((B.decisions ?? []).map(x => [x.id, x.status]));
     r.decisions = live(N.decisions).filter(x => x.status === 'decided' && was.get(x.id) !== 'decided')
-      .map(x => ({ id: x.id, type: 'dec', label: DST[x.status], name: x.title || 'Untitled', owner: x.by, note: [x.date ? day(x.date) : '', linksText(x.decision, N, CN)].filter(Boolean).join(': ') }));
+      .map(x => ({ id: x.id, type: 'dec', label: x.date ? day(x.date) : '', name: x.title || 'Untitled', owner: x.by, note: linksText(x.decision, N, CN) }));
   }
   return r;
 }
+
+/** The Decisions table's column headers. A report saved before #638 has the status first and the date in the last column. */
+export const decHeads = (rows: readonly ReportRow[]) => rows.some(x => x.label === DST.decided)
+  ? ['Status', 'Decision', 'Decided by', 'Date and what was decided'] : ['Date', 'Decision', 'Decided by', 'What was decided'];
 
 /** The version to compare with by default: the one the last saved report was made at, if it is still listed, else the
  * newest saved at or before 7 days before `now` (seconds), else the oldest. Versions come newest first, as History

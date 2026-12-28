@@ -129,7 +129,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .gvchip:hover{border-color:var(--accent)}
 .gvchip .ico{color:var(--mute)}
 /* history panel */
-.hv,.hc{padding:var(--s3) 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
+#hp:focus,.hc:focus{outline:none}
+.hv,.hc{overflow-wrap:anywhere;padding:var(--s3) 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
 .hcm{margin-bottom:var(--s1)}
 .hold{text-decoration:line-through;color:var(--mute)}
 .hnew{font-weight:var(--w-medium)}
