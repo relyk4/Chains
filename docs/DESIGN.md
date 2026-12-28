@@ -223,7 +223,7 @@ Shared React pieces live in `web/src/ui/`: `controls.tsx` (`IconButton`,
 `readDate` its parser), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
 `Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `form.tsx` (`useBusy`, `FormFoot`), `back.ts` (`useBack`, focus back to a dialog's opener),
 `menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`, `DayPop`, `PopAt`, `PopClose`; `CtxMenu`, `CtxItem`,
-`CtxPick`, `CtxSep`, `CtxSub` for right-click menus; `PopBody`, `InDialog`, `usePopClass` and `inFlow` for
+`CtxSep`, `CtxSub`, `CtxWhere` for right-click menus; `PopBody`, `InDialog`, `usePopClass` and `inFlow` for
 new pop-ups in `ui/`), `authForm.tsx` (`Form`, `Field`, `Text`, `Password`, `SetupCode`, `Submit`) and `Icon.tsx` (`Ico`). Row and editor bits shared
 by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
 `Tk`, `rowLbl`, `fcol`, `featDone`/`featLate`/`featRisk`) and `edparts.tsx` (`J`,
