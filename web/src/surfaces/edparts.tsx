@@ -1,5 +1,5 @@
 // Small pieces of the editor drawer (editor.js, actions.js, map.js, views.js and core.js helpers it draws with).
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { days, fd, TYPES, tag } from '../model/core';
 import { lateHeld, rkTxt, tasksUnder } from '../model/compute';
 import { GRP_WARN, spanTxt } from '../model/grpDates';
@@ -7,10 +7,10 @@ import { actualSay } from '../model/taskDates';
 import type { Computed, GrpDates, Item, Link, Plan, RelStat } from '../model/types';
 import { beginEdit, soft } from '../state/store';
 import { useCanEdit } from '../state/hooks';
-import { go } from '../state/items';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { Ico } from '../ui/Icon';
+import { ItemLink, PagePlan } from './itemLink';
 import { featDone, featLate, KindGlyph } from './rowbits';
 
 /** Children with neighbouring strings joined into one, so each run of text is one text node as in the classic markup
@@ -36,12 +36,16 @@ function Ltag({ l }: { l: Link }) { return <i data-tip={TYPES[l.type]} className
 export function FeatDot({ C, f }: { C: Computed; f: Item }) {
   return <span className={'dot ' + (featDone(C, f) ? 'done' : featLate(C, f) ? 'blocked' : tasksUnder(C, f).some(t => t.status === 'doing' || t.status === 'done') ? 'doing' : '')}></span>;
 }
+/** A linked item's owner, on an item's page only (#754): the panel has no room for it. */
+export function RowOwner({ it }: { it: Item }) {
+  return useContext(PagePlan) !== null && it.owner ? <span className="muted rown">{it.owner}</span> : null;
+}
 /** An item as a chip (docs/DESIGN.md, Item chip): status shape, ID and name opening it, optional link tag and meta. */
 export function ItemChip({ C, d, all, pre, l, meta }: { C: Computed; d: string; all?: boolean; pre?: ReactNode; l?: Link; meta?: ReactNode }) {
-  return <span className="irow">{pre ?? (all || C.isP(d) ? <KindGlyph C={C} n={C.map[d]!} /> : null)}<button className="lnk" data-go={d} onClick={e => { e.preventDefault(); go(d) }}>{nameOf(C, d)}</button>{l ? <Ltag l={l} /> : null}{meta}</span>;
+  return <span className="irow">{pre ?? (all || C.isP(d) ? <KindGlyph C={C} n={C.map[d]!} /> : null)}<ItemLink className="lnk" d={d}>{nameOf(C, d)}</ItemLink>{l ? <Ltag l={l} /> : null}{meta}{all ? <RowOwner it={C.map[d]!} /> : null}</span>;
 }
 
-const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => [i ? ', ' : '', <button className={cls} data-go={d} onClick={() => go(d)}>{nameOf(C, d)}</button>]);
+const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => [i ? ', ' : '', <ItemLink className={cls} d={d}>{nameOf(C, d)}</ItemLink>]);
 /** "Held up by overdue: …" (core.js lateTxt). */
 export const lateTxt = (C: Computed, id: string): ReactNode[] => lateHeld(C, id) ? [<br />, <span className="ltc">Held up by overdue:</span>, ' ', goBtns(C, C.lateUp[id]!, 'lnk inl late')] : [];
 export const heldTxt = (C: Computed, list: string[]): ReactNode[] => list.length ? [<br />, 'Held up by: ', goBtns(C, list, 'lnk inl bad')] : [];
@@ -91,7 +95,7 @@ export function CommitInput({ value, onCommit, ...rest }: { value: string; onCom
 /** An action button that a re-render disabled (Move up at the top…) hands focus to its pair. */
 const PAIR: Record<string, string> = { up: 'down', down: 'up', mvl: 'mvr', mvr: 'mvl', 'rg-l': 'rg-r', 'rg-r': 'rg-l' };
 function pairFocus(b: HTMLButtonElement) {
-  setTimeout(() => { if (b.disabled && document.activeElement !== b) document.querySelector<HTMLElement>(`#dr [data-act="${PAIR[b.dataset.act!]}"]`)?.focus() });
+  setTimeout(() => { if (b.disabled && document.activeElement !== b) document.querySelector<HTMLElement>(`:is(#dr,#itemp) [data-act="${PAIR[b.dataset.act!]}"]`)?.focus() });
 }
 /** A step or gate button: after its action, focus moves to its pair if a re-render disabled it. */
 export const act = (a: string, fn: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { const b = e.currentTarget; fn(); if (PAIR[a]) pairFocus(b) };

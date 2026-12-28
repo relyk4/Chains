@@ -16,6 +16,7 @@ import { dockOpen } from '../state/dock';
 import { usePlan, useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
+import { openItemPage } from '../state/itemRoute';
 import { mutate, setView, store } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
@@ -98,6 +99,7 @@ export function QuickEdit() {
         <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
           <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
           <IconButton icon="panel" id="qe-full" label="Open in panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
+          <IconButton icon="maximize" id="qe-page" label="Open as page" tip="Open as page" onClick={() => openItemPage(it.id)} />
           <IconButton icon="x" id="qe-x" label="Close quick edit" tip="Close" onClick={close} /></div>
         <Placer id={it.id} set={setPlaced} />
         {min ? null : <EditOnly><QuickFields S={S} C={C} it={it} /></EditOnly>}

@@ -9,18 +9,18 @@ import { GONE } from '../../../shared/links';
 import { chipText, hasLinks, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
-import { go } from '../state/items';
 import { showRaid, useRaidOn } from '../state/raid';
 import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
+import { useOpenItem } from './itemLink';
 
 /** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and not opening anything, since
  * the record keeps what was true then; tab: -1 inside text that screen readers skip (the textarea under it reads it). */
 function Chip({ kind, id, fixed, tab }: { kind: LinkKind; id: string; fixed?: string; tab?: number }) {
-  const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
+  const open = useOpenItem(), live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
   if (fixed !== undefined) return <span className="chip lt-chip" data-link={id} data-kind={kind}>{l}</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (kind === 'item' ? open(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report

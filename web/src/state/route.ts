@@ -2,6 +2,7 @@
 // one section (int, mod, …); #settings/people is People & teams' own sub-page.
 import { useSyncExternalStore } from 'react';
 import { setView, store, type ViewState } from './store';
+import { leaveItemPage } from './itemRoute';
 
 const RE = /^#settings(?:\/(\w+))?$/;
 const secOf = (h: string) => { const m = RE.exec(h); return m ? m[1] ?? '' : null };
@@ -87,6 +88,7 @@ export function closeSettings(putBack = true) {
 /** For anything that leaves Settings for somewhere else (a plan, a release, the Calendar, Find): asks the hold first.
  *  false: Settings stays (the hold says why); don't go on. */
 export function leaveSettings(): boolean {
+  leaveItemPage();
   if (secOf(location.hash) === null) return true;
   const r = guard ? guard(null) : true;
   if (r !== true) { if (typeof r === 'string') openSettings(r); return false }

@@ -5,6 +5,7 @@ import type { View } from '../model/types';
 import { addHome, addItem } from '../state/actions';
 import { cell } from '../state/cell';
 import { go } from '../state/items';
+import { onItemPage } from '../state/itemRoute';
 import { inSettings, leaveSettings, openSettings } from '../state/route';
 import { addDecision, showDecisions } from '../state/decisions';
 import { showRoadmap } from '../state/roadmap';
@@ -22,7 +23,7 @@ export const delAsk = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !inSettings() };
+const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !inSettings() && !onItemPage() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;

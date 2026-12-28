@@ -1,7 +1,7 @@
 // Per-browser preferences, under the classic page's localStorage keys so they carry over (AGENTS.md: stored names keep
 // "planner" on purpose). Every key the app reads or writes is listed here; add new ones here too.
 export const K = {
-  user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec',
+  user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec', itemsec: 'planner.itemsec',
   /** '1': the Grid's Notes column shows every note in full, wrapped (#184). */
   gnotes: 'planner.gnotes',
   mapzoom: 'planner.mapzoom', last: 'planner.last', namehint: 'planner.namehint', demo: 'planner.demo',
