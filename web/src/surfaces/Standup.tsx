@@ -2,7 +2,7 @@
 // sign-in and while its module is on. Your own check-in on top, then everyone's who has checked in and who hasn't
 // yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
 // open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
-import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { dayNum, monDay, weekday, yearDay } from '../../../shared/dates';
 import { BACK_DAYS } from '../../../shared/standup';
 import { freezeLinks, hasLinks, type LinkKind } from '../model/textLinks';
@@ -12,15 +12,17 @@ import { go } from '../state/items';
 import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, retryStandup, saveCheckIn, showStandup, standupAt, standupDay, standupErr, standupHistory, standupTeams, type Blocker, type Entry, type RaidRef } from '../state/standup';
 import { people } from '../state/team';
 import { openPlan, setView, store, toast } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { showRaid, useRaidOn } from '../state/raid';
 import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
-import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, LoadState, Meta, RowMenu, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
 import { ChatButton, ChatPanel } from './Chat';
@@ -177,10 +179,7 @@ function RaiseForm({ entry, blocker, onClose }: { entry: string; blocker: Blocke
     <h2 id="su-raise-h">Raise as an issue</h2>
     <p><LinkText text={blocker.text} frozen={blocker.links} /></p>
     <PlanField id="su-raise-plan" pick={p} />
-    <div className="btns">
-      <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !p.plan}><Ico n="flag" />Add issue</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    <FormFoot id="su-raise" okId="su-raise-ok" ok={<><Ico n="flag" />Add issue</>} off={busy || !p.plan} onCancel={onClose} />
   </form>;
 }
 
@@ -192,16 +191,12 @@ function History({ who, onClose }: { who: { person: number | null; name: string 
 }
 function HistoryList({ who, onClose }: { who: { person: number | null; name: string }; onClose: () => void }) {
   // Asked again whenever the day's check-ins change (a raise from here included), so the list stays current.
-  const [list, setList] = useState<Entry[] | null>(null), rev = standupDay.use()?.rev;
-  useEffect(() => {
-    let live = true;
-    standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast.err('Couldn\'t load the history: ' + e.message); setList([]) } });
-    return () => { live = false };
-  }, [who.person, rev]);
+  const rev = standupDay.use()?.rev, past = useLoad(String(who.person), () => standupHistory(who.person), rev), list = past.data?.entries;
   const days = [...new Set((list ?? []).map(e => e.day))];
   return <>
     <h2 id="su-hist-h">{`${who.name}: last 30 days`}</h2>
-    {!list ? <Skeleton label="Loading the history" /> : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
+    <LoadState of={past} what="the history" />
+    {!list ? null : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
       : <div className="su-hist">{days.map(d => <Section key={d} title={yearDay(d)}>
         {list.filter(e => e.day === d).map(e => <EntryCard key={e.id} e={e} />)}
       </Section>)}</div>}

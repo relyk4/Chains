@@ -1,29 +1,21 @@
 // Scenarios (#409): the dialog that lists the open plan's what-if drafts and forks a new one (More > Scenarios…), and
 // the bar shown while a scenario is open: whose draft it is, compare with the live plan, apply, discard, go back.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { pl } from '../model/core';
-import type { PlanMeta } from '../state/api';
 import { compared } from '../state/baseline';
 import { useCanEdit, useStore } from '../state/hooks';
 import { applyScenario, compareLive, discardScenario, forkScenario, listScenarios } from '../state/scenarios';
 import { dtFmt, openPlan } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
-import { Empty, Skeleton } from '../ui/parts';
+import { Empty, LoadState } from '../ui/parts';
 import { BaselineBar } from './Baseline';
 
 export function ScenariosDialog({ onClose }: { onClose: () => void }) {
-  const id = useStore(s => s.cur?.id), edit = useCanEdit();
-  const [list, setList] = useState<{ id: string; rows: PlanMeta[] } | null>(null), [name, setName] = useState(''), { busy, err, setErr, run } = useBusy();
-  useEffect(() => {
-    if (!id) return;
-    let live = true;
-    listScenarios(id).then(rows => { if (live) setList({ id, rows }) }).catch((e: Error) => { if (live) setErr(e.message) });
-    return () => { live = false };
-  }, [id, setErr]);
-  const rows = list && list.id === id ? list.rows : null;
+  const id = useStore(s => s.cur?.id) ?? null, edit = useCanEdit(), list = useLoad(id, () => listScenarios(id!)), [name, setName] = useState(''), { busy, err, run } = useBusy();
   const fork = (e: FormEvent) => {
     e.preventDefault();
     void run(() => forkScenario(name.trim()).then(onClose));
@@ -32,8 +24,9 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
   return <DialogShell open onClose={onClose} className="sc-dlg" id="sc-dlg" labelledBy="sc-h" dismiss="form" dirty={!!name.trim()}>
     <h2 id="sc-h">Scenarios</h2>
     <p>A scenario is a draft copy of this plan for trying a what-if: move dates, change owners, add work. The live plan doesn't change until you apply it.</p>
-    {rows === null ? (err ? null : <Skeleton label="Loading scenarios" />) : rows.length
-      ? <ul className="sc-list" id="sc-list">{rows.map(s => <li key={s.id}><button type="button" className="lnk" data-sc={s.id} onClick={() => open(s.id)}>{s.name}</button><span className="muted">{` · edited ${dtFmt(s.updated)}${s.updated_by ? ' by ' + s.updated_by : ''}`}</span></li>)}</ul>
+    <LoadState of={list} what="scenarios" />
+    {!list.data ? null : list.data.length
+      ? <ul className="sc-list" id="sc-list">{list.data.map(s => <li key={s.id}><button type="button" className="lnk" data-sc={s.id} onClick={() => open(s.id)}>{s.name}</button><span className="muted">{` · edited ${dtFmt(s.updated)}${s.updated_by ? ' by ' + s.updated_by : ''}`}</span></li>)}</ul>
       : <Empty id="sc-none" icon="copy">No scenarios yet.</Empty>}
     {edit ? <form onSubmit={fork}>
       <label className="field">New scenario<input id="sc-name" value={name} maxLength={200} autoComplete="off" placeholder="For example: Hire two more" onChange={e => setName(e.target.value)} /></label>

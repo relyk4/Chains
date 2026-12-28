@@ -14,8 +14,9 @@ import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
-import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, LoadState, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
@@ -97,10 +98,7 @@ function IdeaForm({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
       <label className="field">Who asked<input id="id-asked" maxLength={200} value={asked} placeholder={idea ? idea.by_name : p ? `You (${p.me.name || p.me.login})` : 'You'} onChange={e => setAsked(e.target.value)} /></label>
       {/* A team's idea is for whoever can see the team; one for anyone signed in has no team. */}
       {!idea && team !== null ? <label className="field">Who sees it<Select id="id-team" value={who} onChange={setWho} options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn pri" id="id-add" type="submit" disabled={busy || !title.trim()}>{idea ? <><Ico n="check" />Save</> : <><Ico n="plus" />Add idea</>}</button>
-      </div>
+      <FormFoot id="id" okId="id-add" ok={idea ? <><Ico n="check" />Save</> : <><Ico n="plus" />Add idea</>} off={busy || !title.trim()} onCancel={onClose} />
     </form>
   </DialogShell>;
 }
@@ -139,8 +137,8 @@ function PromoteDialog({ idea, onClose }: { idea: Idea | null; onClose: () => vo
 
 /** Pick a plan you can edit, a task or a feature, and the feature (or objective) it goes under. */
 function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
-  const p = useEditPlan(), { S, err } = usePickedPlan(p.plan), [type, setType] = useState<'task' | 'feat'>('task'), [parent, setParent] = useState(''), [busy, setBusy] = useState(false);
-  const list = S?.items.filter(i => i.type === (type === 'task' ? 'feat' : 'obj')), pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';
+  const p = useEditPlan(), from = usePickedPlan(p.plan), [type, setType] = useState<'task' | 'feat'>('task'), [parent, setParent] = useState(''), [busy, setBusy] = useState(false);
+  const list = from.data?.items.filter(i => i.type === (type === 'task' ? 'feat' : 'obj')), pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !pick) return;
@@ -156,11 +154,8 @@ function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
       {list && !list.length ? <span className="hint" id="id-pr-none">{`That plan has no ${type === 'task' ? 'features' : 'objectives'} yet.`}</span>
         : <Select id="id-pr-parent" value={pick} disabled={!list} options={(list ?? []).map(x => ({ v: x.id, l: x.name || 'Untitled' }))} onChange={setParent} />}
     </label>
-    {err ? <p className="ferr" role="alert">{`Couldn't load that plan: ${err}`}</p> : null}
-    <div className="btns">
-      <button className="btn pri" id="id-pr-ok" type="submit" disabled={busy || !pick}><Ico n="plus" />{type === 'task' ? 'Add task' : 'Add feature'}</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    {from.err ? <LoadState of={from} what="that plan" /> : null}
+    <FormFoot id="id-pr" okId="id-pr-ok" ok={<><Ico n="plus" />{type === 'task' ? 'Add task' : 'Add feature'}</>} off={busy || !pick} onCancel={onClose} />
   </form>;
 }
 
@@ -208,10 +203,8 @@ function ScoreForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
         onInput={x => { setV(o => ({ ...o, [f.k]: x })); setErrs(o => ({ ...o, [f.k]: '' })) }} />
     </label>)}
     <p className="hint" id="id-sc-val" aria-live="polite">{`${model === 'rice' ? 'Reach × Impact × Confidence % ÷ Effort' : '(Business value + Time criticality + Risk reduction) ÷ Job size'}. ${value === null ? 'Set every factor to see the score.' : `Score: ${value}.`}`}</p>
-    <div className="btns">
-      <button className="btn pri" id="id-sc-ok" type="submit" disabled={busy}><Ico n="check" />Save</button>
+    <FormFoot id="id-sc" okId="id-sc-ok" ok={<><Ico n="check" />Save</>} off={busy} onCancel={onClose}>
       {idea.score ? <button className="btn" type="button" id="id-sc-clear" disabled={busy} onClick={() => save(null)}>Remove score</button> : null}
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    </FormFoot>
   </form>;
 }

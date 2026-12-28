@@ -1,11 +1,12 @@
 // Settings > Access tokens (#710): make, see and revoke your access tokens (#707), and for an admin everyone's. Shown
 // only while the module is on and you may use it. The secret shows once, in the dialog that made it, as the calendar
 // feed's address does (Subscribe.tsx): the server keeps only its hash.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { dayNum, isoDay, today, yearDay } from '../../../shared/dates';
 import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
+import { useLoad } from '../state/useLoad';
 import { Field, Form, FormError, Submit, Text, useSend, val } from '../ui/authForm';
 import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
@@ -13,7 +14,7 @@ import { CopyField } from './CopyField';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
-import { Empty, Skeleton } from '../ui/parts';
+import { Empty, LoadState, Skeleton } from '../ui/parts';
 
 const ROLE_AS: Record<Role, string> = { admin: 'an admin', pm: 'a PM', member: 'a member' };
 const ROLE_NAME: Record<Role, string> = { admin: 'Admin', pm: 'PM', member: 'Member' };
@@ -99,25 +100,20 @@ function Table({ id, list, onRevoke }: { id: string; list: (Token | OwnedToken)[
 
 export function Tokens() {
   const me = people.use()?.me, admin = me?.role === 'admin';
-  const [mine, setMine] = useState<Token[] | null>(null), [all, setAll] = useState<OwnedToken[] | null>(null);
-  const [seq, setSeq] = useState(0), [revoking, setRevoking] = useState<Token | OwnedToken | null>(null);
-  const reload = () => setSeq(n => n + 1);
-  useEffect(() => {
-    let live = true;
-    myTokens().then(l => { if (live) setMine(l) }, (e: Error) => { if (live) { setMine(l => l ?? []); toast.err('Couldn\'t load your tokens: ' + e.message) } });
-    if (admin) allTokens().then(l => { if (live) setAll(l) }, (e: Error) => { if (live) toast.err('Couldn\'t load everyone\'s tokens: ' + e.message) });
-    return () => { live = false };
-  }, [seq, admin]);
+  const mine = useLoad('', myTokens), all = useLoad(admin ? '' : null, allTokens), [revoking, setRevoking] = useState<Token | OwnedToken | null>(null);
+  const reload = () => { mine.retry(); all.retry() };
   if (!me) return <Skeleton label="Loading" />;
   return <div id="tok-sec">
     <p className="hint">A token lets a script or an AI assistant act as you through the API. It can do what you can do, until it expires or you revoke it. History names the token beside you.</p>
     <div className="btns"><NewToken role={me.role} onMade={reload} /></div>
     <h4 className="tok-sub" id="tok-mine-h">Your tokens</h4>
-    {!mine ? <Skeleton label="Loading your tokens" /> : mine.length ? <Table id="tok-mine" list={mine} onRevoke={setRevoking} />
+    <LoadState of={mine} what="your tokens" />
+    {!mine.data ? null : mine.data.length ? <Table id="tok-mine" list={mine.data} onRevoke={setRevoking} />
       : <Empty id="tok-none" icon="lock">You have no tokens.</Empty>}
     {admin ? <>
       <h4 className="tok-sub" id="tok-all-h">Everyone's tokens</h4>
-      {!all ? <Skeleton label="Loading everyone's tokens" /> : all.length ? <Table id="tok-all" list={all} onRevoke={setRevoking} />
+      <LoadState of={all} what="everyone's tokens" />
+      {!all.data ? null : all.data.length ? <Table id="tok-all" list={all.data} onRevoke={setRevoking} />
         : <Empty id="tok-all-none" icon="lock">Nobody has a token.</Empty>}
     </> : null}
     {revoking ? <Revoke t={revoking} onClose={() => setRevoking(null)} onDone={reload} /> : null}

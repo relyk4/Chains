@@ -8,15 +8,16 @@ import { LEVELS, type Level } from '../../../shared/objectives';
 import { pl } from '../model/core';
 import { currentPeriod, LEVEL_NAME, periodsFor, type Period } from '../model/periods';
 import { api } from '../state/api';
-import { getLevel, objPick, piErr, piSection, putLevel, retryObjectives, showObjectives, watchObjectives, type TeamLevel } from '../state/objectives';
+import { getLevel, objPick, piErr, piSection, putLevel, retryObjectives, showObjectives, watchObjectives } from '../state/objectives';
 import { openSettings } from '../state/route';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { moduleOn, people } from '../state/team';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
-import { Empty, ErrorRetry, Skeleton } from '../ui/parts';
+import { Empty, ErrorRetry, LoadState, Skeleton } from '../ui/parts';
 import { ObjectiveDialog, ObjectiveList, predPct, VotePanel } from './PiObjectives';
 import { ChatButton, ChatPanel } from './Chat';
 import { ToolPage } from './ToolPage';
@@ -30,34 +31,23 @@ export function ObjectivesButton({ on: cur }: { on: boolean }) {
       <Ico n="flag" /><span className="rln">Objectives</span></button></Tip>;
 }
 
-/** What the page needs of a team: its level and its PIs and sprints. */
-interface TeamData { team: number; level: TeamLevel; cal: Sprints }
-
 export function ObjectivesPage() {
   const p = people.use(), pick = objPick.use();
   // Only the teams you can see: an admin's are all of them, anyone else's their own.
   const teams = !p ? [] : p.me.role === 'admin' ? p.teams : p.teams.filter(t => t.id === p.me.team_id);
   const team = teams.find(t => t.id === pick.team)?.id ?? teams.find(t => t.id === p?.me.team_id)?.id ?? teams[0]?.id ?? null;
-  // The team's level, PIs and sprints, or why they couldn't load; try bumps to ask again.
-  const [got, setGot] = useState<{ team: number; data: TeamData | null; err: string }>({ team: -1, data: null, err: '' }), [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (team === null) return;
-    let live = true;
-    Promise.all([getLevel(team), api<Sprints>('GET', '/api/sprints?team=' + team)]).then(([level, cal]) => { if (live) setGot({ team, data: { team, level, cal }, err: '' }) }, (e: Error) => {
-      if (!live) return;
-      setGot({ team, data: null, err: e.message }); toast.err('Couldn\'t load the team\'s periods: ' + e.message);
-    });
-    return () => { live = false };
-  }, [team, tries]);
-  const mine = got.team === team ? got : null, d = mine?.data ?? null, t = today();
+  // What the page needs of the team: its level, and its PIs and sprints.
+  const got = useLoad(team === null ? null : String(team), async () => {
+    const [level, cal] = await Promise.all([getLevel(team!), api<Sprints>('GET', '/api/sprints?team=' + team)]); return { level, cal };
+  }), d = got.data, t = today();
   const level = d?.level.level ?? 'pi';
   const list: Period[] | null = d ? periodsFor(level, d.cal.pis, d.cal.sprints.map(s => ({ ...s, name: sprintTitle(s) })), t) : null;
   const period = list ? list.find(x => x.key === pick.period) ?? currentPeriod(list, t) : undefined;
   const setLevel = (v: Level) => {
-    if (!d) return;
-    putLevel(d.team, v).then(r => {
-      if (got.team !== r.team_id) return;
-      setGot({ team: r.team_id, data: { ...d, level: r }, err: '' }); objPick.set({ team: r.team_id, period: null });
+    if (!d || team === null) return;
+    // A period picked at the old level isn't in the new one's list, so the current one shows.
+    putLevel(team, v).then(level => {
+      got.put({ ...d, level });
       toast(`Objectives are now set per ${v === 'pi' ? 'PI' : v}. Objectives at other levels are kept.`);
     }, (e: Error) => toast.err('Couldn\'t change the level: ' + e.message));
   };
@@ -72,10 +62,9 @@ export function ObjectivesPage() {
       {team === null ? (p?.me.role === 'admin'
         ? <PioEmpty title="No teams yet" text="Objectives belong to a team. Add teams in Settings > People & teams."><button className="btn pri" id="pio-teams" onClick={() => openSettings('people')}><Ico n="users" />People &amp; teams</button></PioEmpty>
         : <PioEmpty title="You're not on a team yet" text="Objectives belong to a team. Ask an admin to add you to one." />)
-        : mine?.err ? <ErrorRetry className="pio-empty" retryId="pio-retry" onRetry={() => { setGot({ team: -1, data: null, err: '' }); setTries(tries + 1) }}>{`Couldn't load the team's periods: ${mine.err}`}</ErrorRetry>
-        : !d ? <Skeleton label="Loading objectives" />
-        : !period ? <PioEmpty title={level === 'pi' ? 'No PIs yet' : 'No sprints yet'} text={`This team has no ${level === 'pi' ? 'PIs' : 'sprints'}. A PM or admin adds them on the Calendar's Team tab, with Edit sprints${d.level.can_edit ? ', or sets objectives per quarter or year instead' : ''}.`} />
-        : <SetPage key={team + ' ' + period.key} team={team} period={period} />}
+        : <><LoadState of={got} what="the team's periods" className="pio-empty" retryId="pio-retry" />
+          {!d ? null : !period ? <PioEmpty title={level === 'pi' ? 'No PIs yet' : 'No sprints yet'} text={`This team has no ${level === 'pi' ? 'PIs' : 'sprints'}. A PM or admin adds them on the Calendar's Team tab, with Edit sprints${d.level.can_edit ? ', or sets objectives per quarter or year instead' : ''}.`} />
+          : <SetPage key={team + ' ' + period.key} team={team} period={period} />}</>}
       <ChatPanel />
   </ToolPage>;
 }

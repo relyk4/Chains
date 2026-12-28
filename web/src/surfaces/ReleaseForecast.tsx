@@ -15,7 +15,7 @@ import { usePlan } from '../state/hooks';
 import { Axis, FRAME, scale, textW } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
-import { Empty, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, LoadState, SectionHead } from '../ui/parts';
 
 const { H, LEFT, RIGHT, TOP, BOTTOM } = FRAME, W = 720;
 
@@ -34,15 +34,16 @@ export function FeatDue({ C, x, d }: { C: Computed; x: RelStat; d: string }) {
 export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
   const { S } = usePlan(), T = C.T, today = isoDay(T);
   const [pick, setPick] = useState<BurnUnit | null>(null), unit = pick ?? burnUnit(x.ts);
-  const from = localStart(isoDay(T - weekday(T) - FC_WEEKS * 7)), log = usePlanHistory(from, 'the release forecast');
-  const f = useMemo(() => (log ? forecast(x.ids, S.items, log.rows, today, unit, localStart, log.base) : null), [log, x.ids, S.items, today, unit]);
+  const from = localStart(isoDay(T - weekday(T) - FC_WEEKS * 7)), log = usePlanHistory(from), got = log.data;
+  const f = useMemo(() => (got ? forecast(x.ids, S.items, got.rows, today, unit, localStart, got.base) : null), [got, x.ids, S.items, today, unit]);
   const due = x.due ?? null, u = UNIT_NAME[unit];
   const shown = f ? charted(f) : [];
   return <section className="vel relfc" aria-labelledby="relfc-h">
     <SectionHead className="vel-hd" title="Forecast" headingId="relfc-h">
       <Segmented id="relfc-unit" aria-label="Count" attr="data-unit" value={unit} onPick={setPick} choices={[{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' }]} />
     </SectionHead>
-    {!f ? <Skeleton label="Loading the plan's history" /> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p>
+    <LoadState of={log} what="the plan's history" />
+    {!f ? null : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p>
       : f.finish === null || !shown.length ? <Empty icon="chart" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, null, due, u)}</Empty> : <>
       <p className="vel-sum" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, f.finish, due, u)}</p>
       <FcChart f={f} shown={shown} fin={dayNum(f.finish)!} due={due !== null && due >= dayNum(shown[0]!.at)! ? due : null} T={T} />
