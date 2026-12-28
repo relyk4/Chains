@@ -11,7 +11,7 @@
 // - Esc, L and T go to the document (press), as a key pressed with nothing focused does.
 // - The minute tick is captured from setInterval before the page loads (w.ticks).
 import {JSDOM} from 'jsdom';
-import {dateTxt, settle, saved, until} from './lib.mjs';
+import {boxTxt, dateTxt, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -860,7 +860,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes(`Target: Mar 2 → ${dateTxt('2026-03-13')} · Actual: ${dateTxt('2026-03-04')} (+2 days) → ${dateTxt('2026-03-12')} (1 day early)`), 'the Gantt tooltip names the Target and Actual dates with their offsets');
       pclick2($('[data-view=map]')); await settle(); pclick2(barOf('2.1.3')); await settle();
       for (let i = 0; i < 6; i++) {$('#undo').click(); await settle()}
-      ok(f('startBy').value !== '2026-03-02' && !f('doneOn').value, 'one Undo per date and status edit puts them back')}
+      ok(f('startBy').value !== boxTxt('2026-03-02') && !f('doneOn').value, 'one Undo per date and status edit puts them back')}
     pclick2($('[data-view=grid]')); await settle();
     ok(!isOpen() && !$('#gridv').hidden, 'clicking a view tab closes the editor and switches the view');
     pclick2($('[data-view=map]')); await settle()}
