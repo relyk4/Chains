@@ -1,7 +1,7 @@
 // Days off by month (#567, #569), under the Time off tab's PTO table: a row per person plus an Average per person row,
 // Jan to Dec and the year, each cell in the unit picked (hours are days × the day's hours). With Include federal
-// holidays on, a cell splits into PTO (the days a person books, Holiday type included, #207) over Holiday (federal
-// holidays they didn't work), labelled once per row next to the name; off, it's one PTO number. Hovering or focusing a
+// holidays on, a cell splits into PTO + Holiday (the days a person books, #207) over Federal (federal holidays they
+// didn't work), labelled once per row next to the name; off, it's one PTO + Holiday number. Hovering or focusing a
 // person's cell lists the days behind it by type, and clicking it opens their month in the Month view. Part-day OOO
 // never counts. The numbers come from /api/timeoff's `months` (shared/timeoff.ts monthsOff); hours are worked out
 // here, so the setting shows at once.
@@ -42,7 +42,8 @@ function breakdown(days: readonly OffDay[], today: string, pick: MonthsPick, hpd
   });
 }
 
-const KS = ['PTO', 'Holiday'] as const;
+/** What each line counts (#589, decision 215): the days a person books, Holiday type included, so it isn't the ledger's PTO. */
+const KS = ['PTO + Holiday', 'Federal'] as const;
 
 /** One cell's figures: one PTO + Holiday number, split into PTO over Holiday while federal holidays are on (the row's
  * .to-lbl column names the lines); a muted 0 when nothing. */
@@ -58,8 +59,8 @@ export function MonthsOff({ data, meId }: { data: Data; meId: number }) {
   const pick = monthsPick.use(), hpd = data.settings.day_hours, people = data.rows.length;
   const now = data.today.startsWith(`${data.year}-`) ? +data.today.slice(5, 7) - 1 : -1;
   const cls = (i: number) => 'to-n' + (i === now ? ' to-now' : '');
-  const label = (m: MonthOff) => { const l = cellLines(m, pick.fed, pick.unit, hpd); return l.length ? (pick.fed ? `${l[0]} PTO, ${l[1]} Holiday` : l[0]!) : 'none' };
-  const lbl = pick.fed ? <td className="to-lbl" aria-hidden="true"><span>PTO:</span><span>Holiday:</span></td> : null;
+  const label = (m: MonthOff) => { const l = cellLines(m, pick.fed, pick.unit, hpd); return l.length ? (pick.fed ? `${l[0]} PTO and Holiday, ${l[1]} federal holidays` : `${l[0]} PTO and Holiday`) : 'none' };
+  const lbl = pick.fed ? <td className="to-lbl" aria-hidden="true">{KS.map(k => <span key={k}>{k}:</span>)}</td> : null;
   const cell = (r: TimeOffRow, m: TimeOffRow['months'][number], i: number) => {
     const lines = breakdown(m.days, data.today, pick, hpd), head = `${r.name} · ${MONTHS[i]} ${data.year}`;
     return <td key={i} className={cls(i)} data-l={MON[i]}>
@@ -80,7 +81,7 @@ export function MonthsOff({ data, meId }: { data: Data; meId: number }) {
       <h4 id="to-mo-h">Days off by month</h4>
       <Info className="cal-ib" id="to-mo-key" label="What the numbers mean">
         <dl className="cal-info-t">{([['Hours', `Days off × ${hpd} h. A half day of PTO is half a day, ${amount(0.5, 'h', hpd)}.`],
-          ['Counts', 'PTO and the Holiday days a person books count as PTO; federal holidays they didn\'t work count as Holiday, while Include federal holidays is on. Weekends never count.'],
+          ['Counts', 'PTO + Holiday is the PTO and Holiday days a person books, so it can be more than the PTO in the table above. Federal is the federal holidays they didn\'t work, while Include federal holidays is on. Weekends never count.'],
           ['Not counted', 'Part-day OOO: the person is still in that day.'], ['Booked', 'Days off after today are in the numbers too; hover a cell for what\'s booked.'],
           ['Click', 'A person\'s month opens in the Month view.']] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </Info>
@@ -104,7 +105,7 @@ export function MonthsOff({ data, meId }: { data: Data; meId: number }) {
           {total(r.months)}
         </tr>)}</tbody>
         {data.months ? <tfoot><tr>
-          <th scope="row" className="to-who">Average per person<span className="to-sub">{`team total ÷ ${people} ${people === 1 ? 'person' : 'people'}${pick.fed ? ' · PTO + Holiday' : ''}`}</span></th>
+          <th scope="row" className="to-who">Average per person<span className="to-sub">{`team total ÷ ${people} ${people === 1 ? 'person' : 'people'}${pick.fed ? ' · with federal holidays' : ''}`}</span></th>
           {pick.fed ? <td className="to-lbl" /> : null}
           {data.months.map((m, i) => avg(m, `${MON[i]} ${data.year}`, cls(i), MON[i]!))}
           {avg(yearOf(data.months), String(data.year), 'to-n to-yr', String(data.year))}

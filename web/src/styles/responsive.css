@@ -12,11 +12,12 @@
  .appbar>.demo-bar{margin:calc(-1*var(--s3)) calc(-1*var(--s4)) 0}
  .content{padding:var(--s3) var(--s4) var(--s6)}
  /* People & teams (#428): each row stacks, the name line with its ⋯, then a meta line. */
+ .pt-tbl{table-layout:fixed}
  .pt-tbl thead{display:none}
  .pt-tbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2);padding:var(--s2) var(--s3);border-top:1px solid var(--line)}
  .pt-tbl tbody>tr:first-child{border-top:0}
  .pt-tbl td{padding:0;border:0}
- .pt-tbl td.pt-who{flex:0 0 calc(100% - var(--ctl-sm) - var(--s2));min-width:0;order:1;overflow:hidden}
+ .pt-tbl td.pt-who{flex:0 0 calc(100% - var(--ctl-sm) - var(--s2));min-width:0;max-width:none;order:1;overflow:hidden}
  .pt-tbl .pt-c-act{order:2;width:var(--ctl-sm)}
  .pt-person>td.pt-c-role{margin-left:calc(var(--ctl-sm) + var(--s3))}
  .pt-tbl .pt-c-sel{order:0;width:auto}

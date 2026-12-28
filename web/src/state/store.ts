@@ -545,7 +545,10 @@ export async function openPlan(id: string) {
   if (state.cur) await flush();
   const said = backLeft();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
-  conflicted = false; histClear(); behind = false; toastClear();
+  conflicted = false; histClear(); behind = false;
+  // The last plan's messages (an Undo) go with it. The first plan of a visit leaves what was said while it loaded, such
+  // as why an invite link didn't open (#671).
+  if (state.cur) toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
