@@ -65,6 +65,8 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Esc', 'Leave the cell first: while a cell is selected, letters (G and N too) type into it'],
     ['Enter, or F2', 'Edit the cell'],
     ['Tab', 'Next cell'],
+    ['Alt + ↑ ↓', 'Move the row up or down; past its group\'s end, into the parent before or after'],
+    ['Shift + F10', 'The row\'s actions'],
     ['Del', 'Clear the cell'],
     ['Esc', 'Leave the cell'],
   ]],

@@ -418,6 +418,22 @@ things:
 - **A field that kind of item doesn't have** shows a dash. Point at it to see
   why ("Milestones have one date: Target end").
 
+Rows can be changed too:
+
+- **Add**: *Add task*, *Add feature*, *Add objective*, *Add milestone* and *Add
+  external dependency*, or *Insert row* above or below in a row's ⋯ menu.
+- **Move**: drag a row by its number, pick another *Parent*, or press Alt+↑ or
+  Alt+↓ (past the end of a group it goes into the next one). In a sorted or
+  grouped view rows keep the sort's order, so only *Parent* moves them.
+- **Change type**: the *Type* column or the ⋯ menu. When the new type has no
+  place for something the item holds, it lists what goes and asks first. A
+  feature with tasks can become an objective: its tasks go in a feature inside
+  it. An item that still holds others can't become a task, milestone or external
+  dependency.
+- **Duplicate** copies the item and everything in it as new work: not started,
+  without actual dates, logged hours or tickets.
+- **Delete** says how many tasks go with it, and Undo brings it all back.
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:

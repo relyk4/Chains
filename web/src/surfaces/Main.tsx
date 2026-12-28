@@ -10,6 +10,7 @@ import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
 import { useGridView } from '../state/gridViews';
 import { FieldsHost } from './CustomFields';
+import { TypeHost } from './TypeDialog';
 import { StatusesHost } from './Statuses';
 import { Releases } from './Releases';
 import { Backlog } from './Backlog';
@@ -343,7 +344,7 @@ export function Main() {
         <Metrics />
       </div>
     </div>
-    <FieldsHost S={S} />
+    <FieldsHost S={S} /><TypeHost S={S} />
     <StatusesHost S={S} />
   </main>;
 }
