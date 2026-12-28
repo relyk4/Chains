@@ -4,6 +4,7 @@
 // shown and on the plans' timer otherwise. Nothing polls while the tab is hidden.
 import { api, ApiError } from './api';
 import { cell } from './cell';
+import { pollChat } from './chat';
 import { POLL_MS, setView, store, toast } from './store';
 import { moduleOn, onSwitch, people } from './team';
 
@@ -51,6 +52,7 @@ async function poll() {
   const n = ++asked, cur = pokerSession.get();
   try {
     if (cur && store.get().v.poker) {
+      void pollChat();
       const r = await api<Session | { rev: number; unchanged: true }>('GET', `${base(cur.s.id)}?rev=${cur.s.rev}`);
       if (n === asked && pokerSession.get()?.s.id === cur.s.id && !('unchanged' in r)) pokerSession.set({ s: r, at: performance.now() });
     }

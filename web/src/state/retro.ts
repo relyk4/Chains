@@ -5,6 +5,7 @@
 // tab is hidden.
 import { api, ApiError } from './api';
 import { cell } from './cell';
+import { pollChat } from './chat';
 import { flush, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, onSwitch, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
@@ -58,6 +59,7 @@ async function poll() {
   const n = ++asked, cur = retroBoard.get();
   try {
     if (cur && cur.b.finished === null && store.get().v.retro) {
+      void pollChat();
       const r = await api<Board | { rev: number; unchanged: true }>('GET', `${base(cur.b.id)}?rev=${cur.b.rev}`);
       if (n === asked && retroBoard.get()?.b.id === cur.b.id && !('unchanged' in r)) newer(r);
     }

@@ -48,12 +48,16 @@ function linkOf(l: unknown): unknown {
  * when left out, which same() covers. */
 const read = (i: Obj, f: string): unknown => f === "status" ? (unset(i.status) ? statusDef(i.type) : i.status) : f === "deps" && Array.isArray(i.deps) ? i.deps.map(linkOf) : i[f];
 
-/** The locked groups the change from `old` to `nw` touches, by name, in LOCKS order. A new item is compared with a blank
+/** The groups in the order a change is named by: adding, removing or moving an item first, since it takes the item's
+ * links, dates and the rest along (#630). */
+const BY = [...LOCKS].sort((a, b) => +(b[0] === "structure") - +(a[0] === "structure"));
+
+/** The locked groups the change from `old` to `nw` touches, by name, in BY order. A new item is compared with a blank
  * one, so removing an item and adding it back can't carry a locked value in. */
 export function lockedChanges(old: unknown, nw: unknown, locks: readonly string[]): string[] {
   if (!locks.length) return [];
   const al = list(old), bl = list(nw), a = new Map(al.map(i => [String(i.id), i])), b = new Map(bl.map(i => [String(i.id), i]));
-  return LOCKS.filter(([key, , fields]) => locks.includes(key)
+  return BY.filter(([key, , fields]) => locks.includes(key)
     // Structure: the same items, in the same order.
     && (key === "structure" && (al.length !== bl.length || al.some((x, n) => String(x.id) !== String(bl[n]!.id)))
       || [...b].some(([id, x]) => { const y = a.get(id) ?? blank(x); return fields.some(f => !same(read(x, f), read(y, f))) }))).map(l => l[1]);
@@ -61,6 +65,10 @@ export function lockedChanges(old: unknown, nw: unknown, locks: readonly string[
 /** The first of them, or null when it touches none. */
 export const lockedChange = (old: unknown, nw: unknown, locks: readonly string[]): string | null => lockedChanges(old, nw, locks)[0] ?? null;
 
+const ONE = ["Status", "Owner", "Release"], STRUCTURE = LOCKS.find(l => l[0] === "structure")![1];
+/** "Planned dates are locked on this plan", for the groups' names. */
+export const lockedIs = (...names: string[]) =>
+  `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} ${names.length === 1 && ONE.includes(names[0]!) ? "is" : "are"} locked on this plan`;
 /** The message a refused change gets, naming the locked groups it touched. */
-export const lockedSay = (...names: string[]) => names.length === 1 ? `${names[0]} is locked on this plan: only its managers can change it`
-  : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are locked on this plan: only its managers can change them`;
+export const lockedSay = (...names: string[]) =>
+  `${lockedIs(...names)}: only its managers can ${names.includes(STRUCTURE) ? "do that" : names.length === 1 && ONE.includes(names[0]!) ? "change it" : "change them"}`;
