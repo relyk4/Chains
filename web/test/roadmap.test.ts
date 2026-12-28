@@ -325,6 +325,9 @@ describe('rmLayout packs entries clear of each other', () => {
     expect(fitName('Validation layer', 160, 160)).toBe('Validation layer');
     expect(fitName('Validation layer', 160, 80)).toBe('Validat…');
     expect(fitName('Validation layer', 160, 12)).toBe('');
+    // Cut by whole characters: an emoji, or a family of them joined into one, stays or goes.
+    expect(fitName('Go 👩‍👩‍👧 live now', 110, 50)).toBe('Go 👩‍👩‍👧…');
+    expect(fitName('🚀🚀🚀🚀🚀🚀', 60, 40)).toBe('🚀🚀🚀…');
     const b = { x: 900, w: 60, h: 24, shape: 'rect' as const };
     // In the bar: after the RAG dot, before its end. Beside and above it: up to the chart's right end.
     expect([nameRoom('in', b, 1000), nameRoom('right', b, 1000), nameRoom('above', b, 1000)]).toEqual([30, 34, 98]);

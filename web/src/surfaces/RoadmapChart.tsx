@@ -16,6 +16,7 @@ import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
 import { ARROW_Z, barFits, besideGap, chartName, chartScroll, dropIn, dropZ, fitName, nameRoom, nudgeIn, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askDates, deleteEntry, dropEntry, sayStays, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
+import { textMeter } from '../state/textMeter';
 import { useChartWidth } from '../ui/chartWidth';
 import { RoadmapFoot } from './RoadmapFoot';
 import { ArrowBody, BarBody, LineBody, MarkBody, TextBody, tone } from './RoadmapShapes';
@@ -48,12 +49,10 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
   // Labels are measured in the chart's own font, so bars and markers keep clear of each other's text; where nothing can
   // measure text (jsdom), an average character width stands in.
   useLayoutEffect(() => {
-    const el = svg.current, g = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
-    if (!el || !g) return;
-    const cs = getComputedStyle(el), w = new Map<string, number>();
-    g.font = `600 ${cs.fontSize} ${cs.fontFamily}`;
-    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.short, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, g.measureText(t).width);
-    w.set(NOW, g.measureText(NOW).width);
+    const tell = textMeter(svg.current), w = new Map<string, number>();
+    if (!tell) return;
+    for (const l of v.lanes) for (const e of l.entries) for (const t of [e.label, e.short, subLine(e), e.dates ? rmWhen(e) : '']) if (t && !w.has(t)) w.set(t, tell(t));
+    w.set(NOW, tell(NOW));
     setTw(w);
   }, [v]);
   const width0 = (s: string) => tw?.get(s) ?? s.length * RMS.CH, nowW = width0(NOW);

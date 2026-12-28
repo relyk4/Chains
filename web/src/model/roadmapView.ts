@@ -325,11 +325,13 @@ export function nameRoom(lp: RmLabelAt, b: { x: number; w: number; h: number; sh
   const room = lp === 'in' ? b.w - 24 - Math.max(6, barTip(b.shape, b.h, b.w) - 4) : lp === 'right' ? span - b.x - b.w - LBL_OUT : span - b.x - 2;
   return room / labelScale(b.h);
 }
+/** Splits text by what a reader sees as one character, so an emoji is never cut in half. */
+const CHARS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 /** A name w wide cut to its room, with an ellipsis; nothing when not even a letter fits. */
 export function fitName(s: string, w: number, room: number): string {
   if (w <= room) return s;
-  const n = Math.floor(s.length * room / w) - 1;
-  return n < 1 ? '' : s.slice(0, n).trimEnd() + '…';
+  const cs = [...CHARS.segment(s)], n = Math.floor(cs.length * room / w) - 1;
+  return n < 1 ? '' : s.slice(0, cs[n]!.index).trimEnd() + '…';
 }
 /** A time frame in words, always with its year: "Jan 1 – Jun 30, 2027", "Dec 17, 2026 – Dec 17, 2027". */
 export function frameSay(a: number, b: number): string {

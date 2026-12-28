@@ -176,7 +176,6 @@
 .rm-gd-list{display:flex;flex-direction:column;gap:var(--s1);margin:var(--s3) 0;padding-left:var(--s5)}
 .rm-lname{flex:1;min-width:0}
 .rm-lfold{margin:0;font-weight:var(--w-regular)}
-.rm-swi{display:block;width:100%;height:100%;border-radius:inherit}
 /* The entry's Look (#554): a heading over its own fields, swatches with "none" and any colour, a size in pixels, the
    arrows from it; the time frame's quick picks. */
 .rm-look{margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--hair)}

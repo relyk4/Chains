@@ -1558,6 +1558,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await saved();
       const r = (await mplan()).data.roadmap, to = r.entries.find(e => e.id === bar.id).lane;
       ok(r.lanes.at(-1).id !== lane.id && to === r.lanes.at(-1).id, 'the down arrow takes a bar out of its lane into the next one, and it belongs there')}
+    // A new line goes under its lane's bars where the chart draws them (#605): with letters this wide a name goes above its bar
+    {w.OffscreenCanvas = class {getContext() {return {measureText: t => ({width: t.length * 30})}}};
+      const add = async (l, k) => {$(`[data-rm-la="${l}"]`).click(); await settle(); $(`#rm-la-${l} [data-rm-add=${k}]`).click(); await settle()};
+      $('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle(); await saved();
+      const l = (await mplan()).data.roadmap.lanes.at(-1).id;
+      for (let i = 0; i < 4; i++) {await add(l, 'bar'); typeTo($('#rm-label'), 'Pilot'); d.activeElement.blur(); await settle(); $('#rm-done').click(); await settle()}
+      await add(l, 'line'); $('#rm-done').click(); await settle(); await saved();
+      const es = (await mplan()).data.roadmap.entries.filter(e => e.lane === l), y = b => parseFloat($(`.rm-bar[data-rm="${b.id}"]`).getAttribute('transform').split(',')[1]);
+      const line = $(`.rm-line[data-rm="${es.find(e => e.kind === 'line').id}"] line, .rm-line[data-rm="${es.find(e => e.kind === 'line').id}"] path`), ly = +(line.getAttribute('y1') ?? /M[^,]+,([\d.]+)/.exec(line.getAttribute('d'))?.[1]);
+      const foot = Math.max(...es.filter(e => e.kind === 'bar').map(y)) + 24;
+      ok(es.length === 5 && ly > foot, `a new line is drawn under every bar in its lane, not on one (line at ${ly}, bars down to ${foot})`);
+      delete w.OffscreenCanvas}
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
