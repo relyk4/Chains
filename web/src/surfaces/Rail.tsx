@@ -225,7 +225,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
       <button className="btn pri" id="new-plan" onClick={startPlan}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
     </div>
-    {/* One scroll area for every list and page; only you and Settings stay pinned at the foot (decision 34). */}
+    {/* One scroll area for every list and page; only you, What's new and Settings stay pinned at the foot (decisions 34 and 279). */}
     <div className="rail-sc">
       <Plans page={page} />
       <Releases page={page} />
