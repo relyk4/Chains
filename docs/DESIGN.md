@@ -574,7 +574,9 @@ one with a two-digit day). Text that isn't a date, a day that doesn't exist
 field commits: the typed text stays, marked, with a `FieldErr` ("Not a date.
 Type one such as …", "There's no February 31, 2027: February 2027 has 28
 days.", or `outside` for an order rule). A `required` field has no clear button
-and refuses being left empty. Without a year (`Dec 24`, `12/24`) it's the next
+and refuses being left empty. While marked it is invalid to its `<form>`, so
+the form doesn't submit and focus goes to the field: put it in a `<form>` with
+the button that uses its value, as a submit button. Without a year (`Dec 24`, `12/24`) it's the next
 time that day comes. Pass `label` so the field's own `<label for>` names the
 input alone, not its buttons.
 The calendar (`.menu.dcal`, on `@radix-ui/react-popover`) follows the WAI-ARIA
