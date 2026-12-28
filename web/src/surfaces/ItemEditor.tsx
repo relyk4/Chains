@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okUrl, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
@@ -13,7 +13,7 @@ import { api } from '../state/api';
 import { useStore } from '../state/hooks';
 import { del, edLk, go, move, moveGate, moveSteps, moveTo, prioMove, gateTxt, allowTxt } from '../state/items';
 import { K, LS } from '../state/prefs';
-import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
+import { beginEdit, dtFmt, mutate, soft, store } from '../state/store';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
@@ -22,6 +22,8 @@ import { Ico } from '../ui/Icon';
 import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
+import { putOwner } from '../model/cells';
+import { putCell } from '../state/cells';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
 import { useDecOn } from '../state/decisions';
@@ -40,7 +42,7 @@ import { ItemMrs } from './ItemMrs';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
-import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
+import { hrs, leftOf, MAX_HRS, sumTxt, TIME_KEYS, TIME_LBL, timeSum } from '../model/time';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -80,29 +82,13 @@ function ItemHistory({ id }: { id: string }) {
 
 // ------------------------------------------------------------------ fields
 export const itm = (S: Plan, id: string) => S.items.find(i => i.id === id);
-/** Writes a task's story points (#157) from typed text; blank unsets them. false when the text isn't 0 to MAX_SP in halves. */
-export function setSp(id: string, text: string) {
-  const t = text.trim(), n = Number(t);
-  if (t && !okSp(n)) { toast(`Story points are a number from 0 to ${MAX_SP}, in halves (such as 0.5 or 3), or blank for none.`); return false }
-  if ((t ? n : undefined) === itm(store.get().plan.S, id)?.sp) return true;
-  mutate(S => { const it = itm(S, id)!; if (t) it.sp = n; else delete it.sp });
-  return true;
-}
 export function SpField({ it, id }: { it: Item; id: string }) {
-  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
-}
-/** Writes one of a task's hours (#401) from typed text; blank unsets it. false when the text isn't hours in range. */
-export function setHrs(id: string, k: TimeKey, text: string) {
-  const n = parseHrs(text);
-  if (n === null) { toast(`${TIME_LBL[k]} is a number of hours from 0 to ${MAX_HRS}, or blank for none.`); return false }
-  if ((n === '' ? undefined : n) === itm(store.get().plan.S, id)?.[k]) return true;
-  mutate(S => { const it = itm(S, id)!; if (n === '') delete it[k]; else it[k] = n });
-  return true;
+  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => putCell(it.id, 'sp', v)} /></label>;
 }
 function TimeFields({ it }: { it: Item }) {
   const l = leftOf(it);
   return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5}
-    value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => setHrs(it.id, k, v)} /></label>)}</div>;
+    value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => putCell(it.id, k, v)} /></label>)}</div>;
 }
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
@@ -115,12 +101,6 @@ function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
   return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
     {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
-}
-/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
-export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {
-  o.owner = v;
-  const p = ps?.find(x => x.name === v.trim());
-  if (p) o.ownerId = p.id; else delete o.ownerId;
 }
 /** The people an owner box offers (#200), those from People & teams the user may see, when the owner-out flags are on:
  * `list` for the box's `list` attribute (none without people) and the datalist to render beside it. */

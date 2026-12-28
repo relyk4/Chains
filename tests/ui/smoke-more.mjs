@@ -154,6 +154,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
           fire(rn, 'pointerdown', 10, y(id) + 18); fire(w, 'pointermove', 10, y(id) + 6); fire(w, 'pointermove', 10, y(last) + H - 4); await settle(); const say = $('#gridv .rdl')?.textContent; fire(w, 'pointerup', 10, y(last) + H - 4); await settle();
           ok(/^Move to after 1\.1\./.test(say) && !$('#gridv .rdl') && await panel() === to, 'dragging a row by its number into another feature moves it there: ' + say); await undo1();
           ok(codes().join() === order && of(id, 'parent').textContent.startsWith('1.2 ') && at(from), 'and Undo puts it back')}}
+      // #565: several rows at once, blocks of cells, the clipboard and fill down
+      {const id = c => cell(c, 'name').dataset.id, of = (x, k) => $(`#gridv td[data-id="${x}"][data-k=${k}]`), txt = (xs, k) => xs.map(x => of(x, k).textContent).join('|'), g = $('#gridv'), undo1 = async () => {$('#undo').click(); await settle()};
+        const xs = ['1.2.1', '1.2.2', '1.2.3'].map(id), was = {owner: txt(xs, 'owner'), sp: txt(xs, 'sp')}, sel = async (x, k) => {press('Escape', g); press('Escape', g); await settle(); of(x, k).click(); await settle()};
+        const clip = async (type, text) => {const e = new w.Event(type, {bubbles: true, cancelable: true}), got = {}; e.clipboardData = {setData: (_, t) => {got.t = t}, getData: () => text}; g.dispatchEvent(e); await settle(); return got.t};
+        const ctrl = async k => {press(k, g, {ctrlKey: true}); await settle()}, shift = async k => {press(k, g, {shiftKey: true}); await settle()};
+        await sel(xs[0], 'owner'); await clip('paste', 'Grid Ada\nGrid Bo\nGrid Cy'); ok(txt(xs, 'owner') === 'Grid Ada|Grid Bo|Grid Cy', 'a pasted column fills the cells down from the selected one (#565)');
+        await shift('ArrowDown'); await shift('ArrowDown'); ok($$('#gridv td.grng').length === 3 && await clip('copy') === 'Grid Ada\nGrid Bo\nGrid Cy', 'Shift+arrows select a block, and Ctrl+C copies it as a spreadsheet does');
+        await ctrl('d'); ok(txt(xs, 'owner') === 'Grid Ada|Grid Ada|Grid Ada', 'Ctrl+D fills the block down from its top row');
+        press('Delete', g); await settle(); ok(xs.every(x => !of(x, 'owner').textContent), 'Delete clears the block'); await undo1(); await undo1(); await undo1(); ok(txt(xs, 'owner') === was.owner, 'and each of paste, fill and clear is one Undo');
+        await sel(xs[0], 'sp'); await clip('paste', '3\nlots\n5'); ok(of(xs[0], 'sp').textContent === '3' && of(xs[2], 'sp').textContent === '5' && of(xs[1], 'sp').textContent === was.sp.split('|')[1] && /cells? pasted\. Not pasted 1\.2\.2 .*: Story points are a number/.test($('#toast').textContent), 'a value that doesn\'t fit is left out, and the toast names the cell and why: ' + $('#toast').textContent); await undo1();
+        for (const x of [xs[0], xs[2]]) {const b = of(x, 'name').closest('tr').querySelector('td.rn'); b.dispatchEvent(new w.MouseEvent('click', {bubbles: true, shiftKey: true})); await settle()}
+        ok($('#bulk')?.textContent.includes('3') && $('#bulk-under-btn') && $('#bulk-type-btn') && $('#bulk-dup'), 'the bar for several rows has Move to, Type and Duplicate');
+        await typeIn(of(xs[1], 'sp'), '8');
+        ok(txt(xs, 'sp') === '8|8|8', 'an edit in one of several selected rows goes to them all: ' + txt(xs, 'sp')); await undo1(); ok(txt(xs, 'sp') === was.sp, 'as one Undo');
+        const n = $$('#gridv tr.task').length; $('#bulk-dup').click(); await settle(); ok($$('#gridv tr.task').length === n + 3, 'Duplicate copies every selected row'); await undo1();
+        $('#bulk-x')?.click(); await settle(); press('Escape', g); await settle()}
       // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
       cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}

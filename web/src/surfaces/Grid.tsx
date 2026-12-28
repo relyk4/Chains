@@ -1,18 +1,18 @@
 // The Grid view (grid.js): the plan as a spreadsheet. Arrow keys and Tab move the selected cell (Tab leaves the Grid
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
-import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, unspace, XS, XSL } from '../model/core';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { checkTxt, dn, fd, KIND, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
 import { FOLLOWED_HINT, FOLLOWED_KEYS } from '../../../shared/xref';
 import { spSum } from '../model/sp';
-import { downOf, groupOf, heldUp, idk, isBlocked, lateHeld, linkBase, lvlOf, prioPut, prioWhy, ROOT, tasksUnder } from '../model/compute';
-import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
+import { groupOf, heldUp, idk, isBlocked, lateHeld, lvlOf, ROOT, tasksUnder } from '../model/compute';
+import type { Computed, Item, ItemType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
 import { GNMIN, gnMax, gnWidth, gridPad, setGnW, sizes, useSizes } from '../state/sizes';
-import { editView, mutate, pollBusyWhen, store, toast } from '../state/store';
+import { editView, pollBusyWhen, store, toast } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselRange } from './Bulk';
 import { DateField } from '../ui/DateField';
@@ -30,21 +30,22 @@ import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
-import { putOwner, setHrs, setSp, usePeopleList } from './ItemEditor';
-import { stampStatus } from '../model/core';
+import { blockText, cellVal, DATES, depsText, fld, parseBlock, toText, type Put } from '../model/cells';
+import { clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
+import { usePeopleList } from './ItemEditor';
 import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
 import { CWMAX, CWMIN, DEFAULT_ID, gcol, TYPE_KEYS } from '../model/gridCols';
 import { cellEditable, cellOpens, srcTip, whyNone } from '../model/gridEdit';
 import { groupSteps, prioMove } from '../state/items';
-import { parentNow, parentsOf } from '../model/items';
-import { askType, moveUnder, nameNext, stepRow } from '../state/rowEdits';
+import { parentsOf } from '../model/items';
+import { askType, nameNext, stepRow } from '../state/rowEdits';
 import { useRowDrag } from './gridDrag';
 import { SourcePop } from './GridSource';
-import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
+import { cfOfKey } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { clearGridFilters, editGridView, gridViewNow, useGridView } from '../state/gridViews';
-import { addRow, moveGate, moveSteps, moveTo, unpinSteps } from '../state/items';
+import { addRow } from '../state/items';
 import { pinOf } from '../model/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, sortBy, useGridMove, useHeaderDrag, type Col, type Sel } from './gridNav';
@@ -52,8 +53,7 @@ import { compared } from '../state/baseline';
 import { ChangeCell } from './Baseline';
 import { CommentBadge } from './ItemComments';
 import { LabelChips } from './Labels';
-import { parseLabels } from '../model/labels';
-import { GRP_ORDER, grpActTxt, grpEnd, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, isGrp, setGrpDate } from '../model/grpDates';
+import { GRP_ORDER, grpActTxt, grpEnd, grpFlagT, grpLate, grpRisk, grpSay, isGrp } from '../model/grpDates';
 
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
@@ -99,18 +99,9 @@ function NameEdge({ w, W }: { w: number; W: number }) {
   const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setGnW(gnWidth(gnW()) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10), gnW()) };
   return <div data-tip="Drag to resize the Name column. Double-click to reset it" className="gnw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Name column width" aria-valuemin={GNMIN} aria-valuemax={gnMax(W)} aria-valuenow={w} onPointerDown={down} onKeyDown={key} onClick={e => e.stopPropagation()}></div>;
 }
-const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
-// Reads and writes an item's text fields by column id.
-const fld = (it: Item) => it as Item & Record<string, string>;
 /** The Type cell's text: an external's team follows its kind. */
 const kindTxt = (it: Item) => KIND[it.type] + (it.type === 'ext' && it.team ? ' · ' + it.team : '');
 
-const findRef = (C: Computed, tok: string) => { const t = tok.toLowerCase(); return C.refC.get(t) || C.refK.get(t) || null };
-// The shown ID, unless typing it back would not find this item (duplicate key, or a key that reads as an outline number).
-const refTxt = (C: Computed, id: string) => findRef(C, C.lbl[id]!) === C.map[id] ? C.lbl[id] : C.code[id];
-const depsText = (C: Computed, it: Item) => C.own(it).map(l => `${refTxt(C, l.id)} ${l.type}${lagTxt(l).replace('−', '-')}${l.st === 'blocked' ? ' (blocked)' : ''}`).join(', ');
-/** A cell's text for editing. Priority is the task's rank, blank when it has none. */
-const cellVal = (C: Computed, L: readonly PStatus[], it: Item, k: string) => k === 'status' && it.type === 'task' ? stOf(L, it).id : k === 'deps' ? depsText(C, it) : k === 'kind' ? it.type : k === 'parent' ? parentNow(it) : k === 'key' ? (it.type === 'ext' ? it.ref : it.key) || '' : k === 'prio' ? String(C.rank[it.id] || '') : k === 'step' ? String(C.step[it.id] ?? '') : k === 'sp' ? (it.sp === undefined ? '' : String(it.sp)) : k === 'labels' ? (it.labels ?? []).join(', ') : k === 'check' ? checkTxt(it) : isTime(k) ? String(it[k] ?? '') : k.startsWith(CF) ? String(it.custom?.[k.slice(CF.length)] ?? '') : fld(it)[k] || '';
 
 function statusLabel(C: Computed, it: Item, L: readonly PStatus[]) {
   if (it.type === 'task') return stOf(L, it).name;
@@ -230,78 +221,18 @@ function gridRows(C: Computed, vr: ViewRows): GRow[] {
 }
 const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !== 'msh' && r.type !== 'exth' && r.type !== 'nph' && r.type !== 'lane';
 
-function parseDeps(C: Computed, it: Item, text: string) {
-  const out: Link[] = [], errs: string[] = [], base = linkBase(C, it), bad = new Set([...base, ...downOf(C, base)]);
-  // "REF [type][±lag] [(blocked)]". Try the longest reference first, so a key like UDM-1031 isn't read as UDM with a lag of -1031.
-  const tail = /^(?:\s*\b(FS|SS|FF|SF)\b)?\s*(?:([+\-−])\s*(\d+)\s*[a-z]*)?\s*(\(?\s*blocked\s*\)?)?$/i;
-  for (const raw of String(text || '').split(/[,;\n]+/)) {
-    const s = raw.trim(); if (!s) continue;
-    let ref: Item | null = null, m: RegExpMatchArray | null = null;
-    for (let i = s.length; i > 0 && !ref; i--) { m = s.slice(i).match(tail); if (m) ref = findRef(C, s.slice(0, i).trim()) }
-    if (!ref || !m) { errs.push(s); continue }
-    if (bad.has(ref.id)) { errs.push(s + ' (would loop)'); continue }
-    if (!C.isN(ref.id)) { errs.push(s + ' (link its tasks, not the ' + (ref.type === 'feat' ? 'feature' : ref.type) + ')'); continue }
-    if (out.some(l => l.id === ref.id)) continue;
-    const old = it.deps.find(l => l.id === ref.id), lag = m[3] ? (m[2] === '+' ? 1 : -1) * +m[3] : 0;
-    // A link already there keeps its note and where its line was nudged on the map.
-    const l = link(ref.id, (m[1] || old?.type || 'FS').toUpperCase() as LinkType, clampLag(lag), m[4] ? 'blocked' : 'auto', old?.note || ''); if (old?.nudge) l.nudge = old.nudge; out.push(l);
-  }
-  return { out, errs };
-}
 /** Whether id is one of several selected rows. */
 const manySel = (id: string) => { const m = store.get().v.msel; return m.length > 1 && m.includes(id) };
-/** A typed step (#506): blank unpins; with several rows selected, every selected one moves in one edit. */
-function setStep(id: string, v: string) {
-  const { plan: { C }, v: { msel } } = store.get(), t = v.trim();
-  if (t && !/^\d+$/.test(t)) { toast('Step is a whole number, or blank for auto.'); return false }
-  const ids = manySel(id) ? msel : [id];
-  if (!t) { if (ids.length > 1) unpinSteps(ids); else (C.isP(id) ? moveGate : moveTo)(id, C.minOf(id)); return true }
-  moveSteps(ids, Math.min(+t, C.N + 1)); return true;
-}
-/** Writes a typed cell value; false when it couldn't be used (a toast says why). */
+/** Columns that say which item a row is: an edit to them stays on its own row, however many are selected. */
+const OWN = new Set(['name', 'key']);
+/** Writes an edited cell; false when it couldn't be used (a toast says why). With several rows selected, one of them the
+ * edited one, every selected row that has the field takes it, in one edit (#565). */
 function setCell(id: string, k: string, v: string) {
-  const C = store.get().plan.C, it = C.map[id]!;
-  if (k === 'deps') {
-    const { out, errs } = parseDeps(C, it, v);
-    if (errs.length) { toast(`Could not use: ${errs.join(', ')}. Use codes like 1.2.2, ticket keys or X3, with an optional type such as SS+1.`); return false }
-    mutate((_S, C) => { const keep = it.deps.filter(l => !C.isN(l.id)); it.deps = [...out, ...keep] }); return true;
-  }
-  // An objective's or feature's target start and end (#557) stay in order; an edit that would swap them changes nothing.
-  if (isGrp(it) && (k === 'startBy' || k === 'due')) {
-    const d = okd(v);
-    if (!grpOrderOk(k === 'startBy' ? d : it.startBy, k === 'due' ? d : it.due)) { toast(GRP_ORDER); return false }
-    mutate(() => { setGrpDate(it, k, d) }); return true;
-  }
-  if (k === 'parent') { moveUnder([id], v); return true }
+  const ids = manySel(id) && !OWN.has(k) ? store.get().v.msel : [id];
   // A change that drops anything asks first, so the cell keeps the type it has until then.
-  if (k === 'kind') { askType([id], v as ItemType); return true }
-  if (k === 'sp') return setSp(id, v);
-  if (k === 'step') return setStep(id, v);
-  if (isTime(k)) return setHrs(id, k, v);
-  if (k.startsWith(CF)) {
-    const f = cfOfKey(store.get().plan.S, k); if (!f) return false;
-    const x = cfParse(f, v);
-    if (x === null) { toast(f.type === 'number' ? `${f.name} takes a number.` : f.type === 'date' ? `${f.name} takes a date.` : `${f.name} is one of: ${(f.options ?? []).join(', ') || 'no choices yet'}.`); return false }
-    mutate(() => setCustom(it, f.id, x)); return true;
-  }
-  // Priority (#73): n puts the task nth and shifts the rest down; blank takes it off the list.
-  if (k === 'prio') {
-    const s = String(v).trim(), n = +s, why = prioWhy(s);
-    if (why) { toast(why); return false }
-    if ((s ? String(n) : '') === String(C.rank[id] || '')) return true;
-    mutate((S, C) => prioPut(S, C, id, s ? n - 1 : null)); return true;
-  }
-  mutate(() => {
-    if (k === 'status') stampStatus(it, v, statuses(store.get().plan.S));
-    else if (k === 'key') { if (it.type === 'ext') it.ref = v; else it.key = v }
-    else if (DATES[k]) fld(it)[k] = okd(v);
-    else if (k === 'labels') { const ls = parseLabels(v); if (ls.length) it.labels = ls; else delete it.labels }
-    else if (k === 'pi' || k === 'sprint') { const x = v.trim().slice(0, 120); if (x) it[k] = x; else delete it[k] }
-    // Typed owner text matches people by name (#200), as in the item editor: a person's name links the task to them.
-    else if (k === 'owner') putOwner(it, unspace(v), store.get().ownerOut?.people);
-    else fld(it)[k] = unspace(v);
-  });
-  return true;
+  if (k === 'kind') { askType(ids, v as ItemType); return true }
+  if (k === 'step') return setStep(ids, v);
+  return ids.length > 1 ? putMany(ids, id, k, v) : putCell(id, k, v);
 }
 
 /** initial: the key typed on the cell, which starts the edit: a text's or date's first character, a list's typeahead. */
@@ -453,8 +384,8 @@ function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string;
   </PO.Root>;
 }
 
-type BodyArgs = { S: Plan; C: Computed; cols: Col[]; rows: GRow[]; flat: boolean; shut: ReadonlySet<string>; gsel: Sel | null; ed: Ed | null; msel: string[]; gwrap: boolean; done: (s: Sel) => (mv: [number, number] | null) => void; ro: boolean; drag: boolean };
-function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, ro, drag }: BodyArgs) {
+type BodyArgs = { S: Plan; C: Computed; cols: Col[]; rows: GRow[]; flat: boolean; shut: ReadonlySet<string>; gsel: Sel | null; ed: Ed | null; msel: string[]; gwrap: boolean; done: (s: Sel) => (mv: [number, number] | null) => void; ro: boolean; drag: boolean; inRng: (id: string, k: string) => boolean };
+function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, ro, drag, inRng }: BodyArgs) {
   let n = 0;
   // Rows without values still get a cell per column, so the column lines (#176) run through them; a lane's Add link
   // takes Ticket and Type, wide enough for it.
@@ -468,9 +399,9 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, r
     return <tr key={it.id} data-row={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip={drag ? 'Open in editor. Drag to move the row' : 'Open in editor'} className="rn" data-open={it.id}>{drag ? <span className="ggrip"><Ico n="grip" /></span> : null}{n}</td>{cols.map((c, ci) => {
       const can = cellEditable(it, c.k, ro), src = cellOpens(it, c.k, ro), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
       const body = editing && !src ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
-      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" data-tip={editing ? undefined : it.name} data-tipcut="" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
+      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (inRng(it.id, c.k) ? ' grng' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" data-tip={editing ? undefined : it.name} data-tipcut="" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span><CommentBadge id={it.id} />{it.name || <span className="muted">Untitled</span>}{ro ? null : <IconButton icon="more" className="quiet sm gmore" data-gmore="" tabIndex={-1} label={`Actions for ${C.lbl[it.id]} ${it.name}`} tip="Row actions" />}</>}</td>;
-      return <td key={c.k} className={(can ? 'ed' : src ? 'ro src' : 'ro') + (isSel ? ' gsel' : '') + (editing && !src ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : c.k === 'kind' ? kindTxt(it) : src ? srcTip(it.type, c.k) || undefined : undefined} data-tipcut={c.k === 'notes' || c.k === 'kind' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}{editing && src ? <SourcePop S={S} C={C} it={it} k={c.k} close={() => done(ed)(null)} /> : null}</td>;
+      return <td key={c.k} className={(can ? 'ed' : src ? 'ro src' : 'ro') + (isSel ? ' gsel' : '') + (inRng(it.id, c.k) ? ' grng' : '') + (editing && !src ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : c.k === 'kind' ? kindTxt(it) : src ? srcTip(it.type, c.k) || undefined : undefined} data-tipcut={c.k === 'notes' || c.k === 'kind' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}{editing && src ? <SourcePop S={S} C={C} it={it} k={c.k} close={() => done(ed)(null)} /> : null}</td>;
     })}</tr>;
   });
 }
@@ -498,7 +429,38 @@ export function Grid() {
   const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
-  const { move, tab } = useGridMove(items, cols, gsel, setGsel);
+  // A block of cells (#565) runs from the selected cell to far, its other corner; it goes once the selected cell moves.
+  const [far, setFar] = useState<{ from: Sel; to: Sel } | null>(null);
+  const { move, tab, block, grow } = useGridMove(items, cols, gsel, setGsel, far && gsel && far.from.id === gsel.id && far.from.k === gsel.k ? far.to : null, to => { if (gsel) setFar({ from: gsel, to }) });
+  const rng = block(), inRng = (id: string, k: string) => !!rng && rng.rows.includes(id) && rng.cols.includes(k);
+  /** The rows and columns an action on cells takes: the block, else the selected cell's column in every selected row it is one
+   * of, else that cell. */
+  const target = () => { if (rng) return rng; if (!gsel) return null; const many = msel.length > 1 && msel.includes(gsel.id); return { rows: many ? items.filter(i => msel.includes(i.id)).map(i => i.id) : [gsel.id], cols: [gsel.k] } };
+  const cellsOf = (t: { rows: string[]; cols: string[] }) => t.rows.flatMap(id => t.cols.map(k => ({ id, k })));
+  // The Grid's own copy and paste, while no text is selected and no editor is open.
+  const mine = () => !ed && document.activeElement === gridEl() && !!gsel;
+  const onCopy = (e: ClipboardEvent) => {
+    const t = target(); if (!mine() || !t || String(getSelection() ?? '')) return;
+    e.preventDefault(); e.clipboardData.setData('text/plain', blockText(t.rows.map(id => t.cols.map(k => k === CHG.k ? '' : toText(S, C, C.map[id]!, k)))));
+  };
+  const onPaste = (e: ClipboardEvent) => {
+    const t = target(); if (!mine() || !t || ro) return;
+    e.preventDefault(); const b = parseBlock(e.clipboardData.getData('text/plain')), bw = Math.max(...b.map(r => r.length)); if (!bw) return;
+    // A block pastes from the selection's corner, repeated when the selection is a whole number of blocks.
+    const r0 = items.findIndex(i => i.id === t.rows[0]), c0 = cols.findIndex(c => c.k === t.cols[0]), many = !rng && t.rows.length > 1;
+    const nr = t.rows.length % b.length ? b.length : t.rows.length, nc = t.cols.length % bw ? bw : t.cols.length, put: Put[] = []; let over = 0;
+    for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) {
+      const row = b[i % b.length]!, x = row[j % bw]; if (x === undefined) continue;
+      const id = many ? t.rows[i] : items[r0 + i]?.id, k = cols[c0 + j]?.k; if (!id || !k) over++; else if (k !== CHG.k) put.push({ id, k, t: x });
+    }
+    putBlock(put, 'pasted', over);
+  };
+  /** Ctrl+D: the top row's cells into the rows below them; a cell on its own takes the one above it. */
+  const fillDown = () => {
+    const t = target(); if (!t || ro) return; let { rows } = t;
+    if (rows.length === 1) { const i = items.findIndex(x => x.id === rows[0]); if (i < 1) return; rows = [items[i - 1]!.id, rows[0]!] }
+    const top = C.map[rows[0]!]!; putBlock(rows.slice(1).flatMap(id => t.cols.filter(k => k !== CHG.k).map(k => ({ id, k, t: toText(S, C, top, k) }))), 'filled');
+  };
   const edit = (s: Sel | null, initial?: string) => { if (s && (cellEditable(C.map[s.id], s.k, ro) || cellOpens(C.map[s.id], s.k, ro))) setEd({ ...s, initial }) };
   const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
   const add = (type: ItemType, parent?: string) => {
@@ -534,6 +496,7 @@ export function Grid() {
     const td = c('td[data-k]'); if (!td) return;
     // A ticket link opens in a new tab on its own, without selecting the cell.
     if (c('a[href]')) return;
+    if (e.shiftKey && gsel) { setFar({ from: gsel, to: { id: td.dataset.id!, k: td.dataset.k! } }); focusGrid(); return }
     const s = { id: td.dataset.id!, k: td.dataset.k! }, was = gsel && gsel.id === s.id && gsel.k === s.k;
     setGsel(s); focusGrid();
     if (was) edit(s);
@@ -548,19 +511,23 @@ export function Grid() {
     const k = e.key;
     if (gsel && (k === 'ContextMenu' || e.shiftKey && k === 'F10')) { const td = gridEl()!.querySelector('td.gsel'); if (td) { e.preventDefault(); rowMenu(td) } return }
     if (gsel && !ro && e.altKey && (k === 'ArrowDown' || k === 'ArrowUp')) { e.preventDefault(); if (dragRows) (vr?.mode === 'prio' ? prioMove : stepRow)(gsel.id, k === 'ArrowUp' ? -1 : 1); else toast('Rows move only in the breakdown\'s own order. Clear the sort and grouping first.'); return }
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.altKey && !e.shiftKey && k.toLowerCase() === 'd' && gsel) { e.preventDefault(); fillDown(); return }
+    if (e.shiftKey && gsel && !mod && k.startsWith('Arrow')) { e.preventDefault(); grow(k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0, k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0); return }
     if (k === 'ArrowDown') { e.preventDefault(); move(1, 0) } else if (k === 'ArrowUp') { e.preventDefault(); move(-1, 0) }
     else if (k === 'ArrowRight') { e.preventDefault(); move(0, 1) } else if (k === 'ArrowLeft') { e.preventDefault(); move(0, -1) }
     else if (k === 'Tab') { if (tab(e.shiftKey ? -1 : 1)) e.preventDefault() }
     else if (k === 'Enter' || k === 'F2') { e.preventDefault(); edit(gsel) }
-    else if (k === 'Escape') setGsel(null);
-    else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
+    else if (k === 'Escape') { if (rng) setFar(null); else setGsel(null) }
+    else if ((k === 'Delete' || k === 'Backspace') && gsel) { const t = target(); if (!ro && t && (t.rows.length > 1 || t.cols.length > 1 || cellEditable(C.map[gsel.id], gsel.k, ro))) { e.preventDefault(); clearCells(cellsOf(t)) } }
     else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) || cellOpens(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k) } }
   };
 
   const nw = gnWidth(W);
-  return <div id="gridv" className="gridv" tabIndex={0} style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}>
+  return <div id="gridv" className="gridv" tabIndex={0} style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onCopy={onCopy} onPaste={onPaste}
+      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}>
     {on ? <table className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
-      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, ro, drag: !!dragRows })}</tbody></table> : null}
+      <tbody>{gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, ro, drag: !!dragRows, inRng })}</tbody></table> : null}
     <Hsb />
   </div>;
 }

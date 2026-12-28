@@ -434,6 +434,18 @@ Rows can be changed too:
   without actual dates, logged hours or tickets.
 - **Delete** says how many tasks go with it, and Undo brings it all back.
 
+Several cells or rows change at once, each time as one Undo:
+
+- **Selected rows** (Shift+click their numbers): an edit in one of
+  them goes to every selected row that has the field. Name and Ticket stay with
+  their own row. The bar at the bottom also has *Move to*, *Type* and *Duplicate*.
+- **A block of cells**: Shift+arrows, or Shift+click its far corner. Ctrl+C and
+  Ctrl+V (⌘ on a Mac) copy and paste it, also to and from a spreadsheet. Ctrl+D
+  fills its top row down, and Delete clears it. On a single cell Ctrl+D takes the
+  cell above.
+- A value that doesn't fit its cell is left out, and a message names the cell and
+  says why. *Type* can't be pasted: change it from its list, which says what goes.
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
@@ -581,7 +593,7 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 - **Edit in the row**: story points, owner and sprint. Click the name to open
   the task.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
-  release, dates, delete).
+  release, parent, type, dates, duplicate, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
 
 ## Capacity

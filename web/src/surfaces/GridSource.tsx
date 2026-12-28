@@ -24,7 +24,8 @@ import { bulkStatus } from './Bulk';
 import { Checklist } from './Checklist';
 import { openCal } from './Editor';
 import { DateIn, DateSay, heldTxt, J, lateTxt, linkWarn, nameOf } from './edparts';
-import { F, itm, setHrs, setSp, setStatus } from './ItemEditor';
+import { putCell } from '../state/cells';
+import { F, itm, setStatus } from './ItemEditor';
 
 type P = { S: Plan; C: Computed; it: Item; k: string; close: () => void };
 
@@ -55,7 +56,7 @@ function NumSrc({ C, it, ts, k }: P & { ts: Item[] }) {
   const sp = k === 'sp', word = isTime(k) ? TIME_LBL[k] : 'Story points';
   return <>
     <div className="gsp-l">{ts.map(t => { const v = isTime(k) ? t[k] : t.sp, l = k === 'left' ? leftOf(t) : undefined;
-      return <Src key={t.id} C={C} it={t}><NumberField data-src={t.id} aria-label={`${word} of ${nameOf(C, t.id)}`} min={0} max={sp ? undefined : MAX_HRS} step={0.5} value={v === undefined ? '' : String(v)} placeholder={l === undefined ? 'None' : String(l)} onCommit={x => isTime(k) ? setHrs(t.id, k, x) : setSp(t.id, x)} /></Src> })}</div>
+      return <Src key={t.id} C={C} it={t}><NumberField data-src={t.id} aria-label={`${word} of ${nameOf(C, t.id)}`} min={0} max={sp ? undefined : MAX_HRS} step={0.5} value={v === undefined ? '' : String(v)} placeholder={l === undefined ? 'None' : String(l)} onCommit={x => putCell(t.id, k, x)} /></Src> })}</div>
     <p className="gsp-t" role="status">{sp ? `Total ${spSum(C, it) ?? 0} story points` : sumTxt(rollup(C, it)) || 'No hours yet'}</p>
   </>;
 }
@@ -76,7 +77,7 @@ function ScoreSrc({ S, it, close }: P) {
   const n = scoreOf(S, it), lost = ins.filter(x => !x.src || !name(x.src));
   return <>
     {ins.filter(x => !lost.includes(x)).map(x => { const f = S.fields?.find(f => f.id === x.src), v = f ? cfText(it, f) : it.sp === undefined ? '' : String(it.sp);
-      return <label key={x.src + x.l} className="field">{x.l}<NumberField data-src={x.src} value={v} placeholder="Not set" step={f ? 1 : 0.5} onCommit={t => { if (!f) { setSp(it.id, t); return } const p = cfParse(f, t); if (p !== null) mutate(S => { setCustom(itm(S, it.id)!, f.id, p) }) }} /><span className="hint">{f && name(x.src) !== x.l ? `${x.say}. From the field ${f.name}` : !f && x.l !== 'Story points' ? `${x.say}. From its story points` : x.say}</span></label> })}
+      return <label key={x.src + x.l} className="field">{x.l}<NumberField data-src={x.src} value={v} placeholder="Not set" step={f ? 1 : 0.5} onCommit={t => { if (!f) { putCell(it.id, 'sp', t); return } const p = cfParse(f, t); if (p !== null) mutate(S => { setCustom(itm(S, it.id)!, f.id, p) }) }} /><span className="hint">{f && name(x.src) !== x.l ? `${x.say}. From the field ${f.name}` : !f && x.l !== 'Story points' ? `${x.say}. From its story points` : x.say}</span></label> })}
     {lost.length || !ins.length ? <p className="hint">{lost.length ? `${lost.map(x => x.l).join(', ')}: no field picked. ` : 'No field counts yet. '}{'Pick '}{lost.length === 1 ? 'one' : 'them'}{' in '}{setup}{'.'}</p> : null}
     <p className="gsp-t" role="status">{n === null ? 'No score yet: it needs a number in each field' : `Score ${n}`}</p>
   </>;

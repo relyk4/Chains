@@ -67,7 +67,10 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Tab', 'Next cell'],
     ['Alt + ↑ ↓', 'Move the row up or down; past its group\'s end, into the parent before or after'],
     ['Shift + F10', 'The row\'s actions'],
-    ['Del', 'Clear the cell'],
+    ['Shift + ↑ ↓ ← →', 'Select a block of cells (or Shift+click its far corner)'],
+    ['Mod + C, Mod + V', 'Copy and paste cells, also to and from a spreadsheet'],
+    ['Mod + D', 'Fill down: the top cell into the ones below, or the cell above into this one'],
+    ['Del', 'Clear the cells'],
     ['Esc', 'Leave the cell'],
   ]],
   ['Board', [

@@ -3,9 +3,9 @@
 // item shown in the view, Esc clears. The selection is view state (v.msel), never saved. Each bulk action is one
 // mutate(), so one Undo takes it back.
 import { useState } from 'react';
-import { link, stampStatus } from '../model/core';
+import { KIND, link, stampStatus } from '../model/core';
 import { wouldLoop } from '../model/compute';
-import { delApply, delPlan, shiftItem } from '../model/items';
+import { delApply, delPlan, parentsOfAll, shiftItem } from '../model/items';
 import type { Item } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, setView, store, toast } from '../state/store';
@@ -16,7 +16,10 @@ import { GRP_ORDER, grpOrderOk, isGrp, setGrpDate } from '../model/grpDates';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop, Sep } from '../ui/menus';
 import { Arm } from './edparts';
-import { putOwner, usePeopleList } from './ItemEditor';
+import { asKind, putOwner } from '../model/cells';
+import { usePeopleList } from './ItemEditor';
+import { TYPE_KEYS } from '../model/gridCols';
+import { askType, duplicateAll, moveUnder } from '../state/rowEdits';
 import { statuses } from '../model/statuses';
 import { Tip } from '../ui/Tip';
 
@@ -50,8 +53,6 @@ export function mselAll() {
 }
 
 // ------------------------------------------------------------------ the actions, each one plan edit
-/** A task status as a milestone's or external's own. */
-const asKind = (it: Item, v: string) => it.type === 'ms' ? (v === 'done' ? 'done' : 'todo') : it.type === 'ext' ? ({ todo: 'pending', doing: 'committed', done: 'delivered', blocked: 'blocked' } as Record<string, string>)[v]! : v;
 const each = (ids: string[], f: (it: Item) => void) => mutate((_, C) => { for (const id of ids) { const it = C.map[id]; if (it) f(it) } });
 /** v: one of the plan's statuses (#389) or a category; milestones and externals take its category as their own. */
 export const bulkStatus = (ids: string[], v: string) => mutate((S, C) => {
@@ -116,7 +117,7 @@ export function BulkBar() {
   if (!n || !edit) return null;
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
   const grps = ids.filter(id => isGrp(C.map[id]!)), leaves = n - grps.length;
-  const sh = (sign: number) => { const d = Math.floor(+days); if (d > 0) shiftAll(ids, sign * d) };
+  const under = parentsOfAll(C, ids), sh = (sign: number) => { const d = Math.floor(+days); if (d > 0) shiftAll(ids, sign * d) };
   return <div id="bulk" ref={barHeight} className="bulk" role="toolbar" aria-label="Bulk actions">
     <b className="bulk-n">{`${n} selected`}</b>
     <Menu id="bulk-st" label="Set status" trigger={<Tip tip={leaves ? undefined : 'Objectives and features take their status from their tasks'} wrap={!leaves}><button className="btn sm" id="bulk-st-btn" disabled={!leaves}>Status<Ico n="chev-down" /></button></Tip>}>
@@ -131,6 +132,13 @@ export function BulkBar() {
       <MItem data-rel="" onSelect={() => setRelAll(ids, '')}>Same as feature</MItem><MItem data-rel="-" onSelect={() => setRelAll(ids, '-')}>No release</MItem><Sep />
       {S.releases.map(r => <MItem key={r.id} data-rel={r.id} onSelect={() => setRelAll(ids, r.id)}>{r.name || 'Untitled release'}</MItem>)}
     </Menu>
+    <Menu id="bulk-under" label="Move to" trigger={<Tip tip={under.length ? undefined : grps.length === n && !C.map[ids[0]!]!.parent ? 'Objectives are the top level' : 'Pick items of one type to move them together'} wrap={!under.length}><button className="btn sm" id="bulk-under-btn" disabled={!under.length}>Move to<Ico n="chev-down" /></button></Tip>}>
+      {under.map(p => <MItem key={p.id} data-under={p.id} onSelect={() => moveUnder(ids, p.id)}><span style={{ paddingLeft: `calc(${p.lvl}*var(--s4))` }}>{p.name}</span></MItem>)}
+    </Menu>
+    <Menu id="bulk-type" label="Change type" trigger={<button className="btn sm" id="bulk-type-btn">Type<Ico n="chev-down" /></button>}>
+      {TYPE_KEYS.map(t => <MItem key={t} data-type={t} onSelect={() => askType(ids, t)}>{KIND[t]}</MItem>)}
+    </Menu>
+    <button className="btn sm" id="bulk-dup" onClick={() => setView({ msel: duplicateAll(ids) })}><Ico n="copy" />Duplicate</button>
     <Pop id="bulk-dt" label="Dates" trigger={<Tip tip={dated || tasks ? undefined : 'None of them has a target start or end date'} wrap={!dated && !tasks}><button className="btn sm" id="bulk-dt-btn" disabled={!dated && !tasks}>Dates<Ico n="chev-down" /></button></Tip>}>
       {dated ? <div className="bulk-f"><label className="field">Shift target start and end dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
         <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div> : null}
