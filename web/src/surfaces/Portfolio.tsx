@@ -135,7 +135,7 @@ function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) =>
   const ownTip = o ? [ownSay(o), o.flag].filter(Boolean).join('. ') : '';
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">
-      <button className="lnk pf-open" title={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
+      <button className="lnk pf-open" data-tip={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
       {/* Its own Due (else Start), late or at risk by them; edited in its plan, which the name opens. */}
       {o ? <Tip tip={ownTip}><span className={'chip pf-due' + (o.late ? ' late' : o.risk ? ' late rk' : '')} tabIndex={0} data-pf-due={r.id}>
         {o.due !== null ? `Due ${fd(o.due)}` : `Start ${fd(o.sb!)}`}</span></Tip> : null}
