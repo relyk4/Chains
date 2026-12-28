@@ -3,7 +3,7 @@
 // feed's address does (Subscribe.tsx): the server keeps only its hash.
 import * as Form from '@radix-ui/react-form';
 import { useEffect, useState, type FormEvent } from 'react';
-import { dayNum, isoDay, today } from '../../../shared/dates';
+import { dayNum, isoDay, today, yearDay } from '../../../shared/dates';
 import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
@@ -18,8 +18,6 @@ import { Empty, Skeleton } from '../ui/parts';
 
 const ROLE_AS: Record<Role, string> = { admin: 'an admin', pm: 'a PM', member: 'a member' };
 const ROLE_NAME: Record<Role, string> = { admin: 'Admin', pm: 'PM', member: 'Member' };
-/** A YYYY-MM-DD day as "Mar 21, 2027". */
-const longDay = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 /** How long a new token lasts unless you pick another day. */
 const DEFAULT_DAYS = 90;
 
@@ -93,7 +91,7 @@ function Table({ id, list, onRevoke }: { id: string; list: (Token | OwnedToken)[
       {'person' in t ? <><td>{t.person.name}</td><td className="tok-opt">{t.person.role ? ROLE_NAME[t.person.role] : ''}</td></> : null}
       <td>{t.name}</td>
       <td className="tok-opt">{ago(t.created)}</td>
-      <td>{t.expires === null ? 'Never' : t.expired ? `Expired ${longDay(t.expires)}` : longDay(t.expires)}</td>
+      <td>{t.expires === null ? 'Never' : t.expired ? `Expired ${yearDay(t.expires)}` : yearDay(t.expires)}</td>
       <td className="tok-opt">{t.last_used === null ? 'Not yet' : ago(t.last_used)}</td>
       <td><button className="btn sm quiet danger" data-tok-revoke={t.id} aria-label={`Revoke ${t.name}${'person' in t ? `, ${t.person.name}'s` : ''}`} onClick={() => onRevoke(t)}>Revoke</button></td>
     </tr>)}</tbody>
