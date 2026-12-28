@@ -73,7 +73,7 @@ web/
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
       news.ts           What's new (#988): how far you have read, on the server or in this browser
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
-    ui/                 Dialog (the modal shell), Confirm (the question before a delete), menus (Radix patterns), controls (icon button, panel header, segmented
+    ui/                 Dialog (the modal shell), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
@@ -224,6 +224,17 @@ uses the part there, and a Radix part without one gets one there first. The pop-
   `CtxSub`, `CtxWhere` and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
   (`resolve()`) and opens the menu through a zero-size anchor; an unresolved target or a text field keeps the browser's
   menu. A new right-click target is a case in `resolve()` and a body that calls actions the page already has.
+
+## Searchable lists
+
+A box with a list the arrow keys walk goes through `src/ui/cmd.tsx` on cmdk (decision 276), inside `DialogShell` or a
+popover, never cmdk's own dialog.
+
+- `Cmd` takes `groups` (each group's row keys, in the order drawn) and `reset` (what is typed: a change marks the first
+  row again). Inside go a `CmdInput`, a `CmdList` of `CmdGroup`s and `CmdItem`s (`k`, one of those keys), and a `CmdAside`
+  around any other control, so its Enter and arrows stay its own.
+- cmdk's filter is off: rank and cap the rows yourself (`model/search.ts`) and build only those you draw.
+- Ids: cmdk owns the box's and the list's, so find the box by its class; row ids come from `Cmd`.
 
 ## Drag and drop
 

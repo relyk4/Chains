@@ -133,7 +133,7 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   const page = async () => {$('[data-view=map]').click(); await settle(); pclick(barOf('1.3.2')); await settle(); $('#ed-page').click(); await settle()};
   const more = async m => {$('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click()};
   await page(); w.revealed.length = 0;
-  press('k', d, {ctrlKey: true}); await settle(); typeTo($('#qf-q'), '1.1.1'); await settle(); press('Enter', $('#qf-q')); await until(() => $('#grid'), 'the map back'); await settle();
+  press('k', d, {ctrlKey: true}); await settle(); typeTo($('#qf .qf-q'), '1.1.1'); await settle(); press('Enter', $('#qf .qf-q')); await until(() => $('#grid'), 'the map back'); await settle();
   ok(isOpen() && w.revealed.some(e => e.isConnected && e.closest('#grid .b')?.querySelector('.cd').textContent === '1.1.1'), 'a search pick made on a page brings the item into view on the map');
   await page(); await more('dup'); await until(() => now() !== id && $('#views'), 'the copy'); await settle(); await saved();
   const copy = now();
