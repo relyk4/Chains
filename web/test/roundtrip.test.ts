@@ -149,13 +149,13 @@ describe('the CSV download into the plan it came from (#860)', () => {
   });
   test('items alike in every field come back as they are, and edits never land on another item: random plans (#860)', () => {
     let seed = 860, landed = 0; const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n }, of = <T,>(xs: readonly T[]) => xs[rnd(xs.length)]!;
-    const NAMES = ['Gate', 'API', 'Test'], WHO = ['', 'Ana', 'Ben'], DAYS = ['', '2027-05-01', '2027-06-01'], NOTES = ['', 'Same'];
+    const NAMES = ['Gate', 'API', 'Test'], WHO = ['', 'Ana', 'Ben'], DAYS = ['', '2027-05-01', '2027-06-01'], NOTES = ['', 'Same'], RELS = ['', '', 'r1', 'r2'];
     for (let run = 0; run < 150; run++) {
-      const items: Item[] = [], put = (type: Item['type'], parent: string | null) => { const id = `i${items.length}`; items.push(mk(id, type, parent, of(NAMES), { owner: of(WHO), due: of(DAYS), notes: of(NOTES) })); return id };
+      const items: Item[] = [], put = (type: Item['type'], parent: string | null) => { const id = `i${items.length}`; items.push(mk(id, type, parent, of(NAMES), { owner: of(WHO), due: of(DAYS), notes: of(NOTES), rel: of(RELS) })); return id };
       for (let o = 0; o < 2; o++) { const oid = put('obj', null); for (let f = rnd(3); f >= 0; f--) { const fid = put('feat', oid); for (let t = rnd(4); t > 0; t--) put('task', fid); if (rnd(2)) put('ms', fid) } }
       put('ms', null); put('ext', null); put('ext', null);
       const ts = items.filter(i => i.type === 'task'); for (const t of ts) if (!rnd(3)) { const d = of(items.filter(i => i.type === 'ms' || i.type === 'ext')); t.deps = [link(d.id)] }
-      const S = norm({ ...blank(), items })!, C = calc(S), text = csv(S, C), byCode = new Map(S.items.map(i => [C.code[i.id]!, i.id]));
+      const S = norm({ ...blank(), items, releases: ['r1', 'r2'].map(id => ({ id, name: id, target: '', status: 'planned', notes: '' })) })!, C = calc(S), text = csv(S, C), byCode = new Map(S.items.map(i => [C.code[i.id]!, i.id]));
       const b = buildImport(src(text)), r = impResults(S, b);
       expect([run, b.items.filter(i => !r.get(i.id)!.same).map(i => i.name)]).toEqual([run, []]);
       const go = (num: boolean) => {

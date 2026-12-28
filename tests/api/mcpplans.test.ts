@@ -14,7 +14,8 @@ describe("McpPlansTest", () => {
   const { as } = d;
   const tok: Record<string, string> = {};
   // The sample, as of today, so the server and this test work out the same flags.
-  const data = { ...appSample(), cal: { ...appSample().cal, asof: today() } }, S = norm(structuredClone(data))!, C = planCalc(S);
+  const sample = appSample(), data = { ...sample, cal: { ...sample.cal, asof: today() } }; sample.items.find((i: Json) => i.type === "ext")!.rel = sample.releases[0]!.id;
+  const S = norm(structuredClone(data))!, C = planCalc(S);
   let q1 = "", other = "";
 
   /** A tool's answer (a 2025-11-25 client, the simplest): its structured content, with isError. */
@@ -91,6 +92,9 @@ describe("McpPlansTest", () => {
       expect(r.item.why.some((w: string) => w.startsWith("Blocked link"))).toBe(true);
       expect((await tool(SAM, "plan_item", { plan: q1, item: it.id })).item.no).toBe(C.lbl[it.id]);
       expect((await tool(SAM, "plan_item", { plan: q1, item: "9.9.9" })).isError).toBe(true);
+      // An external's own release (#565): it has none through a feature.
+      const x = C.exts.find(x => x.rel)!, name = S.releases.find(r => r.id === x.rel)!.name;
+      expect((await tool(SAM, "plan_item", { plan: q1, item: x.id })).item.release).toBe(name);
       const q = "owner:lee NOT status:done", keep = queryKeep(S, C, q)!;
       const f = await tool(SAM, "plan_find", { plan: q1, query: q });
       expect(f.items.map((i: Json) => i.id).sort()).toEqual(S.items.filter(keep).map(i => i.id).sort());

@@ -403,7 +403,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
     if (lvl[ri] !== 'obj') return; const nm = val(r, 'name'), first = objRow.get(nm.toLowerCase()); let o: ImpItem;
     // Two rows of one name are one objective, unless their keys or ids say they are two (#860).
     if (first !== undefined && differ(first, ri)) items.push(o = mk(nid(), 'obj', null, nm)); else { o = obj(nm); if (first === undefined) objRow.set(nm.toLowerCase(), ri) }
-    keyed(o, r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); Object.assign(o, gd(r, ri)); rowItem[ri] = o;
+    keyed(o, r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); o.rel = relOf(r, ri); Object.assign(o, gd(r, ri)); rowItem[ri] = o;
   });
   rows.forEach((r, ri) => {
     if (lvl[ri] !== 'feat') return; const nm = val(r, 'name'), po = rowItem[pr[ri]!];
@@ -424,7 +424,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && !rowItem[ri]) { if (on(ri)) sub++; task(r, ri) } });
   rows.forEach((r, ri) => {
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
-    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
+    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), rel: relOf(r, ri), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
   // The app's own CSV (#661): the fields of a row no column maps to, and each release as the file has it.
   more?.forEach((o, ri) => { const it = rowItem[ri]; if (it) Object.assign(it, o) });
@@ -470,7 +470,7 @@ const relName = (rs: readonly Release[], id: string | undefined) => (id && rs.fi
  * all the file says. row: of the file's items, plan: of the plan's. */
 function texts(P: Plan, b: Built, calc: () => Computed) {
   const { f, st, own, cf } = b.held, mine = new Map((b.all ?? b.items).map(i => [i.id, i])), at = new Map(P.items.map(i => [i.id, i])), L = P.statuses;
-  const fits = (x: string, t: ItemType) => x === 'startedOn' || x === 'doneOn' ? t === 'task' || (own && !isGrp({ type: t })) : x === 'startBy' ? own || (t !== 'ms' && t !== 'ext') : x === 'rel' ? t === 'task' || t === 'feat' : x === 'pi' || x === 'sprint' ? hasPs(t) : true;
+  const fits = (x: string, t: ItemType) => x === 'startedOn' || x === 'doneOn' ? t === 'task' || (own && !isGrp({ type: t })) : x === 'startBy' ? own || (t !== 'ms' && t !== 'ext') : x === 'pi' || x === 'sprint' ? hasPs(t) : true;
   const text = (i: Item, notes: string, rel: string, state: string) => JSON.stringify([
     f.filter(x => fits(x, i.type)).map(x => x === 'notes' ? notes.trim() : x === 'rel' ? rel : x === 'key' ? keyOf(i) : x === 'labels' ? labKeys(i.labels) : String(i[x as 'owner'] ?? '').trim()),
     st && !isGrp(i) ? state : '', own ? (i.type === 'ms' ? [i.target] : i.type === 'ext' ? [i.team, i.ref] : [i.blocker]).map(v => String(v ?? '').trim()) : '', cf.map(id => String(i.custom?.[id] ?? '')),
@@ -478,7 +478,7 @@ function texts(P: Plan, b: Built, calc: () => Computed) {
   return {
     row: (i: ImpItem) => text(i, i.notes, relName(b.rels, i.rel) || (i.type === 'task' && i.parent ? relName(b.rels, mine.get(i.parent)?.rel) || relName(P.releases, at.get(i.parent)?.rel) : ''),
       i.blank ? 'empty' : i.type === 'task' && L ? stByName(L, i.stn ?? '')?.id ?? 'other' : i.status),
-    plan: (i: Item) => text(i, hasLinks(i.notes) ? linksText(i.notes, P, calc()) : i.notes, relName(P.releases, i.rel) || (i.type === 'task' && i.parent ? relName(P.releases, at.get(i.parent)?.rel) : ''),
+    plan: (i: Item) => text(i, hasLinks(i.notes) ? linksText(i.notes, P, calc()) : i.notes, relName(P.releases, i.rel) || (i.type === 'task' && i.rel !== '-' && i.parent ? relName(P.releases, at.get(i.parent)?.rel) : ''),
       i.type === 'task' && L ? statusOf(L, i).id : i.type === 'ext' && !own && i.status !== 'delivered' ? 'pending' : i.status),
   };
 }
