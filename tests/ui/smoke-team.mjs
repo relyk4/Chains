@@ -1817,6 +1817,7 @@ try {
     ok(Q.$(`[data-down="${cid}"] .rt-hole`) && !Q.$('.rt-card [data-undot], .rt-card [data-undown]'), 'a hole is a ring, and a card has no take-back button');
     Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
     await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'Sam\'s votes cleared and the question closed');
+    await settle(); // the question gives the focus back a moment after it goes, which would close the card's menu
     ok(Q.$('#rt-dots').getAttribute('aria-label') === '5 dots left of 5, 3 holes left of 3', 'Clear my votes, from the Retro menu, gives back your dots and holes');
     // #684: the writer rewords a card, the menu groups without a drag, and a used-up allowance says so instead of failing.
     await until(() => Q.$(`[data-dot="${cid}"]`) && !P.$('.rt-card [data-editcard]'), 'the card');
@@ -1834,7 +1835,7 @@ try {
     Q.$(`[data-dot="${cid}"]`).click(); await settle();
     ok(/^No dots left\. Clear my votes/.test(Q.$('#toast').textContent), 'with no dots left the button is off and says how to get them back');
     Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
-    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'the dots back');
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'the dots back'); await settle();
     Q.$(`[data-comments="${cid}"]`).click(); await settle();
     Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
     await live(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
