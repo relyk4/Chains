@@ -741,7 +741,12 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   Setting any of them while the page is up (Find, the sidebar, a notification)
   leaves it. Its fields are `ItemEditor.tsx`'s own, by name (`taskFields()` and
   the like), laid out by `ItemDetails.tsx`; its sections are the list in
-  `itemSections.tsx`.
+  `itemSections.tsx`. Its Dependency map section (decision 262, `ItemMap.tsx`)
+  runs the map's own stages, `mapPre()`, `mapRoutes()`, `mapDraw()` and
+  `layoutMap()`, with `MapOnly`: the rows and steps from `itemRows()`
+  (`model/itemMap.ts`), no label column, link tags or saved nudges, and a wide
+  clear path over each line for the pointer and the keyboard. Without
+  `MapOnly` nothing in the layout differs.
 - **The map's imperative layer**: `Map.tsx` calls `mapStage()` and
   `layoutMap()` (`mapLayout.tsx`), each memoized: `mapStage()` routes the
   links and places their tags, so turning on the critical path or changing a

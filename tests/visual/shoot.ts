@@ -183,6 +183,8 @@ const STATES: State[] = [
   { name: 'backlog-panel', run: async p => { await view('backlog')(p); await press('#bkv .bk-row .bk-name')(p); await p.waitForSelector('#dr.open') } },
   // An item's own page (#754), one kind each with its own sections.
   ...([['task', '1.3.2'], ['feat', '1.3'], ['ms', 'M3']] as const).map(([k, code]): State => ({ name: 'item-' + k, run: async p => { await itemPage(p, code) } })),
+  // Its Dependency map section: the direct links, and the whole chain.
+  ...(['near', 'whole'] as const).map((k): State => ({ name: 'item-map-' + k, run: async p => { await itemPage(p, '1.3.2'); await press(`[data-imap=${k}]`)(p); await p.evaluate(() => { document.querySelector('[data-isec=map]')!.scrollIntoView({ block: 'start' }); scrollBy(0, -120) }); await p.waitForTimeout(150) } })),
   { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
   // Quick filters on (#744): an owner's chip and Active work.
   { name: 'backlog-filtered', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); await press('.bk-qc[data-qf-own]')(p); await press('[data-qf=active]')(p); await p.waitForSelector('#qf-clear') } },

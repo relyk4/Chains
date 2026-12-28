@@ -53,13 +53,33 @@ await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, ap
   const secs = () => $$('[data-isec]').map(s => s.dataset.isec).join();
   const items = (await plan()).data.items, first = t => items.find(x => x.type === t).id, seen = {};
   for (const t of ['obj', 'feat', 'ms', 'ext']) {await go(`#item/${id}/${first(t)}`); seen[t] = secs()}
-  ok(seen.obj === 'details,notes,check,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
+  ok(seen.obj === 'details,notes,check,map,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,map,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,map,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
   await go(`#item/${id}/${first('feat')}`);
   {const n = $$('#itp-b-tasks .irow').length; $('#itp-b-tasks [data-act=add-task]').click(); await settle();
     ok($$('#itp-b-tasks .irow').length === n + 1 && $('#itemp'), 'Add task on a feature\'s page adds it there, without leaving'); press('z', d, {ctrlKey: true}); await settle();
     ok($$('#itp-b-tasks .irow').length === n, 'and Undo takes it back')}
 
+  // Its own map (#754): the plan's map cut down to what the item is linked to.
+  await go(addr);
+  {const map = () => $('#itp-b-map .board'), codes = () => map() && $$('#itp-b-map :is(.b .cd, .xd.named b)').map(e => e.textContent).sort().join();
+    ok(codes() === '1.2.2,1.3.1,1.3.2,1.3.3,2.1.2,X3' && !$('#itp-b-map :is(.labels, .lk, .lnh)') && /upstream · \d+ downstream/.test($('[data-isec=map] h3').textContent), 'the Dependency map section draws the item and its direct links, with no Work breakdown column or link tags');
+    $('[data-imap=whole]').click(); await settle();
+    const n = $$('#itp-b-map .rbg').length; $('#itp-maprows').click(); await settle();
+    ok(n === 12 && $$('#itp-b-map .rbg').length > 12 && !$('#itp-maprows') && w.localStorage.getItem('planner.itemmap') === '1', 'Whole chain starts at 12 rows, Show all draws the rest, and the choice is remembered');
+    $('[data-imap=near]').click(); await settle();
+    const ln = $$('#itp-b-map .mhit').find(e => e.dataset.lkey === `${upId}>${it}`), dep = () => d.getElementById('dep-' + upId);
+    ln.dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
+    ok(/^1\.3\.2 starts after \S+ finishes\.$/.test(ln.dataset.tip) && dep().classList.contains('lit'), 'pointing at a line says the link in words and lights its row under Linked tickets');
+    dep().querySelector('a').focus(); await settle();
+    ok($$('#itp-b-map .e.lit').length === 1, 'and a row in focus lights its line');
+    ln.focus(); press('Enter', ln); await settle();
+    ok(!d.getElementById('dlk-' + upId).hidden && d.activeElement.id === 'dlo-' + upId, 'Enter or a click on a line opens that link in the list');
+    pclick($$('#itp-b-map .b').find(b => b.dataset.id === upId)); await settle();
+    ok(w.location.hash.endsWith(upId), 'a click on a bar opens that item\'s page');
+    w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle()}
+
   // Leaving by the sidebar, and Settings over the page.
+  await go(`#item/${id}/${first('feat')}`);
   $('#app-set').click(); await until(() => !$('#itemp') && w.location.hash.startsWith('#settings'), 'Settings'); await settle();
   w.history.back(); await until(() => $('#itemp'), 'the page under Settings'); await settle();
   ok(w.location.hash.endsWith(first('feat')), 'Back from Settings is the item\'s page again');

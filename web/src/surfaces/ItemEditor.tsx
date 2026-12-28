@@ -7,7 +7,7 @@ import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, sayLink, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -170,20 +170,13 @@ const psRow = (it: Item) => <div className="two"><PsF it={it} f="pi" id="f-pi" /
 const psSay = (it: Item) => [it.pi, it.sprint].filter(Boolean).join(' ');
 
 // ------------------------------------------------------------------ links
-function sayLink(C: Computed, n: Item, l: Link) {
-  const me = C.lbl[n.id], it = C.lbl[l.id], lg = l.lag ? `, ${l.lag > 0 ? 'plus' : 'minus'} ${Math.abs(l.lag)} ${Math.abs(l.lag) === 1 ? 'step' : 'steps'}` : '', pv = C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'has started' : 'finishes';
-  if (n.type === 'ms') return `${me} is reached only after ${it} ${pv}${lg}.`;
-  if (n.type === 'ext') return `${me} can be delivered only after ${it} ${pv}${lg}.`;
-  const v = l.type[1] === 'S' ? 'starts' + (l.type[0] === 'S' && !C.isX(l.id) ? ' once' : ' after') : 'can finish only ' + (l.type[0] === 'S' && !C.isX(l.id) ? 'once' : 'after');
-  return `${n.type === 'feat' ? 'Every task in ' + me : me} ${v} ${it} ${pv}${lg}.`;
-}
 const linkOf = (S: Plan, n: string, d: string) => itm(S, n)?.deps.find(x => x.id === d);
 /** A link as one row (its item, type tag, state, edit and remove); type, lag, status and note open under it on Edit. */
 function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () => void }) {
   const s = linkState(C, l), bk = l.st === 'blocked', id = l.id, on = edLk.has(n.id + '>' + id), name = C.lbl[id];
   // The selects offer only LinkType and Link['st'] values.
   const setL = (f: 'type' | 'st' | 'lag', v: string) => mutate(S => { const x = linkOf(S, n.id, id); if (!x) return; if (f === 'lag') x.lag = clampLag(v); else if (f === 'type') x.type = v as Link['type']; else x.st = v === 'blocked' ? 'blocked' : 'auto' });
-  return <div className={`dep ${l.type}${bk ? ' bk' : ''}`} id={'dep-' + id}>
+  return <div className={`dep ${l.type}${bk ? ' bk' : ''}`} id={'dep-' + id} data-lkey={`${id}>${n.id}`}>
     <div className="dtop"><KindGlyph C={C} n={C.map[id]!} /><ItemLink className="lnk" d={id}>{nameOf(C, id)}</ItemLink><i className={`tp ${l.type}${bk ? ' bk' : ''}`}>{l.type + lagTxt(l)}</i><span className={'dst ' + s.toLowerCase()}>{s}</span><RowOwner it={C.map[id]!} />
       <Tip tip="Type, lag, status and note"><button className="btn icon sm dlk" id={'dlo-' + id} data-lko={id} aria-expanded={on} aria-controls={'dlk-' + id} aria-label={`Edit the link to ${name}`} onClick={e => { const k = n.id + '>' + id; if (!edLk.delete(k)) edLk.add(k); e.currentTarget.focus(); bump() }}><Ico n="chev-down" c="cv" /></button></Tip>
       <IconButton icon="x" className="sm danger" data-rmdep={id} label={`Remove link to ${name}`} tip="Remove link" onClick={() => mutate(S => { const o = itm(S, n.id); if (o) o.deps = o.deps.filter(x => x.id !== id) })} /></div>
@@ -222,10 +215,10 @@ export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' 
   return <>
     <H>{DEP_TITLE[it.type] + ' '}<span>{ls.length}</span></H>{it.type === 'feat' && ls.length ? <p className="hint">Every task in it waits on these.</p> : null}
     <div className="ilist">{ls.map(l => <DepCard key={l.id} C={C} n={it} l={l} bump={bump} />)}{!ls.length && !inh.length ? <p className="muted">None yet.</p> : null}</div>
-    {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} />)}</div></> : null}
+    {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} to={it.parent} />)}</div></> : null}
     <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={toggle}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
     {on ? <div id="pickw" className="pickw" onKeyDown={esc}><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" aria-controls="pick" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
-    {it.type === 'feat' ? null : <><H>{'Waiting on this '}<span>{out.length}</span></H><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
+    {it.type === 'feat' ? null : <><H>{'Waiting on this '}<span>{out.length}</span></H><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} to={n.id} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
   </>;
 }
 
