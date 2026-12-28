@@ -28,7 +28,7 @@ function Gone({ then }: { then: () => void }) {
   return null;
 }
 
-/** One message. last: the newest, which has the ids. alone: no other is there. wait: F8 is here, perhaps before Radix
+/** One message. last: the newest of those shown, which has the ids. alone: no other is there. wait: F8 is here, perhaps before Radix
  * listens for the focus, which it does a moment after the first message shows. */
 function Message({ t, last, alone, wait, leave }: { t: ToastMsg; last: boolean; alone: boolean; wait: boolean; leave: () => void }) {
   const [ms] = useState(() => left.get(t) ?? (t.act ? TOAST_ACT_MS : TOAST_MS)), run = useRef({ ms, since: 0 }), clicked = useRef(false), touch = useRef(false), li = useRef<HTMLLIElement>(null);
@@ -59,7 +59,7 @@ function Message({ t, last, alone, wait, leave }: { t: ToastMsg; last: boolean; 
 }
 
 export function Toasts() {
-  const all = useStore(s => s.toasts), last = useStore(s => newestToast(s.toasts)), some = all.length > 0;
+  const all = useStore(s => s.toasts), last = useStore(s => newestToast(s.toasts)), some = all.length > 0, shown = all.slice(0, TOASTS_MAX), top = newestToast(shown);
   const box = useRef<HTMLOListElement>(null), from = useRef<Element | null>(null);
   // Radix says each message once, as its box appears, so again whenever the boxes come back after an Esc (below). The
   // page's own status line says them instead, from the moment they are sent, and Radix speaks into nothing.
@@ -108,7 +108,7 @@ export function Toasts() {
   }, [some]);
   return <T.Provider label="Message" swipeDirection="right" announcerContainer={mute}>
     <div className="vh" role="status" aria-live="polite">{last ? <span key={last.n}>{last.msg}{last.act ? ` ${last.act.label}: press F8, then Tab.` : ''}</span> : null}</div>
-    {(away ? [] : all.slice(0, TOASTS_MAX)).map(t => <Message key={t.n} t={t} last={t === last} alone={all.length === 1} wait={keys} leave={leave} />)}
+    {(away ? [] : shown).map(t => <Message key={t.n} t={t} last={t === top} alone={all.length === 1} wait={keys} leave={leave} />)}
     <T.Viewport ref={box} className="toasts" label="Messages (F8)" hotkey={[]} />
     {keys && some ? <FocusScope className="vh" onMountAutoFocus={e => { e.preventDefault(); const ts = box.current?.querySelectorAll<HTMLElement>('[data-toast]:not(.held)'); ts?.[ts.length - 1]?.focus() }} onUnmountAutoFocus={e => e.preventDefault()} /> : null}
   </T.Provider>;

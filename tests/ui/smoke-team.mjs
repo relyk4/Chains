@@ -552,6 +552,8 @@ try {
     ok(e?.days[0].from === '10:00' && e.days[0].to === '12:00', 'and saving keeps those hours');
     const blk = () => $(`#ooo-week .wk-b[data-ooo="${e.id}"]`);
     ok(blk()?.textContent.startsWith('Mo10a–12p') && $(`#wk-people [data-person="${ids[MO]}"] .om-pd`)?.textContent.includes('2h'), 'its block sits at its hours, and the people panel counts it: ' + blk()?.textContent);
+    // Three from the steps above are up, and the next would wait for a place.
+    for (const x of $$('.toast-x')) x.click();
     A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
     wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle();
     e = await st();
