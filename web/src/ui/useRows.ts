@@ -55,7 +55,6 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   useLayoutEffect(() => {
     const el = box.current; if (!on || !el) return;
     const top = () => setMargin(Math.round(el.getBoundingClientRect().top + scrollY));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- where the list starts needs it laid out
     top();
     // Something above the list growing or going moves it, and makes the page taller or shorter.
     const ro = new ResizeObserver(top); ro.observe(document.body); return () => ro.disconnect();
