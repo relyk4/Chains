@@ -762,6 +762,8 @@ try {
         ok(same && !key('keypress'), 'the Enter that picked the PI doesn\'t also press Cancel; the next one does (#1030)')}
       await cancel(B);
       ok(/^What you changed in the new PI isn't saved yet/.test(asked) && !B.$('#pi-drop-dlg') && B.$('#pi-name').value === 'PI X' && B.d.activeElement?.id === 'pi-pick', 'picking another PI asks before it drops what was typed, and Cancel keeps it, back on the list (#1030)');
+      B.$('#pi-cap').click(); await settle(); const asksCap = !!B.$('#pi-drop-dlg'); if (asksCap) await cancel(B);
+      ok(asksCap && B.$('#pi-name')?.value === 'PI X' && B.$('#cal-tab-team').getAttribute('aria-selected') === 'true', 'the Capacity tab link asks too, and Cancel stays (#1030)');
       await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); B.$('#pi-drop-ok').click(); await settle();
       ok(B.$('#pi-name').value === p1 && !B.$('#pi-drop-dlg'), 'Drop changes shows the PI picked (#1030)');
       await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
