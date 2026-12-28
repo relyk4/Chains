@@ -28,7 +28,7 @@ import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxMenu, CtxSep as Sep, CtxSub as Sub, CtxWhere } from '../ui/menus';
-import { letGo } from '../ui/press';
+import { dragging, letGo } from '../ui/press';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
 import { statuses } from '../model/statuses';
@@ -87,7 +87,7 @@ function backTo(b: Back | null) {
   if (r) r.focus(o); else (box.querySelector<HTMLElement>(':scope > .gt') ?? box.closest<HTMLElement>('[tabindex]') ?? box).focus(o);
 }
 
-/** Long press on touch: how long, and how far the finger may drift. */
+/** Long press on touch: how long, and how far the finger may drift. One that has begun a drag by then goes on dragging. */
 const HOLD = 550, DRIFT = 10;
 
 export function ContextMenus() {
@@ -108,6 +108,7 @@ export function ContextMenus() {
       cancel();
       const el = e.target as Element, t = resolve(el); if (!t) return;
       e.preventDefault(); e.stopPropagation();
+      if (dragging() && (e as PointerEvent).pointerType === 'touch') return;
       const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : at(el); open(el, t, x, y);
     };
     const key = (e: KeyboardEvent) => {
@@ -120,7 +121,7 @@ export function ContextMenus() {
     const down = (e: PointerEvent) => {
       cancel(); held = false; if (e.pointerType !== 'touch') return;
       const el = e.target as Element, t = resolve(el); if (!t) return;
-      hold = { x: e.clientX, y: e.clientY }; tm = window.setTimeout(() => { hold = null; held = true; open(el, t, e.clientX, e.clientY) }, HOLD);
+      hold = { x: e.clientX, y: e.clientY }; tm = window.setTimeout(() => { hold = null; if (dragging()) return; held = true; open(el, t, e.clientX, e.clientY) }, HOLD);
     };
     const move = (e: PointerEvent) => { if (hold && Math.abs(e.clientX - hold.x) + Math.abs(e.clientY - hold.y) > DRIFT) cancel() };
     const click = (e: MouseEvent) => { if (held) { held = false; e.preventDefault(); e.stopPropagation() } };
