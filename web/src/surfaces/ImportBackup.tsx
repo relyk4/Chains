@@ -1,6 +1,7 @@
 // Restoring a full backup in the Import dialog (#651): what the file holds, a box per plan to pick which to restore
 // (plans already in the list flagged and left unticked), then Restore, which says what came back and what didn't.
 import { useState } from 'react';
+import { stampDay } from '../../../shared/dates';
 import { norm, pl } from '../model/core';
 import { repairPlan } from '../model/importOwn';
 import type { Plan } from '../model/types';
@@ -52,11 +53,11 @@ export function BackupPick({ bk, say }: { bk: Backup; say: (m: string) => void }
   const [withTeam, setWithTeam] = useState(!!bk.team);
   const ok = bk.plans.filter(p => p.data), bad = bk.plans.filter(p => !p.data), pick = ok.filter(p => on.has(p.key));
   const tick = (k: number, v: boolean) => setOn(s => { const n = new Set(s); if (v) n.add(k); else n.delete(k); return n });
-  const when = bk.at ? ` of ${new Date(bk.at * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : '';
+  const when = bk.at ? ` of ${stampDay(bk.at)}` : '';
   const go = async () => {
     setBusy(true); let done = 0, err = '';
     try { for (const p of pick) { await db.create(p.name, p.data); done++ } } catch (e) { err = (e as Error).message }
-    await reloadPlans().catch((e: Error) => toast('Could not load the plan list again: ' + e.message));
+    await reloadPlans().catch((e: Error) => toast.err('Could not load the plan list again: ' + e.message));
     if (err) { setBusy(false); say(`Restored ${done} of ${pl(pick.length, 'plan')}, then the server refused one: ${err}`); return }
     const team = bk.team && withTeam ? await restoreTeam(bk.team) : '';
     setView({ importOpen: false }); toast(restoredSay(done, bk.plans.length, bad.map(p => p.name), ok.length - done) + team);

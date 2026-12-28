@@ -80,7 +80,7 @@ async function jiraFor(team: number): Promise<JiraSync | null> {
     type GlPending = Omit<JiraPending, 'jira'> & { gitlab: string | number };
     const g = await api<Omit<JiraSync, 'source' | 'board_id' | 'pending'> & { scope: string | null; pending: GlPending[] }>('GET', '/api/integrations/gitlab/sprints?team=' + team);
     return g.scope ? { ...g, source: 'gitlab', board_id: g.scope, pending: g.pending.map(({ gitlab, ...p }) => ({ ...p, jira: gitlab })) } : null;
-  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast(`Couldn't load the ${from} sprint sync: ` + (e as Error).message); return null }
+  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast.err(`Couldn't load the ${from} sprint sync: ` + (e as Error).message); return null }
 }
 
 let asked = 0;
@@ -97,7 +97,7 @@ async function loadSprints(): Promise<void> {
     list.team_id !== null ? jiraFor(list.team_id) : null]);
   if (n === asked) { capTable.set(t); perPerson.set(v); jiraSync.set(j?.board_id ? j : null) }
 }
-const reload = () => { loadSprints().catch((e: Error) => toast('Couldn\'t load the sprints: ' + e.message)) };
+const reload = () => { loadSprints().catch((e: Error) => toast.err('Couldn\'t load the sprints: ' + e.message)) };
 people.subscribe(reload);
 calPick.subscribe(reload);
 // An OOO change moves OOO days and flags (#106).
@@ -111,7 +111,7 @@ async function send<T>(method: string, url: string, body: unknown, what: string)
   try { out = await api<T>(method, url, body) } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409 || e.body.error !== 'conflict') throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-    toast(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
+    toast.err(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
   }
   await loadSprints();
   return out;
@@ -163,7 +163,7 @@ function patchRow(s: Sprint, r: CapRow, body: Partial<Record<'planned_sp' | 'com
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409) throw e;
       const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-      toast(`${by} changed ${r.name}'s SP just now, so your change wasn't saved. Showing theirs.`);
+      toast.err(`${by} changed ${r.name}'s SP just now, so your change wasn't saved. Showing theirs.`);
     }
   };
   const p = (rowQueue.get(key) ?? Promise.resolve()).then(run, run);

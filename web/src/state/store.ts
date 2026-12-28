@@ -12,18 +12,19 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { NAMELESS, pulledSay } from '../model/pulledSay';
 import { planDelta, type Delta } from '../model/conflict';
+import { stacked, type ToastAct, type ToastMsg } from '../model/toastStack';
 import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, person, SS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
-import { yearOpt } from '../../../shared/dates';
+import { dayAt, monDay } from '../../../shared/dates';
 import { lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
 /** A team page that fills the main area instead of the plan (#386 Standup, #405 Health check, #390 Ideas). */
-export type TeamTool = 'standup' | 'health' | 'ideas' | 'dashboard';
+export type TeamTool = 'standup' | 'health' | 'ideas' | 'dashboard' | 'news';
 export interface ViewState extends ViewCtx {
   /** The map's Rows switch: Priority instead of Breakdown (#73). Per viewer and plan. */
   prioRows: boolean;
@@ -279,24 +280,19 @@ export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state
 
 // ------------------------------------------------------------------ toasts
 // How long a message stays, and one with a button, so it can be reached; surfaces/Toasts.tsx draws and times them.
-export const TOAST_MS = 4200, TOAST_ACT_MS = 8000, TOASTS_MAX = 3;
-/** One button in a message. Its run may come after other changes, so it undoes only its own change, or says it can't. */
-export interface ToastAct { label: string; run: () => void }
-/** still: it took the place of a message that was showing, so it appears without motion. */
-export interface ToastMsg { msg: string; n: number; act?: ToastAct; still?: boolean }
+export const TOAST_MS = 4200, TOAST_ACT_MS = 8000;
 let toastN = 0;
-/** Show a message, in place of the one without a button that was showing; with `act`, a button too. A message with a
- * button leaves only when its time is up or it is closed: a full stack drops the one without, or the new one waits. */
-export function toast(msg: string, act?: ToastAct) {
-  const xs = state.toasts;
-  set({ toasts: [...(!act || xs.length === TOASTS_MAX ? xs.filter(x => x.act) : xs), { msg, n: ++toastN, act, still: !act && xs.some(x => !x.act) }] });
-}
+function addToast(m: Omit<ToastMsg, 'n'>) { set({ toasts: stacked(state.toasts, { ...m, n: ++toastN }) }) }
+/** Show a message; with `act`, a button too. */
+export function toast(msg: string, act?: ToastAct) { addToast({ msg, act }) }
+/** Say that something failed. */
+toast.err = (msg: string) => addToast({ msg, err: true });
 export const newestToast = (xs: readonly ToastMsg[]) => xs.reduce<ToastMsg | undefined>((a, b) => (a && a.n > b.n ? a : b), undefined);
 export function toastShut(n: number) { set({ toasts: state.toasts.filter(t => t.n !== n) }) }
-/** Takes back the message without a button (a cancelled drag's, which it was updating). */
-export function toastClear() { if (state.toasts.some(t => !t.act)) set({ toasts: state.toasts.filter(t => t.act) }) }
+/** Takes back the plain message (a cancelled drag's, which it was updating). */
+export function toastClear() { if (state.toasts.some(t => !t.act && !t.err)) set({ toasts: state.toasts.filter(t => t.act || t.err) }) }
 /** For a change that throws why it failed: that goes in a toast; true when it went through. */
-export const orToast = (p: Promise<unknown>): Promise<boolean> => p.then(() => true, (e: Error) => { toast(e.message); return false });
+export const orToast = (p: Promise<unknown>): Promise<boolean> => p.then(() => true, (e: Error) => { toast.err(e.message); return false });
 /** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
 export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }
 
@@ -345,8 +341,8 @@ function fltLoad(id: string, S: Plan): Flt {
 }
 
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
-const tmFmt = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const mdFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', ...yearOpt(ts) });
+export const tmFmt = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const mdFmt = (ts: number) => monDay(dayAt(ts));
 export const dtFmt = (ts: number) => mdFmt(ts) + ', ' + tmFmt(ts);
 export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : mdFmt(ts) };
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
@@ -388,7 +384,7 @@ const unsavable = () => !state.cur || goneId === state.cur.id || !canEdit(state)
 function setGone(id: string) {
   goneId = id; clearTimeout(saveT);
   setSave('Not saved: this plan was deleted, or you no longer have access', 'err');
-  toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
+  toast.err('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
 }
 /** Saves s. true: edits were put back for a lock, so what is left is still to be saved. */
 async function saveNow(s: string, force: boolean): Promise<boolean> {
@@ -473,7 +469,7 @@ async function compareClash(by: string) {
  * leavePlan() would hold the person there. */
 export async function conflictLoad() {
   set({ conflict: null }); const id = state.cur!.id;
-  await openPlan(id, e => { if (isGone(e)) { conflicted = false; setGone(id) } else { toast('Could not open that plan: ' + e.message); conflict(clash) } });
+  await openPlan(id, e => { if (isGone(e)) { conflicted = false; setGone(id) } else { toast.err('Could not open that plan: ' + e.message); conflict(clash) } });
 }
 const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
 /** Their copy is kept as a named version first when it was saved by this same name (#617): another tab of yours, or
@@ -485,7 +481,7 @@ export async function conflictKeep() {
   const moot = () => {
     if (!unsavable()) return false;
     conflicted = false;
-    if (goneId === id) setGone(id); else toast('This plan is now view only for you, so your changes can\'t be saved. Export it from the menu to keep them.');
+    if (goneId === id) setGone(id); else toast.err('This plan is now view only for you, so your changes can\'t be saved. Export it from the menu to keep them.');
     return true;
   };
   if (moot()) return;
@@ -495,7 +491,7 @@ export async function conflictKeep() {
       // Saved again meanwhile: ask again about that copy. Else theirs isn't kept, so it isn't saved over either.
       if (e instanceof ApiError && e.status === 409) conflict(e.body);
       else if (isGone(e)) { conflicted = false; setGone(id) }
-      else { conflict(b); toast('Their copy couldn\'t be kept as a version, so yours wasn\'t saved over it: ' + (e as Error).message) }
+      else { conflict(b); toast.err('Their copy couldn\'t be kept as a version, so yours wasn\'t saved over it: ' + (e as Error).message) }
       return;
     }
     if (state.cur?.id !== id || moot()) return;
@@ -518,7 +514,7 @@ export function startOver(other = false) {
 function sayDropped() {
   const was = SS.get(K.dropped); if (!was) return;
   SS.del(K.dropped);
-  toast(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
+  toast.err(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
 }
 /** Leaves the field in focus, so a value still being typed goes in: some give it up only then. */
 function leaveField() { const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur() }
@@ -532,7 +528,7 @@ export async function reloadPlans() {
 /** Behind a sign-in: put the open plan in a team, or none (#102). Saved at once; not a plan edit, so not in Undo. */
 export async function setPlanTeam(team: number | null) {
   const id = state.cur?.id; if (!id) return;
-  try { const p = await db.patch(id, { team }); set({ plans: state.plans.map(x => x.id === id ? { ...x, team: p.team ?? null } : x) }) } catch (e) { toast((e as Error).message) }
+  try { const p = await db.patch(id, { team }); set({ plans: state.plans.map(x => x.id === id ? { ...x, team: p.team ?? null } : x) }) } catch (e) { toast.err((e as Error).message) }
 }
 /** History > Restore: the server's restored plan replaces S, and the plan before it stays in Undo. */
 export function restored(data: unknown, rev: number) {
@@ -592,7 +588,7 @@ function setAccess(r: PlanMeta) {
   if (!lost) return;
   clearTimeout(saveT); lastSaved = JSON.stringify(state.plan.S);
   set({ save: { text: 'View only: changes not saved', cls: 'err', tip: '' } });
-  toast('This plan is now view only for you, so your unsaved changes can\'t be saved. Export it from the menu to keep them, or ask one of its managers for edit access.');
+  toast.err('This plan is now view only for you, so your unsaved changes can\'t be saved. Export it from the menu to keep them, or ask one of its managers for edit access.');
 }
 /** Save version: take the new rev only if nothing else saved in between, or the next autosave would conflict. */
 /** What the page shows of one external's link (#380) once it is linked here; null once unlinked. */
@@ -617,7 +613,7 @@ export async function openPlan(id: string, onFail?: (e: Error) => void) {
   // Loading the saved copy (conflictLoad) opens the same plan: its dialog has been answered.
   if (state.cur && !await leavePlan() && state.cur?.id !== id) { onFail?.(new Error('Someone else saved the plan you were in too. Choose what to keep first, then try again.')); return false }
   const said = backLeft();
-  let p; try { p = await db.get(id) } catch (e) { if (onFail) onFail(e as Error); else toast('Could not open that plan: ' + (e as Error).message); return false }
+  let p; try { p = await db.get(id) } catch (e) { if (onFail) onFail(e as Error); else toast.err('Could not open that plan: ' + (e as Error).message); return false }
   conflicted = false; histClear(); behind = false;
   // The last plan's messages (an Undo) go with it. The first plan of a visit leaves what was said while it loaded, such
   // as why an invite link didn't open (#671).
@@ -649,7 +645,7 @@ let pollT: Timer | undefined, pollP: Promise<void> | null = null, behind = false
 // The server unreachable shows in the account menu (reach); anything else (a bad plan from the server, a bug) is said
 // once until a check succeeds. Checks go on while it is unreachable, so the page sees it come back.
 let pollSaid = false;
-const pollFailed = (e: unknown) => { if (unreachable(e)) { reach(false); return } if (pollSaid) return; pollSaid = true; toast('Couldn\'t check for other people\'s changes: ' + (e as Error).message) };
+const pollFailed = (e: unknown) => { if (unreachable(e)) { reach(false); return } if (pollSaid) return; pollSaid = true; toast.err('Couldn\'t check for other people\'s changes: ' + (e as Error).message) };
 // Until the plans have loaded (boot) there is nothing to check.
 const polling = () => state.bootErr === null && state.gate === null;
 function pollLater() { clearTimeout(pollT); if (polling() && document.visibilityState !== 'hidden') pollT = setTimeout(poll, POLL_MS) }
@@ -742,11 +738,11 @@ document.addEventListener('focusout', e => { if (behind && e.target instanceof E
 export async function newPlan(data: Plan | null, name?: string) {
   if (!await leavePlan()) return null;
   try { const p = await db.create(name || data?.title || 'Untitled plan', norm(data || blank()) ?? blank()); set({ plans: [p, ...state.plans] }); await openPlan(p.id); return p }
-  catch (e) { toast('Could not create the plan: ' + (e as Error).message); return null }
+  catch (e) { toast.err('Could not create the plan: ' + (e as Error).message); return null }
 }
 export async function duplicatePlan() {
   if (!await leavePlan()) return;
-  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
+  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast.err((e as Error).message) }
 }
 export async function archivePlan() {
   if (!await leavePlan()) return;
@@ -755,10 +751,10 @@ export async function archivePlan() {
     if (rest.length) await openPlan(rest[0]!.id); else await lastGone();
     // A new empty plan stands in for the last one (lastGone); say so, or it looks like it came from nowhere (#642).
     toastWithBack(`Plan archived${!rest.length && state.cur ? ', and a new empty one opened, as it was your only plan' : ''}. Find it with the archive button next to Plans in the sidebar.`);
-  } catch (e) { toast((e as Error).message) }
+  } catch (e) { toast.err((e as Error).message) }
 }
 export async function restorePlan(id: string) {
-  try { await db.patch(id, { archived: false }); if (state.cur?.id === id) set({ cur: { ...state.cur, archived: false } }); set({ archList: state.archList.filter(p => p.id !== id), plans: await db.list(false) }); toast('Plan restored to the list.') } catch (e) { toast((e as Error).message) }
+  try { await db.patch(id, { archived: false }); if (state.cur?.id === id) set({ cur: { ...state.cur, archived: false } }); set({ archList: state.archList.filter(p => p.id !== id), plans: await db.list(false) }); toast('Plan restored to the list.') } catch (e) { toast.err((e as Error).message) }
 }
 /** Deletes an archived plan for good. Open here (or one of its scenarios is): the next plan opens in its place. */
 export async function deletePlan(id: string, name: string): Promise<string | null> {
@@ -826,7 +822,7 @@ async function bootRun() {
   try { plans = await db.list(false) } catch (e) { bootFailed(e); return }
   if (state.signin === null && !LS.get(K.user) && !LS.get(K.namehint)) setTimeout(() => { LS.set(K.namehint, '1'); toast('Add your name at the foot of the sidebar so history shows who changed what.') }, 600);
   if (!plans.length) {
-    try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
+    try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast.err('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans, noPlans: !plans.length && state.signin !== null });
   // An item's page (#754) opens its own plan; the last one opened otherwise.

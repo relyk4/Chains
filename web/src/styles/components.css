@@ -363,6 +363,9 @@ body:has(#bulk) .toasts{left:calc(50% + var(--side)/2);bottom:calc(var(--s5) + v
 .toast:not(:has(.toast-act)){order:1}
 .toast-m{min-width:0;margin-right:var(--s2);padding:var(--s1) 0}
 .toast .btn{flex:none}
+/* Closed by a click, and still under the pointer: it keeps its place, so a second click can't land on the next Undo. */
+.toast.held{opacity:0}
+.toast.held>*{visibility:hidden}
 .toast .toast-x{color:inherit}
 @media(hover:hover){.toast .toast-x:hover{color:var(--ink)}}
 /* A swipe to the right closes it. */

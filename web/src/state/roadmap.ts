@@ -8,6 +8,7 @@ import { GRP_ORDER, setGrpDate } from '../model/grpDates';
 import { rmFromPlan, rmItem, type RmBars } from '../model/roadmapPlan';
 import { barDrag, lineSpot, markDrag, rmLayout, showEntry, showRoadmap as shownRoadmap, zOf, type RmShown } from '../model/roadmapView';
 import type { Rag } from '../model/report';
+import { putIn, trail } from '../model/trail';
 import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download } from './api';
 import { fileSafe } from '../model/fileName';
@@ -68,20 +69,22 @@ export function moveLane(id: string, to: number) {
     ls.splice(to, 0, ...ls.splice(at, 1));
   });
 }
+const cutLane = trail(), cutEntry = trail<RmArrow>(a => [a.from, a.to]);
 /** Deletes a lane, its entries and their arrows; the toast's Undo puts them back where they were. */
 export function deleteLane(id: string) {
-  const r0 = store.get().plan.S.roadmap, at = r0?.lanes.findIndex(x => x.id === id) ?? -1, l = r0?.lanes[at];
+  const r0 = store.get().plan.S.roadmap, l = r0?.lanes.find(x => x.id === id);
   if (!r0 || !l) return;
   const es = r0.entries.filter(e => e.lane === id), gone = new Set(es.map(e => e.id)), as = (r0.arrows ?? []).filter(a => gone.has(a.from) || gone.has(a.to));
+  const plan = store.get().cur?.id ?? '', { order } = cutLane(plan, r0.lanes.map(x => x.id), [id]), cut = cutEntry(plan, r0.entries.map(e => e.id), [...gone], as);
   mutate(S => { const r = rm(S); r.lanes = r.lanes.filter(x => x.id !== id); r.entries = r.entries.filter(e => e.lane !== id); dropArrows(r, gone) });
   if (laneEdit.get() === id) laneEdit.set('');
   toast(`Deleted the lane ${l.name.trim() || 'Untitled'}${es.length ? ' and its entries' : ''}`, { label: 'Undo', run: onThisPlan(() => {
     if (store.get().plan.S.roadmap?.lanes.some(x => x.id === id)) { toast('That lane is already back.'); return }
     mutate(S => {
       const r = rm(S);
-      r.lanes.splice(Math.min(at, r.lanes.length), 0, l);
-      r.entries.push(...es.filter(e => !r.entries.some(x => x.id === e.id)));
-      putArrows(r, as);
+      putIn(r.lanes, l, order);
+      for (const e of es) if (!r.entries.some(x => x.id === e.id)) putIn(r.entries, e, cut.order);
+      putArrows(r, cut.links);
     });
   }) });
 }
@@ -256,9 +259,9 @@ export function linkEntry(id: string, ids: string[], decOn: boolean) {
 }
 /** Deletes an entry and its arrows; the toast's Undo puts them back (in its lane, or the first if that lane went too). */
 export function deleteEntry(id: string) {
-  const r0 = store.get().plan.S.roadmap, all = r0?.entries ?? [], at = all.findIndex(x => x.id === id), e = all[at];
+  const r0 = store.get().plan.S.roadmap, all = r0?.entries ?? [], e = all.find(x => x.id === id);
   if (!e) return;
-  const as = (r0?.arrows ?? []).filter(a => a.from === id || a.to === id);
+  const cut = cutEntry(store.get().cur?.id ?? '', all.map(x => x.id), [id], (r0?.arrows ?? []).filter(a => a.from === id || a.to === id));
   mutate(S => { const r = rm(S); r.entries = r.entries.filter(x => x.id !== id); dropArrows(r, new Set([id])) });
   if (rmEdit.get() === id) rmEdit.set(null);
   toast(`Deleted ${e.label.trim() || 'the ' + RM_KINDS[e.kind].toLowerCase()}`, { label: 'Undo', run: onThisPlan(() => {
@@ -267,9 +270,10 @@ export function deleteEntry(id: string) {
     if (!lane) { toast('The roadmap has no lanes now, so the entry can\'t go back.'); return }
     mutate(S => {
       const r = rm(S);
-      r.entries.splice(Math.min(at, r.entries.length), 0, { ...e, lane: lane.id });
-      putArrows(r, as);
+      putIn(r.entries, { ...e, lane: lane.id }, cut.order);
+      putArrows(r, cut.links);
     });
+    if (lane.id !== e.lane) toast(`Its lane is gone, so it went to ${lane.name.trim() || 'Untitled'}.`);
   }) });
 }
 /** A copy of an entry after it (#571), open in the editor: the same dates, look and links, a little lower when it was
@@ -342,6 +346,6 @@ export async function exportRoadmap(kind: 'png' | 'svg') {
   const name = 'relyk-chains-' + fileSafe(store.get().plan.S.title) + '-roadmap';
   if (kind === 'svg') { download(name + '.svg', new Blob([plainSvg(el, look)], { type: 'image/svg+xml' }), 'image/svg+xml'); return }
   const s = pngScale(w, h), img = s === null ? null : await svgImage(snapSvg(el, w, h, look)), blob = img && s !== null ? await slice(img, [[0, w]], 0, h, s) : null;
-  if (!blob) { toast("Couldn't draw the roadmap as an image. Narrow the range or fold lanes, then try again."); return }
+  if (!blob) { toast.err("Couldn't draw the roadmap as an image. Narrow the range or fold lanes, then try again."); return }
   download(name + '.png', blob, 'image/png');
 }

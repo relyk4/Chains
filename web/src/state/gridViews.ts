@@ -3,6 +3,7 @@
 // through mutate() so Undo, versions and History see them. The "edited" draft is never stored: reloading drops it.
 import { DEFAULT_ID, defaultView, sameView } from '../model/gridCols';
 import { nid, normViews } from '../model/core';
+import { putIn, trail } from '../model/trail';
 import type { GridView } from '../model/types';
 import { cell } from './cell';
 import { K, LS, person } from './prefs';
@@ -85,11 +86,12 @@ export function shareGridView(id: string, on: boolean) {
   if (on) { setShared(vs => [...vs, v]); put({ mine: s.mine.filter(x => x.id !== id) }); toast(`${v.name} is now shared with everyone who opens this plan`) }
   else { setShared(vs => vs.filter(x => x.id !== id)); put({ mine: [...s.mine, v] }); toast(`${v.name} is now only in your views`) }
 }
+const drop = trail();
 export function deleteGridView(id: string) {
   const s = gv.get(), v = find(s, id); if (!v) return;
-  const own = s.mine.some(x => x.id === id);
+  const own = s.mine.some(x => x.id === id), { order } = drop(store.get().cur?.id ?? '', s.mine.map(x => x.id), [id]);
   if (own) put({ mine: s.mine.filter(x => x.id !== id) }); else setShared(vs => vs.filter(x => x.id !== id));
   if (s.active === id) put({ active: DEFAULT_ID, draft: null });
   // A private view isn't in the plan's Undo, so the toast brings it back, and shows it unless another was picked since; a shared one comes back with Undo.
-  toast(`Deleted the view ${v.name}`, own ? { label: 'Undo', run: () => { const now = gv.get(); put({ mine: [...now.mine, v], ...(s.active === id && now.active === DEFAULT_ID && !now.draft ? { active: id } : {}) }) } } : undefined);
+  toast(`Deleted the view ${v.name}`, own ? { label: 'Undo', run: () => { const now = gv.get(), mine = [...now.mine]; putIn(mine, v, order); put({ mine, ...(s.active === id && now.active === DEFAULT_ID && !now.draft ? { active: id } : {}) }) } } : undefined);
 }

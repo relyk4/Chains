@@ -12,8 +12,9 @@
 .ov[data-state=open]{animation:come var(--dur) ease-out}
 .dlg[data-state=open]{--come-y:var(--s3);animation:come var(--dur) ease-out}
 /* A message that takes the place of another, or comes back after an Esc went through, is just there (Toasts.tsx). */
-.toast[data-state=open]:not(.still){--come-y:var(--s3);animation:come var(--dur) ease-out}
+.toast[data-state=open]:not(.still,.held){--come-y:var(--s3);animation:come var(--dur) ease-out}
 .toast[data-state=closed]{pointer-events:none;animation:go var(--dur) ease-in forwards}
+.toast.held{animation:go var(--dur) ease-in}
 /* A folded section's content fades in as it unfolds and is gone at once as it folds. Where the browser can't, it is just there. */
 details::details-content{opacity:0}
 details[open]::details-content{opacity:1;transition:opacity var(--dur) ease-out}

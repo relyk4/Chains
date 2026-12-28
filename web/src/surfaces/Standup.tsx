@@ -3,7 +3,7 @@
 // yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
 // open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
 import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
-import { dayNum, monDay, weekday } from '../../../shared/dates';
+import { dayNum, monDay, weekday, yearDay } from '../../../shared/dates';
 import { BACK_DAYS } from '../../../shared/standup';
 import { freezeLinks, hasLinks, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
@@ -25,7 +25,6 @@ import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
 import { ChatButton, ChatPanel } from './Chat';
 import { ToolPage } from './ToolPage';
-import { when } from './Retro';
 
 /** The sidebar's Standup button, under Retrospectives'. */
 export function StandupButton({ on }: { on: boolean }) {
@@ -200,14 +199,14 @@ function HistoryList({ who, onClose }: { who: { person: number | null; name: str
   const [list, setList] = useState<Entry[] | null>(null), rev = standupDay.use()?.rev;
   useEffect(() => {
     let live = true;
-    standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast('Couldn\'t load the history: ' + e.message); setList([]) } });
+    standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast.err('Couldn\'t load the history: ' + e.message); setList([]) } });
     return () => { live = false };
   }, [who.person, rev]);
   const days = [...new Set((list ?? []).map(e => e.day))];
   return <>
     <h2 id="su-hist-h">{`${who.name}: last 30 days`}</h2>
     {!list ? <Skeleton label="Loading the history" /> : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
-      : <div className="su-hist">{days.map(d => <Section key={d} title={when(Date.parse(d + 'T12:00:00Z') / 1000)}>
+      : <div className="su-hist">{days.map(d => <Section key={d} title={yearDay(d)}>
         {list.filter(e => e.day === d).map(e => <EntryCard key={e.id} e={e} />)}
       </Section>)}</div>}
     <div className="btns"><button className="btn" type="button" onClick={onClose}>Close</button></div>

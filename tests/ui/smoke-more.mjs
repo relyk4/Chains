@@ -723,6 +723,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#more-btn').click(); await settle();
   ok($('#more [data-m=dup]') && !$('#more [data-m=arch]'), 'a scenario\'s More menu has no Archive plan; Discard is its way out (#619)');
   (d.activeElement ?? d).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await until(() => !$('#more [data-m=dup]'), 'the More menu closed');
+  // Discarding or applying one takes its bar away before it is done: the next scenario doesn't open on the question (#992).
+  {const ask = async (b, what) => {
+    $(b).focus(); $(b).click(); await until(() => $('#sc-confirm-ok'), 'the question'); $('#sc-confirm-ok').click(); await until(() => !$('#sc-bar'), 'the live plan again'); await saved();
+    const focus = d.activeElement !== d.body;
+    $('#more-btn').click(); await settle(); $('#more [data-m=scn]').click(); await until(() => $('#sc-name'), 'the Scenarios dialog');
+    typeTo($('#sc-name'), 'Smoke what-if'); $('#sc-fork').click(); await until(() => $('#sc-bar #cmpbar'), 'the next scenario'); await settle();
+    ok(focus && !$('#sc-confirm-dlg'), `${what} a scenario keeps the focus on the page, and the next one opens without the question (#992)`);
+    if ($('#sc-confirm-dlg')) {$$('#sc-confirm-dlg button').find(b => b.textContent === 'Cancel').click(); await settle()}
+  };
+  await ask('#sc-discard', 'Discarding'); await ask('#sc-apply', 'Applying')}
   $('#sc-back').click(); await until(() => !$('#sc-bar'), 'back on the live plan');
   $('#more-btn').click(); await settle(); $('#more [data-m=dup]').click(); await saved();
   ok($$('#plans [data-plan]').length === nPlans + 1 && /^Copy of /.test($('#plans .rli:is(.on,.cur) .rln').textContent) && /Copied/.test($('#toast').textContent), 'More > Duplicate plan opens the copy');

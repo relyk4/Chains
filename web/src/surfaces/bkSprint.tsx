@@ -41,7 +41,7 @@ export const goReport = (s: Sprint) => goCapacity(s, '#sprep-h');
 /** The sprint's part of its section menu. */
 export function SprintItems({ s, canEdit }: { s: Sprint; canEdit: boolean }) {
   const edit = useCanEdit(), { S } = usePlan(), own = useOwnCal(s.team_id);
-  const del = () => { capOf(s).then(t => opened.set({ k: 'del', t }), (e: Error) => toast(e.message)) };
+  const del = () => { capOf(s).then(t => opened.set({ k: 'del', t }), (e: Error) => toast.err(e.message)) };
   return <>
     {canEdit ? <MItem data-sprint-act="edit" onSelect={() => opened.set({ k: 'form', s })}><Ico n="pencil" />Edit sprint…</MItem> : null}
     {edit ? <MItem data-sprint-act="move" disabled={!S.items.some(i => i.sprint === s.name)} onSelect={() => opened.set({ k: 'move', s })}><Ico n="chev-right" />Move all tasks to…</MItem> : null}
@@ -85,18 +85,14 @@ function MoveAll({ s, cal }: { s: Sprint; cal: CalNames }) {
 
 /** Deletes the sprint, then takes its tasks out of it as one Undo step: a refused delete leaves the plan as it was. */
 function Delete({ t, cal }: { t: CapTable; cal: CalNames }) {
-  const s = t.sprint, { S } = usePlan(), [err, setErr] = useState(''), [busy, setBusy] = useState(false), ties = useTies({ all: cal.list, pis: cal.piList, ours: true, today: today() })(s);
+  const s = t.sprint, { S } = usePlan(), ties = useTies({ all: cal.list, pis: cal.piList, ours: true, today: today() })(s);
   const edit = useCanEdit(), its = edit ? S.items.filter(i => i.sprint === s.name) : [];
   const back = its.length ? `${itemsN(its)} in ${S.title} ${its.length === 1 ? 'goes' : 'go'} back to the backlog.` : 'No tasks in this plan are in it.';
   const go = async () => {
-    setBusy(true); setErr('');
-    try {
-      if (!await deleteSprint(s)) { close(); return }
-      reloadCal();
-      if (its.length) mutate(P => emptySprint(P, s.name, null));
-      toast(`Sprint "${s.name}" deleted.`);
-      close();
-    } catch (e) { setErr((e as Error).message); setBusy(false) }
+    if (!await deleteSprint(s)) return;
+    reloadCal();
+    if (its.length) mutate(P => emptySprint(P, s.name, null));
+    toast(`Sprint "${s.name}" deleted.`);
   };
-  return <DelAsk s={s} text={`${back} ${sprintGoes(t, edit ? { ...ties, tasks: 0 } : ties) || 'This can\'t be undone.'}`} err={err} busy={busy} onDel={() => void go()} onClose={close} />;
+  return <DelAsk s={s} text={`${back} ${sprintGoes(t, edit ? { ...ties, tasks: 0 } : ties) || 'This can\'t be undone.'}`} run={go} onClose={close} />;
 }

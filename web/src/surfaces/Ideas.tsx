@@ -2,6 +2,7 @@
 // a sign-in and while its module is on. Add one, vote, set its status, and promote it into a plan you can edit as a
 // task or a feature; a promoted idea links to its item. Most votes first.
 import { useEffect, useState, type FormEvent } from 'react';
+import { stampDay } from '../../../shared/dates';
 import { norm } from '../model/core';
 import { FACTORS, scoreFrom } from '../../../shared/score';
 import { numIn } from '../model/numText';
@@ -21,7 +22,6 @@ import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
-import { when } from './Retro';
 import { ToolPage } from './ToolPage';
 
 const STATUSES = Object.keys(STATUS_LABEL) as IdeaStatus[];
@@ -123,7 +123,7 @@ function IdeaCard({ i, onPromote, onScore, onEdit, onDelete }: { i: Idea; onProm
       </RowMenu> : null}
     </CardHead>
     {i.description ? <CardText>{i.description}</CardText> : null}
-    <Meta>{`${asker === i.by_name ? `Asked by ${asker}` : `Asked by ${asker} · added by ${i.by_name}`}, ${when(i.created)} · ${i.team ?? 'Anyone signed in'}`}</Meta>
+    <Meta>{`${asker === i.by_name ? `Asked by ${asker}` : `Asked by ${asker} · added by ${i.by_name}`}, ${stampDay(i.created)} · ${i.team ?? 'Anyone signed in'}`}</Meta>
     {pr || i.can_edit ? <div className="btns">
       {pr ? (pr.plan && pr.plan_name ? <button className="btn sm" data-promoted={i.id} onClick={() => { if (pr.plan) void openPlan(pr.plan).then(ok => { if (ok) go(pr.item) }) }}>
         <Ico n="link" />{`${pr.type === 'task' ? 'Task' : 'Feature'} in ${pr.plan_name}`}</button> : <span className="chip" data-promoted={i.id}>In a plan</span>)
@@ -152,7 +152,7 @@ function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
       if (!live) return;
       const all = norm(r.data)?.items ?? [], of = (t: string) => all.filter(i => i.type === t).map(i => ({ id: i.id, name: i.name || 'Untitled' }));
       setItems({ plan, feats: of('feat'), objs: of('obj') });
-    }, (e: Error) => toast('Couldn\'t load that plan: ' + e.message));
+    }, (e: Error) => toast.err('Couldn\'t load that plan: ' + e.message));
     return () => { live = false };
   }, [plan]);
   const list = items && items.plan === plan ? (type === 'task' ? items.feats : items.objs) : null, pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';

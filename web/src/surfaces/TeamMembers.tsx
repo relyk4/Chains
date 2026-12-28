@@ -43,7 +43,7 @@ export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; on
     return () => { live = false };
   }, [t, data]);
   const remove = (p: Person) => {
-    setTeams([p], null, me.id).then(f => { if (f.length) toast(f.join('. ')); else if (p.id === me.id) onLeft() }, (e: Error) => toast(e.message));
+    setTeams([p], null, me.id).then(f => { if (f.length) toast(f.join('. ')); else if (p.id === me.id) onLeft() }, (e: Error) => toast.err(e.message));
   };
   return <section className="pt-sec pt-mem" id="pt-members" aria-labelledby="pt-mem-h">
     <div className="pt-mem-top"><h3 className="pt-h" id="pt-mem-h">Members{list ? <Count n={list.length} /> : null}</h3>
@@ -55,7 +55,7 @@ export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; on
           <span className="pt-mm-2"><PrivChip p={p} data={data} /><span className="pt-meta">{p.last_seen ? `Seen ${ago(p.last_seen)}` : 'Never signed in'}</span></span></span><RoleChip p={p} /></span>
         <span className="pt-mem-act">{p.can.includes('privs') ? <RowMenu id={'pt-mm-' + p.id} className="pt-mo" label={`Privileges of ${nameOf(p)}`} tip="Privileges">
           <Check id={'pt-mm-sp-' + p.id} checked={roleLeads(p.role, p.team_id, t.id) || !!p.privs?.some(g => g.team_id === t.id)} disabled={roleLeads(p.role, p.team_id, t.id)} tip={roleLeads(p.role, p.team_id, t.id) ? 'Comes with their role' : `Create, edit, delete, start and close ${t.name}'s sprints`}
-            onSelect={() => { editPerson(p, { privs: withGrant(p.privs ?? [], t.id, !p.privs?.some(g => g.team_id === t.id)) }).catch((e: Error) => toast(e.message)) }}>Manage sprints</Check></RowMenu> : null}
+            onSelect={() => { editPerson(p, { privs: withGrant(p.privs ?? [], t.id, !p.privs?.some(g => g.team_id === t.id)) }).catch((e: Error) => toast.err(e.message)) }}>Manage sprints</Check></RowMenu> : null}
         {!t.follows && p.can.includes('team') ? <IconButton icon="x" className="sm quiet" data-rm={p.id} label={`Remove ${nameOf(p)} from ${t.name}`} tip="Remove from team"
           onClick={() => { if (losesPm(p, me)) setAsk(true); else remove(p) }} /> : null}</span>
         {ask && p.id === me.id ? <div className="pt-ask" role="alert"><span className="hint">{`You'll lose PM access to ${t.name}.`}</span><span className="grow"></span>

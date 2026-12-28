@@ -77,7 +77,7 @@ export function usePlanHistory(from: number, what: string, of?: PlanRef): { rows
     if (!plan) return;
     let live = true;
     historySince(plan, from).then(r => { if (live) setGot({ key, ...r }) })
-      .catch((e: Error) => { if (live) toast(`Couldn't load the plan's history for ${what}: ${e.message}`) });
+      .catch((e: Error) => { if (live) toast.err(`Couldn't load the plan's history for ${what}: ${e.message}`) });
     return () => { live = false };
   }, [plan, key, from, what]);
   return got?.key.startsWith(at) ? got : null;

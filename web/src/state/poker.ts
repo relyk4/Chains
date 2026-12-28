@@ -5,6 +5,7 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
+import { copyLink } from './clipboard';
 import { orToast, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
@@ -100,7 +101,7 @@ export async function joinSession(id: string) {
     pokerSession.set({ s, at: performance.now() });
     history.replaceState(null, '', '#poker=' + s.id);
     if (!store.get().v.poker) showPoker();
-  } catch (e) { toast('Couldn\'t join that session: ' + (e as Error).message); void poll() }
+  } catch (e) { toast.err('Couldn\'t join that session: ' + (e as Error).message); void poll() }
   later();
 }
 export async function newSession(name: string) {
@@ -124,9 +125,7 @@ export async function endSession() {
 }
 const inviteLink = (id: string) => `${location.origin}${location.pathname}#poker=${id}`;
 export function copyInvite(id: string) {
-  const link = inviteLink(id);
-  // No clipboard (a plain-http page, or permission refused): say so, with the link to copy by hand.
-  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied.'), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+  void copyLink(inviteLink(id), 'Invite link copied.', 'Couldn\'t copy the invite link. Copy it by hand:');
 }
 
 /** The story the page shows, which a vote or a move is for. */
@@ -183,7 +182,7 @@ export interface TeamDeck { id: string; name: string; cards: string[]; sp: (numb
 /** The team decks you can see, loaded when the session options or the decks dialog open. */
 export const pokerDecks = cell<TeamDeck[] | null>(null);
 export async function loadDecks() {
-  try { pokerDecks.set((await api<{ decks: TeamDeck[] }>('GET', '/api/poker/decks')).decks) } catch (e) { toast('Couldn\'t load the team decks: ' + (e as Error).message) }
+  try { pokerDecks.set((await api<{ decks: TeamDeck[] }>('GET', '/api/poker/decks')).decks) } catch (e) { toast.err('Couldn\'t load the team decks: ' + (e as Error).message) }
 }
 /** Add a deck (id null) or change one; true when it saved. */
 export async function saveDeck(id: string | null, d: { name: string; cards: string[]; sp: (number | null)[] }) {
@@ -192,10 +191,11 @@ export async function saveDeck(id: string | null, d: { name: string; cards: stri
     toast(id ? `Deck "${d.name}" saved.` : `Deck "${d.name}" added. Pick it under Deck.`);
     await loadDecks();
     return true;
-  } catch (e) { toast('Couldn\'t save the deck: ' + (e as Error).message); return false }
+  } catch (e) { toast.err('Couldn\'t save the deck: ' + (e as Error).message); return false }
 }
-/** Delete a deck; true when it's gone. */
+/** Delete a deck. */
 export async function deleteDeck(d: TeamDeck) {
-  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}); toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`); await loadDecks(); return true }
-  catch (e) { toast('Couldn\'t delete the deck: ' + (e as Error).message); return false }
+  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}) } catch (e) { throw new Error('Couldn\'t delete the deck: ' + (e as Error).message, { cause: e }) }
+  toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`);
+  await loadDecks();
 }
