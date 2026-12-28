@@ -42,6 +42,13 @@ describe("EditsTest", () => {
       expect(d.decisions.map((x: Json) => [x.title, x.status, x.items])).toEqual([["Parse CSV first", "decided", ["t2"]]]);
       // A note makes it a named version.
       expect((await as(PAT, "GET", `/api/plans/${pid}/versions`))[0]).toMatchObject({ note: "Ingest", user: "Pat Manager" });
+      // A restore's note says the version's time as the page wrote it, or a 12-hour one of the server's (#623).
+      const vs = await as(PAT, "GET", `/api/plans/${pid}/versions`);
+      await as(PAT, "POST", `/api/plans/${pid}/restore`, { version_id: vs[0].id, when: "Nov 10 7:00 AM" });
+      await as(PAT, "POST", `/api/plans/${pid}/restore`, { version_id: vs[0].id });
+      const notes = (await as(PAT, "GET", `/api/plans/${pid}/versions`)).map((v: Json) => v.note);
+      expect(notes[1]).toBe("Restored version from Nov 10 7:00 AM");
+      expect(notes[0]).toMatch(/^Restored version from [A-Z][a-z]{2} \d{1,2} \d{1,2}:\d\d [AP]M$/);
       // Moving the third task first under the original feature.
       await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "move", id: r.added[2], parent: "f1", after: null }] });
       const items = (await get()).data.items.filter((i: Json) => i.parent === "f1").map((i: Json) => i.id);

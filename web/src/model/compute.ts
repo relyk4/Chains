@@ -1,7 +1,7 @@
 // compute(), relStats(), calc(), recalc(), the status filter, rowsVisible(), selChain() and focusSet().
 // Ported from the classic core.js (kept in web/test/classic/). The classic page read globals (S, C, map, kids, sel, …); here each function takes the
 // plan, the computed results and the view state it needs. test/golden.test.ts checks them against core.js.
-import { dn, fd, days } from './core';
+import { dn, fd, days, KIND, LBL } from './core';
 import { today } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
 import { hasLabel, labKey } from './labels';
@@ -214,7 +214,7 @@ export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
 export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
 const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
 /** Is this item the viewer's for My work: owned by the signed-in person, or by the owner text picked without one? */
-/** Owner text as the Owner filter and My work compare it: trimmed, in any case. */
+/** Owner text, and a task's Team, as they are compared: trimmed, in any case. */
 export const ownKey = (o: string) => o.trim().toLowerCase();
 /** A name's initials for an avatar: the first letter of its first two words (a login splits at @ . _ -). */
 /** Every owner the plan's tasks name, then `extra` (people, saved filter picks), once each in any case as first
@@ -223,6 +223,12 @@ export function planOwners(C: { order: readonly Item[] }, extra: readonly string
   const m = new Map<string, string>();
   for (const n of [...C.order.map(t => t.owner), ...extra]) { const k = ownKey(n); if (k && !m.has(k)) m.set(k, n.trim()) }
   return [...m.values()].sort((a, b) => a.localeCompare(b));
+}
+/** Every team the items name, once each in any case as first written (as the Gantt's By team), by name. */
+export function planTeams(items: readonly Pick<Item, 'team'>[]): { key: string; name: string }[] {
+  const m = new Map<string, string>();
+  for (const n of items) { const k = ownKey(n.team); if (k && !m.has(k)) m.set(k, n.team.trim()) }
+  return [...m].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
@@ -261,6 +267,20 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  for (const f of S.items) if (f.type === 'feat') { const ts = tasksUnder(C, f); if (!ts.length || f.id === sel || ts.some(t => s.has(t.id)) || anyIn(f)) s.add(f.id) }
  for (const o of S.items) if (o.type === 'obj') { const fs = (C.kids[o.id] || []).filter(f => f.type === 'feat'); if (!fs.length || o.id === sel || fs.some(f => s.has(f.id)) || anyIn(o)) s.add(o.id) }
  return s;
+}
+/** Why the filter hides n, for its ghost on the map (#552, #616): a word or two and the same for a tip, both '' when the
+ * reason has no short name. Only a task the Sprint filter hides names its sprint. */
+export function whyHidden(C: Computed, v: Pick<ViewCtx, 'flt' | 'who'>, n: Item): { word: string; tip: string } {
+ const flt = v.flt, who = v.who ?? null;
+ if (n.type === 'feat' || n.type === 'obj') return { word: KIND[n.type].toLowerCase(), tip: 'none of its tasks show' };
+ if (n.type === 'task' && flt.sprints?.length && !flt.sprints.includes(n.sprint || '')) return { word: n.sprint || 'no sprint', tip: n.sprint ? 'in ' + n.sprint : 'no sprint' };
+ const st = n.type === 'task' ? C.eff[n.id]! : 'done';
+ if (n.type === 'task' ? flt.hide.includes(st) : flt.hide.includes('done') && C.done(n.id)) { const w = (n.type === 'ext' ? 'Delivered' : n.type === 'ms' ? 'Reached' : LBL[st]!.split(',')[0]!).toLowerCase(); return { word: w, tip: w } }
+ // Its owner only where a filter on people hides it: Owner, Team or My work.
+ const notTheirs = () => !!flt.owners?.length && !flt.owners.some(o => ownKey(o) === ownKey(n.owner)) || !!flt.teams?.length && !!who && !flt.teams.includes(ownerOf(n, who.people)?.team_id ?? -1)
+  || flt.mine !== undefined && mineOn(flt, who) && !mineSet(C, flt.mine, who).has(n.id);
+ if (n.type === 'task' && notTheirs()) return { word: n.owner.trim() || 'no owner', tip: n.owner.trim() ? 'owned by ' + n.owner.trim() : 'no owner' };
+ return { word: '', tip: '' };
 }
 /** The steps the map shows: all, or with the filter's "Close up empty steps" only those holding a shown task. */
 export function stepsShown(C: Computed, flt: Flt) {
