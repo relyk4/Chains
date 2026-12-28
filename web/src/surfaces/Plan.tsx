@@ -233,13 +233,16 @@ function CapCell({ s, r, ended, who, ip, edit, cols }: { s: Sprint; r: CapRow | 
 /** Edit sprints… (#227): the team's PIs, each a name, an optional tracker id, its sprints (they must follow each
  * other; one taken from another PI moves) and its IP sprint. Sprint dates and cadence stay on the Capacity tab. */
 export function PiDialog({ list, onClose }: { list: Sprints; onClose: () => void }) {
-  const [pick, setPick] = useState<number | 'new'>(list.pis[0]?.id ?? 'new'), [dirty, setDirty] = useState(false);
+  // next: the PI picked while this one has unsaved changes, until you say whether to drop them.
+  const [pick, setPick] = useState<number | 'new'>(list.pis[0]?.id ?? 'new'), [next, setNext] = useState<number | 'new' | null>(null), [dirty, setDirty] = useState(false);
   const pi = pick === 'new' ? null : list.pis.find(p => p.id === pick) ?? null;
   return <DialogShell open onClose={onClose} className="ooo-dlg pi-dlg" id="pi-dlg" labelledBy="pi-h" dismiss="form" dirty={dirty}>
     <h2 id="pi-h">PIs and sprints</h2>
-    <label className="field">PI<Select id="pi-pick" value={String(pick)} onChange={v => setPick(v === 'new' ? 'new' : +v)}
+    <label className="field">PI<Select id="pi-pick" value={String(pick)} onChange={v => (dirty ? setNext : setPick)(v === 'new' ? 'new' : +v)}
       options={[...list.pis.map(p => ({ v: String(p.id), l: p.name + (p.start ? ` · ${span(p.start, p.end!)}` : ' · no sprints') })), { v: 'new', l: 'New PI…' }]} /></label>
     <PiForm key={pick} pi={pi} list={list} onDone={id => (id === null ? onClose() : setPick(id))} onClose={onClose} onDirty={setDirty} />
+    {next !== null ? <Confirm id="pi-drop" title="Drop your changes?" ok="Drop changes" danger run={() => { setPick(next); return Promise.resolve() }} onClose={() => setNext(null)}>
+      <p>{`What you changed in ${pi?.name ?? 'the new PI'} isn't saved yet. Cancel to go back and save it.`}</p></Confirm> : null}
   </DialogShell>;
 }
 

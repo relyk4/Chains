@@ -27,7 +27,7 @@ function toHeading(d: Document) {
 }
 /** Focus back to b, or the button drawn in its place. A list that comes in later may still take it off the page (a deleted
  * idea's row, #992): then the focus goes on to the heading. */
-function giveBack(b: HTMLElement) {
+export function giveBack(b: HTMLElement) {
   const d = b.ownerDocument, to = b.isConnected ? b : b.id ? d.getElementById(b.id) : null; to?.focus();
   if (!to || d.activeElement !== to) { toHeading(d); return }
   const seen = new MutationObserver(() => {
