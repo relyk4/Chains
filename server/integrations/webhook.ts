@@ -71,7 +71,8 @@ export async function testHook(): Promise<Dict> {
 // Per plan: the last change already posted, and whether a post is waiting out the gap.
 const seen = new Map<string, number>(), waiting = new Set<string>();
 
-type Change = { id: number; user: string; item_name: string; field: string; old: string; new: string };
+/** old is null where it may have been typed while the plan was restricted: the post leaves it out. */
+type Change = { id: number; user: string; item_name: string; field: string; old: string | null; new: string };
 
 /** After a save of plan `pid` (its changes logged): post them now, or after the gap when it posted lately. */
 export function hookChanged(pid: string): void {
@@ -81,11 +82,14 @@ export function hookChanged(pid: string): void {
 
 /** The changes of an open plan to post: those after `last`, the last one posted; with none posted since the server
  * started, this save's on. Never what changed while the plan was restricted (#935): it is open now, so its last access
- * change is the one that opened it, and nothing before that is posted. */
+ * change is the one that opened it, and nothing before that is posted, nor the value a field had then. */
 export function unposted(con: Database, pid: string, last: number | undefined): Change[] {
   const max = (where: string, ...args: string[]) => (con.query(`SELECT max(id) AS m FROM changes WHERE plan_id=? AND ${where}`).get(pid, ...args) as { m: number | null }).m ?? 0;
   const from = last ?? max("rev<(SELECT rev FROM plans WHERE id=?)", pid), opened = max("item_type='plan' AND field='Access'");
-  return con.query("SELECT id, user, item_name, field, old, new FROM changes WHERE plan_id=? AND id>? AND id>=? ORDER BY id").all(pid, from, opened) as Change[];
+  return con.query(`SELECT id, user, item_name, field, new,
+    CASE WHEN ?1>0 AND id>?1 AND field<>'Deleted' AND NOT EXISTS (SELECT 1 FROM changes b
+      WHERE b.plan_id=a.plan_id AND b.item_id=a.item_id AND b.field=a.field AND b.id>?1 AND b.id<a.id) THEN NULL ELSE old END AS old
+    FROM changes a WHERE plan_id=?2 AND id>?3 AND id>=?1 ORDER BY id`).all(opened, pid, from) as Change[];
 }
 
 async function hookPost(pid: string): Promise<void> {
@@ -103,7 +107,7 @@ async function hookPost(pid: string): Promise<void> {
   waiting.add(pid);
   setTimeout(() => { waiting.delete(pid); if ((seen.get(pid) ?? 0) < lastId(pid)) void hookPost(pid) }, GAP * 1000);
   const who = [...new Set(got.rows.map(r => r.user || "Someone"))].join(", ");
-  const line = (r: Change) => `• ${r.item_name ? r.item_name + ": " : ""}${r.field}${r.old || r.new ? `: ${r.old || "(none)"} → ${r.new || "(none)"}` : ""}`;
+  const line = (r: Change) => `• ${r.item_name ? r.item_name + ": " : ""}${r.field}${r.old === null ? `: ${r.new || "(none)"}` : r.old || r.new ? `: ${r.old || "(none)"} → ${r.new || "(none)"}` : ""}`;
   const more = got.rows.length - LINES;
   const text = [`${who} changed ${got.name}`, ...got.rows.slice(0, LINES).map(line), ...more > 0 ? [`…and ${more} more`] : []].join("\n");
   try {
