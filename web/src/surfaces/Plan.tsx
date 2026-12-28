@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { dayPair, holidays, isoDay, monDay, observed, weekday, yearPair } from '../../../shared/dates';
 import { activeSprint } from '../../../shared/sprintstate';
 import { MAX_SP } from '../../../shared/plan';
+import { whoColor } from '../model/compute';
 import { DOW, pl, sameName } from '../model/core';
 import { bands, diff, load, piTotal, planDays, tally, type Plan, type Sum } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
@@ -24,10 +25,10 @@ import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
+import { cx } from '../ui/cx';
 import { commitSp, FlagActs, NOT_COUNTED_TIP, spWhy } from './Capacity';
 import { daysOff, Row, showToday, type Form } from './Ooo';
 import { PiSummary } from './PiObjectives';
-import { whoColor } from './OooMonth';
 
 type Drag = { person: number; a: string; b: string } | null;
 type APlan = Plan<Sprint, Pi>;
@@ -74,7 +75,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   const hol = new Map(years.flatMap(y => holidays(y, ov)).map(h => [h.date, h.name]));
   const fedOff = new Set(ov.off ?? []), fed = new Set(years.flatMap(y => observed(y)).map(h => h.date).filter(d => !fedOff.has(d)));
   const starts = new Set(bs.slice(1).map(b => b.first));
-  const cls = (n: number) => [weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy', starts.has(n) && 'sps'].filter(Boolean).join(' ') || undefined;
+  const cls = (n: number) => cx(weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy', starts.has(n) && 'sps');
   const workedOf = (id: number) => new Set(data.worked.filter(w => w.person_id === id).map(w => w.day));
   const offOf = (id: number) => daysOff(data.ooo.filter(o => o.person_id === id), fedOf(data, id, fed), workedOf(id), plan.from, plan.to);
   const tables = cap?.tables ?? [], tableOf = (s: Sprint) => tables.find(t => t.sprint.id === s.id);
