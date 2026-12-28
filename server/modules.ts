@@ -6,6 +6,7 @@
 import type { Database } from "bun:sqlite";
 import { audit } from "./audit";
 import { logTeamChange } from "./changes";
+import { endRooms } from "./chat";
 import { now, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
@@ -113,8 +114,15 @@ export function setOption(con: Database, me: Person, id: string, opt: string, on
   put(con, `${id}.${opt}`, on);
   logTeamChange(con, me, "module_option", `${id}.${opt}`, null, { name: o.name, module: m.name, on: !on }, { name: o.name, module: m.name, on }, ts);
   audit(con, me, "module_option", `${m.name}: ${o.name}`, on ? "Off" : "On", on ? "On" : "Off");
+  endChats(con);
   return true;
 }
+
+/** A kind of chat room (chatRoutes.ts) and the module it belongs to. */
+const CHAT_ROOMS: Record<string, string> = { poker: "poker" };
+/** End the chats of every module that is off, or whose chat is (#863): what was said goes, rather than wait for it to be
+ * turned on again. */
+function endChats(con: Database) { for (const [kind, id] of Object.entries(CHAT_ROOMS)) if (!optionOn(con, id, "chat")) endRooms(kind) }
 
 export function moduleOn(con: Database, id: string): boolean {
   const needs = MODULES.find(m => m.id === id)?.needs;
@@ -193,6 +201,7 @@ export function routeModules(method: string, p: string[], b: Dict, con: Database
   const was = !switchedOff(con, m.id);
   if (was !== b.on) {
     put(con, m.id, b.on);
+    endChats(con);
     logTeamChange(con, me, "module", m.id, null, { name: m.name, on: was }, { name: m.name, on: b.on }, now());
     audit(con, me, "module", m.name, was ? "On" : "Off", b.on ? "On" : "Off");
   }

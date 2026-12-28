@@ -442,11 +442,11 @@ Behind a sign-in, while the meeting's module and its *Chat in the meeting* optio
 |---|---|---|---|
 | `poker:{session}` | a Scrum poker session | whoever started it | 404 *Session not found* |
 
-- GET: `{rev, messages}`, oldest first, the newest 200; each `{id, at, by, by_name, mine, text, deleted, can_delete}` (`at` Unix seconds, `by` a person id). With the current `rev`: `{rev, unchanged: true}`. `rev` is the chat's own, apart from the meeting's; a chat nobody has written in is `{rev: 0, messages: []}`.
-- POST `{text}`: 201 with the room as GET answers it. The text is trimmed, plain and never read as markup. 400 *Type a message first*; 400 *A message holds up to 500 characters*; 429 *You're sending messages too fast; wait a few seconds* past 5 messages in 5 seconds, over all rooms; 409 *Too many meetings have a chat right now; try again later* past 300 rooms.
+- GET: `{rev, messages}`, oldest first, up to 200 messages and 40,000 characters; each `{id, at, by, by_name, mine, text, deleted, can_delete}` (`at` Unix seconds, `by` a person id). With the current `rev`: `{rev, unchanged: true}`; with an older one the room still knows: `{rev, since, gone, messages}`, only the messages new or changed after `since` (the `rev` you sent) and the ids dropped since; otherwise the whole room. `rev` is the chat's own, apart from the meeting's; a chat nobody has written in is `{rev: 0, messages: []}`.
+- POST `{text}`: 201 with the room as GET answers it, `?rev=` included. A full room drops the oldest message of whoever has the most in it. The text is trimmed, plain and never read as markup. 400 *Type a message first*; 400 *A message holds up to 500 characters*; 429 *You're sending messages too fast; wait a few seconds* past 5 messages in 5 seconds, over all rooms; 409 *Too many meetings have a chat right now; try again later* past 300 rooms.
 - DELETE: 200 with the room. The message keeps its place with `text` empty and `deleted` true. 403 *Only its writer, whoever started the session or an admin can delete a message*; 404 *Message not found*.
 
-Rooms live in the server's memory: one goes when its meeting ends, after 12 hours with nobody in it, and when the server restarts. Nothing of a chat is in the database, a backup or an export, and its requests aren't in the server's log.
+Rooms live in the server's memory: one goes when its meeting ends or an admin turns its module or its chat off, after 12 hours with nobody in it, and when the server restarts. Nothing of a chat is in the database, a backup or an export, and its requests aren't in the server's log, except one that also ended or revealed something in the meeting, or a server error.
 
 ### Retrospective board actions
 

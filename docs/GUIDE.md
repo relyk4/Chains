@@ -357,7 +357,7 @@ covers the meeting until you close it.
 - **Delete** your own message by pointing at it. Whoever started the session,
   and admins, can delete anyone's. *Message deleted* stays in its place.
 - **It isn't kept.** The chat lasts as long as the meeting: it goes when the
-  session ends, after 12 hours with nobody in it, and when the server restarts.
+  session ends or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
   It is never saved, and isn't in backups, exports, Search or History.
 
 An admin turns it off per module in *Settings > Modules*, under *Chat in the

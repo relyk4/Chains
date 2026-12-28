@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { clock, deleteMessage, endRoom, MESSAGES_MAX, postMessage, readRoom, rooms, ROOMS_MAX, sweep } from "./chat";
+import { clock, deleteMessage, endRoom, endRooms, MESSAGES_MAX, postMessage, readRoom, ROOM_TEXT_MAX, rooms, ROOMS_MAX, sweep } from "./chat";
 import type { Dict } from "./compat";
 
 type Msg = { id: number; text: string; deleted: boolean; mine: boolean; can_delete: boolean };
@@ -35,6 +35,46 @@ test("a room keeps its newest messages, and one person can't flood it", () => {
   expect(postMessage("poker:a", "hi", nia)[1]).toBe(201);
   t += 5;
   expect(postMessage("poker:a", "hi", mo)[1]).toBe(201);
+});
+
+test("a page that has a revision gets only what changed after it, what was dropped included", () => {
+  const read = (rev: number) => readRoom("poker:a", String(rev), nia)[0] as { rev: number; since?: number; gone?: number[]; messages: Msg[] };
+  const a = post("one"), b = post("two"), c = post("three", nia), id = b.messages[1]!.id;
+  expect(read(a.rev)).toMatchObject({ rev: c.rev, since: a.rev, gone: [], messages: [{ text: "two" }, { text: "three" }] });
+  deleteMessage("poker:a", String(id), mo, "x");
+  expect(read(c.rev).messages.map(m => [m.id, m.deleted])).toEqual([[id, true]]);
+  // A writer's own reply is as short.
+  t += 2;
+  const [d] = postMessage("poker:a", "four", mo, String(read(0).rev)) as [{ rev: number; messages: Msg[] }, number];
+  expect(d.messages.map(m => m.text)).toEqual(["four"]);
+  // Not a revision of this room: all of it.
+  for (const rev of [1, d.rev + 1000]) expect(read(rev).since).toBeUndefined();
+  expect(read(1).messages.length).toBe(4);
+  for (let i = 0; i < MESSAGES_MAX; i++) post("x");
+  // Mo has the most, so the drops are his; Nia's one message stays.
+  const r = read(d.rev);
+  expect([r.since, r.gone!.length, r.messages.length]).toEqual([d.rev, 4, MESSAGES_MAX - 1]);
+  expect(read(1).messages.map(m => m.text)).toContain("three");
+  // Too far behind to say what went: all of it again.
+  for (let i = 0; i < MESSAGES_MAX; i++) post("y");
+  expect(read(d.rev).since).toBeUndefined();
+});
+
+test("a room holds so many characters, dropping the oldest of whoever wrote the most", () => {
+  const long = "👋".repeat(500);
+  post("short", nia);
+  for (let i = 0; i < ROOM_TEXT_MAX / 500 + 5; i++) post(long);
+  const { messages } = readRoom("poker:a", undefined, nia)[0] as { messages: Msg[] };
+  expect(messages[0]!.text).toBe("short");
+  expect(messages.reduce((n, m) => n + [...m.text].length, 0)).toBeLessThanOrEqual(ROOM_TEXT_MAX);
+  // The newest stays even from someone with nothing older to drop.
+  expect(post(long, pat).messages.at(-1)!.text).toBe(long);
+});
+
+test("ending a kind of meeting ends its rooms and no other's", () => {
+  for (const k of ["poker:a", "poker:b", "retro:a"]) post("x", mo, k);
+  endRooms("poker");
+  expect([...rooms.keys()]).toEqual(["retro:a"]);
 });
 
 test("a room nobody asked for in 12 hours goes; one still read stays; a full server refuses only new rooms", () => {

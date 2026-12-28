@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CHAT_TEXT_MAX } from '../../../shared/chat';
 import { bareLinks } from '../model/markdown';
-import { chat, chatDraft, chatOn, chatOpen, deleteMessage, enterChat, markRead, sendMessage, setChatOpen, unread, type ChatMessage } from '../state/chat';
+import { chat, chatDraft, chatOn, chatOpen, deleteMessage, enterChat, inRoom, markRead, sendMessage, setChatOpen, unread, type ChatMessage } from '../state/chat';
 import { toast } from '../state/store';
 import { people } from '../state/team';
 import { Count, IconButton, PanelHeader } from '../ui/controls';
@@ -106,11 +106,12 @@ const Words = ({ text }: { text: string }): ReactNode => bareLinks(text).map(x =
 function Box({ note }: { note?: string }) {
   const text = chatDraft.use(), [err, setErr] = useState('');
   const send = () => {
-    const t = text.trim();
+    const t = text.trim(), room = chat.get()?.room;
     if (!t) return;
-    // The box is free for the next message at once; one that wasn't sent comes back, unless something new is there.
+    // The box is free for the next message at once; one that wasn't sent comes back, unless something new
+    // is there or the page has gone to another meeting.
     chatDraft.set(''); setErr('');
-    sendMessage(t).catch((e: Error) => { setErr(`Not sent: ${e.message}`); if (!chatDraft.get()) chatDraft.set(text) });
+    sendMessage(t).catch((e: Error) => { if (!inRoom(room)) return; setErr(`Not sent: ${e.message}`); if (!chatDraft.get()) chatDraft.set(text) });
   };
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
