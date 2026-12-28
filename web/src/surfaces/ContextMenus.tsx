@@ -28,6 +28,7 @@ import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxMenu, CtxSep as Sep, CtxSub as Sub, CtxWhere } from '../ui/menus';
+import { letGo } from '../ui/press';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
 import { statuses } from '../model/statuses';
@@ -93,7 +94,7 @@ export function ContextMenus() {
   const [tgt, setTgt] = useState<Tgt | null>(null), trig = useRef<HTMLSpanElement>(null), from = useRef<Back | null>(null);
   useEffect(() => {
     const open = (el: Element, t: Tgt, x: number, y: number) => {
-      from.current = backOf(el, t); setTgt(t);
+      letGo(); from.current = backOf(el, t); setTgt(t);
       trig.current!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
     };
     const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left + Math.min(16, r.width / 2), r.bottom] as const };

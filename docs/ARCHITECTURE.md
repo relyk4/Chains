@@ -295,7 +295,7 @@ those semantics.
   `Main`; opening a plan or a release clears it. `state/ooo.ts` loads the
   month picked whenever `people` loads, so it is live the same way.
   Moving and resizing a block by dragging (#189) is `surfaces/oooDrag.ts`:
-  `pressBlock()` follows the pointer past a 6 px threshold, maps it to a day
+  `pressBlock()` follows the pointer (`ui/press.ts`), maps it to a day
   with the view's `dayAt` (`dayAtCells()` over cells carrying `data-date`),
   keeps the preview in the `oooDrag` cell that views draw, and saves through
   `editOoo()`; the toast's Undo calls it again with the entry's new rev.
@@ -779,9 +779,9 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   `#board` once and reads `geo` through a ref. While a drag runs, previews
   move the drawn elements straight in the DOM, at most once an animation
   frame; nothing in the store changes until the drop, which makes one
-  `mutate()` (one Undo step, one save). Esc cancels a drag and restores the
-  drawing. `pollBusyWhen()` (`store.ts`) holds another person's save back
-  while a drag is on.
+  `mutate()` (one Undo step, one save). What a drag is, and what calls it off,
+  is `press()`'s (`ui/press.ts`); `App.tsx` has `dragging()` hold another
+  person's save back and `pressed()` hold sideways swipes.
 - **Sideways scrolling** (`state/hscroll.ts`) and sizes are also set
   straight on a few elements, outside React's render, for the same reason.
 - **Talking to the server**: `state/api.ts` (unchanged paths and shapes,
@@ -1010,17 +1010,17 @@ shape the golden tests pin against the classic model, which has no such dates.
   side by side with stacked `.rml` labels. The row label (`.lr.rlh`) toggles
   `S.relCollapsed`. Clicking sets `selRel`. `.rgl` is the gate line down the
   chart (dashed; solid when released; full strength when `on`/`hov`).
-- **Drags** (`surfaces/mapDrag.ts`: `dragStart`/`dragAt`/`dragEnd`, starting 6px from
-  the press in any direction): a bar sideways pins the task to the step under its middle
+- **Drags** (`surfaces/mapDrag.ts`: `dragStart`/`dragAt`/`dragEnd`, on `press()`
+  from `ui/press.ts`): a bar sideways pins the task to the step under its middle
   (`moveTo`); a marker pins to the nearest gate (`moveGate`), snapping to the
   earliest valid one; a triangle pins the release `gate`, never before `land`
   (`moveRelGate`; editor `relGateRow`). Up or down (#48) a task bar, or a
-  marker on its own row, moves the row like a row reorder (below): `d.row`
+  marker on its own row, moves the row like a row reorder (below): `a.row`
   holds the `rowSlots`/`prSlots` spots, picked by `rowSlotAt` at the row's
   middle once it is more than half a row away; the `.rdl` drop line shows in
   the labels (with the hint) and across the chart. The drop passes the row
   change (`rowPut`) to `moveTo`/`moveGate` as `also`, so step and row are one
-  `mutate()`. `dragAt` auto-scrolls at all four edges. Edge handles (`lkShow`) drag a new link
+  `mutate()`. `edgeScroll()` scrolls at all four edges. Edge handles (`lkShow`) drag a new link
   (`lkEnd`, hit test `lkHit` on `geo.pt`): dragged edge = predecessor
   side, drop edge = successor side (end→start FS, start→start SS, end→end
   FF, start→end SF). Duplicates and loops (`downOf`, `lkWhy`) are refused.
@@ -1040,7 +1040,7 @@ shape the golden tests pin against the classic model, which has no such dates.
   `ks` (`s`/`e` stubs, `x` channel, `a`/`b` detour channels, `y` detour, `''`
   fixed) and `[auto, lo, hi]` limits `lim`. A link's `nudge` offsets pieces
   (× `mapZ`), clamped; ends stay on their bar (`c ± sl`). Hit bands `.lnh` (in
-  `svg.lnhs`) drag via `lnDraw`/`lnEnd`, redrawing live from
+  `svg.lnhs`) drag via `lineNudge`/`lnDraw`, redrawing live from
   `geo.lines[i].draw` and saving once with `mutate()`. Identical paths draw once
   unless nudged.
 - **Zoom** (`mapZ`, 0.5–2) is a redraw, not a transform: geometry is
@@ -1054,16 +1054,15 @@ shape the golden tests pin against the classic model, which has no such dates.
 - **Step widths** (#53, decision 25): `S.stepW` per step; others use `CW0`,
   the viewer's `stDef` or automatic (room after labels, ≥ 146px, 126px under
   600px wide, ≥ `keyW()` + 68 with filling bars). Minimum `stMin()` (task box
-  width + 28, else `STMIN` 60). Drag `.stw` in `.hst` (`stEnd`;
+  width + 28, else `STMIN` 60). Drag `.stw` in `.hst` (`stSizing`;
   the width being dragged is `setStLive()` in `state/sizes.ts`, read by
   `stOwn()`; saved by `stPut` in one `mutate()`); Shift+drag sets
   `stDef` (`stSet`); Left/Right and double-click as for labels; *Plan
   settings → Reset step widths* clears `S.stepW`.
-- **Panning** (`panning`/`panEnd`, view only): pressing empty map space and
-  moving 6px scrolls sideways (`hsSet`) and vertically (`scrollTo`). Capture
+- **Panning** (`panning`, view only): dragging empty map space scrolls sideways (`hsSet`) and vertically (`scrollTo`). Capture
   phase; with Space held (`spacePan`) it starts over bars too.
 - **Row reorder** (`rowMvStart`/`rowMvAt`/`rowMvEnd`): dragging a `.labels`
-  row 6px vertically; `rowSlots` lists legal drops (same type before/after,
+  row up or down; `rowSlots` lists legal drops (same type before/after,
   or into a parent with none of that type). Milestones and externals use
   `markSlots` (#175): a spot in the group on each side of every row edge, so
   one height can offer several (`alt`, e.g. last in 1.1, between 1.1 and 1.2);

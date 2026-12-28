@@ -240,7 +240,11 @@ export function rehearse<T>(fn: (S: Plan, C: Computed) => T): { r: T; no: string
   const locks = locksOn(state), n = locks && lockedChange(state.plan.S, S, locks);
   return { r, no: !canEdit(state) ? VIEW_ONLY : n ? lockedSay(n) + '.' : null };
 }
+let stepping = () => {};
+/** What to do before Undo or Redo changes the plan: a drag under way would land on another plan than it left. */
+export const beforeStep = (f: () => void) => { stepping = f };
 export function undo() {
+  stepping();
   const h = hist.at(-1); if (!h || stepLocked(h)) return;
   hist.pop(); histSaved = Math.min(histSaved, hist.length); histSending = Math.min(histSending, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan); pend &&= h;
 }
@@ -263,7 +267,7 @@ export function undoThis(what: string): () => void {
 }
 export const canUndo = () => hist.length > 0;
 /** Puts back the edit Undo last took away; a new edit ends what can be redone. */
-export function redo() { const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan); pend &&= f }
+export function redo() { stepping(); const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan); pend &&= f }
 export const canRedo = () => fut.length > 0;
 
 // Typing: beginEdit() on a field's focus remembers the plan; the first soft() edit pushes it to Undo, so one visit to a

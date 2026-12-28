@@ -18,6 +18,7 @@ import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, NumberField } from '../ui/fields';
 import { numIn } from '../model/numText';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
@@ -192,10 +193,11 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
   const [items, setItems] = useState<ItemLink[]>(o?.items ?? []);
   const [krs, setKrs] = useState<KrRow[]>(() => (o?.key_results ?? []).map((k, key) => ({ ...k, key, t: String(k.target), c: String(k.current) })));
   // err: the form's error at its foot; bad: a field's, under that field.
-  const [err, setErr] = useState(''), [bad, setBad] = useState<{ k: 'title' | 'planned' | 'actual'; msg: string } | null>(null), [busy, setBusy] = useState(false);
+  const { busy, err, setErr, run } = useBusy(), [bad, setBad] = useState<{ k: 'title' | 'planned' | 'actual'; msg: string } | null>(null);
   // What Save would send, as typed: anything else than at the start is unsaved.
   const now = JSON.stringify([title, stretch, planned, actual, items.map(x => [x.plan, x.item]), krs.map(k => [k.name, k.t, k.c])]), [was] = useState(now), dirty = edit && now !== was;
-  const save = async () => {
+  const send = (work: () => Promise<unknown>) => void run(work).then(ok => { if (ok) onClose() });
+  const save = () => {
     const p = numIn(planned, BV_MIN, BV_MAX), a = actual.trim() === '' ? null : numIn(actual, 0, BV_MAX);
     if (!title.trim()) { setBad({ k: 'title', msg: 'Give the objective a title.' }); return }
     if (p === null) { setBad({ k: 'planned', msg: PLANNED_SAY }); return }
@@ -204,18 +206,13 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
     const key_results = krs.map(k => ({ name: k.name.trim(), target: Number(k.t), current: Number(k.c || 0) }));
     if (key_results.some(k => !k.name || !(k.target > 0) || !(k.current >= 0))) { setErr('Each key result needs a name, a target above 0 and a current value from 0.'); return }
     const f = { title: title.trim(), stretch, planned_bv: p, actual_bv: a, items: items.map(x => ({ plan: x.plan, item: x.item })), key_results };
-    setBusy(true); setErr('');
-    try { if (o) await editObjective(o, f); else await addObjective(s, f); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
-  const remove = async () => {
-    setBusy(true);
-    try { await deleteObjective(o!); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+    send(() => o ? editObjective(o, f) : addObjective(s, f));
   };
   const errOf = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? bad.msg : '';
   return <DialogShell open onClose={onClose} className="pio-dlg" id="pio-dlg" top labelledBy="pio-dh" dismiss={edit ? 'form' : 'any'} dirty={dirty}
     onEscape={edit ? () => { if (dirty) return 'nudge'; onClose(); return 'done' } : undefined}>
     <h2 id="pio-dh">{o ? (edit ? 'Objective' : o.title) : 'New objective'}</h2>
-    <form onSubmit={e => { e.preventDefault(); void save() }}>
+    <form onSubmit={e => { e.preventDefault(); save() }}>
       {edit ? <>
         <label className="field">Title<input id="pio-title" maxLength={200} value={title} onChange={e => { setTitle(e.target.value); if (bad?.k === 'title') setBad(null) }} autoFocus
           aria-invalid={errOf('title') ? true : undefined} aria-describedby={errOf('title') ? 'pio-title-err' : undefined} /><FieldErr id="pio-title-err" msg={errOf('title')} /></label>
@@ -245,13 +242,9 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
           }} />
         </div> : null}
       </div>}</FieldGroup>
-      {err ? <p className="ferr" id="pio-err" role="alert">{err}</p> : null}
-      <div className="btns">
-        {edit && o ? <Arm type="button" className="btn danger" id="pio-del" disabled={busy} icon="trash" label="Delete" armed="Click again to delete" onFire={() => void remove()} /> : null}
-        <span className="grow"></span>
-        <button type="button" className="btn" id="pio-cancel" onClick={onClose}>{edit ? 'Cancel' : 'Close'}</button>
-        {edit ? <button type="submit" className="btn pri" id="pio-save" disabled={busy}>{o ? 'Save' : 'Add objective'}</button> : null}
-      </div>
+      {edit ? <FormFoot id="pio" err={err} ok={o ? 'Save' : 'Add objective'} off={busy} onCancel={onClose}>
+        {o ? <Arm type="button" className="btn danger" id="pio-del" disabled={busy} icon="trash" label="Delete" armed="Click again to delete" onFire={() => send(() => deleteObjective(o))} /> : null}
+      </FormFoot> : <div className="btns"><span className="grow"></span><button type="button" className="btn" id="pio-cancel" onClick={onClose}>Close</button></div>}
     </form>
   </DialogShell>;
 }

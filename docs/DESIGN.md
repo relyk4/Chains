@@ -466,11 +466,11 @@ markers, `--accent-soft` behind rows), apart from the open item's `--mark`.
 ### Resize edge `.sep`
 A 12px strip on an edge that drags to resize (panel widths, the Work breakdown
 column, the Grid's Name column, steps, the timeline height); one that drags
-sideways takes a press 24px wide. `sepHandle(cls,
-'v'|'h', tip, {label, min, max, now})` (`PanelEdge.tsx` and the map's handles) writes it as a focusable `role="separator"` with
-its values; without the object it's a pointer-only twin (`aria-hidden`). Its
-own class places it; `.sep` draws the 4px accent line on hover, focus and drag.
-Arrow keys resize it (Shift for bigger steps), double-click resets it.
+sideways takes a press 24px wide. `<Resizer>` (`ui/Resizer.tsx`) is a focusable
+`role="separator"` with its values; the map draws its own with `sepHandle()`
+(`mapLayout.tsx`). A class of its own places it; `.sep` draws the
+4px accent line on hover, focus and drag. Arrow keys resize it (Shift for
+bigger steps), double-click or Delete resets it.
 
 ### Dialog `.ov` + `.dlg`
 `.ov` is the backdrop (`.top` puts the box high, as Quick find does), `.dlg`
