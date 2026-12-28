@@ -13,4 +13,4 @@ function places(): Record<string, unknown> {
 /** The step to carry on from; 0 for one not begun, or finished. */
 export function leftAt(id: string): number { const n = places()[id]; return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0 }
 /** Keeps a tour's place; 0 forgets it. */
-export function keepPlace(id: string, step: number) { const { [id]: _, ...rest } = places(); LS.set(key(), JSON.stringify(step ? { ...rest, [id]: step } : rest)) }
+export function keepPlace(id: string, step: number) { LS.set(key(), JSON.stringify({ ...places(), [id]: step || undefined })) }

@@ -4,21 +4,40 @@ import type { NewsSeen } from '../../../shared/news';
 
 /** Where a step happens (surfaces/newsGo.ts). */
 export type NewsPlace = 'map' | 'grid' | 'gantt' | 'backlog' | 'item' | 'meeting' | 'roadmap';
-/** What someone needs to do the thing. Left out: everyone gets it. */
+/** What someone needs to do the thing, on top of a way to its place. Left out: everyone who can get there has it. */
 export interface Need {
-  /** May change the open plan; plan: has one open, which may be view only. */
-  edit?: true; plan?: true;
+  /** May change the open plan. */
+  edit?: true;
   /** Is on a team. */
   team?: true;
   /** A mouse: a drag from something that shows on hover, or a key. Left out on a touch screen. */
   mouse?: true;
-  /** A module that is on for them. */
-  module?: 'calendar' | 'roadmap';
-  /** A meeting with chat. */
-  chat?: true;
+  /** The team's Calendar is on: its sprints. */
+  calendar?: true;
 }
 /** Who is looking: what they may do here, now. */
-export interface Seat { plan: boolean; edit: boolean; team: boolean; mouse: boolean; chat: boolean; module: (id: string) => boolean }
+export interface Seat {
+  /** A plan is open, which may be view only; items: it has some. */
+  plan: boolean; items: boolean; edit: boolean; team: boolean; mouse: boolean;
+  /** Is a module on for them? */
+  module: (id: string) => boolean;
+  /** Has its meeting a chat? */
+  chat: (id: string) => boolean;
+}
+/** The meetings with a chat, the ones that show it at once first: Scrum poker and Retrospectives have one once a session
+ * is open. */
+const MEETINGS = ['standup', 'objectives', 'poker', 'retros'] as const;
+/** The meeting to show the chat in, or none. Objectives are part of the Calendar. */
+export const meetingFor = (s: Seat) => MEETINGS.find(m => s.module(m) && s.chat(m) && (m !== 'objectives' || s.module('calendar')));
+
+const NO_PLAN = 'Open a plan first.';
+/** Why someone can't get to a place, or '' when they can: what offers an entry and what its Show me does ask the same. */
+export function whyNot(at: NewsPlace, s: Seat): string {
+  if (at === 'meeting') return meetingFor(s) ? '' : 'No meeting with a chat is turned on for you.';
+  if (!s.plan) return NO_PLAN;
+  if (at === 'item') return s.items ? '' : 'This plan has nothing in it yet. Add a task, and it has a page.';
+  return at !== 'roadmap' || s.module('roadmap') ? '' : 'The High-level roadmap is turned off for you.';
+}
 
 /** A picture of it, taken by tests/visual/pictures.ts from sample data into web/pictures. */
 export interface Picture {
@@ -55,7 +74,7 @@ export interface Entry {
   text: string;
   need: Need;
   pictures: readonly Picture[];
-  /** Show me: at least one step anyone who gets the entry gets. */
+  /** What Show me goes through. */
   steps: readonly Step[];
 }
 
@@ -64,7 +83,7 @@ export interface Entry {
  * remove one. A change that explains itself needs no entry.
  */
 export const ENTRIES: readonly Entry[] = [
-  { id: 'welcome', kind: 'welcome', date: '2026-12-27', title: 'Find your way around', need: { plan: true },
+  { id: 'welcome', kind: 'welcome', date: '2026-12-27', title: 'Find your way around', need: {},
     text: 'A short tour of your plan: the Dependency map, adding a task, linking two tasks, dates, search and the keyboard shortcuts.',
     pictures: [{ name: 'map', alt: 'The Dependency map: tasks as boxes along the days, with lines from each to what waits on it' }],
     steps: [
@@ -97,7 +116,7 @@ export const ENTRIES: readonly Entry[] = [
       { go: 'grid', at: '#gridv td.ed[data-k=owner]', title: 'Fill down',
         text: 'Select a cell and the ones below it, then press Ctrl+D (Cmd+D on a Mac) to repeat the top one in all of them.' },
     ] },
-  { id: 'item-page', kind: 'update', date: '2026-12-28', title: 'A page for every item', need: { plan: true },
+  { id: 'item-page', kind: 'update', date: '2026-12-28', title: 'A page for every item', need: {},
     text: 'Any task, feature or milestone opens as a page of its own, with its details, links and comments, and a small map of what it waits on and what waits on it.',
     pictures: [{ name: 'item-page', alt: 'A task\'s own page: its name, status and details, with people and dates at the side' },
       { name: 'item-map', alt: 'The small map on a task\'s page: what it waits on to its left, what waits on it to its right' }],
@@ -107,21 +126,21 @@ export const ENTRIES: readonly Entry[] = [
       { go: 'item', at: '[data-isec=map]', title: 'What it waits on', pic: 1,
         text: 'This small map shows what comes before it and after it. Whole chain draws everything that leads here.' },
     ] },
-  { id: 'backlog-sprints', kind: 'update', date: '2026-12-28', title: 'Plan sprints in the Backlog', need: { edit: true, team: true, module: 'calendar' },
+  { id: 'backlog-sprints', kind: 'update', date: '2026-12-28', title: 'Plan sprints in the Backlog', need: { edit: true, team: true, calendar: true },
     text: 'The Backlog lists each sprint with its tasks and points. Drag a task into a sprint to plan it.',
     pictures: [{ name: 'backlog-sprints', alt: 'A task is dragged from Sprint 9 into Sprint 10', moves: 5 }],
     steps: [
       { go: 'backlog', at: '#bk-sp-new', title: 'Start with a sprint', pic: 0,
         text: 'Create sprint adds one for the team. Then drag tasks into it from the Backlog below; the points add up as you go.' },
     ] },
-  { id: 'meeting-chat', kind: 'update', date: '2026-12-28', title: 'Chat in your meetings', need: { team: true, chat: true },
+  { id: 'meeting-chat', kind: 'update', date: '2026-12-28', title: 'Chat in your meetings', need: { team: true },
     text: 'Scrum poker, Retrospectives, Standup and Objectives have a chat beside them, for everyone in the meeting. It goes when the meeting ends.',
     pictures: [{ name: 'meeting-chat', alt: 'Three people chatting beside the day\'s Standup' }],
     steps: [
       { go: 'meeting', at: '#chat-btn', title: 'Open the chat', pic: 0,
         text: 'Everyone in the meeting sees it, and it is gone when the meeting ends.' },
     ] },
-  { id: 'roadmap-export', kind: 'update', date: '2026-12-28', title: 'Send the roadmap as a picture', need: { plan: true, module: 'roadmap' },
+  { id: 'roadmap-export', kind: 'update', date: '2026-12-28', title: 'Send the roadmap as a picture', need: {},
     text: 'Export on the High-level roadmap downloads it as a PNG or SVG picture, or prints it to paper or PDF.',
     pictures: [{ name: 'roadmap-export', alt: 'The High-level roadmap with its Export menu open: PNG, SVG, or print' }],
     steps: [
@@ -130,8 +149,9 @@ export const ENTRIES: readonly Entry[] = [
     ] },
 ];
 
-/** Can someone in this seat do what the entry or step needs? */
-export const suits = (n: Need, s: Seat) => (!n.edit || s.edit) && (!n.plan || s.plan) && (!n.team || s.team) && (!n.mouse || s.mouse) && (!n.chat || s.chat) && (!n.module || s.module(n.module));
+const can = (n: Need, s: Seat) => (!n.edit || s.edit) && (!n.team || s.team) && (!n.mouse || s.mouse) && (!n.calendar || s.module('calendar'));
+/** The steps of an entry that someone in this seat can get to and do. With none, the entry isn't for them. */
+export const stepsFor = (e: Entry, s: Seat): Step[] => can(e.need, s) ? e.steps.filter(x => !whyNot(x.go, s) && can(x.need ?? {}, s)) : [];
 
 /** Which of the entries are new to someone: not read, and for an update, out since their first visit. A tour is only for
  * someone who came after What's new did (a start of 0 was here before it). None until their progress is known. */

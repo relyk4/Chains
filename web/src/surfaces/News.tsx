@@ -44,6 +44,9 @@ export function NewsPage() {
 /** Pages the card stays off: a live session, one full of forms, and the list itself. */
 const OFF: ReadonlySet<Page> = new Set(['poker', 'retro', 'settings', 'news']);
 
+/** Opens the page from the card, which goes: focus moves on to the page, once it is there. */
+function openPage() { showNews(); requestAnimationFrame(() => document.getElementById('news')?.focus({ preventScroll: true })) }
+
 /** The card in the corner: what is new, Show me, and Later until tomorrow. It waits while the note over a
  * starter or sample plan shows, so the two never talk over each other. */
 export function NewsCard({ page }: { page: Page }) {
@@ -65,7 +68,7 @@ export function NewsCard({ page }: { page: Page }) {
     <p className="news-t"><Ico n="megaphone" />{ups.length ? updatesN(ups.length) : 'New here? Take a short tour'}</p>
     <p className="news-p">{ups.length > 1 ? `${first.entry.title}, and more` : first.entry.title}</p>
     <div className="btns">
-      <button type="button" className="btn sm pri" id="news-go" onClick={() => { if (offer.length > 1) showNews(); else startTour(first, page) }}>Show me</button>
+      <button type="button" className="btn sm pri" id="news-go" onClick={() => { if (offer.length > 1) openPage(); else startTour(first, page) }}>Show me</button>
       <button type="button" className="btn sm" id="news-later" onClick={put}>Later</button>
     </div>
   </section>;

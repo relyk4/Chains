@@ -49,6 +49,8 @@ await smoke(async ({$, $$, d, w, press, typeTo, api}) => {
   $('#note-x').click(); await settle();
   ok($('.news-t').textContent.startsWith('New here?'), 'with the note gone the card offers the tour, and none of the older updates');
   $('#tab-backlog').click(); await settle();
+  $('#bk-add').focus(); await settle();
+  ok($('#news-card'), 'passing through a field with Tab leaves the card where it is');
   typeTo($('#bk-add'), 'Half a'); await settle(); $('#ttl').focus(); await settle();
   ok(!$('#news-card'), 'a form half filled in keeps the card away');
   typeTo($('#bk-add'), ''); $('#bk-add').blur(); await settle(); $('#tab-map').click(); await settle();
