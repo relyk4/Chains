@@ -8,7 +8,15 @@ import { cell } from './cell';
 import { POLL_MS, setView, store, toast } from './store';
 
 export type Role = 'admin' | 'pm' | 'member';
-export interface Person { id: number; login: string; name: string; team_id: number | null; role: Role; rev: number; can: ('name' | 'team' | 'role' | 'capacity' | 'password')[];
+/** A privilege on one team; sprints: manage its sprints. */
+export interface Grant { team_id: number; priv: 'sprints' }
+export const grant = (team_id: number): Grant => ({ team_id, priv: 'sprints' });
+export const sameGrants = (a: readonly Grant[], b: readonly Grant[]) => a.length === b.length && a.every(x => b.some(y => x.team_id === y.team_id && x.priv === y.priv));
+/** Someone with this role, on team `on`, leads `team` anyway: a privilege there adds nothing. */
+export const roleLeads = (role: Role, on: number | null, team: number | null) => role === 'admin' || role === 'pm' && team !== null && on === team;
+export interface Person { id: number; login: string; name: string; team_id: number | null; role: Role; rev: number; can: ('name' | 'team' | 'role' | 'capacity' | 'privs' | 'password')[];
+  /** What they may do on a team beyond their role (#748); only for themselves and with 'privs' in can. */
+  privs?: Grant[];
   /** Built-in sign-in (#395): they can sign in with a password. */
   has_password?: boolean;
   /** The only admin who can sign in, so their password can't be turned off (#691); on the people page's rows. */
@@ -90,7 +98,7 @@ async function change(method: string, url: string, body: unknown, what: string) 
 export const addTeam = (name: string) => change('POST', '/api/teams', { name }, 'the teams');
 export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams/' + t.id, { name, rev: t.rev }, t.name);
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
-export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number; cap_counted?: boolean }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
+export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number; cap_counted?: boolean; privs?: Grant[] }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
 /** Count someone toward the team's capacity or not (#556), from a Capacity row, which has no person rev: a switch, so
  * the last one wins. */
 export const setCapCounted = (id: number, name: string, on: boolean) => change('PATCH', '/api/people/' + id, { cap_counted: on }, name);
