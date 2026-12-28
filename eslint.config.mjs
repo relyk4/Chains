@@ -16,6 +16,9 @@ const SVG_TITLE = {
   selector: 'JSXOpeningElement[name.type="JSXIdentifier"][name.name="title"]',
   message: 'No SVG <title> hints: use data-tip, with data-tipat on a long line (docs/DESIGN.md, Tooltip).',
 };
+const USE_UI = 'Use the shared parts in web/src/ui: menus.tsx (Menu, Pop, PopAt, DayPop, Ctx*), Dialog.tsx, fields.tsx, Tip.tsx, authForm.tsx (web/ARCHITECTURE.md, Radix usage).';
+// no-restricted-imports sees only import statements.
+const RADIX_IMPORT = { selector: 'ImportExpression[source.value=/^@radix-ui/]', message: USE_UI };
 
 const unsafeOff = {
   '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -104,12 +107,13 @@ export default tseslint.config(
     ignores: ['web/src/ui/**', 'web/src/model/**'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [{ regex: '^@radix-ui/', message: 'Use the shared parts in web/src/ui: menus.tsx (Menu, Pop, PopAt, DayPop, Ctx*), Dialog.tsx, fields.tsx, Tip.tsx, authForm.tsx (web/ARCHITECTURE.md, Radix usage).' }],
+        patterns: [{ regex: '^@radix-ui/', message: USE_UI }],
       }],
+      'no-restricted-syntax': ['error', TITLE_ATTR, SVG_TITLE, RADIX_IMPORT],
     },
   },
   // The map's dependency lines keep their <title> (decision 59).
-  { files: ['web/src/surfaces/mapLayout.tsx'], rules: { 'no-restricted-syntax': ['error', TITLE_ATTR] } },
+  { files: ['web/src/surfaces/mapLayout.tsx'], rules: { 'no-restricted-syntax': ['error', TITLE_ATTR, RADIX_IMPORT] } },
   {
     files: ['web/src/model/**/*.ts'],
     rules: {
