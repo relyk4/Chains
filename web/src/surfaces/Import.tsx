@@ -8,7 +8,7 @@ import type { CField, Computed } from '../model/types';
 import { blank, norm, pl } from '../model/core';
 import { fromFile, type FileRead } from '../model/importTools';
 import { repairPlan } from '../model/importOwn';
-import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impIdle, impLoose, impNotes, impResults, impSize, impSummary, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
+import { buildImport, decodeText, FileError, IFIELDS, impApply, impDry, impIdle, impLoose, impNotes, impResults, impSize, impSummary, IMULTI, isJira, isText, readCSV, type Enc, type FieldMap, type ImportSrc, type Rows, type Under } from '../model/import';
 import { impTree, tickParents, type PNode, type Ticks } from '../model/importPick';
 import { readXlsx } from '../model/xlsx';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
@@ -27,7 +27,9 @@ const canImport = (name: string) => IMPORT_EXT.some(x => name.toLowerCase().ends
 /** The largest file Import reads (#391): bigger ones would stall the page. */
 const MAX_FILE = 20 * 1024 * 1024;
 /** warn: what of the file could not be read (#652), said with the notes. enc: how a text file's bytes were read (#656). */
-type File_ = FileRead & { name: string; warn?: string; enc?: Enc };
+type File_ = FileRead & { name: string; warn?: string; enc?: Enc; sheets?: Sheets };
+/** A workbook of several sheets (#662): their names, the one read, and reading another. */
+interface Sheets { names: string[]; at: number; pick: (at: number) => void }
 /** How the file was read, for the line above the column choices: a file that isn't UTF-8 is a guess the person can check. */
 const ENC_SAY: Record<Enc, string> = {
   'UTF-8': ', read as UTF-8', 'UTF-16': ', read as UTF-16 (Unicode text)',
@@ -58,15 +60,20 @@ async function impPlan(j: unknown): Promise<string> {
 
 function Mapping({ f, m, setM, dest, setDest }: { f: File_; m: FieldMap; setM: (m: FieldMap) => void; dest: string; setDest: (s: string) => void }) {
   const title = usePlan().S.title, cur = useStore(s => s.cur), edit = useCanEdit();
+  // A heading on several columns says so (#662): Jira writes one column per label, and a field that takes several reads all.
+  const cols = useMemo(() => {
+    const at = new Map<string, number[]>(); f.head.forEach((h, i) => { const l = at.get(h); if (l) l.push(i); else at.set(h, [i]) });
+    return (all: boolean) => f.head.map((h, i) => { const same = at.get(h)!, n = same.length; return { v: String(i), l: !h ? 'Column ' + (i + 1) : n < 2 ? h : all ? `${h} (all ${n} are read)` : `${h} (${same.indexOf(i) + 1} of ${n})` } });
+  }, [f.head]);
   return <>
-    <p className="hint">{`${pl(f.rows.length, 'row')} in ${f.name}${f.enc ? ENC_SAY[f.enc] : ''}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column.`}</p>
+    <p className="hint">{`${pl(f.rows.length, 'row')} in ${f.sheets ? `sheet "${f.sheets.names[f.sheets.at]}" of ` : ''}${f.name}${f.enc ? ENC_SAY[f.enc] : ''}.${f.tool ? ` This looks like an export from ${f.tool.name}: ${f.tool.say}` : isJira(f.head) ? ' This looks like a Jira export: epics become features, the issues above them objectives, and other issues tasks.' : ''} Check that each plan field reads from the right column; the one marked * is needed.`}</p>
     <div className="imt">{IFIELDS.map(([k, l, req]) => <Fragment key={k}>
       <label htmlFor={'im-' + k}>{l + (req ? ' *' : '')}</label>
       {/* Columns are positional: their headings may repeat or be blank, so a choice's value is its index. */}
       <Select id={'im-' + k} data-imf={k} value={String(m[k])} onChange={v => setM({ ...m, [k]: +v })}
-        options={[{ v: '-1', l: 'Not in file' }, ...f.head.map((h, i) => ({ v: String(i), l: h || 'Column ' + (i + 1) }))]} />
+        options={[{ v: '-1', l: 'Not in file' }, ...cols(IMULTI.has(k))]} />
       {/* Type's sample is the file's own word, as the row list shows it (#660). */}
-      <span className="muted imex" id={'ix-' + k}>{sample(f.rows, k === 'type' ? f.from?.get(m.type!)?.[0] ?? m[k]! : m[k]!)}</span>
+      {req && m[k]! < 0 ? <span className="ferr" id={'ix-' + k}>Choose a column</span> : <span className="muted imex" id={'ix-' + k}>{sample(f.rows, k === 'type' ? f.from?.get(m.type!)?.[0] ?? m[k]! : m[k]!)}</span>}
     </Fragment>)}</div>
     <div className="two" style={{ marginTop: 'var(--s4)' }}>
       <label className="field">Import into<Select id="im-dest" value={dest} onChange={setDest} options={[{ v: 'new', l: 'A new plan' }, ...(cur && edit ? [{ v: 'cur', l: `This plan (${title})` }] : [])]} /></label>
@@ -189,10 +196,16 @@ function Loaded({ f }: { f: File_ }) {
     return { b, stop: !!big?.stop || !!x && impIdle(x), sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(big ? [big.say] : []), ...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
   }, [src, full, dry, nodes, dT, cur, S, C, has, f.lost, f.warn]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
+  // One click, one plan (#662): the button is off while the new plan is made, which a long file makes a wait.
+  // The ref holds off a second click that comes before the button is drawn as off.
+  const [busy, setBusy] = useState(false), making = useRef(false);
   const go = async () => {
+    if (making.current) return;
     const left = nodes.some(n => n.rows.some(r => !TT.on.has(r))), b = buildImport(left ? { ...src, pick: TT.on, ...(has ? { has } : {}) } : src);
     if (cur) { const x = mutate(S => impApply(S, b)); if (!x) return; close(); toast(`Imported into this plan: ${x.add.length} added, ${x.ch.size} updated.`) }
-    else { const d = blank(); d.items = []; impApply(d, b); d.title = base || 'Imported plan'; if (await newPlan(d, d.title)) { close(); toast(`Imported ${b.counts.task} tasks into a new plan.`) } }
+    else { const d = blank(); d.items = []; impApply(d, b); d.title = base || 'Imported plan'; making.current = true; setBusy(true);
+      try { if (await newPlan(d, d.title)) { close(); toast(`Imported ${pl(b.counts.task, 'task')} into a new plan.`) } } finally { making.current = false; setBusy(false) }
+    }
   };
   const c = prev.b.counts, set = (p: Partial<Spots>) => setSp(s => ({ ...s, ...p }));
   return <>
@@ -201,9 +214,9 @@ function Loaded({ f }: { f: File_ }) {
       {loose.feat ? <GoIn id="im-feat" label="Tasks with no feature go in" kind="feature" opts={opts.plan?.feat ?? null} v={'id' in src.place.feat ? sp.fid : ''} setV={v => set({ fid: v })} name={sp.fname} setName={v => set({ fname: v })} /> : null}
       {loose.obj ? <GoIn id="im-obj" label="Features with no objective go in" kind="objective" opts={opts.plan?.obj ?? null} v={'id' in src.place.obj ? sp.oid : ''} setV={v => set({ oid: v })} name={sp.oname} setName={v => set({ oname: v })} /> : null}
       <ImportPick nodes={nodes} T={TT} setT={setT} res={res} rowDeps={full.rowDeps} has={has} need={need} goes={goes} opts={opts.pick} under={under} pickUnder={pickUnder} />
-      <p id="impsum" className="dsay">{prev.sum}</p><ul id="impnote" className="hint">{prev.notes.map(t => <li key={t}>{t}</li>)}</ul>
+      <p id="impsum" className="dsay">{m.name! < 0 ? 'Choose the column that holds each item\'s name: without one there is nothing to import.' : prev.sum}</p><ul id="impnote" className="hint">{prev.notes.map(t => <li key={t}>{t}</li>)}</ul>
     </div>
-    <Foot off={prev.none || prev.stop || (!cur && !(c.task || c.feat))} go={go} />
+    <Foot off={busy || prev.none || prev.stop || (!cur && !(c.task || c.feat))} go={go} />
   </>;
 }
 
@@ -228,6 +241,9 @@ function DropZone({ name, onFile }: { name: string; onFile: (f: File) => void })
 function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
   const [msg, setMsg] = useState(''), [f, setF] = useState<File_ | null>(null), [fn, setFn] = useState(0), px = useRef<HTMLTextAreaElement>(null);
   const [typed, setTyped] = useState(false), [name, setName] = useState(''), [bk, setBk] = useState<Backup | null>(null);
+  // job: counts the files and sheets asked for, so one read slowly doesn't replace a later one. reading: pasted text is
+  // being read, which for a plan file makes the plan.
+  const job = useRef(0), [reading, setReading] = useState(false);
   useEffect(() => { setDirty(!!f || !!bk || typed) }, [f, bk, typed, setDirty]);
   // A backup waits on its list of plans (#651); one with none says so and the dialog stays open.
   const json = async (j: unknown) => {
@@ -236,40 +252,48 @@ function Body({ setDirty }: { setDirty: (d: boolean) => void }) {
     if (!b.plans.length) { setMsg('This backup holds no plans.'); return }
     setMsg(''); setBk(b); setFn(n => n + 1);
   };
-  const show = (rows: Rows, name: string, warn = '', enc?: Enc) => {
-    if (rows.length < 2) { setMsg(warn ? `That file has no data rows that can be read. ${warn}` : 'That file has no data rows.'); return }
-    setMsg(''); setF({ ...fromFile(rows), name, ...(warn ? { warn } : {}), ...(enc ? { enc } : {}) }); setFn(n => n + 1);
+  /** Shows a file's rows; empty: what to say when it has a header at most. */
+  const show = (rows: Rows, o: Pick<File_, 'name' | 'enc' | 'sheets'> & { warn?: string }, empty = 'That file has no data rows.') => {
+    if (rows.length < 2) { setMsg(o.warn ? `${empty.slice(0, -1)} that can be read. ${o.warn}` : empty); return }
+    const { warn, ...rest } = o; setMsg(''); setF({ ...fromFile(rows), ...rest, ...(warn ? { warn } : {}) }); setFn(n => n + 1);
+  };
+  /** A workbook: its first sheet that holds rows, or the one picked (#662). A sheet with none leaves the one on show. */
+  const book = async (buf: ArrayBuffer, name: string, at?: number) => {
+    const my = job.current, s = await readXlsx(buf, at); if (my !== job.current) return;
+    const pick = (i: number) => { job.current++; book(buf, name, i).catch((e: unknown) => setMsg(`Could not read that sheet: ${why(e, true)}.`)) };
+    show(s.rows, { name, ...(s.names.length > 1 ? { sheets: { names: s.names, at: s.at, pick } } : {}) }, at === undefined ? undefined : `Sheet "${s.names[at]}" has no data rows.`);
   };
   /** A .csv, .tsv or .txt file's rows, or pasted text's. A file that isn't text (an image under a .csv name) is
    * refused (#652). enc: how a file's bytes were read (#656), bad: how many characters weren't (#861). */
   const sheet = (t: string, name: string, enc?: Enc, bad = 0) => {
     if (!isText(t)) throw new FileError('it is not a text file. Choose a CSV, an Excel (.xlsx) file or a plan file (.json)');
-    const { rows, cut } = readCSV(t); show(rows, name, [cut ? cutSay(cut) : '', bad ? badSay(bad) : ''].filter(Boolean).join(' '), enc);
+    const { rows, cut } = readCSV(t); show(rows, { name, warn: [cut ? cutSay(cut) : '', bad ? badSay(bad) : ''].filter(Boolean).join(' '), ...(enc ? { enc } : {}) }, enc ? undefined : 'The pasted text has a header line but no rows.');
   };
   // A new file or text replaces what was loaded at once (#654): if it can't be read, nothing is left to import by mistake.
   const file = async (fl: File) => {
     const can = canImport(fl.name);
-    setF(null); setBk(null); setName(can ? fl.name : '');
+    job.current++; setF(null); setBk(null); setName(can ? fl.name : '');
     if (!can) { setMsg(`Can't import ${fl.name}: choose a CSV, Excel (.xlsx) or plan file (.json).`); return }
     if (fl.size > MAX_FILE) { setMsg(`${fl.name} is larger than 20 MB, too large to import.`); return }
     setMsg('Reading ' + fl.name + '…');
     try {
       if (/\.json$/i.test(fl.name)) await json(fromJson(await fl.text()));
-      else if (/\.xlsx$/i.test(fl.name)) show(await readXlsx(await fl.arrayBuffer()), fl.name);
+      else if (/\.xlsx$/i.test(fl.name)) await book(await fl.arrayBuffer(), fl.name);
       else { const { text, enc, bad } = decodeText(new Uint8Array(await fl.arrayBuffer())); sheet(text, fl.name, enc, bad) }
     } catch (e) { setMsg(`Could not read that file: ${why(e, /\.xlsx$/i.test(fl.name))}.`) }
   };
   const paste = async () => {
     const t = px.current!.value.trim(); if (!t) { setMsg('Paste CSV text or a plan file first.'); return }
-    setF(null); setBk(null); setName('');
-    try { if (t[0] === '{') await json(fromJson(t)); else sheet(t, 'pasted text') } catch (e) { setMsg(`Could not read that text: ${why(e)}.`) }
+    job.current++; setF(null); setBk(null); setName(''); setReading(true);
+    try { if (t[0] === '{') await json(fromJson(t)); else sheet(t, 'pasted text') } catch (e) { setMsg(`Could not read that text: ${why(e)}.`) } finally { setReading(false) }
   };
   return <>
     <h2 id="impt">Import from CSV or Excel</h2>
     <p>Works with Jira, Smartsheet, Azure DevOps, Trello, Asana, Monday and Shortcut exports (.csv or .xlsx). A plan file or full backup (.json) from Relyk Chains also works. Choose a file, check which column feeds each field and which rows to bring in, then import.</p>
     <DropZone name={name} onFile={fl => void file(fl)} />
     <p id="impmsg" className="muted imp-msg" role="status">{msg}</p>
-    <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
+    <details className="impp"><summary><Ico n="chev-right" c="cv" />Or paste CSV text or a plan file</summary><textarea id="impx" ref={px} onChange={e => setTyped(!!e.target.value.trim())} spellCheck={false} aria-label="CSV text or plan file"></textarea><div className="btns"><button className="btn" id="impparse" disabled={reading} onClick={paste}><Ico n="upload" />Read pasted text</button></div></details>
+    {f?.sheets ? <div className="two"><label className="field">Sheet<Select id="im-sheet" value={String(f.sheets.at)} onChange={v => f.sheets!.pick(+v)} options={f.sheets.names.map((n, i) => ({ v: String(i), l: n }))} /></label></div> : null}
     {f ? <Loaded key={fn} f={f} /> : bk ? <BackupPick key={fn} bk={bk} say={setMsg} /> : <><div id="impmap"></div><Foot off /></>}
   </>;
 }

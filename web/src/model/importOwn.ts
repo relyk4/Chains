@@ -60,7 +60,7 @@ const CAT = { todo: 'To Do', doing: 'In Progress', done: 'Done', blocked: 'Block
  * added for what a row doesn't say in a way the import reads (its parent, its status category, its type marker). */
 export function fromOwnCsv(head: string[], all: Rows) {
   const lh = head.map(h => String(h).trim().toLowerCase()), c = (...hs: string[]) => { for (const h of hs) { const i = lh.indexOf(h.toLowerCase()); if (i >= 0) return i } return -1 };
-  const col = { level: c('level'), name: c('name'), target: c('target'), status: c('status'), state: c('state'), deps: c(DEPS), blocker: c('external blocker'), notes: c('notes'), labels: c('labels'),
+  const col = { level: c('level'), name: c('name'), target: c('target text or team', 'target'), status: c('status'), state: c('state'), deps: c(DEPS), blocker: c('external blocker'), notes: c('notes'), labels: c('labels'),
     startBy: c(DATE_LABELS.startBy, 'start by'), due: c(DATE_LABELS.due, 'due'), startedOn: c(DATE_LABELS.startedOn, 'started'), doneOn: c(DATE_LABELS.doneOn, 'done') };
   const g = (r: string[], i: number) => i < 0 ? '' : String(r[i] ?? '').trim(), lvl = (r: string[]) => g(r, col.level).toLowerCase();
   const rels = all.filter(r => lvl(r) === 'release').map((r): Omit<Release, 'id'> => {

@@ -203,7 +203,7 @@ describe('the CSV download into the plan it came from (#860)', () => {
   test('an edited External blocker, milestone target and external\'s team and ticket are applied (#860)', () => {
     const S = full(), t = S.items.find(i => i.type === 'task')!; S.items.push(mk('m9', 'ms', null, 'Signed', { target: 'Sprint 1' }), mk('x9', 'ext', null, 'Hardware', { team: 'Ops', ref: 'OPS-1' }));
     const rows = parseCSV(csv(S, calc(S))), at = (h: string) => rows[0]!.indexOf(h), row = (n: string) => rows.find(r => r[2] === n)!;
-    row('Signed')[at('Target')] = 'Sprint 2'; row('Hardware')[at('Target')] = 'IT'; row('Hardware')[at('External blocker')] = 'OPS-2'; row(t.name)[at('External blocker')] = 'Waiting for legal';
+    row('Signed')[at('Target text or team')] = 'Sprint 2'; row('Hardware')[at('Target text or team')] = 'IT'; row('Hardware')[at('External blocker')] = 'OPS-2'; row(t.name)[at('External blocker')] = 'Waiting for legal';
     const x = impApply(S, buildImport({ ...fromFile(rows), ...(S.fields ? { fields: S.fields } : {}), place })), by = (id: string) => S.items.find(i => i.id === id)!;
     expect([by('m9').target, by('x9').team, by('x9').ref, t.blocker, x.ch.size, x.add.length]).toEqual(['Sprint 2', 'IT', 'OPS-2', 'Waiting for legal', 3, 0]);
   });

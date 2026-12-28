@@ -38,7 +38,7 @@ const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: row
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
 // import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
-const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loops?.length ?? 0), loops: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, held: undefined, all: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loops?.length ?? 0), loops: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, held: undefined, all: undefined, unread: undefined, endFirst: undefined, lags: undefined, cfBad: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -153,6 +153,19 @@ describe('small things around links (#861)', () => {
     expect(fields(['Summary', 'Inward issue link (Blocks)', 'Inward issue link (Blocks deploy)'])).toEqual([1, -1]);
     const b = build('Task name,Successors\nDesign,"2SS, 3"\nBuild,\nShip,\n'), t = (n: string) => b.items.find(i => i.name === n)!;
     expect(['Build', 'Ship'].map(n => t(n).deps.map(l => [l.id === t('Design').id, l.type]))).toEqual([[[true, 'SS']], [[true, 'FS']]]);
+  });
+  test('lags, and values that are not among a custom field\'s choices, are named as left out (#662)', () => {
+    const t = im.parseCSV('Task name,Predecessors,Risk level,Points\nDesign,,High,3\nBuild,1FS +2d,Purple,many\nShip,"2SS-1w, 1FS+0d",purple,\nSign off,3,Purple,5\n');
+    const fields = [{ id: 'r', name: 'Risk level', type: 'select' as const, options: ['Low', 'High'] }, { id: 'p', name: 'Points', type: 'number' as const }];
+    const s = { head: t[0]!, rows: t.slice(1), m: im.guessMap(t[0]!, t.slice(1)), place: { feat: { name: 'U' }, obj: { name: 'X' } }, fields }, b = im.buildImport(s);
+    expect([b.nl, b.lags, im.impNotes(b)]).toEqual([4, ['1FS +2d', '2SS-1w'], [
+      '2 lags will be left out (1FS +2d, 2SS-1w): the links come in without them, since a plan counts lag in steps, not in days.',
+      '3 "Risk level" values are not among that field\'s choices and will be left out: Purple, purple.', '1 "Points" value is not a number and will be left out: many.']]);
+    // One link given on both its rows, as MS Project does, has one lag.
+    expect(build('Name,Key,Predecessors,Successors\nA,K-1,,K-2FS+2d\nB,K-2,K-1FS+2d,\n').lags).toEqual(['K-1FS+2d']);
+    // Only the ticked rows' own are counted; keys with a dash and a note after a key are no lags.
+    expect(im.buildImport({ ...s, pick: new Set([0, 3]) }).lags).toEqual([]);
+    expect(build('Name,Key,Depends on\nA,K-1,\nB,K-2,K-1\nC,K-3,K-2 - 4 days of review\n').lags).toEqual([]);
   });
   test('impIdle(): only a file that changes nothing at all is nothing to import; a new release is something', () => {
     const P: Plan = { ...core.blank(), items: [] }, t = 'Name,Key,Feature,Release\nA,K-1,F,\n'; im.impApply(P, build(t));
