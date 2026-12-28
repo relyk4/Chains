@@ -12,7 +12,7 @@ import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { openFind } from './Find';
-import { shutEditor } from './Editor';
+import { edBack, shutEditor } from './Editor';
 import { escHistory } from './History';
 import { clearHits } from '../state/search';
 import { mselAll, mselClear } from './Bulk';
@@ -27,7 +27,11 @@ function esc() {
   const v = store.get().v;
   if (v.msel.length && !v.sel) { mselClear(); return }
   if (v.sel && v.qe !== v.sel && v.drShut !== v.sel && !v.selRel && !v.calOpen) { shutEditor(); return }
-  if (v.sel || v.selRel || v.calOpen) setView({ sel: null, selRel: null, calOpen: false });
+  if (v.sel || v.selRel || v.calOpen) {
+    const id = v.sel; setView({ sel: null, selRel: null, calOpen: false });
+    // A row a filter hides shows only while it's selected: focus goes on to its ghost.
+    if (id) requestAnimationFrame(() => { if (document.activeElement === document.body) edBack(store.get().v, id, null, false) });
+  }
   else if (v.full) { if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}); setView({ full: false }) }
 }
 /** A single key on the plan's views. true: it was used. */

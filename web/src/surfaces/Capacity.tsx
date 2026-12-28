@@ -229,7 +229,7 @@ const autoWhy = (r: CapRow) => `${pl(r.days + r.ooo_days, 'working day')} − ${
 function AutoMark({ s, r, edit, live }: { s: Sprint; r: CapRow; edit: boolean; live: boolean }) {
   if (r.planned_auto) return <Tip tip={`Auto: ${autoWhy(r)}`}><span className="cap-auto" tabIndex={0} aria-label={`Auto: ${autoWhy(r)}`}>Auto</span></Tip>;
   return edit && live && r.in_team && r.planned_sp !== null
-    ? <IconButton icon="undo" className="quiet sm" label={`Reset ${r.name}'s planned SP to auto (${autoWhy(r)})`} tip="Reset to auto" data-act="auto" onClick={() => setSp(s, r, 'planned_sp', null).catch(fail)} />
+    ? <IconButton icon="undo" className="quiet sm" label={`Reset ${r.name}'s planned SP to auto (${autoWhy(r)})`} tip="Reset to auto" data-act="auto" onClick={() => { document.querySelector<HTMLElement>(`#cap-table tr[data-person="${r.person_id}"] input[data-k=planned_sp]`)?.focus(); setSp(s, r, 'planned_sp', null).catch(fail) }} />
     : null;
 }
 

@@ -77,6 +77,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await settle(); await typeIn(cell('1.2.2', 'step'), '6'); await settle();
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
+    ok($('#gridv .gt').getAttribute('role') === 'grid' && $('#gridv .gt').tabIndex === 0 && $$('#gridv button[data-tog][aria-expanded]').length > 0 && $('#gridv [data-add] > button'), 'the Grid is one focusable grid whose collapse and Add controls are buttons (#610)');
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -223,6 +224,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#gridv').hidden, 'a row number opens the row (the grid stays)');
     $('[data-view=gantt]').click(); await settle();
     ok($('#ganttv').innerHTML.length > 1000 && $$('#ganttv .tll').length > 20 && $('#ganttv .tk[data-tdrag]') && $('#ganttv .tsum') && $('#ganttv .tmk'), 'gantt view renders rows, bars, summaries and markers');
+    {const k = () => $('#ganttv .tk[data-tdrag]'), x0 = k().style.left; k().focus(); k().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+      ok(k().style.left !== x0 && /target start/.test($('#toast').textContent), 'Right arrow on a focused task bar moves its target dates a day (#610)'); $('#undo').click(); await settle()}
     const t = codes('#ganttv .tll');
     ok(t.indexOf('X5') > t.indexOf('1.2.3') && t.indexOf('X5') < t.indexOf('1.3'), 'the Gantt shows it under the same feature');
     $('#ganttv [data-tl=z-months]').click(); await settle();

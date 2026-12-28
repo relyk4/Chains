@@ -21,7 +21,7 @@ export const KEY = {
 /** A tooltip with its key: "Undo (Ctrl+Z)", "Undo (⌘Z)". */
 export const withKey = (tip: string, k: keyof typeof KEY) => `${tip} (${KEY[k]})`;
 
-type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Board' | 'Backlog' | 'Calendar' | 'Poker';
+type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Gantt' | 'Board' | 'Backlog' | 'Calendar' | 'Poker';
 /** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys; each goes through kl(). */
 export const SHEET: [Group, [string, string][]][] = [
   ['General', [
@@ -65,14 +65,21 @@ export const SHEET: [Group, [string, string][]][] = [
     ['↑ ↓ ← →', 'Move between cells'],
     ['Esc', 'Leave the cell first: while a cell is selected, letters (G and N too) type into it'],
     ['Enter, or F2', 'Edit the cell'],
-    ['Tab', 'Next cell'],
+    ['Tab', 'Next cell; with no cell selected, the Grid\'s buttons (sort, collapse, add)'],
+    ['Shift + Enter', 'Open the row in the side panel'],
+    ['Shift + ↑ ↓', 'Select rows for bulk changes'],
     ['Del', 'Clear the cell'],
     ['Esc', 'Leave the cell'],
+  ]],
+  ['Gantt', [
+    ['← →', 'On a bar or marker: move its dates a day (Shift for a week)'],
+    ['Alt + ← →', 'On a bar: move only its end'],
   ]],
   ['Board', [
     ['↑ ↓ ← →', 'Move between cards'],
     ['Shift + ← →', 'Move the card to the column before or after: its status changes'],
     ['Enter', 'Open the card'],
+    ['E', 'Open the card in the side panel'],
   ]],
   ['Backlog', [
     ['↑ ↓', 'Move between tasks'],
@@ -93,5 +100,5 @@ export function typingIn(t: EventTarget | null) {
   return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
 }
 /** Item keys (Enter, Delete, arrows) only on the page itself, a map row or bar, or the Grid; never a button or link. */
-export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .lr, .b, .mk, .xk');
+export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .gt, .lr, .b, .mk, .xk');
 export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog],[role=menu],[role=listbox]');

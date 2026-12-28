@@ -14,6 +14,7 @@ import type { Computed } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { statuses, type PStatus } from '../model/statuses';
 import { calNames } from '../state/planCal';
+import { singleKeys } from '../state/shortcuts';
 import { canEdit, mutate, setView, store, toast } from '../state/store';
 import { SortableGroup, SortableGroups, SortableList, useSortableItem } from '../ui/dnd';
 import { Count } from '../ui/controls';
@@ -195,6 +196,7 @@ function cardKey(e: KeyboardEvent<HTMLButtonElement>): boolean {
   // Picked up: the drag layer has the keys.
   if (el.getAttribute('aria-pressed') === 'true' || e.altKey || e.ctrlKey || e.metaKey) return false;
   if (e.key === 'Enter') { e.preventDefault(); openItem(id, { el }); return true }
+  if (e.key.toLowerCase() === 'e' && !e.shiftKey && singleKeys.get()) { e.preventDefault(); openItem(id, { el, full: true, key: true }); return true }
   const cell = el.closest('.kn-cell')!, mine = [...cell.querySelectorAll<HTMLElement>('.kn-card')], i = mine.indexOf(el);
   if (e.shiftKey) {
     const S = store.get().plan.S, v = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;

@@ -140,7 +140,16 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
       drop(p, { da: dd, db: dd, lane: to2.lane.id, y: top - to2.y });
     } else if (dd) drop(p, { da: dd, db: dd });
   };
+  // The entries are drawn by layer but read lane by lane, left to right: one of them is the Tab stop, and Tab and
+  // Shift+Tab walk the rest in reading order (#610).
+  const order = useMemo(() => L.lanes.flatMap(l => [...l.placed].sort((a, b) => a.x - b.x || a.y - b.y).map(p => p.e.id)), [L]);
+  const [at, setAt] = useState<string | null>(null), stop = at && order.includes(at) ? at : order[0];
   const key = (p: RmPlaced) => (ev: KeyboardEvent) => {
+    if (ev.key === 'Tab') {
+      const to = order[order.indexOf(p.e.id) + (ev.shiftKey ? -1 : 1)], el = to && svg.current?.querySelector<SVGElement>(`[data-rm="${to}"]`);
+      if (el) { ev.preventDefault(); el.focus() }
+      return;
+    }
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick?.(p.e.id); return }
     if (can && (ev.key === 'Delete' || ev.key === 'Backspace')) { ev.preventDefault(); deleteEntry(p.e.id); return }
     const l = laneOf.get(p.e.id);
@@ -159,7 +168,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     drop(p, ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line') ? { db: d } : { da: d, db: d });
   };
   const common = (p: RmPlaced) => pick ? {
-    tabIndex: 0, role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),
+    tabIndex: p.e.id === stop ? 0 : -1, onFocus: () => setAt(p.e.id), role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),
     onClick: () => { if (!moved.current) pick(p.e.id); moved.current = false },
   } : { 'aria-label': says(p, false), role: 'img', 'data-rm': p.e.id };
   /** How far the drag has taken an entry so far: across by whole days (only one whose dates are its own), down freely. */

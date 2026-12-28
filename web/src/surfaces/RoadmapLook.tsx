@@ -58,7 +58,7 @@ function SizeField({ e }: { e: RmEntry }) {
       <Segmented<SizeName | ''> aria-labelledby="rm-size-l" id="rm-size" attr="data-rm-size" value={at < 0 ? '' : SIZE_NAMES[at]!}
         choices={SIZE_NAMES.map((s, i) => ({ v: s, label: s, tip: `${ps[i]} pixels` }))} onPick={s => { if (s) setEntry(e.id, x => { x.h = ps[SIZE_NAMES.indexOf(s)]! }) }} />
       {/* Keyed by the size, so a drag or a preset shows here too. */}
-      <input key={h} type="number" className="rm-px" id="rm-h" aria-label={`${name} in pixels, ${lo} to ${hi}`} min={lo} max={hi} defaultValue={h}
+      <input key={h} type="number" className="rm-px" id="rm-px-h" aria-label={`${name} in pixels, ${lo} to ${hi}`} min={lo} max={hi} defaultValue={h}
         onBlur={x => put(x.target.value)} onKeyDown={x => { if (x.key === 'Enter') put(x.currentTarget.value) }} />
       <span className="muted">px</span>
     </div></div>;

@@ -96,13 +96,25 @@ function tdEnd(cancel: boolean) {
   if (!td) return; const t = td; td = null;
   if (!t.on) { if (t.mode === 'n') t.el.remove(); return }
   noClick = true; setTimeout(() => { noClick = false }, 0);
-  const [s, en, D] = tdRange(t), C = store.get().plan.C, n = C.map[t.id]!, c = C.lbl[n.id];
+  const [s, en, D] = tdRange(t);
   undrag(t);
   if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
   if (t.grp) { grpCommit(t.id, t.grp, s, en); return }
+  barCommit(t.id, t.mode, s, en);
+}
+/** A task's, milestone's or external's new dates from a drag or a key: s and en for a bar moved or drawn, else the one `mode` changes. */
+function barCommit(id: string, mode: string, s: number, en: number) {
+  const C = store.get().plan.C, n = C.map[id]!, c = C.lbl[id];
   // Refused by a field lock (#421): the lock's message stays, not the dates the drag showed (#629).
-  if (!mutate(() => { if (t.mode === 'd') n.due = isoDay(s); else if (t.mode === 's') n.startBy = isoDay(s); else if (t.mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
-  toast(t.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : t.mode === 's' ? `${c} target start ${fd(s)}.` : t.mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
+  if (!mutate(() => { if (mode === 'd') n.due = isoDay(s); else if (mode === 's') n.startBy = isoDay(s); else if (mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
+  toast(mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
+}
+/** The days a task's bar or a milestone's or external's marker stands on, to move it from; null when it has none or its
+ * date follows another plan's. */
+function barDates(n: Item): [number, number] | null {
+  if (n.type !== 'task') { const d = dn(n.due); return d === null || n.xref ? null : [d, d] }
+  const a = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), b = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn);
+  return a === null || b === null ? null : [Math.min(a, b), Math.max(a, b)];
 }
 let tdOn = false;
 function tdWire() {
@@ -125,8 +137,8 @@ function tdStart(e: RPointerEvent) {
       else { const d0 = g.due ?? g.sb; if (d0 !== null) at(h, { id: n.id, mode: 'd', s0: d0, e0: d0, grp: g.due !== null ? 'due' : 'startBy' }) }
       return;
     }
-    if (n.type === 'task') { let s0 = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), e0 = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn); if (s0 === null || e0 === null) return; if (s0 > e0) [s0, e0] = [e0, s0]; at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0, e0 }) }
-    else { const d0 = dn(n.due); if (d0 === null || n.xref) return; at(h, { id: n.id, mode: 'd', s0: d0, e0: d0 }) }
+    const r = barDates(n); if (!r) return;
+    at(h, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] });
     return;
   }
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko')) return;
@@ -149,19 +161,27 @@ function onClick(e: MouseEvent) {
   const el = tg.closest<HTMLElement>('[data-id]');
   if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
 }
-/** Arrow Left and Right on an objective's or feature's own bar or marker: its dates a day earlier or later (Shift: a
- * week), both together. */
-function grpKey(e: KeyboardEvent, el: HTMLElement): boolean {
-  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || !el.matches('[data-tdrag]')) return false;
-  const s = store.get(), g = s.plan.C.gd[el.dataset.id!]; if (!g || !grpSet(g) || !canEdit(s)) return false;
-  const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1);
-  if (g.sb !== null && g.due !== null) grpCommit(el.dataset.id!, 'both', Math.min(g.sb, g.due) + d, Math.max(g.sb, g.due) + d);
-  else { const v = (g.due ?? g.sb)! + d; grpCommit(el.dataset.id!, g.due !== null ? 'due' : 'startBy', v, v) }
+/** Arrow Left and Right on a bar or marker, as a drag does: its dates a day earlier or later (Shift: a week); with Alt
+ * only a bar's end, never before its start. */
+function dateKey(e: KeyboardEvent, el: HTMLElement): boolean {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || !el.matches('[data-tdrag]')) return false;
+  const st = store.get(), id = el.dataset.id!, n = st.plan.C.map[id], g = st.plan.C.gd[id]; if (!n || !canEdit(st)) return false;
+  const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1), end = e.altKey;
+  if (isGrp(n)) {
+    if (!g || !grpSet(g)) return false;
+    if (g.sb !== null && g.due !== null) { const a = Math.min(g.sb, g.due), b = Math.max(g.sb, g.due); grpCommit(id, 'both', end ? a : a + d, end ? Math.max(a, b + d) : b + d) }
+    else if (!end) { const v = (g.due ?? g.sb)! + d; grpCommit(id, g.due !== null ? 'due' : 'startBy', v, v) }
+    return true;
+  }
+  const r = barDates(n); if (!r) return false;
+  if (n.type !== 'task') { if (!end) barCommit(id, 'd', r[0] + d, r[0] + d) }
+  else if (end) barCommit(id, 'e', r[0], Math.max(r[0], r[1] + d));
+  else barCommit(id, 'm', r[0] + d, r[1] + d);
   return true;
 }
 function onKey(e: KeyboardEvent) {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tll,.tk,.tmk,.tsum'); if (!el || e.target !== el) return;
-  if (grpKey(e, el)) { e.preventDefault(); e.stopPropagation(); return }
+  if (dateKey(e, el)) { e.preventDefault(); e.stopPropagation(); return }
   if (!(e.key === 'Enter' || e.key === ' ')) return;
   e.preventDefault(); e.stopPropagation();
   openItem(el.dataset.id!, { full: e.shiftKey, el, key: true });

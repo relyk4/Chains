@@ -112,7 +112,8 @@ Jira. The [README](../README.md) has the short tour.
   Milestones keep *Due*, and externals *Expected* and *Delivered*.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
-  its bar, or its ends), the roadmap (dragging a linked bar asks first) or for
+  its bar, or its ends; with the bar focused, ← → move it a day, with Shift a
+  week, and with Alt only its end; tasks, milestones and externals too), the roadmap (dragging a linked bar asks first) or for
   several at once from the selection bar or right-click. Its *Actual* dates are
   worked out from its tasks and can't be typed: it started when its first task
   started, and ended when its last task finished (until then it reads *In

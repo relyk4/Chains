@@ -50,6 +50,8 @@ function anchorOf(id: string): Element | null {
   return [...document.querySelectorAll(`[data-id="${id}"],[data-open="${id}"]`)].find(e => !e.closest('[hidden],#dr,.menu')) ?? null;
 }
 const close = () => setView({ sel: null, selRel: null });
+/** Esc: the item stays selected, as when the side panel closes, so the arrows go on from it (#610). */
+const shut = (id: string) => setView({ qe: null, drShut: id });
 const toPanel = (id: string) => { setView({ sel: id, qe: null, drShut: null }); requestAnimationFrame(() => document.getElementById('f-name')?.focus()) };
 
 /**
@@ -80,7 +82,7 @@ export function QuickEdit() {
   const vref = useMemo(() => ({ current: { getBoundingClientRect: () => pos ? new DOMRect(pos.x, pos.y, 0, 0) : (id && anchorOf(id)?.getBoundingClientRect()) || new DOMRect() } }), [id, pos]);
   const [placed, setPlaced] = useState<{ id: string; side: Side } | null>(null), side = placed?.id === id ? placed.side : 'bottom';
   const at = pos ? { side: 'bottom', sideOffset: 0, avoidCollisions: false } as const : { side, sideOffset: GAP, collisionPadding: PAD, sticky: 'always' } as const;
-  return <PO.Root open={!!it} onOpenChange={o => { if (!o) close() }}>
+  return <PO.Root open={!!it} onOpenChange={o => { if (!o && id) shut(id) }}>
     <PO.Anchor virtualRef={vref} />
     <PO.Portal>
       {it ? <PO.Content key={it.id} id="qe" className={'menu qe' + (min ? ' min' : '')} aria-labelledby="qe-h" align="start" {...at}
@@ -89,7 +91,7 @@ export function QuickEdit() {
         // A press outside is the page's: the views switch or close it on their click, the outside click closes it after a
         // press that didn't drag (Editor.tsx useOutsideClose), so a drag on a bar leaves it open.
         onInteractOutside={e => e.preventDefault()}
-        onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if (!v.sel && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
+        onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if ((!v.sel || v.drShut === v.sel) && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
         <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
           <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
           <IconButton icon="panel" id="qe-full" label="Open in panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
