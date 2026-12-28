@@ -1239,7 +1239,7 @@ title to see or edit its details; click a linked item to open it in its plan.
 **Key results** are optional measures under an objective: in its details,
 *Add key result* takes a name, the current value and the target. The table
 shows, under the objective's title, how many it has and their average
-progress; hover it for each one's numbers.
+progress; hover it, or Tab to it, for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.

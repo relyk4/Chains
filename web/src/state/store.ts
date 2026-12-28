@@ -10,7 +10,7 @@ import { itemAddr } from '../model/itemAddr';
 import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
-import { spText } from '../model/poker';
+import { NAMELESS, pulledSay } from '../model/pulledSay';
 import { planDelta, type Delta } from '../model/conflict';
 import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
@@ -420,8 +420,6 @@ async function lockArrived(id: string, keep: boolean): Promise<'put back' | 'don
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
 let clash: Record<string, unknown> = {};
-/** Who a save is by when nobody gave a name: the page's own stand-in, the server's, or none. */
-const NAMELESS: ReadonlySet<string> = new Set(['me', 'unknown', '']);
 /** Opens the conflict dialog for a 409's body. Also used by Save version. */
 export function conflict(b: Record<string, unknown>) {
   conflicted = true; clash = b;
@@ -678,12 +676,8 @@ function pullIn(p: PlanDoc) {
   lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
-  // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
-  const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
-  const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
-  if (pk && sp.length === 1) { toast(sp[0]!.sp === undefined ? `${pk[1]} cleared the points via Scrum poker` : `${pk[1]} set ${spText(sp[0]!.sp)} SP via Scrum poker`); return }
-  const who = !NAMELESS.has(p.updated_by ?? '') ? p.updated_by + "'s" : "someone else's";
-  toast(`Updated with ${who} changes (${tmFmt(p.updated || Date.now() / 1000)})`);
+  const say = pulledSay(mine, n, p.updated_by, tmFmt(p.updated || Date.now() / 1000));
+  if (say) toast(say);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.

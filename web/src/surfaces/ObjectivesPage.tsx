@@ -107,7 +107,7 @@ function SetPage({ team, period }: { team: number; period: Period }) {
         </section>
         <VotePanel s={s} />
       </div>
-    </> : <PioEmpty title={`No objectives for ${s.name} yet`} text={s.can_edit ? 'Add the team\'s committed and stretch objectives for this period, then open the confidence vote.' : 'The team\'s PM adds the objectives for this period.'}>{add}</PioEmpty>}
+    </> : <PioEmpty title={`No objectives for ${s.name} yet`} text={s.can_edit ? 'Add the team\'s committed and stretch objectives for this period. The confidence vote opens with the first one.' : 'The team\'s PM adds the objectives for this period.'}>{add}</PioEmpty>}
     {open !== null && (open === 'new' || obj) ? <ObjectiveDialog key={open} s={s} o={obj ?? null} onClose={() => setOpen(null)} /> : null}
   </>;
 }

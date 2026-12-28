@@ -87,12 +87,13 @@ export function ObjectiveList({ s, onOpen }: { s: PiSection; onOpen: (id: number
   </table></div>;
 }
 
-/** An objective's key results in its row (#407): their average progress as a bar, and how many. */
-function KrSum({ ks }: { ks: readonly KeyResult[] }) {
+/** An objective's key results in its row (#407): their average progress as a bar, and how many. A button, so a keyboard
+ * reaches each one's numbers too, in its tip or in the details it opens (#647). */
+function KrSum({ ks, onOpen }: { ks: readonly KeyResult[]; onOpen: () => void }) {
   const p = krProgress(ks);
   if (p === null) return null;
-  return <Tip tip={ks.map(k => `${k.name}: ${k.current} of ${k.target} (${krPct(k)}%)`).join('\n')}>
-    <span className="pio-kr" data-kr={p}><Meter className="pio-bvt" value={p} max={100} label={`Key results ${p}% done`} />{`${pl(ks.length, 'key result')} · ${p}%`}</span></Tip>;
+  return <button type="button" className="lnk pio-kr" data-kr={p} data-tip={ks.map(k => `${k.name}: ${k.current} of ${k.target} (${krPct(k)}%)`).join('\n')} onClick={onOpen}>
+    <Meter className="pio-bvt" value={p} max={100} label={`Key results ${p}% done`} />{`${pl(ks.length, 'key result')} · ${p}%`}</button>;
 }
 
 const PLANNED_SAY = `Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.`, ACTUAL_SAY = `Actual BV is a whole number from 0 to ${BV_MAX}, or empty.`;
@@ -115,7 +116,7 @@ function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen
     else if (e.key === 'Escape') { e.currentTarget.value = o.actual_bv === null ? '' : String(o.actual_bv); e.currentTarget.blur() }
   };
   return <tr data-obj={o.id}>
-    <th scope="row"><button className="lnk pio-open" onClick={() => onOpen(o.id)}>{o.title}</button><KrSum ks={o.key_results} /></th>
+    <th scope="row"><button className="lnk pio-open" onClick={() => onOpen(o.id)}>{o.title}</button><KrSum ks={o.key_results} onOpen={() => onOpen(o.id)} /></th>
     <td className="num" data-l="Planned BV"><Bv n={o.planned_bv} /></td>
     <td className="num" data-k="actual" data-l="Actual BV">{edit
       ? <input key={o.rev} className="pio-in" inputMode="numeric" aria-label={`Actual BV of ${o.title}`} placeholder="–" defaultValue={o.actual_bv ?? ''} onBlur={e => commit(e.currentTarget)} onKeyDown={key} />
@@ -201,6 +202,8 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
   const [krs, setKrs] = useState<KrRow[]>(() => (o?.key_results ?? []).map((k, key) => ({ ...k, key, t: String(k.target), c: String(k.current) })));
   // err: the form's error at its foot; bad: a field's, under that field.
   const [err, setErr] = useState(''), [bad, setBad] = useState<{ k: 'title' | 'planned' | 'actual'; msg: string } | null>(null), [busy, setBusy] = useState(false);
+  // What Save would send, as typed: anything else than at the start is unsaved.
+  const now = JSON.stringify([title, stretch, planned, actual, items.map(x => [x.plan, x.item]), krs.map(k => [k.name, k.t, k.c])]), [was] = useState(now), dirty = edit && now !== was;
   const pick = (id: string) => {
     setPid(id); setGot(null);
     if (!id) return;
@@ -227,7 +230,8 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
     try { await deleteObjective(o!); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
   const errOf = (k: 'title' | 'planned' | 'actual') => bad?.k === k ? bad.msg : '';
-  return <DialogShell open onClose={onClose} className="pio-dlg" id="pio-dlg" top labelledBy="pio-dh" dismiss={edit ? 'form' : 'any'}>
+  return <DialogShell open onClose={onClose} className="pio-dlg" id="pio-dlg" top labelledBy="pio-dh" dismiss={edit ? 'form' : 'any'} dirty={dirty}
+    onEscape={edit ? () => { if (dirty) return 'nudge'; onClose(); return 'done' } : undefined}>
     <h2 id="pio-dh">{o ? (edit ? 'Objective' : o.title) : 'New objective'}</h2>
     <form onSubmit={e => { e.preventDefault(); void save() }}>
       {edit ? <>
