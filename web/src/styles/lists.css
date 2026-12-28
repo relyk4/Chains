@@ -76,6 +76,20 @@ html.gndrag,html.gndrag *{cursor:col-resize!important;user-select:none}
 .gt td.ed{cursor:cell}
 html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt td.ro{color:var(--mute)}
+/* A worked-out cell (#565): a corner mark, and a press opens what it comes from (.gsp). */
+.gt td.src{position:relative;cursor:cell}
+.gt td.src:not([data-k=check]):not(:empty)::after{content:"";position:absolute;top:0;right:0;border:3px solid;border-color:var(--mute) var(--mute) transparent transparent;opacity:.6}
+.gsp-a{position:absolute;inset:0}
+.menu.gsp{gap:var(--s2);width:min(var(--w-pop-max),calc(100vw - 16px));max-height:min(60vh,var(--radix-popover-content-available-height));overflow:auto;padding:var(--s3) var(--s4)}
+.gsp h2{margin:0;font-size:var(--t-md);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis}
+.gsp :is(.hint,.dsay,.gsp-t,.field){margin:0}
+.gsp .field>.hint{font-weight:var(--w-regular)}
+.gsp-l{display:flex;flex-direction:column;gap:var(--s2)}
+.gsp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:var(--s3)}
+.gsp-r>*{min-width:0}
+.gsp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsp-n .gcd{color:var(--mute);margin-right:var(--s2);font-variant-numeric:tabular-nums}
+.gsp-t{font-weight:var(--w-medium);font-variant-numeric:tabular-nums}
 /* A field its kind of item doesn't have (#565): a dash whose tip says why. */
 .gna{color:var(--mute)}
 .gt td.gsel{box-shadow:inset 0 0 0 var(--focus-w) var(--accent)}

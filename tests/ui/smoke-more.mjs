@@ -99,6 +99,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       g.focus(); await hit('ArrowDown'); const at = on(), code = at && cell(at).querySelector('.gcd').textContent; await hit('Delete');
       ok(at === ids[1] && $('#del-h')?.textContent === `Delete ${code}?`, 'Delete in the Grid asks about the selected cell\'s item, not the one left selected (#610): ' + $('#del-h')?.textContent);
       $('#del-no')?.click(); await settle();
+      await hit('ArrowDown', {shiftKey: true}); await hit('Delete'); const bulk = n() > 1 && !$('#del-h'); $('#bulk-x').click(); await settle();
+      g.focus(); $(`#gridv td.ro[data-id="${at}"]`).click(); await settle(); await hit('Backspace');
+      ok(bulk && !$('#del-h') && $('#gridv td.gsel.ro'), 'Delete asks nothing with several rows selected, nor in a cell that is worked out (#610)');
       cell(at).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle(); await hit('Escape');
       await until(() => d.activeElement === g, 'focus back on the Grid after a cell\'s menu (#610)');
       const row = $$('#gridv tr.feat').find(r => r.nextElementSibling?.matches('.task')), fid = row.querySelector('.nmc').dataset.id, tog = () => cell(fid).querySelector('[data-tog]').click();
@@ -138,6 +141,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       {await saved(); const x = (await mplan()).data.items.find(i => i.type === 'ext' && i.due && !i.xref), td = $$('#gridv td[data-k=startBy]').find(t => t.dataset.id === x.id), mk = () => $(`#ganttv .tmk[data-id="${x.id}"]`);
         await typeIn(td, x.due); $('[data-view=gantt]').click(); await settle(); mk().focus(); press('ArrowLeft', mk()); await settle(); const say = $('#toast').textContent; await saved();
         ok(/before target start/i.test(say) && (await mplan()).data.items.find(i => i.id === x.id).due === x.due, 'the Gantt refuses an external\'s target end before its target start, as the Grid does (#565): ' + say); $('[data-view=grid]').click(); await settle(); $('#undo').click(); await settle()}
+      // #565: a worked-out cell opens what it comes from; a change there shows in the cell and in the items' own rows
+      {const f = '1.2', at = (c, k) => cell(c, k), pop = () => $('#gsp'), openSrc = async (c, k) => {at(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle()}, shut = async () => {press('Escape', w.document.activeElement); await settle()};
+        const kids = $$('#gridv td[data-k=name] .gcd').map(e => e.textContent).filter(c => c.startsWith(f + '.')), before = (await saved(), JSON.stringify((await mplan()).data.items));
+        const undoAll = async n => {for (let i = 0; i < n; i++) {$('#undo').click(); await settle()}}, sel = pick;
+        ok(at(f, 'status').classList.contains('src') && at(f, 'status').dataset.tip.startsWith('Worked out from its tasks'), 'a worked-out cell is marked and its tip says so (#565)');
+        await openSrc(f, 'status'); ok(kids.some(c => at(c, 'status').textContent !== 'Done') && pop()?.querySelectorAll('[data-src]').length === kids.length, 'a feature\'s Status lists its tasks');
+        await sel($('#gs-all'), 'done'); ok(pop() && at(f, 'status').textContent === `${kids.length} of ${kids.length} done` && kids.every(c => at(c, 'status').textContent === 'Done'), 'Set all open tasks to… changes each task and the cell, and stays open'); await shut();
+        ok(!pop() && w.document.activeElement === $('#gridv .gt') && at(f, 'status').getAttribute('aria-haspopup') === 'dialog' && !!$('#gridv td.gsel'), 'Esc closes it and goes back to the cell'); await undoAll(1);
+        await openSrc(f, 'sp'); for (const c of kids) {const i = pop().querySelector(`[data-src="${at(c, 'name').dataset.id}"]`); commit(i, '4.5'); await settle()}
+        ok(at(f, 'sp').textContent === String(4.5 * kids.length) && at(kids[0], 'sp').textContent === '4.5' && $('.gsp-t').textContent.includes(String(4.5 * kids.length)), 'story points set in a feature\'s popover add up in its cell'); await shut(); await undoAll(kids.length);
+        await openSrc(f, 'step'); const step = c => parseInt(at(c, 'step').textContent), was = kids.map(step); pop().querySelector('[data-shift="1"]').click(); await settle();
+        ok(kids.every((c, i) => step(c) === was[i] + 1), 'a feature\'s tasks move a step later together: ' + kids.map(step).join()); await shut(); await undoAll(1); ok(kids.every((c, i) => step(c) === was[i]), 'and one Undo puts them back');
+        await openSrc(kids[0], 'flags'); ok($('#gs-due') && pop().querySelector('[data-src]'), 'Flags opens the item\'s status and target end'); await sel(pop().querySelector('[data-src]'), 'blocked'); ok(/Blocked/.test(at(kids[0], 'flags').textContent) && $('#gs-blocker'), 'Blocked from there shows its flag and asks what blocks it'); await shut(); await undoAll(1);
+        await openSrc('M1', 'check'); typeTo($('#gs-ckadd'), 'Sign off'); press('Enter', $('#gs-ckadd')); await settle(); ok(at('M1', 'check').textContent === '0/1', 'a checklist step added from the Grid shows in its cell'); await shut(); await undoAll(1);
+        await openSrc(f, 'sp'); {const i = pop().querySelector('[data-src]'), v = i.value; commit(i, '-3'); await settle(); ok($('#toast').textContent.startsWith('Story points are a number from 0') && at(kids[0], 'sp').textContent === v, 'story points of -3 are refused there, not made 0'); await shut()}
+        await openSrc(f, 'startedOn'); {const i = pop().querySelector('.datef input'), v = i.value; commit(i, 'foo'); await settle(); ok($('#toast').textContent.startsWith('Not a date.') && at(kids[0], 'startedOn').textContent !== 'foo', 'a refused date there says why in a message, which stays when the popover goes'); await shut(); ok(v !== 'foo', 'and the date stays')}
+        // The row goes from under its popover: the Grid takes clicks and keys again
+        $(`#gridv tr.addr [data-add=task]`).click(); await settle(); await settle(); press('Enter', $('#gridv td.editing input')); await settle();
+        {const nw = $$('#gridv td[data-k=name]').find(t => t.textContent.includes('New task')), code = nw.querySelector('.gcd').textContent; await openSrc(code, 'flags'); const was = !!pop(); $('#undo').click(); await settle();
+          ok(was && !pop() && !cell(code, 'name')?.textContent.includes('New task') && $('#gridv').contains(d.activeElement), 'a popover goes with its row, and focus goes back to the Grid'); at('1.1.2', 'name').click(); await settle(); press('Enter', $('#gridv')); await settle();
+          ok($('#gridv td.editing input')?.getAttribute('aria-label').startsWith('Name, 1.1.2'), 'and the Grid still opens cells'); press('Escape', $('#gridv td.editing input')); await settle()}
+        await saved(); ok(JSON.stringify((await mplan()).data.items) === before, 'and Undo has put the plan back as it was')}
       // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
       cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}

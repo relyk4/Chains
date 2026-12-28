@@ -141,12 +141,11 @@ export function instrument(w) {
   w.Date.now = () => dn() + busy.skip;
   const busy = w.__busy = {skip: 0, fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
   live.add(w); const close = w.close; w.close = () => {live.delete(w); close.call(w)};
-  // A closed page's requests never answer, as in a browser: its script would run on without a document, and the error
-  // would end the whole smoke (a poll under way as its page closed did).
-  const whileOpen = p => new Promise((res, rej) => {p.then(v => {if (live.has(w)) res(v)}, e => {if (live.has(w)) rej(e)})});
-  const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return whileOpen(f().finally(() => busy.fetch--))}} return r};
+  // A reply that lands after its page closed goes nowhere, as in a browser: its poller would crash on the missing document.
+  const open = p => new Promise((yes, no) => {p.then(r => live.has(w) && yes(r), e => live.has(w) && no(e))});
+  const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return open(f().finally(() => busy.fetch--))}} return r};
   const f = w.fetch;
-  w.fetch = (...a) => {busy.fetch++; return whileOpen(f(...a).then(read).finally(() => busy.fetch--))};
+  w.fetch = (...a) => {busy.fetch++; return open(f(...a).then(read).finally(() => busy.fetch--))};
   const st = w.setTimeout, ct = w.clearTimeout;
   w.setTimeout = (fn, ms = 0, ...a) => {
     if (typeof fn !== 'function' || +ms > TRACKED_MS) return st.call(w, fn, ms, ...a);
