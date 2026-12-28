@@ -39,7 +39,7 @@ page's folders, state, Radix, surfaces), `docs/DECISIONS.md` (choices made; don'
    (`bun run build`): the Bun server in `server/` with the React page from
    `web/` embedded. The server uses only Bun's built-ins (`Bun.serve`,
    `bun:sqlite`, `node:*`); the page bundles react, react-dom, the Radix
-   primitives, dnd-kit and cmdk, nothing else. No new runtime package without
+   primitives, dnd-kit, cmdk and TanStack Virtual, nothing else. No new runtime package without
    asking. No CDN, web fonts, outside assets or outside calls (integrations
    excepted, see *Working style*). Node and `devDependencies` are dev tools
    only (decisions 46 to 50 and 166).
