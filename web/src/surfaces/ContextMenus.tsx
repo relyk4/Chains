@@ -11,7 +11,8 @@ import { exportText } from '../model/export';
 import { tasksUnder } from '../model/compute';
 import { KIND, TYPES, XS } from '../model/core';
 import type { Item, ItemType, LinkType } from '../model/types';
-import { download, fileSafe } from '../state/api';
+import { download } from '../state/api';
+import { fileSafe } from '../model/fileName';
 import { addAt, addHome, addItem, collapseFeatures, expandAll, openRel, zoomBy, zoomTo } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { del, go, reveal } from '../state/items';
@@ -76,7 +77,7 @@ function backTo(b: Back | null) {
   if (b.el?.isConnected) { b.el.focus(o); if (document.activeElement === b.el) return }
   if (!box) return;
   const r = b.near.map(id => box.querySelector<HTMLElement>(`[data-id="${id}"][tabindex]`)).find(Boolean);
-  if (r) r.focus(o); else (box.closest<HTMLElement>('[tabindex]') ?? box).focus(o);
+  if (r) r.focus(o); else (box.querySelector<HTMLElement>(':scope > .gt') ?? box.closest<HTMLElement>('[tabindex]') ?? box).focus(o);
 }
 
 /** Long press on touch: how long, and how far the finger may drift. */
@@ -104,7 +105,8 @@ export function ContextMenus() {
     };
     const key = (e: KeyboardEvent) => {
       if (!(e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10')) return;
-      const el = document.activeElement; if (!el || el === document.body) return;
+      let el = document.activeElement; if (!el || el === document.body) return;
+      if (el.matches('.gt')) el = el.querySelector('td.gsel') ?? el;
       const t = resolve(el); if (!t) return;
       e.preventDefault(); e.stopPropagation(); open(el, t, ...at(el));
     };

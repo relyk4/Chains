@@ -34,6 +34,18 @@ export function intState(con: Database, kind: string, scope: string): Dict {
   };
 }
 
+/** intState for one plan: an issue's sprint by its name on the Calendar of the plan's team, which may have renamed it since
+ * the tracker did (#746). By the tracker's id, or for a pull from before ids were kept, by the name it last sent. */
+export function planState(con: Database, plan: { id: string; team_id?: number | null; scenario_of?: string | null }, kind: string, scope: string): Dict {
+  const st = intState(con, kind, scope);
+  if (!Array.isArray(st.records) || plan.team_id === null || plan.team_id === undefined) return st;
+  const own = (con.query("SELECT name, ext_id, synced FROM sprints WHERE team_id=? AND ext_id IS NOT NULL AND synced IS NOT NULL").all(plan.team_id) as { name: string; ext_id: string; synced: string }[])
+    .filter(s => s.ext_id.startsWith("gl:") === (kind === "gitlab"));
+  const byId = new Map(own.map(s => [s.ext_id, s.name])), bySent = new Map(own.map(s => [(loads(s.synced) as Dict).name, s.name]));
+  for (const r of st.records as Dict[]) if (r.sprint) r.sprint = (typeof r.sprint_id === "string" ? byId.get(r.sprint_id) : bySent.get(r.sprint)) ?? r.sprint;
+  return st;
+}
+
 /** Pull one scope now and cache the result or the error.
  *
  * One pull per (kind, scope) runs at a time, and a manual one waits CFG.sync_gap seconds after the last.

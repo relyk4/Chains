@@ -791,6 +791,7 @@ try {
     const to = () => B.$$('#to-table tbody tr'), cellOf = (pid, i) => B.$(`#to-table tbody tr[data-person="${pid}"]`).children[i];
     ok(to().length === 4 && /^\d+ of 24 pay days so far/.test(B.$('#to-pays').textContent) && B.$('#to-table tfoot')?.textContent.startsWith('Team4'), 'Time off has a row per person and a team total: ' + B.$('#to-pays').textContent);
     ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
+    ok(B.$('#to-table td[data-l="Hol. left"]').getAttribute('aria-description') === 'Holidays left in the bank', 'a hint on a table cell is its description for a screen reader (#934)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
     ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$(`#to-ledger [data-kind=${today.slice(5) < '01-15' ? 'to_accrue' : 'accrual'}]`).some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
@@ -1082,6 +1083,7 @@ try {
   ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after time off/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
   D.$('#vel-table-btn').click(); await settle();
   ok(!D.$('#vel-chart') && D.$$('#vel-table tbody tr').length === 8 && D.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
+  ok(D.$$('#vel-table td').every(c => c.getAttribute('aria-description') === `${c.dataset.l} SP`), 'cells drawn later get theirs too (#934)');
   D.$('#vel-chart-btn').click(); await settle();
   ok(D.$$('#vel-people tbody tr').length === 4, 'the PM sees per-person velocity');
   // a sprint that ended without completed SP entered shows as not entered yet and stays out of the average
@@ -1350,6 +1352,82 @@ try {
     ok(!G.$('.lr [data-oo]') && (await api(MO, 'GET', 'plans/' + pl.id)).data.ownerOut === false, 'Plan settings turns it off for the plan');
     G.close()}
 
+  // Sprints started and closed by hand (#745): the PM switches the team on the Calendar, closes the current sprint and
+  // starts the next from the Backlog, and a member gets the state without the buttons.
+  {const team = (await api(PAT, 'GET', 'people')).find(p => p.login === PAT).team_id, list = async () => (await api(PAT, 'GET', 'sprints')).sprints;
+    const was = await list(), cur = was.find(s => s.state === 'active'), next = was[was.indexOf(cur) + 1];
+    const pl = await api(PAT, 'POST', 'plans', {name: 'By hand', data: {title: 'By hand', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Left over', sprint: cur.name}]}});
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team});
+    const G = await page(PAT, html), head = n => G.$(`.bk-sec[data-sprint="${n}"]`);
+    const backlog = async g => {g.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); await until(() => g.$('[data-view=backlog]') && g.$('#ttl')?.value === 'By hand', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-now'), 'its current sprint')};
+    await backlog(G);
+    ok(!G.$('[data-sprint-act]') && !G.$('[data-sprint-state]'), 'by dates, the Backlog has no Start or Close');
+    G.$('#cal-btn').click(); await until(() => G.$('#cal-tab-cap'), 'the Calendar'); G.$('#cal-tab-cap').click(); await until(() => G.$('#cal-more-btn'), 'its menu');
+    G.$('#cal-more-btn').click(); await settle();
+    ok(G.$('#cap-by-dates').getAttribute('aria-checked') === 'true', 'the Calendar says the team goes by dates');
+    G.$('#cap-by-hand').click(); await until(() => G.$('.cal-bar [data-sprint-act=close], #calendar [data-sprint-act=close]'), 'Close sprint beside the picker');
+    await backlog(G);
+    ok(head(next.name).querySelector('[data-sprint-act=start]').disabled && !head(cur.name).querySelector('[data-sprint-act=start]'), 'the next sprint can\'t start while one is active');
+    head(cur.name).querySelector('[data-sprint-act=close]').click(); await until(() => G.$('#spc-go'), 'the close dialog');
+    await api('ada@demo.example', 'PATCH', 'sprints/' + cur.id, {label: 'Seen'});
+    G.$('#spc-go').click(); await until(() => G.$('#spc-err'), 'the refusal');
+    ok((await list()).find(s => s.id === cur.id).state === 'active' && !/ closed\./.test(G.$('#toast').textContent), 'a close someone else\'s change got in before is not said to be done');
+    await settle();
+    G.$('#spc-go').click(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
+    ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'closing it from the Backlog closes it for the team');
+    head(next.name).querySelector('[data-sprint-act=start]').click(); await until(() => G.$('#sps-go'), 'the start dialog');
+    await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {label: 'Seen'}); G.typeTo(G.$('#sps-goal'), 'Typed goal'); await settle();
+    G.$('#sps-go').click(); await until(() => G.$('#sps-err'), 'the refusal');
+    ok(G.$('#sps-goal').value === 'Typed goal' && (await list()).find(s => s.id === next.id).state === 'planned', 'a refused start keeps what was typed');
+    G.$('#sps-go').click(); await until(() => head(next.name)?.querySelector('.bk-now'), 'the next sprint is current');
+    G.$('[data-view=board]').click(); await settle();
+    ok(G.$('#kn-sprint').textContent.includes(next.name), 'and the Board opens on it');
+    const M = await page(MO, html); await backlog(M);
+    ok(M.$(`.bk-sec[data-sprint="${cur.name}"] [data-sprint-state=closed]`) && !M.$('[data-sprint-act]'), 'a member sees the state but no Start or Close');
+    // As it was, for the checks below.
+    const id = s => `sprints/${s.id}`;
+    await api(PAT, 'POST', id(next) + '/close', {}); await api(PAT, 'PATCH', id(next), {start: next.start, end: next.end});
+    await api(PAT, 'POST', id(cur) + '/reopen', {}); await api(PAT, 'PUT', 'sprints/mode', {by_hand: false});
+    for (const s of [cur, next]) await api(PAT, 'PATCH', 'sprints/' + s.id, {label: s.label, goal: s.goal});
+    ok((await list()).map(s => [s.name, s.start, s.end, s.state].join()).join() === was.map(s => [s.name, s.start, s.end, s.state].join()).join(), 'reopened and by dates again, the sprints are as they were');
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
+    G.w.close?.(); M.w.close?.()}
+  // Sprints managed from the Backlog (#746): create, put a task in, rename, delete. The Calendar's own sprints throughout.
+  {const team = (await api(PAT, 'GET', 'people')).find(p => p.login === PAT).team_id, list = async () => (await api(PAT, 'GET', 'sprints')).sprints, n0 = (await list()).length;
+    const pl = await api(PAT, 'POST', 'plans', {name: 'Manage sprints', data: {title: 'Manage sprints', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Planned work'}]}});
+    const back = async (g, id) => {g.$(`#plans [data-plan="${id}"]`).click(); await settle(); await until(() => g.$('#ttl')?.value === 'Manage sprints', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-row[data-id=t1]'), 'its Backlog')};
+    const G = await page(PAT, html), sec = () => G.$('.bk-row[data-id=t1]').closest('.bk-sec').dataset.sprint;
+    await back(G, pl.id);
+    await until(() => G.$('#bk-sp-new')?.disabled, 'Create sprint with no team'); ok(true, 'with no team on the plan, Create sprint is off');
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team}); await G.refresh(); await until(() => G.$('#bk-sp-new') && !G.$('#bk-sp-new').disabled, 'Create sprint with a team');
+    const last = (await list()).at(-1);
+    G.$('#bk-sp-new').click(); await until(() => G.$('#sp-dlg'), 'the dialog');
+    const name = G.$('#sp-name').value; ok(name === last.name.replace(/\d+$/, d => +d + 1), 'Create sprint suggests the next name: ' + name);
+    G.$('#sp-save').click(); await until(() => !G.$('#sp-dlg') && G.$(`.bk-sec[data-sprint="${name}"]`), 'its section');
+    const made = (await list()).at(-1); ok((await list()).length === n0 + 1 && made.name === name && made.start > last.end, 'the new sprint is on the Calendar and a section at once');
+    G.$('.bk-row[data-id=t1] .bk-mv').click(); await settle(); G.$(`#bk-mv-t1 [data-mv-to="${name}"]`).click(); await saved();
+    // This browser's own filter names the sprint; it follows the rename.
+    G.$('#flt-btn').click(); await settle(); G.$(`#flt [data-fsp="${name}"]`).click(); await settle(); G.$('#flt-btn').click(); await settle();
+    const act = async a => {G.$(`.bk-sec[data-sprint="${sec()}"] .bk-shr .pt-mo, .bk-sec[data-sprint="${sec()}"] .bk-shr [aria-haspopup=menu]`).click(); await settle(); G.$(`[data-sprint-act=${a}]`).click(); await settle()};
+    await act('edit'); await until(() => G.$('#sp-dlg'), 'Edit sprint');
+    G.typeTo(G.$('#sp-name'), last.name); await settle(); G.$('#sp-save').click(); await settle();
+    ok(G.$('#sp-name').getAttribute('aria-invalid') === 'true', 'a name another sprint has is refused');
+    G.typeTo(G.$('#sp-name'), 'Hardening'); await settle(); G.$('#sp-save').click(); await until(() => !G.$('#sp-dlg'), 'the rename saved');
+    await G.refresh(); await until(() => sec() === 'Hardening', 'the task under the new name');
+    ok(!G.$(`.bk-sec[data-sprint="${name}"]`) && (await api(PAT, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sprint === 'Hardening', 'renaming it keeps the task in it, here and on the server');
+    ok(JSON.parse(G.w.localStorage.getItem('planner.flt.' + pl.id)).sprints.join() === 'Hardening', 'this browser\'s Sprint filter follows the rename');
+    const G2 = await page(PAT, html); await back(G2, pl.id);
+    G.w.close?.();
+    const act2 = async a => {G2.$('.bk-sec[data-sprint="Hardening"] .bk-shr [aria-haspopup=menu]').click(); await settle(); G2.$(`[data-sprint-act=${a}]`).click(); await settle()};
+    await act2('delete'); await until(() => G2.$('#sp-del-dlg'), 'the question');
+    ok(G2.$('#sp-del-dlg p').textContent.startsWith('1 task in Manage sprints goes back to the backlog.'), 'Delete sprint says how many tasks go back: ' + G2.$('#sp-del-dlg p').textContent);
+    G2.$('#sp-del-ok').click(); await until(() => !G2.$('#sp-del-dlg') && !G2.$('.bk-sec[data-sprint="Hardening"]'), 'the sprint gone'); await saved();
+    ok(G2.$('.bk-row[data-id=t1]').closest('.bk-sec').dataset.sprint === '' && (await list()).length === n0 && !(await api(PAT, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sprint, 'deleting it puts the task back in the Backlog');
+    const M = await page(MO, html); await back(M, pl.id); await until(() => M.$('.bk-now'), 'the sprints');
+    M.$('.bk-now').closest('.bk-sec').querySelector('.bk-shr [aria-haspopup=menu]').click(); await settle();
+    ok(!M.$('#bk-sp-new') && !M.$('[data-sprint-act=edit]') && !M.$('[data-sprint-act=delete]'), 'a member has no Create, Edit or Delete sprint');
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
+    G2.w.close?.(); M.w.close?.()}
   // PI and sprint (#336): in a team's plan, Sprint is a list of the team's Calendar sprints, and a pick saves.
   {const team = (await api(MO, 'GET', 'people')).find(p => p.login === MO).team_id, names = (await api(MO, 'GET', 'sprints?team=' + team)).sprints.map(s => s.name);
     const pl = await api(MO, 'POST', 'plans', {name: 'Sprint plan', data: {title: 'Sprint plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Pick a sprint'}]}});
@@ -1849,6 +1927,8 @@ try {
     const V = await page(SAM, html), N = await page(NIA, html);
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge'), 'the View only badge');
     ok(V.$('#ro-badge') && !V.$('#add-btn') && !V.$('#undo') && V.$('#ttl').readOnly, 'a viewer sees View only, with no Add or Undo and a read-only plan name');
+    {const r = V.$('#grid .lr[data-id]'); r.focus(); r.dispatchEvent(new V.w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle();
+      ok(!V.$('#del-h') && /only view this plan/.test(V.$('#toast').textContent), 'Delete on a row tells a viewer they can only view, without asking first (#610)')}
     // The Backlog's panel (#743) shows a viewer the task, with nothing to press that would do nothing.
     V.$('[data-view=backlog]').click(); await settle(); V.$('#bkv .bk-name').click(); await settle();
     ok(V.$('.bk-dock #f-name') && V.$('.bk-dock #f-name').matches(':disabled') && !V.$('[data-act=assign-me]') && !V.$('#bkv .drag-handle'), 'a viewer reads a task in the Backlog\'s panel, its fields off');
@@ -1913,8 +1993,8 @@ try {
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05'}];
-    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items}});
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items, fields: [{id: 'n1', name: 'Reach', type: 'number'}], score: {model: 'custom', w: {n1: 2}}}});
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
     await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates']});
     const E = await page(SAM, html), card = () => E.$('#kanv .kn-card[data-id="t1"]'), say = () => E.$('#toast')?.textContent ?? '';
@@ -1926,6 +2006,12 @@ try {
     E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
     ok(/^Planned dates are locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    // #565: so does moving a feature's tasks from its Step in the Grid
+    const cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c), open = async (c, k) => {cell(c, k).dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle()};
+    E.$('[data-view=grid]').click(); await until(() => cell('1.1', 'step'), 'the Grid'); await open('1.1', 'step'); E.$('#gsp [data-shift="1"]').click(); await settle();
+    ok(/^Planned dates are locked on this plan/.test(say()), 'moving a feature\'s Step the Planned dates lock refuses says the lock: ' + say()); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    const s0 = cell('1.1.1', 'score').textContent; await open('1.1.1', 'score'); E.commit(E.$('#gsp [data-src=n1]'), 'abc'); await settle();
+    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0);
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made

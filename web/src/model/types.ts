@@ -50,8 +50,10 @@ export interface Item {
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank.
    * blocked (#667), only on a Blocked task: true, a pull brought it (a tracker status of that name), so it goes when the
    * tracker's does; 'plan', it was set in the plan and a pull keeps it. Absent, on a task from before the mark: the first
-   * pull settles it, the tracker's if the tracker says Blocked, else the plan's. */
-  synced?: { notes?: string; custom?: Record<string, string>; blocked?: true | 'plan' };
+   * pull settles it, the tracker's if the tracker says Blocked, else the plan's.
+   * twin (#860), only on an item with no ticket key: a pull brought issues it could be, but not surely, so they were
+   * added beside it. While one of that name is there, Send changes makes no issue for it or for what is under it. */
+  synced?: { notes?: string; custom?: Record<string, string>; blocked?: true | 'plan'; twin?: true };
   /** Externals only (#380): the item in another plan this one follows; its date and status come from there. */
   xref?: Xref;
   /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */

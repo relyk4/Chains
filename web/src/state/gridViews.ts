@@ -6,7 +6,7 @@ import { nid, normViews } from '../model/core';
 import type { GridView } from '../model/types';
 import { cell } from './cell';
 import { K, LS } from './prefs';
-import { mutate, store, toast } from './store';
+import { clearFlt, mutate, store, toast } from './store';
 import { usePlan } from './hooks';
 
 interface GvState { pid: string; mine: GridView[]; active: string; draft: GridView | null }
@@ -27,6 +27,11 @@ function put(p: Partial<GvState>) {
   if (s.pid) { if (p.mine) LS.set(K.gviews(s.pid), JSON.stringify(s.mine)); if (p.active) LS.set(K.gview(s.pid), s.active) }
   gv.set(s);
 }
+/** Changes this browser's own views and the open plan's unsaved one in place; fn says whether it changed any (#746). */
+export function renameViews(fn: (views: GridView[]) => boolean) {
+  const { mine, draft } = structuredClone(gv.get()), a = fn(mine), b = !!draft && fn([draft]);
+  if (a || b) put({ mine, draft });
+}
 
 /** The view the Grid shows and how it stands: `base` the saved view (Default when the last one is gone), `V` it with
  * any unsaved changes, `own` whether it's mine or shared. */
@@ -43,6 +48,8 @@ export const gridViewNow = () => { const s = gv.get(); return s.draft ?? saved(s
 
 /** Changes what the Grid shows: marks the view edited until it's saved or discarded, or changed back. */
 export function editGridView(fn: (v: GridView) => void) { const v = clone(gridViewNow()); fn(v); put({ draft: sameView(v, saved(gv.get())) ? null : v }) }
+/** Every filter on the Grid's rows: the view's own and, in Default, the toolbar's status, owner and query filter too. */
+export function clearGridFilters() { if (gridViewNow().id === DEFAULT_ID) clearFlt(); editGridView(v => { v.filt = {} }) }
 export function pickGridView(id: string) { put({ active: id, draft: null }) }
 export function discardGridView() { put({ draft: null }) }
 

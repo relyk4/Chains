@@ -127,7 +127,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .gcaps.L{flex-direction:row-reverse;transform:translate(-100%,-50%)}
 .gcap{flex:none;padding:0 calc(var(--s2)*var(--z,1));border:1px dashed var(--hair);border-radius:var(--r-1);background:var(--bg);color:var(--mute);font:inherit;font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-variant-numeric:tabular-nums;line-height:calc(18px*var(--z,1));white-space:nowrap;cursor:pointer}
 .gcap:not(.more):hover{border-color:var(--mute);color:var(--ink)}
-.gcap.more{cursor:default}
+.gcap.more{margin:0;cursor:default}
 .vtg{position:absolute;z-index:4;transform:translate(-50%,-50%);border-style:dashed;color:var(--mute);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);line-height:calc(16px*var(--z,1));padding:0 calc(var(--s2)*var(--z,1));box-shadow:0 0 0 2px var(--bg)}
 .ah{fill:var(--c)}
 .ah.bk{fill:var(--red)}
@@ -230,14 +230,14 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tk{position:absolute;height:18px;border-radius:var(--r-1);background:var(--plan);border:1px solid var(--planb);cursor:grab;touch-action:none}
 .tk.blk{border:2px solid var(--red)}
 .tk.chain{border-color:var(--red)}
-.tko{position:absolute;height:18px;pointer-events:auto}
+.tko{position:absolute;height:18px;cursor:pointer}
 .sg{position:absolute;top:3px;height:10px;border-radius:var(--r-1);pointer-events:none}
 .tk .sg{top:3px}
 .tko .sg{top:4px}
 .sg.prog{background:var(--doing)}
 .sg.done{background:var(--ok)}
 .sg.over{background:var(--late)}
-.sg.ls{background:repeating-linear-gradient(135deg,var(--late) 0 3px,transparent 3px 6px);border:1px solid var(--late)}
+.sg.ls{background:repeating-linear-gradient(135deg,var(--late) 0 3px,var(--plan) 3px 6px);border:1px solid var(--late)}
 .th{position:absolute;top:-4px;bottom:-4px;width:var(--grab);cursor:ew-resize;z-index:1}
 .th.l{left:-6px}
 .th.r{right:-6px}
@@ -279,6 +279,41 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tl .tmk::after{left:min(0px,calc(50% - var(--hit-l,var(--ctl-xs)/2)));right:min(0px,calc(50% - var(--hit-r,var(--ctl-xs)/2)))}
 .tlp .xq.delivered{background:var(--ok);border-color:var(--ok)}
 .tmk.od .dia,.tmk.od .xq{background:var(--late);border-color:var(--late)}
+/* Connection lines (#564, TimelineLines.tsx): first in .tlp, so bars and markers, which are solid, cover them. .tllh is
+   a line's clear, wider twin, for the pointer. */
+.tlls{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.tlln,.tllh{fill:none;stroke:var(--mute);stroke-width:1.5}
+.tlln.late{stroke:var(--late)}
+.tlls marker path{fill:var(--mute)}
+.tlls marker .late{fill:var(--late)}
+.tllh{stroke:transparent;stroke-width:9;pointer-events:stroke}
+/* A line being dragged, in the accent, and what it is over: outlined when it can connect there. */
+.tldrag{z-index:6}
+.tldrag path{fill:none;stroke:var(--accent);stroke-width:2}
+.tlto{outline:2px solid var(--accent);outline-offset:2px}
+html.tlcn,html.tlcn *{cursor:crosshair!important;user-select:none}
+html.tlcn .tlno{cursor:not-allowed!important}
+/* The handle: just past a bar's end, or under an external, where its line leaves. ::before widens the press and joins it
+   to the bar, so the pointer never leaves the bar on the way to it. */
+.tlgrip{position:absolute;z-index:2;display:none;left:calc(100% + 7px);top:3px;width:10px;height:10px;border:2px solid var(--accent);border-radius:var(--r-full);background:var(--bg);cursor:crosshair;touch-action:none}
+.tlgrip::before{content:'';position:absolute;inset:-8px -8px -8px -4px}
+.tmk .tlgrip{left:3px;top:calc(100% + 3px)}
+.tmk .tlgrip::before{inset:-5px -8px -8px}
+/* On the last row, over it: under it the timeline ends. */
+.tmk .tlgrip.up{top:auto;bottom:calc(100% + 3px)}
+.tmk .tlgrip.up::before{inset:-8px -8px -5px}
+.tko .tlgrip::before{left:-9px}
+@media(hover:hover){html:not(.tlcn) :is(.tk,.tko,.tmk):not(.tdrag):hover>.tlgrip{display:block}}
+/* The task picker (TimelinePick.tsx). */
+.tlpk .panel-hd{cursor:default}
+.tlpk .panel-hd h2{padding:var(--s2) 0;white-space:normal;text-wrap:balance}
+.tlpk-s{display:flex;gap:var(--s3);margin:var(--s3) 0;color:var(--mute);font-size:var(--t-sm)}
+.tlpk-s .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlpk #tlpk-why{margin:0 0 var(--s3)}
+.tlpk .pick{border:0;margin:var(--s2) calc(-1*var(--s3)) 0;max-height:min(46vh,320px)}
+.tlpk-r{display:flex;align-items:center;gap:var(--s2);padding-right:var(--s2)}
+.tlpk-r .pk{flex:1;min-width:0;border:0;padding:var(--s2) var(--s3);font-size:var(--t-sm)}
+.tlpk-r>em{flex:none;font-size:var(--t-sm);font-style:normal;color:var(--mute)}
 .tln{position:absolute;height:0;border-top:2px dotted var(--mute)}
 .fcs{position:absolute;left:0;top:0;bottom:0;width:4px}
 .fcs.feat{width:8px}
@@ -298,7 +333,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlu.lo{top:21px}
 .tlu.now{color:var(--ink);font-weight:var(--w-bold);background:var(--hover)}
 .tlrow{display:flex;height:30px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer}
+/* The shadow is the row's line again, solid: the row's own lets the pane's lines show through beside the names. */
+.tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer;box-shadow:0 1px 0 color-mix(in srgb,var(--line) 70%,var(--bg))}
 .tll.obj{background:var(--pane);font-weight:var(--w-medium)}
 .tll.feat{font-weight:var(--w-medium)}
 .tll.tlsec{background:var(--pane);font-weight:var(--w-medium);cursor:default}

@@ -39,6 +39,13 @@ export function mselRange(order: string[], id: string) {
   const add = order.slice(Math.min(a, b), Math.max(a, b) + 1).filter(x => pickable(x) && isGrp(C.map[x]!) === g && !m.includes(x));
   setView({ msel: [...m, ...(a > b ? add.reverse() : add)] });
 }
+/** Shift+Up and Down in the Grid: `base` and every pickable row from `from` to `to`, of from's kind. Returns what it
+ * selected, so the next key can tell whether it carries on from here. */
+export function mselSpan(order: string[], from: string, to: string, base: readonly string[]): string[] {
+  const C = store.get().plan.C, g = isGrp(C.map[from]!), a = order.indexOf(from), b = order.indexOf(to), ids = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+  const msel = [...new Set([...base, ...(a > b ? ids.reverse() : ids).filter(x => pickable(x) && isGrp(C.map[x]!) === g)])];
+  rangeFrom = from; setView({ msel }); return msel;
+}
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
 /** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. Objectives and features are
  * picked only one by one (#557), so select-all then Delete never takes whole branches. */
@@ -101,6 +108,14 @@ function SetDate({ id, label, go, value, onChange, onSet }: { id: string; label:
   </form>;
 }
 
+/** The bar's height for the toast, which sits above it (.toast in components.css). */
+function barHeight(el: HTMLElement | null) {
+  if (!el) return;
+  const root = document.documentElement.style, ro = new ResizeObserver(() => root.setProperty('--bulk-h', el.offsetHeight + 'px'));
+  ro.observe(el);
+  return () => { ro.disconnect(); root.removeProperty('--bulk-h') };
+}
+
 export function BulkBar() {
   const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7'), [sb, setSb] = useState(''), [due, setDue] = useState('');
   const [asb, setAsb] = useState(''), [aend, setAend] = useState(''), people = usePeopleList('bulk-ow');
@@ -109,7 +124,7 @@ export function BulkBar() {
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
   const grps = ids.filter(id => isGrp(C.map[id]!)), leaves = n - grps.length;
   const sh = (sign: number) => { const d = Math.floor(+days); if (d > 0) shiftAll(ids, sign * d) };
-  return <div id="bulk" className="bulk" role="toolbar" aria-label="Bulk actions">
+  return <div id="bulk" ref={barHeight} className="bulk" role="toolbar" aria-label="Bulk actions">
     <b className="bulk-n">{`${n} selected`}</b>
     <Menu id="bulk-st" label="Set status" trigger={<Tip tip={leaves ? undefined : 'Objectives and features take their status from their tasks'} wrap={!leaves}><button className="btn sm" id="bulk-st-btn" disabled={!leaves}>Status<Ico n="chev-down" /></button></Tip>}>
       {statuses(S).map(s => <MItem key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}>{s.name}</MItem>)}

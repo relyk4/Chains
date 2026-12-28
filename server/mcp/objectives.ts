@@ -2,6 +2,7 @@
 // deleting them with key results and links to plan items, confidence votes as yourself, opening and closing the vote,
 // and the team's level, through /api/objectives as the token's owner. Offered while Objectives is on and open to the
 // token's owner (#429); a member may vote while it is view-only for them, as in the page.
+import { stateOf, type Stated } from "../../shared/sprintstate";
 import { today } from "../../shared/dates";
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
@@ -34,7 +35,7 @@ async function periodOf(ctx: Ctx, a: Dict): Promise<{ team: number; key: string 
     const x = pick(hit, p, ["name"], "PI or sprint"); return isOut(x) ? x : { team, key: x.k as string };
   }
   const lv = await call(ctx, "GET", `/api/objectives/level?team=${team}`); if (isOut(lv)) return lv;
-  const level = lv.level as string, now = (xs: JsonVal[]) => xs.find(x => x.start && x.start <= day && x.end >= day) ?? xs.find(x => x.start && x.start > day);
+  const level = lv.level as string, now = (xs: JsonVal[]) => xs.find(x => x.start && stateOf(x as Stated, day) === "active") ?? xs.find(x => x.start && stateOf(x as Stated, day) === "planned");
   if (level === "quarter") return { team, key: `quarter:${day.slice(0, 4)}-Q${Math.ceil(+day.slice(5, 7) / 3)}` };
   if (level === "year") return { team, key: `year:${day.slice(0, 4)}` };
   const cur = now(level === "sprint" ? sprints : pis);
