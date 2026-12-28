@@ -11,7 +11,7 @@ import { planLabels } from '../model/labels';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { setFlt } from '../state/store';
-import { FST, fltN } from '../model/compute';
+import { FST, fltN, liveFlt } from '../model/compute';
 import { WhoFilter } from './WhoFilter';
 import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
 import { CheckRow, Count, IconButton } from '../ui/controls';
@@ -93,7 +93,7 @@ function StatusFilter() {
 
 function Filter({ V }: { V: GridView }) {
   const { S, C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), def = V.id === DEFAULT_ID;
-  const f = V.filt, n = filtCount(f) + (def ? fltN(flt, ooOn, who) : 0), opts = filterOpts(S, C);
+  const f = V.filt, n = filtCount(f) + (def ? fltN(liveFlt(S, flt), ooOn, who) : 0), opts = filterOpts(S, C);
   const has = (k: ArrK, x: string) => { const on: readonly string[] = f[k] ?? []; return on.includes(x) };
   const list = (k: ArrK) => <><p className="fh">{F_NAMES[k]}</p>{opts[k].map(([x, l]) => <CheckRow key={x || '-'} cls="fo" data-gvf={`${k}:${x}`} checked={has(k, x)} onChange={on => tog(f, k, x, on)} inner={<span className="fl1">{l}</span>} />)}</>;
   return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<Tip tip="Filter the rows of this view"><button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">Filter</span>{n ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>

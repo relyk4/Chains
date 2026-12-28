@@ -23,7 +23,7 @@ describe("WebhookTest", () => {
       const [, g] = await b.call("GET", "/api/integrations");
       expect(g.webhook).toEqual({ enabled: false, allow_http: false, host: "" });
       expect((await b.call("PUT", "/api/integrations/webhook", { url: url() }, { "X-Admin-Token": "" }))[0]).toBe(403);
-      expect(await b.call("PUT", "/api/integrations/webhook", { enabled: true })).toEqual([400, { error: "Enter the webhook address before turning posts on" }, expect.anything()]);
+      expect(await b.call("PUT", "/api/integrations/webhook", { enabled: true })).toEqual([400, { error: "Enter the webhook address before turning posts on", field: "url" }, expect.anything()]);
       expect((await b.call("PUT", "/api/integrations/webhook", { url: "ftp://x/y" }))[0]).toBe(400);
       expect((await b.call("PUT", "/api/integrations/webhook", { enabled: true, url: url() }))[1].error).toContain("Only https://");
       const [c, r, raw] = await b.call("PUT", "/api/integrations/webhook", { enabled: true, url: url(), allow_http: true });
