@@ -18,7 +18,7 @@ import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { Empty, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Empty, LoadState, SectionHead, Toolbar } from '../ui/parts';
 
 const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';

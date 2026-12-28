@@ -2004,6 +2004,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // Status report (#332): save one with a summary and RAG, change the plan, and the saved one still reads as it was sent
   {ok($('#rpt-btn'), 'without a sign-in the Status report is in the sidebar');
+    {const f0 = w.fetch; w.fetch = (u, o) => /\/(reports|versions\?limit=2000)$/.test(String(u)) ? Promise.reject(new Error('no network')) : f0(u, o);
+      $('#rpt-btn').click(); await until(() => $$('#rpt .rpt-side .err button').length === 2 && $('#rpt-doc #rpt-prog'), 'both failures and the report').catch(() => {});
+      const n = $$('#rpt .rpt-side .err button').length, none = !!$('#rpt-none'); w.fetch = f0; for (let i = 0; i < n; i++) {$('#rpt .rpt-side .err button')?.click(); await settle()}
+      ok(n === 2 && !none && $('#rpt-none') && !$('#rpt .err'), `saved reports and versions that can't load each offer Try again, and the page doesn't say there are none (#1041): ${n}, ${none}`)}
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
     ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
     typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
@@ -2033,6 +2037,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     typeTo($('#ttl'), name); $('#pf-btn').click();
     ok(await until(() => $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent === name, 'the new name in the Portfolio', 5000).then(() => true, () => false), 'a plan renamed just before opening the Portfolio shows there with its new name');
     await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
+    {const f0 = w.fetch; w.fetch = (u, o) => String(u).includes('/api/portfolio') ? Promise.reject(new Error('no network')) : f0(u, o);
+      $(`[data-plan="${id}"]`).click(); await settle(); $('#pf-btn').click(); await until(() => $('#pf-retry'), 'the failed portfolio').catch(() => {}); const why = $('#pf .err p')?.textContent; w.fetch = f0; $('#pf-retry')?.click();
+      ok(/^Couldn't load the portfolio: ./.test(why) && await until(() => $('#pf-chart [data-pf-row] .pf-open') && !$('#pf .err'), 'the portfolio again').then(() => true, () => false), 'a portfolio that can\'t load says so, and Try again loads it (#1041): ' + why)}
     ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
     ok(/\d, \d+ of \d+ tasks done$/.test($('#pf-chart .pf-bar[tabindex="0"]')?.getAttribute('aria-label')), 'a Portfolio bar takes focus and says its dates (#648)');
     // #636: no plan ticked, or a pick of plans you can no longer see, shows No plans picked, never every plan
