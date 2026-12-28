@@ -9,15 +9,16 @@ const CAL = { id: "calendar", name: "Calendar", description: expect.any(String),
   { id: "half_day_pto", name: "Allow half-day PTO", on: false }, { id: "owner_out", name: "Flag tasks whose owner is out", on: true },
   { id: "week_monday", name: "Start weeks on Monday", on: false }],
   access: "all", levels: ["all"], can: BOTH };
-const POKER = { id: "poker", name: "Scrum poker", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
-const RETROS = { id: "retros", name: "Retrospectives", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
-const OBJ = { id: "objectives", name: "Objectives", description: expect.any(String), options: [], locked: false, needs: "calendar", access: "view", levels: ["view", "pm"], can: BOTH };
+const CHAT = [{ id: "chat", name: "Chat in the meeting", on: true }];
+const POKER = { id: "poker", name: "Scrum poker", description: expect.any(String), options: CHAT, on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
+const RETROS = { id: "retros", name: "Retrospectives", description: expect.any(String), options: CHAT, on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
+const OBJ = { id: "objectives", name: "Objectives", description: expect.any(String), options: CHAT, locked: false, needs: "calendar", access: "view", levels: ["view", "pm"], can: BOTH };
 const DEC = { id: "decisions", name: "Decision log", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const RAID = { id: "raid", name: "Risks & issues", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const REP = { id: "reports", name: "Status report", description: expect.any(String), options: [], on: true, locked: false, access: "view", levels: ["all", "view", "pm"], can: BOTH };
 const RM = { id: "roadmap", name: "High-level roadmap", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 /** The modules as Mo, a member, sees them by default: Objectives and the Status report read only. */
-const STAND = { id: "standup", name: "Standup", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
+const STAND = { id: "standup", name: "Standup", description: expect.any(String), options: CHAT, on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const HEALTH = { id: "health", name: "Health check", description: expect.any(String), options: [], on: false, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const IDEAS = { id: "ideas", name: "Ideas", description: expect.any(String), options: [], on: true, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
 const TOKENS = { id: "tokens", name: "Access tokens", description: expect.any(String), options: [], on: false, locked: false, access: "all", levels: ["all", "pm"], can: BOTH };
