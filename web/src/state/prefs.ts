@@ -10,7 +10,7 @@ export const person = cell(0);
 const of = (what: string, p: number, id: string) => `planner.${what}.${p ? p + '.' : ''}${id}`;
 
 export const K = {
-  user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec', itemsec: 'planner.itemsec',
+  user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec', itemsec: 'planner.itemsec', itemmap: 'planner.itemmap',
   /** '1': the Grid's Notes column shows every note in full, wrapped (#184). */
   gnotes: 'planner.gnotes',
   mapzoom: 'planner.mapzoom', last: 'planner.last', namehint: 'planner.namehint', demo: 'planner.demo',

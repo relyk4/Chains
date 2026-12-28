@@ -110,6 +110,17 @@ Jira. The [README](../README.md) has the short tour.
   access to the plan. Back, or the button at the top left, returns to where you
   were; *Open in panel* does too, with the panel open on the item, and *Show on
   map* finds it there. Clicking an item still opens what it did before.
+- **The item's own map**: the page's *Dependency map* section draws the item
+  with what it is linked to, as the map does, and only the steps those rows
+  reach. *Direct links* shows what it waits on and what waits on it; *Whole
+  chain* everything before and after it (more than 12 rows start out cut short,
+  with a button for the rest, 50 at a time). Point at a line to read the link in
+  words, or click it to open that link under *Linked tickets*, on the page of
+  the item that waits; pointing at a row there lights its line. Click a bar to
+  open that item's page. Lines and bars also take Tab and Enter. Zoom with − and + or by holding
+  Ctrl or Cmd and scrolling; drag the empty chart sideways to move it. A
+  feature or objective stands for its tasks. Filters and collapsed rows on the
+  plan's map change nothing here.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan

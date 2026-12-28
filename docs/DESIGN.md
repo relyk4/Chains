@@ -723,6 +723,9 @@ An item as a full page, up to `.content`'s width: a breadcrumb (`.itp-crumb`),
 the name as the page's heading (`.itp-h`, a field that looks like text until
 hovered or focused), one row of buttons (`.itp-btns`: what changes the item on
 the left, where to see it, `.quiet`, on the right) and the panel's `.info` box.
+Its map (`.board.itm`) is the map's drawing in a box that scrolls sideways; a
+marker has its name beside it (`.xd.named`), and the link pointed at is `.lit` on
+its line and its row.
 Below, two columns: sections (`.itp-sec`, an `h3` whose button folds it, a
 summary in `--mute` beside it, a `--line` rule between two) and three cards
 (`.itp-card`: People, Dates, Planning). Fields sit two to a row. Under 900px it is

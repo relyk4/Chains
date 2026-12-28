@@ -77,7 +77,7 @@ web/
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
                         qePlace), Timeline (+ TimelineLines, TimelinePick, tlConnect), Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog (+ bkSection, bkRow, bkMove,
                         bkAdd, bkPickers), Editor (+ ItemEditor,
-                        ReleaseEditor, PlanSettings, edparts), ItemPage (+ itemSections, ItemDetails, ItemActivity, itemLink), PanelEdge, History, Import (+ ImportPick), Find, Search
+                        ReleaseEditor, PlanSettings, edparts), ItemPage (+ itemSections, ItemDetails, ItemActivity, ItemMap, itemLink), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),

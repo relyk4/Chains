@@ -150,6 +150,14 @@ export const extProgress = (C: Computed) => ({ done: C.exts.filter(x => C.done(x
 export const lateCount = (C: Computed) => [...C.mss, ...C.exts, ...C.order].filter(n => isLate(C, n)).length;
 
 export const linkState = (C: Computed, l: Link) => l.st === 'blocked' ? 'Blocked' : C.sat(l) ? 'Satisfied' : 'Open';
+/** A link as a sentence: "1.3.2 starts after 1.2.2 finishes." */
+export function sayLink(C: Computed, n: Item, l: Link) {
+  const me = C.lbl[n.id], it = C.lbl[l.id], lg = l.lag ? `, ${l.lag > 0 ? 'plus' : 'minus'} ${Math.abs(l.lag)} ${Math.abs(l.lag) === 1 ? 'step' : 'steps'}` : '', pv = C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'has started' : 'finishes';
+  if (n.type === 'ms') return `${me} is reached only after ${it} ${pv}${lg}.`;
+  if (n.type === 'ext') return `${me} can be delivered only after ${it} ${pv}${lg}.`;
+  const v = l.type[1] === 'S' ? 'starts' + (l.type[0] === 'S' && !C.isX(l.id) ? ' once' : ' after') : 'can finish only ' + (l.type[0] === 'S' && !C.isX(l.id) ? 'once' : 'after');
+  return `${n.type === 'feat' ? 'Every task in ' + me : me} ${v} ${it} ${pv}${lg}.`;
+}
 
 /** Per release: land, the step its last task lands in; at, the gate its map triangle sits on; what's left to ship it (#70). */
 function relStats(S: Plan, C: Computed): RelStat[] {
