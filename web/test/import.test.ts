@@ -263,6 +263,12 @@ describe('import matches import.js', () => {
     expect('ownerId' in one).toBe(false);
   });
 
+  test('the Jira download brings back the release of an objective, a milestone and an external (#565)', () => {
+    const S = smp(), pick = ['obj', 'ms', 'ext'].map(t => S.items.find(i => i.type === t)!); for (const i of pick) i.rel = S.releases[0]!.id;
+    const rows = im.parseCSV(jiraOf(S)), P = clone(S); for (const i of P.items) if (pick.some(p => p.id === i.id)) i.rel = '';
+    im.impApply(P, im.buildImport(src(rows, 'X')));
+    expect(pick.map(p => P.items.find(i => i.id === p.id)!.rel)).toEqual(pick.map(() => S.releases[0]!.id));
+  });
   test('impApply() into the sample plan from its own Jira download changes nothing', () => {
     const old = classic(), S = smp(), rows = im.parseCSV(jiraOf(S));
     const P = clone(S), x = im.impApply(P, im.buildImport(src(rows, 'X')));
@@ -286,13 +292,41 @@ describe('live sync matches sync.js', () => {
       out.push(Sy.syncGone(P, st).map((i: any) => i.key));
       P.items.find(i => i.key === 'SYN-3')!.status = 'doing'; P.items.find(i => i.key === 'SYN-2')!.owner = 'Lee';
       // held (#667) is new: the classic Send said nothing about Blocked.
-      out.push(Sy === sy ? { ...sy.syncPending(P, st, true), held: undefined } : (put(old, 'S', P), old.Sync.syncPending(st, true)));
+      out.push(Sy === sy ? { ...sy.syncPending(P, st, true), held: undefined, left: undefined } : (put(old, 'S', P), old.Sync.syncPending(st, true)));
       return { out, P };
     };
     const A = clone(S); put(old, 'S', A);
     const theirs = clone(steps(old.Sync, A)), mine = steps(sy, clone(S));
     expect(canon(mine, mine.P.items, mine.P.releases)).toEqual(canon(theirs, theirs.P.items, theirs.P.releases));
     expect(mine.out[1]).toBe(true);
+  });
+  /** A hand-built plan of features, one objective each or all in one, with the tasks named, and the tracker's issues for it. */
+  const T = (key: string, title: string, type: string, parent_key = '') => rec(key, title, type, 'todo', { parent_key });
+  const built = (feats: [string, string, string[]][]) => core.norm({ ...core.blank(), items: [...[...new Set(feats.map(f => f[0]))].map(o => core.mk(o, 'obj', null, o)), ...feats.flatMap(([o, f, ts], i) => [core.mk(`f${i}`, 'feat', o, f), ...ts.map((t, j) => core.mk(`f${i}t${j}`, 'task', `f${i}`, t))])] })!;
+  const keys = (P: Plan) => P.items.map(i => `${i.id} ${i.key}`), jr = (records: sy.SyncRec[]) => ({ label: 'Jira', owns: ['name', 'status', 'owner', 'due'], records });
+  test('the first pull gives a hand-built plan its keys, with the same names in every feature or objective (#860)', () => {
+    const P = built([['O', 'Web', ['Build', 'Testing']], ['O', 'App', ['Testing']], ['O', 'API', ['Testing']]]), st = jr([T('I-1', 'O', 'Initiative'), T('W', 'Web', 'Epic', 'I-1'), T('A', 'App', 'Epic', 'I-1'), T('P', 'API', 'Epic', 'I-1'), T('W-1', 'Build', 'Story', 'W'), T('W-2', 'Testing', 'Story', 'W'), T('A-1', 'Testing', 'Story', 'A'), T('P-1', 'Testing', 'Story', 'P')]);
+    const x = sy.syncApply(P, st);
+    expect([x.add.length, x.say, keys(P)]).toEqual([0, [], ['O I-1', 'f0 W', 'f0t0 W-1', 'f0t1 W-2', 'f1 A', 'f1t0 A-1', 'f2 P', 'f2t0 P-1']]);
+    const o = sy.syncPending(P, st, true); expect([o.create, o.left]).toEqual([[], '']);
+    // "API" under each of two objectives, and a "Testing" written later into a synced plan.
+    const Q = built([['O', 'API', ['Build']], ['R', 'API', ['Build']]]), two = jr([T('I-1', 'O', 'Initiative'), T('I-2', 'R', 'Initiative'), T('X', 'API', 'Epic', 'I-1'), T('Y', 'API', 'Epic', 'I-2'), T('X-1', 'Build', 'Story', 'X'), T('Y-1', 'Build', 'Story', 'Y')]);
+    expect([sy.syncApply(Q, two).add.length, keys(Q)]).toEqual([0, ['O I-1', 'R I-2', 'f0 X', 'f0t0 X-1', 'f1 Y', 'f1t0 Y-1']]);
+    P.items.push(core.mk('new', 'task', 'f0', 'Docs')); P.items.push(core.mk('new2', 'task', 'f1', 'Docs')); st.records.push(T('W-3', 'Docs', 'Story', 'W'));
+    expect([sy.syncApply(P, st).add.length, keys(P).slice(-2)]).toEqual([0, ['new W-3', 'new2 ']]);
+  });
+  test('two issues that could be one task are added, the task is named, and Send creates nothing for it (#860)', () => {
+    const P = built([['O', 'Web', ['Testing']]]), st = jr([T('I-1', 'O', 'Initiative'), T('W', 'Web', 'Epic', 'I-1'), T('W-1', 'Testing', 'Story', 'W'), T('W-2', 'Testing', 'Story', 'W')]);
+    const say = sy.unlinkedSay(['Testing'], 'Jira'), x = sy.syncApply(P, st); expect(say).toContain('has the name: Testing.');
+    expect([x.add.map(i => i.key), P.items.find(i => i.id === 'f0t0')!.key, x.say, x.holds]).toEqual([['W-1', 'W-2'], '', [say], [say]]);
+    // Stored and read back, and at every later pull, it is the same.
+    const Q = core.norm(clone(P))!, was = clone(Q), y = sy.syncApply(Q, st); expect([y.add.length, y.say, Q]).toEqual([0, [say], was]);
+    const o = sy.syncPending(Q, st, true); expect([o.create, o.say, o.left]).toEqual([[], [], say]);
+    // Another name makes it a task of its own; so does a key, or the added ones going.
+    const old = Q.items.find(i => i.id === 'f0t0')!; old.name = 'Smoke test'; expect([sy.syncPending(Q, st, true).create, sy.syncPending(Q, st, true).left]).toEqual([[{ item_id: 'f0t0' }], '']);
+    // Two epics of one feature's name: neither the feature's tasks are sent.
+    const R = built([['O', 'API', ['Build']]]), ep = jr([T('I-1', 'O', 'Initiative'), T('X', 'API', 'Epic', 'I-1'), T('Y', 'API', 'Epic', 'I-1')]);
+    expect(sy.syncApply(R, ep).say).toEqual([sy.unlinkedSay(['API'], 'Jira')]); const s = sy.syncPending(R, ep, true); expect([s.create, s.left]).toEqual([[], sy.unlinkedSay(['Build'], 'Jira')]);
   });
   test('a link from the tracker that would make a loop with the plan\'s own is left out and said (#659)', () => {
     const P = smp(), st = pull(); sy.syncApply(P, st);

@@ -103,6 +103,16 @@ export function sentSay(label: string, total: number, results: readonly { ok: bo
 }
 /** What Send changes says about the tasks it leaves Blocked in the plan only; '' when there is none. */
 export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked is not sent: it is this plan's own mark, and ${label} keeps its status for ${few(keys)}.` : '';
+/** The plan's items a pull left without a ticket key because they could be one of several issues (synced.twin, #860), and
+ * a test of whether an item is one or under one. It ends when the item gets a key or no keyed item has its name. */
+function unlinked(P: Plan) {
+  const k = (i: Item) => `${i.type}\n${i.type === 'task' ? i.parent ?? '' : ''}\n${i.name.trim().toLowerCase()}`, keyed = (i: Item) => !!String(i.key || '').trim();
+  const has = new Set(P.items.filter(keyed).map(k)), own = P.items.filter(i => i.synced?.twin && !keyed(i) && has.has(k(i))), ids = new Set(own.map(i => i.id)), by = new Map(P.items.map(i => [i.id, i]));
+  const under = (i: Item | undefined): boolean => !!i && (ids.has(i.id) || (!!i.parent && under(by.get(i.parent))));
+  return { own, under };
+}
+/** What a pull, and Send changes, say of those items; '' when there is none. */
+export const unlinkedSay = (names: string[], label: string) => names.length ? `Not linked to ${label}, because more than one item or issue has the name: ${few(names)}. The issues came in as new items, and Send changes makes none for ${names.length === 1 ? 'this one' : 'these'}. If ${names.length === 1 ? 'it' : 'one'} is an issue that came in, delete the new item and put its ticket key on the old one; if not, give it another name.` : '';
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
  * stay. Notes and mapped fields follow the tracker only while the local value is still what the last pull brought
  * (it.synced), or empty notes: a local edit is never overwritten, and a tracker change under one is said in `say`.
@@ -143,6 +153,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
     if (own.has('sprint') && hasPs(e.type)) { if (it.sprint) e.sprint = it.sprint; else delete e.sprint }
     follow(e, r, it.status === 'blocked') }
   for (const it of x.add) { const r = rec(it); if (r) follow(it, r, it.status === 'blocked') }
+  for (const e of x.maybe) if (!String(e.key || '').trim()) (e.synced ??= {}).twin = true;
   // Objectives and features (#557): the import leaves their dates blank, so they come from the record. Like a task's,
   // they follow the tracker when it owns them; a new one takes what the tracker has.
   const added = new Set(x.add), gs = grpStart(st);
@@ -154,6 +165,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   }
   for (const it of [...x.upd.map(u => u[0]), ...x.add]) { const r = rec(it); if (r) owned(it, r, own); if (r && okUrl(r.url) && !it.url && tkUrl(P, it) !== r.url) it.url = r.url! }
   if (held.length) say.push(`Blocked was set in this plan for ${few(held)} and stays, whatever ${st.label} says, until you change the status here or the issue is done.`);
+  const apart = unlinkedSay(unlinked(P).own.map(i => i.name || 'Untitled'), st.label); if (apart) say.push(apart);
   const told = [onceSay('desc', desc, st.label), onceSay('kept', kept, st.label)].filter(Boolean);
   say.push(...told);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
@@ -205,10 +217,12 @@ const SYST: Record<string, string> = { todo: 'Not started', doing: 'In progress'
 export interface Change { item_id: string; key: string; status?: string; status_name?: string; assignee?: string; due?: string; start?: string; blocks?: string[]; custom?: Record<string, CValue | null> }
 /** What Send changes would write: status (not Blocked), owner, due, Blocks links and writable mapped fields per keyed
  * task; keyless tasks to create; and a keyed objective's or feature's Due (and Start where the tracker has one, #557).
- * held: the keys of the tasks Blocked in the plan only, which nothing is sent for (#667; heldSay() words it). */
-export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[]; owns?: string[]; int?: string }, canCreate: boolean) {
+ * left: what is not sent, in words: the tasks Blocked in the plan only (#667, held: their keys), and those that could be
+ * one of several issues, which no issue is made for (#860). */
+export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncField[]; owns?: string[]; int?: string; label?: string }, canCreate: boolean) {
   const wf = (st.fields ?? []).filter(m => m.write).flatMap(m => { const f = planField(S, m); return f && f.type === m.type ? [[m, f] as const] : [] });
   const by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), ch: Change[] = [], make: { item_id: string }[] = [], say: string[] = [], held: string[] = [];
+  const apart = unlinked(S), none: string[] = [];
   const ownDue = (st.owns || []).includes('due'), gs = grpStart(st);
   for (const it of S.items) {
     if ((it.type === 'obj' || it.type === 'feat') && String(it.key || '').trim()) {
@@ -219,6 +233,7 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
       continue;
     }
     if (it.type !== 'task') continue; const k = String(it.key || '').trim();
+    if (!k && apart.under(it)) { if (canCreate) none.push(it.name || 'Untitled'); continue }
     if (!k) { if (canCreate) { make.push({ item_id: it.id }); say.push(`New issue: ${it.name || 'Untitled'}`) } continue }
     const r = by.get(k.toLowerCase()); if (!r) continue; const c: Change = { item_id: it.id, key: r.key }, w: string[] = [];
     if (ownBlocked(it) && r.status_category !== 'done') held.push(r.key);
@@ -236,5 +251,6 @@ export function syncPending(S: Plan, st: { records: SyncRec[]; fields?: SyncFiel
     }
     if (w.length) { ch.push(c); say.push(`${r.key}: ${w.join('; ')}`) }
   }
-  return { changes: ch, create: make, say, held };
+  const label = st.label ?? '', left = [heldSay(held, label), unlinkedSay(none, label)].filter(Boolean).join(' ');
+  return { changes: ch, create: make, say, held, left };
 }

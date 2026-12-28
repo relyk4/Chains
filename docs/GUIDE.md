@@ -119,9 +119,23 @@ Jira. The [README](../README.md) has the short tour.
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
   Milestones keep *Due*, and externals *Expected* and *Delivered*.
+- **Milestone and external lines**: the Gantt and the map's timeline always
+  draw what each milestone and external dependency is connected to. Lines run
+  from the end of every task a milestone requires up into its diamond, and
+  from an external down to the tasks it holds up: into a task's start when it
+  can't start until the external is delivered, into its end when it can't
+  finish until then. A line in the late colour is a conflict: a task planned
+  to start (or finish) before its external is expected, or to finish after its
+  milestone is due. Point at a line and it says so in words. When the other
+  end has no dates, or a filter or collapsed row hides it, a short line ends in
+  its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
+  drawn here; the map shows them.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
-  its bar, or its ends), the roadmap (dragging a linked bar asks first) or for
+  its bar, or its ends; before it has its own, the bar shows its tasks' span and
+  dragging it sets them; with the bar focused, ← → move it a day, with Shift a
+  week, and with Alt only its end; tasks, milestones and externals too), the
+  roadmap (dragging a linked bar asks first) or for
   several at once from the selection bar or right-click. Its *Actual* dates are
   worked out from its tasks and can't be typed: it started when its first task
   started, and ended when its last task finished (until then it reads *In
@@ -442,6 +456,25 @@ can type in.
   back.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
 
+## Grid
+
+The Grid shows the plan as a spreadsheet, and every cell does one of three
+things:
+
+- **A field the item keeps** is changed in the cell: press Enter, double-click
+  or start typing. Objectives, milestones and external dependencies can have a
+  *Release* of their own, a milestone a *Ticket*, and an external a *Target
+  start*; their editors show the same fields. A release on an objective is for
+  the objective only: a task takes its release from itself or its feature.
+- **A value worked out from other items or fields** is marked with a small
+  corner. Opening it lists what it comes from, each with its own field: a
+  feature's *Status*, *Actual start* and *end*, *Story points* and hours list
+  its tasks, *Score* its inputs, *Checklist* its steps, and *Flags* what raised
+  them. *Status* can set all open tasks at once, and a feature's *Step* moves
+  its tasks together, one step earlier or later.
+- **A field that kind of item doesn't have** shows a dash. Point at it to see
+  why ("Milestones have one date: Target end").
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
@@ -750,6 +783,11 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+- The first sync gives the items you made by hand their ticket keys, by name:
+  a task under its own feature, a feature under its objective. Where the
+  tracker or the plan has two of a name in one place, nothing is guessed: the
+  issues come in as new items, the sync says which of yours it left without a
+  key, and *Send changes* makes no issue for those or the tasks under them.
 
 ## Audit log
 
