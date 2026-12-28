@@ -9,8 +9,8 @@ import { stampDay } from '../../../shared/dates';
 import { K, LS } from '../state/prefs';
 import { archiveRetro, cloneRetro, copyRetroLink, deleteRetro, openRetro, retroErr, retroList, retryRetros, type Summary } from '../state/retro';
 import { people } from '../state/team';
+import { Confirm } from '../ui/Confirm';
 import { IconButton, Segmented, CheckRow } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
 import { Empty, ErrorRetry, Meta, RowMenu, SectionHead, Skeleton } from '../ui/parts';
@@ -76,11 +76,9 @@ export function Lobby() {
       </div>}
     </div>
     <StartDialog team={start} onClose={() => setStart(null)} />
-    <DialogShell open={del !== null} onClose={() => setDel(null)} dismiss="backdrop" labelledBy="rt-ldel-h" className="sm">
-      <h2 id="rt-ldel-h">{`Delete ${del?.name ?? ''}?`}</h2>
-      <p>{`Its ${pl(del?.cards ?? 0, 'card')} and their comments go for good. Tasks it made stay on their plans.`}</p>
-      <div className="btns"><button className="btn danger" id="rt-ldel-ok" onClick={() => { if (del) void deleteRetro(del.id).then(ok => { if (ok) setDel(null) }) }}><Ico n="trash" />Delete retro</button><button className="btn" onClick={() => setDel(null)}>Cancel</button></div>
-    </DialogShell>
+    {del ? <Confirm id="rt-ldel" title={`Delete ${del.name}?`} icon="trash" ok="Delete retro" danger run={() => deleteRetro(del.id)} onClose={() => setDel(null)}>
+      <p>{`Its ${pl(del.cards, 'card')} and their comments go for good. Tasks it made stay on their plans.`}</p>
+    </Confirm> : null}
   </>;
 }
 

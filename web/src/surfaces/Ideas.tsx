@@ -13,6 +13,7 @@ import { go } from '../state/items';
 import { K, LS } from '../state/prefs';
 import { openPlan, toast } from '../state/store';
 import { people } from '../state/team';
+import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
@@ -61,34 +62,25 @@ export function Ideas() {
         : <CardList id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} onEdit={() => setEditing(i)} onDelete={() => setDeleting(i)} /></li>)}</CardList>}
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />
     <ScoreDialog idea={scoring} onClose={() => setScoring(null)} />
-    <DialogShell open={adding} onClose={() => setAdding(false)} className="ooo-dlg" id="id-new" labelledBy="id-new-h" describedBy="id-new-p" dismiss="backdrop">
-      {adding ? <IdeaForm onClose={() => setAdding(false)} /> : null}
-    </DialogShell>
-    <DialogShell open={!!editing} onClose={() => setEditing(null)} className="ooo-dlg" id="id-edit" labelledBy="id-new-h" dismiss="backdrop">
-      {editing ? <IdeaForm key={editing.id} idea={editing} onClose={() => setEditing(null)} /> : null}
-    </DialogShell>
-    <DeleteIdea idea={deleting} onClose={() => setDeleting(null)} />
+    {adding ? <IdeaForm onClose={() => setAdding(false)} /> : null}
+    {editing ? <IdeaForm key={editing.id} idea={editing} onClose={() => setEditing(null)} /> : null}
+    {deleting ? <DeleteIdea idea={deleting} onClose={() => setDeleting(null)} /> : null}
   </ToolPage>;
 }
 
 /** Delete asks first (#684), saying what goes with the idea. */
-function DeleteIdea({ idea, onClose }: { idea: Idea | null; onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const del = (i: Idea) => { setBusy(true); void deleteIdea(i.id).then(ok => { setBusy(false); if (ok) { toast('Idea deleted.'); onClose() } }) };
-  const goes = idea ? [idea.votes ? `its ${idea.votes === 1 ? '1 vote' : `${idea.votes} votes`}` : '', idea.score ? 'its score' : ''].filter(Boolean).join(' and ') : '';
-  return <DialogShell open={!!idea} onClose={onClose} dismiss="backdrop" labelledBy="id-del-h" id="id-del-dlg" className="sm">
-    {idea ? <>
-      <h2 id="id-del-h">{`Delete ${idea.title}?`}</h2>
-      <p>{`${goes ? `The idea goes, with ${goes}` : 'The idea goes'}.${idea.promoted && !idea.promoted.gone ? ' What it became in the plan stays.' : ''} This can't be undone.`}</p>
-      <div className="btns"><button type="button" className="btn danger" id="id-del-ok" disabled={busy} onClick={() => del(idea)}><Ico n="trash" />Delete idea</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
-    </> : null}
-  </DialogShell>;
+function DeleteIdea({ idea, onClose }: { idea: Idea; onClose: () => void }) {
+  const goes = [idea.votes ? `its ${idea.votes === 1 ? '1 vote' : `${idea.votes} votes`}` : '', idea.score ? 'its score' : ''].filter(Boolean).join(' and ');
+  return <Confirm id="id-del" title={`Delete ${idea.title}?`} icon="trash" ok="Delete idea" danger run={() => deleteIdea(idea.id).then(() => toast('Idea deleted.'))} onClose={onClose}>
+    <p>{`${goes ? `The idea goes, with ${goes}` : 'The idea goes'}.${idea.promoted && !idea.promoted.gone ? ' What it became in the plan stays.' : ''} This can't be undone.`}</p>
+  </Confirm>;
 }
 
 /** Adds an idea or, with `idea`, changes that one's words and who asked. */
 function IdeaForm({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
   const p = people.use(), team = p?.me.team_id ?? null;
   const [title, setTitle] = useState(idea?.title ?? ''), [desc, setDesc] = useState(idea?.description ?? ''), [asked, setAsked] = useState(idea?.asked_by ?? ''), [who, setWho] = useState('team'), [busy, setBusy] = useState(false);
+  const dirty = title !== (idea?.title ?? '') || desc !== (idea?.description ?? '') || asked !== (idea?.asked_by ?? '') || who !== 'team';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !title.trim()) return;
@@ -98,7 +90,7 @@ function IdeaForm({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
       if (ok) { toast(idea ? 'Idea changed.' : 'Idea added.'); onClose() } else setBusy(false);
     });
   };
-  return <>
+  return <DialogShell open onClose={onClose} className="ooo-dlg" id={idea ? 'id-edit' : 'id-new'} labelledBy="id-new-h" dismiss="form" dirty={dirty}>
     <h2 id="id-new-h">{idea ? 'Edit idea' : 'New idea'}</h2>
     {idea ? null : <p id="id-new-p">Anyone who can see it can vote for it; you can promote it into a plan later.</p>}
     <form onSubmit={submit}>
@@ -112,7 +104,7 @@ function IdeaForm({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
         <button className="btn pri" id="id-add" type="submit" disabled={busy || !title.trim()}>{idea ? <><Ico n="check" />Save</> : <><Ico n="plus" />Add idea</>}</button>
       </div>
     </form>
-  </>;
+  </DialogShell>;
 }
 
 function IdeaCard({ i, onPromote, onScore, onEdit, onDelete }: { i: Idea; onPromote: () => void; onScore: () => void; onEdit: () => void; onDelete: () => void }) {

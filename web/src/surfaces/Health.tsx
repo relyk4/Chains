@@ -10,7 +10,8 @@ import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseErr, p
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { Confirm } from '../ui/Confirm';
+import { DialogShell } from '../ui/Dialog';
 import { FieldErr, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
@@ -96,29 +97,11 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
   </>;
 }
 
-/** Delete round asks first; its dialog closes once the round is gone (an open round's answers, or a closed one's place
- * in the trend, #680). */
-function DeleteRound({ r, open, onClose }: { r: Round; open: boolean; onClose: () => void }) {
-  const [gone, setGone] = useState(false);
-  const del = () => { setGone(true); void deleteRound(r.id).then(ok => { setGone(false); if (ok) onClose() }) };
-  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-del-h" onOpenAutoFocus={focusCancel} id="hc-del-dlg" className="sm">
-    <h2 id="hc-del-h">{`Delete ${r.name}?`}</h2>
+/** Delete round asks first (an open round's answers, or a closed one's place in the trend, #680). */
+function DeleteRound({ r, onClose }: { r: Round; onClose: () => void }) {
+  return <Confirm id="hc-del" title={`Delete ${r.name}?`} icon="trash" ok="Delete round" danger run={() => deleteRound(r.id)} onClose={onClose}>
     <p>{`Its answers go with it${r.closed !== null ? ', and it leaves the trend' : ''}. This can't be undone.`}</p>
-    <div className="btns"><button className="btn danger" type="button" id="hc-del-ok" disabled={gone} onClick={del}><Ico n="trash" />Delete round</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
-  </DialogShell>;
-}
-
-/** Close round asks first (#680), saying how many of the team answered and whether that's enough for averages; Reopen
- * in the trend's table takes it back. */
-function CloseRound({ r, size, open, onClose }: { r: Round; size: number; open: boolean; onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const close = () => { setBusy(true); void closeRound(r.id).then(ok => { setBusy(false); if (ok) onClose() }) };
-  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-close-h" onOpenAutoFocus={focusCancel} id="hc-close-dlg" className="sm">
-    <h2 id="hc-close-h">{`Close ${r.name}?`}</h2>
-    <p>{`${r.answers} of ${size} answered. ` + (r.answers < MIN_ANSWERS ? `Averages show only once at least ${MIN_ANSWERS} people answered, so this round will show none.`
-      : 'The team then sees the averages, and answers can no longer change.') + ' A closed round can be reopened from the trend\'s table.'}</p>
-    <div className="btns"><button className="btn pri" type="button" id="hc-close-ok" disabled={busy} onClick={close}><Ico n="lock" />Close round</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
-  </DialogShell>;
+  </Confirm>;
 }
 
 function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: boolean; mine: boolean }) {
@@ -149,8 +132,12 @@ function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: 
       {mine ? <button className="btn pri" id="hc-send" type="submit" disabled={busy || !full}><Ico n="check" />{r.mine ? 'Update answer' : 'Send answer'}</button> : null}
       {r.can_close ? <button className="btn" type="button" id="hc-close" onClick={() => setClosing(true)}><Ico n="lock" />Close round…</button> : null}
     </div>
-    <DeleteRound r={r} open={ask} onClose={() => setAsk(false)} />
-    <CloseRound r={r} size={size} open={closing} onClose={() => setClosing(false)} />
+    {ask ? <DeleteRound r={r} onClose={() => setAsk(false)} /> : null}
+    {/* Says how many of the team answered and whether that's enough for averages (#680); Reopen in the trend's table takes it back. */}
+    {closing ? <Confirm id="hc-close" title={`Close ${r.name}?`} icon="lock" ok="Close round" run={() => closeRound(r.id)} onClose={() => setClosing(false)}>
+      <p>{`${r.answers} of ${size} answered. ` + (r.answers < MIN_ANSWERS ? `Averages show only once at least ${MIN_ANSWERS} people answered, so this round will show none.`
+        : 'The team then sees the averages, and answers can no longer change.') + ' A closed round can be reopened from the trend\'s table.'}</p>
+    </Confirm> : null}
   </Card>;
 }
 
@@ -222,7 +209,7 @@ function TrendTable({ shown, qs, d }: { shown: Round[]; qs: string[]; d: Pulse }
       <td data-l="Answers">{r.answers < MIN_ANSWERS ? `${r.answers}, too few for averages` : r.answers}</td>
       {qs.map(q => { const i = questionCols(r.questions).indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
   </table>
-  {deleting ? <DeleteRound key={deleting.id} r={deleting} open onClose={() => setDeleting(null)} /> : null}</div>;
+  {deleting ? <DeleteRound key={deleting.id} r={deleting} onClose={() => setDeleting(null)} /> : null}</div>;
 }
 
 /** The team's PM (or an admin) changes the questions; a round asks those it started with. */

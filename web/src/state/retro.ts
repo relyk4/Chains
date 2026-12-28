@@ -7,7 +7,8 @@ import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
 import { copyLink } from './clipboard';
-import { flush, POLL_MS, setView, store, toast } from './store';
+import { planReady } from './serverEdit';
+import { orToast, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
 
@@ -82,19 +83,19 @@ async function poll() {
 export const retryRetros = () => { retroErr.set(''); void poll() };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 
-/** A change on the board: the reply is the board as it is now. Errors are shown here; false when it failed. */
-async function act(path: string, body: unknown = {}, method = 'POST'): Promise<boolean> {
-  const cur = retroBoard.get(); if (!cur) return false;
+/** A change on the board: the reply is the board as it is now. Throws why it failed, as the page says it. */
+async function send(path: string, body: unknown = {}, method = 'POST') {
+  const cur = retroBoard.get(); if (!cur) throw new Error('That retro isn\'t open any more.');
   try {
     const b = await api<Board>(method, base(cur.b.id) + path, body);
     if (retroBoard.get()?.b.id === cur.b.id) newer(b);
-    return true;
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404 && e.body.error === 'Retro not found') { gone(); toast('That retro is gone.') }
-    else toast('Couldn\'t update the retro: ' + (e as Error).message);
-    return false;
+    if (e instanceof ApiError && e.status === 404 && e.body.error === 'Retro not found') { gone(); throw new Error('That retro is gone.', { cause: e }) }
+    throw new Error('Couldn\'t update the retro: ' + (e as Error).message, { cause: e });
   }
 }
+/** send, with a failure in a toast; false when it failed. */
+const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
 export function showRetros() {
   setView({ retro: true, tool: null, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
@@ -145,7 +146,7 @@ export const removeCard = (id: string) => act(card(id), {}, 'DELETE');
 /** Put a dot, or with down a hole. */
 export const dot = (id: string, down = false) => act(card(id) + '/vote', down ? { on: true, down } : { on: true });
 /** Take back every dot and hole you put on the board, no one else's. */
-export const clearMyVotes = () => act('/votes', {}, 'DELETE');
+export const clearMyVotes = () => send('/votes', {}, 'DELETE');
 export const addComment = (id: string, text: string) => act(card(id) + '/comments', { text });
 export const removeComment = (id: string, cid: string) => act(card(id) + '/comments/' + encodeURIComponent(cid), {}, 'DELETE');
 export const groupCard = (id: string, into: string | null) => act(card(id) + '/group', { into });
@@ -155,11 +156,13 @@ export const addColumn = (name: string) => act('/columns', { name });
 export const colourColumn = (col: ColId, tone: number) => act(column(col), { tone }, 'PUT');
 /** Move a column in front of `before`, or to the end with null: by id, so it lands right when someone else moved one. */
 export const moveColumn = (col: ColId, before: ColId | null) => act(column(col), { before }, 'PUT');
-export const removeColumn = (col: ColId) => act(column(col), {}, 'DELETE');
+export const removeColumn = (col: ColId) => send(column(col), {}, 'DELETE');
 export const reveal = () => act('/reveal');
 export const setRetroOptions = (o: { hidden?: boolean; timer?: number }) => act('/options', o);
 export async function finishRetro() {
-  if (await act('/finish')) { toast('Retro finished. It\'s kept, read-only.'); void poll() }
+  await send('/finish');
+  toast('Retro finished. It\'s kept, read-only.');
+  void poll();
 }
 /** Archive a finished retro (or bring it back), from the lobby or the board. */
 export async function archiveRetro(id: string, on: boolean) {
@@ -170,15 +173,12 @@ export async function archiveRetro(id: string, on: boolean) {
   } catch (e) { toast('Couldn\'t archive the retro: ' + (e as Error).message) }
   void poll();
 }
-/** Delete a finished retro for good; true when it went. */
+/** Delete a finished retro for good. */
 export async function deleteRetro(id: string) {
-  try {
-    await api('DELETE', base(id), {});
-    if (retroBoard.get()?.b.id === id) gone();
-    toast('Retro deleted.');
-    void poll();
-    return true;
-  } catch (e) { toast('Couldn\'t delete the retro: ' + (e as Error).message); return false }
+  try { await api('DELETE', base(id), {}) } catch (e) { throw new Error('Couldn\'t delete the retro: ' + (e as Error).message, { cause: e }) }
+  if (retroBoard.get()?.b.id === id) gone();
+  toast('Retro deleted.');
+  void poll();
 }
 /** A template to start a retro from (#385): built in, or saved by a team. */
 export interface Template { id: string; name: string; builtin: boolean; team?: string | null; columns: RetroCol[]; can_delete?: boolean }
@@ -195,9 +195,7 @@ export async function deleteTemplate(t: Template) {
 }
 /** Make the action a task on the plan, with an Undo that takes it back out. */
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
-  // Your unsaved edits to that plan go first, so the server's save of the task doesn't conflict with them.
-  if (store.get().cur?.id === f.plan) await flush();
-  if (!await act(card(id) + '/task', f)) return false;
+  if (!await planReady(f.plan) || !await act(card(id) + '/task', f)) return false;
   toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
   return true;
 }
