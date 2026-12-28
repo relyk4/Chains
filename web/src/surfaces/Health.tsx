@@ -153,9 +153,9 @@ function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: 
   </Card>;
 }
 
-/** One question's average, or the average of all, per closed round. */
 /** The questions the closed rounds shown asked, one asked twice in a round counted as two, as the table lists them. */
 const colsOf = (shown: Round[]) => [...new Set(shown.flatMap(r => questionCols(r.questions)))];
+/** One question's average, or the average of all, per closed round. */
 const avgOf = (r: Round, q: string) => {
   const cols = questionCols(r.questions), xs = (r.scores ?? []).filter((x, i): x is number => x !== null && (q === 'all' || cols[i] === q));
   return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
