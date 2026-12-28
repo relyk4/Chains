@@ -9,15 +9,18 @@
 // /api/objectives?…&rev=R answers {rev, unchanged: true} until something changed (and while `viewer` is the same person,
 // role and team). The module needs the Calendar, which holds the PIs and sprints.
 import type { Database } from "bun:sqlite";
+import { today } from "../shared/dates";
 import { BV_MAX, BV_MIN, LEVELS, MAX_KRS, predictability, voteSummary, type KeyResult, type Level } from "../shared/objectives";
 import { can, canSee, type Person } from "./access";
 import { logTeamChange } from "./changes";
 import { head, loads, now, strip, type Dict } from "./compat";
+import { CFG } from "./config";
 import { display, stale } from "./people";
 import { piById } from "./pis";
 import { err, type Reply } from "./routes";
 import { needPlan, planLevel, type AccessRow } from "./planaccess";
 import { sprintById, sprintTitle } from "./sprints";
+import { periodsFor } from "../web/src/model/periods";
 
 export const OBJECTIVES_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pi_objectives(
@@ -87,7 +90,7 @@ export function setOf(con: Database, team: number, v: unknown): ObjSet | Reply {
       return pi && pi.team_id === team ? piSet(team, id, pi.name) : err(400, "That PI isn't this team's");
     }
     const sp = sprintById(con, id);
-    return sp && sp.team_id === team ? periodSet(team, "sprint", v, sprintTitle(sp)) : err(400, "That sprint isn't this team's");
+    return sp && sp.team_id === team ? periodSet(team, "sprint", `sprint:${id}`, sprintTitle(sp)) : err(400, "That sprint isn't this team's");
   }
   const q = QUARTER.exec(v), y = q ? null : YEAR.exec(v), year = Number((q ?? y)?.[1]);
   if (!(q || y) || year < YEAR_MIN || year > YEAR_MAX) return err(400, BAD_PERIOD);
@@ -267,7 +270,7 @@ export function itemRefs(con: Database, v: unknown, kept: ItemRef[] = [], me: Pe
 
 /** The set `me` asked for and may see, from ?pi= / pi_id (the original PI path) or ?team= & ?period= / team_id &
  * period; keyed: asked by period. Or a reply. */
-function setArg(con: Database, me: Person, pi: unknown, team: unknown, period: unknown): { set: ObjSet; keyed: boolean } | Reply {
+export function setArg(con: Database, me: Person, pi: unknown, team: unknown, period: unknown): { set: ObjSet; keyed: boolean } | Reply {
   if ((pi === undefined || pi === null) && team !== undefined) {
     const t = typeof team === "string" && /^\d+$/.test(team) ? Number(team) : team;
     if (!Number.isInteger(t)) return err(400, "team must be a team id");
@@ -284,6 +287,15 @@ function setArg(con: Database, me: Person, pi: unknown, team: unknown, period: u
 /** A team's objectives level (null: never set, which is a PI). */
 export const teamLevel = (con: Database, team: number): Level =>
   ((con.query("SELECT obj_level FROM teams WHERE id=?").get(team) as { obj_level: string | null } | null)?.obj_level as Level | null) ?? "pi";
+
+/** Does the Objectives page show this set: at its team's level, and among the periods it lists there? */
+export function onPage(con: Database, s: ObjSet): boolean {
+  if (s.level !== teamLevel(con, s.team_id)) return false;
+  // A PI or a sprint was found among the team's own.
+  if (s.level === "pi" || s.level === "sprint") return true;
+  const sprints = con.query('SELECT id, name, start, "end" FROM sprints WHERE team_id=?').all(s.team_id) as { id: number; name: string; start: string; end: string }[];
+  return periodsFor(s.level, [], sprints, today(CFG.timezone)).some(p => p.key === s.period);
+}
 
 /** GET /api/objectives/level?team=: the team's level; PUT {team_id, level}: the PM or an admin changes it. Only which
  * sets the page shows moves: every set at every level stays stored. */

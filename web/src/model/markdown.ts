@@ -36,6 +36,21 @@ function trimAddr(u: string): string {
 }
 const word = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 
+/** s split into text and its bare http(s) addresses as links, no other markup (a chat message, #863). */
+export function bareLinks(s: string): Inline[] {
+  const out: Inline[] = [];
+  let at = 0;
+  for (const m of s.matchAll(new RegExp(URL_RE.source, 'gi'))) {
+    const u = trimAddr(m[0]);
+    if (word(s[m.index - 1]) || u.length <= 8) continue;
+    if (m.index > at) out.push({ t: 'text', s: s.slice(at, m.index), at });
+    out.push({ t: 'a', href: u, c: [{ t: 'text', s: u, at: m.index }], at: m.index });
+    at = m.index + u.length;
+  }
+  if (at < s.length) out.push({ t: 'text', s: s.slice(at), at });
+  return out;
+}
+
 /** Inline markup in s; off: s's offset in the whole text, for keys. */
 export function parseInline(s: string, off = 0, depth = 0): Inline[] {
   const out: Inline[] = [], seen = new Map<string, number>();
