@@ -2,16 +2,17 @@
 // the People tab's bulk Move to team… and Remove from team. Each change is the person's own PATCH (setTeams), so the
 // server's rules, Recent changes and the conflict check stay as they are. A team that follows its sign-in group is
 // read-only here: its people come from the group.
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ago, toast } from '../state/store';
 import { editPerson, peopleAll, peoplePage, ROLE_LABEL, roleLeads, setTeams, type People as P, type Person, type Team } from '../state/team';
+import { useLoad } from '../state/useLoad';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
 import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Check } from '../ui/menus';
-import { RowMenu, Skeleton } from '../ui/parts';
+import { LoadState, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { Avatar } from '../ui/Avatar';
 import { SearchField } from '../ui/SearchField';
@@ -34,13 +35,8 @@ export const canAddTo = (t: Team, me: Person) => !t.follows && (me.role === 'adm
  * returns to Add people). onLeft: you took yourself off the team. */
 export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; onAdd: () => void; back: boolean; onLeft: () => void }) {
   const { me } = data;
-  const [list, setList] = useState<Person[] | null>(null), [err, setErr] = useState(''), [ask, setAsk] = useState(false);
   // Again whenever the lists change, here or on someone else's screen.
-  useEffect(() => {
-    let live = true;
-    peopleAll('team', '', t.id).then(r => { if (live) { setList(r); setErr('') } }, (e: Error) => { if (live) setErr('Couldn\'t load the members: ' + e.message) });
-    return () => { live = false };
-  }, [t, data]);
+  const members = useLoad(String(t.id), () => peopleAll('team', '', t.id), data), list = members.data, [ask, setAsk] = useState(false);
   const remove = (p: Person) => {
     setTeams([p], null, me.id).then(f => { if (f.length) toast(f.join('. ')); else if (p.id === me.id) onLeft() }, (e: Error) => toast.err(e.message));
   };
@@ -48,7 +44,8 @@ export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; on
     <div className="pt-mem-top"><h3 className="pt-h" id="pt-mem-h">Members{list ? <Count n={list.length} /> : null}</h3>
       {canAddTo(t, me) ? <button className="btn sm" id="pt-add-people" autoFocus={back} onClick={onAdd}><Ico n="plus" />Add people</button> : null}</div>
     {t.follows ? <p className="hint" id="pt-mem-ro">{`Membership comes from the sign-in group ${t.group ?? ''}.`}</p> : null}
-    {err ? <p className="ferr" role="alert">{err}</p> : !list ? <Skeleton label="Loading" /> : !list.length ? <p className="hint" id="pt-mem-none">No one on this team yet.</p>
+    <LoadState of={members} what="the members" />
+    {!list ? null : !list.length ? <p className="hint" id="pt-mem-none">No one on this team yet.</p>
       : <ul className="pt-list" id="pt-mem-list">{list.map(p => <li key={p.id} className="pt-row" data-member={p.id}>
         <span className="pt-who"><Avatar name={nameOf(p)} who={p.id} size="lg" /><span className="pt-nm"><span className="pt-name">{nameOf(p)}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span>
           <span className="pt-mm-2"><PrivChip p={p} data={data} /><span className="pt-meta">{p.last_seen ? `Seen ${ago(p.last_seen)}` : 'Never signed in'}</span></span></span><RoleChip p={p} /></span>
@@ -76,13 +73,9 @@ function blockedFrom(p: Person, data: P) {
  * people with no team, as the server allows. onClose goes back to the members. */
 export function AddPeople({ t, data, onClose, onPicked }: { t: Team; data: P; onClose: () => void; onPicked: (any: boolean) => void }) {
   const admin = data.me.role === 'admin';
-  const [q, setQ] = useState(''), [limit, setLimit] = useState(STEP), [got, setGot] = useState<{ people: Person[]; total: number } | null>(null);
-  const [sel, setSel] = useState<Map<number, Person>>(() => new Map()), { busy, err, setErr, run } = useBusy();
-  useEffect(() => {
-    let live = true;
-    peoplePage(admin ? 'all' : 'none', q, 0, limit).then(r => { if (live) setGot(r) }, (e: Error) => { if (live) setErr('Couldn\'t load people: ' + e.message) });
-    return () => { live = false };
-  }, [admin, q, limit, data, setErr]);
+  const [q, setQ] = useState(''), [limit, setLimit] = useState(STEP), [sel, setSel] = useState<Map<number, Person>>(() => new Map()), { busy, err, setErr, run } = useBusy();
+  // The last answer stays until the next one is in, so the list doesn't blink as you type.
+  const page = useLoad('', () => peoplePage(admin ? 'all' : 'none', q, 0, limit), useMemo(() => [q, limit, data], [q, limit, data])), got = page.data;
   const rows = got?.people.filter(p => p.team_id !== t.id) ?? [];
   const pick = (p: Person, on: boolean) => { const m = new Map(sel); if (on) m.set(p.id, p); else m.delete(p.id); setSel(m); onPicked(m.size > 0); setErr('') };
   const n = sel.size, moving = [...sel.values()].filter(p => p.team_id !== null).length;
@@ -97,16 +90,17 @@ export function AddPeople({ t, data, onClose, onPicked }: { t: Team; data: P; on
     <p className="hint">{admin ? 'Pick anyone. People on another team move to this one.' : 'You can add people who are on no team yet.'}</p>
     <SearchField className="pt-q pt-pick-q" id="pt-pick-q" placeholder="Search by name or username" label="Search people to add" autoFocus
       value={q} onChange={v => { setQ(v); setLimit(STEP) }} />
-    {!got ? <p className="hint">{err || 'Loading…'}</p> : rows.length ? <ul className="pt-list pt-picks" id="pt-pick-list">{rows.map(p => {
+    <LoadState of={page} what="people" />
+    {rows.length ? <ul className="pt-list pt-picks" id="pt-pick-list">{rows.map(p => {
       const why = blockedFrom(p, data), on = data.teams.find(x => x.id === p.team_id)?.name;
       return <li key={p.id} className="pt-row" data-pick={p.id}><label className="pt-who pt-pick-row">
         <Checkbox checked={sel.has(p.id)} disabled={!!why} aria-label={`Add ${nameOf(p)}`} onChange={v => pick(p, v)} /><Avatar name={nameOf(p)} who={p.id} size="lg" />
         <span className="pt-nm"><span className="pt-name">{nameOf(p)}</span><span className="pt-meta">{why || p.login}</span></span></label>
         {on ? <span className="chip pt-on">{on}</span> : <span className="pt-meta pt-none">No team</span>}</li>;
-    })}</ul> : <p className="hint" id="pt-pick-none">{q.trim() ? 'Nobody matches.' : 'Nobody to add.'}</p>}
+    })}</ul> : got ? <p className="hint" id="pt-pick-none">{q.trim() ? 'Nobody matches.' : 'Nobody to add.'}</p> : null}
     {got && got.total > got.people.length ? limit < MAX ? <button className="btn sm quiet pt-more" id="pt-pick-more" onClick={() => setLimit(Math.min(MAX, limit + STEP))}>Show more</button>
       : <p className="hint">Search to find more people.</p> : null}
-    {err && got ? <p className="ferr" role="alert">{err}</p> : null}
+    {err ? <p className="ferr" role="alert">{err}</p> : null}
     <div className="btns">{moving ? <span className="hint" id="pt-pick-move">{`${moving === n ? (n === 1 ? 'They' : 'All of them') : `${moving} of them`} will be moved from their current team.`}</span> : null}
       <span className="grow"></span><button className="btn" onClick={onClose}>Cancel</button>
       <button className="btn pri" id="pt-pick-add" disabled={!n || busy} onClick={add}>{n ? `Add ${people(n)}` : 'Add people'}</button></div>

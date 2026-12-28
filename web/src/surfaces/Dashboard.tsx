@@ -11,6 +11,7 @@ import { cachedLayout, fetchLayout, flushLayouts, fromPins, MAX_WIDGETS, reconci
 import { useStore } from '../state/hooks';
 import { setView, store, toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
+import { useLoad } from '../state/useLoad';
 import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -36,33 +37,15 @@ export function DashboardButton({ on }: { on: boolean }) {
   </button></Tip>;
 }
 
-/** The team's dashboard as the server has it: its name, who may change it and its default pins. */
-function useBoard(tid: number | null, me: number) {
-  const [got, setGot] = useState<{ team: number; b: Board | null; err: string } | null>(null), [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (tid === null) return;
-    let live = true;
-    api<Board>('GET', '/api/dashboard?team=' + tid).then(b => { if (live) setGot({ team: tid, b, err: '' }) }, (e: Error) => {
-      if (!live) return;
-      setGot({ team: tid, b: null, err: e.message });
-      // Your own layout still shows, so the page doesn't say it.
-      if (cachedLayout(me, tid).w) toast.err('Couldn\'t load the dashboard: ' + e.message);
-    });
-    return () => { live = false };
-  }, [tid, me, tries]);
-  const mine = got?.team === tid ? got : null;
-  // A reply for a team no longer shown is dropped: the one shown wouldn't be asked for again.
-  return { b: mine?.b ?? null, err: mine?.err ?? '', setB: (b: Board) => setGot(g => g && g.team !== b.team_id ? g : { team: b.team_id, b, err: '' }), retry: () => { setGot(null); setTries(n => n + 1) } };
-}
-
-interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string }
+interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string; busy?: boolean }
 /** The same widgets with the same settings, both as the server or this browser's copy gave them. */
 const same = (a: readonly Widget[] | null, b: readonly Widget[] | null) => JSON.stringify(a) === JSON.stringify(b);
 type Dlg = { add: true } | { set: string } | null;
 
 export function Dashboard() {
   const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null, me = p?.me.id ?? 0;
-  const { b, err, setB, retry } = useBoard(tid, me), key = `${me}.${tid ?? ''}`;
+  // The team's dashboard as the server has it: its name, who may change it and its default pins.
+  const key = `${me}.${tid ?? ''}`, board = useLoad(tid === null ? null : key, () => api<Board>('GET', '/api/dashboard?team=' + tid)), b = board.data, err = board.err;
   // This person's own layout, null while they use the team's: this browser's copy first, then the server's. Nothing can
   // be changed until the server's is here (ready): a change saves the whole layout, over one this page never saw.
   const [mine, setMine] = useState<Mine | null>(null), [tries, setTries] = useState(0);
@@ -78,8 +61,8 @@ export function Dashboard() {
   // The team's default stands in only once it's known that there is no layout of one's own.
   const widgets = own ?? (b && ready ? fromPins(b.pins) : null);
   const again = () => {
-    if (err) retry();
-    if (tid !== null && !ready) { setMine({ key, w: cachedLayout(me, tid).w, ready: false, err: '' }); setTries(n => n + 1) }
+    if (err) board.retry();
+    if (tid !== null && !ready) { setMine(m => m && { ...m, busy: true }); setTries(n => n + 1) }
   };
   const [dlg, setDlg] = useState<Dlg>(null);
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), calOn = moduleOn(p, 'calendar');
@@ -115,7 +98,7 @@ export function Dashboard() {
     const was = b.pins, set = (pins: readonly Widget[], say: string, undo?: (made: Board) => void) => api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins })
       .then(n => {
         if (store.get().v.tool !== 'dashboard') return;
-        setB(n);
+        board.put(n);
         toast(say, undo && { label: 'Undo', run: () => undo(n) });
       }, (e: Error) => toast.err('Couldn\'t change the team\'s default: ' + e.message));
     void set(ok, `The team's default is now this dashboard, with its sizes and settings${skip ? `, less ${pl(skip, 'widget')} whose plan you can't open` : ''}.`,
@@ -145,10 +128,11 @@ export function Dashboard() {
         </RowMenu>
       </Toolbar>
       {tid === null ? <Empty id="db-noteam" icon="chart">You are not on a team yet, so there is no dashboard to show.</Empty>
-        : !widgets && (err || layErr) ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load the dashboard: ${err || layErr}`}</ErrorRetry>
+        : !widgets && (err || layErr) ? <ErrorRetry id="db-err" retryId="db-retry" busy={board.busy || !!lay?.busy} onRetry={again}>{`Couldn't load the dashboard: ${err || layErr}`}</ErrorRetry>
         : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton size="fill" label="Loading the dashboard" /></div></li>)}</ul>
         : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn('db-add1')}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
-        : <>{layErr ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load your dashboard layout, so this browser's copy shows. It can be changed once yours has loaded: ${layErr}`}</ErrorRetry> : null}
+        : <>{layErr || err ? <ErrorRetry id="db-err" retryId="db-retry" busy={board.busy || !!lay?.busy} onRetry={again}>{layErr ? `Couldn't load your dashboard layout, so this browser's copy shows. It can be changed once yours has loaded: ${layErr}`
+          : `Couldn't load the team's dashboard, so only your own layout shows: ${err}`}</ErrorRetry> : null}
         <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}
           overlay={id => { const w = widgets.find(x => x.id === id); return w ? <div className="drag-card"><Ico n={KIND[w.kind].icon} />{titleOf(w)}</div> : null }}>

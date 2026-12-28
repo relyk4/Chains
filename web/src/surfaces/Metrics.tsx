@@ -18,7 +18,7 @@ import { Axis, FRAME, scale } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { Empty, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Empty, LoadState, SectionHead, Toolbar } from '../ui/parts';
 
 const { H, LEFT, RIGHT } = FRAME, W = 720;
 const ALL = '*', NONE = '-';
@@ -40,7 +40,7 @@ function rangeOf(r: number | [{ start: string } | undefined, { end: string } | u
 }
 
 function Body() {
-  const { S } = usePlan(), log = usePlanHistory(0, 'Metrics'), cal = calNames.use(), day = today();
+  const { S } = usePlan(), log = usePlanHistory(0), got = log.data, cal = calNames.use(), day = today();
   const [range, setRange] = useState<string>('12'), [team, setTeam] = useState(ALL), [time, setTime] = useState<Time>('cycle');
   const names = (cal?.list ?? []).filter(s => stateOf(s, day) !== 'planned').map(s => s.name);
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
@@ -49,11 +49,11 @@ function Body() {
   const teams = useMemo(() => planTeams(S.items.filter(n => n.type === 'task')), [S.items]);
   const keep = useMemo(() => (team === ALL ? () => true : (s: { team: string }) => ownKey(s.team) === (team === NONE ? '' : team)), [team]);
   const m = useMemo(() => {
-    if (!log) return null;
-    const days = dayRange(start, end), cfd = cumulativeFlow(S.items, log.rows, days, localStart, keep, log.base);
-    const done = flowTasks(S.items, log.rows).filter(t => { const d = localDay(t.done); return keep(t) && d >= start && d <= end });
+    if (!got) return null;
+    const days = dayRange(start, end), cfd = cumulativeFlow(S.items, got.rows, days, localStart, keep, got.base);
+    const done = flowTasks(S.items, got.rows).filter(t => { const d = localDay(t.done); return keep(t) && d >= start && d <= end });
     return { days, cfd, done };
-  }, [log, S.items, start, end, keep]);
+  }, [got, S.items, start, end, keep]);
   const rangeOpts = [...WEEKS.map(w => ({ v: String(w), l: `Last ${w} weeks` })), ...(names.length ? [{ v: 'sprints', l: 'Sprints…' }] : [])];
   const sprintOpts = names.map(n => ({ v: n, l: cal?.titles[n] ?? n }));
   return <section className="met" aria-label="Metrics">
@@ -68,26 +68,27 @@ function Body() {
       <span className="grow"></span>
       <span className="hint" id="met-span">{dayPair(start, end).join(' – ')}</span>
     </Toolbar>
-    {!m ? <Skeleton label="Loading the plan's history" /> : <>
+    <LoadState of={log} what="the plan's history" />
+    {m ? <>
       <Card id="cfd" title="Cumulative flow" note="Tasks in each status at the end of each day."><Cfd days={m.days} cfd={m.cfd} /></Card>
       <Card id="ct" title={time === 'cycle' ? 'Cycle time' : 'Lead time'} tools={<Segmented id="met-time" aria-label="Time" attr="data-time" value={time} onPick={setTime}
         choices={[{ v: 'cycle', label: 'Cycle time' }, { v: 'lead', label: 'Lead time' }]} />}
         note={time === 'cycle' ? 'Days from first In progress to Done, per task finished in the range.' : 'Days from created to Done, per task finished in the range.'}>
         <Scatter tasks={m.done} time={time} start={start} end={end} /></Card>
       <Card id="tp" title="Throughput" note="Tasks finished per week, from the first Monday in the range."><Bars weeks={throughput(m.done.map(t => localDay(t.done)), start, end, day)} /></Card>
-    </>}
+    </> : null}
   </section>;
 }
 
 /** A plan's cumulative flow over the last `weeks` weeks, as pinned to a dashboard (#410, #486). */
 export function PinnedFlow({ of, items, weeks = 4 }: { of: PlanRef; items: Item[]; weeks?: number }) {
-  const log = usePlanHistory(0, 'the dashboard', of), [start, end] = rangeOf(weeks, today());
+  const log = usePlanHistory(0, of), got = log.data, [start, end] = rangeOf(weeks, today());
   const m = useMemo(() => {
-    if (!log) return null;
+    if (!got) return null;
     const days = dayRange(start, end);
-    return { days, cfd: cumulativeFlow(items, log.rows, days, localStart, () => true, log.base) };
-  }, [log, items, start, end]);
-  return m ? <Cfd days={m.days} cfd={m.cfd} /> : <Skeleton label="Loading the plan's history" size="fill" />;
+    return { days, cfd: cumulativeFlow(items, got.rows, days, localStart, () => true, got.base) };
+  }, [got, items, start, end]);
+  return <><LoadState of={log} what="the plan's history" size="fill" />{m ? <Cfd days={m.days} cfd={m.cfd} /> : null}</>;
 }
 
 /** The page's own day of an epoch second. */
