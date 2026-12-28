@@ -560,9 +560,17 @@ export function versionSaved(rev: number) { if (state.cur && rev === state.cur.r
 export const isConflicted = () => conflicted;
 
 // ------------------------------------------------------------------ plans
+/** Before another plan takes this one's place: saves what is left, with the value still being typed, which a field gives
+ * up only when it is left. false: someone else saved the plan too, and the dialog asks what to keep, so it stays open. */
+export async function leavePlan(): Promise<boolean> {
+  const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur();
+  await flush();
+  return !conflicted;
+}
 /** onFail: told why the plan couldn't be opened, in place of the toast. */
 export async function openPlan(id: string, onFail?: (e: Error) => void) {
-  if (state.cur) await flush();
+  // Loading the saved copy (conflictLoad) opens the same plan: its dialog has been answered.
+  if (state.cur && !await leavePlan() && state.cur?.id !== id) { onFail?.(new Error('Someone else saved the plan you were in too. Choose what to keep first, then try again.')); return false }
   const said = backLeft();
   let p; try { p = await db.get(id) } catch (e) { if (onFail) onFail(e as Error); else toast('Could not open that plan: ' + (e as Error).message); return false }
   conflicted = false; histClear(); behind = false;
@@ -680,16 +688,16 @@ document.addEventListener('focusout', e => { if (behind && e.target instanceof E
 
 // New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {
-  await flush();
+  if (!await leavePlan()) return null;
   try { const p = await db.create(name || data?.title || 'Untitled plan', norm(data || blank()) ?? blank()); set({ plans: [p, ...state.plans] }); await openPlan(p.id); return p }
   catch (e) { toast('Could not create the plan: ' + (e as Error).message); return null }
 }
 export async function duplicatePlan() {
-  await flush();
+  if (!await leavePlan()) return;
   try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
 }
 export async function archivePlan() {
-  await flush();
+  if (!await leavePlan()) return;
   try {
     await db.patch(state.cur!.id, { archived: true }); const rest = state.plans.filter(p => p.id !== state.cur!.id); set({ plans: rest, cur: null });
     if (rest.length) await openPlan(rest[0]!.id); else await lastGone();

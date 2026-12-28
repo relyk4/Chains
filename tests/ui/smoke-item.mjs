@@ -105,4 +105,21 @@ await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, ap
   ok($('#itemp h3').textContent === 'This item can\'t be loaded', 'a plan the server can\'t be asked for says so');
   w.fetch = real; $('#itp-retry').click(); await until(() => $('#f-name'), 'the item'); await settle();
   ok(now() === copy, 'and Try again opens it');
+
+  // Back to the plan before, from a page reached by another plan's address: nothing half done is lost.
+  const field = async (i, k) => (await api('plans/' + id)).data.items.find(x => x.id === i)[k];
+  w.history.back(); await until(() => !$('#itemp'), 'the plan'); await settle();
+  $('#new-plan').click(); await until(() => ![id, copy].includes(now()), 'a new plan'); await settle(); await saved(); const mine = now();
+  await go(addr); await until(() => $('#f-est'), 'the other plan\'s item'); await settle();
+  // A browser fires change as a field someone typed in loses focus; jsdom doesn't.
+  $('#f-est').addEventListener('blur', e => e.target.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true});
+  typeTo($('#f-est'), '37'); w.history.back(); await until(() => now() === mine && $('#views'), 'the plan before'); await settle();
+  ok(await field(it, 'est') === 37, 'a number still being typed is saved when Back opens another plan');
+  await go(addr); await until(() => $('#f-name') && now() === id, 'the other plan\'s item'); await settle();
+  {const p = await api('plans/' + id); p.data.items.find(x => x.id === it).name = 'Theirs';
+    await fetch(w.location.origin + '/api/plans/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({data: p.data, base_rev: p.rev})})}
+  typeTo($('#f-name'), 'Mine'); w.history.back(); await until(() => $('#cf-keep'), 'the conflict dialog'); await settle();
+  ok(now() === id && $('#cf-keep'), 'Back with a save conflict stays on that plan, with the dialog asking what to keep');
+  $('#cf-keep').click(); await saved();
+  ok(await field(it, 'name') === 'Mine', 'and Keep mine still saves the edit');
 });
