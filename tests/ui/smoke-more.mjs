@@ -89,7 +89,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const g = $('#gridv .gt'), hit = async (k, o = {}) => {d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o})); await settle()}, n = () => $$('#gridv tr.msel').length, on = () => $('#gridv td.gsel')?.dataset.id;
       const ids = $$('#gridv tr.task td.nmc').map(c => c.dataset.id), cell = id => $(`#gridv td.nmc[data-id="${id}"]`);
       cell(ids[0]).click(); await settle();
-      for (const k of ['ArrowDown', 'ArrowDown']) await hit(k, {shiftKey: true});
+      await hit(' ', {shiftKey: true}); for (const k of ['ArrowDown', 'ArrowDown']) await hit(k, {shiftKey: true});
       const three = n(); await hit('ArrowUp', {shiftKey: true});
       ok(three === 3 && n() === 2, 'Shift+Up after Shift+Down gives back the last row (#610)');
       await hit('Escape'); const kept = n(), left = !on(); await hit('Escape');
@@ -99,7 +99,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       g.focus(); await hit('ArrowDown'); const at = on(), code = at && cell(at).querySelector('.gcd').textContent; await hit('Delete');
       ok(at === ids[1] && $('#del-h')?.textContent === `Delete ${code}?`, 'Delete in the Grid asks about the selected cell\'s item, not the one left selected (#610): ' + $('#del-h')?.textContent);
       $('#del-no')?.click(); await settle();
-      await hit('ArrowDown', {shiftKey: true}); await hit('Delete'); const bulk = n() > 1 && !$('#del-h'); $('#bulk-x').click(); await settle();
+      await hit(' ', {shiftKey: true}); await hit('ArrowDown', {shiftKey: true}); await hit('Delete'); const bulk = n() > 1 && !$('#del-h'); $('#bulk-x').click(); await settle();
       g.focus(); $(`#gridv td.ro[data-id="${at}"]`).click(); await settle(); await hit('Backspace');
       ok(bulk && !$('#del-h') && $('#gridv td.gsel.ro'), 'Delete asks nothing with several rows selected, nor in a cell that is worked out (#610)');
       cell(at).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle(); await hit('Escape');
@@ -188,6 +188,33 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
           fire(rn, 'pointerdown', 10, y(id) + 18); fire(w, 'pointermove', 10, y(id) + 6); fire(w, 'pointermove', 10, y(last) + H - 4); await settle(); const say = $('#gridv .rdl')?.textContent; fire(w, 'pointerup', 10, y(last) + H - 4); await settle();
           ok(/^Move to after 1\.1\./.test(say) && !$('#gridv .rdl') && await panel() === to, 'dragging a row by its number into another feature moves it there: ' + say); await undo1();
           ok(codes().join() === order && of(id, 'parent').textContent.startsWith('1.2 ') && at(from), 'and Undo puts it back')}}
+      // #565: several rows at once, blocks of cells, the clipboard and fill down
+      {const id = c => cell(c, 'name').dataset.id, of = (x, k) => $(`#gridv td[data-id="${x}"][data-k=${k}]`), txt = (xs, k) => xs.map(x => of(x, k).textContent).join('|'), g = $('#gridv .gt'), toast = () => $('#toast').textContent, undo1 = async () => {$('#undo').click(); await settle()};
+        const xs = ['1.2.1', '1.2.2', '1.2.3'].map(id), was = {owner: txt(xs, 'owner'), sp: txt(xs, 'sp')}, sel = async (x, k) => {press('Escape', g); press('Escape', g); await settle(); of(x, k).click(); await settle()};
+        const clip = async (type, text) => {const e = new w.Event(type, {bubbles: true, cancelable: true}), got = {}; e.clipboardData = {setData: (_, t) => {got.t = t}, getData: () => text}; g.dispatchEvent(e); await settle(); return got.t};
+        const ctrl = async k => {press(k, g, {ctrlKey: true}); await settle()}, shift = async k => {press(k, g, {shiftKey: true}); await settle()};
+        await sel(xs[0], 'owner'); await clip('paste', 'Grid Ada\nGrid Bo\nGrid Cy'); ok(txt(xs, 'owner') === 'Grid Ada|Grid Bo|Grid Cy', 'a pasted column fills the cells down from the selected one (#565)'); ok(toast() === '3 cells pasted.', 'and it says how many');
+        await shift('ArrowDown'); await shift('ArrowDown'); ok($$('#gridv td.grng').length === 3 && await clip('copy') === 'Grid Ada\nGrid Bo\nGrid Cy', 'Shift+arrows select a block, and Ctrl+C copies it as a spreadsheet does');
+        await ctrl('d'); ok(txt(xs, 'owner') === 'Grid Ada|Grid Ada|Grid Ada', 'Ctrl+D fills the block down from its top row');
+        press('Delete', g); await settle(); ok(xs.every(x => !of(x, 'owner').textContent), 'Delete clears the block'); await undo1(); await undo1(); await undo1(); ok(txt(xs, 'owner') === was.owner, 'and each of paste, fill and clear is one Undo');
+        await sel(xs[0], 'sp'); await clip('paste', '3\nlots\n5'); ok(of(xs[0], 'sp').textContent === '3' && of(xs[2], 'sp').textContent === '5' && of(xs[1], 'sp').textContent === was.sp.split('|')[1] && /2 cells pasted\. Not pasted: 1\.2\.2 .*: Story points are a number/.test($('#toast').textContent), 'a value that doesn\'t fit is left out, and the toast names the cell and why: ' + $('#toast').textContent); await undo1();
+        const all = async () => {await saved(); return JSON.stringify((await mplan()).data.items.map(({collapsed, ...i}) => i))}, before = await all(), fold = async () => {$(`#gridv [data-tog="${id('1.2')}"]`).click(); await settle(); g.focus()};
+        await sel(xs[0], 'owner'); await clip('paste', ''); ok(await all() === before && toast() === 'Nothing pasted: the clipboard has no text.', 'a paste without text, such as a picture, changes nothing and says so');
+        await sel(xs[0], 'owner'); await fold(); await clip('paste', 'X\nY\nZ'); ok(await all() === before && toast().startsWith('Nothing pasted: the selected cells aren\'t shown'), 'a paste with the selected row collapsed away changes nothing, above all not the rows at the top: ' + toast()); await fold();
+        await sel(xs[0], 'owner'); await shift('ArrowRight'); await shift('ArrowDown'); press('Delete', g); await settle(); ok(/^Not cleared: |cleared\. Not cleared: /.test(toast()) && /Status: A status can't be blank/.test(toast()) && $$('#gridv tr.task').length && !$('#del-h'), 'Delete on a block names what it can\'t clear, and doesn\'t ask to delete the items: ' + toast()); if (await all() !== before) await undo1();
+        await sel(xs[0], 'name'); press(' ', g, {shiftKey: true}); await settle(); const one = $$('#gridv tr.msel').length; await shift('ArrowDown'); ok(one === 1 && $$('#gridv tr.msel').length === 2 && !$('#gridv td.grng'), 'Shift+Space selects the row, and Shift+Down then adds the next'); $('#bulk-x').click(); await settle();
+        for (const x of [xs[0], xs[2]]) {const b = of(x, 'name').closest('tr').querySelector('td.rn'); b.dispatchEvent(new w.MouseEvent('click', {bubbles: true, shiftKey: true})); await settle()}
+        ok($('#bulk')?.textContent.includes('3') && $('#bulk-under-btn') && $('#bulk-type-btn') && $('#bulk-dup'), 'the bar for several rows has Move to, Type and Duplicate');
+        await typeIn(of(xs[1], 'sp'), '8');
+        ok(txt(xs, 'sp') === '8|8|8', 'an edit in one of several selected rows goes to them all: ' + txt(xs, 'sp')); await undo1(); ok(txt(xs, 'sp') === was.sp, 'as one Undo');
+        {const o = id('1.1.1'), rn = of(o, 'name').closest('tr').querySelector('td.rn'); rn.dispatchEvent(new w.MouseEvent('click', {bubbles: true, shiftKey: true})); await settle(); const more = $$('#gridv tr.msel').length; await fold(); const shown = $$('#gridv tr.msel').length;
+          await typeIn(of(o, 'owner'), 'Only shown'); const said = toast(); await fold(); ok(more > shown && of(o, 'owner').textContent === 'Only shown' && xs.every(x => of(x, 'owner').textContent !== 'Only shown') && /selected rows? (isn't|aren't) shown/.test(said), 'selected rows that are collapsed away stay as they are, and it says so: ' + said); await undo1(); if (!of(xs[0], 'name')) await fold();
+          $('#bulk-x')?.click(); await settle(); const ts = $$('#gridv tr.task').map(r => r.querySelector('td.rn').dataset.open), last = ts[ts.indexOf(xs[0]) - 1];
+          for (const x of [last, xs[1]]) {of(x, 'name').closest('tr').querySelector('td.rn').dispatchEvent(new w.MouseEvent('click', {bubbles: true, shiftKey: true})); await settle()} await fold();
+          const sh = $$('#gridv tr.msel').length; await typeIn(of(last, 'owner'), 'One shown'); ok(sh === 1 && /^1 cell changed\. 2 selected rows aren't shown/.test(toast()), 'also with only one of them still shown: ' + sh + ' ' + toast()); await undo1(); if (!of(xs[0], 'name')) await fold()}
+        $('#bulk-x').click(); await settle(); for (const x of [xs[0], xs[2]]) {of(x, 'name').closest('tr').querySelector('td.rn').dispatchEvent(new w.MouseEvent('click', {bubbles: true, shiftKey: true})); await settle()}
+        const n = $$('#gridv tr.task').length; $('#bulk-dup').click(); await settle(); ok($$('#gridv tr.task').length === n + 3, 'Duplicate copies every selected row'); await undo1();
+        $('#bulk-x')?.click(); await settle(); press('Escape', g); await settle()}
       // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
       cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}

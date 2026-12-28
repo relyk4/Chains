@@ -9,9 +9,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { addPreview, addSpot, type AddPut } from '../model/addAt';
 import { withTasks } from '../model/convert';
 import { viewTree } from '../model/gridView';
-import { parentNow, parentsOf } from '../model/items';
+import { parentNow, parentsOfAll } from '../model/items';
 import { useGridView } from '../state/gridViews';
-import { askType, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
+import { askType, copyRows, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
 import { exportText } from '../model/export';
 import { tasksUnder } from '../model/compute';
 import { KIND, TYPES, XS } from '../model/core';
@@ -224,14 +224,12 @@ function ItemMenu({ id }: { id: string }) {
 }
 
 /** Move to…: the parents every one of ids can go in (#565). */
-export function UnderSub({ ids }: { ids: string[] }) {
-  const { C } = usePlan(), its = ids.map(id => C.map[id]).filter((n): n is Item => !!n), t = its[0]?.type;
-  const marks = its.every(n => n.type === 'ms' || n.type === 'ext'); if (!t || t === 'obj' || !marks && its.some(n => n.type !== t)) return null;
-  const cur = its.length === 1 ? parentNow(its[0]!) : null, ps = parentsOf(C, t).map(p => p.id === '' && its.some(n => n.type !== t) ? { ...p, name: 'Their sections (top)' } : p);
+function UnderSub({ ids }: { ids: string[] }) {
+  const { C } = usePlan(), ps = parentsOfAll(C, ids), cur = ids.length === 1 && C.map[ids[0]!] ? parentNow(C.map[ids[0]!]!) : null; if (!ps.length) return null;
   return <Sub id="under" label="Move to" icon="tree">{ps.map(p => <I key={p.id} data-under={p.id} onSelect={() => moveUnder(ids, p.id)}><span className="cm-nm" style={{ paddingLeft: `calc(${p.lvl}*var(--s4))` }}>{p.name}</span>{p.id === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub>;
 }
 /** Change type: what it drops is asked first (TypeDialog). */
-export function TypeSub({ ids }: { ids: string[] }) {
+function TypeSub({ ids }: { ids: string[] }) {
   const { C } = usePlan(), ts = new Set(ids.map(id => C.map[id]?.type)), cur = ts.size === 1 ? [...ts][0] : null;
   return <Sub id="type" label="Change type" icon="swap">{ADDS.map(t => <I key={t} data-type={t} disabled={t === cur} onSelect={() => later(() => askType(ids, t))}><KindMark k={t} />{KIND[t]}{t === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub>;
 }
@@ -278,6 +276,8 @@ function MultiMenu() {
     <Sub id="status" label="Status" icon="status">{statuses(S).map(s => <I key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
     <I data-cm="owner" onSelect={() => bar('bulk-ow-btn')}><Ico n="user" />Set owner…</I>
     <RelSub ids={ids} />
+    <UnderSub ids={ids} /><TypeSub ids={ids} />
+    <I data-cm="dup" onSelect={() => copyRows(ids)}><Ico n="copy" />Duplicate</I>
     <I data-cm="dates" onSelect={() => bar('bulk-dt-btn')}><Ico n="calendar" />Shift dates…</I>
     {grps.length ? <>
       <I data-cm="gd-sb" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set start…</I>

@@ -59,6 +59,11 @@ export function parentsOf(C: Computed, t: ItemType, ms = t === 'ms'): { id: stri
   if (t === 'task') return objs.flatMap(fs).map(f => ({ id: f.id, lvl: 0, name: nm(f) }));
   return [{ id: '', lvl: 0, name: `${ms ? 'Milestones' : 'External dependencies'} section (top)` }, { id: ROOT, lvl: 0, name: 'Between objectives' }, ...objs.flatMap(o => [{ id: o.id, lvl: 0, name: nm(o) }, ...fs(o).map(f => ({ id: f.id, lvl: 1, name: nm(f) }))])];
 }
+/** The parents every one of these items can go in: none when their kinds differ, other than milestones and externals. */
+export function parentsOfAll(C: Computed, ids: readonly string[]) {
+  const ts = [...new Set(ids.flatMap(id => C.map[id]?.type ?? []))], t = ts[0]; if (!t || ts.length > 1 && !ts.every(x => x === 'ms' || x === 'ext')) return [];
+  return parentsOf(C, t).map(p => p.id === '' && ts.length > 1 ? { ...p, name: 'Their sections (top)' } : p);
+}
 /** The one of parentsOf() an item is in now. */
 export const parentNow = (it: Item) => it.type === 'ms' || it.type === 'ext' ? groupOf(it) ?? '' : it.parent ?? '';
 /** Puts an item last in group p (one of parentsOf()), and opens it. A milestone or external going back to its top

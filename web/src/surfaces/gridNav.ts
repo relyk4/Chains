@@ -9,18 +9,20 @@ import { editGridView } from '../state/gridViews';
 /** A column as the open view shows it: cw is the view's own width, when it has one. */
 export interface Col extends GCol { cw?: number }
 export interface Sel { id: string; k: string }
+/** A block of cells: its items and columns, in the order shown. */
+export interface Rng { rows: string[]; cols: string[] }
 export const gridEl = () => document.getElementById('gridv');
 /** The table, which holds the Grid's keyboard focus. */
 export const gridTable = () => gridEl()?.querySelector<HTMLElement>('.gt');
 
 /** Moves the selected cell over the shown items and columns; a cell moved to is scrolled into view once drawn. */
-export function useGridMove(items: Item[], cols: Col[], gsel: Sel | null, setGsel: (s: Sel) => void) {
+export function useGridMove(items: Item[], cols: Col[], gsel: Sel | null, setGsel: (s: Sel) => void, far: Sel | null, setFar: (s: Sel) => void) {
   const selR = useRef(gsel);
   useLayoutEffect(() => { selR.current = gsel });
   const revealSel = useRef(false);
   useLayoutEffect(() => {
     if (!revealSel.current) return; revealSel.current = false;
-    const n = gridEl()?.querySelector('td.gsel'); if (n) { n.scrollIntoView({ block: 'nearest' }); hsReveal('grid', n) }
+    const n = far ? gridEl()?.querySelector(`td[data-id="${far.id}"][data-k="${far.k}"]`) : gridEl()?.querySelector('td.gsel'); if (n) { n.scrollIntoView({ block: 'nearest' }); hsReveal('grid', n) }
   });
   const goTo = (ri: number, ci: number) => { const it = items[ri]; if (!it) return; setGsel({ id: it.id, k: cols[ci]!.k }); revealSel.current = true };
   const at = (s: Sel) => [Math.max(0, items.findIndex(i => i.id === s.id)), cols.findIndex(c => c.k === s.k)] as const;
@@ -38,7 +40,19 @@ export function useGridMove(items: Item[], cols: Col[], gsel: Sel | null, setGse
     if (ri < 0 || ri >= items.length) return false;
     goTo(ri, ci); return true;
   };
-  return { move, tab };
+  /** The block of cells from the selected one to far, in the order shown; null for a single cell or a corner no longer shown. */
+  const block = (): Rng | null => {
+    if (!gsel || !far) return null;
+    const a = items.findIndex(i => i.id === gsel.id), b = items.findIndex(i => i.id === far.id), c = cols.findIndex(x => x.k === gsel.k), d = cols.findIndex(x => x.k === far.k);
+    if (a < 0 || b < 0 || c < 0 || d < 0 || a === b && c === d) return null;
+    return { rows: items.slice(Math.min(a, b), Math.max(a, b) + 1).map(i => i.id), cols: cols.slice(Math.min(c, d), Math.max(c, d) + 1).map(x => x.k) };
+  };
+  /** Shift+arrow: moves the block's far corner. */
+  const grow = (dr: number, dc: number) => {
+    const [ri, ci] = at(far ?? gsel!), r = items[Math.max(0, Math.min(items.length - 1, ri + dr))], c = cols[Math.max(0, Math.min(cols.length - 1, ci + dc))];
+    if (r && c) { setFar({ id: r.id, k: c.k }); revealSel.current = true }
+  };
+  return { move, tab, block, grow };
 }
 
 /** A press on a column's sort button: sorts by it alone, or with Shift adds it to the sort (up to three columns). */

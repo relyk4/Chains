@@ -108,6 +108,7 @@ html.gridrow,html.gridrow *{cursor:grabbing!important;user-select:none}
 .ty-l{margin:var(--s1) 0 var(--s3);padding-left:var(--s4)}
 /* A field its kind of item doesn't have (#565): a dash whose tip says why. */
 .gna{color:var(--mute)}
+.gt td.grng{background-image:linear-gradient(color-mix(in srgb,var(--accent) 14%,transparent) 0 0)}
 .gt td.gsel{box-shadow:inset 0 0 0 var(--focus-w) var(--accent)}
 .gt td.editing{padding:var(--s1) var(--s2);overflow:visible}
 /* A cell editor is the compact field, already focused, filling its cell. */

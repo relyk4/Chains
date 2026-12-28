@@ -7,11 +7,11 @@ import { moveSib, parentNow, parentsOf, placeItem, setParent, stepOut } from '..
 import type { Computed, Item, ItemType, Plan } from '../model/types';
 import { cell } from './cell';
 import { move } from './items';
-import { mutate, store, toast } from './store';
+import { mutate, setView, store, toast } from './store';
 
 const now = () => store.get().plan;
 /** The type change waiting for its confirm, and the item whose Name cell the Grid opens next. */
-export const typeAsk = cell<{ ids: string[]; to: ItemType } | null>(null);
+export const typeAsk = cell<{ ids: string[]; to: ItemType; more: string } | null>(null);
 export const nameNext = cell<string | null>(null);
 
 /** Moves items to the end of parent p (parentsOf()), in one edit; the ones that can't go there stay. */
@@ -38,6 +38,8 @@ export function duplicateAll(ids: readonly string[]) {
   if (made?.length) { const { C } = now(); toast(made.length === 1 ? `Copied as ${C.lbl[made[0]!]} ${C.map[made[0]!]!.name}.` : `${made.length} copies made.`) }
   return made ?? [];
 }
+/** Duplicate for several rows: the copies are selected in place of them, unless a field lock refused. */
+export const copyRows = (ids: readonly string[]) => { const made = duplicateAll(ids); if (made.length) setView({ msel: made }) };
 
 /** What changing each item to a type drops and moves, or why it can't, one after another as run() does it. */
 export function typePlan(S0: Plan, ids: readonly string[], to: ItemType): { id: string; name: string; c: Conv }[] {
@@ -54,10 +56,11 @@ export function setTypes(ids: readonly string[], to: ItemType) {
   const { C } = now(), done = ids.filter(id => C.map[id]?.type === to);
   if (done.length) toast(done.length === 1 ? `${C.lbl[done[0]!]} is ${/^[aeio]/i.test(KIND[to]) ? 'an' : 'a'} ${KIND[to].toLowerCase()} now.` : `${done.length} items changed to ${KIND[to].toLowerCase()}.`);
 }
-/** Changes items to a type: at once when nothing is lost or moved, else after a confirm that lists it. */
-export function askType(ids: readonly string[], to: ItemType) {
+/** Changes items to a type: at once when nothing is lost or moved, else after a confirm that lists it. more:
+ * what else the confirm says (rows left out). */
+export function askType(ids: readonly string[], to: ItemType, more = '') {
   const p = typePlan(now().S, ids, to); if (!p.length) return;
   if (p.length === 1 && 'no' in p[0]!.c) { toast(p[0]!.c.no + '.'); return }
   if (p.every(x => !('no' in x.c) && !x.c.lost.length && !x.c.say.length)) setTypes(ids, to);
-  else typeAsk.set({ ids: [...ids], to });
+  else typeAsk.set({ ids: [...ids], to, more });
 }
