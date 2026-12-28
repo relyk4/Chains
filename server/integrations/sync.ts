@@ -49,7 +49,7 @@ export async function intPull(kind: string, scope: string, manual = false): Prom
     const r = intRow(db(), kind);
     let recs: unknown[] | null = null, warn: unknown[] = [];
     const p = INT_KINDS.get(kind)!;
-    if (!r || !r.enabled) err = `${p.label} is turned off in Settings > Modules & Integrations`;
+    if (!r || !r.enabled) err = `${p.label} is turned off in Settings > Integrations`;
     else {
       const cfg = intCfg(r);
       cfg._deadline = now() + CFG.pull_timeout;
