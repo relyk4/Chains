@@ -131,7 +131,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .gvchip:hover{border-color:var(--accent)}
 .gvchip .ico{color:var(--mute)}
 /* history panel */
-.hv,.hc{padding:var(--s3) 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
+#hp:focus,.hc:focus{outline:none}
+.hv,.hc{overflow-wrap:anywhere;padding:var(--s3) 0;border-bottom:1px solid var(--line);font-size:var(--t-md)}
 .hcm{margin-bottom:var(--s1)}
 .hold{text-decoration:line-through;color:var(--mute)}
 .hnew{font-weight:var(--w-medium)}
@@ -298,26 +299,47 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .gpin{display:inline-flex;align-items:center;gap:var(--s2)}
 .gpin>svg{color:var(--mute)}
 
-/* The Backlog (#377, #483): a collapsible section per upcoming sprint and Unplanned, a row per unfinished task,
+/* The Backlog (#377, #483, #742): a collapsible section per upcoming sprint and the Backlog, a two-line row per task,
    ranked. One frame per section with hairline rows; the grip and checkbox show on hover or focus. */
 .bkv{display:flex;flex-direction:column;gap:var(--s4)}
 .bk-add{display:flex;align-items:center;gap:var(--s2);flex:1 1 20em;max-width:36em}
 .bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
 .bk-n{margin-left:auto;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+/* Quick filters (#744): the shared filter as a search box and chips; a pressed chip is on. */
+.bk-qf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.bk-qf input{--fh:var(--ctl-sm);flex:0 1 16em;min-width:10em}
+.bk-qc{display:inline-flex;align-items:center;gap:var(--s1);max-width:14em;min-height:var(--ctl-xs);border-color:var(--hair);border-radius:var(--r-full);cursor:pointer}
+.bk-qc:hover{border-color:var(--accent)}
+.bk-qc[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.bk-qc .ico{margin:0;color:inherit}
+.bk-clr{min-height:0;height:var(--ctl-xs);padding:0 var(--s2)}
 .bk-sec{border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);overflow:clip;transition:border-color var(--dur),box-shadow var(--dur)}
 .bk-sec.over{border-color:var(--accent-line);box-shadow:0 0 0 1px var(--accent-line)}
-.bk-sh{display:flex;align-items:center;gap:var(--s3);margin:0;min-height:var(--ctl-sm);padding:var(--s1) var(--s3) var(--s1) var(--s1);background:var(--pane);font-size:var(--t-md)}
+.bk-sh{display:flex;align-items:center;gap:var(--s2) var(--s4);padding:var(--s2) var(--s3) var(--s2) var(--s1);background:var(--pane);font-size:var(--t-md)}
+.bk-sh h3{min-width:0;margin:0;font-size:inherit}
+.bk-shl{flex:1;min-width:0}
+.bk-sh1,.bk-sh2,.bk-shr{display:flex;align-items:center;gap:var(--s3);min-width:0}
+.bk-sh2{min-height:var(--ctl-xs);padding-left:calc(var(--s2)*2 + var(--t-md));color:var(--mute);font-size:var(--t-sm)}
+.bk-shr{flex:none}
+.bk-goal{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.bk-avs{display:inline-flex;flex:none}
+.bk-avs>.bk-av+.bk-av{margin-left:calc(-1*var(--s2));box-shadow:0 0 0 1.5px var(--pane)}
+.bk-avn{background:var(--hair);color:var(--ink)}
+.bk-pills{display:inline-flex;gap:var(--s1)}
+.bk-pill{min-width:var(--ctl-xs);padding:0 var(--s2);border-radius:var(--r-full);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:var(--cnt-h);text-align:center;font-variant-numeric:tabular-nums;background:var(--hair);color:var(--ink)}
+.bk-pill.doing{background:var(--doing-soft);color:var(--doing)}
+.bk-pill.done{background:var(--ok-soft);color:var(--ok)}
 .bk-sec:not(.shut) .bk-sh{border-bottom:1px solid var(--hair)}
 .bk-cnt,.bk-dt{color:var(--mute);font-size:var(--t-sm);white-space:nowrap;font-variant-numeric:tabular-nums}
-.bk-tog{display:inline-flex;align-items:center;gap:var(--s2);min-width:0;padding:var(--s1) var(--s2);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-weight:var(--w-bold);cursor:pointer}
+.bk-tog{display:inline-flex;max-width:100%;align-items:center;gap:var(--s2);min-width:0;padding:var(--s1) var(--s2);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-weight:var(--w-bold);cursor:pointer}
 .bk-tog:hover{background:var(--hover)}
 .bk-tog:focus-visible{outline:var(--focus);outline-offset:-2px}
 .bk-tog .ico{color:var(--mute)}
 .bk-st{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bk-cap{margin-left:auto;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bk-cap{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium);white-space:nowrap;font-variant-numeric:tabular-nums}
 .bk-cap.over{color:var(--late);font-weight:var(--w-bold)}
 .bk-list{margin:0;padding:0;list-style:none}
-.bk-row{position:relative;display:flex;align-items:center;gap:var(--s2);min-height:calc(var(--ctl-sm) + var(--s2));padding:0 var(--s3) 0 var(--s1);border-top:1px solid var(--line);background:var(--bg)}
+.bk-row{position:relative;display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3) var(--s2) var(--s1);border-top:1px solid var(--line);background:var(--bg)}
 .bk-row:first-child{border-top:0}
 .bk-row:hover{background:var(--hover)}
 .bk-row.picked{background:var(--pick)}
@@ -330,9 +352,25 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-row>.bk-pick{margin-left:var(--s2)}
 .btn.icon.bk-mv{width:var(--ctl-xs);height:var(--ctl-xs);min-height:0}
 .bk-row>.dot{margin:0 var(--s1)}
-/* The task's feature's own Due (#557); it opens the feature. */
-.bk-fd{cursor:pointer}
-.bk-name{display:flex;gap:var(--s3);flex:1;min-width:0;align-self:stretch;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;align-items:center}
+/* The grip, checkbox and status shape sit on the row's first line, by the name. */
+.bk-row>:is(.drag-handle,.bk-pick,.bk-mv,.dot){align-self:flex-start}
+.bk-row>.dot{margin-top:calc((var(--ctl-xs) - var(--st-dot))/2)}
+.bk-row>.bk-pick{margin-top:calc((var(--ctl-xs) - var(--s5))/2)}
+.bk-main{flex:1;min-width:0}
+.bk-l1,.bk-l2,.bk-chips{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.bk-l1{min-height:var(--ctl-xs)}
+.bk-chips{flex:0 1 auto;max-width:45%}
+.bk-chips>.chip{flex:0 1 auto;min-width:0}
+.bk-chips>.chip.rel{max-width:12em}
+/* The status picker's own padding hangs left, so its shape lines up under the ID. */
+.bk-l2{margin-left:calc(-1*var(--s2))}
+.bk-due{color:var(--mute);font-size:var(--t-sm);white-space:nowrap}
+.bk-due.late{color:var(--late);font-weight:var(--w-medium)}
+.bk-row.done .bk-tt{color:var(--mute);text-decoration:line-through}
+/* The task's feature, its colour before its name; it opens the feature. */
+.bk-fd{max-width:14em;cursor:pointer}
+.bk-fc{display:inline-block;width:var(--s3);height:var(--s3);margin-right:var(--s2);border-radius:var(--r-hair)}
+.bk-name{display:flex;gap:var(--s3);flex:1;min-width:8em;align-self:stretch;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;align-items:center}
 .bk-name:focus-visible{outline:var(--focus);outline-offset:-2px;border-radius:var(--r-1)}
 .bk-name:hover .bk-tt{text-decoration:underline;text-underline-offset:2px}
 .bk-key{flex:none;min-width:4.5em;color:var(--mute);font-family:var(--mono);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
@@ -344,12 +382,15 @@ button.bk-pk{cursor:pointer}
 button.bk-pk:hover,button.bk-pk[data-state=open],button.bk-pk[aria-expanded=true]{border-color:var(--hair);background:var(--raised)}
 button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-pk.none{color:var(--mute)}
-.bk-stb{width:9.5em}
+.bk-stb,.bk-spr{max-width:16em}
+input.bk-spr{width:11em;border-color:var(--hair)}
+input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-stb .dot{margin:0}
 .bk-stn{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.bk-pts{justify-content:center;width:3.75em;font-variant-numeric:tabular-nums}
-.bk-own{width:9.5em}
-.bk-own-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bk-pts{justify-content:center;min-width:2.75em;border-radius:var(--r-full);background:var(--pane);font-weight:var(--w-medium);font-variant-numeric:tabular-nums}
+/* The avatar alone; the owner's name is its tooltip and accessible name. */
+.bk-own{padding:0 var(--s1)}
+.bk-own-n{display:none}
 .bk-av{flex:none;display:inline-grid;place-items:center;width:calc(var(--s6) - var(--s1));height:calc(var(--s6) - var(--s1));letter-spacing:-.02em;border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1}
 .bk-av.none{background:none;border:1px dashed var(--mark);color:var(--mute)}
 .bk-av .ico{width:var(--s4);height:var(--s4)}
@@ -366,20 +407,31 @@ button.bk-pk:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-sizes .btn[aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .bk-ptrow{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2);padding:0 var(--s2) var(--s1)}
 .bk-ptrow .numf{--fh:var(--ctl-sm);flex:1;min-width:0}
-/* The column header: Task over the names, then the pickers' own widths so each label sits over its column. */
-/* Its left padding is the row's lead: padding, then (editing) the drag handle and checkbox, then the kind glyph (a .dot). */
-.bk-cols{--lead:calc(var(--s1) * 3 + var(--s2) + var(--st-dot));display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3) 0 var(--lead);border:1px solid transparent;color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.bk-cols.ed{--lead:calc(var(--s1) * 4 + var(--s2) * 4 + var(--s5) * 2 + var(--st-dot))}
-.bk-cols>span{flex:none;padding:0 var(--s2);white-space:nowrap}
-.bk-cols>.bk-ct{flex:1;min-width:0;padding:0}
-.bk-cols>.bk-pts{text-align:center}
-.bk-cols>.bk-cm{width:var(--ctl-xs);padding:0}
-@media(max-width:900px){
-  /* One line a row: the status shows its glyph (named in its tooltip), the owner the avatar. */
-  .bk-stb,.bk-own,.bk-pts{width:calc(var(--s7) + var(--s4));justify-content:center}.bk-stn,.bk-own-n{display:none}
-  .bk-cols{font-size:var(--t-xs)}.bk-cols>span{padding:0}
-  .bk-cols>span:not(.bk-ct){text-align:center}
-  .bk-dt{display:none}
+.bk-ft{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s2) var(--s3);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
+.bk-sum{margin-left:auto;font-variant-numeric:tabular-nums}
+.bk-newf{display:flex;align-items:center;gap:var(--s2);flex:1;max-width:36em}
+.bk-newf input{--fh:var(--ctl-sm);flex:1;min-width:0}
+/* The list, and the item's details docked beside it (#743): the same .panel as the drawer, in the page and staying in
+   view under the toolbar while the list scrolls. */
+.bk-split{display:flex;align-items:flex-start;gap:var(--s4)}
+.bk-col{display:flex;flex-direction:column;gap:var(--s4);flex:1;min-width:0;container:bk/inline-size}
+.bk-dock{position:sticky;top:calc(var(--stk,0px) + var(--s3));flex:none}
+.bk-dock[hidden]{display:none}
+.panel.docked{position:static;max-height:calc(100vh - var(--stk,0px) - var(--s5));border:1px solid var(--hair);border-radius:var(--r-3);transform:none;box-shadow:none;transition:none}
+.bk-dock>.drh{position:absolute;right:auto;left:calc(-1*var(--grab)/2 - var(--s1))}
+.panel.docked .panel-hd h2{flex:1}
+/* A viewer reads the panel: buttons that would do nothing step aside. */
+.panel.docked .edfs:disabled :is(.btn,.acts){display:none}
+.ownr{position:relative}
+.asg-me{position:absolute;top:calc(-1*var(--s1));right:0;min-height:0;height:var(--ctl-xs);padding:0 var(--s2)}
+@container bk (max-width:720px){
+  /* The row wraps: the whole name with its owner and points, then the pickers and the chips. The second line of the
+     header goes under the first, and its points under that. */
+  .bk-sh{flex-wrap:wrap}.bk-shl{flex-basis:100%}.bk-shr{flex:1;padding-left:calc(var(--s2)*2 + var(--t-md))}.bk-shr .bk-sm{margin-left:auto}
+  .bk-sh2{flex-wrap:wrap}.bk-goal{flex-basis:100%;order:1;white-space:normal}
+  .bk-main{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2)}.bk-l1,.bk-l2{display:contents}
+  .bk-name{flex:1 1 60%;flex-wrap:wrap;gap:0 var(--s3)}.bk-key{min-width:0}.bk-tt{white-space:normal;overflow-wrap:anywhere}
+  .bk-chips{order:2;max-width:100%}.bk-l2>*{order:1}
 }
 
 /* The Story map (#406, #484): a bar (summary, options), then a slice label column and a column per feature (activity)
