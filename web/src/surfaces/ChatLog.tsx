@@ -45,8 +45,8 @@ export function ChatLog({ messages, n }: { messages: ChatMessage[]; n: number })
   // A finger leaves the page as it lifts; the message it tapped keeps its buttons, and so does the focused one.
   const leave = (e: PointerEvent) => { if (e.pointerType !== 'touch') setOn(Number(document.activeElement?.closest<HTMLElement>('[data-msg]')?.dataset.msg) || null) };
   const back = (id: number) => box.current?.querySelector<HTMLElement>(`[data-msg="${id}"]`)?.focus({ preventScroll: true });
-  const remove = (m: ChatMessage) => { deleteMessage(m.id).then(() => back(m.id), (e: Error) => toast('Couldn\'t delete the message: ' + e.message)) };
-  const put = (m: ChatMessage, emoji: string, yes = !m.reactions.some(r => r.emoji === emoji && r.mine)) => { react(m.id, emoji, yes).catch((e: Error) => toast('Couldn\'t react: ' + e.message)) };
+  const remove = (m: ChatMessage) => { deleteMessage(m.id).then(() => back(m.id), (e: Error) => toast.err('Couldn\'t delete the message: ' + e.message)) };
+  const put = (m: ChatMessage, emoji: string, yes = !m.reactions.some(r => r.emoji === emoji && r.mine)) => { react(m.id, emoji, yes).catch((e: Error) => toast.err('Couldn\'t react: ' + e.message)) };
   return <>
     {/* Not announced while you type (the box says what you wrote). */}
     <div className="chat-log" id="chat-log" ref={box} role="log" aria-label="Messages" aria-live={typing ? 'off' : 'polite'} onScroll={scroll} onKeyDown={move} onPointerLeave={leave}>

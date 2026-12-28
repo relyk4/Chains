@@ -5,7 +5,7 @@ import { asKind, cellWrite, planBlock, putPlan, type No, type Put } from '../mod
 import { gcol } from '../model/gridCols';
 import { cellMode } from '../model/gridEdit';
 import { moveGate, moveSteps, moveTo, unpinSteps } from './items';
-import { mutate, store, toast } from './store';
+import { mutate, newestToast, store, toast } from './store';
 
 const people = () => store.get().ownerOut?.people;
 /** Writes one cell; false when the value can't go in (a toast says why). */
@@ -25,8 +25,8 @@ export function setStep(ids: readonly string[], v: string) {
 }
 /** Runs an edit, and adds more to the message it gives (rows left out). */
 export function alsoSay<T>(more: readonly string[], run: () => T): T {
-  const n = store.get().toast?.n, r = run(), t = store.get().toast;
-  if (more.length && t && t.n !== n) toast(`${t.msg} ${more.join(' ')}`, t.act);
+  const was = newestToast(store.get().toasts), r = run(), t = newestToast(store.get().toasts);
+  if (more.length && t && t !== was) toast(`${t.msg} ${more.join(' ')}`, t.act);
   return r;
 }
 /** The first refused cell and why, and how many more. */

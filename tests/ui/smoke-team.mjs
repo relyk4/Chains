@@ -573,6 +573,8 @@ try {
     ok(e?.days[0].from === '10:00' && e.days[0].to === '12:00', 'and saving keeps those hours');
     const blk = () => $(`#ooo-week .wk-b[data-ooo="${e.id}"]`);
     ok(blk()?.textContent.startsWith('Mo10a–12p') && $(`#wk-people [data-person="${ids[MO]}"] .om-pd`)?.textContent.includes('2h'), 'its block sits at its hours, and the people panel counts it: ' + blk()?.textContent);
+    // Three from the steps above are up, and the next would wait for a place.
+    for (const x of $$('.toast-x')) x.click();
     A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
     wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle();
     e = await st();
@@ -586,6 +588,7 @@ try {
     // the entry lacks it).
     const thu = days[days.indexOf(wed) + 1];
     let mix = await api(MO, 'POST', 'ooo', {start: wed, end: thu, note: 'Mixed', days: [{day: wed, type: 'ooo', from: '10:00', to: '12:00'}, {day: thu, type: 'holiday'}]}); await A.refresh();
+    for (const x of $$('.toast-x')) x.click();
     $('#wk-holiday').click(); await settle();
     A.ptr($(`#ooo-week .wk-b[data-ooo="${mix.id}"] .wk-edge`), 'pointerdown', {clientX: cx(), clientY: y(12)}); wptr('pointermove', {clientX: cx(), clientY: y(13)}); await settle();
     wptr('pointerup', {clientX: cx(), clientY: y(13)}); await settle();
@@ -1150,7 +1153,7 @@ try {
   await A.as(MO); $('#db-btn').click(); await until(() => $('#db-pins'), 'the dashboard as Mo');
   ok(!$('#db-team') && $$('#db-pins .dw').length > 0, 'after switching person the dashboard is their own team\'s, not the one picked before (#679)');
   await calMonth();
-  ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
+  ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast')?.textContent), 'switching person goes back to their own team');
 
   // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
   const D = await page(PAT, html);

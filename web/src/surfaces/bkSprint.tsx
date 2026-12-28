@@ -41,7 +41,7 @@ export const goReport = (s: Sprint) => goCapacity(s, '#sprep-h');
 /** The sprint's part of its section menu. */
 export function SprintItems({ s, canEdit }: { s: Sprint; canEdit: boolean }) {
   const edit = useCanEdit(), { S } = usePlan(), own = useOwnCal(s.team_id);
-  const del = () => { capOf(s).then(t => opened.set({ k: 'del', t }), (e: Error) => toast(e.message)) };
+  const del = () => { capOf(s).then(t => opened.set({ k: 'del', t }), (e: Error) => toast.err(e.message)) };
   return <>
     {canEdit ? <MItem data-sprint-act="edit" onSelect={() => opened.set({ k: 'form', s })}><Ico n="pencil" />Edit sprint…</MItem> : null}
     {edit ? <MItem data-sprint-act="move" disabled={!S.items.some(i => i.sprint === s.name)} onSelect={() => opened.set({ k: 'move', s })}><Ico n="chev-right" />Move all tasks to…</MItem> : null}
