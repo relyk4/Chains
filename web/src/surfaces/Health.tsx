@@ -198,7 +198,7 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
       {shown.map((r, i) => {
         const v = avgOf(r, q), lbl = chartLabel(r.sprint ?? r.name, Math.floor(band * every / CHAR));
         return <g key={r.id} data-round={r.id}>
-          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)}><title>{`${r.name}: ${v}`}</title></rect> : null}
+          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)} data-tip={`${r.name}: ${v}`} /> : null}
           {(shown.length - 1 - i) % every === 0 ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}</text> : null}
         </g>;
       })}
