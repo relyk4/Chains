@@ -99,7 +99,12 @@ export async function openRetro(id: string) {
     put(await api<Board>('POST', base(id) + '/join', {}));
     history.replaceState(null, '', '#retro=' + id);
     if (!store.get().v.retro) showRetros();
-  } catch (e) { toast('Couldn\'t open that retro: ' + (e as Error).message); void poll() }
+  } catch (e) {
+    // The server answers the same for a retro that's gone and one of another team (decisions 100, 219), so this names both.
+    if (e instanceof ApiError && e.status === 404) toast('You can\'t open that retro: it\'s for a team you\'re not on, or it was deleted. Ask its facilitator to start one for Anyone signed in, or an admin to add you to the team.', { label: 'Your retros', run: showRetros });
+    else toast('Couldn\'t open that retro: ' + (e as Error).message);
+    void poll();
+  }
   later();
 }
 export async function newRetro(f: ({ name: string; team_id: number | null } | { sprint_id: number }) & { template?: string } | { clone: string }) {
@@ -121,9 +126,10 @@ export async function leaveRetro() {
   }
   void poll();
 }
-export function copyRetroLink(id: string) {
-  const link = `${location.origin}${location.pathname}#retro=${id}`;
-  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied.'), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+/** The toast says who the link works for (decision 219), since someone else who follows it is only told they can't. */
+export function copyRetroLink(b: { id: string; team_id: number | null; team: string | null }) {
+  const link = `${location.origin}${location.pathname}#retro=${b.id}`, who = b.team_id === null ? 'Anyone signed in can open it.' : `Only ${b.team ?? 'its team'} and admins can open it.`;
+  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied. ' + who), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
 }
 
 const card = (id: string) => '/cards/' + encodeURIComponent(id);

@@ -1124,8 +1124,10 @@ can reopen it).
 Settings) opens the retro boards.
 
 - **Start one** for a sprint of your team (from the Calendar, when it's on) or
-  under any name. Copy the invite link to bring people in; anyone signed in
-  can join, and cards show up for everyone within a second or two.
+  under any name. *Who can see it* sets who can join: your team (and admins),
+  or *Anyone signed in*. Copy the invite link to bring them in; cards show up
+  for everyone within a second or two. The link doesn't open a team's retro for
+  someone outside the team: start it for *Anyone signed in* to invite a guest.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
   pencil. The facilitator adds columns, picks each one's colour in its menu,
   and reorders them by dragging a column's header (or *Move left* and *Move

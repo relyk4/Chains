@@ -19,9 +19,9 @@ const live = (fn, label) => until(fn, label, undefined, 3000);
 const api = async (who, method, p, body) => (await fetch(origin + 'api/' + p, {method, headers: {'Content-Type': 'application/json', 'X-Demo-User': who}, body: body && JSON.stringify(body)})).json();
 
 /** A page signed in as `who` (the demo switcher's last choice in this browser). */
-async function page(who, html) {
+async function page(who, html, at = '') {
   let loaded;
-  const dom = new JSDOM(html, {url: origin, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
+  const dom = new JSDOM(html, {url: origin + at, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {}; w.scrollTo = () => {}; w.scrollBy = () => {};
     w.Element.prototype.hasPointerCapture = () => false; w.Element.prototype.releasePointerCapture = () => {};
@@ -1573,17 +1573,27 @@ try {
     ok(Q.$$('#pk-av .pk-pts.ok').map(x => x.textContent).join() === '8,13', 'an archived session opens read-only with its final estimates');
     P.close(); Q.close()}
 
+  // #671: a page opened on an invite link that isn't yours still says why once your plan is up behind it
+  {const N = await page(NIA, html, '#retro=not-hers');
+    ok(/^You can't open that retro/.test(N.$('#toast')?.textContent ?? '') && N.$('#ttl')?.value, 'an invite link that doesn\'t open says why, and your plan opening doesn\'t take the message away'); N.close()}
+
   // Retrospectives (#329): Mo starts a board for his team, Sam (on it too) joins from the list; Sam's card is hidden from Mo until Mo reveals;
   // Mo turns Sam's action into a task on a plan, Undo takes it back out; a finished board is read-only
   {const pl = await api(MO, 'POST', 'plans', {name: 'Retro plan', data: {title: 'Retro plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}]}});
-    const P = await page(MO, html), Q = await page(SAM, html);
+    const P = await page(MO, html), Q = await page(SAM, html), N = await page(NIA, html);
     ok(P.$('#pk-btn').compareDocumentPosition(P.$('#rt-btn')) & P.w.Node.DOCUMENT_POSITION_FOLLOWING, 'the Retrospectives button sits under Scrum poker\'s');
     P.$('#rt-btn').click(); await settle();
     ok(P.$('#rt-none') && P.$('#rt-new'), 'Retrospectives lists no open retros yet');
     P.$('#rt-new').click(); await settle();
+    // #671: the start dialog says who the invite link works for
+    ok(P.$('#rt-team-hint')?.textContent === 'Its invite link works only for Data platform and admins. To invite someone else, pick Anyone signed in.', 'Start a retro says a team\'s retro is for the team and admins');
     P.typeTo(P.$('#rt-start #rt-name'), 'Sprint 15 retro');
     P.$('#rt-go').click(); await live(() => P.$('#rt-ttl')?.textContent === 'Sprint 15 retro', 'the new board');
     ok(P.$$('.rt-col').length === 3 && P.$$('.rt-col .pk-h').map(x => x.textContent).join() === 'Went well,To improve,Actions' && P.$$('.rt-col .cnt [aria-hidden]').map(x => x.textContent).join() === '0,0,0', 'a board has Went well, To improve and Actions');
+    // #671: the invite link says why it doesn't open for someone on no team
+    {N.w.location.hash = P.w.location.hash;
+      await until(() => /^You can't open that retro: it's for a team you're not on, or it was deleted\. Ask its facilitator/.test(N.$('#toast')?.textContent ?? ''), 'Nia told why');
+      ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); N.close()}
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     {const w = Q.$('#rt-boards .rt-sec .rt-w'); // #394: the board is a widget in Sam's team's section, the first one
