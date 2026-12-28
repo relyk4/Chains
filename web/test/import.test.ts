@@ -267,7 +267,7 @@ describe('importing again into this plan (#663)', () => {
   test('a key the plan uses on another kind of item is flagged; a match ignoring case keeps the plan\'s key; a reopened task loses its actual end', () => {
     const P = plan(), b = im.buildImport(file('again-edge.csv')), d = im.impDry(P, b), epic = b.items.find(i => i.key === 'UDM-21')!;
     expect([epic.type, [...d.clash].map(([id, e]) => [id, e.type]), im.impResults(P, b).get(epic.id)!.clash]).toEqual(['feat', [[epic.id, 'task']], 'task']);
-    expect(im.impNotes(b, d)).toContain('1 row has a ticket key that another kind of item in this plan already uses (UDM-21); it will be added as a new item. Untick it to leave it out.');
+    expect(im.impNotes(b, d)).toContain('1 row has a ticket key that another kind of item in this plan already uses (UDM-21); it will be added as a new item. Uncheck it to leave it out.');
     expect([by(P, 'UDM-12').status, by(P, 'UDM-12').doneOn]).toEqual(['done', '2027-01-28']);
     im.impApply(P, b);
     expect([P.items.some(i => i.key === 'udm-11'), by(P, 'UDM-11').doneOn, by(P, 'UDM-12').status, by(P, 'UDM-12').doneOn]).toEqual([false, '2027-01-14', 'todo', '']);

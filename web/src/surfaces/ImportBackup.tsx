@@ -63,7 +63,7 @@ export function BackupPick({ bk, say }: { bk: Backup; say: (m: string) => void }
   };
   return <>
     <div id="impbk">
-      <p className="dsay" id="impbk-say">{`A backup${when} with ${pl(bk.plans.length, 'plan')}${bk.team ? ', and people, teams and calendar data' : ''}. Tick what to restore: each plan comes back as a new plan.`}</p>
+      <p className="dsay" id="impbk-say">{`A backup${when} with ${pl(bk.plans.length, 'plan')}${bk.team ? ', and people, teams and calendar data' : ''}. Check what to restore: each plan comes back as a new plan.`}</p>
       {bk.plans.map(p => <CheckRow key={p.key} cls={'pk' + (p.data ? '' : ' off')} data-bk={p.key} checked={on.has(p.key) && !!p.data} disabled={!p.data || busy} onChange={v => tick(p.key, v)}
         inner={<><span className="nm">{p.name}</span>{!p.data ? <span className="muted">Can't be read, so it can't be restored.</span>
           : names.has(p.name) ? <span className="muted">Already in your plans: restoring it makes a second one.</span> : null}
