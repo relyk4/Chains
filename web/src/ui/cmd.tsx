@@ -27,8 +27,10 @@ export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest 
   if (was !== reset) { setWas(reset); setAt(null) }
   const mark = (k: string) => { if (k === at?.k) return; const g = groups.find(g => g.includes(k)); if (g) setAt({ k, head: g[0]!, i: g.indexOf(k) }) };
   const held = at && (groups.some(g => g.includes(at.k)) ? at.k : groups.find(g => g[0] === at.head)?.[at.i]), sel = held ?? (start === null ? undefined : start !== undefined && groups.some(g => g.includes(start)) ? start : groups.find(g => g.length)?.[0]);
-  // True while cmdk answers a key.
+  // True while cmdk answers an arrow key.
   const byKey = useRef(false);
+  // cmdk has already moved its own mark when it asks, and reads ours again only when the text differs: a space it trims.
+  const [again, setAgain] = useState(false);
   const active = sel === undefined ? undefined : rowId(base, sel);
   useLayoutEffect(() => {
     const el = active && document.getElementById(active); if (!el) return;
@@ -39,7 +41,8 @@ export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest 
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return }
     onKeyDown?.(e, sel);
-    byKey.current = true; queueMicrotask(() => { byKey.current = false });
+    // Not for Enter: what a pick brings up is drawn before the microtask runs, and cmdk would mark its first row.
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { byKey.current = true; queueMicrotask(() => { byKey.current = false }) }
     if (e.defaultPrevented || e.key !== 'PageDown' && e.key !== 'PageUp') return;
     e.preventDefault();
     // The first row of the next (Page Up: previous) group that has any.
@@ -47,7 +50,7 @@ export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest 
     if (gs.length) mark(gs[i < 0 ? 0 : (i + (e.key === 'PageUp' ? -1 : 1) + gs.length) % gs.length]![0]!);
   };
   return <Base value={base}><Active value={active}><Mark value={mark}>
-    <Command {...rest} label={label} value={sel ?? ''} onValueChange={v => { if (byKey.current) mark(v) }} shouldFilter={false} filter={all} loop disablePointerSelection vimBindings={false} onKeyDown={key}>{children}</Command>
+    <Command {...rest} label={label} value={(sel ?? '') + (again ? ' ' : '')} onValueChange={v => { if (byKey.current) mark(v); else setAgain(x => !x) }} shouldFilter={false} filter={all} loop disablePointerSelection vimBindings={false} onKeyDown={key}>{children}</Command>
   </Mark></Active></Base>;
 }
 

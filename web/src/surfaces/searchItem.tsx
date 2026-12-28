@@ -15,7 +15,7 @@ import { calNames, sprintLbl } from '../state/planCal';
 import { KEY } from '../state/shortcuts';
 import { canEdit, mutate, onThisPlan, store, toast, undo } from '../state/store';
 import { Avatar, sprintOpts } from './bkPickers';
-import { delAsk, delText } from './commands';
+import { delAsk, delText, editSel, openSel, planShown } from './commands';
 import { capped, ico, leave, planOpt, type Ctx, type Group, type Opt } from './searchGroups';
 
 type Step = 'status' | 'owner' | 'sprint' | 'link';
@@ -52,6 +52,16 @@ export function stepsOf(C: Computed, n: Item, on: (step: Step) => void, selected
     ...(can('owner') ? [row('owner', 'user', `Change ${ownerWord(n)}…`, n.owner || 'No one')] : []),
     ...(can('sprint') ? [row('sprint', 'calendar', 'Move to sprint…', n.sprint ? sprintLbl(calNames.get(), n.sprint) : 'No sprint')] : []),
     ...(can('deps') ? [row('link', 'link', 'Add a link…', '', selected ? KEY.link : undefined)] : []),
+  ];
+}
+
+/** The rows for the item search was opened on. Each acts on that one, whatever is selected by the time it is picked. */
+export function selRows(runCmd: Ctx['runCmd'], C: Computed, n: Item, on: (step: Step) => void): Opt[] {
+  const row = (key: string, icon: string, name: string, kbd: string, run: () => void): Opt => ({ key: 'sel-' + key, icon: ico(icon), name, kbd, label: `${name}: ${itemName(C, n)}`, run: () => runCmd(run) });
+  return [
+    ...(planShown() ? [row('open', 'pencil', 'Open the selection', 'Enter', () => openSel(n.id)), row('edit', 'panel', 'Edit the selection', KEY.edit, () => editSel(n.id))] : []),
+    ...stepsOf(C, n, on, true),
+    ...(canEdit(store.get()) ? [row('del', 'trash', 'Delete the selection', KEY.del, () => delAsk.set(n.id))] : []),
   ];
 }
 
