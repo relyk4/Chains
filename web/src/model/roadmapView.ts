@@ -258,7 +258,7 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 /** Sizes: label column (narrower on a phone), header, a bar's height and the gap between rows, lane padding, a folded
  * lane, the width a character of small text takes on average (to keep labels from overlapping without measuring
  * them), a lane's least height, a label line's height and the text size labels are measured in. */
-export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
+export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 46, FOLD_NARROW: 80, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
 /** A label's room after a bar or symbol it sits beside. */
