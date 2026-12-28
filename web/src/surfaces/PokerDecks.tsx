@@ -6,7 +6,7 @@ import { deckText, parseDeck } from '../model/poker';
 import { deleteDeck, pokerDecks, saveDeck, type TeamDeck } from '../state/poker';
 import { toast } from '../state/store';
 import { IconButton } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Meta } from '../ui/parts';
 
@@ -42,7 +42,7 @@ export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => v
       <p className="hint">Separate cards with commas. A number card is worth its points; give another card points with =, like Day=8. The not sure card (?) is added.</p>
       <div className="btns"><button className="btn pri" id="pk-deck-save" type="submit" disabled={!name.trim() || !vals.trim()}><Ico n="check" />Save deck</button><button className="btn" type="button" onClick={() => setEditing(null)}>Back</button></div>
     </form>}
-    <DialogShell open={!!deleting} onClose={() => setDeleting(null)} dismiss="backdrop" labelledBy="pk-deck-del-h" id="pk-deck-del-dlg" className="sm">
+    <DialogShell open={!!deleting} onClose={() => setDeleting(null)} dismiss="backdrop" labelledBy="pk-deck-del-h" onOpenAutoFocus={focusCancel} id="pk-deck-del-dlg" className="sm">
       {deleting ? <><h2 id="pk-deck-del-h">{`Delete ${deleting.name}?`}</h2>
         <p>{`Its cards (${deckText(deleting.cards, deleting.sp)}) are deleted for ${deleting.team ?? 'everyone'}. Sessions using it keep its cards. This can't be undone.`}</p>
         <div className="btns"><button className="btn danger" id="pk-deck-del-ok" disabled={busy} onClick={() => del(deleting)}><Ico n="trash" />Delete deck</button>

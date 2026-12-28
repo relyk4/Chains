@@ -1,14 +1,17 @@
-// The Backlog row's quick pickers (#483): status (a menu of the plan's statuses), story points (common sizes or any
-// number) and owner (people and the plan's owners, searchable). Each pick is one plan edit, one Undo step.
+// The Backlog row's quick pickers (#483, #742): status (a menu of the plan's statuses), sprint (the team's sprints not yet
+// ended, or free text), story points (common sizes or any number) and owner (people and the plan's owners, searchable).
+// Each pick is one plan edit, one Undo step.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { initials, ownKey } from '../model/compute';
 import { stOf, statuses } from '../model/statuses';
 import type { Item } from '../model/types';
 import { useStore } from '../state/hooks';
+import { psNames, type CalNames } from '../state/planCal';
 import { mutate } from '../state/store';
 import { NumberField } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop } from '../ui/menus';
+import { CommitInput } from './edparts';
 import { itm, putOwner, setSp, setStatus } from './ItemEditor';
 import { whoColor } from './OooMonth';
 
@@ -26,14 +29,33 @@ export function StatusPick({ t, label, edit }: P) {
   </Menu>;
 }
 
+/** The sprints a row can go to: the team's not yet ended, the current one marked, then none; the row's own stays listed
+ * when it isn't one of them (ended, or not on the Calendar). null: free text, as in the item editor (#336). */
+function sprintOpts(cal: CalNames | null, own: string): { v: string; l: string }[] | null {
+  if (!psNames(cal, 'sprint') || !cal) return null;
+  const mark = (s: string) => s === cal.now ? ' (current)' : cal.upcoming.includes(s) ? '' : cal.sprints.includes(s) ? ' (ended)' : ' (not on the Calendar)';
+  return [...cal.upcoming, ...(own && !cal.upcoming.includes(own) ? [own] : [])].map(s => ({ v: s, l: (cal.titles[s] ?? s) + mark(s) })).concat({ v: '', l: 'No sprint (backlog)' });
+}
+/** The row's Sprint; onPick moves the row to the end of that section. focus: whether to follow it there. */
+export function SprintPick({ t, label, edit, cal, onPick }: P & { cal: CalNames | null; onPick: (sprint: string, focus: boolean) => void }) {
+  const cur = t.sprint ?? '', opts = sprintOpts(cal, cur), nm = cur ? cal?.titles[cur] ?? cur : 'No sprint', cls = 'bk-pk bk-spr' + (cur ? '' : ' none');
+  if (!edit) return <span className={cls} data-tip={`Sprint: ${nm}`}><span className="bk-stn">{nm}</span></span>;
+  // Typed: Enter keeps focus in the field, so it follows the row; a click elsewhere has already moved on.
+  if (!opts) return <CommitInput className="bk-pk bk-spr" data-bk-sprint={t.id} value={cur} maxLength={120} placeholder="No sprint" aria-label={`Sprint of ${label}`} onCommit={(v, el) => onPick(v.trim(), document.activeElement === el)} />;
+  return <Menu id={'bk-sp-' + t.id} label={`Sprint of ${label}`}
+    trigger={<button type="button" className={cls} data-bk-sprint={t.id} data-tip={`Sprint: ${nm}`} aria-label={`Sprint of ${label}: ${nm}`}><span className="bk-stn">{nm}</span></button>}>
+    {opts.map(o => <MItem key={o.v || '-'} data-sp={o.v} onSelect={() => { if (o.v !== cur) onPick(o.v, true) }}>{o.l}{o.v === cur ? <Ico n="check" c="cm-on" /> : null}</MItem>)}
+  </Menu>;
+}
+
 const SIZES = [0.5, 1, 2, 3, 5, 8, 13, 21];
 export function PointsPick({ t, label, edit }: P) {
   const [open, setOpen] = useState(false), v = t.sp === undefined ? '' : String(t.sp);
-  const face = <>{v || '–'}</>;
-  if (!edit) return <span className="bk-pk bk-pts">{face}</span>;
+  const face = <>{v || '–'}</>, tip = v ? `${v} story points` : 'Not estimated';
+  if (!edit) return <span className="bk-pk bk-pts" data-tip={tip}>{face}</span>;
   const pick = (x: string) => { if (setSp(t.id, x)) setOpen(false) };
   return <Pop id={'bk-pt-' + t.id} label={`Story points of ${label}`} className="menu bk-ptp" open={open} onOpenChange={setOpen}
-    trigger={<button type="button" className={'bk-pk bk-pts' + (v ? '' : ' none')} aria-label={`Story points of ${label}: ${v || 'not estimated'}`}>{face}</button>}>
+    trigger={<button type="button" className={'bk-pk bk-pts' + (v ? '' : ' none')} data-tip={tip} aria-label={`Story points of ${label}: ${v || 'not estimated'}`}>{face}</button>}>
     <p className="fh">Story points</p>
     <div className="bk-sizes">
       {SIZES.map(n => <button key={n} type="button" className="btn sm" aria-pressed={t.sp === n} onClick={() => pick(String(n))}>{String(n)}</button>)}
@@ -50,11 +72,22 @@ export function Avatar({ name, id }: { name: string; id: number | undefined }) {
   return <span className="bk-av" aria-hidden="true" style={id === undefined ? undefined : { '--who': whoColor(id) } as CSSProperties}>{initials(name)}</span>;
 }
 
+/** The people who own tasks here, once each, as avatars: the first `max`, then how many more. */
+export function Avatars({ names, max = 5 }: { names: readonly string[]; max?: number }) {
+  const ps = useStore(s => s.ownerOut?.people), more = names.length - max;
+  if (!names.length) return null;
+  const all = names.join(', ');
+  return <span className="bk-avs" role="img" aria-label={`Owners: ${all}`} data-tip={all}>
+    {names.slice(0, max).map(n => <Avatar key={ownKey(n)} name={n} id={ps?.find(p => p.name === n)?.id} />)}{more > 0 ? <span className="bk-av bk-avn" aria-hidden="true">{`+${more}`}</span> : null}
+  </span>;
+}
+
 export function OwnerPick({ t, label, edit, owners }: P & { owners: readonly string[] }) {
   const ps = useStore(s => s.ownerOut?.people), [open, setOpen] = useState(false), [q, setQ] = useState('');
   const box = useRef<HTMLDivElement>(null), cur = t.owner.trim(), pid = (n: string) => ps?.find(p => p.name === n)?.id;
   const face = cur ? <><Avatar name={cur} id={pid(cur)} /><span className="bk-own-n">{cur}</span></> : <><span className="bk-av none" aria-hidden="true"><Ico n="user" /></span><span className="bk-own-n">Unassigned</span></>;
-  if (!edit) return <span className="bk-pk bk-own">{face}</span>;
+  const tip = cur ? `Owner: ${cur}` : 'Unassigned';
+  if (!edit) return <span className="bk-pk bk-own" data-tip={tip}>{face}</span>;
   const k = ownKey(q), hits = k ? owners.filter(o => ownKey(o).includes(k)) : owners, exact = owners.some(o => ownKey(o) === k);
   const pick = (v: string) => {
     setOpen(false);
@@ -77,7 +110,7 @@ export function OwnerPick({ t, label, edit, owners }: P & { owners: readonly str
     {body}{v === cur ? <Ico n="check" c="bk-on" /> : null}
   </button>;
   return <Pop id={'bk-ow-' + t.id} label={`Owner of ${label}`} className="menu bk-owp" open={open} onOpenChange={toggle}
-    trigger={<button type="button" className={'bk-pk bk-own' + (cur ? '' : ' none')} aria-label={`Owner of ${label}: ${cur || 'unassigned'}`}>{face}</button>}>
+    trigger={<button type="button" className={'bk-pk bk-own' + (cur ? '' : ' none')} data-tip={tip} aria-label={`Owner of ${label}: ${cur || 'unassigned'}`}>{face}</button>}>
     <div ref={box} className="bk-owbox" onKeyDown={keys}>
       <input className="bk-q" type="search" value={q} maxLength={200} placeholder={ps?.length ? 'Search people' : 'Search or type a name'} aria-label="Search owners" onChange={e => setQ(e.target.value)} />
       <div role="listbox" aria-label="Owners" className="bk-opts">

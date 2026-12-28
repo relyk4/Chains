@@ -6,14 +6,14 @@ import * as T from '@radix-ui/react-tooltip';
 import { useEffect, useState, type FocusEvent as RFocusEvent, type MouseEvent as RMouseEvent, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-/** True while focus is moving by Tab: only then does focus show a tip. Focus put back on a menu's button as it closes,
+/** True while focus is moving by Tab, or by arrows along a chart's marks ([data-rove]): only then does focus show a tip. Focus put back on a menu's button as it closes,
  * or moved by a script, shows none (it would cover what the user is reading or press Esc into). */
 let tabbed = false;
 
 /** The page's tooltip timing: a short wait before the first, none while moving between neighbours. */
 export function TipProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { tabbed = e.key === 'Tab' }, press = () => { tabbed = false };
+    const key = (e: KeyboardEvent) => { tabbed = e.key === 'Tab' || e.key.startsWith('Arrow') && e.target instanceof Element && !!e.target.closest('[data-rove]') }, press = () => { tabbed = false };
     window.addEventListener('keydown', key, true); window.addEventListener('pointerdown', press, true);
     return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', press, true) };
   }, []);

@@ -177,8 +177,16 @@ describe("AccountsTest", () => {
     const off = () => call(srv.port, "DELETE", `/api/people/${me.person.id}/password`, {}, admin);
     expect(await off()).toEqual([400, { error: "This is the only admin who can sign in. Give another admin a password first: without one, nobody can manage people, modules or access" }, ""]);
     expect((await call(srv.port, "GET", "/api/plans", undefined, admin))[0]).toBe(200);
+    // the people page is told, so it says so before asking (#772)
+    const only = async (who = admin) => (await call(srv.port, "GET", "/api/people?limit=50", undefined, who))[1].people.filter((p: Json) => p.only_admin).map((p: Json) => p.id);
+    expect(await only()).toEqual([me.person.id]);
+    // and nobody who couldn't change that password
+    const [, , eds] = await call(srv.port, "POST", "/api/auth/login", { login: "ed@agency.mil", password: "eds own pass" });
+    expect((await call(srv.port, "GET", "/api/people?limit=50", undefined, eds))[1].people.map((p: Json) => p.id)).toContain(me.person.id);
+    expect(await only(eds)).toEqual([]);
     // with a second admin who has a password, it may
     await call(srv.port, "POST", "/api/people", { login: "di@agency.mil", password: "temporary4", role: "admin" }, admin);
+    expect(await only()).toEqual([]);
     expect((await off())[1].has_password).toBe(false);
   });
 });

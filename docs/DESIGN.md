@@ -83,7 +83,7 @@ them.
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
 | Velocity | `--vel-w` the most width of a chart's summary line and empty state (the chart fills its panel), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
 | Health check | `--hc-round` the most width of a round's name in the trend's table before it wraps, so the pinned Round column keeps the round's ⋯ in view | #815 |
-| Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover | the High-level roadmap's sheet (#571) |
+| Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover, `--rm-halo` the halo that keeps a name legible over arrows and lines | the High-level roadmap's sheet (#571) |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
@@ -701,17 +701,25 @@ since a board may hold thousands. Dragging lifts the card (`.lift`,
 `--accent-line` border, as a retro column does. Under 900px each cell names its
 column above its cards.
 
-### Backlog `.bkv` (`lists.css`, #377)
-The Backlog view: a bar (`.bk-bar`: the quick-add field and button, the task and
-SP count), then a section per sprint (`.bk-sec`, `--kn-cell` like a Board cell)
-headed by its name, a `Count` and its SP against the team's available SP
-(`.bk-cap`, `--late` and bold when over). Rows (`.bk-row`) sit on `--raised`:
-the bulk checkbox and a grip, the rank (`#n`, muted), the ID and name as a
-button that opens the task, then the SP `NumberField`, owner field and sprint
-`Select` (free text without a Calendar). A dragged row fades, the section it
-would land in takes `--accent-soft` with an `--accent-line` border, and an
-`--accent` bar (`.bk-mark`) shows where. Under 900px the name takes its own line
-above the fields.
+### Backlog `.bkv` (`lists.css`, #377, #742)
+The Backlog view: a toolbar (the quick-add field, the task and SP count, More),
+then a framed section per sprint (`.bk-sec`). Its header (`.bk-sh`, on `--pane`)
+has two lines on the left: the fold button and name, a *Current* chip and the
+count; then the dates, goal and owner avatars (`.bk-avs`). On the right are three
+pills (`.bk-pill`, to do, in progress and done SP, in the status colours), the SP
+against the team's available SP (`.bk-cap`, `--late` and bold when over) and the ⋯
+menu. Rows (`.bk-row`) are two lines with hairlines between: the grip, checkbox
+and status shape on the first line, the ID and name as a button, then the release
+and feature chips, the owner's avatar and the points pill; under them the Status
+and Sprint pickers (`.bk-pk`, quiet until hovered) and the target end. A done
+row's name is struck through. The foot (`.bk-ft`) has *Create task* and the sums.
+Quick filters (`.bk-qf`, #744) are `button.chip.bk-qc` with `aria-pressed`; a
+pressed one takes the accent, as the toolbar's pressed buttons do.
+In a list narrower than 720px (a container query) the row wraps: the whole name
+first, then the pickers, then the chips. The item editor docks beside the list
+(`.bk-split`: `.bk-col` and `.bk-dock`, #743): the drawer's own `.panel` with
+`.docked`, framed like a section and kept under the toolbar while the list
+scrolls. Its width is `--bkw` (`planner.bkw`), from 400px to half the window.
 
 ### Text with links `LinkTextArea` / `.lt` (#353)
 `LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at
@@ -722,7 +730,7 @@ decision or RAID entry (`.lt-ty`), in `--mute` before the name; the active one
 takes `--accent-soft` and `--sel-bar` like Quick find's. The textarea is the
 `combobox`, with `aria-activedescendant` on the active option. ↑/↓ move, Enter
 or Tab insert `[[item:<id>]]`, Esc, a space or backspacing past the trigger
-close it; Enter after a bare `#` stays a new line unless the list was moved through, and keys inside an IME composition are left alone. Away from the field, text with links (`aria-hidden`: the textarea under it is what a screen reader reads) shows as `.lt-view`, drawn as
+close it; Enter after a bare `#` stays a new line unless the list was moved through, and keys inside an IME composition are left alone. Away from the field, text with links shows as `.lt-view` (its chips are the Tab stops after the field; inside a `<label>` the textarea takes an `aria-label`), drawn as
 the textarea is, each link a `.chip.lt-chip` button that opens what it names,
 or a muted chip on `--pane` naming what is gone (*item gone*); a click on its text goes back to typing.
 
@@ -759,7 +767,7 @@ and a disabled box.
 `.ilock` bar: a state chip, one muted line, then the token field and Unlock
 (one `.ilock-f` group that wraps as a unit), or
 Lock. Each tracker is an `.icard`, ruled off above rather than boxed, whose head row is its name, state chip (Off,
-Not saved yet, Read only, Can write) and a switch (`input.tgl` with
+Not saved yet, No token yet, Nothing allowed yet, Read only, Can write) and a switch (`input.tgl` with
 `role="switch"`). Off, the card is only that row. On, its fields sit two to a
 row in `.icard-f`, each cell a field and at most one short hint; `.ifw` spans
 both columns, and phones get one column. The section is

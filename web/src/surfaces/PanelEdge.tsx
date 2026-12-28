@@ -1,7 +1,7 @@
 // A side panel's resize edge (sizes.js drD): drag it or press Left/Right (Shift: 50px); a second press within 500ms
 // resets the width. A sibling of its panel, so the panel's re-renders keep it. Width is redrawn once per frame.
 import { useEffect, useReducer, useRef } from 'react';
-import { DRMIN, drMax, drNow, setPanelW, sizes, useSizes, type PanelKey } from '../state/sizes';
+import { drMax, drMin, drNow, setPanelW, sizes, useSizes, type PanelKey } from '../state/sizes';
 import { Tip } from '../ui/Tip';
 
 let tap: { k: PanelKey; ts: number; x: number } | null = null;
@@ -35,5 +35,5 @@ export function PanelEdge({ pw, controls, label }: { pw: PanelKey; controls: str
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && d) { e.preventDefault(); e.stopImmediatePropagation(); end(true) } }, { ...o, capture: true });
     return () => ac.abort();
   }, [pw]);
-  return <Tip tip="Drag to resize the panel. Double-click to reset it"><div ref={ref} className="drh sep sep-v" data-pw={pw} role="separator" tabIndex={0} aria-orientation="vertical" aria-controls={controls} aria-label={label} aria-valuemin={DRMIN} aria-valuemax={drMax()} aria-valuenow={drNow(pw)}></div></Tip>;
+  return <Tip tip="Drag to resize the panel. Double-click to reset it"><div ref={ref} className="drh sep sep-v" data-pw={pw} role="separator" tabIndex={0} aria-orientation="vertical" aria-controls={controls} aria-label={label} aria-valuemin={drMin(pw)} aria-valuemax={drMax(pw)} aria-valuenow={drNow(pw)}></div></Tip>;
 }

@@ -1,7 +1,7 @@
 // Search (#242), outside the plan store: Find on map's matches (never saved, never in Undo), your recent
 // picks and searches in this browser, and the server's answer for other plans and people.
 import { api } from './api';
-import { drawable } from '../model/search';
+import { drawable, type Recent } from '../model/search';
 import { cell } from './cell';
 import { gridViewNow } from './gridViews';
 import { expandTo, reveal } from './items';
@@ -48,8 +48,6 @@ store.subscribe(() => {
   if (h) stepHit(0);
 });
 
-/** A pick to come back to: an item, release, decision or RAID entry of a plan, a plan, a person or a sprint. */
-export interface Recent { kind: 'item' | 'rel' | 'dec' | 'raid' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string; team?: number | null }
 const MAX_RECENT = 8;
 interface Stored { picks: Recent[]; qs: string[] }
 const load = (): Stored => { try { const v = JSON.parse(LS.get(K.recent(person.get())) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };

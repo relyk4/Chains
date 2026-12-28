@@ -150,22 +150,39 @@ function hasWord(h: string, a: string) {
   }
   return false;
 }
+/** A heading as lower-case words: split at a change of case and at _ . and -, so "TaskName", "ParentID" and "start_date"
+ * read as "Task Name", "Parent ID" and "start date" do (#858). */
+const words = (h: string) => h.replace(/([a-z0-9])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$2 ').replace(/[\s_.-]+/g, ' ').trim().toLowerCase();
+/** A heading of a key or id that is another item's, not the row's own. */
+const OF_PARENT = /\bparent\b/;
 /**
- * Each field's column, guessed from the headers: one that is a field's alias, else one holding an alias as whole
- * words. With the file's rows, a date field takes a column found that second way only when the column holds a date
- * that can be read (or nothing), so a yes/no column headed "Done?" isn't an actual end (#660).
+ * Each field's column, guessed from the headers: one that is a field's alias, else one that is when its words are run
+ * together ("StartDate", "duedate", #858), else one holding an alias as whole words. With the file's rows, a date field
+ * takes a column found the second or third way only when the column holds a date that can be read (or nothing), so a
+ * yes/no column headed "Done?" isn't an actual end (#660). Name comes last: a column that is plainly another field's
+ * ("SprintName"), or the ticket key's, is read as Name only when nothing else can be. A longer heading that holds "key"
+ * or "id" ("UserId") is the ticket key only when no value repeats: a row with a repeated key makes nothing.
  */
 export function guessMap(head: string[], rows?: Rows): FieldMap {
-  const lh = head.map(h => String(h).trim().toLowerCase()), m: FieldMap = {};
-  const dated = (i: number) => { let any = false; for (const r of rows ?? []) { const v = String(r[i] ?? '').trim(); if (v) { if (pdate(v)) return true; any = true } } return !any };
-  for (const [f, , , alts] of IFIELDS) {
-    let i = -1; for (const a of alts) { i = lh.indexOf(a); if (i >= 0) break }
-    if (i < 0) for (const a of alts) { i = lh.findIndex((h, c) => hasWord(h, a) && (!DATE_F.includes(f) || dated(c))); if (i >= 0) break }
+  const hs = head.map(h => String(h).trim()), lh = hs.map(h => h.toLowerCase()), ws = hs.map(words), run = (s: string) => s.replace(/[\s_.-]+/g, ''), flat = lh.map(run), m: FieldMap = {};
+  const vals = (i: number) => (rows ?? []).map(r => String(r[i] ?? '').trim()).filter(Boolean);
+  const dated = (i: number) => { const v = vals(i); return !v.length || v.some(x => pdate(x)) };
+  const others = (i: number) => { if (OF_PARENT.test(ws[i]!)) return true; const v = vals(i); return new Set(v).size < v.length };
+  const first = (alts: string[], hit: (a: string, c: number) => boolean) => { for (const a of alts) { const i = lh.findIndex((_, c) => hit(a, c)); if (i >= 0) return i } return -1 };
+  const is = (a: string, c: number) => lh[c] === a, isRun = (a: string, c: number) => flat[c] === run(a), holds = (a: string, c: number) => hasWord(lh[c]!, a) || hasWord(ws[c]!, a);
+  const nameOf = IFIELDS[0]![3], rest = IFIELDS.slice(1), claimed = lh.map((_, c) => rest.some(([, , , alts]) => alts.some(a => isRun(a, c))));
+  m.name = -1;
+  for (const [f, , , alts] of rest) {
+    const ok = (c: number) => !DATE_F.includes(f) || dated(c);
+    let i = first(alts, is); if (i < 0) i = first(alts, (a, c) => isRun(a, c) && ok(c)); if (i < 0) i = first(alts, (a, c) => holds(a, c) && ok(c) && (f !== 'key' || !others(c)));
     m[f] = i;
   }
   // Beside the app's own status column, Status holds the category.
   if (m.cat! < 0 && lh[m.status!] === OWN_STATUS) m.cat = lh.indexOf('status');
-  if (m.name! < 0) m.name = 0; return m;
+  for (const hit of [is, isRun, (a: string, c: number) => holds(a, c) && !claimed[c] && c !== m.key, (a: string, c: number) => holds(a, c) && c !== m.key]) if (m.name < 0) m.name = first(nameOf, hit);
+  // No heading names it: the first column, or when a field reads that one, the first no field reads that holds words.
+  if (m.name < 0) { const used = new Set(Object.values(m)); m.name = used.has(0) ? Math.max(0, lh.findIndex((_, c) => !used.has(c) && (!rows || vals(c).some(v => /\p{L}/u.test(v))))) : 0 }
+  return m;
 }
 /** A Jira export names Issue Type and Issue key or Issue id. */
 export const isJira = (head: string[]) => { const lh = head.map(h => h.toLowerCase()); return lh.includes('issue type') && (lh.includes('issue key') || lh.includes('issue id')) };
