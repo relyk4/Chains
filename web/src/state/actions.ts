@@ -1,12 +1,12 @@
 // Plan actions shared by several surfaces (actions.js and handlers.js). Each goes through mutate() or editView().
 // Surfaces that are only one control's handler keep it in the component instead.
 import { nextRelName, nid } from '../model/core';
-import { compute, FST, featsOf } from '../model/compute';
+import { compute, FST, featsOf, taskState } from '../model/compute';
 import { newItem, type AddPut } from '../model/addAt';
 import type { Computed, Item, ItemType, Release } from '../model/types';
 import { editView, gReveal, mutate, setGCol, setView, store, toast, ZMAX, ZMIN, ZSTEPS } from './store';
 import { K, LS } from './prefs';
-import { reveal } from './items';
+import { reveal, showFirst } from './items';
 
 /** Where Add > Feature or Task puts the new item: under the selection's objective or feature, else the last one. */
 export function addHome(C: Computed, sel: string | null, type: 'feat' | 'task'): Item | null {
@@ -36,7 +36,7 @@ export function addAt(type: ItemType, put: AddPut) {
 }
 // The status filter keeps the selected item visible; say so, or the new task seems to vanish once it's closed.
 function fltNote(it: Item) {
-  const { C } = store.get().plan, flt = store.get().v.flt, fh = it.type === 'task' && C.fs && FST.find(f => f[0] === C.eff[it.id] && flt.hide.includes(f[0]));
+  const { C } = store.get().plan, flt = store.get().v.flt, fh = it.type === 'task' && C.fs && FST.find(f => f[0] === taskState(C, it) && flt.hide.includes(f[0]));
   if (fh) toast(`The filter hides "${fh[1]}" tasks, so ${C.lbl[it.id]} shows only while it's open. Clear the filter to keep it in view.`);
 }
 /** A new item or release opens with its name selected, ready to type over. */
@@ -66,8 +66,13 @@ export function unnudge() {
   mutate(S => S.items.forEach(i => i.deps.forEach(l => { delete l.nudge })));
   toast(`${ls.length === 1 ? '1 line is' : ls.length + ' lines are'} back on automatic routing. Undo brings ${ls.length === 1 ? 'it' : 'them'} back.`);
 }
-/** A summary chip or bar part: highlight its items, or clear the highlight when it's already on. */
-export function toggleFocus(k: string) { const v = store.get().v; setView({ focus: v.focus === k ? null : k, sel: null, selRel: null }) }
+/** A summary chip or bar part: highlight its items and show the first, or clear the highlight when it's already on. Only
+ * the map can show one, so another view gives way to it. */
+export function toggleFocus(k: string) {
+  const v = store.get().v, on = v.focus !== k || v.view !== 'map';
+  setView({ focus: on ? k : null, sel: null, selRel: null, view: 'map' });
+  if (on) requestAnimationFrame(() => showFirst('#grid .chart :is(.b,.mk,.xk):not(.dim)'));
+}
 export function zoomBy(dir: 1 | -1) {
   const z = store.get().v.mapZ, next = dir > 0 ? ZSTEPS.find(s => s > z + .005) ?? ZMAX : [...ZSTEPS].reverse().find(s => s < z - .005) ?? ZMIN;
   zoomTo(next);

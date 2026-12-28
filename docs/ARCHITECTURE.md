@@ -126,6 +126,7 @@ those semantics.
 | `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
 | `comments.ts` | comments on plan items (#376): the `item_comments` table and `/api/plans/<id>/comments`, `/api/plans/<id>/items/<item>/comments` |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
+| `chat.ts`, `chatRoutes.ts` | meeting chat (#863): the rooms in memory, `/api/chat/<room>` |
 | `modules.ts`, `poker.ts`, `retro.ts`, `retroCards.ts`, `retroBackup.ts`, `search.ts` | modules on or off, scrum poker, retrospectives (#329: routes, cards and tasks, team-data backup), `GET /api/search` (#242) |
 
 ### How the server works
@@ -390,6 +391,17 @@ those semantics.
   what the story and task had for `/undo`. Tests swap `clock.now`. Ending a
   session moves it to `archive`, the last 50, also written to the
   `poker_archive` table and read back at start (decision 98).
+- **Meeting chat** (#863, decisions 242 and 243; `server/chat.ts` the rooms and
+  their limits, `server/chatRoutes.ts` the routes and who may open a room,
+  `shared/emoji.ts` the emoji list and what one emoji is, `state/chat.ts`,
+  `surfaces/Chat.tsx`, `ChatLog.tsx`, `ChatBox.tsx`, `EmojiPicker.tsx`): rooms are a `Map` in the server's
+  memory, each with its own `rev`; a page sends the one it has and gets only what
+  changed since. A room's kind (`KINDS`) calls the meeting's
+  own check (`openSession()` for poker, `openRetro()`, Standup's `teamArg()`, Objectives'
+  `setArg()` and `onPage()`), and the meeting calls `endRoom()` when
+  it ends. The page has no timer for it: the meeting's poll calls `pollChat()`.
+  A new meeting needs one entry in `KINDS`, the `chat` option on its module,
+  `pollChat()` in its poll and `ChatButton` and `ChatPanel` on its page.
 - **Decision log** (#330, decision 102; `state/decisions.ts`,
   `surfaces/Decisions.tsx`, `normDecisions()` in `model/core.ts`): plan data,
   not a team tool. Decisions are the plan's optional `decisions`, edited with
@@ -423,8 +435,10 @@ those semantics.
   184), and the arrows between entries (`roadmap.arrows`). The chart is one SVG
   beside a sticky lane column, `RoadmapChart.tsx` placing and dragging what
   `RoadmapShapes.tsx` draws, each entry in its layer (`zOf()`); an entry's look
-  is edited in `RoadmapLook.tsx`. Export reuses the map's `snapSvg()`
-  (`state/mapExport.ts`) on the white `--paper`; the Status report can freeze
+  is edited in `RoadmapLook.tsx`. The PNG reuses the map's `snapSvg()`
+  (`state/mapExport.ts`) on the white `--paper`; the SVG is written by
+  `plainSvg()` (`state/plainSvg.ts`, `model/svgOut.ts`, decision 223) with plain
+  attributes, for programs that aren't browsers; the Status report can freeze
   the resolved roadmap into a saved report, whose look fields are all optional.
   Roadmap-only entries are never read outside these files, and deleting an
   item leaves the links in place so the entry can say it's gone. What
@@ -775,7 +789,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
     name, key, owner, status, notes, collapsed,
     deps: [{ id, type: 'FS'|'SS'|'FF'|'SF', lag, st: 'auto'|'blocked', note,
              nudge }],           // nudge: hand offsets of the map line {x,a,b,y,s,e}, px at 100% zoom
-    blocker,                     // free text; non-empty makes a task Blocked
+    blocker,                     // free text; non-empty holds a task up
     earliest,                    // task pinned to a step (null = auto)
     gate,                        // milestone/external pinned to a gate (null = auto)
     rel,                         // release id; '' = inherit from feature; '-' = none
@@ -816,7 +830,10 @@ selectors) and rewrites every reference to it.
 - **Satisfied**: predecessor side `S` needs it started; `F` needs it done.
 - **Effective state** (`C.eff`): tasks `done` > `blocked` (status, blocker
   text or blocked link) > `doing` > `waiting` (unsatisfied `?S` link) >
-  `ready`; milestones `reached`/`open`; externals their status.
+  `ready`; milestones `reached`/`open`; externals their status. What the page,
+  search, downloads and AI tools show is `taskState()`: Blocked only for the
+  Blocked status; a task held back by a blocked link or its blocker text stays
+  in progress or waiting, and is held up (`heldUp()`, `stateSay()` for words).
 - **Warnings** (`C.warn`): status contradicts a link (started before an `?S`
   link was satisfied, done before an `?F` one).
 - **Chains**: `C.chain` = held up by a blocker upstream (red outline);
@@ -1154,7 +1171,8 @@ shape the golden tests pin against the classic model, which has no such dates.
 - `comparePlans(base, now)` is pure: it runs `planCalc()` on both plans
   (steps are computed, never stored) and returns `items` (one `ItemDiff` per
   added, removed or changed item: `step {from, to, delta}` with `delta > 0`
-  later, changed `dates`, `owner`, `status`, `parent`, `itemType`,
+  later, `unplaced` (the step a milestone or external had, now that it waits
+  on nothing and has none; never also a `step`), changed `dates`, `owner`, `status`, `parent`, `itemType`,
   `linksAdded`/`linksRemoved`),
   `byId`, `spans` (the baseline span of each item whose dates moved, for the
   Gantt) and

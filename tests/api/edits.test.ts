@@ -42,6 +42,13 @@ describe("EditsTest", () => {
       expect(d.decisions.map((x: Json) => [x.title, x.status, x.items])).toEqual([["Parse CSV first", "decided", ["t2"]]]);
       // A note makes it a named version.
       expect((await as(PAT, "GET", `/api/plans/${pid}/versions`))[0]).toMatchObject({ note: "Ingest", user: "Pat Manager" });
+      // A restore's note says the version's time as the page wrote it, or a 12-hour one of the server's (#623).
+      const vs = await as(PAT, "GET", `/api/plans/${pid}/versions`);
+      await as(PAT, "POST", `/api/plans/${pid}/restore`, { version_id: vs[0].id, when: "Nov 10 7:00 AM" });
+      await as(PAT, "POST", `/api/plans/${pid}/restore`, { version_id: vs[0].id });
+      const notes = (await as(PAT, "GET", `/api/plans/${pid}/versions`)).map((v: Json) => v.note);
+      expect(notes[1]).toBe("Restored version from Nov 10 7:00 AM");
+      expect(notes[0]).toMatch(/^Restored version from [A-Z][a-z]{2} \d{1,2} \d{1,2}:\d\d [AP]M$/);
       // Moving the third task first under the original feature.
       await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "move", id: r.added[2], parent: "f1", after: null }] });
       const items = (await get()).data.items.filter((i: Json) => i.parent === "f1").map((i: Json) => i.id);
@@ -112,6 +119,31 @@ describe("EditsTest", () => {
       expect(bad).toEqual([400, { error: 'Edit 1: There\'s no roadmap lane "nope"', edit: 0 }]);
       await as(PAT, "POST", `/api/plans/${pid}/edits`, { edits: [{ op: "delete", kind: "roadmap_lane", id: "ln1" }] });
       expect((await get()).data.roadmap).toEqual({ lanes: [], entries: [] });
+    },
+
+    async test_6c_a_decision_replaced_by_another() {
+      const edits = (es: Json[]) => call(PAT, "POST", `/api/plans/${pid}/edits`, { edits: es }), set = (iid: string, f: Json) => ({ op: "set", kind: "decision", id: iid, set: f });
+      const dec = async (iid: string) => (await get()).data.decisions.find((d: Json) => d.id === iid);
+      const ok = async (es: Json[]) => { const r = await edits(es); expect(r[0], JSON.stringify(r[1])).toBe(200) };
+      await ok([{ op: "add", kind: "decision", id: "decF", set: { title: "F", status: "decided" } }, { op: "add", kind: "decision", id: "decG", set: { title: "G", status: "decided" } }]);
+      // #827: naming the replacement alone marks the decision superseded, as the page does; so does adding one with it.
+      await ok([set("decG", { supersededBy: "decF" })]);
+      expect(await dec("decG")).toMatchObject({ status: "superseded", supersededBy: "decF" });
+      await ok([{ op: "add", kind: "decision", id: "decH", set: { title: "H", status: "superseded", supersededBy: "decG" } }]);
+      expect(await dec("decH")).toMatchObject({ status: "superseded", supersededBy: "decG" });
+      // Another field leaves it alone.
+      await ok([set("decG", { title: "G2" })]);
+      expect(await dec("decG")).toMatchObject({ title: "G2", supersededBy: "decF" });
+      const why = async (e: Json) => { const [c, r] = await edits([e]); expect(c).toBe(400); return r.error };
+      for (const by of ["decG", "decH"]) expect(await why(set("decF", { supersededBy: by }))).toContain("would make a loop");
+      expect(await why(set("decF", { supersededBy: "decF" }))).toBe("Edit 1: A decision can't be replaced by itself");
+      expect(await why(set("decF", { supersededBy: "nope" }))).toBe('Edit 1: There\'s no decision "nope" in this plan');
+      expect(await why(set("decG", { status: "decided", supersededBy: "decF" }))).toBe("Edit 1: supersededBy goes only with the status superseded");
+      // Cleared, or in force again: the name goes, and the way round is free.
+      await ok([set("decH", { supersededBy: "" }), set("decG", { status: "decided" }), set("decF", { supersededBy: "decG" })]);
+      expect((await dec("decH")).status).toBe("superseded");
+      for (const d of ["decG", "decH"]) expect(await dec(d)).not.toHaveProperty("supersededBy");
+      expect((await dec("decF")).supersededBy).toBe("decG");
     },
 
     async test_7_access_and_field_locks() {

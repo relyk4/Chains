@@ -78,6 +78,28 @@ describe('files from Jira, Azure DevOps, Asana and other tools (#660)', () => {
     const g = guessMap(['Task', 'Owners', 'Planned start', 'Date done'], [['A', 'Ann', '2027-03-01', '2027-03-05']]);
     expect([g.owner, g.startBy, g.doneOn]).toEqual([1, 2, 3]);
   });
+  test('headings that run two words together are read as their words are (#858)', () => {
+    // Each heading, and the fields read from it ('' for a heading no field reads).
+    const read = (t: string) => { const r = parseCSV(t), m = guessMap(r[0]!, r.slice(1)); return r[0]!.map((h, i) => `${h}: ${Object.keys(m).filter(f => m[f] === i).join(' ')}`) };
+    expect(read('Id,TaskName,IssueType,ParentId,AssignedTo,Status,StartDate,DueDate,SprintName,Labels\n1,Checkout redesign,Epic,,Ana,In Progress,2027-01-04,2027-02-26,,web\n2,Cart page,Story,1,Ben,Done,2027-01-04,2027-01-15,Sprint 1,web\n'))
+      .toEqual(['Id: key', 'TaskName: name', 'IssueType: type', 'ParentId: parent', 'AssignedTo: owner', 'Status: status', 'StartDate: startBy', 'DueDate: due', 'SprintName: sprint', 'Labels: labels']);
+    expect(read('taskName,issueType,parentKey,startDate,dueDate\nA,Story,K-1,2027-01-04,2027-01-15\n')).toEqual(['taskName: name', 'issueType: type', 'parentKey: parent', 'startDate: startBy', 'dueDate: due']);
+    expect(read('taskname,issuetype,PARENTID,startdate,DUEDATE,sprintname\nA,Story,1,2027-01-04,2027-01-15,S1\n')).toEqual(['taskname: name', 'issuetype: type', 'PARENTID: parent', 'startdate: startBy', 'DUEDATE: due', 'sprintname: sprint']);
+    // With a space, an underscore or a dot, as before; a word inside another word still isn't one.
+    expect(read('Task Name,start_date,Due.Date,Depends on,Custom field (Epic Link)\nA,2027-01-04,2027-01-15,,E\n')).toEqual(['Task Name: name', 'start_date: startBy', 'Due.Date: due', 'Depends on: deps', 'Custom field (Epic Link): feature']);
+    // Name is not the sprint's name nor the ticket key when another column can be it; one sprint's id on many rows is no key.
+    expect(read('Id,StoryTitle,SprintName\n1,A,S1\n')).toEqual(['Id: key', 'StoryTitle: name', 'SprintName: sprint']);
+    expect(read('Id,Points,Work\n1,3,Cart page\n')).toEqual(['Id: key', 'Points: ', 'Work: name']);
+    expect(read('TaskName,SprintId\nA,7\nB,7\n')).toEqual(['TaskName: name', 'SprintId: sprint']);
+  });
+  test('an id that repeats, whatever its heading, is not the ticket key, so no row is dropped (#858)', () => {
+    for (const h of ['UserId', 'User ID', 'CreatedById', 'ContentTypeId', 'EpicId']) {
+      const t = fromFile(parseCSV(`Title,${h},Status\nA,7,To Do\nB,7,To Do\nC,8,Done\n`)), b = buildImport({ ...t, place: { feat: { name: 'U' }, obj: { name: 'X' } } });
+      expect([h, t.m.key, b.counts.task, b.dup]).toEqual([h, -1, 3, []]);
+    }
+    // One that never repeats may be the key, and a heading that is the field's own name is, repeats or not.
+    expect([fromFile(parseCSV('Title,TaskId\nA,7\nB,8\n')).m.key, fromFile(parseCSV('Title,TicketKey\nA,K-1\nB,K-1\n')).m.key]).toEqual([1, 1]);
+  });
   test('Asana: Blocked By names tasks, as Parent task does', () => {
     const { t, b } = built('asana-names.csv'), P: Plan = { ...blank(), items: [] };
     expect([t.tool?.name, impSummary(b, null), b.miss]).toEqual(['Asana', 'Found 1 objective, 1 feature, 4 tasks, 2 links and 0 releases.', 0]);

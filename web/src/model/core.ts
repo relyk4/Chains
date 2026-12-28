@@ -41,6 +41,8 @@ export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', '
 /** Weekday names, Monday first (shared/dates weekday() numbering). */
 export const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const fd = (n: number) => { const d = new Date(n * 864e5); return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() };
+/** fd(n), with its year when that isn't the year of `now` (#831). */
+export const fdy = (n: number, now: number) => { const y = dObj(n).getUTCFullYear(); return fd(n) + (y === dObj(now).getUTCFullYear() ? '' : ', ' + y) };
 export const fr = (a: number, b: number) => { const A = new Date(a * 864e5), B = new Date(b * 864e5); return a === b ? fd(a) : A.getUTCMonth() === B.getUTCMonth() ? `${fd(a)}–${B.getUTCDate()}` : `${fd(a)} – ${fd(b)}` };
 /** "1 day", "3 days"; `many` for irregular plurals. */
 export const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -210,8 +212,21 @@ export const DST: Record<DecStatus, string> = { proposed: 'Proposed', decided: '
  * stop there too, and what is shown is what is kept. */
 export const LOG_MAX = { title: 200, by: 200, owner: 200, decision: 10000, why: 10000, options: 10000, notes: 10000 } as const;
 const MAX_DEC = 1000, txt = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
+/** Breaks each loop of replaced decisions (#881): a whole-plan save can store one, where every decision in it is
+ * superseded and none is in force. The last link of a loop, followed from its first decision in the list, goes. */
+function breakLoops(ds: readonly Decision[]): void {
+  const by = new Map(ds.map(d => [d.id, d])), done = new Set<string>();
+  for (const d of ds) {
+    const path = new Set<string>();
+    for (let at: Decision | undefined = d; at && !done.has(at.id); at = at.supersededBy ? by.get(at.supersededBy) : undefined) {
+      path.add(at.id);
+      if (at.supersededBy && path.has(at.supersededBy)) delete at.supersededBy;
+    }
+    for (const id of path) done.add(id);
+  }
+}
 /** The stored decisions made whole: ids kept to [\w-]{1,64} (as sid renames them), links only to items the plan holds,
- * and a replacement only when it names another decision. */
+ * and a replacement only when it names another decision and closes no loop. */
 export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id: string) => boolean): Decision[] {
   const seen = new Set<string>(), out: Decision[] = [];
   for (const d of Array.isArray(ds) ? ds : []) {
@@ -226,6 +241,7 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
     if (out.length === MAX_DEC) break;
   }
   for (const o of out) if (o.supersededBy && (o.status !== 'superseded' || o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
+  breakLoops(out);
   return out;
 }
 /** The decisions `id` replaces, directly or through others (#633): naming any of them as its replacement would close a

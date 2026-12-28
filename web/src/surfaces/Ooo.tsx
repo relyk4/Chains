@@ -9,8 +9,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { addOoo, calendar, calPick, deleteOoo, editOoo, oooCapNote, showCal, weekMonday, weekOf, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
-import { FedCell, Pips } from './HolidayBank';
+import { addOoo, calendar, calPick, deleteOoo, editOoo, fedOf, oooCapNote, showCal, weekMonday, weekOf, workedBy, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { FedCell, FedChip, Pips } from './HolidayBank';
 import { people } from '../state/team';
 import { HolidaysDialog } from './Holidays';
 import { SubscribeDialog } from './Subscribe';
@@ -29,7 +29,7 @@ import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
 import { OooMonth, whoColor } from './OooMonth';
 import { OooYear } from './OooYear';
 import { OooWeek, useWeekDays } from './OooWeek';
-import { dayName, daysFrom, daysLabel, hours, TypeLegend, TypeSegs, TYPE_NAME, usesText } from './oooTypes';
+import { dayName, daysFrom, daysLabel, hours, NO_WORK, TypeLegend, TypeSegs, TYPE_NAME, usesText } from './oooTypes';
 import { planOf } from '../model/plan';
 import { planPick, showPlan } from '../state/plan';
 import { sprints } from '../state/sprints';
@@ -196,7 +196,7 @@ function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month
         })}
         <Tip tip="Days off this month: PTO, Holiday, and federal holidays not worked"><th scope="col" className="ooo-off" aria-label="Days off this month">Off</th></Tip>
       </tr></thead>
-      <tbody>{data.people.map(p => <Row key={p.id} p={p} you={p.id === meId} bank={data.bank.people.find(b => b.person_id === p.id)} days={days} cls={cls} hol={hol} fed={fed} worked={new Set(data.worked.filter(w => w.person_id === p.id).map(w => w.day))} ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
+      <tbody>{data.people.map(p => <Row key={p.id} p={p} you={p.id === meId} bank={data.bank.people.find(b => b.person_id === p.id)} days={days} cls={cls} hol={hol} fed={fedOf(data, p.id, fed)} worked={new Set(data.worked.filter(w => w.person_id === p.id).map(w => w.day))} ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
     </table>
   </div>;
 }
@@ -225,7 +225,9 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
   let under = 0;
   for (let i = 0; i < days.length; i++) {
     const n = days[i]!, d = isoDay(n), o = shown.find(x => x.start <= d && x.end >= d);
-    if (n <= under) { cells.push(<td key={n} className={cls(n)} data-date={d} data-tip={hol.get(d)}></td>); continue }
+    // A federal holiday inside a block keeps its chip, over the block (#589).
+    const chip = o && fed.has(d) && !worked.has(d) ? <FedChip p={p} day={d} name={hol.get(d)!} worked={false} bank={bank} inside /> : null, booked = chip ? 'booked' : undefined;
+    if (n <= under) { cells.push(<td key={n} className={[cls(n), chip && 'fed'].filter(Boolean).join(' ') || undefined} data-date={d} data-tip={hol.get(d)} data-fed={booked}>{chip}</td>); continue }
     if (o) {
       let j = i;
       while (j + 1 < days.length && days[j + 1]! <= dayNum(o.end)!) j++;
@@ -238,8 +240,8 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
       const txt = <TypeSegs days={o.days} lo={n} hi={last} label={note} time={false} at={gaps ? k => days.indexOf(k, i) - i : undefined} />;
       const cl = (o.days.length ? '' : ' none') + (pv?.id === o.id ? (pv.bad ? ' dragging bad' : ' dragging') : '');
       const style = { gridTemplateColumns: `repeat(${span}, 1fr)`, '--span': span } as CSSProperties, one = span === 1 ? ' one' : '';
-      cells.push(<td key={n} className={'ooo-c' + (cls(n) ? ' ' + cls(n) : '')} data-date={d}>
-        <Tip tip={pv ? undefined : lbl}>{p.can_edit
+      cells.push(<td key={n} className={'ooo-c' + (cls(n) ? ' ' + cls(n) : '') + (chip ? ' fed' : '')} data-date={d} data-fed={booked}>
+        {chip}<Tip tip={pv ? undefined : lbl}>{p.can_edit
           ? <button className={'ooo-b tt mv' + cl + one} style={style} data-ooo={o.id} aria-label={lbl + (o.source ? '. View' : '. Change or delete')} onPointerDown={e => pressBlock(e, real, whose, teamDayAt)} onClick={() => open({ person: p.id, start: real.start, end: real.end, entry: real })}>
             <span className="ooo-h l" data-edge="start" aria-hidden="true"></span>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}<span className="ooo-h r" data-edge="end" aria-hidden="true"></span></button>
           : <span className={'ooo-b tt ro' + cl + one} style={style} data-ooo={o.id} role="img" tabIndex={0} aria-label={lbl}>{o.source ? <Ico n="calendar" c="ooo-syn" /> : null}{txt}</span>}</Tip>
@@ -273,20 +275,25 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
   const [person, setPerson] = useState(form.person), [start, setStart] = useState(form.start), [end, setEnd] = useState(form.end);
   const [specs, setSpecs] = useState<Record<string, DaySpec>>(() => Object.fromEntries((form.entry?.days ?? form.days ?? []).map(d => [d.day, d])));
   const [all, setAll] = useState<DayType>(() => { const t = form.entry?.days[0]?.type; return t && form.entry!.days.every(d => d.type === t) ? t : 'pto' });
-  const [note, setNote] = useState(form.entry?.note ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(form.entry?.note ?? ''), [refused, setRefused] = useState({ at: '', msg: '' }), [busy, setBusy] = useState(false);
   const dirty = Object.keys(specs).length !== (form.entry?.days.length ?? 0) || (form.entry ? false : all !== 'pto') || person !== form.person || start !== form.start || end !== form.end || note !== (form.entry?.note ?? '');
   const who = ps.find(p => p.id === person)?.name ?? '', ov = overridesOf(holidayYears.use());
   const ok = !!start && !!end && end >= start && dayNum(end)! - dayNum(start)! < 366;
   // The person's own holidays (#208): a federal holiday they worked is a working day for them.
-  const mineWorked = new Set([...data.worked.filter(w => w.person_id === person).map(w => w.day),
-    ...(data.bank.people.find(b => b.person_id === person)?.federal.filter(h => h.worked).map(h => h.date) ?? [])]);
+  const mineWorked = workedBy(data, person);
   const hol = new Map(ok ? [...new Set([start.slice(0, 4), end.slice(0, 4)])].flatMap(y => holidays(+y, ov)).filter(h => h.date >= start && h.date <= end && !mineWorked.has(h.date)).map(h => [h.date, h.name]) : []);
   const fed = new Set(ok ? [...new Set([start.slice(0, 4), end.slice(0, 4)])].flatMap(y => observed(+y)).map(h => h.date) : []);
+  // One before their start date isn't booked for them (#828).
+  const booked = fedOf(data, person, fed), fedWhy = (d: string) => booked.has(d) ? 'federal, booked as Holiday automatically' : `federal, before ${who}'s start date`;
   const work = ok ? workingDays(start, end, new Set(hol.keys())) : [];
   const days: DaySpec[] = work.map(day => specs[day] ?? (all === 'ooo' ? { day, type: 'ooo', from: OOO_FROM, to: OOO_TO } : { day, type: all }));
   const setDay = (d: DaySpec) => setSpecs({ ...specs, [d.day]: d });
   const pick = (day: string, t: DayType) => { const was = specs[day]; setDay(t === 'ooo' ? { day, type: t, from: was?.from ?? OOO_FROM, to: was?.to ?? OOO_TO } : { day, type: t }) };
   const setAllTo = (t: DayType) => { setAll(t); setSpecs(Object.fromEntries(work.map(day => [day, t === 'ooo' ? { day, type: t, from: specs[day]?.from ?? OOO_FROM, to: specs[day]?.to ?? OOO_TO } : { day, type: t }]))) };
+  // A refusal is about what was filled in when it came: any change takes it away.
+  const at = JSON.stringify([person, start, end, days]), err = refused.at === at ? refused.msg : '', setErr = (msg: string) => setRefused({ at, msg });
+  // What the form already says under the field: Save is off, so no second message says it again (#589).
+  const backwards = days.some(d => d.type === 'ooo' && timeMin(d.from)! >= timeMin(d.to)!), bank = bankOf(data, person, days, form.entry), short = !!bank && bank.n > bank.left;
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true); setErr('');
     try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
@@ -294,8 +301,6 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
   const save = () => {
     if (!start || !end) { setErr('Pick the first and the last day.'); return }
     if (!ok) { setErr('The last day must be on or after the first, at most a year later.'); return }
-    const bad = days.find(d => d.type === 'ooo' && timeMin(d.from)! >= timeMin(d.to)!);
-    if (bad) { setErr(`${dayName(bad.day)}: the OOO's from must be before its to.`); return }
     const f = { start, end, note, days, type: 'pto' as const };
     void run(() => (form.entry ? editOoo(form.entry, f) : addOoo(person, f)));
   };
@@ -323,13 +328,13 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
           <ul>{daysFrom(start, end).map(day => {
             const spec = days.find(d => d.day === day), name = hol.get(day), label = dayName(day);
             if (spec) return <li key={day} data-day={day}><span className="ooo-dl">{label}</span><div className="ooo-dr">{row(spec, label)}</div></li>;
-            const why = name ? `${name} · ${fed.has(day) ? 'federal, booked as Holiday automatically' : 'day off for everyone, not counted'}` : 'Weekend · not counted';
+            const why = name ? `${name} · ${fed.has(day) ? fedWhy(day) : 'day off for everyone, not counted'}` : 'Weekend · not counted';
             return <li key={day} data-day={day} className={name ? 'hol' : 'wk'}><span className="ooo-dl">{label}</span><span className="ooo-why">{why}</span></li>;
           })}</ul>
         </div> : null}
       <p className="hint ooo-uses" id="ooo-uses" aria-live="polite">{!ok ? 'Pick the first and the last day.'
-        : uses ? <>This uses {days.length ? usesChips(days) : null}</> : 'No working days: weekends and holidays don\'t count.'}</p>
-      <BankNote data={data} person={person} days={days} entry={form.entry} />
+        : backwards ? 'Fix the times to see what this uses.' : uses ? <>This uses {days.length ? usesChips(days) : null}</> : NO_WORK + '.'}</p>
+      <BankNote b={bank} />
       <PtoNote person={person} days={days} entry={form.entry} />
       <label className="field">Note (optional)<input id="ooo-note" maxLength={80} placeholder="Vacation, Training…" value={note} onChange={e => setNote(e.target.value)} /></label>
       {err ? <p className="ferr" id="ooo-err" role="alert">{err}</p> : null}
@@ -337,8 +342,8 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
         {form.entry ? <button type="button" className="btn danger" id="ooo-del" disabled={busy} onClick={() => void run(() => deleteOoo(form.entry!))}><Ico n="trash" />Delete</button> : null}
         <span className="grow"></span>
         <button type="button" className="btn" id="ooo-cancel" onClick={onClose}>Cancel</button>
-        {/* A new entry needs a working day (#586): one without takes no time off, shows nowhere and blocks later bookings. */}
-        <button type="submit" className="btn pri" id="ooo-save" disabled={busy || (!form.entry && ok && !work.length)}>{form.entry ? 'Save' : 'Add'}</button>
+        {/* An entry needs a working day, new or changed (#586, #840): one without takes no time off, shows nowhere and blocks later bookings. */}
+        <button type="submit" className="btn pri" id="ooo-save" disabled={busy || backwards || short || (ok && !work.length)}>{form.entry ? 'Save' : 'Add'}</button>
       </div>
     </form>
   </DialogShell>;
@@ -362,13 +367,11 @@ function Away({ d, label, set, usePto }: { d: DaySpec; label: string; set: (d: D
     <Select className="ooo-time" data-t="from" aria-label={`${label}, away from`} value={d.from} onChange={v => set({ ...d, from: v })} options={TIMES} />
     <span>to</span>
     <Select className="ooo-time" data-t="to" aria-label={`${label}, away to`} value={d.to} onChange={v => set({ ...d, to: v })} options={TIMES} />
-    <span className="ooo-hrs">{h > 0 ? hours(h) : 'from must be before to'}</span>
+    {h > 0 ? <span className="ooo-hrs">{hours(h)}</span> : <span className="ooo-hrs ferr" role="alert">The end time must be after the start time.</span>}
     {h > 0 && fullDay(d.from!, d.to!) ? <p className="hint ooo-full" role="status">That's a full day; use PTO instead? <button type="button" className="lnk" onClick={usePto}>Use PTO</button></p> : null}
   </div>;
 }
 
-/** In the form, when it books Holiday days (#208): what that does to the person's bank in the year the month shows,
- * or that it's empty. The server refuses a booking past what's left. */
 /** The PTO balance check (#210): the projected balance on the first PTO day, accrual by then included, and what's
  * left after; short is a warning only, saving still works. The server works it out, as for the Time off tab. */
 function PtoNote({ person, days, entry }: { person: number; days: readonly DaySpec[]; entry: OooEntry | null }) {
@@ -392,13 +395,19 @@ function PtoNote({ person, days, entry }: { person: number; days: readonly DaySp
   </div>;
 }
 
-function BankNote({ data, person, days, entry }: { data: CalData; person: number; days: readonly DaySpec[]; entry: OooEntry | null }) {
+/** The Holiday days a booking uses (#208), of the person's bank in the year the month shows: n of the `left`, where a
+ * change gives its own back first. null: it books none that year. */
+function bankOf(data: CalData, person: number, days: readonly DaySpec[], entry: OooEntry | null): { b: Bank; y: number; n: number; left: number } | null {
   const b = data.bank.people.find(x => x.person_id === person), y = data.bank.year;
-  const inYear = (ds: readonly DaySpec[]) => ds.filter(d => d.type === 'holiday' && d.day.startsWith(`${y}-`)).length;
-  // A change gives its own Holiday days back first.
-  const n = inYear(days), had = entry ? inYear(entry.days) : 0, left = b ? b.left + had : 0;
-  if (!b || !n) return null;
-  const first = b.name.split(' ')[0];
+  const inYear = (ds: readonly DaySpec[]) => ds.filter(d => d.type === 'holiday' && d.day.startsWith(`${y}-`)).length, n = inYear(days);
+  return b && n ? { b, y, n, left: b.left + (entry ? inYear(entry.days) : 0) } : null;
+}
+
+/** In the form, when it books Holiday days: what that does to the bank, or that there aren't enough. The server refuses
+ * a booking past what's left. */
+function BankNote({ b: use }: { b: ReturnType<typeof bankOf> }) {
+  if (!use) return null;
+  const { b, y, n, left } = use, first = b.name.split(' ')[0];
   if (!left) return <p className="ooo-bank bad" id="ooo-bank" role="alert">{`${b.name} has no Holiday days left in ${y} (${b.federal.length} federal + ${b.floating} floating used). Pick PTO instead, or a PM can free one by marking a federal day as worked.`}</p>;
   if (n > left) return <p className="ooo-bank bad" id="ooo-bank" role="alert">{`This needs ${holDays(n)} but ${first} has ${left} left in ${y}. Pick PTO for the rest.`}</p>;
   return <p className="ooo-bank" id="ooo-bank">{`Uses ${n} of ${first}'s Holiday days: `}<b>{`${left} left → ${left - n} left`}</b>{` in ${y}.`}</p>;

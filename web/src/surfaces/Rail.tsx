@@ -2,7 +2,7 @@
 // the footer (account menu, Settings). Ported from index.html's rail, store.js renderPlans/connSet, views.js
 // renderRailRels and wiring.js's rail and account handlers.
 import { withKey } from '../state/shortcuts';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { initials } from '../model/compute';
 import { blank, live } from '../model/core';
 import { openRel } from '../state/actions';
@@ -10,6 +10,7 @@ import { auth, type PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { ago, newPlan, openPlan, restorePlan, setTheme, setView, switchDemo, toast, toggleArchived } from '../state/store';
+import { planDelAsk } from './DeletePlan';
 import { Select } from '../ui/fields';
 import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -21,6 +22,7 @@ import { Tip } from '../ui/Tip';
 import { leaveSettings, useSettingsRoute } from '../state/route';
 import { usePage, type Page } from '../state/page';
 import { moduleOn, people } from '../state/team';
+import { mayDelete } from '../model/mayDelete';
 import { NO_TEAM } from './People';
 import { CalendarButton } from './Calendar';
 import { showDecisions, useDecOn } from '../state/decisions';
@@ -47,7 +49,8 @@ function PageRow({ id, on, tip, icon, name, trail, go }: { id: string; on: boole
 /** The open plan's own pages, each while its module is on (#330, #328, #332, #397). */
 function PlanPages({ page }: { page: Page }) {
   const decOn = useDecOn(), raidOn = useRaidOn(), repOn = useRepOn(), rmOn = useRmOn(), cur = useStore(s => s.cur) !== null;
-  const decs = useStore(s => s.plan.S.decisions), raid = useStore(s => s.plan.S.raid), nd = live(decs).length, nr = live(raid).filter(r => r.status === 'open').length;
+  // The counts themselves: an entry is edited in place, so its list is the same one before and after (#638).
+  const nd = useStore(s => live(s.plan.S.decisions).length), nr = useStore(s => live(s.plan.S.raid).filter(r => r.status === 'open').length);
   if (!cur || !(decOn || raidOn || repOn || rmOn)) return null;
   return <RailSec id="rail-pages" ls={K.pagesRail} summary={<span>This plan</span>}>
     <div className="rail-grp" role="group" aria-label="This plan's pages">
@@ -105,24 +108,28 @@ function NoTeam() {
 
 function Plans({ page }: { page: Page }) {
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null), loading = useStore(s => s.loading);
-  const myTeam = people.use()?.me.team_id ?? null, view = useStore(s => s.v.view);
-  const open = (p: PlanMeta) => !!cur && p.id === cur.id && page === 'plan';
+  const me = people.use()?.me, myTeam = me?.team_id ?? null, view = useStore(s => s.v.view);
+  // The open plan is the page, or (quieter) what the page is about: its releases, its log, its report (#535, #642).
+  const isCur = (p: PlanMeta) => p.id === cur?.id, own = page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
   const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
   const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false }) };
+  // A folded list would hide what the search finds (#642).
+  const showList = () => { const l = document.getElementById('rail-plans') as HTMLDetailsElement | null; if (l && !l.open) l.open = true };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
-  const row = (p: PlanMeta) => <RailRow key={p.id} on={open(p) && view !== 'rel'} cur={open(p) && view === 'rel'} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
+  const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && page === 'plan' && view !== 'rel'} cur={isCur(p) && (own || page === 'plan' && view === 'rel')} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(p.id) } }}
-    extra={showArch ? <button className="btn sm pa" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button> : null} />;
+    extra={showArch ? <span className="pa"><button className="btn sm" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button>
+      {mayDelete({ ...p, my: p.my_access }, me) ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
   return <>
-    <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></label>
+    <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); showList() }} /></label>
     <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>
       <div id="plans" className="plans" role="group" aria-label="Plan list">
         {mine.length ? <><p className="rgh" id="plans-mine">My team's plans</p>{mine.map(row)}{rest.length ? <p className="rgh">Other plans</p> : null}</> : null}
         {list.length ? rest.map(row) : loading ? <Skeleton label="Loading plans" />
-          : <p className="pe">{unloaded ? 'Plans not loaded.' : showArch ? 'No archived plans.' : qv ? 'No plans match.' : 'No plans yet.'}</p>}
+          : <p className="pe">{unloaded ? 'Plans not loaded.' : qv ? 'No plans match.' : showArch ? 'No archived plans.' : 'No plans yet.'}</p>}
       </div>
     </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
   </>;
@@ -186,9 +193,32 @@ export async function startPlan() {
   t?.focus(); t?.select();
 }
 
+/** The sidebar as a drawer, in a narrow window (#687): opening it moves focus in, Tab stays inside, Esc closes it, and
+ * a close hands focus back to the button that opens it. Beside the page (a wide window) it is never open this way. */
+function useDrawer(nav: RefObject<HTMLElement | null>) {
+  const open = useStore(s => s.v.railOpen);
+  useEffect(() => {
+    const el = nav.current; if (!open || !el) return;
+    el.querySelector<HTMLElement>('#new-plan')?.focus();
+    // A window made wide shows the sidebar beside the page: no drawer is left to stay inside.
+    const narrow = window.matchMedia?.('(max-width:900px)'), wide = () => { if (!narrow.matches) setView({ railOpen: false }) };
+    narrow?.addEventListener('change', wide);
+    return () => { narrow?.removeEventListener('change', wide); const a = document.activeElement; if (!a || a === document.body || el.contains(a)) document.getElementById('rail-tg')?.focus() };
+  }, [open, nav]);
+  return (e: ReactKeyboardEvent<HTMLElement>) => {
+    // A menu or popover opened from here draws elsewhere and answers its own keys.
+    if (!open || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+    if (e.key === 'Escape') { e.preventDefault(); setView({ railOpen: false }); return }
+    if (e.key !== 'Tab') return;
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input,a[href],summary,[tabindex="0"]')].filter(x => x.checkVisibility?.() ?? true);
+    const end = e.shiftKey ? all[0] : all.at(-1);
+    if (e.target === end) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0])?.focus() }
+  };
+}
+
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
-  const page = usePage();
-  return <nav className="rail" id="rail" aria-label="Plans, releases and tools">
+  const page = usePage(), nav = useRef<HTMLElement>(null), drawer = useDrawer(nav);
+  return <nav className="rail" id="rail" ref={nav} onKeyDown={drawer} aria-label="Plans, releases and tools">
     <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={startPlan}><Ico n="plus" />New plan</button>

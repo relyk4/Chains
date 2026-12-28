@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../state/api';
 import { ago, toast } from '../state/store';
+import { ROLE_LABEL, type Role } from '../state/team';
 import { Empty, Skeleton } from '../ui/parts';
 import { Ico } from '../ui/Icon';
 
@@ -17,6 +18,9 @@ const WHAT: Record<string, string> = {
   scenario_apply: 'Scenario applied', scenario_discard: 'Scenario discarded', person_add: 'Person added', password: 'Password', setup: 'First admin set up', module_access: 'Who may use a module',
   token_add: 'Access token made', token_revoke: 'Access token revoked',
 };
+/** A role as the rest of the page writes it: entries keep the stored key, alone or first in a person added. */
+const roles = (e: Entry, s: string) => e.action === 'role' || e.action === 'person_add' ? s.replace(/^(admin|pm|member)\b/, k => ROLE_LABEL[k as Role]) : s;
+const change = (e: Entry) => [e.before, e.after].filter(Boolean).map(s => roles(e, s)).join(' → ');
 const PAGE = 50;
 
 export function AuditLog() {
@@ -54,7 +58,7 @@ export function AuditLog() {
               <td data-tip={new Date(e.at * 1000).toLocaleString()}>{ago(e.at)}</td>
               <td>{e.who || 'Unknown'}</td>
               <td>{`${WHAT[e.action] ?? e.action}: ${e.plan?.name ?? e.target}`}</td>
-              <td>{e.before && e.after ? `${e.before} → ${e.after}` : e.after || e.before}</td>
+              <td>{change(e)}</td>
             </tr>)}</tbody>
           </table>
           {list.length < total ? <div className="btns"><button className="btn sm" id="aud-more" disabled={busy} onClick={() => void load(list.length)}>{`Show more (${total - list.length} older)`}</button></div> : null}

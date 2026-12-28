@@ -37,6 +37,36 @@ export function linkTrigger(s: string, caret: number): { start: number; q: strin
   return null;
 }
 
+/** The people whose shown name has q in it, as the server matches them. */
+export const whoFits = <P extends { name: string }>(ps: readonly P[], q: string): P[] => ps.filter(p => p.name.toLowerCase().includes(q.toLowerCase()));
+
+/** The same for people: `@` at the start of a word, in a field that mentions people (#693). */
+export function mentionTrigger(s: string, caret: number): { start: number; q: string } | null {
+  let i = caret;
+  while (i > 0 && caret - i < 64 && !/[\s@]/.test(s[i - 1]!)) i--;
+  return s[i - 1] === '@' && (i === 1 || /[\s([{]/.test(s[i - 2]!)) ? { start: i - 1, q: s.slice(i, caret) } : null;
+}
+
+/** Text split into plain runs and the mentions in it (hit): names are what may follow an @, in lower case, longest first. */
+export function splitMentions(s: string, names: readonly string[]): { s: string; hit: boolean; at: number }[] {
+  const out: { s: string; hit: boolean; at: number }[] = [], low = s.toLowerCase(), by = [...names].sort((a, b) => b.length - a.length);
+  let from = 0;
+  for (let i = low.indexOf('@'); i >= 0; i = low.indexOf('@', i + 1)) {
+    if (i && /[\w@]/.test(s[i - 1]!)) continue;
+    const n = by.find(x => low.startsWith(x, i + 1) && !/\w/.test(s[i + 1 + x.length] ?? ''));
+    if (!n) continue;
+    if (i > from) out.push({ s: s.slice(from, i), hit: false, at: from });
+    out.push({ s: s.slice(i, i + 1 + n.length), hit: true, at: i });
+    from = i + 1 + n.length; i = from - 1;
+  }
+  if (from < s.length || !out.length) out.push({ s: s.slice(from), hit: false, at: from });
+  return out;
+}
+
+/** The @words that reached nobody: "@Mo" when no name in names follows that @. */
+export const missedMentions = (s: string, names: readonly string[]) =>
+  splitMentions(s, names).filter(x => !x.hit).flatMap(x => [...x.s.matchAll(/(?:^|[\s([{])(@[\p{L}\p{N}]+(?:[._-][\p{L}\p{N}]+)*)/gu)].map(m => m[1]!));
+
 /** One thing the picker offers: key, the ticket key or outline number; type, the prefix it shows. */
 export interface LinkHit { kind: LinkKind; id: string; key: string; code: string; name: string; type: string }
 

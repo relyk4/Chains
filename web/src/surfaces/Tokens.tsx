@@ -10,7 +10,7 @@ import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Toke
 import { Field, FormError, Text, useSend, val } from '../ui/authForm';
 import { Segmented } from '../ui/controls';
 import { DateField } from '../ui/DateField';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
 
@@ -65,13 +65,13 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
         <div className="btns"><span className="grow"></span><button type="button" className="btn pri" id="tok-done" onClick={close}>Done</button></div></>
         : <Form.Root id="tok-form" onSubmit={submit} onChange={() => { setDirty(true); clear() }}>
           <p className="tok-can" id="tok-can"><Ico n="lock" />{`This token can do everything you can do in Relyk Chains as ${ROLE_AS[role]}. It can't make tokens, sign in or set passwords.`}</p>
-          <Field name="name" label="Name" err={errs.name} hint="Say what uses it, such as Claude or a nightly script."><Text autoFocus autoComplete="off" /></Field>
+          <Field name="name" label="Name" empty="Enter a name" err={errs.name} hint="Say what uses it, such as Claude or a nightly script."><Text autoFocus autoComplete="off" /></Field>
           <div className="field" role="group" aria-labelledby="tok-exp-l"><span id="tok-exp-l">Expires</span>
             <div className="tok-exp">
               <Segmented aria-labelledby="tok-exp-l" id="tok-exp" attr="data-exp" value={mode} onPick={m => { setMode(m); setDirty(true); clear() }}
                 choices={[{ v: 'date', label: 'On a day' }, { v: 'never', label: 'Never' }]} />
               {mode === 'date' ? <DateField id="tok-day" aria-label="Expiry day" value={day} min={today()} clearable={false}
-                onChange={v => { setDay(v); setDirty(true); clear() }} onRefuse={() => setErrs({ expires: 'Pick today or a later day' })} /> : null}
+                outside="Pick today or a later day" onChange={v => { setDay(v); setDirty(true); clear() }} /> : null}
             </div>
             {errs.expires ? <span className="fmsg ferr" role="alert">{errs.expires}</span> : null}
           </div>
@@ -91,12 +91,12 @@ function Revoke({ t, onClose, onDone }: { t: Token | OwnedToken; onClose: () => 
     setBusy(true); setErr('');
     revokeToken(t.id).then(() => { onClose(); onDone(); toast(`Revoked "${t.name}".`) }, (e: Error) => { setBusy(false); setErr(e.message) });
   };
-  return <DialogShell open onClose={onClose} className="pt-dlg" id="tok-rev-dlg" labelledBy="tok-rev-h" dismiss="backdrop">
+  return <DialogShell open onClose={onClose} className="pt-dlg" id="tok-rev-dlg" labelledBy="tok-rev-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
     <h2 id="tok-rev-h">{`Revoke "${t.name}"?`}</h2>
     <p>{`${owner ? `${owner}'s programs` : 'Programs'} using this token stop working at once. This can't be undone.`}</p>
     <FormError err={err} />
     <div className="btns"><span className="grow"></span><button className="btn" onClick={onClose}>Cancel</button>
-      <button className="btn danger" id="tok-rev-yes" autoFocus disabled={busy} onClick={go}><Ico n="trash" />Revoke</button></div>
+      <button className="btn danger" id="tok-rev-yes" disabled={busy} onClick={go}><Ico n="trash" />Revoke</button></div>
   </DialogShell>;
 }
 

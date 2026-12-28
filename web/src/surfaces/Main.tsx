@@ -19,19 +19,21 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
-import { FST, fltN, initials } from '../model/compute';
+import { FST, fltN, liveFlt, initials, taskState } from '../model/compute';
 import { planSummary } from '../model/summary';
 import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
 import { people, type Team } from '../state/team';
+import { mayDelete } from '../model/mayDelete';
 import { addHome, addItem, addRel, collapseFeatures, expandAll, setFull, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
 import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
+import { planDelAsk } from './DeletePlan';
 import { ScenarioBar, ScenariosDialog } from './Scenarios';
-import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
+import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setHide, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
 import { PLAN_NAME_MAX } from '../../../shared/plan';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -46,11 +48,11 @@ import { BaselineBar } from './Baseline';
 // ------------------------------------------------------------------ app bar
 /** The app bar's start, shared with the Calendar's: the demo sign-in warning and, on phones, the sidebar button. */
 export function AppBarStart() {
-  const demo = useStore(s => s.demo) !== null;
+  const demo = useStore(s => s.demo) !== null, open = useStore(s => s.v.railOpen);
   return <>
     {/* In the sticky header so it stays in view; stickTops counts it in --ab. */}
     {demo ? <p className="demo-bar" id="demo-bar" role="note"><Ico n="alert" />Demo sign-in: anyone can act as anyone. Don't use with real data.</p> : null}
-    <IconButton icon="menu" id="rail-tg" label="Show plans" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
+    <IconButton icon="menu" id="rail-tg" label="Show plans" aria-expanded={open} aria-controls="rail" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;
 }
 /** Who else has the plan open (#418): their initials, the first few, then how many more; names in the tip. */
@@ -72,7 +74,7 @@ function WatchPlan() {
 }
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
-  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
+  const manage = useStore(canManage), ppl = people.use(), del = mayDelete(cur, ppl?.me), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
@@ -88,6 +90,7 @@ function AppBar() {
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
       onBlur={e => { setLong(false); const t = e.target.value.trim() || 'Untitled plan'; if (t !== e.target.value) soft(S => { S.title = t }) }} />
     <ViewOnlyBadge />
+    {cur?.archived ? <Tip tip={'Out of the plan list and search.' + (manage ? (del ? ' More has Restore and Delete.' : ' More has Restore.') : '')}><span className="chip ro-badge" id="arch-badge" role="status" tabIndex={0}><Ico n="archive" />Archived</span></Tip> : null}
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
     <Presence />
@@ -110,7 +113,10 @@ function AppBar() {
         <Item data-m="pngl" aria-label="Export map as image in the light theme (PNG)" onSelect={() => void exportPng(true)}><Ico n="sun" />Image, light theme (PNG)</Item>
         <Item data-m="pdf" aria-label="Export map as PDF (print)" onSelect={() => void exportPdf()}><Ico n="download" />PDF</Item>
       </> : null}
-      {manage && !cur?.scenario ? <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></> : null}
+      {!manage || !cur || cur.scenario ? null : cur.archived ? <><Sep />
+        <Item data-m="unarch" onSelect={() => void restorePlan(cur.id)}><Ico n="undo" />Restore plan</Item>
+        {del ? <Item data-m="del" onSelect={() => planDelAsk.set({ id: cur.id, name: S.title || 'Untitled plan' })}><Ico n="trash" />Delete for good…</Item> : null}</>
+        : <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></>}
     </Menu>
     {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
     {scn ? <ScenariosDialog onClose={() => setScn(false)} /> : null}
@@ -121,21 +127,25 @@ const openPlanSettings = () => setView({ calOpen: true, sel: null, selRel: null,
 
 // ------------------------------------------------------------------ summary (map.js renderStats)
 function Summary({ S, C }: { S: Plan; C: Computed }) {
-  const focus = useStore(s => s.v.focus);
+  // Only the map shows a highlight; from another view the click goes there (decision 248).
+  const onMap = useStore(s => s.v.view === 'map'), focus = useStore(s => s.v.view === 'map' ? s.v.focus : null), see = onMap ? 'Click to highlight them' : 'Click to see them on the map';
   const { c, n, nd, pct, mr, xd, probs } = planSummary(C);
   const pr = (k: string) => ({ 'data-focus': k, 'aria-pressed': focus === k, onClick: () => toggleFocus(k) });
   const segs = ([['done', 'done'], ['doing', 'in progress'], ['ready', 'ready now'], ['waiting', 'waiting'], ['blocked', 'blocked']] as const).filter(([k]) => c[k]);
   // Three problems show as compact chips (blocked, late, at risk); every problem, with its full counts, and the
   // milestones and externals progress sit behind Details. All of them toggle the same highlight.
-  const chip = (k: string, cls: string, n: number, word: string, tip: string) => <Tip key={k} tip={tip + '. Click to highlight them'}><button className={'chip alert ' + cls} {...pr(k)}><span><b>{n}</b>{' ' + word}</span></button></Tip>;
+  const chip = (k: string, cls: string, n: number, word: string, tip: string) => <Tip key={k} tip={`${tip}. ${see}`}><button className={'chip alert ' + cls} {...pr(k)}><span><b>{n}</b>{' ' + word}</span></button></Tip>;
   const more = probs.filter(p => p[6]), top = more.filter(p => p[3]).map(p => chip(p[0], p[1], p[2], p[3] + (p[2] ? '' : p[4].slice(p[3].length)), p[5]));
   const ms = C.mss.length ? `${mr} of ${C.mss.length} milestones` : '', xb = C.exts.length ? <Tip tip="Highlight the external items not yet delivered and the work that waits on them"><button className="pmx" {...pr('ext')}>{`${xd} of ${C.exts.length} external items delivered`}</button></Tip> : null;
+  // A highlight picked in Details has no chip on this line: it gets one while it is on, to say so and to end it (#642).
+  const lit = focus === 'warn' || focus === 'bklink' || focus === 'ext' ? probs.find(p => p[0] === focus) : undefined;
   // The status date sits in the header; phones hide that, so the summary carries its own copy.
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   return <div id="tal" className="smry" role="region" aria-label="Plan summary">
-    {n ? <div className="pb" role="group" aria-label="Tasks by status. Click a part to highlight those tasks">{segs.map(([k, l]) => <Tip key={k} tip={`${c[k]} ${l}`}><button className={'pbs ' + k} style={{ flexGrow: c[k] }} {...pr(k)} aria-label={`${c[k]} ${l}`}></button></Tip>)}</div> : null}
+    {n ? <div className="pb" role="group" aria-label={`Tasks by status. ${onMap ? 'Click a part to highlight those tasks' : 'Click a part to see those tasks on the map'}`}>{segs.map(([k, l]) => <Tip key={k} tip={`${c[k]} ${l}`}><button className={'pbs ' + k} style={{ flexGrow: c[k] }} {...pr(k)} aria-label={`${c[k]} ${l}`}></button></Tip>)}</div> : null}
     <span className="ptx">{n ? <><b>{`${nd} of ${n}`}</b>{` done · ${pct}%`}</> : 'No tasks yet'}</span>
-    <div className="att" role="group" aria-label="Needs attention">{top.length ? top : <span className="aok"><Ico n="check" />Nothing blocked or late</span>}</div>
+    <div className="att" role="group" aria-label="Needs attention">{top.length ? top : <span className="aok"><Ico n="check" />Nothing blocked or late</span>}
+      {lit ? <Tip tip="Stop highlighting them (Esc)"><button id="lit" className={'chip alert ' + lit[1]} {...pr(lit[0])}><span>{lit[0] === 'ext' ? 'External items not delivered' : <><b>{lit[2]}</b>{' ' + lit[4]}</>}</span><Ico n="x" /></button></Tip> : null}</div>
     <Pop id="smd" className="menu smd" label="Plan details"
       trigger={<Tip tip="See every problem, milestone and external item"><button className="btn quiet sm" id="smd-btn" aria-haspopup="dialog">Details<Ico n="chev-down" c="cv" /></button></Tip>}>
       {more.length ? <><p className="fh">Needs attention</p>{more.map(p => chip(p[0], p[1], p[2], p[4], p[5]))}</> : <p className="aok"><Ico n="check" />Nothing needs attention</p>}
@@ -199,10 +209,10 @@ function Tabs({ view }: { view: View }) {
 }
 
 function Filter({ C }: { C: Computed }) {
-  const flt = useStore(s => s.v.flt), view = useStore(s => s.v.view);
-  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
-  const hideSet = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
-  const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
+  const { S } = usePlan();
+  const flt = liveFlt(S, useStore(s => s.v.flt)), view = useStore(s => s.v.view);
+  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
+  const pick = (p: string) => { if (p === 'all') { clearFlt(); return } const f = { ...flt }; delete f.stuck; setFlt(p === 'done' ? { ...f, hide: ['done'] } : { ...f, hide: ['ready', 'doing', 'done'], stuck: true }) };
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
   // The Grid has its own Filter menu (decision 101), so this one is left out there rather than shown off beside it
@@ -212,7 +222,7 @@ function Filter({ C }: { C: Computed }) {
   return <Pop id="flt" className="menu fl" label="Filter"
     trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={own} disabled={rv || own}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
-    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
+    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
     <WhoFilter C={C} flt={flt} />
     <div className="fq" role="group" aria-label="Quick picks"><button className="btn sm" data-fp="done" onClick={() => pick('done')}>Hide done</button><button className="btn sm" data-fp="stuck" onClick={() => pick('stuck')}>Blocked and waiting</button><button className="btn sm" data-fp="all" disabled={!on} onClick={() => pick('all')}>Show all</button></div>
@@ -306,7 +316,7 @@ function FullScreen({ on }: { on: boolean }) {
 
 // ------------------------------------------------------------------ main
 /** The people part of "Showing X of Y tasks" (#333): whose work, which owners, which teams. */
-function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
+function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   const p: string[] = [];
   if (flt.mine === true && who) p.push(`${who.me.name}'s work`); else if (typeof flt.mine === 'string') p.push(`${flt.mine}'s work`);
   if (flt.owners?.length) p.push('owned by ' + flt.owners.map(o => o || 'no one').join(', '));
@@ -315,10 +325,12 @@ function whoSum(flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   if (flt.q?.trim()) p.push(`matching ${flt.q.trim()}`);
   if (flt.labels?.length) p.push('labelled ' + flt.labels.map(l => l || 'nothing').join(', '));
   if (flt.sprints?.length) p.push('in ' + flt.sprints.map(s => s || 'no sprint').join(', '));
+  if (flt.rels?.length) p.push('in ' + flt.rels.map(id => id ? S.releases.find(r => r.id === id)?.name : 'no release').filter(Boolean).join(', '));
+  if (flt.feats?.length) p.push('in ' + flt.feats.map(id => C.map[id]?.name).filter(Boolean).join(', '));
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
-  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = liveFlt(S, useStore(s => s.v.flt)), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
   const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
@@ -327,7 +339,7 @@ export function Main() {
       <div className="note" id="note" hidden={!(S.sample || S.starter) || noteX}><Ico n="info" c="nti" /><p>{S.starter ? 'This is your starter plan: each task is a short lesson. Click a task, then the panel button at the top of the box that opens: its Notes say what to try.'
         : 'This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.'}</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
-      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
+      <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(S, C, flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
       <ScenarioBar />
       <BaselineBar />
       {view === 'grid' ? <GridViewBar /> : null}
