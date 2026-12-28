@@ -31,7 +31,7 @@ function List({ C }: { C: Computed }) {
       <div className="rl">
         <div className="rl-hd" aria-hidden="true"><span>Release</span><span>Progress</span><span className="num">Done</span><span className="num">Lands after step</span><span className="num">Blocked</span><span className="num">From outside</span><span className="num">Due</span></div>
         {C.rel.map(x => <button key={x.r.id} className="rr" data-rel={x.r.id}>
-          <span className="rn"><span className="rn-t"><b>{x.r.name || 'Untitled release'}</b><RelStatus s={x.r.status} /><RelFlag x={x} /></span><span>{x.r.target || 'No target set'}</span></span>
+          <span className="rn"><span className="rn-t"><b data-tip={x.r.name || 'Untitled release'} data-tipcut="">{x.r.name || 'Untitled release'}</b><RelStatus s={x.r.status} /><RelFlag x={x} /></span><span>{x.r.target || 'No target set'}</span></span>
           <Meter className="rr-m" tone="ok" value={x.done} max={x.ts.length} label={`${pctOf(x)}% of tasks done`} data-tip={`${pctOf(x)}% of tasks done`} />
           <span className="rf num"><b>{x.done}</b>{` of ${x.ts.length}`}<span className="vh"> done</span></span>
           <span className="rf num">{x.land ? <><span className="vh">Lands after step </span><b>{x.land}</b></> : 'No tasks'}</span>

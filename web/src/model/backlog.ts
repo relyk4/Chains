@@ -17,9 +17,9 @@ export interface BkSection { sprint: string; tasks: Item[]; sp: number; by: SpSp
 export interface BkCal { upcoming: readonly string[]; avail: Readonly<Record<string, number>> }
 
 /** The tasks it lists: not done, or done in the current sprint `now` (#742), so that sprint reads complete; in the
- * plan's filter (C.fs), ranked ones first by rank, then the rest in plan order. */
-export function backlogTasks(C: Computed, now: string | null = null): Item[] {
-  return byRank(C, C.order.filter(t => t.type === 'task' && (t.status !== 'done' || !!now && t.sprint === now) && (!C.fs || C.fs.has(t.id))));
+ * plan's filter (C.fs) unless `all`, ranked ones first by rank, then the rest in plan order. */
+export function backlogTasks(C: Computed, now: string | null = null, all = false): Item[] {
+  return byRank(C, C.order.filter(t => t.type === 'task' && (t.status !== 'done' || !!now && t.sprint === now) && (all || !C.fs || C.fs.has(t.id))));
 }
 
 /** Tasks in rank order: ranked ones first by rank (S.prio), then the rest in the order given. */
@@ -52,10 +52,9 @@ export function backlogSame(list: readonly Item[], id: string, to: string, befor
   return before === null ? i === sec.length - 1 : sec[i + 1] === before;
 }
 
-/** Puts task id in sprint `to` (UNPLANNED: none) just before task `before` of that section, as the list shows it
- * (`list`: backlogTasks before the move); the tasks above it in the section are ranked too, if they weren't, so it
- * lands where it was dropped. At the section's end (before null) only it is ranked, after the section's last ranked
- * task. Edits S in place; call inside mutate(). */
+/** Puts task id in sprint `to` (UNPLANNED: none) just before task `before` of that section, or last in it (before null).
+ * `list`: every task the Backlog has before the move, those a filter hides too, so none of them ends up below by
+ * surprise; the tasks above it in the section are ranked too, if they weren't. Edits S in place; call inside mutate(). */
 export function backlogPlace(S: Plan, C: Computed, list: readonly Item[], id: string, to: string, before: string | null) {
   const t = S.items.find(i => i.id === id);
   if (!t || t.type !== 'task') return;
@@ -69,14 +68,15 @@ export function backlogAdd(S: Plan, C: Computed, list: readonly Item[], it: Item
   backlogPlace(S, C, list, it.id, to, null);
 }
 
-/** Ranks task id just before `before` in `sec` (the ids of a list as shown, in rank order, without id); the tasks above
- * it in sec are ranked too, if they weren't, so it lands where it was dropped. At the end (before null) only it is
- * ranked, after sec's last ranked task. Edits S.prio in place; call inside mutate(). */
+/** Ranks task id just before `before` in `sec` (the ids of a list in rank order, without id), or last in it (before null);
+ * the tasks above it in sec are ranked too, if they weren't, so it lands where it was dropped. Edits S.prio in place; call
+ * inside mutate(). */
 export function rankPlace(S: Plan, C: Computed, sec: readonly string[], id: string, before: string | null) {
   const p0 = S.prio.filter(x => x !== id && C.rank[x]);
   if (before === null || !sec.includes(before)) {
+    // The list's ranked tasks stay put and its unranked ones, which show after them, follow the last of those.
     const last = sec.findLast(x => C.rank[x]);
-    p0.splice(last === undefined ? p0.length : p0.indexOf(last) + 1, 0, id);
+    p0.splice(last === undefined ? p0.length : p0.indexOf(last) + 1, 0, ...sec.filter(x => !C.rank[x]), id);
     S.prio = p0;
     return;
   }

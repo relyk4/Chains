@@ -16,13 +16,16 @@ interface Move { id: string; to: string; before: string | null }
 const asking = cell<Move | null>(null);
 
 const focusRow = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus());
+/** Every task the Backlog has, those the filter hides too: what a move is ranked among. */
+export const everyTask = () => backlogTasks(store.get().plan.C, calNames.get()?.now, true);
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it unless told not to. */
 export function bkMove(id: string, to: string, before: string | null, focus = true) {
   // A task the list leaves out (done in another sprint, or filtered) can still be open in the panel, and moves too.
   const list = listed(), shown = list.some(x => x.id === id), t = store.get().plan.C.map[id];
   if (!t || (shown ? backlogSame(list, id, to, before) : (t.sprint || UNPLANNED) === to)) return;
   if (shown && t.status === 'done' && (t.sprint || UNPLANNED) !== to) { asking.set({ id, to, before }); return }
-  mutate((S, C) => backlogPlace(S, C, list, id, to, before));
+  const all = everyTask();
+  mutate((S, C) => backlogPlace(S, C, all, id, to, before));
   if (focus) focusRow(id);
 }
 
@@ -39,7 +42,14 @@ export function MoveDoneAsk() {
   const m = asking.use(), { C } = usePlan(), cal = calNames.use(), t = m && C.map[m.id];
   if (!m || !t) return null;
   const close = () => { asking.set(null); focusRow(m.id) };
-  const go = () => { const list = listed(); mutate((S, C) => backlogPlace(S, C, list, m.id, m.to, m.before)); close() };
+  const go = () => {
+    // The row leaves the list, so focus goes to the one after it, or before it, or else its section's header.
+    const row = document.querySelector(`#bkv .bk-row[data-id="${m.id}"]`), sec = row?.closest('.bk-sec'), rows = [...sec?.querySelectorAll<HTMLElement>('.bk-row') ?? []], i = rows.findIndex(r => r === row), near = rows[i + 1] ?? rows[i - 1];
+    const all = everyTask();
+    mutate((S, C) => backlogPlace(S, C, all, m.id, m.to, m.before));
+    asking.set(null);
+    if (near?.dataset.id) focusRow(near.dataset.id); else requestAnimationFrame(() => sec?.querySelector<HTMLElement>('.bk-tog')?.focus());
+  };
   return <DialogShell open onClose={close} id="bk-done-dlg" labelledBy="bk-done-h" className="sm" dismiss="backdrop">
     <h2 id="bk-done-h">Move a finished task?</h2>
     <p>{`${C.lbl[t.id] ?? ''} ${t.name || 'Untitled'} is done in ${secName(t.sprint ?? UNPLANNED, cal)}. Moving it to ${secName(m.to, cal)} takes its points out of that sprint, and it leaves this list, which shows finished tasks in the current sprint only.`}</p>
