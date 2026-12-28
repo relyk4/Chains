@@ -14,19 +14,20 @@ import { showRaid, useRaidOn } from '../state/raid';
 import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 
-/** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and not opening anything, since
- * the record keeps what was true then; tab: -1 inside text that screen readers skip (the textarea under it reads it). */
-function Chip({ kind, id, fixed, tab }: { kind: LinkKind; id: string; fixed?: string; tab?: number }) {
+/** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and opening only
+ * through `open`, since the record keeps what was true then and its plan may not be the one open; tab: -1 inside text that screen readers skip (the textarea under it reads it). */
+type OpenLink = (kind: LinkKind, id: string) => void;
+function Chip({ kind, id, fixed, tab, open }: { kind: LinkKind; id: string; fixed?: string; tab?: number; open?: OpenLink | undefined }) {
   const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
-  if (fixed !== undefined) return <span className="chip lt-chip" data-link={id} data-kind={kind}>{l}</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
+  if (fixed !== undefined && !open) return <span className="chip lt-chip" data-link={id} data-kind={kind}>{l}</span>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (open ? open(kind, id) : kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report
- * (freezeLinks()), so a later rename or delete doesn't change it. */
-export function LinkText({ text, frozen, tab }: { text: string; frozen?: Record<string, string>; tab?: number }) {
-  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
+ * (freezeLinks()), so a later rename or delete doesn't change it; open: what a click on one does. */
+export function LinkText({ text, frozen, tab, open }: { text: string; frozen?: Record<string, string>; tab?: number; open?: OpenLink | undefined }) {
+  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} open={open} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
 }
 
 /** Notes with markdown (#416): parseMd()'s tree as elements; links open in a new tab, `[[…]]` links as chips. */

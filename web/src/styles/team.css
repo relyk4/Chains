@@ -6,9 +6,11 @@
 .su-blockers{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
 .su-blockers>li{display:flex;align-items:center;gap:var(--s2)}
 .su-blockers>li>.ico{color:var(--late)}
+.su-blockers>li>.grow{min-width:0;overflow-wrap:anywhere}
 .su-hist{display:flex;flex-direction:column;gap:var(--s4);max-height:60vh;overflow:auto}
 .fgroup>.su-brow{align-self:stretch}
-.hck .vel-hd>.sel{width:auto;min-width:var(--pk-tile)}
+.hck{overflow-wrap:anywhere}
+.hck .vel-hd>.sel{max-width:100%;width:auto;min-width:var(--pk-tile)}
 /* The trend's table: a round's name keeps its one line up to --hc-round and wraps past it, so the pinned Round column
    never grows past the table's frame and takes the round's ⋯, at the name's end, out of view (#815). */
 .hck .cap-whoi>span{flex:none;width:max-content;max-width:var(--hc-round);padding-block:var(--s2);white-space:normal;overflow-wrap:break-word}

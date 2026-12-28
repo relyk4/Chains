@@ -1043,7 +1043,9 @@ Settings) opens the retro boards.
   holes (a ring, a vote against). *Clear my votes* in the *Retro* menu takes
   all of yours back, so you can give them again; no one else's change.
 - **Groups**: drag a card onto another to group them, or onto a column to move
-  it. A card's menu does the same without a mouse.
+  it. A card's menu does the same without a mouse (*Group with…*, *Move to*).
+- **Your own card's words** can be changed: double-click them, or *Edit words*
+  in its menu.
 - **Actions become tasks**: an action's menu has *Make a plan task…*. Pick the
   plan and the feature; the task shows up there with the retro named in its
   notes. *Undo* in the message takes it back out.
@@ -1059,12 +1061,14 @@ Settings) shows your team's check-ins for the day.
 - **Check in**: what you did yesterday, what you'll do today, what's in your
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
-  day, or up to a week back with the day picker.
+  day, or up to a week back with the day picker; earlier days only show what
+  was written.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have
   open. *Raise as issue* on anyone's blocker adds it as an open issue to the
-  Risks & issues of a plan you can edit, linked to those items.
+  Risks & issues of a plan you can edit, linked to those items. Click a linked
+  item, or *Issue in …*, to open it in its plan.
 - **History**: click a name to see that person's last 30 days, or *Team
   history* for the whole team's.
 
@@ -1091,7 +1095,9 @@ an admin turns it on in *Settings* > *Modules*.
   table of each question's average per round. A round answered by fewer than
   3 people has no averages, and the page says why.
 - **Questions**: the team's PM (or an admin) changes them with *Questions*;
-  the change applies from the next round.
+  the change applies from the next round. The arrows put them in another order.
+  A reworded question starts a new trend; the old wording stays in the trend's
+  list for the rounds that asked it.
 
 ## Ideas
 
@@ -1099,7 +1105,9 @@ an admin turns it on in *Settings* > *Modules*.
 Settings) collects the team's ideas.
 
 - **Add one** with a title, a description and who asked for it (you, unless
-  you name someone). It's for your team, or for anyone signed in.
+  you name someone). It's for your team, or for anyone signed in. Who added it,
+  the team's PM or an admin can change those later (*Edit…* in its ⋯ menu) or
+  delete it.
 - **Vote** with the arrow; the list shows the most votes first. Click again to
   take your vote back.
 - **Status**: who added it, the team's PM or an admin sets it to *New*,
@@ -1135,8 +1143,8 @@ draw, worked out fresh each time you open the page.
 - **Add widget** opens a gallery of the widget types; pick one and its plan.
 - **Move** a widget by dragging its grip (top right of the card, beside its
   ⋯, shown when you point at or tab into it). With the keyboard, focus the
-  grip, press Space, move with the arrow keys and press Space again; Escape
-  cancels.
+  grip, press Space, move with the arrow keys (right or down: one place later,
+  left or up: one earlier) and press Space again; Escape cancels.
 - Each widget's **⋯ menu** sets its size (narrow, wide or full width, and
   tall), opens its **Settings** (title, plan, the flow's time window, the
   burndown's story points or task count), moves it earlier or later
@@ -1144,7 +1152,9 @@ draw, worked out fresh each time you open the page.
 - Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
   a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
-  and the team's PM or an admin can **Make this the team's default**.
+  and the team's PM or an admin can **Make this the team's default**: the same
+  widgets, order, sizes, titles and settings, for everyone who hasn't arranged
+  their own (with Undo).
 - Velocity and the burndown need the Calendar's sprints; the burndown shows
   the team's sprint running today.
 - A widget of a plan you can't view says so, and offers to pick another plan.

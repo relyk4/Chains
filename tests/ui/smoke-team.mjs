@@ -1493,6 +1493,17 @@ try {
     Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
     await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false', 'Sam\'s votes cleared');
     ok(Q.$('#rt-dots').getAttribute('aria-label') === '5 dots left of 5, 3 holes left of 3', 'Clear my votes, from the Retro menu, gives back your dots and holes');
+    // #684: the writer rewords a card, the menu groups without a drag, and a used-up allowance says so instead of failing.
+    await until(() => Q.$(`[data-dot="${cid}"]`) && !P.$('.rt-card [data-editcard]'), 'the card');
+    Q.$(`[data-card="${cid}"] .rt-cmb`).click(); await until(() => Q.$(`[data-editcard="${cid}"]`), 'the card\'s menu'); Q.$(`[data-editcard="${cid}"]`).click(); await until(() => Q.$(`[data-words="${cid}"]`), 'the words field');
+    Q.typeTo(Q.$(`[data-words="${cid}"]`), 'Write the runbook'); Q.$('.rt-words').requestSubmit();
+    ok(await live(() => P.$(`[data-card="${cid}"] .rt-ct`)?.textContent === 'Write the runbook', 'the new words on Mo\'s page') && !Q.$('.rt-words'), 'a card\'s writer changes its words in place');
+    for (let i = 5; i > 0; i--) {await live(() => Q.$('#rt-dots').getAttribute('aria-label').startsWith(`${i} dot`), 'a dot used'); Q.$(`[data-dot="${cid}"]`).click()}
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-disabled') === 'true', 'no dots left');
+    Q.$(`[data-dot="${cid}"]`).click(); await settle();
+    ok(/^No dots left\. Clear my votes/.test(Q.$('#toast').textContent), 'with no dots left the button is off and says how to get them back');
+    Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false', 'the dots back');
     Q.$(`[data-comments="${cid}"]`).click(); await settle();
     Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
     await live(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
@@ -1504,7 +1515,7 @@ try {
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
     const made = await items();
-    ok(made.length === 1 && made[0].name === 'Write a runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
+    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
     P.$('#toast-act').click(); await live(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();

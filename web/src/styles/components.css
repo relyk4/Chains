@@ -221,7 +221,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .lt-at{position:absolute;width:0;height:0;pointer-events:none}
 .lt-view{display:block;border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);resize:none;white-space:pre-wrap;overflow-wrap:break-word;cursor:text}
 @media(hover:hover){.lt-view:hover{border-color:var(--mute)}}
-.lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
+.lt-chip{max-width:var(--lt-chip-w);font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
+button.lt-chip{cursor:pointer}
 @media(hover:hover){button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}}
 .lt-chip.gone{border-color:var(--line);background:var(--pane);color:var(--mute);cursor:default}
 .lt-pop{min-width:var(--lt-pop-min);max-width:min(var(--lt-pop-w),calc(100vw - var(--s4)*2));padding:var(--s1) 0}
